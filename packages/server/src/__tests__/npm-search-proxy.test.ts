@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearCaches, deriveSkillIds, fetchReadme, PackageNotFoundError, searchPackages } from "../package/npm-search-proxy.js";
+import {
+  clearCaches,
+  deriveSkillIds,
+  fetchPackageMeta,
+  fetchPackageMetaResult,
+  fetchReadme,
+  NPM_META_CACHE_MAX,
+  npmMetaCacheSize,
+  PackageNotFoundError,
+  searchPackages,
+} from "../package/npm-search-proxy.js";
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -223,6 +233,104 @@ describe("npm-search-proxy", () => {
       expect(deriveSkillIds(["skills", ".pi/skills/document-converter"])).toEqual([
         "document-converter",
       ]);
+    });
+  });
+  // See change: addons-package-details-dialog (test-plan E14, E15, P1, P2, X4).
+  describe("fetchPackageMetaResult (bounded npm metadata cache)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("E14: holds at most 500 entries, evicting the oldest", async () => {
+      mockFetch.mockImplementation(async () => npmRegistryResponse({ version: "1.0.0" }));
+      for (let i = 0; i < 600; i++) await fetchPackageMetaResult(`pkg-${i}`);
+      expect(NPM_META_CACHE_MAX).toBe(500);
+      expect(npmMetaCacheSize()).toBe(500);
+      mockFetch.mockClear();
+      await fetchPackageMetaResult("pkg-599");
+      expect(mockFetch).not.toHaveBeenCalled();
+      await fetchPackageMetaResult("pkg-0");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("E15: entries live for the 5-minute TTL", async () => {
+      vi.useFakeTimers();
+      mockFetch.mockImplementation(async () => npmRegistryResponse({ version: "1.0.0" }));
+      await fetchPackageMetaResult("pi-flows");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(4 * 60_000 + 59_000);
+      await fetchPackageMetaResult("pi-flows");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(2_000);
+      await fetchPackageMetaResult("pi-flows");
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("P1: concurrent calls share one in-flight request", async () => {
+      vi.useFakeTimers();
+      mockFetch.mockImplementation(
+        () => new Promise((r) => setTimeout(() => r(npmRegistryResponse({ version: "2.0.0" })), 200)),
+      );
+      const all = Promise.all(Array.from({ length: 20 }, () => fetchPackageMetaResult("pi-flows")));
+      await vi.advanceTimersByTimeAsync(200);
+      const results = await all;
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      for (const r of results) expect(r).toBe(results[0]);
+      expect(results[0]).toEqual({ ok: true, meta: { version: "2.0.0" } });
+    });
+
+    it("P2: failures are cached and shared with fetchPackageMeta", async () => {
+      vi.useFakeTimers();
+      mockFetch.mockRejectedValue(new Error("getaddrinfo ENOTFOUND registry.npmjs.org"));
+      const names = Array.from({ length: 40 }, (_, i) => `offline-${i}`);
+      for (const n of names) expect(await fetchPackageMeta(n)).toBeNull();
+      vi.advanceTimersByTime(30_000);
+      for (const n of names) {
+        const r = await fetchPackageMetaResult(n);
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.status).toBe(502);
+      }
+      expect(mockFetch).toHaveBeenCalledTimes(40);
+    });
+
+    it("X4: fetchPackageMeta keeps its null-on-failure contract and does not log", async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({}) });
+      expect(await fetchPackageMeta("pi-x")).toBeNull();
+      vi.advanceTimersByTime(5 * 60_000 + 1_000);
+      mockFetch.mockResolvedValueOnce(npmRegistryResponse({ version: "1.0.0", pi: { skills: [".pi/skills/foo"] } }));
+      const meta = await fetchPackageMeta("pi-x");
+      expect(meta?.skills).toEqual(["foo"]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(npmMetaCacheSize()).toBe(1);
+      clearCaches();
+      expect(npmMetaCacheSize()).toBe(0);
+    });
+
+    it("parses license, repository object, homepage, bugs string and pi parts", async () => {
+      mockFetch.mockResolvedValue(
+        npmRegistryResponse({
+          version: "1.0.0",
+          license: "MIT",
+          repository: { type: "git", url: "git+https://github.com/o/r.git", directory: "packages/x" },
+          homepage: "https://o.dev",
+          bugs: "https://github.com/o/r/issues",
+          pi: { extensions: ["./dist/index.js"], prompts: ["./prompts"], themes: [] },
+        }),
+      );
+      const r = await fetchPackageMetaResult("pi-parse");
+      expect(r).toEqual({
+        ok: true,
+        meta: {
+          version: "1.0.0",
+          license: "MIT",
+          repository: { url: "git+https://github.com/o/r.git", directory: "packages/x" },
+          homepage: "https://o.dev",
+          bugs: "https://github.com/o/r/issues",
+          parts: ["extension", "prompts"],
+        },
+      });
     });
   });
 });

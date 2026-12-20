@@ -54,7 +54,7 @@ Before launch: clean `develop` (no conflict or staged foreign work), dashboard r
 
 ## Impact
 
-- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader validated via `yaml` + ajv against the repo's unversioned `tickets/.schema/config.json` after the bundled meta-schema check, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (root vitest `projects`; `publish.yml` `PACKAGES` pending design Open Question 1, release wiring).
+- New `packages/ticket-cycle-extension/` (extension entry, `ticket_handling` registration, `ticket_search` module, `tickets/config.yaml` reader validated via `yaml` + the format core's `compileRepoSchema` (repo schemas carry no regex; the meta-schema rejects one) against the repo's unversioned `tickets/.schema/config.json` after the bundled meta-schema check, tests, fixtures, eval script, `AGENTS.md`, README); release wiring (root vitest `projects`; `publish.yml` `PACKAGES` pending design Open Question 1, release wiring).
 - `packages/ticket-cycle/`: new `src/repo/` (root resolution + tracked-folder enumeration extracted from `src/cli/`, exported as `./repo`); a test cross-checking the routing row in `templates/tickets-guide.md`.
 - Users enable the extension through pi `packages[]`; repos without `tickets/` get a clear "no tickets tree" result.
 - Downstream gate (T9): judo-ng `import-jira-tickets` merges only after a release containing this tool and after the repo's kb sources cover `tickets/`.

@@ -664,3 +664,76 @@ test.describe("Add-ons hub", () => {
     });
   });
 });
+
+// See change: addons-package-details-dialog (test-plan #F10, #F11): a Browse row opens the package details form.
+test.describe("Add-ons Browse → package details form", () => {
+  async function openBrowse(page: Page): Promise<void> {
+    await gotoDashboard(page);
+    await page.goto("/settings/add-ons?tab=discover");
+    await page.getByTestId("package-browser").waitFor({ state: "visible", timeout: 30_000 });
+  }
+
+  test("F10: clicking a row's description opens the form; links open out; Escape returns focus to the title", async ({ page }) => {
+    const id = "@blackbelt-technology/pi-dashboard-openspec-pipeline";
+    await openBrowse(page);
+    await page.getByTestId("package-search-input").fill("openspec-pipeline");
+    const row = page.getByTestId(`rec-row-${id}`);
+    await row.waitFor({ state: "visible", timeout: 30_000 });
+    test.skip((await row.getAttribute("data-state")) !== "idle", "precondition: pi-dashboard-openspec-pipeline is not installed in the harness");
+
+    // The title's stretched overlay covers the description, so a real pointer click there lands on the
+    // title button (Playwright's locator.click would refuse: "intercepts pointer events").
+    const desc = row.getByRole("group").locator("div.truncate").first();
+    await desc.scrollIntoViewIfNeeded();
+    const box = await desc.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    const dialog = page.getByTestId("package-details-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "pi-dashboard-openspec-pipeline" })).toBeVisible();
+    await expect(dialog.locator("[data-testid^='details-skill-']").first()).toBeVisible({ timeout: 30_000 });
+    for (const kind of ["npm", "repository", "issues"]) {
+      const link = dialog.getByTestId(`details-link-${kind}`);
+      await expect(link).toBeVisible({ timeout: 30_000 });
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(row.getByTestId("item-row-open")).toBeFocused();
+  });
+
+  test("F11: on a phone the footer stays in reach while the form scrolls; links and copy buttons are 44 px", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 760 });
+    await openBrowse(page);
+    const row = page.locator("[data-testid^='rec-row-']").first();
+    await row.waitFor({ state: "visible", timeout: 30_000 });
+    await row.getByTestId("item-row-open").click();
+    const dialog = page.getByTestId("package-details-dialog");
+    await expect(dialog).toBeVisible();
+    const footer = dialog.getByTestId("install-action");
+    await expect(footer).toBeVisible();
+
+    const scrollTo = (where: "top" | "bottom") =>
+      dialog.getByTestId("details-actions").evaluate((el, w) => {
+        let n = el.parentElement;
+        while (n && n.scrollHeight <= n.clientHeight) n = n.parentElement;
+        if (n) n.scrollTop = w === "bottom" ? n.scrollHeight : 0;
+      }, where);
+    for (const where of ["bottom", "top"] as const) {
+      await scrollTo(where);
+      const box = await footer.boundingBox();
+      expect(box, `footer at ${where}`).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(760);
+    }
+
+    const targets = dialog.locator("[data-testid^='details-link-'], [data-testid^='details-copy-']");
+    expect(await targets.count()).toBeGreaterThan(0);
+    for (const box of await targets.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

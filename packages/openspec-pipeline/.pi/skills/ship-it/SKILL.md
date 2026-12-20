@@ -181,6 +181,13 @@ or a symbol's home, then edit; fall through to `grep` only when it finds nothing
 If non-`manual-only` tasks remain (real code + the test files the fold tasked),
 run `openspec-apply-change` for the change. `apply` writes code and marks tasks.
 
+**Tick as you go — one task per tick.** Mark each task `- [x]` immediately
+after it is implemented and verified, as its own small edit, before starting
+the next task. Never batch-tick a whole group at the end (`for t in 1.1 1.2 …`
+loops, multi-id `perl -pi`/`sed -i`, bulk `s/- \[ \]/- [x]/`), and never
+bundle the tick into a `git add`/`git commit` command — the checklist is the
+user's live progress view.
+
 `apply` has no "copy from exemplar" capability of its own. For each folded test
 task, **resolve the harness-exemplar pointer** (the nearest existing spec of that
 category named in the task) and inject its path into the task context you hand

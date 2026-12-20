@@ -56,10 +56,6 @@ vi.mock("../../lib/api/api-context.js", () => ({
 	getApiBase: () => "",
 }));
 
-vi.mock("../packages/PackageReadmeDialog.js", () => ({
-	PackageReadmeDialog: () => null,
-}));
-
 beforeEach(() => {
 	mockUsePiCoreVersions.mockReturnValue({
 		status: {

@@ -39,6 +39,19 @@ invocation start a new review budget.
 - **AND** on resume the previous cause is copied into the new invocation's run directory and the file is removed
 - **AND** on refusal nothing is changed
 
+### Requirement: Per-task checkbox cadence
+
+The `ship-it` skill SHALL instruct the implementing agent to mark each `tasks.md` task `- [ ]` → `- [x]` immediately after that task is implemented and verified, as its own edit, before starting the next task. It MUST NOT batch-tick several tasks at the end of a group (id loops, multi-id substitutions, or a bulk replace of every box), and MUST NOT perform the tick inside a `git add` or `git commit` command. The checklist is the user's live progress view; the checkbox remains non-authoritative for automated-test completion.
+
+#### Scenario: Group of tasks implemented
+- **WHEN** the agent finishes tasks 2.1, 2.2 and 2.3 in turn
+- **THEN** each box is ticked right after its own task is verified, in three separate edits
+- **AND** no single command ticks all three
+
+#### Scenario: Commit after a task
+- **WHEN** the agent commits work for a completed task
+- **THEN** the checkbox was already ticked in an earlier, separate edit, not by the commit command
+
 ### Requirement: ship-it owns the red-test fix loop
 
 When an authored test runs red, `ship-it` SHALL drive the fix itself (edit code

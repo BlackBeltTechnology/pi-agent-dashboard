@@ -3,6 +3,7 @@
  * See change: redesign-settings-ux-and-onboarding.
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Advanced, DiffersChip, HelpTip, ItemRow, OptionCard, OverflowMenu, PageHeader, Row, Section, Segmented } from "../index.js";
 
@@ -81,6 +82,85 @@ describe("ItemRow and OverflowMenu", () => {
     expect(screen.getByRole("menu", { name: "Actions for B" })).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+// See change: addons-package-details-dialog (test-plan E16, E17, E18, F9).
+describe("ItemRow with onOpen", () => {
+  function renderOpenRow(onOpen = vi.fn(), onAction = vi.fn(), onMenu = vi.fn()) {
+    render(
+      <ItemRow
+        title="pi-flows"
+        meta="Flow engine for pi"
+        status={<span data-testid="pill">Recommended</span>}
+        help="What this is"
+        action={<button type="button" onClick={onAction}>Install</button>}
+        menu={[{ label: "Remove", onSelect: onMenu }]}
+        onOpen={onOpen}
+      />,
+    );
+    return { onOpen, onAction, onMenu };
+  }
+
+  it("E16: the row line opens; help, action and menu keep their own action", () => {
+    const { onOpen, onAction, onMenu } = renderOpenRow();
+    fireEvent.click(screen.getByRole("button", { name: "pi-flows" }));
+    fireEvent.click(screen.getByText("Flow engine for pi"));
+    fireEvent.click(screen.getByTestId("pill"));
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole("button", { name: "Install" }));
+    fireEvent.click(screen.getByRole("button", { name: "About pi-flows" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for pi-flows" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it("E17: the title is a real button reachable by keyboard (Enter and Space)", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<ItemRow title="pi-flows" meta="m" onOpen={onOpen} />);
+    const title = screen.getByRole("button", { name: "pi-flows" });
+    expect(title.tagName).toBe("BUTTON");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await user.tab();
+    expect(document.activeElement).toBe(title);
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("E18: without onOpen the DOM is unchanged", () => {
+    const { container } = render(<ItemRow title="A" meta="m" status={<span>s</span>} action={<button type="button">Go</button>} />);
+    expect(container.innerHTML).toBe(
+      '<div role="group" aria-label="A" class="flex min-h-[44px] items-center gap-3"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span class="text-[13px] font-semibold text-[var(--text-primary)]">A</span><span>s</span></div><div class="mt-0.5 truncate text-[12px] text-[var(--text-secondary)]">m</div></div><div class="flex shrink-0 items-center gap-1.5"><button type="button">Go</button></div></div>',
+    );
+  });
+
+  it("F9: slots are positioned without a z-index, so the z-40 menu escapes the row", () => {
+    render(
+      <>
+        <ItemRow title="One" help="h" action={<button type="button">A1</button>} menu={[{ label: "X" }]} onOpen={() => {}} testId="r1" />
+        <ItemRow title="Two" menu={[{ label: "Y" }]} onOpen={() => {}} testId="r2" />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More actions for One" }));
+    const row = screen.getByTestId("r1");
+    const slots = [
+      screen.getByRole("button", { name: "About One" }).parentElement!,
+      screen.getByRole("button", { name: "A1" }).parentElement!,
+      screen.getByRole("button", { name: "More actions for One" }).parentElement!,
+    ];
+    for (const slot of slots) {
+      expect(slot.className).toMatch(/(^|\s)relative(\s|$)/);
+      expect(slot.className).not.toMatch(/(^|\s)z-/);
+    }
+    const menu = screen.getByRole("menu");
+    expect(menu.className).toMatch(/(^|\s)z-40(\s|$)/);
+    for (let el = menu.parentElement; el && el !== row.parentElement; el = el.parentElement) {
+      expect(el.className).not.toMatch(/(^|\s)z-/);
+    }
   });
 });
 

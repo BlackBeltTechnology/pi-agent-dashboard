@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+# Core change: no prerequisites. The two follow-ups below depend on THIS change
+# (declared in their own dependencies.yaml as blocked_by add-remote-worker-delegation).
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: ab-test-rlm-delegation-claim
+    reason: "delegation" there means RLM sub-calls in-process, unrelated to worker tasks
+# Changes that are related but impose no order.
+related:
+  - change: add-nested-worker-delegation
+    reason: depends on this change (S5 nested delegation via the worker relay and PI_WORKER_CAP); ships after it
+  - change: add-worker-extension-provisioning
+    reason: depends on this change (inherit host extensions into task containers); ships after it

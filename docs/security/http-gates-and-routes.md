@@ -9,7 +9,7 @@
 - Outside guard jurisdiction (public by construction): `/auth/*`, `/__pi/csp-report/:policy`, `/manifest.json`, SPA shell/static, `/apps/<id>/…` serve-app mounts, plugin roots such as `/mcp` (`packages/server/src/auth/localhost-guard.ts:642-644`).
 - Tiers `observe < control < operate` (`packages/shared/src/tiers.ts:17`). `ROUTE_TIERS` 447 entries; unlisted `/api` route → `operate` (fail-closed) (`packages/shared/src/route-tiers.ts:546-548`). Tier gate applies ONLY to `authVia ∈ {device, session}`; genuine-local + trusted-network callers exempt (`packages/server/src/auth/route-tier-gate.ts:71-90`).
 - Defaults: `requireLocalProof=true` (`packages/shared/src/config.ts:1839`), `hostGate.mode=enforce` (`packages/shared/src/config.ts:1837`), CSP `report` only (`packages/server/src/auth/csp.ts:82-85`), global rate limit 100 000 req/min, loopback exempt (`packages/server/src/server.ts:2013-2018`).
-- 364 core HTTP routes found (excl. plugin-registered). 199 classified high-danger (exec/spawn, git, fs-write, secrets, config, egress, proxy) — table below + full appendix.
+- 374 core HTTP routes found (excl. plugin-registered). 199 classified high-danger (exec/spawn, git, fs-write, secrets, config, egress, proxy) — table below + full appendix.
 - Highest residual risks: ~~OAuth `allowedUsers` empty ⇒ any IdP account = `operate` (HTTP-01)~~ — closed by close-security-map-high-findings (public IdP + empty lists ⇒ login refused); loopback-any-port origin trusted for credentialed CORS + mutations (HTTP-02); `control` tier can delete OAuth providers (HTTP-03).
 
 ## Inventory
@@ -235,7 +235,7 @@ Columns: routes · mutating · tier distribution (from `ROUTE_TIERS`; `n/a` = ou
 | `packages/server/src/session/session-api.ts` | 15 | 15 | control:15 |
 | `packages/server/src/routes/pi-trust-query-routes.ts` | 1 | 1 | operate:1 |
 
-Full 364-row table → [http-route-inventory.md](http-route-inventory.md).
+Full 374-row table → [http-route-inventory.md](http-route-inventory.md).
 
 ### G. High-danger routes (individually listed)
 
@@ -366,6 +366,7 @@ Columns: Required tier = `ROUTE_TIERS` value (enforced only for device/session c
 | PUT | `/api/provider-auth/api-key` | `packages/server/src/routes/provider-auth-routes.ts:290` | operate | Y | secrets/credentials |
 | DELETE | `/api/provider-auth/:provider` | `packages/server/src/routes/provider-auth-routes.ts:327` | operate | Y | secrets/credentials |
 | GET | `/api/packages/search` | `packages/server/src/routes/package-routes.ts:65` | observe | N | network-egress |
+| GET | `/api/packages/meta` | `packages/server/src/routes/package-routes.ts:167` | observe | N | network-egress |
 | GET | `/api/packages/readme` | `packages/server/src/routes/package-routes.ts:80` | observe | N | network-egress |
 | POST | `/api/packages/install` | `packages/server/src/routes/package-routes.ts:132` | operate | Y | exec/spawn |
 | POST | `/api/packages/remove` | `packages/server/src/routes/package-routes.ts:165` | operate | Y | exec/spawn |

@@ -1,0 +1,12 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: add-remote-worker-delegation
+    reason: provides the worker daemon + relay, /ws/worker scope and frames, worker HTTP bundle/return routes, persisted task store, scheduler and remote-worker spawn mechanism that nested delegation extends
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: ab-test-rlm-delegation-claim
+    reason: "delegation" there means RLM sub-calls in-process, unrelated to worker tasks
+# Changes that are related but impose no order.
+related:
+  - change: add-worker-extension-provisioning
+    reason: sibling extension of add-remote-worker-delegation, no order; the in-container delegate tool ships with the bridge, provisioned extensions run alongside it

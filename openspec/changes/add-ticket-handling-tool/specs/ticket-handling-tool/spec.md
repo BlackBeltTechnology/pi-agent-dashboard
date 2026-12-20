@@ -146,7 +146,7 @@ Filter values SHALL match current names, as folder state carries them (format "S
 
 ### Requirement: Ticket folders only
 
-`ticket_search` SHALL return only hits in ticket folders of known keys, over every kb filesystem source whose directory and globs cover `tickets/`; the guide, `index.md` and other paths SHALL never appear. When no kb source covers `tickets/`, the result SHALL say that a kb source must cover it.
+`ticket_search` SHALL return only hits in ticket folders of known keys, over every kb filesystem source whose directory and globs cover `tickets/`; the guide and other paths SHALL never appear. When no kb source covers `tickets/`, the result SHALL say that a kb source must cover it.
 
 #### Scenario: Guide excluded
 - **WHEN** the query matches text in `tickets/AGENTS.md` and in a ticket
@@ -200,6 +200,14 @@ Hits in `ticket.md`, `comments.md`, `relations.md` or `attachments.md` of one fo
 - **WHEN** the fixture tests run
 - **THEN** each of the fourteen fields SHALL have a passing filter case
 
+### Requirement: Filters follow key roles
+
+A filter on a role field (`type`, `priority`, `reporter`, `components`, `labels`, `referenced_modules`, `rank`) SHALL read the key the format core's `keyRoles(config)` binds (format "Key roles"), so filter names stay stable across a confirmed rename.
+
+#### Scenario: Filter on a renamed role key
+- **WHEN** the repo renamed `priority` to `severity` with `key_roles: {priority: severity}`, `JNG-10/ticket.md` carries `severity: P1`, and the filter is `priority eq P1`
+- **THEN** `JNG-10` SHALL be returned
+
 ### Requirement: Damaged tickets skipped
 
 A ticket folder whose state the format core's folder-state reader skips with diagnostics (an unparseable block, conflict markers, a value failing its schema) SHALL be omitted from the results, with or without filters, as `tix list` skips it. The result SHALL carry one warning line counting the omitted tickets and SHALL list each in `details.diagnostics` with its key and reason. Other tickets SHALL be returned as usual.
@@ -230,7 +238,7 @@ When a filter leaves at most 400 tickets, the search SHALL be restricted to thos
 
 ### Requirement: Tickets config
 
-`ticket_search` SHALL parse `tickets/config.yaml` of the tickets root as YAML 1.2 and validate it against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas"), after checking that schema against the bundled meta-schema `getSchema('meta')` (format "Bundled meta-schema"). An unparseable or invalid config, and a missing or meta-schema-failing repo config schema, SHALL produce a non-error result naming the problem; no search SHALL run.
+`ticket_search` SHALL parse `tickets/config.yaml` of the tickets root as YAML 1.2 and validate it against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas"), compiling that schema only through `compileRepoSchema` (format "One repo-schema compile path"). An unparseable or invalid config, and a missing or meta-schema-failing repo config schema, SHALL produce a non-error result naming the problem; no search SHALL run.
 
 #### Scenario: Config is not valid YAML
 - **WHEN** `tickets/config.yaml` does not parse

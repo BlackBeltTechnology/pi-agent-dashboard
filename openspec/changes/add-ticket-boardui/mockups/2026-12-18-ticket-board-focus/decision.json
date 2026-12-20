@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "User accepted 2026-12-18: Focus mode hides the Tickets pill, sidebar entry and menu item; a bookmark/deep link still renders the board; only a folder/global Hide shows the off notice (spec Off per folder, design D7).",
+  "at": "2026-12-18T10:38:50.380Z"
+}

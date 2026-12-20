@@ -1131,6 +1131,29 @@ export interface NpmReadmeResponse {
 
 export type NpmReadmeApiResponse = ApiResponse<NpmReadmeResponse>;
 
+/** A part a package contributes, from its `pi` manifest (+ `dashboard-ui` for `pi-dashboard-plugin`). */
+export type PackagePart = "extension" | "skills" | "prompts" | "themes" | "dashboard-ui";
+
+/**
+ * Package-level metadata from npm `/<name>/latest` (`GET /api/packages/meta`).
+ * Every field is optional: absent facts stay absent.
+ * See change: addons-package-details-dialog.
+ */
+export interface PackageMetaResponse {
+  description?: string;
+  version?: string;
+  license?: string;
+  repository?: { url: string; directory?: string };
+  homepage?: string;
+  /** Issues URL (npm `bugs` string, or `bugs.url`). */
+  bugs?: string;
+  /** Skill ids derived from `pi.skills`. */
+  skills?: string[];
+  parts?: PackagePart[];
+}
+
+export type PackageMetaApiResponse = ApiResponse<PackageMetaResponse>;
+
 /** An installed pi package as returned by the list endpoint. */
 export interface InstalledPackage {
   source: string;

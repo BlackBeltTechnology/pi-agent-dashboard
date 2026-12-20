@@ -64,7 +64,23 @@ describe("getStreamSimpleFn stays narrow, getTestStreamFn is the private wide on
 
     expect(runtime.streamSimple).toHaveBeenCalledTimes(1);
     const forwarded = runtime.streamSimple.mock.calls[0][2] as Record<string, unknown>;
-    expect(Object.keys(forwarded).sort()).toEqual(["headers", "maxTokens", "signal", "temperature"]);
+    expect(Object.keys(forwarded).sort()).toEqual(["headers", "identity", "maxTokens", "sessionId", "signal", "temperature"]);
+  });
+
+  it("session parity: every proxy call gets a fresh sessionId and pi's identity, like a pi session", async () => {
+    const runtime = await ready();
+    const fn = singleton.getStreamSimpleFn();
+    if (!fn) throw new Error("no stream fn");
+
+    fn(model, {}, { sessionId: "caller-chosen" } as never);
+    fn(model, {}, {});
+
+    const first = runtime.streamSimple.mock.calls[0][2] as Record<string, unknown>;
+    const second = runtime.streamSimple.mock.calls[1][2] as Record<string, unknown>;
+    expect(first.sessionId).toMatch(/^dashboard-/);
+    expect(second.sessionId).toMatch(/^dashboard-/);
+    expect(second.sessionId).not.toBe(first.sessionId);
+    expect(first.identity).toEqual({ attribution: { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] } });
   });
 
   it("E27: getTestStreamFn forwards fetch, onResponse, timeoutMs, transport, signal, headers, maxTokens and forces maxRetries 0", async () => {
@@ -87,6 +103,8 @@ describe("getStreamSimpleFn stays narrow, getTestStreamFn is the private wide on
       signal,
       headers: { "X-A": "1" },
       maxTokens: 16,
+      identity: { attribution: { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] } },
+      sessionId: expect.stringMatching(/^dashboard-/),
     });
     expect("apiKey" in forwarded).toBe(false);
   });
@@ -99,6 +117,16 @@ describe("getStreamSimpleFn stays narrow, getTestStreamFn is the private wide on
     fn(model, {}, { apiKey: "sk-env-1" });
 
     expect(runtime.streamSimple.mock.calls[0][2]).toMatchObject({ apiKey: "sk-env-1", maxRetries: 0 });
+  });
+
+  it("forwards the caller's sessionId (pi-ai derives x-opencode-session from it)", async () => {
+    const runtime = await ready();
+    const fn = singleton.getTestStreamFn();
+    if (!fn) throw new Error("no test stream fn");
+
+    fn(model, {}, { sessionId: "provider-test-1" });
+
+    expect(runtime.streamSimple.mock.calls[0][2]).toMatchObject({ sessionId: "provider-test-1" });
   });
 
   it("is null before the registry is built and refuses once the exit gate closed", async () => {

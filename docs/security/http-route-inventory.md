@@ -1,4 +1,4 @@
-# HTTP route inventory — core server (373 routes)
+# HTTP route inventory — core server (374 routes)
 > Evidence base: HEAD e54074304 · Parent chapter: [http-gates-and-routes.md](http-gates-and-routes.md) · Map index: [security-map.md](../security-map.md) · Register: [residual-risks.md](residual-risks.md)
 
 | Method | Path | Handler path:line | Required tier / per-route guard | Mutating | Danger class |
@@ -214,6 +214,7 @@
 | PUT | `/api/provider-auth/api-key` | `packages/server/src/routes/provider-auth-routes.ts:290` | operate | Y | secrets/credentials |
 | DELETE | `/api/provider-auth/:provider` | `packages/server/src/routes/provider-auth-routes.ts:327` | operate | Y | secrets/credentials |
 | GET | `/api/packages/search` | `packages/server/src/routes/package-routes.ts:65` | observe | N | network-egress |
+| GET | `/api/packages/meta` | `packages/server/src/routes/package-routes.ts:167` | observe | N | network-egress |
 | GET | `/api/packages/readme` | `packages/server/src/routes/package-routes.ts:80` | observe | N | network-egress |
 | GET | `/api/packages/installed` | `packages/server/src/routes/package-routes.ts:103` | observe | N | info |
 | POST | `/api/packages/install` | `packages/server/src/routes/package-routes.ts:132` | operate | Y | exec/spawn |

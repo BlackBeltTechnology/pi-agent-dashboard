@@ -12,3 +12,5 @@ Extension/package management routes. Exports `registerPackageRoutes`. Endpoints:
 
 Queue (change: rework-addons-browse-tab): `install`/`remove`/`update` answer 202 `{operationId, position, deduped?}`; `move` adds `operationId`+`position` to `{moveId, phases}`; `reset-to-npm` to `{resetId, publishedSource, phases}`. `GET /api/packages/queue` → `{running, queued[]}`. `DELETE /api/packages/queue/:id` (id format-checked `JOB_ID_RE`, never a path): 200 / 409 `running`|`not_cancellable` / 404 `not_found` / 400 bad id. No busy 409 anywhere.
 `POST /api/packages/queue/reload` `{endId,reload}`: bad `endId` (JOB_ID_RE) / non-boolean `reload` → 400; stale endId or reload on failure-only run → 409; else 200 via `answerReload`. See change: addons-queue-strip-and-result-banners.
+
+- `GET /api/packages/meta?pkg=` — `pkg` checked against npm-name regex (≤ 214) → 400 before any fetch; `fetchPackageMetaResult` → 200 / 404 / 502 `ApiResponse`; every 502 logs `console.warn("[packages] npm metadata <name>: 502 <reason>")`, 404 silent. See change: addons-package-details-dialog.

@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { PackageRow } from "../packages/PackageRow.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
+import { PackageRow } from "../packages/PackageRow.js";
 
 afterEach(() => cleanup());
 
@@ -23,7 +23,7 @@ function BoundaryRow({ boundaryRect }: { boundaryRect: DOMRect }) {
 	return (
 		<div ref={ref}>
 			<PopoverBoundaryProvider value={ref}>
-				<PackageRow displayName="x" source="npm:x" sourceType="npm" onViewReadme={() => {}} testId="pkg" />
+				<PackageRow displayName="x" source="npm:x" sourceType="npm" onOpenDetails={() => {}} testId="pkg" />
 			</PopoverBoundaryProvider>
 		</div>
 	);
@@ -168,13 +168,13 @@ describe("PackageRow", () => {
 				source="npm:x"
 				sourceType="npm"
 				canUninstall={false}
-				onViewReadme={() => {}}
+				onOpenDetails={() => {}}
 				testId="row"
 			/>,
 		);
 		fireEvent.click(screen.getByTestId("row-menu"));
 		expect(screen.queryByText("Uninstall")).toBeNull();
-		expect(screen.getByText("View README")).toBeTruthy();
+		expect(screen.getByText("Package details")).toBeTruthy();
 	});
 
 	it("renders busy state with disabled Update button and inline progress text", () => {
@@ -345,7 +345,7 @@ describe("PackageRow — inline actions in rowActionsInMenu mode (settings-fixes
 
 	// E29
 	it("menu applies max-height and no min-height", () => {
-		render(<PackageRow {...base} onViewReadme={() => {}} onReset={() => {}} canUninstall onUninstall={() => {}} />);
+		render(<PackageRow {...base} onOpenDetails={() => {}} onReset={() => {}} canUninstall onUninstall={() => {}} />);
 		fireEvent.click(screen.getByTestId("row-menu"));
 		const menu = screen.getByTestId("row-menu").parentElement!.querySelector(":scope > div") as HTMLElement;
 		expect(menu.style.maxHeight).not.toBe("");

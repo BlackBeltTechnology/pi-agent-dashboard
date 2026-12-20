@@ -1,0 +1,18 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: add-remote-worker-delegation
+    reason: provides the worker daemon, /ws/worker frames and hello capabilities, worker-bearer confinement (D5), delta-bundle transport (D4), container profile and runtime adapter (D13), task store and reconcile (D10) that agent-home sync extends
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-worker-extension-provisioning
+    reason: shares the worker spawn path and supersedes its D6 state exclusions only behind worker.agentHome.enabled; without it the agent-home files are written into the default container agent dir, and mcp commands under manifest artifacts are simply reported unavailable
+  - change: add-worker-session-broker
+    reason: its vault-over-relay (D12) and kill ladder (D8) are integration points, not prerequisites; without them secrets show as unbound, checkpoints run on stop/interval only, and session-history sync creates the per-task `<workerHome>/sessions/<taskId>` dir itself (same path as its D6)
+# Changes that are related but impose no order.
+related:
+  - change: add-worker-extension-provisioning
+    reason: owns extension code, skill directories and container settings.json; this change owns memory/state/agent defs/config and supersedes its D6 exclusions for those paths when enabled (explicit no-double-ship boundary)
+  - change: add-worker-session-broker
+    reason: supersedes its D15 memory non-goal; reuses its D12 vault delivery for secrets, its D6 per-task sessions volume (resume baselines, and the writable root of the session-history container view; worker-side resume source stays there), and hooks its D8 kill ladder for a final checkpoint
+  - change: add-nested-worker-delegation
+    reason: child tasks get agent-home sync under the level of the worker they run on, baselined on the worker's host snapshot, not the parent's live home
