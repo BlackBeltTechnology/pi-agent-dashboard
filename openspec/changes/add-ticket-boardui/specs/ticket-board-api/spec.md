@@ -35,11 +35,11 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `.git/index` SHALL keep its modification time
 
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl` or read `index.md`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
-- **THEN** no `events.jsonl` and no `index.md` SHALL be opened
+- **THEN** no `events.jsonl` SHALL be opened
 
 #### Scenario: Priorities returned
 - **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]`
@@ -87,11 +87,15 @@ Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`,
 - **THEN** `/board` SHALL hold no card for `T-2`, and `diagnostics` SHALL list `T-2` with a message naming `blocked` and `tix validate`
 
 ### Requirement: Card fields
-A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count.
+A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count. Role fields (type, priority, `rank`, components, labels, `referenced_modules`) SHALL be read from the keys the format core's `keyRoles(config)` binds (format "Key roles"), never from hard-coded names.
 
 #### Scenario: Card fields
 - **WHEN** `T-1/ticket.md` has `status: in-progress` and `rank: 2000`, and `T-1/comments.md` records 3 comments
 - **THEN** the card for `T-1` SHALL carry `status: "in-progress"`, `rank: 2000` and `commentCount: 3`
+
+#### Scenario: Card reads a renamed role key
+- **WHEN** the repo renamed `priority` to `severity` with `key_roles: {priority: severity}` and `T-1/ticket.md` carries `severity: P1`
+- **THEN** the card for `T-1` SHALL carry `priority: "P1"`
 
 ### Requirement: Board payload is bounded
 
@@ -143,7 +147,7 @@ A ticket that yields no card (unreadable file; frontmatter failing to parse or i
 
 ### Requirement: Config errors
 
-`/board` SHALL validate `tickets/config.yaml` (YAML 1.2) against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas") after checking that schema against `getSchema('meta')` (format "Bundled meta-schema"). An unparseable or invalid config, or a missing, non-JSON, meta-schema-failing or non-compiling repo config schema, SHALL answer 200 with `configError` naming the file, its first error and `tix validate`, and no cards.
+`/board` SHALL validate `tickets/config.yaml` (YAML 1.2) against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas") compiling that schema only through `compileRepoSchema` (format "One repo-schema compile path"). An unparseable or invalid config, or a missing, non-JSON, meta-schema-failing or non-compiling repo config schema, SHALL answer 200 with `configError` naming the file, its first error and `tix validate`, and no cards.
 
 #### Scenario: Config failing its schema
 - **WHEN** `tickets/config.yaml` parses but carries a top-level key `foo` that `tickets/.schema/config.json` does not allow
@@ -156,6 +160,10 @@ A ticket that yields no card (unreadable file; frontmatter failing to parse or i
 #### Scenario: Repo config schema unusable
 - **WHEN** `tickets/.schema/config.json` is missing or sets `additionalProperties: true` at the root
 - **THEN** `/board` SHALL answer 200 with `configError` naming `tickets/.schema/config.json` and `tix validate`, and an empty card list
+
+#### Scenario: Pattern in the repo config schema
+- **WHEN** `tickets/.schema/config.json` constrains `workflow.labels` values with `pattern: "^([a-z]+-?)*$"`
+- **THEN** `/board` SHALL answer 200 with `configError` naming `tickets/.schema/config.json` and `tix validate`, and an empty card list, because repo schemas carry no regex and the bundled meta-schema rejects one
 
 ### Requirement: No symlinks are followed
 The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads, and SHALL skip any symlink or path whose real path lies outside `<cwd>/tickets`, reporting it as a diagnostic.

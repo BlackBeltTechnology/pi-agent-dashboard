@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "@mdi/react";
-import { mdiLoading, mdiCheckCircle, mdiAlertCircle } from "@mdi/js";
+import { mdiLoading, mdiCheckCircle, mdiAlertCircle, mdiClockOutline } from "@mdi/js";
+import { t as i18nT } from "../../lib/i18n/i18n.js";
 
 interface Props {
   command: string;
@@ -15,6 +16,14 @@ export function CommandFeedbackCard({ command, status, message }: Props) {
       iconClass: "animate-spin text-blue-400",
       bgClass: "bg-blue-500/10 border-blue-500/20",
       label: "in progress",
+    },
+    // Non-terminal: the reload waits for the session to go idle. Neutral, not error-styled.
+    // See change: fix-reload-during-run.
+    deferred: {
+      icon: mdiClockOutline,
+      iconClass: "text-[var(--text-tertiary)]",
+      bgClass: "bg-[var(--bg-tertiary)] border-[var(--border-subtle)]",
+      label: i18nT("chat.commandFeedback.deferred", undefined, "waiting for idle"),
     },
     completed: {
       icon: mdiCheckCircle,
@@ -41,6 +50,9 @@ export function CommandFeedbackCard({ command, status, message }: Props) {
         <Icon path={config.icon} size={0.55} className={config.iconClass} />
         <code className="font-mono text-[var(--text-primary)]">{command}</code>
         <span className="text-[var(--text-tertiary)]">{config.label}</span>
+        {message && status === "deferred" && (
+          <span className="text-[var(--text-tertiary)] ml-1">— {message}</span>
+        )}
         {message && status === "error" && (
           <span className="text-red-400 ml-1">— {message}</span>
         )}

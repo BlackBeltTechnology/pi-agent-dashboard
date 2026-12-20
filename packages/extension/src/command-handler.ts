@@ -217,7 +217,8 @@ export function searchFiles(cwd: string, query: string, opts?: { regex?: boolean
 export type ReloadOutcome =
   | { ok: true; handedOff?: false }
   | { ok: true; handedOff: true }
-  | { ok: false; reason: string };
+  /** `busy`: pi is streaming/compacting; the server re-queues instead of reporting an error. See change: fix-reload-during-run. */
+  | { ok: false; reason: string; busy?: true };
 
 /** Reason emitted when the bridge has no reload path for this session. */
 const NO_RELOAD_PATH_REASON =
@@ -237,6 +238,10 @@ export const PI_DID_NOT_RELOAD_REASON =
 /** The pending-reload slot vanished or was replaced before completion was proven. */
 export const RELOAD_SUPERSEDED_REASON =
   "The reload was superseded before completion could be confirmed — see the pi terminal.";
+
+/** pi is streaming or compacting: a self-dispatched reload would be refused or queued by pi. */
+export const RELOAD_BUSY_REASON =
+  "pi is busy (streaming or compacting) — the reload will run when the session is idle.";
 
 /** The reload did not finish within the bridge's bound. */
 export const RELOAD_TIMEOUT_REASON =
@@ -829,7 +834,13 @@ export function createCommandHandler(
                 timestamp: Date.now(),
                 data: outcome.ok
                   ? { command: "/reload", status: "completed" }
-                  : { command: "/reload", status: "error", message: outcome.reason },
+                  : {
+                      command: "/reload",
+                      status: "error",
+                      message: outcome.reason,
+                      // The server re-queues a busy refusal. See change: fix-reload-during-run.
+                      ...(outcome.busy ? { busy: true as const } : {}),
+                    },
               },
             });
             return undefined;

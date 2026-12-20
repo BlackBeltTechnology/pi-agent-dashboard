@@ -22,7 +22,7 @@ import {
 
 function headlessCtx() {
   const feedback: Array<{ command: string; status: string }> = [];
-  const respawn = vi.fn(async () => {});
+  const respawn = vi.fn(async () => "completed" as const);
   const sendToSession = vi.fn(() => true);
   const ctx: DispatchReloadContext = {
     headlessPidRegistry: {
@@ -33,6 +33,7 @@ function headlessCtx() {
     isSessionConnected: () => true,
     sendToSession,
     respawn,
+    serverStartedAt: 0,
     emitCommandFeedback: (_sid, command, status) => feedback.push({ command, status }),
   };
   return { ctx, feedback, respawn, sendToSession };
@@ -80,7 +81,9 @@ describe("reload fan-out at scale (#P1)", () => {
       sendToSession,
       respawn: async (sid) => {
         respawned.push(sid);
+        return "completed" as const;
       },
+      serverStartedAt: 0,
       emitCommandFeedback: () => {},
     };
 

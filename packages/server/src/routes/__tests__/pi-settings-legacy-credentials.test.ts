@@ -40,7 +40,7 @@ describe("pi-settings legacy credentials", () => {
       networkGuard: async () => {},
       reloadConnectedSessions: () => {
         reloads += 1;
-        return 1;
+        return { reloadedSessions: 1, deferredSessions: 0 };
       },
       readDashboardConfig: () => ({}),
       fsDeps: { agentDirEnv: dir },

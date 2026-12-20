@@ -8,6 +8,8 @@ import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSafePackageManagerClass, displayLabel, PackageManagerWrapper } from "../package/package-manager-wrapper.js";
 import { registerResourceActivationRoutes } from "../routes/resource-activation-routes.js";
+import { _resetForwardedReloads, type DispatchReloadContext, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
+import { createPackageDrainReload } from "../runtime-overlay/package-drain-reload.js";
 import { type FakePiPackage, makeFakeLoader } from "../test-support/fake-pi-extensions.js";
 
 // Track mock functions
@@ -156,6 +158,84 @@ describe("PackageManagerWrapper", () => {
     expect(completions[0].success).toBe(true);
     expect(reloadFn).not.toHaveBeenCalled();
     expect(wrapper.queueState().reloadOffer).not.toBeNull();
+  });
+
+  it("#E31 install + pi update then Reload: idle headless respawned once now, busy headless once when idle, terminal-hosted /reload once, nobody both", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    _resetForwardedReloads();
+    try {
+      const status: Record<string, string> = { H1: "idle", H2: "idle", HB: "streaming", T: "idle" };
+      const pids: Record<string, number | undefined> = { H1: 1, H2: 2, HB: 3 }; // T is terminal-hosted
+      const respawned: Array<{ sid: string; kind: string }> = [];
+      const forwarded: Array<{ sid: string; text: string }> = [];
+      const feedback: Array<{ sid: string; status: string }> = [];
+      const ctx: DispatchReloadContext = {
+        headlessPidRegistry: {
+          getPid: (sid) => pids[sid],
+          listSessions: () =>
+            Object.entries(pids).map(([sessionId, pid]) => ({ sessionId, cwd: "/p", pid: pid as number, hasKeeper: false })),
+        },
+        getSession: (sid) => ({ status: status[sid] }),
+        isSessionConnected: () => true,
+        sendToSession: (sid, text) => {
+          forwarded.push({ sid, text });
+          return true;
+        },
+        respawn: async (sid, kind) => {
+          respawned.push({ sid, kind });
+          return "completed";
+        },
+        emitCommandFeedback: (sid, _c, st) => feedback.push({ sid, status: st }),
+        serverStartedAt: 0,
+      };
+      // Same wiring as server.ts.
+      const targets = () => ["H1", "H2", "HB", "T"];
+      wrapper.setRespawnSessions(async () => {
+        const ids: string[] = [];
+        for (const e of ctx.headlessPidRegistry.listSessions()) {
+          await dispatchReload(e.sessionId, ctx, { kind: "swap", trigger: "pi-core" });
+          ids.push(e.sessionId);
+        }
+        return ids;
+      });
+      wrapper.setReloadSessions(
+        createPackageDrainReload({ targets, dispatch: (sid, opts) => dispatchReload(sid, ctx, opts), onSettled: () => {} }),
+      );
+
+      // pi-core update + a package install in one run.
+      await wrapper.runExclusive(async () => "ok", { counted: "pi-core", label: "pi-core" });
+      await wrapper.run({ action: "install", source: "npm:test", scope: "global" });
+      await vi.advanceTimersByTimeAsync(1_500);
+      const offer = wrapper.queueState().reloadOffer;
+      expect(offer).toMatchObject({ packages: true, piCore: true });
+
+      const answered = wrapper.answerReload(offer!.endId, true);
+      expect(answered.ok).toBe(true);
+      await (answered as { dispatched: Promise<void> }).dispatched;
+
+      // Now: idle headless respawned once; terminal-hosted got /reload once; busy headless deferred.
+      expect(respawned.map((r) => r.sid).sort()).toEqual(["H1", "H2"]);
+      expect(forwarded).toEqual([{ sid: "T", text: "/reload" }]);
+      expect(feedback).toEqual([{ sid: "HB", status: "deferred" }]);
+
+      // The busy headless session is respawned exactly once when it goes idle.
+      status.HB = "idle";
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(respawned.map((r) => r.sid).sort()).toEqual(["H1", "H2", "HB"]);
+      expect(feedback).toEqual([{ sid: "HB", status: "deferred" }]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(respawned.map((r) => r.sid).sort()).toEqual(["H1", "H2", "HB"]);
+
+      // No session both respawned and sent /reload.
+      const sent = new Set(forwarded.map((f) => f.sid));
+      expect(respawned.filter((r) => sent.has(r.sid))).toEqual([]);
+      expect(forwarded).toHaveLength(1);
+    } finally {
+      _resetForwardedReloads();
+      vi.useRealTimers();
+    }
   });
 
   it("does NOT call reloadSessions on failure", async () => {

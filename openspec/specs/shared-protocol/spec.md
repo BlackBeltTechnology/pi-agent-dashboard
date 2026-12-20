@@ -31,7 +31,7 @@ The bridge extension SHALL send `session_heartbeat` messages at a fixed interval
 The server SHALL implement sleep-aware heartbeat detection: if the elapsed wall-clock time since the timer was set exceeds 2× the expected timeout (indicating system sleep/wake), the server SHALL grant one grace period (reset the timer) instead of immediately unregistering.
 
 Extension → Server:
-- `session_heartbeat`: keepalive signal. Fields: `sessionId` (string), optional `metrics` (ProcessMetrics).
+- `session_heartbeat`: keepalive signal. Fields: `sessionId` (string), optional `metrics` (ProcessMetrics), optional `agentRunning` (boolean), optional `settling` (boolean), optional `backgroundWork` (list of `{kind, count, label?}`), optional `sampledAt` (bridge clock, ms, when `settling` and `backgroundWork` were collected). Besides the fixed interval, the bridge may send extra heartbeats on state changes (see `bridge-heartbeat-watchdog`).
 
 #### Scenario: Normal heartbeat
 - **WHEN** the bridge sends heartbeats every 15 seconds
@@ -89,7 +89,7 @@ The `DashboardEvent` type SHALL accept `bash_output` and `command_feedback` as v
 
 `command_feedback` event data shape:
 - `command`: string
-- `status`: `"started"` | `"completed"` | `"error"`
+- `status`: `"started"` | `"deferred"` | `"completed"` | `"error"` (`deferred` is non-terminal: a reload waiting for a busy session; see `headless-reload`)
 - `message?`: string
 
 #### Scenario: Bash output event flows through pipeline

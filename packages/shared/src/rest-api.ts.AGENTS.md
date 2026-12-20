@@ -7,3 +7,5 @@ Pi runtime: `PiInstallEntry` gains `id`, `addedPath`, `removable`, `tooOld`, `mi
 
 `PI_MIRROR_SKIP_UNRESOLVED_ALIAS` = `"unresolved-role"`: the ONE core copy of the persisted `PiMirrorSkip` wire value ("unresolved alias"); `PiMirrorSkip` = `"no-provider-separator" | typeof PI_MIRROR_SKIP_UNRESOLVED_ALIAS`. Boundary-gate `roleVocabRows` keep row. See change: extract-roles-from-core (D6, D7).
 - `PackagePart`, `PackageMetaResponse` (`description?`/`version?`/`license?`/`repository?: {url, directory?}`/`homepage?`/`bugs?`/`skills?`/`parts?`), `PackageMetaApiResponse` — wire type of `GET /api/packages/meta`; server `PackageMeta` aliases it. See change: addons-package-details-dialog.
+
+**Reload counts (fix-reload-during-run):** pi-settings / legacy-credentials / pi-retry responses add optional `deferredSessions`. See change: fix-reload-during-run.

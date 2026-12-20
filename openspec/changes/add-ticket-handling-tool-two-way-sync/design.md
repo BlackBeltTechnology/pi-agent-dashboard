@@ -59,7 +59,7 @@ Rules:
 - X is `requires.ticket-cycle` from the config; when `requires` is absent or unreadable, the text says "update to the latest version".
 - Writes under `ro` do not exist for this tool (it never writes), so the "refused write" row of the matrix has no counterpart here.
 - The notice is also `details.notice`; for `compat`/`ro` it precedes the hits. Hits are never altered by the verdict.
-- The hint against `kb_search` is deliberate: a non-error result invites the agent to fall back to kb, which would return raw files of tickets the tool cannot interpret (a `provisional-keys` folder, a `comment-tombstones` file). Only `incompat` carries it, because that is where raw files mislead.
+- The hint against `kb_search` is deliberate: a non-error result invites the agent to fall back to kb, which would return raw files of tickets the tool cannot interpret (a `comment-tombstones` file). Only `incompat` carries it, because that is where raw files mislead.
 - The probe runs **before** the kb gate check (base D4), so an outdated tool never opens the db or schedules freshness work in a tree it cannot interpret.
 - The generated CI workflow pins its `tix` version (base format: no tree-level minimum version; `requires` is this layer's) and `tix pull`/`tix push` refuse to run outdated (S7 D1), so this path is for developers' pi installs, not for CI. The dashboard cannot swap versions; the extension can only warn (open question 2 of Round 5).
 
@@ -69,7 +69,6 @@ Lazy upgrade (S7 D3) means a tree can hold a few tickets that use a feature the 
 - The count is reported: line `N ticket(s) left out: tools outdated (update to >=X)` and `details.omittedTickets: [{key, reason}]` (capped at 20 keys, then a count).
 - Dropped tickets are removed where the base reads folder state (base D5 step 1): with filters, state is read for every folder **before** the kb pool is formed, so they are left out of the matching key set `K` like a filter; without filters, state is read lazily for hit folders, so they are dropped **after** the pool, at collapse. The truncation bound (base D5 step 6) holds in both cases: it argues about raw pool rows, and dropping only reduces results.
 - A ticket with an unknown `compat` key is read normally and kept.
-- Provisional keys (variant B, S3, feature `provisional-keys`, class `incompat`): once the tree declares the feature, D3 stops the search for outdated tools. An up-to-date tool lists provisional keys like others; the key may be renamed to `JNG-<N>` after the next `tix push` and pull merge. A hit returned for a provisional key is therefore short-lived: the result marks it (`details.provisional: true` per hit) when the core's key helper says so. Variant A (mint online) has no such state.
 
 ### D5 — Untrusted synced text: all of it, uniformly (builds on base "Untrusted ticket text", S8, S10, J5, G15, G17)
 Facts that raise exposure: sync now writes remote text into files. GitHub comment and body text comes from any repo writer (G15); imported JNG text came from a **publicly readable, externally commentable** project (J5) and arrives once, with `src: jira`; GitHub text arrives as hub events with `src: github` by the sync identity (S10); later remote **edits and deletions** also arrive from GitHub (S5), so text can change after review.
@@ -90,7 +89,6 @@ Facts that raise exposure: sync now writes remote text into files. GitHub commen
 ### D7 — Index freshness under sync (S8)
 - Pulled changes are merged by `tix pull` in a user's clone and reach other clones through git like any commit; in the pulling clone they are ordinary `tix` writes; and kb's walk sees them like `tix` writes (round 2 #6: no sync-awareness needed). A large pull (first import ≈ 6.3k tickets; a bulk edit) may exceed the freshness budget: the base stale line handles it. No sync-awareness is added.
 - The hub lags the remotes until someone runs `tix pull` and its commit reaches the branch being searched (`tix` warns `pull-stale` when the newest pulled event is older than 24 h). The tool answers about the **hub**; its guideline says so (D9) instead of reporting a sync time (D1).
-- Renames after push (variant B) appear to kb as delete + add; no special handling.
 
 ### D8 — Sync-layer tests and fixtures (on top of base D9)
 - Fixture config is the base template (GitHub statuses); the base's closed-by-title and per-field filter cases already cover `not-planned` and `duplicate`. No sync-layer state fixtures.
@@ -113,18 +111,17 @@ Base requirements (spec `ticket-handling-tool`) and decisions the sync layer bui
 | Risk "Second config reader next to `tix`'s (D11)" | Reader also calls the core's `checkCompatibility`; no semver lib in the extension | Additive |
 | D4 "Freshness and query execution without a kb or kb-extension change" | Step 0 before the gate check: probe (D2/D3); `incompat` returns before `openExisting` | Additive step; outcome differs only for configs the base rejects |
 | D5 "Query plan"; requirement "Damaged tickets skipped" | Step 1 folder state: version/feature-unreadable tickets dropped with a counted notice (D4). Steps 4 and 6 as in the base (with filters drops happen before the pool, via `K`; without filters after it, at collapse) | Behaviour change for those tickets (base: "Damaged tickets skipped" — omitted with a per-ticket diagnostic) |
-| D2 "Tool surface"; D6 "Result shape and untrusted data"; requirement "Untrusted ticket text" | Footer names GitHub/Jira; sanitising; `details.outdated`, `notice`, `omittedTickets`, `provisional` (D3–D5) | Footer text changes (visible output); sanitising and `details` keys additive |
-| D3 "Tickets root and folders: extracted from `tix`, shared" | Provisional-key folders pass the core key guard only when the feature is declared and the core is new enough (D4) | Additive |
+| D2 "Tool surface"; D6 "Result shape and untrusted data"; requirement "Untrusted ticket text" | Footer names GitHub/Jira; sanitising; `details.outdated`, `notice`, `omittedTickets` (D3–D5) | Footer text changes (visible output); sanitising and `details` keys additive |
 | Requirements "Filter values are validated", "Filter values use current names" | Relied on as written: states come from config; `formerly` values map with a warning, retired names are accepted (D6) | No change |
 | Requirement "Doctrine"; D8 "Doctrine (T7)" | Clause: the tool answers from the hub copy; remote changes appear after the next `tix pull` is merged (D9) | Additive text |
 | Requirements "Weighting from search_weights", "Closed tickets findable by title" | No tool change; the base template and fixtures already use the GitHub statuses (D6) | No change |
 | Requirement "Ticket folders only" | Relied on as written: no per-ticket sync file (D1) | No change |
 | Requirement "Filters on ticket fields" | Same 14 fields; `src`, remote key and URL are not fields (the key is the id, S3) | No change |
 | D10 "Budget" | Probe adds no file read (it uses the parsed config); `incompat` skips the repo schema read (D2) | Additive |
-| D9 "Tests from the measurement (T8)"; base test rows E40 / 6.59, E29 / 6.29, E31 / 6.31, E30 | Expected text differs with the sync layer (D3 matrix, footer, doctrine clause, provisional keys under variant B); sync-layer tests per D8 | Follows the rows above |
+| D9 "Tests from the measurement (T8)"; base test rows E40 / 6.59, E29 / 6.29, E31 / 6.31, E30 | Expected text differs with the sync layer (D3 matrix, footer, doctrine clause); sync-layer tests per D8 | Follows the rows above |
 
 New sync-layer requirements (no base counterpart):
-- **Unreadable tickets are left out** — tickets whose state cannot be read for version/feature reasons are omitted with a counted notice, other tickets returned (D4); provisional-key hits marked under variant B.
+- **Unreadable tickets are left out** — tickets whose state cannot be read for version/feature reasons are omitted with a counted notice, other tickets returned (D4).
 - **Deleted comments are not returned** — a tombstoned comment's text SHALL NOT be returned once the index is fresh; the tool relies on the derived `comments.md` omitting it (S5; format companion).
 
 ## Remote losses
@@ -143,7 +140,6 @@ What the hub holds and the tool searches, but GitHub/Jira cannot round-trip (the
 - [Sanitising changes visible text] → only control/bidi characters and length; unusual titles shown slightly different than stored.
 - [Deleted comment visible until re-index] → closed by the next completed refresh, not bounded by the base freshness pass (none runs with a stale gate; a pass over budget continues in the background); stale line shown in both cases; history keeps the text anyway.
 - [Dropping unreadable tickets hides them] → counted and named; `incompat` covers the whole tree case.
-- [Provisional-key hit renamed after sync (variant B)] → marked `provisional`; variant A avoids it.
 - [Lockstep versioning] → an extension updated but kb/core not (or reverse) reports a skew line as in the base; `bundled` is the core version, not the extension's.
 - [Injection through public JNG text in the import] → one-time exposure, reviewed in the import PR (S2); imported text stays in history.
 
@@ -165,7 +161,7 @@ No flag day: a repo that never enables a feature behaves as in the base.
 4. Do tombstoned comments disappear from `comments.md` or stay struck through? D5/D8 assume disappear; `add-ticket-common-format-two-way-sync` decides.
 5. ~~Should a retired-state filter value be rewritten through recorded renames instead of warning (D6)?~~ Settled by the base ("Filter values use current names"): `formerly` values are mapped with a warning, and retired names are accepted.
 6. ~~Unknown config version without `requires`: treat as `incompat`?~~ Moot: the base has no schema versions and no tree-level minimum (format Decided 2026-12-17). A config without `requires`/`features` is `ok`.
-7. Variant A vs B of key minting (S3): D4's provisional-hit marker exists only for B.
+7. ~~Variant A vs B of key minting (S3): D4's provisional-hit marker exists only for B.~~ **Decided:** variant A only (user; see ticket-handler-cli-two-way-sync D9); variant B dropped.
 8. Should the tool show the last successful sync time (needs a location outside `tickets/`, e.g. a git ref)? Currently no (D1, D9).
 9. Shipping: how does the sync layer reach installs that already run the base (compatibility / versioning of the behaviour changes in Base interaction points: config read rule, unreadable-ticket handling, footer text)? Open; not decided here.
 10. The format companion's carrier question (its Open Question 11: features on `@1` schemas vs `config@2`/`event@2`) predates the base's removal of schema versions. D2–D4 assume that features are declared in `config.yaml` and their keys in the repo schemas, with no versions. The answer must come from `add-ticket-common-format-two-way-sync`.

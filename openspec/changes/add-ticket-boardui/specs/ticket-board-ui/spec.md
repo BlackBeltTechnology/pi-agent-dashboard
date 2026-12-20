@@ -38,15 +38,15 @@ The folder menu of a ticket folder SHALL offer "Open ticket board", opening the 
 - **THEN** the board route of that folder SHALL open
 
 ### Requirement: Off per folder
-The board SHALL be switched off per folder only through the existing card-section row `pill-ticket-boardui` ("Tickets pill", Directory Settings › Session cards). When that row resolves to hidden for a folder, the sidebar entry and the "Open ticket board" menu item SHALL NOT render, and the board route SHALL show an off notice instead of the board (scenarios below).
+The board SHALL be switched off per folder only through the existing card-section row `pill-ticket-boardui` ("Tickets pill", Directory Settings › Session cards). When that row resolves to hidden for a folder, the sidebar entry and the "Open ticket board" menu item SHALL NOT render. The board route SHALL show an off notice instead of the board only when the row is hidden by a folder or global setting; a hide decided by Focus mode SHALL NOT block the route (scenarios below).
 
 #### Scenario: Hidden in a folder
 - **WHEN** `pill-ticket-boardui` is set to Hide in judo-ng's Directory Settings
 - **THEN** judo-ng SHALL show no Tickets entry and no "Open ticket board" item, and other ticket folders SHALL be unchanged
 
-#### Scenario: Hidden by Focus mode
+#### Scenario: Focus mode hides only the entry
 - **WHEN** Focus mode is on with the built-in profile and the user opens `/folder/<judo-ng>/tickets`
-- **THEN** the page SHALL show "The ticket board is hidden by Focus mode" with a control opening the Focus settings, and no `/board` request SHALL be made
+- **THEN** judo-ng SHALL show no Tickets entry and no "Open ticket board" item, and the page SHALL render the board, requesting `/board`, with no off notice
 
 #### Scenario: Deep link while off
 - **WHEN** the user opens `/folder/<judo-ng>/tickets` while the row is hidden for judo-ng

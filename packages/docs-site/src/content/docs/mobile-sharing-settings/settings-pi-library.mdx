@@ -16,7 +16,15 @@ These pages open pi's own configuration from the dashboard. The **pi** page show
 1. Open Settings and choose **pi** under *System*.
 2. **Pi runtime** names the pi version in use; **Change…** lets you pick another.
 3. Use the filter box to find a setting by name, key or description, or tick **Set or changed only** to see just the values that differ from the default. The category buttons jump to a group.
-4. Switch between **Form** and **JSON** if you prefer to edit the raw file. Saving reloads running sessions.
+4. Switch between **Form** and **JSON** if you prefer to edit the raw file. Saving reloads running sessions once each is idle.
+
+### When a session is busy
+
+A save never interrupts a session that is still working. A session counts as busy while it answers, compacts, waits to retry, or runs a flow or a background subagent. Its reload waits until it is idle, and its chat shows a note saying the reload is waiting and why. The save result counts these sessions as deferred next to the ones reloaded at once.
+
+- A reload still waiting after 10 minutes is dropped, and the chat shows an error. Reload the session yourself once it is idle.
+- Restarting the dashboard drops every waiting reload. Reload those sessions yourself afterwards.
+- The update that installs this behaviour cannot yet see flows that are already running. Let running flows finish before you update.
 
 ### Agent instructions
 

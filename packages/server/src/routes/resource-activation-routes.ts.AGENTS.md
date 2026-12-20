@@ -8,3 +8,5 @@ Write mutex moved to `pi/settings-write-lock.ts` (`withSettingsWriteLock`), shar
 `routeAdmission` dep (default fail-closed). `POST /api/resources/toggle` admits a supplied `cwd` for both scopes before computing the settings path (403 `cwd_unknown` / 503); every trust challenge it registers is for an admitted cwd. No cwd = global scope. See change: core-file-cwd-admission.
 
 Optional dep `requestPackageLoad()`: called (not awaited) after a successful `global`-scope toggle; server.ts → `requestRun({trigger:"activation"})`. Project-scope toggles never trigger it. See change: package-registered-provider-loading.
+
+**`POST /api/resources/reload` (fix-reload-during-run):** data `{reloaded, deferred}`; `reloaded` = `respawn`/`forwarded`, `deferred` = `deferred`/`merged`, `error` in neither. See change: fix-reload-during-run.

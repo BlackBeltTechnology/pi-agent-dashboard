@@ -15,7 +15,7 @@ The base change is **not** modified. This change adds a sync layer to `ticket_se
   - `ro`: search runs; first line says some tickets may not show correctly.
   - `incompat`: **no search**, neither the repo schema nor the kb db is opened, and the line tells the agent not to answer ticket questions from `kb_search`.
   - Every case is a non-error result with `details.outdated = {class, required, bundled, features}` and `details.notice`. The probe runs before the kb gate check.
-- **Unreadable tickets are left out (new).** Tickets whose state cannot be read for version/feature reasons (lazy upgrade) are dropped where the base reads folder state (base D5 step 1): with filters before the kb pool is formed (left out of the matching key set), without filters at collapse for hit folders. The result says `N ticket(s) left out: tools outdated (update to >=X)` and carries `details.omittedTickets` (capped at 20 keys). Malformed tickets stay as in the base requirement "Damaged tickets skipped" (omitted, per-ticket `details.diagnostics`, one warning line). Under key variant B, hits on provisional keys carry `details.provisional: true`.
+- **Unreadable tickets are left out (new).** Tickets whose state cannot be read for version/feature reasons (lazy upgrade) are dropped where the base reads folder state (base D5 step 1): with filters before the kb pool is formed (left out of the matching key set), without filters at collapse for hit folders. The result says `N ticket(s) left out: tools outdated (update to >=X)` and carries `details.omittedTickets` (capped at 20 keys). Malformed tickets stay as in the base requirement "Damaged tickets skipped" (omitted, per-ticket `details.diagnostics`, one warning line).
 - **Untrusted synced text, uniformly (new, on top of base "Untrusted ticket text").** There are no per-origin trust levels. The footer names GitHub/Jira as possible origins. Titles, assignees, labels and snippets are sanitised: control, ANSI and bidi/zero-width characters collapse to spaces, output is single-line, and the title is capped at 200 characters. This applies to both `condensed` and `json` output. Tool notices are fixed strings and never interpolate ticket text.
 - **Deleted comments are not returned (new).** Once the index is fresh, a tombstoned comment's text is not returned. The tool relies on the derived `comments.md` omitting it; the text stays findable until a refresh completes. The base freshness pass does not bound that window when the kb gate is stale (base D4 runs no pass) or the pass exceeds the freshness budget; those results carry the stale line.
 - **Renamed and retired states in filters: no sync rule.** The base requirement "Filter values use current names" covers them: a `formerly` value maps to the current name with a warning naming both, and a `retired: true` name is accepted. States the sync renames or retires are ordinary `formerly`/`retired` config entries. The earlier companion rule (warn with the rename target, never rewrite) is dropped.
@@ -32,12 +32,12 @@ Base requirements/decisions the sync layer builds on or overrides when in use (b
 | Tickets config (scenarios "Config fails its schema", "Repo config schema unusable"); D11 "Tickets config read in the extension" | Compatibility probe before the meta-schema check; class matrix; under `compat`/`ro` a schema failure is a notice, not invalid; no search only for `incompat` | Behaviour change: a config or repo schema written by a newer tool searches instead of failing |
 | D4 "Freshness and query execution without a kb or kb-extension change" | Probe is step 0, before the kb gate; `incompat` returns before `openExisting` | Additive step; changes outcome only for configs the base rejects |
 | D5 "Query plan" step 1 (folder state); requirement "Damaged tickets skipped" | Version/feature-unreadable tickets dropped with a counted notice | Behaviour change for those tickets (base: "Damaged tickets skipped" — omitted with a per-ticket diagnostic) |
-| Untrusted ticket text; D6 "Result shape and untrusted data" | Footer wording names GitHub/Jira; sanitising; new `details` keys (`outdated`, `notice`, `omittedTickets`, `provisional`) | Footer text changes (visible output); sanitising and `details` keys additive |
+| Untrusted ticket text; D6 "Result shape and untrusted data" | Footer wording names GitHub/Jira; sanitising; new `details` keys (`outdated`, `notice`, `omittedTickets`) | Footer text changes (visible output); sanitising and `details` keys additive |
 | Filter values are validated; Filter values use current names | Relied on as written (`formerly` mapped with warning, retired accepted) | No change |
 | Doctrine; D8 "Doctrine (T7)" | One clause (hub copy, `tix pull`) | Additive text |
 | Weighting from search_weights; Closed tickets findable by title | No tool change; base template and fixtures already use the GitHub statuses | No change |
 | Ticket folders only | Relied on as written: no per-ticket sync file exists | No change |
-| Base test rows E40 / 6.59, E29 / 6.29, E31 / 6.31, E30 | Expected text differs with the sync layer (matrix, footer, doctrine clause, provisional keys under variant B) | Follows the points above |
+| Base test rows E40 / 6.59, E29 / 6.29, E31 / 6.31, E30 | Expected text differs with the sync layer (matrix, footer, doctrine clause) | Follows the points above |
 
 ## Capabilities
 
@@ -55,7 +55,7 @@ Known state: this companion has no `specs/` yet, so `openspec validate add-ticke
 
 - `security-hardening` — synced GitHub text and public JNG text (until the freeze) reach the model; sanitising, fixed-string notices and the uniform untrusted model are tested with injection fixtures.
 - `doubt-driven-review` — the probe order (compatibility before schema, before the kb gate) and the "no kb fallback" hint for `incompat` are claims to verify by test (kb db not opened, message precedence).
-- `observability-instrumentation` — new result details: `outdated`, `notice`, `omittedTickets`, `provisional`.
+- `observability-instrumentation` — new result details: `outdated`, `notice`, `omittedTickets`.
 
 ## Shipping
 
@@ -75,7 +75,7 @@ No flag day: a repo that never declares a feature behaves as in the base.
 - `ticket_search` module:
   - step 0 probe before `openExisting`;
   - folder-state step drops unreadable-by-version tickets;
-  - result formatter adds sanitising, footer wording, `details.outdated`, `notice`, `omittedTickets` and `provisional`;
+  - result formatter adds sanitising, footer wording, `details.outdated`, `notice`, and `omittedTickets`;
 - Prompt snippet / guideline: one clause (hub copy, `tix pull`).
 - Tests and fixtures:
   - compatibility matrix (`ok`, `compat`, `ro`, `incompat`, no `requires`/`features`, meta-schema or config-schema failure under `compat`/`ro`), with a spy confirming that `openExisting` is not called for `incompat`;

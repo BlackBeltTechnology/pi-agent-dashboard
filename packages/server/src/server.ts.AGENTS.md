@@ -8,3 +8,5 @@ Alias seam wiring: `createAliasProviderRegistry({onFirstRegister: piDefaultRemir
 Installs the alias facade for core consumers: `setModelAliases(aliasProviders.facade)` next to publishing `model.aliases`. See change: extract-roles-from-core (P4).
 
 P5: early `piDefaultRemirror.seed()` removed; `createAliasProviderRegistry({onFirstRegister: seedOnFirstAtProvider(piDefaultRemirror)})` seeds on the first `@` provider only. See change: extract-roles-from-core (D4, task 5.2).
+
+**Reload fan-out (fix-reload-during-run):** `reloadConnectedSessions(trigger)` uses `classifyReload` → `{reloadedSessions, deferredSessions}` fire-and-forget; pi-core `setRespawnSessions` dispatches `kind:"swap"` per registry session (respawned + deferred ids → skip set); extension guard `reload(sid, onTerminal)`; plugin `sendToSession` + REST prompt route `/reload` text via `routeReloadPrompt`; triggers `resources`, `radius-mcp`, `pi-core`, `package`. See change: fix-reload-during-run.

@@ -76,6 +76,8 @@ export interface BridgeState {
   disposables?: Array<() => void>;
   /** True when the agent is currently in a turn (between agent_start and agent_end) */
   isAgentStreaming?: boolean;
+  /** True between `session_before_compact` and `session_compact[_failed]`. See change: fix-reload-during-run. */
+  isCompacting?: boolean;
   /**
    * The auto-namer's durable state set, carried across reload as VALUES. The
    * namer OBJECT is deliberately not carried: its closures would hold a stale
@@ -217,6 +219,8 @@ export interface BridgeInstance {
   /** Credential-vault env delivery (bridge half). See change: add-credential-vault. */
   vaultDelivery: VaultDelivery;
   connection: ConnectionManager;
+  /** Single `session_heartbeat` builder (settling + background work). See change: fix-reload-during-run. */
+  heartbeat?: import("../heartbeat.js").Heartbeat;
   commandHandler: ReturnType<typeof createCommandHandler>;
   /**
    * Process-wide inbound bounds (bash concurrency + per-connection prompt

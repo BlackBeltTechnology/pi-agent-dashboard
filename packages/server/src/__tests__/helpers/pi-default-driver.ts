@@ -126,7 +126,7 @@ export async function afterSave(home: string, fixture: AliasFixtureRecorded, row
   const app = Fastify();
   registerPiSettingsRoutes(app, {
     networkGuard: (async () => {}) as never,
-    reloadConnectedSessions: () => 0,
+    reloadConnectedSessions: () => ({ reloadedSessions: 0, deferredSessions: 0 }),
     readDashboardConfig: loadConfig,
   });
   const sync = await app.inject({ method: "POST", url: "/api/pi-settings/sync-defaults" });

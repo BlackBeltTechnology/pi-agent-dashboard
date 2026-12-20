@@ -180,3 +180,48 @@ describe("Bridge snapshot while not connected (X3)", () => {
     expect(sent.filter((t) => t === "flow_agent_started" || t === "flow_run_snapshot")).toEqual(["flow_agent_started", "flow_run_snapshot"]);
   });
 });
+
+describe("Flows bridge reports its active run as background work", () => {
+  const BW_PROBE = "dashboard:background-work";
+  const BW_CHANGED = "dashboard:background-work-changed";
+  const probe = (pi: ReturnType<typeof fakePi>) => {
+    const p = { entries: [] as unknown[] };
+    pi.events.emit(BW_PROBE, p);
+    return p.entries;
+  };
+  const changes = (pi: ReturnType<typeof fakePi>) => pi.emitted.filter((e) => e.channel === BW_CHANGED).length;
+
+  it("E27: active run answers {flow,1,label} + change signal; complete clears + signals (test-plan #E27)", () => {
+    const pi = setup();
+    expect(probe(pi)).toEqual([]);
+    pi.events.emit("flow:flow-started", { runId: "R", flowName: "batch:apply" });
+    expect(probe(pi)).toEqual([{ kind: "flow", count: 1, label: "batch:apply" }]);
+    expect(changes(pi)).toBe(1);
+    pi.events.emit("flow:complete", { runId: "R" });
+    expect(probe(pi)).toEqual([]);
+    expect(changes(pi)).toBe(2);
+  });
+
+  it("E27: pushes (never replaces) alongside another responder (test-plan #E27)", () => {
+    const pi = setup();
+    pi.events.emit("flow:flow-started", { runId: "R", flowName: "f" });
+    const p = { entries: [{ kind: "subagent", count: 2 }] as unknown[] };
+    pi.events.emit(BW_PROBE, p);
+    expect(p.entries).toHaveLength(2);
+  });
+
+  it("E27: session_shutdown clears the run and signals (test-plan #E27)", () => {
+    const pi = setup();
+    pi.events.emit("flow:flow-started", { runId: "R", flowName: "f" });
+    pi.fire("session_shutdown", {});
+    expect(probe(pi)).toEqual([]);
+    expect(changes(pi)).toBe(2);
+  });
+
+  it("E27: a rejection (no runId) is not background work (test-plan #E27)", () => {
+    const pi = setup();
+    pi.events.emit("flow:flow-started", { flowName: "f" });
+    expect(probe(pi)).toEqual([]);
+    expect(changes(pi)).toBe(0);
+  });
+});

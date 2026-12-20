@@ -2,11 +2,11 @@
 
 ### Requirement: Scaffold tickets
 
-`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set, no attachment configuration), `AGENTS.md` (guide template), `.frontmatter.yaml` (binding template, one `.schema/<kind>.json` per rule) and `.schema/` with the package's initial unversioned `<kind>.json` per kind. It SHALL refuse to run inside a submodule, never overwrite an existing file under `tickets/` or the workflow file, and report every file it skipped.
+`tix init --prefix <P>` SHALL create `tickets/` in the repository root from the package templates: `config.yaml` (with `prefix` set, no attachment configuration), `AGENTS.md` (guide template), `.frontmatter.yaml` (binding template, one `.schema/<kind>.json` per rule) and `.schema/` with the package's initial unversioned `<kind>.json` per kind. It SHALL refuse to run inside a submodule, never overwrite an existing file under `tickets/`, and report every file it skipped.
 
 #### Scenario: Fresh repository
 - **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly `guide.json`, `index.json`, `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `event.json`, `config.json` and `binding.json`, each equal to the package's `schemas/` file byte for byte, every `.frontmatter.yaml` rule SHALL name one `.schema/<kind>.json`, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, `tix: <the running package version>`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly `guide.json`, `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `event.json`, `config.json` and `binding.json`, each equal to the package's `schemas/` file byte for byte, every `.frontmatter.yaml` rule SHALL name one `.schema/<kind>.json`, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
@@ -18,11 +18,15 @@
 
 ### Requirement: Repo-owned schemas and tool version
 
-After `init` the repo schemas are the repo's own: a re-run SHALL never refresh them from a newer package. `init` SHALL write no tool-version marker into the tree; the generated CI workflow's version pin decides which `tix` checks it.
+After `init` the repo schemas are the repo's own: a re-run SHALL never refresh them from a newer package. `init` SHALL write `tix: <its own package version>` into a new `tickets/config.yaml`; a re-run SHALL leave an existing pin unchanged. Raising the pin is an edit of `config.yaml` together with `tickets/.schema/` in one commit.
 
 #### Scenario: Re-run keeps a changed repo schema
-- **WHEN** an authorised PR changed `tickets/.schema/ticket.json` and `tix init` from a newer package version runs
-- **THEN** `ticket.json` SHALL be byte-identical and listed in `result.skipped`, and no file under `tickets/` SHALL hold the package version
+- **WHEN** a PR changed `tickets/.schema/ticket.json` and `tix init` from a newer package version runs
+- **THEN** `ticket.json` SHALL be byte-identical and listed in `result.skipped`, and `config.yaml` SHALL keep its `tix:` pin unchanged
+
+#### Scenario: Init writes the pin
+- **WHEN** `tix init --prefix T` from package version `1.4.0` runs in a repository without `tickets/`
+- **THEN** `tickets/config.yaml` SHALL carry `tix: 1.4.0` and `tix validate` from version `1.4.0` SHALL pass on the result
 
 ### Requirement: Tool files ignored
 
@@ -34,7 +38,7 @@ After `init` the repo schemas are the repo's own: a re-run SHALL never refresh t
 
 ### Requirement: Git LFS tracking for attachments
 
-`tix init` SHALL ensure the repository root `.gitattributes` contains `tickets/** text eol=lf` followed by `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` contains `[lfs] fetchexclude = tickets/**`, adding each only when absent and preserving existing content, so clone, checkout and CI get attachment pointer files only. It SHALL NOT require `git-lfs` to be installed.
+`tix init` SHALL ensure the repository root `.gitattributes` contains `tickets/** text eol=lf` followed by `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` contains `[lfs] fetchexclude = tickets/**`, adding each only when absent and preserving existing content, so clone and checkout get attachment pointer files only. It SHALL NOT require `git-lfs` to be installed.
 
 #### Scenario: Idempotent LFS entries
 - **WHEN** `tix init` runs twice in a repository whose `.gitattributes` already holds other lines
@@ -112,62 +116,3 @@ An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL
 - **WHEN** `tix init --lfs-url <url>` runs and `.lfsconfig` already holds `url = <url>`
 - **THEN** `.lfsconfig` SHALL be byte-identical afterwards
 
-### Requirement: Generated CI workflow
-
-Unless `--no-ci`, `tix init` SHALL write `.github/workflows/tickets.yml` when absent. Its pull-request job SHALL run on every PR without a path filter and run `tix validate --base` against the PR base, passed through `env`, with read-only permissions. Its push job SHALL run on the default branch (`--branch`, else `origin/HEAD`), run `tix index` and commit `chore(tickets): reindex` only when `index.md` changed. Both SHALL pin the `tix` version that ran `init`.
-
-#### Scenario: Workflow pins the package version
-- **WHEN** `tix init` from package version `1.4.0` writes the workflow
-- **THEN** every `tix` invocation in it SHALL resolve to `@blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0`
-
-#### Scenario: Import label enables allowImport
-- **WHEN** a pull request carries the label `tix-import`
-- **THEN** the pull-request job SHALL run `tix validate --base` with `--allow-import`, taking the label through `env`, and without the label SHALL omit the flag
-
-#### Scenario: Reindex commits only on change
-- **WHEN** a squash merge to the default branch changes no ticket
-- **THEN** the push job SHALL create no commit
-
-#### Scenario: Least privilege
-- **WHEN** the workflow file is read
-- **THEN** the pull-request job SHALL declare `contents: read` and only the push job SHALL declare `contents: write`
-
-#### Scenario: Base ref never interpolated into a script
-- **WHEN** the workflow file is read
-- **THEN** no `run:` step SHALL contain `${{ github.base_ref }}`; the value SHALL reach it only through an `env:` entry
-
-#### Scenario: Required check never pending
-- **WHEN** a PR changes no file under `tickets/`
-- **THEN** the pull-request job SHALL still run and pass
-
-#### Scenario: Existing workflow kept
-- **WHEN** `.github/workflows/tickets.yml` already exists
-- **THEN** `tix init` SHALL leave it unchanged and list it in `result.skipped`
-
-### Requirement: Reindex push failure
-
-The push job SHALL try the fetch, reset, `tix index`, commit and push sequence at most three times; after the third failed push it SHALL pass with a `::warning::` annotation naming the failed reindex push.
-
-#### Scenario: Reindex push keeps failing
-- **WHEN** every push attempt of the push job is rejected
-- **THEN** the job SHALL exit 0 after the third attempt and print a `::warning::` line naming the failed reindex push
-
-### Requirement: Required code-owner gating
-
-`tix init` SHALL state, as a required setup step, that only authorised people change `tickets/config.yaml`, `tickets/.schema/`, `tickets/.frontmatter.yaml`, `CODEOWNERS` and the ticket CI workflow, enforced by the git host: `CODEOWNERS` covering those paths plus branch protection "Require review from Code Owners" on the default branch. It SHALL never write `CODEOWNERS`. `people` in `config.yaml` SHALL stay separate from `CODEOWNERS`.
-
-#### Scenario: Gating missing on a fresh repository
-- **WHEN** `tix init --prefix T --json` runs in a repository without `CODEOWNERS`
-- **THEN** it SHALL succeed, `result.gating.missing` SHALL list `tickets/config.yaml`, `tickets/.schema/`, `tickets/.frontmatter.yaml`, `CODEOWNERS` and `.github/workflows/tickets.yml`, stderr SHALL warn naming "Require review from Code Owners", and no `CODEOWNERS` file SHALL be created
-
-### Requirement: Gating check
-
-`tix init` SHALL check the first `CODEOWNERS` found in the order the git host uses (`.github/CODEOWNERS`, then root `CODEOWNERS`, then `docs/CODEOWNERS`), and only that file: each gated path whose last matching pattern names no owner SHALL be listed in `result.gating.missing` with a warning, never a failure. Branch protection, outside the repository, SHALL be reported as `result.gating.branchProtection: "unchecked"`.
-
-#### Scenario: Gating covered
-- **WHEN** `.github/CODEOWNERS` assigns `@org/ticket-admins` to `/tickets/config.yaml`, `/tickets/.schema/`, `/tickets/.frontmatter.yaml`, `/.github/CODEOWNERS` and `/.github/workflows/tickets.yml`, and `tix init --prefix T --json` runs
-- **THEN** `result.gating.missing` SHALL be empty, `result.gating.branchProtection` SHALL be `unchecked`, and `.github/CODEOWNERS` SHALL be byte-identical
-
-#### Scenario: Owner removed by a later pattern
-- **WHEN** `CODEOWNERS` assigns `/tickets/ @org/ticket-admins` and a later line `/tickets/.schema/` names no owner
-- **THEN** `result.gating.missing` SHALL list `tickets/.schema/`

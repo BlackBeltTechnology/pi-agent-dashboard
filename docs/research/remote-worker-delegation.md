@@ -1,0 +1,294 @@
+# Remote worker delegation — cloudroom model on pi-dashboard
+
+Research dossier. Explore-mode, spike S1–S5 done (S3 partial), no impl. Status: OPEN.
+Date: 2026-12-17.
+
+## Goal
+
+- Adapt cloudroom (`github.com/davidondrej/cloudroom`) execution model to pi-dashboard.
+- Delegate git project / worktree / session spawn to worker machines.
+- One `pi-dashboard-worker` daemon per physical machine; many coexist; each runs many sessions.
+- Worker dials OUT to dashboard server. Server reachable by workers + remote Electron.
+- Nested delegation: session on worker delegates further sessions (to any worker) via server.
+- Spawn UI / spawn API gain "delegate to worker" target.
+- Isolation = docker/podman/VM. Pi inside runs YOLO (container is boundary).
+
+## Cloudroom prior art
+
+- `core/` Rust service per machine: sandbox, harness process, queue, fsynced journal, sleep/wake, recovery. Harness keeps own agent loop. 7 harnesses (pi, Claude Code, Codex, OpenCode, ...).
+- Per-thread sandbox + own branch `room/...`.
+- RepoSync (`core/src/workspace/repo_sync.rs`): commits + pushes thread branch between turns; never force-push; never runs hooks; never pushes commits other branches own; aborts own half-done rebase via marker file.
+- Teleport (`core/src/session/teleport.rs`): stage transfer, one durable activation; moves native history; resumes same chat/model/effort Mac↔cloud.
+- Sleep after 30 min idle; wake on prompt; restart relaunches only recently-active sessions.
+- Prompt queue: fsynced receipts, `request_id` idempotency, interrupt ≠ close.
+- Auth: bearer token on every request; API on loopback; remote via Tailscale or HTTPS proxy (SSE unbuffered). Agents run as separate non-admin Linux user, no approval prompts.
+- Disk guard: warn ≤5 GB, freeze <2 GB, resume >2.5 GB.
+
+## Existing dashboard foundations
+
+- Remote bridge = paired device: `PI_DASHBOARD_URL` + `PI_DASHBOARD_TOKEN` (env only) → `packages/extension/src/bridge-ticket-client.ts` `mintBridgeTicket()` → `POST /api/ws-ticket {scope:"bridge"}`.
+- Ticket scopes closed set: `packages/server/src/auth/ws-ticket.ts` `CORE_WS_ROUTE_SCOPES = ["browser","terminal","live","bridge"]`; tickets single-use, 15 s TTL. Plugin WS routes via `ctx.registerWsRoute()` (`packages/dashboard-plugin-runtime/src/server/ws-route-registry.ts`) cannot be ticketed → `worker` must be core scope (or plugin with `peerCredential`).
+- Tiers `observe|control|operate` (`packages/shared/src/tiers.ts`); `spawn_session` needs `control` (`packages/shared/src/ws-message-tiers.ts`).
+- Spawn path: `browser-gateway.ts` `spawn_session` → `session-action-handler.ts` `handleSpawnSession` → `spawn-preflight.ts` `preflightSpawn` → `process-manager.ts` `spawnPiSession` → `chooseMechanism()` `tmux|wt|wsl-tmux|headless` (`packages/shared/src/platform/spawn-mechanism.ts`). REST twin `POST /api/session/spawn`.
+- Correlation: `PI_DASHBOARD_SPAWN_TOKEN` + `spawn-register-watchdog.ts` key on spawnToken, not mechanism → reusable for remote.
+- Seam: new mechanism `remote-worker` in `spawnPiSession`; returns `SpawnResult`; skip local `preflightSpawn` (worker preflights). `registerSpawnEnvContributor({mechanism})` union widens.
+- Worktree git ops: `packages/server/src/git-worktree/git-operations.ts` (`mergeWorktree`, `pushBranch`, `worktreeDiffStat`), routes `packages/server/src/routes/git-routes.ts` `/api/git/worktree/{diff-stat,merge,push,pr,remove}` — host filesystem only.
+- YOLO knobs: `PI_DASHBOARD_GRANT_YOLO` (`packages/server/src/access/yolo-env.ts`, value `unscoped`); path gate `PI_DASHBOARD_AGENT_PATH_GATE` / `agentPathGate` (`packages/extension/src/path-gate/`, fails closed with no UI); `ask_user` timeout `PI_EXT_PI_DASHBOARD_ASK_USER_PROMPT_TIMEOUT_SECONDS` (default 300). pi itself has no tool-approval prompts. No bash sandbox in repo.
+- Image `docker/Dockerfile` → `pi-dashboard:local` (Debian bookworm, Node 26, non-root `pi`, pi 1.8.0, tmux, gh, zrok2). `buildSpawnEnv` pins host `PI_DASHBOARD_URL` — wrong inside container.
+- Tunnels: zrok v2, tailscale, remote-access wizard, Electron remote mode (`docker-packaging` spec).
+- Security prereqs closed: `openspec/changes/archive/2026-10-22-close-container-loopback-impersonation`, `2026-10-24-harden-peer-address-identity`, `2026-10-22-fix-remote-bridge-ticket-origin`.
+- Related: `docs/research/containerized-spawn.md` (podman faster than docker on mac; secrets via 0600 file mount not `--env-file`; layout (2) per-dir node_modules volumes), `docs/research/oci-cwd-delegation.md`.
+
+## Transport decision — git bundle over worker channel
+
+Answer: most efficient.
+
+- Host snapshot: temp index (`cp .git/index tmp; GIT_INDEX_FILE=tmp git add -A; git write-tree; git commit-tree -p HEAD`) → commit incl. dirty + untracked non-ignored. Real index untouched.
+- Worker keeps bare repo cache per repo (persistent volume). Reports known heads. Server sends `git bundle create <snap> --not <worker heads>` = delta only.
+- Worker: `git worktree add -b pi/<task>` from cache; container mounts worktree.
+- Return: after each turn worker bundles `<snap>..pi/<task>` → server `git bundle verify` + `git fetch` into `refs/worker/<task>` → existing diff/merge/PR flows reuse.
+- Optional: worker with origin access fetches base from origin; bundle carries only snapshot delta.
+- Ignored dirs (`node_modules`, `dist`) never shipped; worker rebuilds; dependency volume cache per repo+lockfile hash.
+- Why not tar/rsync/OCI: tar = no delta, slow; OCI = good for untracked binaries but heavy; git packs = delta-compressed, content-addressed, verifiable, already merge-able.
+
+## Spike S1 — bundle round trip on this monorepo (host, macOS)
+
+| step | size | time |
+|---|---|---|
+| snapshot commit (22 dirty files) | — | 0.84 s |
+| full bundle (cold worker) | 276 MB | 2.96 s |
+| delta bundle (worker has HEAD) | 4.1 MB | 0.06 s |
+| tar.gz tracked+untracked (comparison) | 229 MB | 215.75 s |
+| cold worker fetch full bundle | 280 MiB pack | 3 s |
+| warm fetch delta | — | 0.09 s |
+| worktree add from cache | — | 4.90 s |
+| return bundle (3 edits, 1 new file, 2 MB random binary, 1 delete) | 1.9 MB | 0.07 s |
+| host verify + fetch return | — | 0.12 s |
+
+- Return `diff --stat` correct incl binary + deletion.
+- Pitfall: `git clone <bundle>` with non-HEAD ref → empty repo. Use `git init --bare` + `git fetch <bundle> <ref>:refs/heads/x`.
+
+## Spike S2 — same round trip inside container
+
+- Image `pi-dashboard:local`, user `pi`, cache = named volume `/cache/repo.git`, bundles mounted ro, output dir rw.
+- Cold (empty cache, full bundle, worktree add, commit, return bundle): 7.96 s wall. Return bundle 391 B.
+- Warm (cache populated): 3.11 s wall. Return bundle 390 B. Host fetch + diff correct.
+- `pi --version` = 1.8.0 in image.
+- Docker 29.1.3 on this Mac; podman not installed currently.
+
+## Spike S3 — container bridge to isolated dashboard (no LLM)
+
+- Isolated dashboard: scratch `HOME=~/.pi-spike-s3/home`, config `{"allowedHosts":["host.docker.internal"]}`, Node 26 (`~/.nvm/versions/node/v26.13.1`; Node 24 refused by engines check).
+- Start: `PI_GATEWAY_TCP=1 PI_DASHBOARD_NO_MDNS=1 node --import ./packages/shared/src/platform/native-ts-register.mjs packages/server/src/cli.ts --port 18777 --pi-port 18779 --no-tunnel`.
+- Health: production, gateway listeners unix+tcp.
+- Token: `pi-dashboard token create --label s3-worker --tier operate --url http://localhost:18777` (CLI headless issuance, no pairing UI).
+- Container: `pi-dashboard:local`, `--init -u pi`, token as 0600 file mount `/run/secrets/pi_token` → entry script exports `PI_DASHBOARD_TOKEN` (bridge reads env only).
+- Cache: `/cache` tmpfs bare repo. Workspace: `git worktree add -b pi/s3 /home/pi/workspace` from full bundle. `/workspace` not writable by pi → use home dir or pre-chowned volume.
+- Env: `PI_DASHBOARD_URL=ws://host.docker.internal:18779`, `PI_DASHBOARD_HTTP_URL=http://host.docker.internal:18777`, `PI_DASHBOARD_NO_MDNS=1`, `PI_DASHBOARD_BRIDGE=on`, `PI_DASHBOARD_AGENT_PATH_GATE=off`.
+- Launch: `tail -f /dev/null | pi --mode rpc -e /app/packages/extension/src/bridge.ts` (bridge source shipped in image at `/app/packages/extension/src/bridge.ts`).
+- Result: bridge log `http origin http://host.docker.internal:18777 (PI_DASHBOARD_HTTP_URL)`; MCP server registered; `/api/sessions` shows session cwd `/home/pi/workspace` status active.
+- NO shim needed. Spike G shim obsolete; `fix-remote-bridge-ticket-origin` works.
+- Warning: `remote identity unpinned-legacy` — bridge pinned no server identity. Worker design must pin server Ed25519 fingerprint at pairing.
+- Reverse path: `POST /api/session/<id>/prompt` with bearer → `{success:true, transmitted:true}`; container pi → `extension_error` "No API key found" (no creds) ⇒ delivery proven.
+- Creds: harness `credential_guard` blocks agent reading/mounting `~/.pi/agent/auth.json`. Helper `~/.pi-spike-s3/make-creds.sh` (user-run; api-key entries only → `creds.env` 0600, skips OAuth) prepared, not run.
+- Design implication: worker needs server-brokered / vault credential delivery, not host auth.json mounts.
+- Cleanup: container removed, scratch server stopped, token files deleted.
+
+## Spike S4 — worker daemon + coordinator plugin + relay
+
+### Code layout
+
+- Worktree `~/Project/pi-agent-dashboard-s4`, branch `spike/s4-worker` (uncommitted).
+- Package `packages/worker-spike-plugin/`: `src/server/index.ts` coordinator plugin (id `worker-spike`), `src/worker/daemon.mjs` worker daemon (plain Node 26, zero deps).
+- Plugin loaded from installed-plugin dir `~/.pi/dashboard/plugins/<id>` (symlink) under scratch HOME. No main-repo change.
+- Worktree-hosted packages NOT discovered: hoisted `node_modules` symlinks resolve `dashboard-plugin-runtime` to main repo → `findMonorepoRoot()` walks from main repo.
+- Manifest needs `claims: []` (else `manifest.claims must be an array`).
+
+### Worker channel finding (resolves Q1)
+
+- Plugin WS routes (`registerWsRoute`, even `peerCredential:"plugin"`) enforce genuinely-local peer (loopback peer + loopback Host + no forwarding) → unusable for remote workers.
+- Spike uses HTTP long-poll with paired-device bearer on `/api/plugins/worker-spike/*`. Unlisted `/api/*` ⇒ tier `operate`, fail-closed.
+- Production: core `worker` WS scope (ticketed) or keep long-poll.
+- Server idle timeout aborts long-poll ~10 s ⇒ `POLL_MS = 8_000`.
+- Reply-drop lost commands first version ⇒ fixed with seq + `ack` query param (queue keeps cmds until acked).
+
+### Coordinator routes
+
+- `POST hello {workerId,slots,runtimes,heads}`
+- `GET poll?workerId&ack`
+- `POST delegate {repo, workerId?}`
+- `GET bundle/:taskId`
+- `POST return/:taskId` (octet-stream)
+- `POST status/:taskId`
+- `POST stop/:taskId`
+- `GET state`
+
+### Sync model
+
+- `repoKey` = smallest root commit sha (`git rev-list --max-parents=0 HEAD`).
+- Worker reports heads: ≤64 per repo cache, `for-each-ref --sort=-committerdate`.
+- Server filters unknown shas via `git cat-file -e` before `git bundle create <ref> ^<have>...`.
+- Worker: bare cache `~/.pi-spike-s4/<id>/cache/<repoKey>.git`, worktree `tasks/<taskId>`.
+- Container `pi-worker-<id>-<taskId>` from `pi-dashboard:local`, `--init -u pi --memory 4g --cpus 2`.
+- Path-identical mounts of cache + worktree (worktree `.git` file points at cache path).
+- Env `GIT_CONFIG_*` safe.directory=`*`, `PI_DASHBOARD_AGENT_PATH_GATE=off`, `PI_DASHBOARD_TOKEN=relay-placeholder`.
+- Watcher every 3 s: new commit on `pi/<task>` → bundle `<snap>..pi/<task>` → `POST return` → server `git bundle verify` + `git fetch --force` into `refs/worker/<task>`. Host working tree + index untouched.
+
+### Relay
+
+- Worker listens `127.0.0.1:1910x`; container dials `host.docker.internal:1910x` for `PI_DASHBOARD_URL` (ws) and `PI_DASHBOARD_HTTP_URL`.
+- HTTP `/api/*` → dashboard origin, Authorization swapped to real bearer.
+- WS upgrade → raw TCP pipe to gateway `localhost:18779`, Host rewritten.
+- Bridge used exactly 2 paths: `POST /api/ws-ticket` + WS upgrade `/?ticket=…`.
+- Container holds no secret (verified via `docker inspect`).
+
+### Findings
+
+- LFS: bundles carry LFS pointers only; `git worktree add` smudge hit LFS server and failed (`smudge filter lfs failed`). Spike: `GIT_LFS_SKIP_SMUDGE=1` (pointers in worktree). Production: ship LFS objects separately or worker fetches from LFS remote. Image lacks `git-lfs`.
+- Hooks: commit inside container triggered repo `post-commit` LFS hook warning → worker must set `core.hooksPath=/dev/null` (cloudroom RepoSync never runs hooks).
+
+### Results (two daemons `machine-1`, `machine-2`, SLOTS=2, same Mac, Docker 29.1.3)
+
+| check | result |
+|---|---|
+| scheduler spread, 2 delegations | one per worker (least loaded ratio) |
+| cold spawn | full bundle 285.9 MB, server prep 2.1–3.5 s; worker fetch 7.5 s; worktree add 4.2–5.2 s; total 12.1–12.8 s; bridge registered ~2 s later |
+| cold spawn sessions | both `active` in `/api/sessions`, worktree cwd |
+| warm spawn (heads advertised) | delta 638 B, server prep 0.4–0.7 s, worker fetch 90 ms, worktree 4.1 s, total 4.3 s; cache survives task stop |
+| return | agent commit (1 new file, 1 MB random binary, 1 deletion) → 1,000,838 B bundle → host `refs/worker/<task>` diffstat correct |
+| capacity | 4 tasks across 2×2 slots; 5th delegate → 409 `no_worker_available` |
+| stop | `POST stop` → worker final return, `docker rm -f`, `worktree remove`, status `exited`, slot freed |
+| reverse path | `POST /api/session/<id>/prompt` → `transmitted:true` through relay |
+
+- Not done: real LLM turn (no creds), restart persistence (coordinator state in-memory), remote host (all loopback), UI.
+- Cleanup done: workers SIGINT (final returns), containers removed, scratch server stopped, token deleted, worker caches deleted. Left: `~/.pi-spike-s4/host-repo` (890 MB clone) + logs.
+
+## Spike S5 — nested delegation through worker relay
+
+### Code (same worktree `../pi-agent-dashboard-s4`, branch `spike/s4-worker`, uncommitted)
+
+- Server `packages/worker-spike-plugin/src/server/index.ts`: extracted `enqueueSpawn()` shared by `POST delegate` (root) + new `POST delegate-child?parentTaskId&childRef&workerId&target?&prompt?` (octet-stream body).
+- Task gains `parentId`, `rootId`, `depth`.
+- Limits: `MAX_DEPTH = 2` (root = 0), `MAX_TREE_TASKS = 4` (live tasks per root tree).
+- Ownership check: `parent.workerId === workerId` else 403 `parent_not_owned_by_worker`; parent exited/failed → 409 `parent_not_running`.
+- Worker `src/worker/daemon.mjs`: per-task capability `PI_WORKER_CAP` (24 random bytes, base64url, worker-local, meaningless to server) + `PI_WORKER_RELAY=http://host.docker.internal:<relay>` + `PI_WORKER_DEPTH` injected into container.
+- Relay endpoint `POST /worker/delegate` (header `x-pi-worker-cap`, JSON `{target?, prompt?}`) maps cap → taskId → `delegateChild()`.
+- `delegateChild()`: (1) `sendReturn` parent (host gets parentHead), (2) temp-index snapshot of parent worktree incl. uncommitted + untracked (`--git-path index` copy, `add -A`, `write-tree`, `commit-tree -p HEAD`), (3) `update-ref refs/child-snap/<rand>` + `git bundle create <ref> ^<parentHead>`, (4) worker bearer → `POST delegate-child`.
+- Container never talks to server API.
+
+```mermaid
+sequenceDiagram
+    participant C as Child container
+    participant W as Worker relay /worker/delegate
+    participant S as Server POST delegate-child
+    participant T as Target worker
+    C->>W: POST /worker/delegate (x-pi-worker-cap, {target, prompt})
+    W->>W: cap → taskId; sendReturn parent → host gets parentHead
+    W->>W: snapshot parent worktree (temp index, uncommitted + untracked)
+    W->>W: git bundle create <childSnap> ^<parentHead>
+    W->>S: POST delegate-child (worker bearer, octet-stream)
+    S->>S: verify limits + ownership; git bundle verify + fetch into host refs/worker-snap/<child>
+    S->>T: enqueueSpawn on target worker
+    T->>T: fetch bundle, worktree add, docker run
+```
+
+### Security finding
+
+- S4 relay forwarded all `/api/*` with worker's operate-tier bearer swapped in → container held full operator power (host spawn, delegate-child spoofing, state read).
+- Fixed: allowlist `RELAY_API_ALLOW = ["POST /api/ws-ticket"]`; else 403 `relay_path_not_allowed`.
+- Verified: container `GET /api/plugins/worker-spike/state` → 403; `POST /api/session/spawn` → 403; bad cap → 403 `bad_capability`.
+- Resolves Q2: per-session credential = worker-local capability `PI_WORKER_CAP` (24 random bytes, base64url). Server never sees cap; relay maps cap → taskId. Relay exposes only `POST /api/ws-ticket` + `POST /worker/delegate`.
+
+### Git identity finding
+
+- Image has no git identity → agent `git commit` fails (`Author identity unknown`).
+- Fix: worker injects `GIT_AUTHOR_NAME=pi-agent (<task>)`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME=pi-worker <id>`, `GIT_COMMITTER_EMAIL`.
+- Also `GIT_CONFIG_KEY_1=core.hooksPath` = `/dev/null` (hooks off).
+
+### Results (2 workers × 2 slots, same Mac)
+
+| step | result |
+|---|---|
+| root `d0` on machine-1 | cold full 285.9 MB |
+| root container → child `target:"machine-2"` | child bundle 594 B; worker 4.8 s; server prep 3.1 s (machine-2 cache cold → full 285.9 MB); child worktree carried parent uncommitted README edit + parent untracked file; child log `child snapshot of <root>` on top of `pi-worker snapshot` |
+| child `d1` → grandchild (auto target) | child bundle 324 B; delta 571 B to machine-2; server prep 101 ms; worker 2.0 s; grandchild saw `CHILD.md` (child commit) + `PARENT_UNTRACKED.md` (inherited) |
+| grandchild `d2` → great-grandchild | 409 `depth_exceeded` (maxDepth 2) |
+| root 2nd child | OK, delta 596 B |
+| root 3rd child | 409 `tree_budget_exceeded` (4 live) |
+| child commit return | host `refs/worker/<child>`; `git merge-base --is-ancestor refs/worker-snap/<root> refs/worker/<child>` true → lineage preserved in host repo (source of truth) |
+| final tree | root(m1) → child(m2) → grandchild(m2); root → child2(m1) |
+
+### Gaps / follow-ups
+
+- Limits checked server-side AFTER worker snapshot+upload (wasted ~0.4 s + bundle) → server sends limits in hello reply; worker pre-checks with `PI_WORKER_DEPTH`.
+- Auto target ignores locality → prefer parent's worker (same cache, zero transfer) when slot free.
+- No stop cascade: stopping parent leaves children running → decide cascade vs detach (cloudroom `POST /v1/sessions/{id}/detach` makes child top-level).
+- Child result not delivered to parent session (cloudroom: parent hears each finished child turn) → need child→parent report + parent `git fetch` child branch (merge back into parent worktree).
+- Agent UX: wrap `/worker/delegate` as pi skill/tool inside container (spike used `docker exec curl`, no LLM).
+- Prompt passed via query string → move to body.
+- Cleanup done: workers SIGINT, containers removed, scratch server stopped, token deleted, worker caches deleted.
+
+## Proposed architecture
+
+```mermaid
+flowchart LR
+    UI["Electron / Browser"]
+    SRV["Dashboard server"]
+    WA["Worker daemon A (machine 1)"]
+    WB["Worker daemon B (machine 2)"]
+    C1["container C1: pi YOLO + worktree pi/task"]
+    C2["container Cn"]
+    C3["container C1"]
+    UI -->|tunnel: zrok / tailscale| SRV
+    WA -->|outbound WS scope worker| SRV
+    WB -->|outbound WS scope worker| SRV
+    WA ---|unix socket| C1
+    WA ---|unix socket| C2
+    WB ---|unix socket| C3
+    SRV -.->|refs/worker/task| SRV
+```
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant S as Server
+    participant W as Worker
+    participant C as Container pi
+    U->>S: spawn(target=worker|auto)
+    S->>S: scheduler picks worker (free slots, warm repo cache)
+    S->>W: ask worker heads
+    W-->>S: known heads
+    S->>W: delta bundle
+    W->>W: git worktree add -b pi/task
+    W->>C: docker run + spawnToken
+    C->>W: bridge traffic (relay)
+    W->>S: session_register(spawnToken)
+    C->>W: turns
+    W->>S: per-turn return bundle
+    S->>S: fetch refs/worker/task
+    S->>U: diff / merge / PR UI
+```
+
+- Worker daemon (Node): pairs as device kind `worker`, tier `operate`; advertises slots, runtimes (`docker|podman|vm`), repo caches, OS/arch; commands `spawn|stop|sleep|wake|logs|sync`.
+- Worker-as-relay: containers never hold server creds; only worker needs network path to server. Per-session capability (bridge + scoped spawn) issued by server, relayed by worker.
+- Nested delegation: session calls spawn API (pi-dashboard skill) → worker relay → server scheduler → any worker. Parent/child link + depth limit + per-tree slot budget. Child return bundle base = parent branch head.
+- Server: new spawn mechanism `remote-worker`; scheduler; bundle store; `refs/worker/*` namespace; reuse spawnToken watchdog.
+- YOLO profile inside container: `PI_DASHBOARD_GRANT_YOLO=unscoped`, path gate off, short `ask_user` timeout; non-root, `--init`, no docker socket, optional egress allowlist, secrets 0600 file mount, cgroup cpu/mem limits.
+- Remote reachability: workers prefer tailscale / TLS gateway; Electron via existing tunnel; `pi_tls_` tokens enforce TLS origin.
+- Cloudroom features to defer: teleport (move session jsonl host↔worker), sleep/wake idle containers, fsynced prompt queue, disk guard.
+
+## Open questions
+
+1. ~~Worker channel: core scope `worker` vs plugin WS route with `peerCredential`.~~ RESOLVED (S4): plugin WS routes enforce local peer → remote unusable. Spike uses HTTP long-poll with paired-device bearer. Production: core `worker` WS scope (ticketed) or keep long-poll.
+2. ~~Per-session credential shape for relay (bridge + spawn, short-lived, tree-scoped).~~ RESOLVED (S5): worker-local capability `PI_WORKER_CAP` (24 random bytes, base64url, worker-local, meaningless to server). Relay maps cap → taskId; allowlist `RELAY_API_ALLOW = ["POST /api/ws-ticket"]` else 403 `relay_path_not_allowed`; relay adds `POST /worker/delegate`. Bad cap → 403 `bad_capability`.
+3. pi model credentials into container: mount `auth.json` 0600 vs server-brokered (credential vault).
+4. Return cadence: per turn vs on idle vs on demand; conflict policy when host branch moves.
+5. Dependency cache keying (lockfile hash) + cleanup.
+6. VM backend (Lima/Apple container/Gondolin) vs docker/podman for untrusted repos.
+
+## Next spikes
+
+- S3 (partial — container bridge to isolated dashboard, no LLM): done. Session appears active + prompt delivery proven. Remaining: real LLM turn needs api-key creds (OAuth refresh rotation risk; harness `credential_guard` blocks agent mounting `~/.pi/agent/auth.json`).
+- S4 (done): worker daemon + coordinator plugin + relay. Follow-ups: persist tasks/workers; core `worker` scope or long-poll decision; worker sets `core.hooksPath`; LFS transfer; worktree checkout dominates warm time (4 s) → sparse checkout or pre-warmed worktree pool; server identity pinning; spawn dialog "delegate to worker" target via `remote-worker` mechanism; Linux worker should use unix-socket relay instead of loopback TCP (Docker Desktop loopback exposure).
+- S5 (done): nested delegation through relay + capability auth. Follow-ups: server sends limits in hello reply + worker pre-check via `PI_WORKER_DEPTH` (limits currently checked server-side after snapshot+upload, ~0.4 s wasted); auto target prefers parent's worker (same cache, zero transfer); stop cascade vs detach decision; child→parent result report + parent `git fetch` child branch; agent-facing pi skill/tool wrapping `/worker/delegate`; prompt in body not query string.
+- S6: two workers (local docker + second machine) scheduling + reachability over tailscale.

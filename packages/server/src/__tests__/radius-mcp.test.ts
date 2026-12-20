@@ -32,6 +32,7 @@ import {
 import { _resetRadiusOverrideCacheForTests, setAgentDirSource } from "../auth/radius-override.js";
 import { getServerModelRuntime } from "../model-proxy/server-model-runtime.js";
 import { registerProviderAuthRoutes } from "../routes/provider-auth-routes.js";
+import { _resetForwardedReloads, type DispatchReloadContext, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
 
 let dir: string;
 let prevAgentDir: string | undefined;
@@ -67,7 +68,7 @@ function deps(over: Partial<RadiusMcpDeps> = {}): RadiusMcpDeps & { reloadCalls:
     service: realService,
     reload: async () => {
       state.reloadCalls += 1;
-      return 2;
+      return { reloaded: 2, deferred: 0 };
     },
     ...over,
   };
@@ -193,7 +194,7 @@ describe("successful write (E15, E21)", () => {
     writeMcp({ other: { command: "x" } }, { settings: { toolPrefix: "p" } });
     const d = deps();
     const r = await configureRadiusMcp(d);
-    expect(r).toMatchObject({ status: 200, body: { configured: true, written: true, name: "radius", reloaded: 2 } });
+    expect(r).toMatchObject({ status: 200, body: { configured: true, written: true, name: "radius", reloaded: 2, deferred: 0 } });
     const file = readMcp();
     expect(file.mcpServers.radius).toEqual({ url: RADIUS_MCP_URL, auth: { provider: "radius" } });
     expect(file.mcpServers.other).toEqual({ command: "x" });
@@ -264,9 +265,9 @@ describe("route tiers (E18)", () => {
 });
 
 describe("countReloads (E15, X4)", () => {
-  it("counts only respawn|forwarded", async () => {
-    const outcomes: Record<string, string> = { a: "forwarded", b: "respawn", c: "refused" };
-    expect(await countReloads(["a", "b", "c"], async (s) => outcomes[s])).toBe(2);
+  it("counts respawn|forwarded as reloaded and deferred|merged as deferred; error in neither", async () => {
+    const outcomes: Record<string, string> = { a: "forwarded", b: "respawn", c: "deferred", d: "merged", e: "error" };
+    expect(await countReloads(["a", "b", "c", "d", "e"], async (s) => outcomes[s])).toEqual({ reloaded: 2, deferred: 2 });
   });
   it("a rejecting dispatch is not counted, logged by id, never unhandled", async () => {
     const log = vi.fn();
@@ -278,7 +279,7 @@ describe("countReloads (E15, X4)", () => {
       },
       log,
     );
-    expect(n).toBe(1);
+    expect(n).toEqual({ reloaded: 1, deferred: 0 });
     expect(log).toHaveBeenCalledTimes(1);
     expect(String(log.mock.calls[0][0])).toContain("bad");
   });
@@ -294,6 +295,46 @@ describe("countReloads (E15, X4)", () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(String(log.mock.calls[0][0])).toContain("bad");
     expect(String(log.mock.calls[0][0])).not.toContain("tok-SECRET-123");
+  });
+});
+
+describe("busy-aware reload counts (#E20)", () => {
+  it("#E20 3 targets, 1 streaming → {reloaded: 2, deferred: 1}; the streaming session reloads once idle", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      _resetForwardedReloads();
+      const status: Record<string, string> = { a: "idle", b: "streaming", c: "idle" };
+      const respawned: string[] = [];
+      const feedback: string[] = [];
+      const ctx: DispatchReloadContext = {
+        headlessPidRegistry: { getPid: () => 1, listSessions: () => [] },
+        getSession: (sid) => ({ status: status[sid] }),
+        isSessionConnected: () => true,
+        sendToSession: () => true,
+        respawn: async (sid) => {
+          respawned.push(sid);
+          return "completed";
+        },
+        emitCommandFeedback: (sid, _c, st) => feedback.push(`${sid}:${st}`),
+        serverStartedAt: 0,
+      };
+      const d = deps({
+        reload: () => countReloads(["a", "b", "c"], (sid) => dispatchReload(sid, ctx, { trigger: "radius-mcp" })),
+      });
+      const r = await configureRadiusMcp(d);
+      expect(r).toMatchObject({ status: 200, body: { written: true, reloaded: 2, deferred: 1 } });
+      expect(respawned.sort()).toEqual(["a", "c"]);
+      expect(feedback).toEqual(["b:deferred"]);
+      status.b = "idle";
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(respawned.sort()).toEqual(["a", "b", "c"]);
+      expect(feedback).toEqual(["b:deferred"]);
+    } finally {
+      _resetForwardedReloads();
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -331,7 +372,7 @@ describe("via the routes (X3, X5, E21)", () => {
       registerProviderAuthRoutes(app, {
         piGateway: gw as never,
         browserGateway: {} as never,
-        radiusMcp: { service: realService, reload: async () => 1 },
+        radiusMcp: { service: realService, reload: async () => ({ reloaded: 1, deferred: 0 }) },
       });
       await app.ready();
       fs.writeFileSync(mcpFile(), "{ bad");
@@ -339,7 +380,7 @@ describe("via the routes (X3, X5, E21)", () => {
       fs.rmSync(mcpFile());
       const ok = await app.inject({ method: "POST", url: "/api/provider-auth/radius/mcp" });
       expect(ok.statusCode).toBe(200);
-      expect(JSON.parse(ok.payload)).toMatchObject({ written: true, reloaded: 1 });
+      expect(JSON.parse(ok.payload)).toMatchObject({ written: true, reloaded: 1, deferred: 0 });
       const logged = spies.flatMap((s) => s.mock.calls.map((c) => c.join(" "))).join("\n");
       expect(logged).not.toContain("tok-SECRET-123");
       await app.close();

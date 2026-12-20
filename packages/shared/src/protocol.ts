@@ -418,6 +418,37 @@ export interface SessionHeartbeatMessage {
    * See change: fix-stuck-streaming-status-latch.
    */
   agentRunning?: boolean;
+  /**
+   * True from `agent_end` until `agent_settled` (pi's retry/settle gap).
+   * Optional: a bridge that never sends it is "old" and settling never makes
+   * its session busy. The watchdog ignores it. See change: fix-reload-during-run.
+   */
+  settling?: boolean;
+  /**
+   * Detached work still running after the parent turn (flows, background
+   * subagents), collected from the additive `dashboard:background-work`
+   * probe. `kind` is plugin-defined; core reads only `count > 0`. Absent ⇒
+   * the server keeps its stored value. See change: fix-reload-during-run.
+   */
+  backgroundWork?: BackgroundWorkEntry[];
+  /** Bridge clock (ms) when the heartbeat's state was sampled. See change: fix-reload-during-run. */
+  sampledAt?: number;
+}
+
+/**
+ * In-process `pi.events` channel the core bridge emits synchronously with a
+ * `{ entries: BackgroundWorkEntry[] }` payload; every responder PUSHES its own
+ * entry (never assigns). See change: fix-reload-during-run.
+ */
+export const BACKGROUND_WORK_PROBE = "dashboard:background-work";
+/** Emitted by a responder when its count changes; triggers an immediate heartbeat. */
+export const BACKGROUND_WORK_CHANGED = "dashboard:background-work-changed";
+
+/** One background-work report on `session_heartbeat`. See change: fix-reload-during-run. */
+export interface BackgroundWorkEntry {
+  kind: string;
+  count: number;
+  label?: string;
 }
 
 export interface EventForwardMessage {

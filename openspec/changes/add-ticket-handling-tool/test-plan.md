@@ -24,7 +24,7 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E7 | Result limit | BVA | L1 | automated | fixture with ≥ 60 matching tickets | `limit` = 0, 1, 7.9, 10, 50, 51, absent; `"x"` (accepted by the fallback schema branch, coerced in `execute`) | returned counts 1, 1, 7, 10, 50, 50, 10, 10; none an error |
 | E8 | Root tickets tree | state (cwd location) | L1 | automated | temp superproject with `tickets/config.yaml` + git submodule (`protocol.file.allow=always`); see `packages/kb-extension/src/__tests__/helpers/git-repo.ts` | `ticket_search` with `ctx.cwd` = submodule dir | hits come from the superproject's `tickets/`; `details.root` = superproject path |
 | E9 | Root tickets tree | EP | L1 | automated | repo with `tickets/` but no `tickets/config.yaml` | `ticket_search` | non-error result `not a ticket repository (…)`; no kb store opened |
-| E10 | Ticket folders only | EP | L1 | automated | synthetic: `tickets/AGENTS.md`, `tickets/index.md`, `JNG-1/ticket.md` and `docs/x.md` all contain "zebrafoo" | query `zebrafoo` | exactly one result `JNG-1` |
+| E10 | Ticket folders only | EP | L1 | automated | synthetic: `tickets/AGENTS.md`, `JNG-1/ticket.md` and `docs/x.md` all contain "zebrafoo" | query `zebrafoo` | exactly one result `JNG-1` |
 | E11 | Ticket folders only | EP | L1 | automated | synthetic: `JNG-10/attachments/a-1-notes.md` contains "quokkabar", no other match | query `quokkabar` | zero results |
 | E12 | Ticket folders only | EP (source shape) | L1 | automated | kb config with single source `tickets` (dir = `<root>/tickets`) | query a ticket title | ticket found; pushed-down prefix starts with `<KEY>/` |
 | E13 | Ticket folders only | EP (multi source) | L1 | automated | two filesystem sources both covering `tickets/` (`.` and `tickets`) | query a title | one result per ticket (no duplicate keys) |
@@ -36,6 +36,7 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E19 | Filters on ticket fields | cross-file state | L1 | automated | synthetic: only `JNG-10/comments.md` matches "axolotlqq"; `JNG-10` folds to `done` | `status_category eq in-progress` | zero results; without the filter `JNG-10` is returned |
 | E20 | Filters on ticket fields | EP | L1 | automated | ticket linking `openspec/changes/archive/2026-12-01-fix-x` | `changes eq openspec/changes/archive/2026-12-01-fix-x`; `changes exists true`; `changes exists false` | first returns it; second returns it and no ticket without a linked change; third excludes it |
 | E21 | Filters on ticket fields | BVA (dates) | L1 | automated | tickets updated 2026-10-31, 2026-11-01, 2026-11-02 | `updated gte 2026-11-01` | returns the last two only |
+| E48 | Filters follow key roles / "Filter on a renamed role key" | EP | L1 | automated | `severity` (`formerly: [priority]`) + `key_roles: {priority: severity}` + `JNG-10` `severity: P1` | `priority eq P1` | `JNG-10` returned; key via `keyRoles(config)` (format "Key roles") |
 | E22 | Filtered pages fill | BVA on `PUSHDOWN_MAX` | L1 | automated | synthetic 500-ticket tree; filter matching 399 / 400 / 401 tickets | query a common word | 399, 400 → `details.pushdown = true`; 401 → `false` |
 | E23 | Filtered pages fill | EP | L1 | automated | synthetic: filter matches 5 tickets; the query word appears in 2000 other ticket files; `poolLimit` seam = 50 | query the word | all 5 matching tickets returned |
 | E24 | Filtered pages fill | BVA (truncation bound) | L1 | automated | synthetic broad tree, `poolLimit` seam = 20 | (a) page worst weighted > M − 2; (b) page worst weighted ≤ M − 2 | (a) `details.truncated = true` and a "may be incomplete" line; (b) no `truncated` |
@@ -105,10 +106,10 @@ None — the change has no UI.
 
 ## Coverage summary
 
-- Requirements covered: 20/20 (+ design D3 extraction, cache, worker loading)
-- Scenarios by class: edge 47 · perf 4 · frontend 0 · error 20
-- Scenarios by level: L1 68 · L2 0 · L3 0 · manual (—) 3
-- Scenarios by disposition: automated 68 · manual-only 3
+- Requirements covered: 21/21 (+ design D3 extraction, cache, worker loading)
+- Scenarios by class: edge 48 · perf 4 · frontend 0 · error 20
+- Scenarios by level: L1 69 · L2 0 · L3 0 · manual (—) 3
+- Scenarios by disposition: automated 69 · manual-only 3
 
 ## New infra needed
 
