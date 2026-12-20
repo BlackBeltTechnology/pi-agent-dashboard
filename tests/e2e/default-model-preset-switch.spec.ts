@@ -36,6 +36,10 @@ test.describe("Default model follows a same-page preset switch (L3, #1358)", () 
     const PA = "e2e-dm-anthropic";
     const PB = "e2e-dm-proxy";
     const original = ((await (await page.request.get("/api/config")).json()) as { data?: Record<string, unknown> }).data ?? {};
+    const before = (await (await page.request.get("/api/plugins/roles/feed")).json()) as {
+      roles: Record<string, string>;
+      activePreset: string | null;
+    };
 
     await spawnFreshGitSession(page); // roles_list + the model catalogue reach the browser through a live session
     const put = await page.request.put("/api/config", { data: { defaultModel: "@planning", defaultThinkingLevel: "" } });
@@ -60,10 +64,14 @@ test.describe("Default model follows a same-page preset switch (L3, #1358)", () 
       await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
     };
     const planningRef = async () => {
-      await page.getByTestId("roles-row-planning").click();
+      // Save leaves the role editor open (`aria-expanded`): open it only when closed.
+      if ((await page.getByTestId("roles-row-planning").getAttribute("aria-expanded")) !== "true") {
+        await page.getByTestId("roles-row-planning").click();
+      }
       const echo = ((await page.getByTestId("roles-ref-echo").textContent()) ?? "").trim();
       await page.getByTestId("roles-row-planning").click(); // close the editor
-      return echo.replace(LEVEL, "");
+      // The echo reads "saves provider/id[:level]" — keep only the model ref.
+      return (echo.split(/\s+/).find((t) => t.includes("/")) ?? echo).replace(LEVEL, "");
     };
     const row = page.getByTestId("default-model");
 
@@ -108,12 +116,15 @@ test.describe("Default model follows a same-page preset switch (L3, #1358)", () 
           data: { defaultModel: original.defaultModel ?? "", defaultThinkingLevel: original.defaultThinkingLevel ?? "" },
         })
         .catch(() => {});
-      await gotoSettings(page, "/settings/default-model").catch(() => {});
+      // REST cleanup (a UI delete races the section's first feed): drop both presets, then put the
+      // role state back — saves mirrored into PA/PB, so the live map is restored explicitly.
       for (const name of [PB, PA]) {
-        const tab = page.getByTestId(`roles-preset-tab-${name}`);
-        if (!(await tab.isVisible().catch(() => false))) continue;
-        await tab.click();
-        await page.getByTestId(`roles-preset-delete-${name}`).click();
+        await page.request.post("/api/plugins/roles/preset", { data: { action: "delete", name } }).catch(() => {});
+      }
+      if (before.activePreset) {
+        await page.request.post("/api/plugins/roles/preset", { data: { action: "load", name: before.activePreset } }).catch(() => {});
+      } else {
+        await page.request.post("/api/plugins/roles/batch", { data: { set: before.roles } }).catch(() => {});
       }
     }
   });

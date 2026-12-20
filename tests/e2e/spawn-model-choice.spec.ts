@@ -1,6 +1,7 @@
 import type { Page, WebSocket as PwWebSocket } from "@playwright/test";
 import { connectBus, expect, test } from "./fixtures.js";
 import { ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard } from "./helpers/index.js";
+import { restartDashboard } from "./helpers/windowed-session.js";
 
 /**
  * L3 — spawn model · thinking · role choice through the rendered UI
@@ -155,6 +156,8 @@ test.describe("spawn with the roles plugin disabled (L3, #C11)", () => {
     const toggle = async (enabled: boolean) => {
       const res = await page.request.post("/api/plugins/roles/toggle", { data: { enabled } });
       expect(res.ok(), `toggle roles -> ${enabled}`).toBe(true);
+      // The toggle answers `restartRequired`: restart so the plugin state is in force.
+      await restartDashboard();
     };
     const setDefault = async (defaultModel: string) => {
       const res = await page.request.put("/api/config", { data: { defaultModel, defaultThinkingLevel: "" } });

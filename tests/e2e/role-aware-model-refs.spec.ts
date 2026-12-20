@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { PLAIN_TEXT_MARKER, SUBAGENT_ALIAS_FAST_TAIL } from "../../qa/fixtures/faux-scenarios.js";
 import { connectBus, expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { restartDashboard } from "./helpers/windowed-session.js";
 
 /**
  * L3 — role-aware model refs (change: add-role-aware-model-refs).
@@ -16,7 +17,8 @@ import { gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index
  * `.pi-test-harness.json` via the Playwright baseURL — never hardcode :18000.
  *
  * X14 ("roles plugin absent") disables the roles plugin through the real
- * `POST /api/plugins/roles/toggle` route: the client's Role tab keys on the
+ * `POST /api/plugins/roles/toggle` route (+ `/api/restart`, the toggle answers
+ * `restartRequired`): the client's Role tab keys on the
  * browser alias registry, which drops a disabled plugin's provider
  * (extract-roles-from-core D3) — `GET /api/roles` is no longer the signal.
  *
@@ -31,9 +33,15 @@ const BLACKHOLE_CONFIG = "/api/plugins/blackhole/config";
 const ROLES_FEED = "/api/plugins/roles/feed";
 const ROLES_BATCH = "/api/plugins/roles/batch";
 
+/**
+ * Toggle the roles plugin. The toggle answers `restartRequired` (the loaded
+ * plugin keeps reporting `enabled` until then), so the server is restarted to
+ * put the new state in force (exemplar: flows-plugin-toggle-hidden.spec.ts).
+ */
 async function setRolesEnabled(page: Page, enabled: boolean) {
   const res = await page.request.post("/api/plugins/roles/toggle", { data: { enabled } });
   expect(res.ok(), `toggle roles -> ${enabled}`).toBe(true);
+  await restartDashboard();
 }
 
 /** The model a session currently runs (`provider/id`), read from the server's session list. */
@@ -55,12 +63,19 @@ async function spawnOnDefault(page: Page): Promise<string> {
   return id;
 }
 
-/** Expand the transcript's Agent tool row until `target` shows. */
+/**
+ * Expand the transcript's Agent tool row until `target` shows: open its burst
+ * group when collapsed, then the row itself (exemplar: background-subagents.spec.ts).
+ */
 async function revealAgentRow(page: Page, target: Locator): Promise<void> {
+  const burst = page.getByTestId("tool-burst-group").filter({ hasText: "faux alias child" }).first();
   const row = page.locator('[data-testid="tool-call-step"][data-tool-name="Agent"]').first();
   await expect(async () => {
     if (await target.first().isVisible()) return;
-    await row.click();
+    if ((await burst.count()) > 0 && (await burst.getByTestId("tool-burst-body").count()) === 0) {
+      await burst.getByTestId("tool-burst-header").click();
+    }
+    await row.locator("button").first().click();
     await expect(target.first()).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }

@@ -68,8 +68,9 @@ test.describe("multi-tab roles feed over REST writes (L3)", () => {
       .put("/api/config", { data: { defaultModel: original.defaultModel ?? "", defaultThinkingLevel: original.defaultThinkingLevel ?? "" } })
       .catch(() => {});
     await page.request.post("/api/plugins/roles/preset", { data: { action: "delete", name: PRESET } }).catch(() => {});
-    if (before.activePreset) await page.request.post("/api/plugins/roles/preset", { data: { action: "load", name: before.activePreset } }).catch(() => {});
-    else await page.request.post("/api/plugins/roles/batch", { data: { set: before.roles } }).catch(() => {});
+    // A save also mirrors into the active preset, so reloading that preset would keep this test's values:
+    // put the live map back instead (the batch mirrors it into the still-active preset, when there is one).
+    await page.request.post("/api/plugins/roles/batch", { data: { set: before.roles } }).catch(() => {});
   });
 
   test("#C23: A's save acks B's equal staged edit and updates B's planning + Default model rows", async ({ page, context }) => {
@@ -87,7 +88,8 @@ test.describe("multi-tab roles feed over REST writes (L3)", () => {
       await save(page);
 
       await expect(b.getByTestId("roles-row-vision-dirty")).toHaveCount(0, { timeout: 15_000 });
-      await expect(b.getByTestId("roles-row-planning")).toContainText("model-x", { timeout: 15_000 });
+      // `roles-row-planning` is the `@planning` name toggle; the model shows in its row wrapper.
+      await expect(b.getByTestId("roles-row-wrap-planning")).toContainText("model-x", { timeout: 15_000 });
       await expect(b.getByTestId("default-model").getByTestId("model-trigger-role-ref")).toContainText(X, { timeout: 15_000 });
       expect(await b.evaluate(() => (window as unknown as { __e2eDoc?: string }).__e2eDoc)).toBe("c23");
     } finally {
