@@ -20,7 +20,8 @@ import {
   handleSendPrompt,
   respawnForRuntimeSwap,
 } from "../browser-handlers/session-action-handler.js";
-import { dispatchReload } from "../rpc-keeper/dispatch-reload.js";
+import { _resetForwardedReloads, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
+import { _resetReloadLiveness, _setReloadLiveness } from "../rpc-keeper/reload-liveness.js";
 import { spawnPiSession } from "../spawn-process/process-manager.js";
 
 type SentMessage = { type: string; [k: string]: unknown };
@@ -46,6 +47,9 @@ function makeCtx(
     ...(options.pidBySession ?? {}),
   };
   const sessions: Record<string, any> = { ...(options.sessions ?? {}) };
+  // The fixture session has been connected before: a disconnected one is then
+  // judged by the D4 rule, not the 120 s server-start window.
+  for (const sid of Object.keys(sessions)) _setReloadLiveness(sid, { everConnected: true });
 
   const ctx = {
     ws: { readyState: 1 } as any,
@@ -126,6 +130,15 @@ function findFeedback(events: InsertedEvent[]) {
     .map((e) => e.event.data);
 }
 
+beforeEach(() => {
+  _resetForwardedReloads();
+  _resetReloadLiveness();
+});
+afterEach(() => {
+  _resetForwardedReloads();
+  _resetReloadLiveness();
+});
+
 describe("handleHeadlessReload — happy path", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
@@ -181,7 +194,7 @@ describe("handleHeadlessReload — streaming session", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it("rejects reload when session is streaming; no kill, no spawn", async () => {
+  it("last-moment busy check: a streaming session returns `busy` — no kill, no spawn, no feedback", async () => {
     const { ctx, killCalls, insertedEvents } = makeCtx({
       pidBySession: { S1: 1234 },
       sessions: {
@@ -194,18 +207,15 @@ describe("handleHeadlessReload — streaming session", () => {
       },
     });
 
-    await handleHeadlessReload(
+    const result = await handleHeadlessReload(
       { type: "send_prompt", sessionId: "S1", text: "/reload" } as any,
       ctx,
     );
 
+    expect(result).toBe("busy");
     expect(killCalls).toEqual([]);
     expect(spawnPiSession).not.toHaveBeenCalled();
-
-    const feedback = findFeedback(insertedEvents);
-    expect(feedback).toHaveLength(1);
-    expect(feedback[0].status).toBe("error");
-    expect(String(feedback[0].message)).toMatch(/response/i);
+    expect(findFeedback(insertedEvents)).toEqual([]);
   });
 });
 
@@ -355,8 +365,8 @@ describe("handleHeadlessReload — concurrent calls", () => {
         ctx,
       ),
     ]);
-    expect(r1).toBeUndefined();
-    expect(r2).toBeUndefined();
+    expect(r1).toBe("completed");
+    expect(r2).toBe("completed");
 
     // First call kills the original; second call observes no PID and kills noop.
     expect(killCalls.length).toBeGreaterThanOrEqual(1);
@@ -704,27 +714,50 @@ describe("respawnForRuntimeSwap", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it("#E10 respawns a connected STREAMING headless session (streaming guard does not apply)", async () => {
-    // A runtime swap replaces the process, so the guard that protects an
-    // in-flight run from a mid-stream respawn does not apply: a reload would
-    // be refused here, a swap must not be.
-    (spawnPiSession as any).mockResolvedValueOnce({
-      success: true,
-      pid: 4242,
-      process: { _fake: true },
-    });
+  it("#E10 a swap of a connected STREAMING headless session is busy: no kill/spawn, and the queue swaps it once idle", async () => {
+    // fix-reload-during-run: a swap now follows the reload busy policy — never
+    // mid-run; `respawnForRuntimeSwap` reports `busy` (re-queued by the queue).
+    vi.useFakeTimers();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      (spawnPiSession as any).mockResolvedValue({
+        success: true,
+        pid: 4242,
+        process: { _fake: true },
+      });
 
+      const { ctx, killCalls, sessions, insertedEvents } = makeCtx({
+        pidBySession: { S1: 1234 },
+        connected: true,
+        sessions: {
+          S1: { id: "S1", cwd: "/p", sessionFile: "/p/s.jsonl", status: "streaming" },
+        },
+      });
+
+      expect(await respawnForRuntimeSwap("S1", ctx)).toBe("busy");
+      expect(spawnPiSession).not.toHaveBeenCalled();
+      expect(killCalls).toEqual([]);
+
+      // Through the ladder: queued (one deferred notice), swapped once idle.
+      const reloadCtx = buildDispatchReloadContext(ctx);
+      expect(await dispatchReload("S1", reloadCtx, { kind: "swap" })).toBe("deferred");
+      expect(findFeedback(insertedEvents).filter((f) => f.status === "deferred")).toHaveLength(1);
+      sessions.S1.status = "idle";
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(spawnPiSession).toHaveBeenCalledTimes(1);
+      expect(killCalls).toEqual(["S1"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("#E10 an idle headless swap respawns and returns completed", async () => {
+    (spawnPiSession as any).mockResolvedValueOnce({ success: true, pid: 4242, process: { _fake: true } });
     const { ctx, killCalls } = makeCtx({
       pidBySession: { S1: 1234 },
-      connected: true,
-      sessions: {
-        S1: { id: "S1", cwd: "/p", sessionFile: "/p/s.jsonl", status: "streaming" },
-      },
+      sessions: { S1: { id: "S1", cwd: "/p", sessionFile: "/p/s.jsonl", status: "idle" } },
     });
-
-    await respawnForRuntimeSwap("S1", ctx);
-
-    expect(spawnPiSession).toHaveBeenCalledTimes(1);
+    expect(await respawnForRuntimeSwap("S1", ctx)).toBe("completed");
     expect(killCalls).toEqual(["S1"]);
   });
 

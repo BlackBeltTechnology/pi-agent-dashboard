@@ -138,6 +138,8 @@ export interface PutPiRetryPolicyResult {
   policy: PiRetryPolicy;
   /** How many connected sessions were reloaded to apply the new policy. */
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
 }
 
 export type PutPiRetryPolicyResponse = ApiResponse<PutPiRetryPolicyResult>;
@@ -201,6 +203,8 @@ export interface PiSettingsWriteResponse {
   raw: string;
   etag: string;
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
   /** Raw writes only: managed keys whose submitted value was replaced from disk. */
   restoredKeys?: string[];
   /** Plain-text API keys still in settings.json after the write (a raw save can add or drop some). */
@@ -253,6 +257,8 @@ export interface PiLegacyCredentialsResponse {
   raw: string;
   etag: string;
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
   legacyCredentials: PiLegacyCredential[];
 }
 

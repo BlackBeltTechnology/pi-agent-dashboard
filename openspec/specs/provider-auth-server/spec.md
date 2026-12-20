@@ -902,7 +902,7 @@ Every refusal body SHALL carry `error` text plus a stable domain-prefixed `code`
 3. `models.json` `radius` override present → HTTP 409 `provider_auth.radius_mcp_overridden`;
 4. `mcp.json` unparseable → HTTP 409 `provider_auth.radius_mcp_write_refused` (`reason: "unparseable"`);
 5. already configured (as `GET` defines it) → no-op `{ configured: true, written: false }`;
-6. otherwise write. The write SHALL touch exactly one global entry through the `mcp-client` config writer's single-entry save operation (defined by `migrate-mcp-to-pi-builtin`; this requirement cannot be implemented before that change lands): either the URL-matched entry with `auth: { provider: "radius" }` set and its `oauth` key removed, or a new `{ url, auth: { provider: "radius" } }` entry under the computed name. Within that write, every other entry and key SHALL be preserved. A writer refusal SHALL map to HTTP 409 `provider_auth.radius_mcp_write_refused` with `vars.reason`, and nothing SHALL be written. After a successful write the server SHALL dispatch `/reload` to every reload fan-out target through `dispatchReload`, and answer `{ configured: true, written: true, name, reloaded }`, where `reloaded` counts only targets whose outcome was an actual reload (`respawn` or `forwarded`) — a busy (`refused`) or undeliverable (`error`) target SHALL NOT be counted. Neither the request body, nor credentials, nor any header value SHALL be logged.
+6. otherwise write. The write SHALL touch exactly one global entry through the `mcp-client` config writer's single-entry save operation (defined by `migrate-mcp-to-pi-builtin`; this requirement cannot be implemented before that change lands): either the URL-matched entry with `auth: { provider: "radius" }` set and its `oauth` key removed, or a new `{ url, auth: { provider: "radius" } }` entry under the computed name. Within that write, every other entry and key SHALL be preserved. A writer refusal SHALL map to HTTP 409 `provider_auth.radius_mcp_write_refused` with `vars.reason`, and nothing SHALL be written. After a successful write the server SHALL dispatch `/reload` to every reload fan-out target through `dispatchReload`, and answer `{ configured: true, written: true, name, reloaded, deferred }`, where `reloaded` counts only targets whose outcome was an actual reload (`respawn` or `forwarded`), `deferred` counts busy targets queued until idle (see `headless-reload`), and an undeliverable (`error`) target is counted in neither. Neither the request body, nor credentials, nor any header value SHALL be logged.
 
 #### Scenario: Configure on a fresh install
 - **WHEN** a `radius` OAuth credential is stored, `mcp.json` has no server with the Radius MCP URL and no server named `radius`, and a client posts `POST /api/provider-auth/radius/mcp`
@@ -910,8 +910,9 @@ Every refusal body SHALL carry `error` text plus a stable domain-prefixed `code`
 - **AND** the response SHALL carry `written: true` and every fan-out target SHALL have been dispatched `/reload` via `dispatchReload`
 
 #### Scenario: Busy session is not counted as reloaded
-- **WHEN** a write succeeds with three fan-out targets of which one is streaming and refused by `dispatchReload`
-- **THEN** the response SHALL carry `reloaded: 2`
+- **WHEN** a write succeeds with three fan-out targets of which one is streaming and deferred by `dispatchReload`
+- **THEN** the response SHALL carry `reloaded: 2` and `deferred: 1`
+- **AND** the streaming session SHALL be reloaded once it is idle
 
 #### Scenario: Existing URL entry is upgraded in place
 - **WHEN** `mcp.json` holds `mcpServers.gw = { url: "https://radius.pi.dev/mcp/", oauth: { clientId: "x" }, exposure: "codemode" }`

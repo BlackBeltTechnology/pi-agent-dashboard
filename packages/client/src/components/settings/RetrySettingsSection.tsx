@@ -32,6 +32,7 @@ import {
   putPiRetryPolicy,
 } from "../../lib/api/pi-retry-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { savedReloadText } from "../../lib/reload-counts-text.js";
 import { HelpTip, NumberInput, Row, Switch } from "./kit/index.js";
 
 /** Attempt count above which the tail exceeds a day at default base — warn (never cap). */
@@ -40,7 +41,7 @@ const LONG_TAIL_ATTEMPTS = 20;
 interface Props {
   /** Injectable for tests. Defaults to the REST helpers. */
   load?: () => Promise<PiRetryPolicy>;
-  save?: (p: PiRetryPolicy) => Promise<{ policy: PiRetryPolicy; reloadedSessions: number }>;
+  save?: (p: PiRetryPolicy) => Promise<{ policy: PiRetryPolicy; reloadedSessions: number; deferredSessions?: number }>;
 }
 
 /** One decimal at most, trailing zero dropped (`7.4`, `6`). */
@@ -313,10 +314,7 @@ export function RetrySettingsSection({ load = getPiRetryPolicy, save = putPiRetr
     try {
       const res = await save(toPolicy(form));
       setOriginalForm(form);
-      setStatus(
-        i18nT("retry.saved", { n: res.reloadedSessions },
-          `Saved. Reloaded ${res.reloadedSessions} connected session(s).`),
-      );
+      setStatus(savedReloadText("retry", res.reloadedSessions, res.deferredSessions));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       throw e;

@@ -104,9 +104,13 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       if (eventType === "turn_start") inst.flushCompactions(ctx, "turn_start");
       // Adaptive process-scan cadence hooks. See change: optimize-polling-hot-paths.
       feedPollingEvent(eventType, event, inst.polling);
+      if (eventType === "session_compact") inst.shared.isCompacting = false;
       // Track agent streaming state (survives reconnect/reload)
       if (eventType === "agent_start") {
         inst.shared.isAgentStreaming = true;
+        // A new turn supersedes a settle that never arrived. See change: fix-reload-during-run.
+        inst.heartbeat?.setSettling(false);
+        inst.heartbeat?.sendNow();
         // Abort latch (resumption hook): if a user abort is still latched when
         // pi fires a fresh agent_start for the aborted turn (no intervening
         // user prompt cleared it), abort again. See change:
@@ -137,6 +141,9 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
         // retired with agent-settled.ts. See changes: adopt-pi-074-080-features
         // (A.1), retry-forever-with-stop-control, update-pi-core-0-85-adopt-apis.
         inst.shared.isAgentStreaming = false;
+        // Settle done: the beat is sampled AFTER settling is cleared. See change: fix-reload-during-run.
+        inst.heartbeat?.setSettling(false);
+        inst.heartbeat?.sendNow();
         inst.abortLatch.clear(inst.sessionId);
         // Drain point. See change: count-non-message-usage.
         inst.drainUsage(ctx);
@@ -164,6 +171,9 @@ export function registerEnrichedForwarders(inst: BridgeInstance): void {
       }
       if (eventType === "agent_end") {
         inst.shared.isAgentStreaming = false;
+        // Settling window opens: the server must not treat the session as idle yet. See change: fix-reload-during-run.
+        inst.heartbeat?.setSettling(true);
+        inst.heartbeat?.sendNow();
         inst.providerPump?.check();
         // Provider-retry synthesis: an error agent_end means an attempt just
         // failed and (optimistically) another is coming — emit the WAITING
@@ -625,6 +635,9 @@ export function registerPassThroughForwarders(inst: BridgeInstance): void {
       if (!inst.sessionReady) return;
       // Same choke point as the enriched loop (D5).
       inst.coalescer.flush();
+      // Compaction in flight (a forwarded reload then reports busy). See change: fix-reload-during-run.
+      if (eventType === "session_before_compact") inst.shared.isCompacting = true;
+      else if (eventType === "session_compact_failed") inst.shared.isCompacting = false;
       const forwarded = redactPassThrough(event);
       const msg = mapEventToProtocol(inst.sessionId, forwarded);
       inst.connection.send(msg);

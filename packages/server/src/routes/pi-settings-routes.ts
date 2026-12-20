@@ -100,8 +100,11 @@ export function registerPiSettingsRoutes(
   fastify: FastifyInstance,
   deps: {
     networkGuard: NetworkGuard;
-    /** Reload every connected session; returns how many were signalled. */
-    reloadConnectedSessions: () => number;
+    /**
+     * Reload every target session, fire-and-forget: `reloadedSessions` started
+     * now, `deferredSessions` queued until idle. See change: fix-reload-during-run.
+     */
+    reloadConnectedSessions: (trigger?: string) => { reloadedSessions: number; deferredSessions: number };
     /** Persisted dashboard defaults (read inside the lock by the mirror). */
     readDashboardConfig: () => DashboardDefaults;
     /** Test seam: agent dir / fs overrides. */
@@ -155,7 +158,7 @@ export function registerPiSettingsRoutes(
   const ok = (route: string, r: Extract<PiSettingsWriteResult, { ok: true }>): PiSettingsWriteResponse => {
     // Apply to running sessions only after a successful write.
     themeLister.invalidate();
-    const reloadedSessions = reloadConnectedSessions();
+    const { reloadedSessions, deferredSessions } = reloadConnectedSessions("settings");
     logWrite(route, "ok", reloadedSessions);
     return {
       success: true,
@@ -163,6 +166,7 @@ export function registerPiSettingsRoutes(
       raw: r.state.raw,
       etag: r.state.etag,
       reloadedSessions,
+      deferredSessions,
       legacyCredentials: detectLegacyCredentials(r.state.settings, readAuthSnapshotUnlocked()),
       ...(r.restoredKeys ? { restoredKeys: r.restoredKeys } : {}),
     };
@@ -249,7 +253,7 @@ export function registerPiSettingsRoutes(
       const r = await applyLegacyCredentialActions(actions as LegacyAction[], baseEtag, fsDeps);
       if (r.ok) {
         themeLister.invalidate();
-        const reloadedSessions = reloadConnectedSessions();
+        const { reloadedSessions, deferredSessions } = reloadConnectedSessions("settings");
         logWrite("legacy-credentials", "ok", reloadedSessions);
         return {
           success: true,
@@ -257,6 +261,7 @@ export function registerPiSettingsRoutes(
           raw: r.state.raw,
           etag: r.state.etag,
           reloadedSessions,
+          deferredSessions,
           legacyCredentials: r.legacy,
         } satisfies PiLegacyCredentialsResponse;
       }

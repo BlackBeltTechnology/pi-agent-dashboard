@@ -5,19 +5,28 @@
  *
  * See change: fix-out-of-band-reload (test-plan #E3, #E4, #E5, #X3, #X8).
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { handleSendPrompt } from "../browser-handlers/session-action-handler.js";
 import { isBareReloadCommand } from "../browser-handlers/session-action-helpers.js";
 import {
   _resetForwardedReloads,
   type DispatchReloadContext,
   dispatchReload,
-  RELOAD_BUSY_MESSAGE,
-  RELOAD_COMPACTING_MESSAGE,
 } from "../rpc-keeper/dispatch-reload.js";
+import { _resetReloadLiveness } from "../rpc-keeper/reload-liveness.js";
 
 // The forwarded-reload watch is module-level; isolate it between tests.
 // See change: fix-terminal-session-dashboard-reload.
-afterEach(() => _resetForwardedReloads());
+beforeEach(() => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  _resetForwardedReloads();
+  _resetReloadLiveness();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function msg(overrides: Partial<{ text: string; images: unknown[]; sessionId: string }> = {}) {
   return {
@@ -39,7 +48,7 @@ interface HarnessOpts {
 
 function harness(opts: HarnessOpts = {}) {
   const sendToSession = vi.fn(() => opts.sendOk ?? true);
-  const respawn = vi.fn(async () => {});
+  const respawn = vi.fn(async () => "completed" as const);
   const feedback: Array<{ command: string; status: string; message?: string }> = [];
   const ctx: DispatchReloadContext = {
     headlessPidRegistry: {
@@ -53,6 +62,7 @@ function harness(opts: HarnessOpts = {}) {
     isSessionConnected: () => opts.connected ?? false,
     sendToSession,
     respawn,
+    serverStartedAt: 0,
     emitCommandFeedback: (_sid, command, status, message) =>
       feedback.push({ command, status, message }),
   };
@@ -110,7 +120,7 @@ describe("dispatchReload — non-keeper branches", () => {
     const h = harness({ connected: true, pid: 4242 });
     const outcome = await dispatchReload("S1", h.ctx);
     expect(outcome).toBe("respawn");
-    expect(h.respawn).toHaveBeenCalledWith("S1", { ignoreStreamingGuard: true });
+    expect(h.respawn).toHaveBeenCalledWith("S1", "reload");
     expect(h.sendToSession).not.toHaveBeenCalled();
   });
 
@@ -137,24 +147,27 @@ describe("dispatchReload — non-keeper branches", () => {
     expect(h.feedback[0]).toMatchObject({ command: "/reload", status: "error" });
   });
 
-  it("refuses a compacting session: no respawn, wait wording (#X8)", async () => {
+  it("defers a compacting session: no respawn, one deferred notice, reloaded once idle (#X8)", async () => {
+    vi.useFakeTimers();
     const h = harness({ compacting: true, pid: 4242, connected: true });
     const outcome = await dispatchReload("S1", h.ctx);
-    expect(outcome).toBe("refused");
+    expect(outcome).toBe("deferred");
     expect(h.respawn).not.toHaveBeenCalled();
-    expect(h.feedback).toEqual([
-      { command: "/reload", status: "error", message: RELOAD_COMPACTING_MESSAGE },
-    ]);
+    expect(h.feedback).toHaveLength(1);
+    expect(h.feedback[0]).toMatchObject({ command: "/reload", status: "deferred" });
+    expect(h.feedback[0].message).toMatch(/compaction/);
   });
 
-  it("refuses a connected streaming session with pi's wait wording (#X5)", async () => {
+  it("defers a connected streaming session: no respawn, one deferred notice, no error (#X5)", async () => {
+    vi.useFakeTimers();
     const h = harness({ status: "streaming", connected: true, pid: 42 });
     const outcome = await dispatchReload("S1", h.ctx);
-    expect(outcome).toBe("refused");
+    expect(outcome).toBe("deferred");
     expect(h.respawn).not.toHaveBeenCalled();
-    expect(h.feedback).toEqual([
-      { command: "/reload", status: "error", message: RELOAD_BUSY_MESSAGE },
-    ]);
+    expect(h.feedback).toHaveLength(1);
+    expect(h.feedback[0]).toMatchObject({ command: "/reload", status: "deferred" });
+    expect(h.feedback[0].message).toMatch(/responding/);
+    expect(h.feedback.some((f) => f.status === "error")).toBe(false);
   });
 
   it("emits an error for an unknown session", async () => {
@@ -162,5 +175,59 @@ describe("dispatchReload — non-keeper branches", () => {
     const outcome = await dispatchReload("S1", h.ctx);
     expect(outcome).toBe("error");
     expect(h.feedback).toHaveLength(1);
+  });
+});
+
+// ── Arg-form `/reload …` text waits on the same busy rule (#E17) ─────────
+// See change: fix-reload-during-run (test-plan #E17).
+describe("handleSendPrompt — arg-form /reload gating (#E17)", () => {
+  function promptCtx(status: string) {
+    const sessions: Record<string, any> = {
+      S1: { id: "S1", cwd: "/p", sessionFile: "/p/s.jsonl", status },
+    };
+    const feedback: Array<{ command: string; status: string }> = [];
+    const sendToSession = vi.fn().mockReturnValue(true);
+    const ctx = {
+      ws: { readyState: 1 },
+      sessionManager: { get: (sid: string) => sessions[sid], update: vi.fn(), unregister: vi.fn() },
+      piGateway: { sendToSession, isSessionConnected: vi.fn().mockReturnValue(true) },
+      headlessPidRegistry: { getPid: () => undefined, listSessions: () => [] },
+      pendingResumeRegistry: { record: vi.fn(), consume: vi.fn() },
+      pendingDashboardSpawns: new Map<string, number>(),
+      eventStore: {
+        insertEvent: (_sid: string, e: { data: { command: string; status: string } }) => {
+          feedback.push({ command: e.data.command, status: e.data.status });
+          return 1;
+        },
+      },
+      broadcast: () => {},
+      sendTo: () => {},
+    } as any;
+    return { ctx, sessions, sendToSession, feedback };
+  }
+  const prompt = { type: "send_prompt", sessionId: "S1", text: "/reload x" } as any;
+
+  it("#E17 (a) busy: not forwarded while busy, one deferred notice, forwarded unchanged once idle", async () => {
+    vi.useFakeTimers();
+    const h = promptCtx("streaming");
+    await handleSendPrompt(prompt, h.ctx);
+    expect(h.sendToSession).not.toHaveBeenCalled();
+    expect(h.feedback).toEqual([{ command: "/reload", status: "deferred" }]);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(h.sendToSession).not.toHaveBeenCalled();
+    h.sessions.S1.status = "idle";
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(h.sendToSession).toHaveBeenCalledTimes(1);
+    expect(h.sendToSession).toHaveBeenCalledWith("S1", prompt);
+    expect(h.feedback).toEqual([{ command: "/reload", status: "deferred" }]);
+  });
+
+  it("#E17 (b) idle: forwarded unchanged at once, no deferred notice", async () => {
+    vi.useFakeTimers();
+    const h = promptCtx("idle");
+    await handleSendPrompt(prompt, h.ctx);
+    expect(h.sendToSession).toHaveBeenCalledTimes(1);
+    expect(h.sendToSession).toHaveBeenCalledWith("S1", prompt);
+    expect(h.feedback).toEqual([]);
   });
 });

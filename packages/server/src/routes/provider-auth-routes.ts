@@ -111,7 +111,7 @@ export interface ProviderAuthRouteDeps {
    */
   radiusMcp?: {
     service: () => RadiusMcpService;
-    reload: () => Promise<number>;
+    reload: () => Promise<{ reloaded: number; deferred: number }>;
   };
   /**
    * Browse confinement for `GET /api/provider-auth/key-file`: the shared-root

@@ -105,6 +105,8 @@ export async function submitResourceTrust(
 export interface ReloadResourceSessionsResult {
   ok: boolean;
   reloaded: number;
+  /** Sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferred: number;
   status: number;
   error?: string;
 }
@@ -119,10 +121,11 @@ export async function reloadResourceSessions(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ scope, cwd }),
   });
-  const body = (await res.json().catch(() => ({}))) as ApiEnvelope<{ reloaded?: number }>;
+  const body = (await res.json().catch(() => ({}))) as ApiEnvelope<{ reloaded?: number; deferred?: number }>;
   return {
     ok: res.ok && body?.success === true,
     reloaded: body?.data?.reloaded ?? 0,
+    deferred: body?.data?.deferred ?? 0,
     status: res.status,
     error: body?.error,
   };

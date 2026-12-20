@@ -42,6 +42,7 @@ import {
   syncPiDefaults,
 } from "../../lib/api/pi-settings-api.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
+import { savedReloadText } from "../../lib/reload-counts-text.js";
 import { copyText } from "../../lib/util/clipboard.js";
 import { formatManagedValue, type ManagedEntry } from "./format-managed-value.js";
 import { buildScopeCatalogue, type ScopeCatalogue, sameScopeEntries } from "../../lib/model-scope.js";
@@ -569,6 +570,7 @@ export function PiSettingsPage({
       let etag = state.etag;
       let cleaned: string[] = [];
       let reloaded = 0;
+      let deferred = 0;
 
       // 3. Legacy cleanup, then rebase on its snapshot WITHOUT wiping the user's form.
       if (queueSize > 0) {
@@ -579,6 +581,7 @@ export function PiSettingsPage({
           );
           etag = res.etag;
           reloaded += res.reloadedSessions;
+          deferred += res.deferredSessions ?? 0;
           cleaned = Object.keys(queue);
           setLoaded((prev) => ({
             ...(prev as PiSettingsReadResponse),
@@ -613,12 +616,14 @@ export function PiSettingsPage({
         const res = await save({ mode: "json", raw: stripped ?? jsonText, baseEtag: etag });
         adopt(res);
         reloaded += res.reloadedSessions;
+        deferred += res.deferredSessions ?? 0;
       } else if (Object.keys(patch).length > 0) {
         const res = await save({ mode: "form", patch: patch as PiSettingsPatch, baseEtag: etag });
         adopt(res);
         reloaded += res.reloadedSessions;
+        deferred += res.deferredSessions ?? 0;
       }
-      return reloaded;
+      return { reloaded, deferred };
     },
     [errors, scopeActive, scope, scopeDirty, scopeError, form, formBase, queue, queueSize, migrate, save, adopt],
   );
@@ -628,10 +633,10 @@ export function PiSettingsPage({
     if (!loaded) throw new Error("pi settings not loaded");
     clearMessages();
     try {
-      let reloaded: number;
+      let counts: { reloaded: number; deferred: number };
       let used: string[] = [];
       if (!jsonEdited) {
-        reloaded = await commitForm({ etag: loaded.etag, raw: loaded.raw });
+        counts = await commitForm({ etag: loaded.etag, raw: loaded.raw });
       } else {
         const syntax = jsonSyntaxError(jsonDraft);
         if (syntax) throw new Error(syntax);
@@ -643,9 +648,10 @@ export function PiSettingsPage({
         if (fresh.length > 0) text = overlayLeaves(text, fresh) ?? text;
         const written = JSON.parse(stripBom(text)) as unknown;
         used = leaves.filter(([p, v]) => JSON.stringify(readPath(written, p) ?? null) !== JSON.stringify(v)).map(([p]) => p.join("."));
-        reloaded = await commitForm({ etag: loaded.etag, raw: loaded.raw }, text);
+        counts = await commitForm({ etag: loaded.etag, raw: loaded.raw }, text);
       }
-      setStatus(i18nT("piSettings.saved", { n: reloaded }, `Saved. Reloaded ${reloaded} connected session(s).`));
+      const { reloaded, deferred } = counts;
+      setStatus(savedReloadText("piSettings", reloaded, deferred));
       setUsedNotice(used);
     } catch (e) {
       // Only a stale token is "the file changed on disk"; a legacy-credential 409 (a credential
