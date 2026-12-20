@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { syncPluginBridges } from "../plugin-bridge-register.js";
 
 const ENV = "PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE";
-/** The roles plugin's `bridge` entry (a path only — core never imports the plugin). */
-const ROLES_BRIDGE = path.resolve(import.meta.dirname, "../../../roles-plugin/src/bridge/index.ts");
+/** Stand-in for the roles plugin's `bridge` entry: only the path is recorded, never loaded. */
+const ROLES_BRIDGE = path.join(os.tmpdir(), "roles-plugin", "src", "bridge", "index.js");
 
 let homedir: string;
 const saved = process.env[ENV];
