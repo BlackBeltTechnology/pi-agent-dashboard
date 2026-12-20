@@ -61,11 +61,21 @@ function main(argv) {
       console.error("[core-without-roles] packages/roles-plugin not found — nothing to hide");
       return 2;
     }
+    // Same isolation as `npm run test:parallel`: an ephemeral HOME (the vitest
+    // global setup refuses the real one) and a throwaway localStorage file.
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "pi-test-cwr-"));
+    const lsFile = path.join(stash, "localstorage");
     const res = spawnSync("npx", ["vitest", "run", ...files], {
       cwd: ROOT,
       stdio: "inherit",
-      env: { ...process.env, PI_DASHBOARD_CORE_WITHOUT_ROLES: "1" },
+      env: {
+        ...process.env,
+        HOME: home,
+        NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --no-experimental-webstorage --localstorage-file=${lsFile}`.trim(),
+        PI_DASHBOARD_CORE_WITHOUT_ROLES: "1",
+      },
     });
+    fs.rmSync(home, { recursive: true, force: true });
     return res.status ?? 1;
   } finally {
     restore();
