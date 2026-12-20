@@ -402,7 +402,7 @@ machines that is the dashboard shim (`~/.pi/dashboard/openspec-shim/openspec`).
 
 **Verify** exit 0 AND that `./.pi/skills/openspec-explore/` now exists (and
 `./openspec/` for `offer`). On success, tell the user OpenSpec is wired (the
-`coding` AGENTS.md already documents `openspec change new <name>`). On non-zero
+`coding` AGENTS.md already documents `openspec new change <name>`). On non-zero
 exit, a missing `openspec` binary, or a still-missing skills directory, warn the
 user, include the actual contents (`ls .pi/skills`), and point them at
 `openspec init --tools pi --force` to run manually — do NOT error the init; the
