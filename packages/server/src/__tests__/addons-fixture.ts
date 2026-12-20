@@ -63,11 +63,9 @@ export class AddonsEnv {
   /** Make the queue busy until the returned function is called (a running install). */
   holdQueue(): () => void {
     let release!: () => void;
-    const prev = this.gate;
     this.gate = new Promise<void>((r) => {
       release = r;
     }).then(() => undefined);
-    void prev;
     return release;
   }
   app?: FastifyInstance;

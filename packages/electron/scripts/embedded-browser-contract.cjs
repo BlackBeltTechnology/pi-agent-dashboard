@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
     send: (s) => out.push(JSON.parse(s)),
   });
   let id = 0;
-  const ackFrames = () => { for (const m of out) if (m.method === "chrome.debugger.onEvent" && m.params[1] === "Page.screencastFrame" && !m.acked) { m.acked = true; void call("chrome.debugger.sendCommand", [{ tabId: m.params[0].tabId }, "Page.screencastFrameAck", { sessionId: m.params[2].sessionId }]); } };
+  const ackFrames = () => { for (const m of out) if (m.method === "chrome.debugger.onEvent" && m.params[1] === "Page.screencastFrame" && !m.acked) { m.acked = true; void call("chrome.debugger.sendCommand", [{ tabId: m.params[0].tabId }, "Page.screencastFrameAck", { sessionId: m.params[2].sessionId }]).catch(() => {}); } };
   setInterval(ackFrames, 20);
   const call = async (method: string, params: unknown[]) => { const i = ++id; host.handleMessage(JSON.stringify({ id: i, method, params }));
     for (let n = 0; n < 200; n++) { const r = out.find((m) => m.id === i); if (r) return r; await wait(25); } return { error: "timeout" }; };

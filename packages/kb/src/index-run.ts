@@ -258,6 +258,22 @@ async function installByBackup(tmp: string, dbPath: string, d: InstallDeps, t0: 
   }
 }
 
+/** Throw SQLITE_BUSY (errcode 5) at once when another connection holds the write lock on `path`.
+ *  Node >= 26.14 `sqlite.backup` no longer surfaces BUSY: it waits inside the step loop until the
+ *  lock clears, unbounded — which bypassed `installByBackup`'s retry bound (`kb index` hung behind a
+ *  writer; nightly X2 `retries=0`, X3 timeout). Probing with a zero-timeout `BEGIN IMMEDIATE` keeps
+ *  the bound on every Node; a lock taken between probe and backup still waits (rare, small window).
+ *  See change: fix-kb-index-integrity (D1). */
+function probeWriteLock(path: string): void {
+  const db = new sqlite.DatabaseSync(path, { timeout: 0 });
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    db.exec("ROLLBACK");
+  } finally {
+    db.close();
+  }
+}
+
 /** Install the finished temp build at `dbPath` without ever clobbering it.
  *  link → rename (no-hard-link filesystems, `dbPath` absent) → backup into the
  *  existing file with a bounded busy-retry. Never removes a file it did not create.
@@ -267,7 +283,10 @@ export async function installIndex(tmp: string, dbPath: string, overrides: Parti
     linkSync,
     renameSync,
     existsSync,
-    backup: (src, path, o) => sqlite.backup(src, path, o),
+    backup: async (src, path, o) => {
+      probeWriteLock(path);
+      return sqlite.backup(src, path, o);
+    },
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     now: Date.now,
     maxWaitMs: Number(process.env.KB_INSTALL_MAX_WAIT_MS) > 0 ? Number(process.env.KB_INSTALL_MAX_WAIT_MS) : DEFAULT_INSTALL_MAX_WAIT_MS,

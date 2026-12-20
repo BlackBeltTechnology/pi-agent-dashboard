@@ -140,7 +140,7 @@ describe("refreshPackageProviders", () => {
     expect(store.data.get("fast")).toBeDefined();
     await vi.advanceTimersByTimeAsync(29_999);
     let settled = false;
-    void p.then(() => { settled = true; });
+    void p.then(() => { settled = true; }).catch(() => {});
     await vi.advanceTimersByTimeAsync(0);
     expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
