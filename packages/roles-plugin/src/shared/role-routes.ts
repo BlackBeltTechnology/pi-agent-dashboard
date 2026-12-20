@@ -1,6 +1,6 @@
 /**
  * Paths of the roles plugin's REST routes, shared by the server entry
- * (`../server/role-write-routes.ts`) and the browser client (`../roles-api.ts`)
+ * (`../server/role-write-routes.ts`) and the browser client (`../roles-api.ts` feed read, `../roles-write-api.ts` writes)
  * so neither hard-codes the other's literal. See change: extract-roles-from-core (D6).
  */
 export const ROLES_API = "/api/plugins/roles";

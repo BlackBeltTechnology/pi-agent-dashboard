@@ -9,7 +9,7 @@
  * `usePluginConfig<BuiltinsConfig>()` config. No new context primitive,
  * no per-session keying, no sentinel session id.
  *
- * Writes go to the roles plugin's own REST routes (`./roles-api.ts`: one
+ * Writes go to the roles plugin's own REST routes (`./roles-write-api.ts`: one
  * atomic batch per tab Save, preset load / save-as / delete, custom-role
  * removal); no live pi session is needed (change: extract-roles-from-core,
  * divergence 2). A failed write surfaces its error and keeps the staged edits.
@@ -32,7 +32,7 @@ import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useState } from "react";
-import { postPresetAction, postRemoveRole, postRoleBatch } from "./roles-api.js";
+import { postPresetAction, postRemoveRole, postRoleBatch } from "./roles-write-api.js";
 import { pickLiveSessionId, type RolesFeedState, useRolesFeed } from "./useRolesFeed.js";
 
 /** Tab key for the "Live roles" tab (no preset in use). Never a valid preset name. */

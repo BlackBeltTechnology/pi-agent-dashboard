@@ -251,8 +251,9 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // Home status; its subscribe is the #1358 live-update fix), the home-verb handler registry, and the roles
 // plugin's client alias provider + applyRolePreset handler, which must register synchronously at client-plugin
 // init (design D3 loading handshake). Partly offset by deleting core useRolesSnapshot and the core
-// applyRolePreset branch. 639,333 B locally, 357 B over the old cap; 625 KiB (640,000 B) leaves ~670 B.
-// Owner-approved smallest KiB step; not a general raise.
+// applyRolePreset branch. After the second develop merge: 640,054 B (local == CI), 54 B over. Size win: the
+// roles REST write helpers split into roles-write-api.ts (lazy Roles section chunk) -> 639,873 B, ~127 B
+// headroom (local and CI gzip matched byte-for-byte on the same tree). Owner-approved: keep 625; not a general raise.
 const INDEX_GZ_CAP_BYTES = 625 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
