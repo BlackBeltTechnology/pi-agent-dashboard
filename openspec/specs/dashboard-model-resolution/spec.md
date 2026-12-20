@@ -3,10 +3,14 @@
 ## Purpose
 
 Owns the `model:resolve` event handler registered by the pi-agent-dashboard extension. Resolves three input forms — `@role`, `provider/model[:thinking]`, and bare `model-id` — against `pi.modelRegistry` and `~/.pi/agent/providers.json#roles`, filling a cooperative probe object. Includes a deprecated `flow:resolve-model` alias kept for one release.
+
 ## Requirements
+
 ### Requirement: pi-agent-dashboard SHALL register a `model:resolve` listener
 
-The dashboard extension SHALL register `pi.events.on("model:resolve", async (probe) => { … })` exactly once at activation. The listener SHALL handle three input forms — `@role`, `provider/model[:thinking]`, and bare `model-id` — and SHALL fill the probe according to the contract documented in pi-dashboard-subagents' spec `subagent-role-aliasing`.
+The dashboard extension SHALL register `pi.events.on("model:resolve", async (probe) => { … })` exactly once at activation. The listener SHALL handle three input forms — an alias ref `@<name>[:level]`, `provider/model[:thinking]`, and bare `model-id` — and SHALL fill the probe according to the contract documented in pi-dashboard-subagents' spec `subagent-role-aliasing`.
+
+The listener SHALL resolve an alias ref only through alias expansion (capability `model-ref-aliases`): it SHALL obtain the alias's literal from the alias provider, then resolve that literal through the same registry, thinking-level and auth steps it uses for a literal ref. The listener SHALL NOT read `~/.pi/agent/providers.json` or any role map itself. When a provider answers with an error, the listener SHALL copy that error verbatim to `probe.error` and copy the provider's `available` hint onto `probe.available`. When no provider answers, the listener SHALL set `probe.error` to the generic `No alias provider answered "@<name>".`, which names no plugin.
 
 The listener SHALL follow the cooperative early-return idiom: if `probe.model` is already set when the listener runs, it SHALL return immediately without further work.
 
@@ -18,10 +22,10 @@ The listener SHALL follow the cooperative early-return idiom: if `probe.model` i
 
 #### Scenario: @role resolution reads providers.json#roles
 
-- **GIVEN** `~/.pi/agent/providers.json` contains `roles: { fast: "anthropic/claude-haiku-4-5" }`
+- **GIVEN** the roles plugin is enabled and `~/.pi/agent/providers.json` contains `roles: { fast: "anthropic/claude-haiku-4-5" }`
 - **WHEN** the listener receives `{ ref: "@fast" }`
-- **THEN** the listener SHALL look up `roles["fast"]` from the file
-- **AND** SHALL resolve the literal `"anthropic/claude-haiku-4-5"` to a Model via `pi.modelRegistry.find("anthropic", "claude-haiku-4-5")`
+- **THEN** the listener SHALL obtain the literal `"anthropic/claude-haiku-4-5"` from the alias provider, not by reading the file itself
+- **AND** SHALL resolve the literal to a Model via `registry.find("anthropic", "claude-haiku-4-5")`
 - **AND** SHALL set `probe.resolved = "anthropic/claude-haiku-4-5"` and `probe.model = <Model>`
 - **AND** SHALL also fill `probe.auth = await registry.getApiKeyAndHeaders(model)`
 
@@ -50,11 +54,19 @@ The listener SHALL follow the cooperative early-return idiom: if `probe.model` i
 
 #### Scenario: Unknown @role surfaces error with available roles hint
 
-- **GIVEN** `providers.json#roles` contains `{ fast: "...", research: "..." }` but NOT `unknownrole`
+- **GIVEN** the roles plugin is enabled and `providers.json#roles` contains `{ fast: "...", research: "..." }` but NOT `unknownrole`
 - **WHEN** the listener receives `{ ref: "@unknownrole" }`
-- **THEN** the listener SHALL set `probe.error` to a string naming the unresolved ref
+- **THEN** the listener SHALL set `probe.error` to the provider's error, which names the unresolved ref with the same text as before this change
 - **AND** SHALL set `probe.available.roles = { fast: "...", research: "..." }`
 - **AND** SHALL NOT set `probe.model`
+
+#### Scenario: Alias ref with no provider surfaces the generic error
+
+- **GIVEN** no alias provider is loaded (the roles plugin is disabled)
+- **WHEN** the listener receives `{ ref: "@fast" }`
+- **THEN** `probe.error` SHALL equal `No alias provider answered "@fast".`
+- **AND** `probe.model` SHALL remain unset
+- **AND** the listener SHALL NOT read `~/.pi/agent/providers.json`
 
 #### Scenario: Unknown bare id surfaces error with available models hint
 
@@ -86,7 +98,7 @@ The `model:resolve` probe SHALL accept additional fields without rejection. Hand
 
 ### Requirement: The `model:resolve` handler SHALL be re-entrant and stateless beyond cached file reads
 
-The handler SHALL NOT cache resolution results across calls beyond what `pi.modelRegistry` itself caches. The handler MAY (but is not required to) cache `providers.json` reads with an mtime check. Multiple concurrent emits SHALL be safe — each probe is independent.
+The handler SHALL NOT cache resolution results across calls beyond what `pi.modelRegistry` itself caches. The handler SHALL NOT read `providers.json` for role lookups and SHALL NOT cache alias expansions: every alias ref SHALL be expanded afresh on each call, so a role or preset change made before the call determines its result. Multiple concurrent emits SHALL be safe — each probe is independent.
 
 #### Scenario: Two concurrent emits do not interfere
 
@@ -94,6 +106,12 @@ The handler SHALL NOT cache resolution results across calls beyond what `pi.mode
 - **THEN** each probe SHALL be filled independently
 - **AND** neither resolution SHALL affect the other
 - **AND** no mutable module state SHALL be visible to or modified by other probes
+
+#### Scenario: A role change is seen by the next resolve
+
+- **GIVEN** the roles plugin is enabled and `@fast` resolved to `anthropic/claude-haiku-4-5`
+- **WHEN** `roles.fast` is changed to `openai/gpt-5-mini` and `model:resolve` is emitted again with `{ ref: "@fast" }`
+- **THEN** `probe.resolved` SHALL equal `"openai/gpt-5-mini"`
 
 ### Requirement: The `model:resolve` handler SHALL succeed at cold-start by falling back to `pi.modelRegistry`
 
@@ -130,9 +148,9 @@ When BOTH `modelRegistryRef` and `pi.modelRegistry` are null/undefined (degenera
 
 #### Scenario: Cold-start fallback also fixes `@role` resolution
 
-- **GIVEN** `modelRegistryRef` is `null` AND `pi.modelRegistry` is reachable AND `providers.json#roles["fast"]` is `"opencode-go/deepseek-v4-flash"`
+- **GIVEN** `modelRegistryRef` is `null` AND `pi.modelRegistry` is reachable AND an alias provider answers `@fast` with `"opencode-go/deepseek-v4-flash"`
 - **WHEN** an emitter calls `pi.events.emit("model:resolve", { ref: "@fast" })`
-- **THEN** the handler SHALL look up the role mapping via `getModelRole("fast")`
+- **THEN** the handler SHALL obtain the literal through alias expansion
 - **AND** SHALL then call `pi.modelRegistry.find("opencode-go", "deepseek-v4-flash")` via the fallback
 - **AND** SHALL fill `probe.model` and `probe.resolved` as in the warm path
 
@@ -167,11 +185,13 @@ The intent is that subagent spawning — which resolves `@role`/literal refs in 
 
 ### Requirement: `model:resolve` SHALL fill `probe.model` as the primary output for `@role` refs
 
-The primary consumer (the subagents harness) reads `probe.model` (a registry-resolved `Model` object), then `probe.error`; it does NOT read `probe.resolved`. For an `@role` ref the handler SHALL map the role to its literal via `lookupRole()`, resolve that literal through the registry, and fill `probe.model` + `probe.resolved` + `probe.auth` on success. On a registry miss the handler SHALL set `probe.error` (naming the ref) and SHALL NOT fill `probe.model`. No early-`probe.resolved` "leniency" behavior is required — a string with no `Model` does not help the primary consumer.
+The primary consumer (the subagents harness) reads `probe.model` (a registry-resolved `Model` object), then `probe.error`; it does NOT read `probe.resolved`. For an alias ref (`@<name>[:level]`, which includes every `@role` ref) the handler SHALL obtain the literal through alias expansion, resolve that literal through the registry, and fill `probe.model` + `probe.resolved` + `probe.auth` on success. On a registry miss the handler SHALL set `probe.error` (naming the ref) and SHALL NOT fill `probe.model`. No early-`probe.resolved` "leniency" behavior is required — a string with no `Model` does not help the primary consumer.
+
+Role-specific error text (an unassigned or unknown role) SHALL come from the alias provider — the roles plugin — and SHALL be identical to the text this handler produced before the change. Core SHALL contribute only the generic no-provider error and its existing registry-miss and registry-unavailable errors.
 
 #### Scenario: @role fills probe.model on success
 
-- **GIVEN** `roles.coding` is `"anthropic/claude-x"` and the registry resolves it
+- **GIVEN** the roles plugin is enabled, `roles.coding` is `"anthropic/claude-x"` and the registry resolves it
 - **WHEN** the handler receives `{ ref: "@coding" }`
 - **THEN** `probe.model` SHALL be the resolved `Model`
 - **AND** `probe.resolved` SHALL equal `"<model.provider>/<model.id>"`
@@ -180,8 +200,21 @@ The primary consumer (the subagents harness) reads `probe.model` (a registry-res
 
 #### Scenario: Registry miss sets probe.error, not probe.model
 
-- **GIVEN** `roles.coding` is `"mycustom/foo-v2"` and `registry.find("mycustom","foo-v2")` returns null
+- **GIVEN** the roles plugin is enabled, `roles.coding` is `"mycustom/foo-v2"` and `registry.find("mycustom","foo-v2")` returns null
 - **WHEN** the handler receives `{ ref: "@coding" }`
 - **THEN** `probe.error` SHALL be set naming the unresolved ref
 - **AND** `probe.model` SHALL remain unset
 
+#### Scenario: Unassigned role keeps today's error text
+
+- **GIVEN** the roles plugin is enabled and role `vision` has no assigned model
+- **WHEN** the handler receives `{ ref: "@vision" }`
+- **THEN** `probe.error` SHALL equal the string the handler produced for this input before the change
+- **AND** `probe.model` SHALL remain unset
+
+#### Scenario: No provider yields the generic error
+
+- **GIVEN** the roles plugin is disabled
+- **WHEN** the handler receives `{ ref: "@coding" }`
+- **THEN** `probe.error` SHALL equal `No alias provider answered "@coding".`
+- **AND** `probe.model` SHALL remain unset
