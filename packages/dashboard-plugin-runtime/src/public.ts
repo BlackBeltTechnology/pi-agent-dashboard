@@ -65,6 +65,7 @@ export {
   sendPluginAction,
 } from "./plugin-action-bridge.js";
 export {
+  type ClientEnvironment,
   type DockSurfaceAction,
   type DockSurfaceEnd,
   type DockSurfaceInput,
@@ -75,6 +76,7 @@ export {
   type ShellToast,
   type ShellToastInput,
   useAllSessions,
+  useClientEnvironment,
   useCurrentPluginId,
   useDockSurface,
   useLanguage,

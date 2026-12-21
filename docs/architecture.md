@@ -10285,6 +10285,33 @@ Busy keyed (host, `profileDirectory`): dashboard and operator `Default` never co
 - Audit ring key `host:<hostId>`: pin mismatch, refused register, dropped `browser_host_*`, early `ext_open`, downgraded `local`.
 - Never in logs, audit, status or REST: guid, `linkId`, nonce, signature, pairing token, frame data.
 
+### Electron embedded browser (`@electron`)
+
+Electron main hosts `WebContentsView`s in `persist:agent-embedded`. Source: `packages/electron/src/lib/embedded-browser/{extension-host.ts,electron-view.ts}`, `packages/electron/src/lib/browser-host/ipc.ts`, `packages/browser-plugin/src/server/{connect-policy.ts,capability.ts}`, `packages/browser-plugin/src/client/{AgentBrowsingGroup.tsx,BrowserPaneTab.tsx,browser-api.ts}`.
+
+```mermaid
+flowchart LR
+  A[agent-browser] --> R["Server RelayInstance + BrowserModel"]
+  R -->|"extension wire v2"| H["EmbeddedExtensionHost in Electron main"]
+  H -->|"webContents.debugger"| V["WebContentsView per tab, persist:agent-embedded"]
+  V -->|"Page.startScreencast"| T["local tee"]
+  T --> P["BrowserPaneTab native placement"]
+```
+
+- Host: Electron main hosts `WebContentsView`s in `persist:` partition (`persist:agent-embedded`). `EmbeddedExtensionHost` impersonates Playwright extension wire v2 (design D2). Server relay (`RelayInstance` + vendored `BrowserModel`) does all `Target.*` emulation. No second Electron process, no remote-debugging port.
+- Profile: offered as operator-host profile `electron-embedded` (`EMBEDDED_BROWSER_PROFILE`). `ipc.ts` serves links in-process (`embedded?: EmbeddedPort`). Consent kept. No Chrome, no loopback shim.
+- Target: `@electron` in `packages/browser-plugin/src/server/connect-policy.ts`. Explicit selection only, no implicit locality rule. Unavailable reason `no-electron-host`.
+- Settings: "Electron embedded browser" choice (`AgentBrowsingGroup.tsx`, testid `browser-default-electron`). Unavailable hint `browser-default-electron-unavailable` when no online operator host offers `electron-embedded`. Still selectable (on-unavailable policy applies).
+- Pane: `BrowserPaneTab.tsx` native placement via `browserHost.embeddedPlace({tabId, rect|null})`. Pop out / Dock via `browserHost.embedded("popOut"|"dock")`. Gated on `useClientEnvironment().shell === "electron"` (plugin host API 3.3.0, `packages/dashboard-plugin-runtime/src/plugin-context.tsx`) AND instance host === registered operator host id. Else screencast viewer.
+- Open in system browser: http(s) only. No cookies.
+- Audit: new kinds `pop-out`, `dock`, `open-external` via `POST /api/browser/pane-action {instanceId, tabId, action}` (`routes.ts`; 403 disabled, 400 bad body, 404 unknown instance). Detail `tab:<n> host:<hostId>`. Operator-instance `navigate`/`createTarget` detail = stripped URL + ` host:<hostId>`.
+- Logs: server `[browser-embedded] <action> instance=… tab=… host=…`. Electron main `[browser-embedded] link open|link close|popOut|dock` (never `linkId`).
+- Hardening: `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webviewTag: false`. UA `Electron/` token stripped. http/https/about only. `window.piDashboard` undefined in page (no preload).
+- `chrome-headless-shell` fallback: `resolveChromeBinary` (`packages/browser-plugin/src/server/capability.ts`) returns `chrome-headless-shell` (`win32` `.exe`) found on PATH after Google Chrome. `isHeadlessShellBinary`; `dedicatedAvailability` skips `no-display` check for it. Install: `npx @puppeteer/browsers install chrome-headless-shell@stable` (documented, not bundled).
+- Known limits: native view draws above HTML overlays/menus. Window-state persistence for popped window not implemented. Phase 2 (cookie import from real Chrome) not in this change.
+
+See change: add-electron-local-agent-browser.
+
 ## Bundled Package: deck3d
 
 `packages/deck3d` (`@blackbelt-technology/pi-dashboard-deck3d`) — deterministic Markdown → one self-contained offline 3D `deck.html`. Independent CLI + pi skill; not part of dashboard runtime.

@@ -83,7 +83,7 @@ Predecessors:
 - Installed `v159.0.8154.59` via `npx @puppeteer/browsers install chrome-headless-shell@stable`. 206 MB unpacked.
 - Port CDP works. `agent-browser connect` OK. Screencast 70 frames / 3 s.
 - No headed mode. No extensions.
-- Verdict: server/docker `resolveBinary` fallback. NOT implemented (task 3.3).
+- Verdict: server/docker `resolveBinary` fallback. IMPLEMENTED (task 3.3): `resolveChromeBinary` falls back to `chrome-headless-shell` found on PATH after Google Chrome; `isHeadlessShellBinary` skips `no-display`. Documented, not bundled.
 
 ### 2.3 Electron `--remote-debugging-port`
 

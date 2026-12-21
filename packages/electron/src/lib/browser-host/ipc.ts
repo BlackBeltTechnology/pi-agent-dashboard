@@ -205,6 +205,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
     if (emb) {
       embeddedLinks.delete(linkId);
       emb.dispose();
+      log("[browser-embedded] link close");
       // A host-initiated close is silent, like the shim's; a server-initiated one needs no event either.
     } else if (code === undefined) shim.unregister(linkId);
     else shim.close(linkId, code);
@@ -286,6 +287,7 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
         answer(req.requestId, ctl, true);
         push(CH.extEvent, { kind: "open", linkId: req.linkId });
         link.start();
+        log("[browser-embedded] link open");
         return;
       }
 
@@ -398,7 +400,9 @@ export function createBrowserHost(deps: BrowserHostDeps): BrowserHost {
     const link = [...embeddedLinks.values()].at(-1);
     if (!link?.control) return { ok: false, reason: "no-embedded-link" };
     try {
-      return link.control(action);
+      const result = link.control(action);
+      if (result.ok) log(`[browser-embedded] ${action}`);
+      return result;
     } catch (e) {
       log(`[browser-host] embedded ${action} failed: ${(e as Error).message}`);
       return { ok: false, reason: "failed" };

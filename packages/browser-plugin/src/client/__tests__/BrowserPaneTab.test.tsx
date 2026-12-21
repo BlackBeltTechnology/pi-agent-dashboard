@@ -3,7 +3,7 @@
  * Test-plan: #F2 #F3 #F4 #F5 #F6 #F7 #F8 #F9 #F10 #F11 #F12 #F16 #P2.
  */
 
-import type { InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type { ClientEnvironment, InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,6 +84,12 @@ class FakeResizeObserver {
 	unobserve() {}
 }
 
+/** Bodies POSTed to `/api/browser/pane-action` (task 3.2), in call order. */
+function paneActionBodies(): unknown[] {
+	const calls = (globalThis.fetch as unknown as { mock: { calls: Array<[string, RequestInit?]> } }).mock.calls;
+	return calls.filter(([url]) => String(url).endsWith("/api/browser/pane-action")).map(([, init]) => JSON.parse(String(init?.body)));
+}
+
 beforeEach(() => {
 	__resetRelayStoreForTests();
 	__resetOperatorHostForTests();
@@ -104,11 +110,11 @@ afterEach(() => {
 
 const PATH = "browser:i1:1";
 
-function mount(opts: { path?: string; isActive?: boolean; interactive?: InteractiveUiRequestSnapshot[] } = {}) {
+function mount(opts: { path?: string; isActive?: boolean; interactive?: InteractiveUiRequestSnapshot[]; environment?: ClientEnvironment } = {}) {
 	const onClose = vi.fn();
 	const r = renderWithPlugin(
 		<BrowserPaneTab path={opts.path ?? PATH} session={SESSION} isActive={opts.isActive ?? true} onClose={onClose} />,
-		{ interactiveRequests: () => opts.interactive ?? [] },
+		{ interactiveRequests: () => opts.interactive ?? [], ...(opts.environment ? { environment: opts.environment } : {}) },
 	);
 	return { ...r, onClose };
 }
@@ -803,6 +809,32 @@ describe("embedded browser controls + system browser (add-electron-local-agent-b
 		await waitFor(() => expect(r.getByTestId("browser-pane-pop").getAttribute("aria-pressed")).toBe("true"));
 		fireEvent.click(r.getByTestId("browser-pane-pop"));
 		await waitFor(() => expect(host.embedded).toHaveBeenLastCalledWith("dock"));
+		// Task 3.2: each successful toggle is reported to the audit trail.
+		await waitFor(() => expect(paneActionBodies()).toEqual([
+			{ instanceId: "i1", tabId: 1, action: "pop-out" },
+			{ instanceId: "i1", tabId: 1, action: "dock" },
+		]));
+	});
+
+	it("Open in system browser is reported to the audit trail (task 3.2)", async () => {
+		vi.stubGlobal("open", vi.fn());
+		const r = mount();
+		emitStatus(r, status([{ tabId: 1, url: "https://example.test/p" }]));
+		await waitFor(() => expect((r.getByTestId("browser-pane-open-external") as HTMLButtonElement).disabled).toBe(false));
+		fireEvent.click(r.getByTestId("browser-pane-open-external"));
+		await waitFor(() => expect(paneActionBodies()).toEqual([{ instanceId: "i1", tabId: 1, action: "open-external" }]));
+	});
+
+	// Task 4.00: gated on useClientEnvironment().shell, not on the preload alone.
+	it("no Pop out / native placement when the environment is not the Electron shell", async () => {
+		const host = makeFakeBrowserHost();
+		installBrowserHost(host);
+		setOperatorHostId(FAKE_HOST_ID);
+		const r = mount({ environment: { shell: "browser", serverLocality: "unknown", localityBasis: "none" } });
+		emitStatus(r, status([{ tabId: 1 }], "i1", FAKE_HOST_ID, "electron-embedded"));
+		await waitFor(() => expect(r.queryByTestId("browser-pane-open-external")).not.toBeNull());
+		expect(r.queryByTestId("browser-pane-pop")).toBeNull();
+		expect(host.embeddedPlace).not.toHaveBeenCalled();
 	});
 
 	it("no Pop out for a Chrome profile on the local host, nor for the embedded profile on another host", async () => {

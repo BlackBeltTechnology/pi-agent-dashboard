@@ -28,6 +28,7 @@
  */
 import {
   openExternalUrl,
+  useClientEnvironment,
   usePluginMessage,
   usePluginSend,
   useSessionInteractiveRequests,
@@ -38,6 +39,7 @@ import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EMBEDDED_BROWSER_PROFILE } from "../browser-host-ipc.js";
 import type { BrowserRelayFrameMessage } from "../protocol.js";
+import { reportPaneAction } from "./browser-api.js";
 import { getBrowserHost } from "./browser-host.js";
 import { useOperatorHostId } from "./operator-host-store.js";
 import { findRelayTab, useRelayStatus } from "./relay-store.js";
@@ -74,7 +76,12 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   const found = ref ? findRelayTab(status, ref.instanceId, ref.tabId) : undefined;
   const tab = found?.tab;
   const registeredHostId = useOperatorHostId();
-  const browserHost = registeredHostId !== null ? getBrowserHost() : undefined;
+  // Native view + Pop out / Dock: only in the Electron shell (shared detection), and only for
+  // an instance on THIS window's registered host (identity check below). Every other client
+  // (browser tab, PWA, preload-less Electron document) gets the screencast viewer.
+  // See change: add-electron-local-agent-browser (D3a, task 4.00).
+  const { shell } = useClientEnvironment();
+  const browserHost = shell === "electron" && registeredHostId !== null ? getBrowserHost() : undefined;
   const local = !!browserHost && !!found && found.instance.host === registeredHostId;
   const isEmbedded = local && found?.instance.profileDirectory === EMBEDDED_BROWSER_PROFILE;
   const [poppedOut, setPoppedOut] = useState(false);
@@ -311,12 +318,16 @@ export function BrowserPaneTab({ path, session, isActive, onClose }: BrowserPane
   const canOpenExternal = /^https?:\/\//i.test(pageUrl);
   // Same URL only: the system browser gets no cookies or session from this view.
   const openExternal = () => {
-    if (canOpenExternal) openExternalUrl(pageUrl);
+    if (!canOpenExternal) return;
+    openExternalUrl(pageUrl);
+    reportPaneAction(instanceId, tabId, "open-external");
   };
   const togglePop = async () => {
     if (!browserHost) return;
     const r = await browserHost.embedded(poppedOut ? "dock" : "popOut").catch(() => null);
-    if (r?.ok) setPoppedOut(r.poppedOut === true);
+    if (!r?.ok) return;
+    setPoppedOut(r.poppedOut === true);
+    reportPaneAction(instanceId, tabId, r.poppedOut === true ? "pop-out" : "dock");
   };
 
   return (

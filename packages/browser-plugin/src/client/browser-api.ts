@@ -134,7 +134,10 @@ type AuditKind =
   | "open"
   | "viewer-subscribe"
   | "viewer-subscribe-refused"
-  | "viewer-input";
+  | "viewer-input"
+  | "pop-out"
+  | "dock"
+  | "open-external";
 
 export interface AuditEntry {
   ts: number;
@@ -194,6 +197,18 @@ export async function connectBrowserProfile(profileDirectory: string): Promise<v
     body: JSON.stringify({ profileDirectory }),
   });
   if (!res.ok) throw new Error(`connect failed: ${res.status}`);
+}
+
+/**
+ * Report a pane toolbar action to the audit trail. Best-effort: the action already
+ * happened, so a failed report never surfaces. See change: add-electron-local-agent-browser (3.2).
+ */
+export function reportPaneAction(instanceId: string, tabId: number, action: "pop-out" | "dock" | "open-external"): void {
+  void fetch(`${BASE}/pane-action`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instanceId, tabId, action }),
+  }).catch(() => undefined);
 }
 
 export async function disconnectBrowserInstance(instanceId: string): Promise<void> {

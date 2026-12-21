@@ -23,7 +23,7 @@
  * The vendor hash test pins the file contents, and a unit test pins this
  * mapping, so a future upstream refresh fails loudly here instead of silently.
  */
-import type { AuditRing } from "../audit.js";
+import { type AuditRing, stripUrlQueryAndFragment } from "../audit.js";
 import { isRelayConnectPage, redactExtensionUrl } from "../redact.js";
 import { ACK_AND_DROP_METHODS, deniedMethod, denyError, effectiveAllowedDomains } from "./deny-list.js";
 import {
@@ -794,7 +794,8 @@ export class RelayInstance {
       profileDirectory: this.deps.profileDirectory,
       instanceId: this.deps.instanceId,
       kind: method === "Page.navigate" ? "navigate" : "createTarget",
-      detail: typeof url === "string" ? url : "",
+      // Strip before suffixing the host, so the ring's own strip still sees a bare URL.
+      detail: this._hostDetail(typeof url === "string" ? stripUrlQueryAndFragment(url) : ""),
     });
   }
 

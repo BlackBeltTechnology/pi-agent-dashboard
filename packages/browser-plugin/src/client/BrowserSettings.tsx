@@ -63,6 +63,7 @@ import {
   setBrowserEnabled,
   writeBrowserProfile,
 } from "./browser-api.js";
+import { EMBEDDED_BROWSER_PROFILE } from "../browser-host-ipc.js";
 import { getBrowserHost } from "./browser-host.js";
 import { DedicatedProfilePanel } from "./DedicatedProfilePanel.js";
 import { BlurTextField, BTN, HELP, LINK } from "./settings-ui.js";
@@ -197,6 +198,10 @@ export function BrowserSettings(): React.ReactElement {
   const rows = Object.values(profiles.profiles);
   const installedRows = rows.filter((p) => p.installed);
   const uninstalledRows = rows.filter((p) => !p.installed);
+  // Same test the server's `@electron` resolution uses: an online host offering the embedded profile.
+  const electronAvailable = (profiles.operatorHosts ?? []).some((h) =>
+    h.profiles.some((p) => p.profileDirectory === EMBEDDED_BROWSER_PROFILE),
+  );
   const settings = resolveAgentSettings(config, status.settings, overrides);
   // Electron main window only (local-origin preload); absent in a plain browser.
   const browserHost = getBrowserHost();
@@ -246,6 +251,7 @@ export function BrowserSettings(): React.ReactElement {
         enabled={status.enabled}
         canOpenChrome={status.canOpenChrome}
         dedicatedAvailable={status.dedicated?.available ?? false}
+        electronAvailable={electronAvailable}
         installedProfiles={installedRows}
         error={settingsError}
         onChange={applySettings}

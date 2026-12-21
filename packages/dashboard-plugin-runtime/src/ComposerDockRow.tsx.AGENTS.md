@@ -1,0 +1,3 @@
+# ComposerDockRow.tsx — index
+
+Composer-dock Processes-lane row primitive. Exports `ComposerDockRow`, `ComposerDockRowProps` `{ icon, title, detail?, meta?, startedAt?, actions?, onTitleActivate?, titleLabel? }` (with `onTitleActivate` the title is a truncating button named by `titleLabel ?? title`; without it a plain span). 32 px row (`min-h-8`); title/detail `truncate` + tooltip; actions cluster forces ≥24×24 (≥44×44 below `md`) on `button`/`a`/`[role=button]` whatever caller passes. Elapsed = leaf `DockRowElapsed` owning its 1 s tick, no `aria-live`, outside any live region; switch to `ui:elapsed-badge` when it ships. Public (host API 1.1.0). See change: add-composer-dock. See change: composer-dock-collapse-and-file-open.
