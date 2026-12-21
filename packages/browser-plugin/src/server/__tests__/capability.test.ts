@@ -8,6 +8,7 @@ import {
   canOpenChrome,
   chromeUserDataDir,
   dedicatedAvailability,
+  isHeadlessShellBinary,
   resolveChromeBinary,
 } from "../capability.js";
 
@@ -156,6 +157,40 @@ describe("resolveChromeBinary (E2)", () => {
   it("unsupported platform → null", () => {
     expect(resolveChromeBinary({ platform: "freebsd", env: {}, exists: () => true })).toBeNull();
   });
+
+  // change: add-electron-local-agent-browser task 3.3 — server/docker fallback.
+  it("linux: chrome-headless-shell on PATH when no Google Chrome", () => {
+    expect(
+      resolveChromeBinary({ platform: "linux", env: { PATH: "/opt/shell" }, exists: only("/opt/shell/chrome-headless-shell") }),
+    ).toBe("/opt/shell/chrome-headless-shell");
+  });
+
+  it("linux: Google Chrome wins over chrome-headless-shell", () => {
+    expect(
+      resolveChromeBinary({
+        platform: "linux",
+        env: { PATH: "/a:/b" },
+        exists: (p) => p === "/a/chrome-headless-shell" || p === "/b/google-chrome",
+      }),
+    ).toBe("/b/google-chrome");
+  });
+
+  it("darwin: chrome-headless-shell on PATH when no Chrome.app", () => {
+    expect(
+      resolveChromeBinary({ platform: "darwin", env: { PATH: "/usr/local/bin" }, home: "/Users/u", exists: only("/usr/local/bin/chrome-headless-shell") }),
+    ).toBe("/usr/local/bin/chrome-headless-shell");
+  });
+
+  it("win32: chrome-headless-shell.exe on PATH when no chrome.exe", () => {
+    const exe = "C:\\tools\\chrome-headless-shell.exe";
+    expect(resolveChromeBinary({ platform: "win32", env: { PATH: "C:\\x;C:\\tools" }, exists: only(exe) })).toBe(exe);
+  });
+
+  it("isHeadlessShellBinary recognises the shell by basename", () => {
+    expect(isHeadlessShellBinary("/opt/shell/chrome-headless-shell")).toBe(true);
+    expect(isHeadlessShellBinary("C:\\tools\\chrome-headless-shell.exe")).toBe(true);
+    expect(isHeadlessShellBinary(MAC_SYS)).toBe(false);
+  });
 });
 
 describe("dedicatedAvailability (E1)", () => {
@@ -181,6 +216,17 @@ describe("dedicatedAvailability (E1)", () => {
 
   it("no-chrome wins when both are missing", () => {
     expect(probe(false, false, false).dedicated).toEqual({ available: false, reason: "no-chrome" });
+  });
+
+  it("chrome-headless-shell needs no display (server/docker host)", () => {
+    expect(
+      dedicatedAvailability({
+        platform: "linux",
+        env: { PATH: "/opt/shell" },
+        exists: (p) => p === "/opt/shell/chrome-headless-shell",
+        systemOpen: () => false,
+      }),
+    ).toEqual({ available: true });
   });
 
   it("default system-open probe honours PI_DASHBOARD_SYSTEM_OPEN=0", () => {

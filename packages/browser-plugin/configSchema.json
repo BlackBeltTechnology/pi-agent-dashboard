@@ -12,7 +12,7 @@
     },
     "defaultBrowser": {
       "type": "string",
-      "description": "Browser used by browser_connect when no target is given. \"@dedicated\" (default) = the dashboard-owned Chrome profile; \"@headless\" = the headless provider (no cdpUrl); any other value is a Chrome profileDirectory (a pre-existing value keeps this meaning). The \"@\" prefix is reserved for built-in targets and is never a profileDirectory.",
+      "description": "Browser used by browser_connect when no target is given. \"@dedicated\" (default) = the dashboard-owned Chrome profile; \"@headless\" = the headless provider (no cdpUrl); \"@electron\" = the Electron desktop app's embedded browser; any other value is a Chrome profileDirectory (a pre-existing value keeps this meaning). The \"@\" prefix is reserved for built-in targets and is never a profileDirectory.",
       "default": "@dedicated"
     },
     "allowMultipleInstancesPerProfile": {

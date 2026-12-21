@@ -46,6 +46,26 @@ describe("@electron target", () => {
     expect((r as { attempts: Array<{ target: string; ok: boolean }> }).attempts.map((a) => a.target)).toEqual(["@electron", "@dedicated"]);
   });
 
+  // Review r1 B2 — spec "Offered everywhere a browser is chosen": listed in `ask` options and
+  // walked in the `onUnavailable: next` chain even when it is not the first choice.
+  it("ask: @electron is listed in the options when the default (@dedicated) is unavailable", async () => {
+    const t = setup({ host: { hostId: "host-1" } });
+    t.deps.dedicatedStatus = () => ({ available: false, reason: "no-chrome" }) as never;
+    t.connectDedicated.mockResolvedValue({ ok: false, status: 503, reason: "no-chrome" } as never);
+    const r = await resolveBrowserConnect({}, t.deps);
+    const options = (r as { options: Array<{ target: string; available: boolean }> }).options;
+    expect(options.find((o) => o.target === "@electron")).toMatchObject({ available: true });
+    expect(t.connectElectron).not.toHaveBeenCalled();
+  });
+
+  it("next: @electron is tried after @dedicated fails, before @headless", async () => {
+    const t = setup({ host: { hostId: "host-1" }, config: { onUnavailable: "next" } });
+    t.connectDedicated.mockResolvedValue({ ok: false, status: 503, reason: "no-chrome" } as never);
+    const r = await resolveBrowserConnect({}, t.deps);
+    expect(r).toMatchObject({ browser: "electron", instanceId: "emb-1" });
+    expect((r as { attempts: Array<{ target: string }> }).attempts.map((a) => a.target)).toEqual(["@dedicated", "@electron"]);
+  });
+
   it("operator denial surfaces its reason", async () => {
     const t = setup({ host: { hostId: "h" }, outcome: { ok: false, status: 403, reason: "operator-denied" } });
     const r = await resolveBrowserConnect({ target: "@electron" }, t.deps);

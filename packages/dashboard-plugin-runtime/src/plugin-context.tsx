@@ -109,6 +109,22 @@ export type ShellToast = (toast: ShellToastInput) => void;
 
 const noopShellToast: ShellToast = () => {};
 
+/**
+ * Where the client runs and where its server is, as the shell detects it. A UX hint only, NOT a
+ * trust boundary: never gate auth, credentials, pairing, local proof or consent on it.
+ * See change: add-electron-local-agent-browser (task 4.00), add-client-environment-detection.
+ */
+export interface ClientEnvironment {
+  shell: "electron" | "pwa" | "browser";
+  pwaMode?: "standalone" | "window-controls-overlay" | "minimal-ui" | "ios-standalone";
+  serverLocality: "same-host" | "other-host" | "unknown";
+  localityBasis: "server-peer" | "electron-owned" | "origin" | "none";
+}
+
+/** No host detection: the less-privileged variant (plain browser, unknown locality). */
+const UNKNOWN_CLIENT_ENVIRONMENT: ClientEnvironment = { shell: "browser", serverLocality: "unknown", localityBasis: "none" };
+const unknownClientEnvironment = (): ClientEnvironment => UNKNOWN_CLIENT_ENVIRONMENT;
+
 // ── Plugin context (outer) ───────────────────────────────────────────────────
 
 export interface PluginContextValue {
@@ -199,6 +215,8 @@ export interface PluginContextValue {
    * See change: move-canvas-server-chip-to-dock-lane (D1).
    */
   requestSurface?: HostRequestDockSurface;
+  /** Host environment-detection hook. Exposed via {@link useClientEnvironment}. */
+  useClientEnvironment: () => ClientEnvironment;
 }
 
 const PluginReactContext = createContext<PluginContextValue | null>(null);
@@ -275,6 +293,17 @@ export function useRuntimeT(): (
  */
 export function useShellToast(): ShellToast {
   return useContext(PluginReactContext)?.showToast ?? noopShellToast;
+}
+
+/**
+ * @public — reactive: the client's environment (hosting shell + server locality) from the shell's
+ * detection. Without a host hook or outside a provider: `{shell:"browser", serverLocality:"unknown"}`,
+ * so callers render their less-privileged variant. A UX hint, never a trust boundary.
+ * See change: add-electron-local-agent-browser (task 4.00).
+ */
+export function useClientEnvironment(): ClientEnvironment {
+  const hook = useContext(PluginReactContext)?.useClientEnvironment ?? unknownClientEnvironment;
+  return hook();
 }
 
 /**
@@ -604,6 +633,11 @@ export interface PluginContextProviderProps {
   showToast?: ShellToast;
   /** Host dock-surface entry point. Exposed via {@link useDockSurface}. */
   requestSurface?: HostRequestDockSurface;
+  /**
+   * Host environment-detection HOOK (called during render; must be stable). Exposed via
+   * {@link useClientEnvironment}. See change: add-electron-local-agent-browser (task 4.00).
+   */
+  useClientEnvironment?: () => ClientEnvironment;
 }
 
 // Per-plugin config store (in-memory, keyed by plugin id)
@@ -678,6 +712,7 @@ export function PluginContextProvider({
   language: languageProp,
   showToast,
   requestSurface,
+  useClientEnvironment: useClientEnvironmentProp,
 }: PluginContextProviderProps) {
   const resolvedRegistry = registry ?? createSlotRegistry();
 
@@ -751,6 +786,7 @@ export function PluginContextProvider({
     language: languageProp,
     showToast,
     requestSurface,
+    useClientEnvironment: useClientEnvironmentProp ?? unknownClientEnvironment,
   };
 
   return <PluginReactContext.Provider value={value}>{children}</PluginReactContext.Provider>;

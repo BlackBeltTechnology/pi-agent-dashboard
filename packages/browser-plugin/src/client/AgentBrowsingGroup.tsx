@@ -71,7 +71,13 @@ function parseDomains(draft: string): string[] {
     .filter((d) => d.length > 0);
 }
 
-type Choice = "dedicated" | "real" | "headless";
+type Choice = "dedicated" | "real" | "headless" | "electron";
+
+const CHOICE_BY_TARGET: Readonly<Record<string, Choice>> = {
+  "@dedicated": "dedicated",
+  "@headless": "headless",
+  "@electron": "electron",
+};
 
 export interface AgentBrowsingGroupProps {
   settings: AgentBrowsingSettings;
@@ -79,6 +85,8 @@ export interface AgentBrowsingGroupProps {
   enabled: boolean;
   canOpenChrome: boolean;
   dedicatedAvailable: boolean;
+  /** An online Electron operator host offers its embedded browser (`@electron`). */
+  electronAvailable: boolean;
   /** Profiles with `installed: true` (incl. synthetic live rows). */
   installedProfiles: readonly BrowserRouteProfile[];
   /** The last write was rejected (alert shown; the parent restored the stored value). */
@@ -91,6 +99,7 @@ export function AgentBrowsingGroup({
   enabled,
   canOpenChrome,
   dedicatedAvailable,
+  electronAvailable,
   installedProfiles,
   error,
   onChange,
@@ -99,8 +108,8 @@ export function AgentBrowsingGroup({
   const ids = useId();
   const readOnly = !enabled;
 
-  const choice: Choice =
-    settings.defaultBrowser === "@dedicated" ? "dedicated" : settings.defaultBrowser === "@headless" ? "headless" : "real";
+  // Own keys only: a profile named like an Object.prototype member ("constructor") is a real profile.
+  const choice: Choice = Object.hasOwn(CHOICE_BY_TARGET, settings.defaultBrowser) ? CHOICE_BY_TARGET[settings.defaultBrowser] : "real";
 
   const installedDirs = installedProfiles.map((p) => p.profileDirectory);
   const pickerValue =
@@ -194,6 +203,27 @@ export function AgentBrowsingGroup({
             title={t("defaultHeadlessTitle", undefined, "Headless, no logins")}
             help={t("defaultHeadlessHelp", undefined, "Fast and isolated. For public pages and tests only.")}
           />
+          {/* Selectable even while no Electron host is online: the on-unavailable policy then applies. */}
+          <ChoiceCard
+            id={`${ids}-electron`}
+            name={`${ids}-default-choice`}
+            testId="browser-default-electron"
+            checked={choice === "electron"}
+            disabled={readOnly}
+            onSelect={() => onChange({ defaultBrowser: "@electron" })}
+            title={t("defaultElectronTitle", undefined, "Electron embedded browser")}
+            help={t(
+              "defaultElectronHelp",
+              undefined,
+              "A browser inside the desktop app, with its own logins.",
+            )}
+          >
+            {!electronAvailable && (
+              <p data-testid="browser-default-electron-unavailable" className={HELP}>
+                {t("defaultElectronUnavailable", undefined, "Unavailable: the desktop app is not connected.")}
+              </p>
+            )}
+          </ChoiceCard>
         </fieldset>
       </Row>
 
