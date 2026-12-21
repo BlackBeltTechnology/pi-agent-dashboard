@@ -10,11 +10,11 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import * as readline from "node:readline";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveLimits } from "../mcp/workspace.js";
 import { cleanupAll, type FakeHostConfig, makeHarness, makeRoot, settlesWithin, sleep, tmpDir } from "./helpers/fake-host-kit.js";
-import { type RendererStep, rendererKit, validGlb } from "./helpers/fake-renderer-kit.js";
+import { LIFECYCLE_SERVER_CHILD, type RendererStep, rendererKit, validGlb } from "./helpers/fake-renderer-kit.js";
 import { isAlive, waitUntil } from "./helpers/mcp-client.js";
 import { endAllMcp, startMcp } from "./helpers/mcp-stdio.js";
 import { type FakeScultaConfig, nativeScript, scultaKit } from "./helpers/sculta-kit.js";
@@ -144,7 +144,7 @@ describe("E57: shutdown leaves no process (MCP stdio)", () => {
   }, 20_000);
 
   describe.skipIf(process.platform === "win32")("real runMcpServer handlers (child process)", () => {
-    const CHILD = fileURLToPath(new URL("./helpers/lifecycle-server-child.ts", import.meta.url));
+    const CHILD = LIFECYCLE_SERVER_CHILD;
 
     function startChild(ipc: boolean) {
       const dir = tmpDir("lifecycle-");

@@ -1,6 +1,6 @@
 ---
 name: blender
-description: 3D modelling with Sculta (declarative CSG modeller) plus headless Blender (bpy, WebAssembly, no native install) and rendering to PNG - model parts with sculta_eval, stage camera/lights/materials and convert formats in Blender, render with Jolteon or native Blender Cycles, GLB export for web/game/AR. Through the blender-wasm MCP server or the pi-blender CLI. Use for "model a 3D object", "make a .glb of this", "render this model", "convert this OBJ/FBX to glTF", "inspect this 3D model".
+description: 3D modelling with Sculta (declarative CSG) plus headless Blender (bpy in WebAssembly) and rendering to PNG (Jolteon or native Cycles); GLB export. Via the blender-wasm MCP server or the pi-blender CLI. Use for "model a 3D object", "make a .glb", "render this model", "convert OBJ/FBX to glTF", "inspect a 3D model".
 ---
 
 # 3D modelling — Sculta first, Blender for staging, `render` for images

@@ -15,6 +15,8 @@ import { tmpDir } from "./fake-host-kit.js";
 import { gzipTar, sha512Integrity, tarFile } from "./tar-fixtures.js";
 
 export const FAKE_RENDERER = fileURLToPath(new URL("./fake-renderer.mjs", import.meta.url));
+/** Entry of the E57 shutdown child (spawned via tsx, never read as text). */
+export const LIFECYCLE_SERVER_CHILD = fileURLToPath(new URL("./lifecycle-server-child.ts", import.meta.url));
 export const JOLTEON_KIT_VERSION = "0.0.1-gtest";
 const JOLTEON_URL = "https://example.test/jolteon.tar.gz";
 
