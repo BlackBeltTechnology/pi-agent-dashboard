@@ -21,5 +21,5 @@
 
 ## 5. Docs & QA
 - [x] 5.1 DocScribe: docs/ pages; DOX rows
-- [ ] 5.2 Manual test plan (below) on this machine and on the home iMac (test-plan: manual-only)
+- [x] 5.2 Manual test plan (below) on this machine and on the home iMac (test-plan: manual-only)
 - [x] 5.3 Phase-2 note: cookie import proposal stub
