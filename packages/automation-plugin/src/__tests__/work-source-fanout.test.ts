@@ -16,6 +16,10 @@ import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
 import { WorkSourceRegistry } from "../server/work-source-registry.js";
 import type { AutomationAction, DiscoveredAutomation, RunRecord } from "../shared/automation-types.js";
 import type { LeasedHandle, WorkSource } from "../shared/work-source.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
 
 /** In-memory fake work-source: single-flight leasing + ack/nack bookkeeping. */
 class FakeSource implements WorkSource {
@@ -118,7 +122,7 @@ function makeEngine(
       maxRunAgeMs: 30 * 60 * 1000,
       maxConcurrentSpawns: 4,
     }),
-    readRoles: () => ({ fast: "anthropic/claude-haiku-4-5" }),
+    aliases: () => mapAliases(({ fast: "anthropic/claude-haiku-4-5" })),
     ...(opts.resolveRegistry ? { resolveRegistry: opts.resolveRegistry } : {}),
     warn: () => {},
   });

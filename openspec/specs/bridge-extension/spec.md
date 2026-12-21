@@ -1147,9 +1147,9 @@ runs without the lock exactly as the launch does today.
 
 ### Requirement: Role-ref default model resolves at application time
 
-When `config.defaultModel` is a role ref (`@<role>` or `@<role>:<level>`), the bridge SHALL resolve it against the role map on disk at the moment it applies the default model — at `session_start` and on the deferred custom-provider retry path — and SHALL apply the resolved `provider/id` under the same brand-new-session gate as a concrete default. The bridge SHALL NOT cache the resolution across sessions, so a preset Load or role edit made before a session starts determines that session's model.
+When `config.defaultModel` is a role ref (`@<role>` or `@<role>:<level>`), the bridge SHALL expand it by emitting the `model:expand-alias` sub-event directly (answered by the alias provider; see `model-ref-aliases`), not through the full `model:resolve` handler, and SHALL keep its own `provider/id` parsing, model-registry lookup and pending-retry logic for the returned literal, at the moment it applies the default model — at `session_start` and on the deferred custom-provider retry path — and SHALL apply the resolved `provider/id` under the same brand-new-session gate as a concrete default. The bridge SHALL NOT read the role map itself and SHALL NOT cache the resolution across sessions, so a preset Load or role edit made before a session starts determines that session's model.
 
-When the role does not resolve to a `provider/id` (unknown role, no model assigned in the effective role map, or an assigned value without `provider/`), the bridge SHALL NOT call `pi.setModel()`, SHALL NOT enter the pending-retry path, SHALL leave pi's own model resolution intact, and SHALL log one line naming the role. When the role resolves to a model not yet present in the model registry, the bridge SHALL use the existing pending-retry path; the retry SHALL resolve the role again, so the model applied is the role's resolution at the moment it is applied.
+When the ref does not resolve to a `provider/id` (unknown role, no model assigned in the effective role map, an assigned value without `provider/`, or no alias provider answered), the bridge SHALL NOT call `pi.setModel()`, SHALL NOT enter the pending-retry path, SHALL leave pi's own model resolution intact, and SHALL log one line naming the ref. When the ref resolves to a model not yet present in the model registry, the bridge SHALL use the existing pending-retry path; the retry SHALL expand the alias again, so the model applied is the role's resolution at the moment it is applied.
 
 Running and resumed sessions SHALL NOT change model when the role map changes.
 
@@ -1180,10 +1180,21 @@ Running and resumed sessions SHALL NOT change model when the role map changes.
 - **WHEN** the provider's models become available and the role map is unchanged
 - **THEN** the bridge SHALL apply `local/ocg/longcat-2.5-preview-free` through the pending-retry path
 
+#### Scenario: Retry re-expands the alias
+- **GIVEN** `config.defaultModel` is `@planning` expanding to `local/ocg/longcat-2.5-preview-free`, which is not yet in the model registry, so the bridge entered the pending-retry path
+- **WHEN** a preset load maps `planning` to `local/ocg/other-model` and the retry runs once both models are registered
+- **THEN** the retry SHALL emit `model:expand-alias` again and the bridge SHALL apply `local/ocg/other-model`
+
 #### Scenario: Role assigned a value without a provider is unresolved
 - **GIVEN** `config.defaultModel` is `@coding` and role `coding` is assigned `claude-haiku-5-5` (no `provider/`)
 - **WHEN** a brand-new startup session passes the default-model gate
 - **THEN** the bridge SHALL NOT call `pi.setModel()` and SHALL log one line naming `@coding`
+
+#### Scenario: No alias provider leaves pi's model intact
+- **GIVEN** `config.defaultModel` is `@planning` and no alias provider is registered (roles plugin disabled)
+- **WHEN** a brand-new startup session passes the default-model gate
+- **THEN** the bridge SHALL NOT call `pi.setModel()` and SHALL NOT enter the pending-retry path
+- **AND** the bridge SHALL log one line naming `@planning`
 
 ### Requirement: Bridge ownership is released on session-replacing shutdown
 When the bridge instance that owns the process-wide bridge slot receives `session_shutdown` with `reason` `reload`, `new`, `resume` or `fork`, it SHALL release ownership so the fresh `ExtensionAPI` pi loads next initialises the bridge (the ownership mechanism behind "Bridge WebSocket survives session replacement"). A different pi instance loading while the owner has not shut down (a subagent) SHALL still be skipped. `quit`, other and absent reasons SHALL NOT release.

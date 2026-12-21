@@ -9,7 +9,7 @@
  * See change: decouple-roles-plugin-bridge-wiring.
  */
 
-import { DEFAULT_ROLE_NAMES, parseRoleConfig } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { DEFAULT_ROLE_NAMES, parseRoleConfig } from "../../shared/role-schema.js";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import registerPlugin, { rolesFrameFromConfig, toRolesListFrame } from "../index.js";

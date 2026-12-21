@@ -25,8 +25,11 @@ export function registerPiRetryRoutes(
   fastify: FastifyInstance,
   deps: {
     networkGuard: NetworkGuard;
-    /** Reload every connected session; returns how many were signalled. */
-    reloadConnectedSessions: () => number;
+    /**
+     * Reload every target session, fire-and-forget: `reloadedSessions` started
+     * now, `deferredSessions` queued until idle. See change: fix-reload-during-run.
+     */
+    reloadConnectedSessions: (trigger?: string) => { reloadedSessions: number; deferredSessions: number };
   },
 ) {
   const { networkGuard, reloadConnectedSessions } = deps;
@@ -66,8 +69,8 @@ export function registerPiRetryRoutes(
       }
       // Apply to running sessions only after a successful write. A failed write
       // reloads nothing.
-      const reloadedSessions = reloadConnectedSessions();
-      return { success: true, data: { policy: result.policy!, reloadedSessions } };
+      const { reloadedSessions, deferredSessions } = reloadConnectedSessions("retry-settings");
+      return { success: true, data: { policy: result.policy!, reloadedSessions, deferredSessions } };
     },
   );
 }

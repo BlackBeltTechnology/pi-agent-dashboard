@@ -29,6 +29,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
 import {
+  type ExpandAliasProbe,
+  MODEL_EXPAND_ALIAS,
+  noAliasProviderError,
+} from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { splitCanonicalLevel } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import {
   flattenModelsJson,
   type NativeModelEntry,
   parsePiJson,
@@ -43,7 +49,6 @@ import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/pr
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readProviderModelCache, recordProviderModelCache } from "./provider-model-cache.js";
-import { loadRoleConfig, lookupRole } from "./role-manager.js";
 
 // -- Types ----------------------------------------------------------------
 
@@ -1370,31 +1375,52 @@ function splitThinkingSuffix(s: string): { base: string; thinking?: ThinkingLeve
   return { base: s };
 }
 
-async function resolveModelProbe(probe: any, ref: string): Promise<void> {
-  // 1) Role indirection — read providers.json#roles directly. Recurse with
-  //    the literal once resolved.
+/** Minimal synchronous bus surface the alias seam needs (pi `pi.events`). */
+interface AliasBus {
+  emit(channel: string, data: unknown): void;
+}
+
+/**
+ * Expand an alias ref through the synchronous `model:expand-alias` sub-event.
+ * Returns the literal (ref level beats literal level) or sets `probe.error` /
+ * merges diagnostics into `probe.available` and returns undefined. No `await`
+ * — `probe.model` must be set in the emitter's synchronous tick.
+ * See change: extract-roles-from-core (design D1).
+ */
+function expandAliasOnBus(events: AliasBus, probe: any, ref: string): { literal: string; level?: string } | undefined {
+  const { base, level } = splitCanonicalLevel(ref);
+  const expansion: ExpandAliasProbe = { ref: base };
+  events.emit(MODEL_EXPAND_ALIAS, expansion);
+  if (typeof expansion.literal === "string" && expansion.literal.trim() !== "") {
+    return { literal: expansion.literal.trim(), level };
+  }
+  if (expansion.available) probe.available = { ...(probe.available ?? {}), ...expansion.available };
+  if (typeof expansion.error === "string" && expansion.error !== "") {
+    probe.error = expansion.error;
+  } else {
+    probe.error = noAliasProviderError(ref);
+    console.warn(`[dashboard] model:resolve: ${probe.error}`);
+  }
+  return undefined;
+}
+
+async function resolveModelProbe(probe: any, ref: string, events: AliasBus): Promise<void> {
+  // 1) Alias indirection. Core reads no alias storage: an `@` ref is expanded
+  //    only by a bus alias provider (`model:expand-alias`); none answering →
+  //    the generic no-provider error. See change: extract-roles-from-core (D1).
   let literal = ref;
+  let refLevel: string | undefined;
   if (literal.startsWith("@")) {
-    const roleName = literal.slice(1);
-    if (!roleName) {
-      probe.error = `Invalid role alias "${ref}": empty role name.`;
-      return;
-    }
-    // Single source of truth for role reads: role-manager's lookupRole()
-    // accessor owns the providers.json#roles slice. See spec
-    // dashboard-roles-ownership + design D10.
-    const { literal: mapped } = lookupRole(literal);
-    if (!mapped) {
-      probe.error = `Role "${ref}" is not assigned in ~/.pi/agent/providers.json#roles.`;
-      probe.available = { ...(probe.available ?? {}), roles: loadRoleConfig().roles };
-      return;
-    }
-    literal = mapped;
+    const expanded = expandAliasOnBus(events, probe, ref);
+    if (!expanded) return;
+    literal = expanded.literal;
+    refLevel = expanded.level;
   }
 
   // 2) Parse :thinking suffix.
   const { base, thinking } = splitThinkingSuffix(literal);
-  if (thinking) probe.thinkingLevel = thinking;
+  if (refLevel) probe.thinkingLevel = refLevel;
+  else if (thinking) probe.thinkingLevel = thinking;
 
   // 3) Resolve to a Model via registry.
   const registry = getModelRegistry();
@@ -1581,7 +1607,7 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
   //
   // Primary handler resolves any model reference — `@role`, literal
   // `provider/model[:thinking]`, or bare `model-id` — against the registry
-  // and providers.json#roles.
+  // and the `@` alias provider (model:expand-alias).
 
   // Spec: dashboard-model-resolution — "One listener at activation",
   // "Cooperative early-return", "Thinking suffix parsed before registry
@@ -1591,7 +1617,7 @@ export function activate(pi: ExtensionAPI, argv: readonly string[] = process.arg
     if (!probe || probe.model) return; // cooperative early-return
     const ref: unknown = probe.ref;
     if (typeof ref !== "string" || ref.trim() === "") return;
-    await resolveModelProbe(probe, ref.trim());
+    await resolveModelProbe(probe, ref.trim(), pi.events);
   });
 
   pi.events.on("models:get-available", (data: any) => {

@@ -418,6 +418,37 @@ export interface SessionHeartbeatMessage {
    * See change: fix-stuck-streaming-status-latch.
    */
   agentRunning?: boolean;
+  /**
+   * True from `agent_end` until `agent_settled` (pi's retry/settle gap).
+   * Optional: a bridge that never sends it is "old" and settling never makes
+   * its session busy. The watchdog ignores it. See change: fix-reload-during-run.
+   */
+  settling?: boolean;
+  /**
+   * Detached work still running after the parent turn (flows, background
+   * subagents), collected from the additive `dashboard:background-work`
+   * probe. `kind` is plugin-defined; core reads only `count > 0`. Absent ⇒
+   * the server keeps its stored value. See change: fix-reload-during-run.
+   */
+  backgroundWork?: BackgroundWorkEntry[];
+  /** Bridge clock (ms) when the heartbeat's state was sampled. See change: fix-reload-during-run. */
+  sampledAt?: number;
+}
+
+/**
+ * In-process `pi.events` channel the core bridge emits synchronously with a
+ * `{ entries: BackgroundWorkEntry[] }` payload; every responder PUSHES its own
+ * entry (never assigns). See change: fix-reload-during-run.
+ */
+export const BACKGROUND_WORK_PROBE = "dashboard:background-work";
+/** Emitted by a responder when its count changes; triggers an immediate heartbeat. */
+export const BACKGROUND_WORK_CHANGED = "dashboard:background-work-changed";
+
+/** One background-work report on `session_heartbeat`. See change: fix-reload-during-run. */
+export interface BackgroundWorkEntry {
+  kind: string;
+  count: number;
+  label?: string;
 }
 
 export interface EventForwardMessage {
@@ -1638,52 +1669,6 @@ export interface McpTokenMintedExtensionMessage {
   url?: string;
 }
 
-export interface RoleSetExtensionMessage {
-  type: "role_set";
-  sessionId: string;
-  role: string;
-  modelId: string;
-  /** Stored preset to write (settings-hotfix D3); absent = today's live path. */
-  preset?: string;
-}
-
-export interface RolePresetLoadExtensionMessage {
-  type: "role_preset_load";
-  sessionId: string;
-  presetName: string;
-}
-
-export interface RolePresetSaveExtensionMessage {
-  type: "role_preset_save";
-  sessionId: string;
-  presetName: string;
-  /** Copy this stored preset instead of the live roles (settings-hotfix D3). */
-  fromPreset?: string;
-}
-
-export interface RolePresetDeleteExtensionMessage {
-  type: "role_preset_delete";
-  sessionId: string;
-  presetName: string;
-}
-
-/**
- * Human-facing removal of a CUSTOM role. Routed to the `roles:remove` handler
- * which purges the name from the schema, active map, and every preset in one
- * atomic write. Built-in names are rejected server-side.
- * See change: add-custom-roles-ui (design D3).
- */
-export interface RoleRemoveExtensionMessage {
-  type: "role_remove";
-  sessionId: string;
-  role: string;
-}
-
-export interface RequestRolesMessage {
-  type: "request_roles";
-  sessionId: string;
-}
-
 export interface KillProcessMessage {
   type: "kill_process";
   sessionId: string;
@@ -1934,12 +1919,6 @@ export type ServerToExtensionMessage =
   | SudoCredentialResponseServerMessage
   | SudoCredentialCancelServerMessage
   | SudoCredentialForgetServerMessage
-  | RoleSetExtensionMessage
-  | RolePresetLoadExtensionMessage
-  | RolePresetSaveExtensionMessage
-  | RolePresetDeleteExtensionMessage
-  | RoleRemoveExtensionMessage
-  | RequestRolesMessage
   | UiManagementMessage
   | KillProcessMessage
   | ServerRestartingExtensionMessage

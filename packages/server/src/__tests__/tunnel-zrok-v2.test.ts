@@ -72,6 +72,10 @@ beforeEach(() => {
   whichMock.mockReset();
   _resetBinaryCache();
   vi.spyOn(zrokChildSpec, "isEnrolled").mockReturnValue(true);
+  // Never signal a real process: the runtime group-kills fake child pids (`-4242` on the X2 timeout,
+  // SIGTERM then SIGKILL). Unmocked, that hit whatever process group 4242 was on the CI runner and
+  // killed vitest's esbuild service — every later file in the shard failed (nightly 20 Dec, unit 5).
+  vi.spyOn(process, "kill").mockReturnValue(true);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -167,8 +171,10 @@ describe("zrok createTunnel error handling (X1/X2/X4)", () => {
     const child = fakeChild();
     spawnMock.mockReturnValue(child);
     const p = zrokRuntime.createTunnel(8000);
-    await vi.advanceTimersByTimeAsync(90_000);
+    await vi.advanceTimersByTimeAsync(92_000);
     await expect(p).resolves.toBeNull();
+    expect(process.kill).toHaveBeenCalledWith(-4242, "SIGTERM"); // the fake child's group, mocked
+    expect(process.kill).toHaveBeenCalledWith(-4242, "SIGKILL");
     vi.useRealTimers();
     await zrokRuntime.deleteTunnel(8000);
   });

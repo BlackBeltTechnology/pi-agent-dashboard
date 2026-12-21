@@ -31,6 +31,7 @@
 import crypto from "node:crypto";
 import {
   PI_DID_NOT_RELOAD_REASON,
+  RELOAD_BUSY_REASON,
   RELOAD_DID_NOT_RUN_REASON,
   RELOAD_IN_PROGRESS_REASON,
   RELOAD_SUPERSEDED_REASON,
@@ -92,9 +93,29 @@ interface ReloadCommandCtx {
   ui?: { notify?: (message: string, level?: "info" | "warning" | "error") => void };
 }
 
+/** Bridge busy state read by the reload paths. See change: fix-reload-during-run. */
+export interface ReloadBusyState {
+  streaming: boolean;
+  compacting: boolean;
+  settling: boolean;
+  backgroundWork: ReadonlyArray<{ kind: string; count: number; label?: string }>;
+}
+
+/** Human-readable names of the running work, for the TUI refusal. */
+function describeRunningWork(state: ReloadBusyState): string[] {
+  const names: string[] = [];
+  if (state.settling) names.push("the agent run is settling");
+  for (const e of state.backgroundWork) {
+    names.push(e.label ? `${e.kind} "${e.label}"` : `${e.count} ${e.kind}`);
+  }
+  return names;
+}
+
 export interface TerminalReloadDeps {
   pi: { sendUserMessage: (text: string, options?: { expandPromptTemplates?: boolean }) => void };
   getSessionId: () => string;
+  /** Busy state (streaming/compacting/settling/background work). Absent → never busy. */
+  getBusyState?: () => ReloadBusyState;
   /** Injectable for tests. */
   mintToken?: () => string;
 }
@@ -139,6 +160,12 @@ export function createTerminalReload(deps: TerminalReloadDeps): TerminalReload {
 
   function reload(): Promise<ReloadOutcome> {
     const sessionId = deps.getSessionId();
+    // pi streaming/compacting would refuse or queue the self-dispatch: report busy
+    // BEFORE arming so the server re-queues. See change: fix-reload-during-run.
+    const busy = deps.getBusyState?.();
+    if (busy && (busy.streaming || busy.compacting)) {
+      return Promise.resolve({ ok: false, reason: RELOAD_BUSY_REASON, busy: true });
+    }
     const armedAt = Date.now();
     if (isInFlight(readPendingReload(), sessionId, armedAt)) {
       return Promise.resolve({ ok: false, reason: RELOAD_IN_PROGRESS_REASON });
@@ -215,6 +242,15 @@ export function createTerminalReload(deps: TerminalReloadDeps): TerminalReload {
       // feedback — unless a dashboard reload is in flight (no nested reload).
       if (isInFlight(slot, deps.getSessionId(), Date.now())) {
         ctx?.ui?.notify?.("A dashboard reload is already in progress.", "warning");
+        return;
+      }
+      // Refuse while the bridge reports settling or background work (a flow, subagents): a
+      // human reload would kill them. A server-forwarded reload (token path) is never refused
+      // here. See change: fix-reload-during-run.
+      const busy = deps.getBusyState?.();
+      const running = busy ? describeRunningWork(busy) : [];
+      if (running.length > 0) {
+        ctx?.ui?.notify?.(`Not reloading: ${running.join(", ")}. Wait for it to finish, then retry.`, "warning");
         return;
       }
       await ctx?.reload?.();

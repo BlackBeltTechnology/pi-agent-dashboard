@@ -244,6 +244,7 @@ export function AddonToggleConfirm({ pending, byId, onConfirm, onCancel }: Addon
 /** `cwd` set → reload only the sessions governing that folder (folder Add-ons page). */
 export function AddonReloadBanner({ onDismiss, cwd }: { onDismiss: () => void; cwd?: string }) {
 	const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+	const [deferredCount, setDeferredCount] = useState(0);
 	return (
 		<div
 			className="flex items-center gap-2 px-2 py-1.5 mb-2 rounded bg-[var(--bg-surface)] border border-[var(--border-secondary)] text-xs"
@@ -255,7 +256,10 @@ export function AddonReloadBanner({ onDismiss, cwd }: { onDismiss: () => void; c
 				onClick={() => {
 					setState("busy");
 					void (cwd ? reloadResourceSessions("local", cwd) : reloadResourceSessions("global"))
-						.then((r) => setState(r.ok ? "done" : "idle"))
+						.then((r) => {
+							setDeferredCount(r.deferred ?? 0);
+							setState(r.ok ? "done" : "idle");
+						})
 						.catch(() => setState("idle"));
 				}}
 				className="flex items-center gap-1 font-medium text-[var(--accent-primary)] hover:underline"
@@ -263,7 +267,9 @@ export function AddonReloadBanner({ onDismiss, cwd }: { onDismiss: () => void; c
 			>
 				<Icon path={mdiRefresh} size={0.5} />
 				{state === "done"
-					? i18nT("addons.reload.done", undefined, "Sessions reloaded")
+					? deferredCount > 0
+						? i18nT("addons.reload.doneDeferred", { deferred: deferredCount }, `Sessions reloaded; ${deferredCount} waiting until idle`)
+						: i18nT("addons.reload.done", undefined, "Sessions reloaded")
 					: i18nT("addons.reload.offer", undefined, "Reload sessions to apply")}
 			</button>
 			<button type="button" onClick={onDismiss} className="ml-auto text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">

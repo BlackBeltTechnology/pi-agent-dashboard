@@ -15,7 +15,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_ROLE_NAMES } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { DEFAULT_ROLE_NAMES } from "../../shared/role-schema.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerRoleEventHandlers } from "../role-handlers.js";
 

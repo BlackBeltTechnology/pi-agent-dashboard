@@ -18,8 +18,8 @@ import { Icon } from "@mdi/react";
 import { DirectorySettings, type DirectorySettingsPage } from "@app/components/DirectorySettings/DirectorySettings.tsx";
 import { PLUGIN_REGISTRY } from "@app/generated/plugin-registry.tsx";
 import { buildFolderSettingsUrl } from "@app/lib/nav/route-builders.ts";
-import { CardSectionsProvider, usePluginSectionFilter } from "@app/lib/state/CardSectionsContext.tsx";
-import { cardSectionFolderKey } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import { CardSectionsProvider, useCardSectionPrefs, usePluginSectionFilter } from "@app/lib/state/CardSectionsContext.tsx";
+import { cardSectionFolderKey, isPluginSectionVisible } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { useFolderMenuItem } from "@rt/folder-menu-contributions.tsx";
 import { SettingsNotice } from "@rt/settings-fields.tsx";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -40,14 +40,25 @@ const NAMES: Record<string, string> = {
   ...Object.fromEntries(PLUGIN_REGISTRY.map((e) => [e.manifest.id, e.manifest.displayName])),
   [PLUGIN_ID]: "Tickets",
 };
-/** Card-section prefs the way the app provides them (CardSectionsProvider); `hidden` = Tickets hidden in judo-ng. */
-export function WithCardPrefs({ hidden, children }: { hidden?: boolean; children: ReactNode }) {
-  const value = useMemo(() => ({ prefs: hidden ? TICKETS_HIDDEN : {}, connected: true, send: () => {}, pluginNames: NAMES }), [hidden]);
+/** Card-section prefs the way the app provides them (CardSectionsProvider); `hidden` = Tickets hidden in judo-ng;
+ *  `focus` = Focus mode on with the built-in profile (hides every per-plugin pill). */
+export function WithCardPrefs({ hidden, focus, children }: { hidden?: boolean; focus?: boolean; children: ReactNode }) {
+  const value = useMemo(
+    () => ({ prefs: { ...(hidden ? TICKETS_HIDDEN : {}), ...(focus ? { focus: { enabled: true } } : {}) }, connected: true, send: () => {}, pluginNames: NAMES }),
+    [hidden, focus],
+  );
   return <CardSectionsProvider value={value}>{children}</CardSectionsProvider>;
 }
 /** PROPOSED runtime export (today client-internal `usePluginSectionFilter`): is this plugin's folder pill shown here? */
 function useTicketsShown(cwd: string): boolean {
   return usePluginSectionFilter("pill", cardSectionFolderKey(cwd))(PLUGIN_ID);
+}
+/** Board route gate (decided 2026-12-18): only a folder/global Hide blocks the route; a Focus-mode hide does not,
+ *  so a bookmark or deep link still renders the board. Mock stand-in for the hook's `reason: "focus"`. */
+function useBoardRouteOpen(cwd: string): boolean {
+  const prefs = useCardSectionPrefs();
+  const shown = useTicketsShown(cwd);
+  return shown || isPluginSectionVisible({ ...prefs, focus: undefined }, cardSectionFolderKey(cwd), "pill", PLUGIN_ID);
 }
 
 /** What the plugin's `sidebar-folder-section` claim renders for a `tix-tickets` folder. */
@@ -93,7 +104,7 @@ export function TicketBoardRoute({ onBack }: { onBack: () => void }) {
   const params = useParams<{ encodedCwd: string }>();
   const encodedCwd = params.encodedCwd ?? "";
   const cwd = decodeFolderPath(encodedCwd) ?? "";
-  const shown = useTicketsShown(cwd);
+  const shown = useBoardRouteOpen(cwd);
   const shell = useMemo(
     () =>
       createEmbeddedAppShell({
@@ -181,11 +192,11 @@ const HIDE_BANNER = '[data-testid^="folder-banner-retrust-"]{display:none !impor
 const GIT = { [CWD]: "feature/JNG-6430-ui-model-scans", "/home/dev/work/pi-agent-dashboard": "develop" };
 
 /** Desktop: the REAL sidebar (SessionList + bundled plugin tiles + Tickets); the board opens as a full-page route. */
-function FullTicketSite({ path, folderSection, hidden, openFolderMenu, menuFirst }: { path?: string; folderSection: boolean; hidden?: boolean; openFolderMenu?: boolean; menuFirst?: string }) {
+function FullTicketSite({ path, folderSection, hidden, focus, openFolderMenu, menuFirst }: { path?: string; folderSection: boolean; hidden?: boolean; focus?: boolean; openFolderMenu?: boolean; menuFirst?: string }) {
   const hook = useMemo(() => memoryLocation({ path: path ?? "/" }).hook, [path]);
   return (
     <Router hook={hook}>
-      <WithCardPrefs hidden={hidden}>
+      <WithCardPrefs hidden={hidden} focus={focus}>
         <FullTicketSiteBody folderSection={folderSection} openFolderMenu={openFolderMenu} menuFirst={menuFirst} />
       </WithCardPrefs>
     </Router>
@@ -211,8 +222,8 @@ function FullTicketSiteBody({ folderSection, openFolderMenu, menuFirst }: { fold
 }
 
 /** Whole dashboard page: sidebar with the Tickets entry; the board opens as a full-page route. */
-export function TicketDashboardPage({ phone, path, folderSection = true, hidden, openFolderMenu, menuFirst }: { phone?: boolean; path?: string; folderSection?: boolean; hidden?: boolean; openFolderMenu?: boolean; menuFirst?: string }) {
-  if (!phone) return <FullTicketSite path={path} folderSection={folderSection} hidden={hidden} openFolderMenu={openFolderMenu} menuFirst={menuFirst} />;
+export function TicketDashboardPage({ phone, path, folderSection = true, hidden, focus, openFolderMenu, menuFirst }: { phone?: boolean; path?: string; folderSection?: boolean; hidden?: boolean; focus?: boolean; openFolderMenu?: boolean; menuFirst?: string }) {
+  if (!phone) return <FullTicketSite path={path} folderSection={folderSection} hidden={hidden} focus={focus} openFolderMenu={openFolderMenu} menuFirst={menuFirst} />;
   return (
     <DashboardPage
       sessions={sessions}

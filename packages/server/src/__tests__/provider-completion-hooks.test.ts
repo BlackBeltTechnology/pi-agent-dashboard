@@ -153,7 +153,7 @@ beforeEach(() => {
     readProviders: () => providers,
     readAuth: () => auth,
     readBlocks: () => ({}),
-    readRoles: () => ({}),
+    aliases: () => ({ expand: () => ({}), defaultRefs: () => [] }),
     resolveAuthKey: (id) => id,
     log: () => {},
   });

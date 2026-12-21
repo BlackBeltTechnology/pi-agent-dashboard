@@ -97,7 +97,7 @@ describe("GET /api/grammar/health", () => {
   });
 });
 
-import { resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 // ── role-aware llm (add-role-aware-model-refs) ───────────────────────────
 import { checkGrammar } from "../server/grammar-service.js";
 
@@ -111,8 +111,9 @@ describe("role-aware grammar model", () => {
       getGrammarConfig: () => ({ ...DEFAULT_GRAMMAR, enabled: true, llm: { role: "@fast" } }),
       getModelRegistry: async () => ({ find }) as never,
       streamSimple,
-      check: (args) =>
-        checkGrammar({ ...args, resolveRole: (ref) => resolveModelRef(ref, { roles }) }),
+      // Since P4: the route hands the per-request `model.aliases` facade to the check.
+      getAliases: () => createMapServerAliasProvider(() => roles),
+      check: (args) => checkGrammar(args),
     });
     return app;
   }

@@ -8,6 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _setAcpAgentsForTests } from "../../hooks/useAcpAgents.js";
 import { getRememberedSpawnChoice, setSpawnDefaults, spawnChoiceKey } from "../../lib/spawn/spawn-choice-memory.js";
 import { WorktreeSpawnDialog } from "../worktree/WorktreeSpawnDialog.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 
 const git = vi.hoisted(() => ({
   fetchGitHead: vi.fn(),
@@ -44,13 +49,8 @@ beforeEach(() => {
     removeItem: (k: string) => { delete store[k]; },
   });
   Object.defineProperty(window, "localStorage", { value: globalThis.localStorage, configurable: true });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ data: [{ preset: null, roles: [{ role: "planning", assigned: true, model: "anthropic/claude-opus-5-5" }, { role: "review", assigned: true, model: "anthropic/claude-sonnet-5-5" }] }] }),
-    })),
-  );
+  // Since P4 the Role tab reads the browser alias registry (a `@` provider double).
+  installBrowserAliasProvider(aliasMapFromRows([{ role: "planning", assigned: true, model: "anthropic/claude-opus-5-5" }, { role: "review", assigned: true, model: "anthropic/claude-sonnet-5-5" }]), { loaded: true });
   git.fetchGitHead.mockResolvedValue({ branch: "main", detached: false, sha: "abc" });
   git.fetchWorktrees.mockResolvedValue([
     { path: "/repo", branch: "main", isMain: true, sha: "", bare: false, detached: false },
@@ -68,6 +68,7 @@ afterEach(() => {
   setSpawnDefaults({});
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  installNoAliasProvider(false);
 });
 
 const featRow = () => screen.getByTestId(`worktree-row-${encodeURIComponent("/repo/.worktrees/feat-x")}`);

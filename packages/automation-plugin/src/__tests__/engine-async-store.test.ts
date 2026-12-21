@@ -13,6 +13,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
 
 type Engine = import("../server/engine.js").Engine;
 type Store = typeof import("../server/run-store.js");
@@ -94,7 +98,7 @@ function makeEngine(
       scanGlobal: false,
       maxRunAgeMs: opts.maxRunAgeMs ?? 1000,
     }),
-    readRoles: () => ({ fast: "m" }),
+    aliases: () => mapAliases(({ fast: "m" })),
     now: () => nowRef.v,
     warn: (m) => warns.push(m),
   });

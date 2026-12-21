@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createAliasProviderRegistry, createGatedProviderAuth, createIsPiExtensionInstalled, createProvidersFileService, gateProvidersFile, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -25,6 +25,8 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { AuthConfig, DashboardConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CONFIG_DIR, CONFIG_FILE, getPluginConfig as getPluginConfigFromFile, loadConfig, resolvePublicBaseUrls, writeConfigFileSecure } from "@blackbelt-technology/pi-dashboard-shared/config.js";
+import { MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { setModelAliases } from "./model-aliases.js";
 import { CustomEventGroupsStore } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups-store.js";
 import { parseFileHandlerClaimKey } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
@@ -177,7 +179,7 @@ import {
   buildDispatchReloadContext,
   forceKillSession,
   type ReloadHostContext,
-  respawnForRuntimeSwap,
+  routeReloadPrompt,
 } from "./browser-handlers/session-action-handler.js";
 import { runLifecycleAction } from "./browser-handlers/session-lifecycle.js";
 import { sendPromptExplainingBtwRefusal } from "./btw-gate.js";
@@ -327,7 +329,7 @@ import { PiCoreUpdater } from "./pi/pi-core-updater.js";
 import { createPiGateway, type GatewayConn } from "./pi/pi-gateway.js";
 import { readPiPackageVersion } from "./pi/pi-package-dir.js";
 import { listGlobalSkills } from "./pi/pi-resource-scanner.js";
-import { createPiDefaultRemirror, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
+import { createPiDefaultRemirror, seedOnFirstAtProvider, setActivePiDefaultRemirror } from "./pi-default-remirror.js";
 import { createPluginEventAppender } from "./plugin-append-event.js";
 import { createPackageCompletionHandler, createPluginDiscoveryWiring, type PluginDiscoveryWiring } from "./plugin-discovery-wiring.js";
 import { getReplayEntryTypes, recordRejectedPluginAction, setReplayEntryTypesProvider } from "./plugin-entry-stats.js";
@@ -407,6 +409,7 @@ import { registerTlsRoutes } from "./routes/tls-routes.js";
 import { registerToolRoutes } from "./routes/tool-routes.js";
 import { registerUserRoutes } from "./routes/user-routes.js";
 import {
+  classifyReload,
   type DispatchReloadOptions,
   dispatchReload as dispatchReloadRaw,
   reloadTargetSessionIds,
@@ -1874,11 +1877,26 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // `@role` default model: re-mirror into pi when its resolution moves (roles
   // watcher calls this), and expose the ref for the Roles "used by" list.
   // See change: default-model-follows-role (D4, D5).
+  // The alias default resolves through `model.aliases`, so the baseline is
+  // seeded on the FIRST `@` provider registration below (not here, before
+  // plugins load) — an ordinary restart never rewrites pi's settings.json.
   const piDefaultRemirror = createPiDefaultRemirror({ readDashboardConfig: loadConfig });
-  piDefaultRemirror.seed();
   setActivePiDefaultRemirror(piDefaultRemirror);
   pluginServiceRegistry.set("host.remirrorPiDefaults", () => piDefaultRemirror.remirror());
   pluginServiceRegistry.set("host.defaultModelRef", () => piDefaultRemirror.defaultModelRef());
+  // Generic alias seam: ONE host-owned provider slot per prefix (plugins register
+  // through `ctx.registerAliasProvider`), published as the host facade under
+  // `model.aliases` (a plugin `provide` cannot overwrite a host key). The FIRST
+  // registration of the `@` prefix seeds the pi-default mirror so the seed sees
+  // the provider (a same-plugin re-register never re-seeds).
+  // See change: extract-roles-from-core (D2, D4).
+  const aliasProviders = createAliasProviderRegistry({ onFirstRegister: seedOnFirstAtProvider(piDefaultRemirror) });
+  pluginServiceRegistry.set(MODEL_ALIASES_SERVICE, aliasProviders.facade);
+  // Core consumers (spawn choice, brief, completion test) read the same facade per call.
+  setModelAliases(aliasProviders.facade);
+  // providers.json write seam for trusted plugins, on the write chain shared
+  // with provider CRUD. See change: extract-roles-from-core (D6).
+  const providersFileService = createProvidersFileService();
   // Operator-visible (global + global-package) skills for the team plugin's
   // admin skill picker. Never project-local. See change: add-team-skill-access (D11).
   pluginServiceRegistry.set("host.listOperatorSkills", async () =>
@@ -2038,15 +2056,14 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // D8: bridges whose extension differs from the active runtime's get one
   // `/reload` (through the same ladder as the reload button), once idle.
   // Electron only: validated PI_DASHBOARD_EXTENSION_DIR set at spawn.
+  // The reload rides the shared busy rule + queue (dispatchReload); the guard
+  // marks the runtime reloaded only on the terminal `completed`.
+  // See change: fix-reload-during-run.
   const extensionReloadGuard = createExtensionReloadGuard({
     active: () => activeExtension,
-    isBusy: (sid) => {
-      const s = sessionManager.get(sid);
-      return s?.status === "streaming" || s?.compacting === true;
-    },
-    reload: (sid) => {
+    reload: (sid, onTerminal) => {
       console.log(`[runtime-overlay] extension identity differs → /reload session=${sid} runtime=${activeExtension?.runtimeId}`);
-      return dispatchReload(sid);
+      return dispatchReload(sid, { trigger: "extension-identity", onTerminal: (_s, ok) => onTerminal(ok) });
     },
     onMismatch: (sid, detail) => console.warn(`[runtime-overlay] ${detail} session=${sid}`),
   });
@@ -3020,6 +3037,10 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           }),
       }, extras ?? {}),
     getTrustedNetworks: admissionList,
+    // A `/reload` text over REST rides the reload busy rule + queue.
+    // `reloadCtx` is declared below; this runs per request, after boot.
+    // See change: fix-reload-during-run (D5).
+    routeReloadPrompt: (sessionId, msg, forward) => routeReloadPrompt(sessionId, msg, reloadCtx(), forward, "rest"),
   });
 
   // Register route modules
@@ -3093,18 +3114,27 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // connected session so a saved policy applies without a manual restart
   // (pi reads its settings only at session construction). See change:
   // retry-forever-with-stop-control.
-  const reloadConnectedSessions = () => {
-    // Fire-and-forget by contract (the route answers with the target count,
-    // not per-session outcomes), but the rejection is OWNED: `dispatchReload`
-    // reports failures as terminal `command_feedback`, so a throw here is a
-    // bug and must be logged rather than becoming an unhandled rejection.
-    const ids = reloadFanOutTargets();
-    for (const id of ids) {
-      dispatchReload(id).catch((err) => {
+  const reloadConnectedSessions = (trigger = "settings") => {
+    // Fire-and-forget by contract: `classifyReload` decides synchronously
+    // (started vs queued) so the route answers `{reloadedSessions,
+    // deferredSessions}` without awaiting any respawn. The rejection is OWNED:
+    // `dispatchReload` reports failures as terminal `command_feedback`, so a
+    // throw here is a bug and must be logged rather than becoming an unhandled
+    // rejection. See change: fix-reload-during-run.
+    let reloadedSessions = 0;
+    let deferredSessions = 0;
+    for (const id of reloadFanOutTargets()) {
+      const c = classifyReload(id, buildDispatchReloadContext(reloadCtx()), { trigger });
+      if ("queued" in c) {
+        deferredSessions++;
+        continue;
+      }
+      reloadedSessions++;
+      c.started.catch((err) => {
         console.error(`[dashboard] pi-settings reload fan-out failed for ${id}:`, err);
       });
     }
-    return ids.length;
+    return { reloadedSessions, deferredSessions };
   };
   registerPiRetryRoutes(fastify, { networkGuard, reloadConnectedSessions });
   // Trusted Types / CSP violation counters (authenticated, rate-limited, counters
@@ -3683,11 +3713,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   packageManagerWrapper.setReloadSessions(
     createPackageDrainReload({
       targets: reloadFanOutTargets,
-      getSession: (sid) => sessionManager.get(sid),
-      isSessionConnected: (sid) => piGateway.getConnectedSessionIds().includes(sid),
       dispatch: dispatchReload,
-      emitCommandFeedback: (sid, command, status, message) =>
-        buildDispatchReloadContext(reloadCtx()).emitCommandFeedback(sid, command, status, message),
       onSettled: (sessionId, outcome) =>
         browserGateway.broadcastToAll({ type: "package_reload_settled", sessionId, outcome } satisfies PackageReloadSettledMessage),
     }),
@@ -3699,7 +3725,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     networkGuard,
     piGateway,
     sessionManager,
-    dispatchReload,
+    dispatchReload: (sid) => dispatchReload(sid, { trigger: "resources" }),
     registrySessions: () =>
       browserGateway.headlessPidRegistry
         .listSessions()
@@ -3718,16 +3744,18 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     packageManagerWrapper,
     launchSource: () => parseLaunchSource(process.env),
   });
-  // pi-core is a BINARY swap, not a resource reload. Respawn directly rather
-  // than through `dispatchReload`, whose busy check would refuse a streaming
-  // session. Targets every session the registry knows is headless. Runs only
+  // pi-core is a BINARY swap, not a resource reload: a `swap` entry through
+  // `dispatchReload`, so a busy session waits on the shared queue (one
+  // `deferred` notice, 10 min bound) and is respawned on the new runtime once
+  // idle. Targets every session the registry knows is headless. Runs only
   // when the run's reload question is accepted (`answerReload`), before the
-  // package fan-out. See change: fix-out-of-band-reload (D6), addons-queue-strip-and-result-banners.
+  // package fan-out; respawned AND deferred ids enter its skip set.
+  // See change: fix-out-of-band-reload (D6), addons-queue-strip-and-result-banners, fix-reload-during-run.
   packageManagerWrapper.setRespawnSessions(async () => {
     const respawned: string[] = [];
     for (const entry of browserGateway.headlessPidRegistry.listSessions()) {
       try {
-        await respawnForRuntimeSwap(entry.sessionId, reloadCtx());
+        await dispatchReload(entry.sessionId, { kind: "swap", trigger: "pi-core" });
         respawned.push(entry.sessionId);
       } catch (err) {
         console.warn(`[pi-core] runtime-swap restart failed session=${entry.sessionId}: ${String(err)}`);
@@ -3963,7 +3991,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
         });
         return radiusMcpService;
       },
-      reload: () => countReloads(reloadFanOutTargets(), dispatchReload),
+      reload: () => countReloads(reloadFanOutTargets(), (sid) => dispatchReload(sid, { trigger: "radius-mcp" })),
     },
   });
   // Ungated model-introspection surface for in-session agents (GET /api/models).
@@ -4744,12 +4772,19 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
               // Side-thread gate (D2): a `/btw` prompt for a session without the
               // capability is refused with an explanation in its chat.
               // See change: add-btw-side-thread.
-              sendToSession: (sessionId, text, opts) =>
-                sendPromptExplainingBtwRefusal(
-                  { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
-                  sessionId,
-                  buildPluginSendPrompt(sessionId, text, opts),
-                ),
+              // A `/reload` text rides the reload busy rule + queue, never
+              // straight to the bridge. See change: fix-reload-during-run (D5).
+              sendToSession: (sessionId, text, opts) => {
+                const msg = buildPluginSendPrompt(sessionId, text, opts);
+                const send = () =>
+                  sendPromptExplainingBtwRefusal(
+                    { sessionManager, piGateway, eventStore, broadcastEvent: (sid, seq, ev) => browserGateway.broadcastEvent(sid, seq, ev) },
+                    sessionId,
+                    msg,
+                  );
+                const routed = routeReloadPrompt(sessionId, msg, reloadCtx(), send, "plugin");
+                return routed === "continue" ? send() : routed !== "error";
+              },
               // Session-spawn hook. Gated to first-party/trusted plugins
               // (priority <= 100 by convention). Untrusted plugins get a
               // hook that always rejects. The flow (incl. the optional `worktree`
@@ -5125,6 +5160,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
               // First-party scope gate shared with the `/api/plugins` `firstParty`
               // projection. See change: promote-model-roles-settings.
               providerAuth: createGatedProviderAuth(plugin.packageName, readAuthJson),
+              // Same first-party gate as providerAuth: untrusted plugins get no providersFile.
+              providersFile: gateProvidersFile(plugin.packageName, providersFileService),
+              registerAliasProvider: (pluginId, provider) => aliasProviders.register(pluginId, provider),
               modelRuntime: {
                 getModelRegistry: async () => {
                   try {

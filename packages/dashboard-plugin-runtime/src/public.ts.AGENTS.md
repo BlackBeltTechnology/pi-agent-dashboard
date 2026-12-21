@@ -11,3 +11,5 @@ Exports the navigation chokepoints (`SafeLink`, `openExternalUrl`, `assignLocati
 Host API 2.2.0 adds `PILL_STATES`, `PillState`, `StatusGlyphEntry` (`status-pill.ts`) and `StatusPillView`, `StatusPillViewProps` (`status-pill-view.tsx`). Claim fields `expandWhenComplete` + `startedAt` prop are additive. See change: add-agent-control-renderer (D2, D3, D4, D10).
 
 Adds `useShellToast`, `ShellToast`, `ShellToastInput`, `SettingsHelpTip`, `SettingsOverflowMenu`, `SettingsOverflowMenuItem`. Host API 2.11.0. See change: redesign-kb-folder-page-and-stale-resolver.
+
+Host API 3.2.0: plugin registration promoted from `./host` — `registerAliasProvider` / `unregisterAliasProvider` + `AliasEntry` / `BrowserAliasProvider` / `ProviderAliasAnswer`; `registerHomeVerbHandler` / `unregisterHomeVerbHandler` + `HomeVerbHandler` / `HomeVerbValidation` / `HomeVerbContext`. See change: extract-roles-from-core (P3).

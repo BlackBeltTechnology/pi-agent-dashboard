@@ -2,14 +2,15 @@
  * Model resolution at spawn time.
  *
  * `model` may be a bare provider/model id (passthrough) or an `@role` alias.
- * `@role` is resolved against `~/.pi/agent/providers.json#roles` through the
- * shared resolver. An unresolvable role falls back to the
- * configured default model AND surfaces a run error — never a silent pick.
+ * `@role` expands through the host `model.aliases` facade (looked up by the
+ * caller per fire — never captured). An unresolvable alias falls back to the
+ * configured default model AND surfaces a run error — never a silent pick;
+ * with no alias provider the error carries the generic no-provider text.
  *
- * See changes: add-automation-plugin, add-role-aware-model-refs.
+ * See changes: add-automation-plugin, add-role-aware-model-refs, extract-roles-from-core.
  */
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import { joinRef, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { joinRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 
 export interface ResolveResult {
   /** Concrete provider/model id to spawn with (empty → shell default). */
@@ -19,8 +20,8 @@ export interface ResolveResult {
 }
 
 export interface ResolveOptions {
-  /** Role map (injectable for tests). Defaults to on-disk providers.json. */
-  readRoles?: () => Record<string, string>;
+  /** Host `model.aliases` facade (absent → no provider). */
+  aliases?: AliasExpander;
   /** Configured fallback model id when an `@role` is unresolved. */
   defaultModel?: string;
 }
@@ -35,13 +36,13 @@ export function resolveModel(model: string, opts: ResolveOptions = {}): ResolveR
   if (!trimmed.startsWith("@")) {
     return { model: trimmed };
   }
-  const roles = opts.readRoles ? opts.readRoles() : readRoleConfigFromDisk().roles;
-  const r = resolveModelRef(trimmed, { roles });
+  const r = resolveAliasRef(trimmed, opts.aliases);
   if (!r.unresolved && r.model) {
     return { model: joinRef(r.model, r.level) };
   }
+  const why = r.noProvider ? (r.unresolved as string) : `unresolved role "${trimmed}"`;
   return {
     model: opts.defaultModel ?? "",
-    error: `unresolved role "${trimmed}"${opts.defaultModel ? ` — falling back to default model "${opts.defaultModel}"` : " — no default model configured"}`,
+    error: `${why}${opts.defaultModel ? ` — falling back to default model "${opts.defaultModel}"` : " — no default model configured"}`,
   };
 }

@@ -20,8 +20,18 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isArrayBuffer = (v: unknown): v is ArrayBuffer => Object.prototype.toString.call(v) === "[object ArrayBuffer]";
 const VAR_NAME = /^--[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * Plugin-owned verbs the tutorial sends. Core's home bridge no longer knows them: the owning
+ * plugin's home-verb handler validates and serves them (the roles plugin owns `applyRolePreset`).
+ * See change: extract-roles-from-core (D10, P7).
+ */
+export type PluginFrameMessage = { type: "applyRolePreset"; id?: string; payload: { roles: Record<string, string> } };
+
+/** Everything the frame sends: core verbs + plugin-owned verbs. */
+export type WelcomeFrameMessage = HomeFrameMessage | PluginFrameMessage;
+
 /** Frame → parent envelope `{ pi: "home", v: 1, type, id?, payload? }`. */
-export function frameEnvelope(msg: HomeFrameMessage): { pi: "home"; v: 1; type: string; id?: string; payload?: unknown } {
+export function frameEnvelope(msg: WelcomeFrameMessage): { pi: "home"; v: 1; type: string; id?: string; payload?: unknown } {
   return {
     pi: HOME_BRIDGE_PI,
     v: HOME_BRIDGE_VERSION,

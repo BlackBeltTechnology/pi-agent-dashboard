@@ -11,6 +11,8 @@
  *
  * See change: add-welcome-tutorial (home-frame-bridge spec, design D3/D4).
  */
+
+import type { HomeVerbHandler } from "@blackbelt-technology/dashboard-plugin-runtime";
 import {
   HOME_ASSET_MAX_BYTES,
   type HomeAssetResultPayload,
@@ -22,6 +24,7 @@ import {
   homeVerbAccess,
   isAllowedHomeNavigation,
   isHomeAssetServed,
+  parseHomeEnvelope,
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 
@@ -40,8 +43,6 @@ export interface HomeBridgeHandlers {
   spawn(prompt: string, cwd: string): void;
   /** Other tier: ask the user first; spawns only on confirm. */
   confirmSpawn(req: { prompt: string; cwd: string }): void;
-  /** First-party only: prefill Model roles (unsaved). */
-  applyRolePreset(roles: Record<string, string>): void;
   /** First-party only: re-capture the tutorial's screenshots, or (`reset`) restore the shipped ones. */
   refreshShots(reset: boolean): void;
   /** Parent-authenticated fetch of a confined, already-validated relative path. */
@@ -63,6 +64,14 @@ export interface HomeBridgeOptions {
   getFrameWindow(): unknown | null;
   post(msg: HomeParentMessage, transfer?: Transferable[]): void;
   handlers: HomeBridgeHandlers;
+  /**
+   * Plugin-owned verb handlers (runtime home-verb registry), looked up per
+   * message. A verb with a handler is gated by the handler's tiers, then its
+   * validator, then dispatched; a non-core verb without one (e.g.
+   * `applyRolePreset` with the roles plugin off) is ignored with one log line.
+   * See change: extract-roles-from-core (D10).
+   */
+  verbHandler?: (verb: string) => HomeVerbHandler<unknown> | undefined;
   /** Defaults to a `console.warn`; injected in tests. Called at most once per (dir, reason). */
   log?: (dir: string, reason: HomeRejectReason, detail: unknown) => void;
 }
@@ -148,9 +157,6 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
       case "openDialog":
         handlers.openDialog(m.payload.id);
         return;
-      case "applyRolePreset":
-        handlers.applyRolePreset(m.payload.roles);
-        return;
       case "refreshShots":
         handlers.refreshShots(m.payload?.reset === true);
         return;
@@ -174,6 +180,18 @@ export function createHomeBridge(opts: HomeBridgeOptions): HomeBridge {
     handleMessage(event) {
       const win = opts.getFrameWindow();
       if (win === null || event.source !== win) return reject("source-mismatch", "event.source is not the frame window");
+      const env = parseHomeEnvelope(event.data);
+      if (!env.ok) return reject(env.reason, safeType(event.data) ?? env.reason);
+      const owned = opts.verbHandler?.(env.value.type);
+      if (owned) {
+        // Schema before tier, like the built-in verbs below, so a plugin-served verb logs the
+        // same reason the deleted core branch did (1.12 goldens). See change: extract-roles-from-core (3.4).
+        const valid = owned.validate(env.value.payload);
+        if (!valid.ok) return reject(valid.reason, env.value.type);
+        if (!owned.tiers.includes(tier)) return reject("verb-not-allowed", env.value.type);
+        owned.handle(valid.value, { dir, tier, navigate: (to) => handlers.navigate(to) });
+        return;
+      }
       const parsed = parseHomeFrameMessage(event.data);
       if (!parsed.ok) return reject(parsed.reason, safeType(event.data) ?? parsed.reason);
       const access = homeVerbAccess(parsed.value.type, tier);

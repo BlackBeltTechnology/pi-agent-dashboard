@@ -28,6 +28,21 @@ export function remirrorPiDefaults(consume: Consume, warn: (msg: string) => void
   }
 }
 
+/**
+ * Awaited re-mirror for the REST write routes: resolves once the host has
+ * re-mirrored (or decided not to), so the pi file is current when the route
+ * responds. Failures are logged, never thrown. See change: extract-roles-from-core (D6).
+ */
+export async function remirrorPiDefaultsNow(consume: Consume, warn: (msg: string) => void = () => {}): Promise<void> {
+  const remirror = consume<() => Promise<void> | void>("host.remirrorPiDefaults");
+  if (typeof remirror !== "function") return;
+  try {
+    await remirror();
+  } catch (e) {
+    warn(`[roles] re-mirror failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 export function registerDefaultModelUsage(consume: Consume, service: { registerUsage(owner: string, fn: () => UsageEntry[]): () => void }): () => void {
   return service.registerUsage(DEFAULT_MODEL_USAGE_OWNER, () => {
     const getRef = consume<() => string | undefined>("host.defaultModelRef");

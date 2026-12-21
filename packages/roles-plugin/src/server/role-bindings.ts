@@ -13,7 +13,8 @@
  *
  * See change: add-role-aware-model-refs (D1, D4–D6).
  */
-import { parseModelRef, type RoleConfig, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { type RoleConfig, resolveModelRef } from "../shared/role-schema.js";
 import {
   type BindingStatus,
   type Concrete,

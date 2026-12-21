@@ -68,3 +68,5 @@ See change: add-agent-teams-openspec — Adds `agent-teams-openspec-ship-<1..4>`
 - Adds `kb-stale-resolver` (+ `KB_STALE_RESOLVER_DONE`, `KB_STALE_RESOLVER_REWRITE`): factory-step script running the `dox-resolve-stale` skill's `kb-resolve.mjs` (triage → plan → scripted judge answer → collect → resolve --write) via env `FAUX_KB_RESOLVE` / `FAUX_KB_RUN`; used by `qa/tests/12-kb-stale-resolver.sh`. See change: redesign-kb-folder-page-and-stale-resolver.
 
 Adds `spike-bloat` scenario: `spike_bloat` tool call → `spike bloat done` reply (tool `qa/fixtures/spike-bloat.ext.ts`). See change: bound-bridge-event-payloads (test-plan #F3).
+
+extract-roles-from-core (#A30): adds `subagent-explore-alias-fast` (one foreground `Agent` Explore child with `model:"@fast"`, then tail `SUBAGENT_ALIAS_FAST_TAIL` = "alias subagent turn complete"); driven by `tests/e2e/role-aware-model-refs.spec.ts`.

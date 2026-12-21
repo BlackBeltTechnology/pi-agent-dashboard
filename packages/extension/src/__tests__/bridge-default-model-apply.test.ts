@@ -328,12 +328,14 @@ describe("bridge default-model apply at session_start", () => {
 
 // ── Role-ref default (See change: default-model-follows-role) ──────────────
 // Exercises the REAL extracted `applyDefaultModel` (default-model-apply.ts).
+// Since extract-roles-from-core P5 the alias expands via `model:expand-alias`
+// on pi's real bus; a map provider double stands in for the roles plugin.
 describe("applyDefaultModel — @role default (E2–E6, X1)", async () => {
   const { applyDefaultModel } = await import("../default-model-apply.js");
-  const { readRoleConfigFromDisk } = await import("@blackbelt-technology/pi-dashboard-shared/role-config-disk.js");
-  const fs = await import("node:fs");
-  const os = await import("node:os");
-  const path = await import("node:path");
+  const piAgent = await import("@earendil-works/pi-coding-agent");
+  const { mapAliasExpansion } = await import("../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js");
+  type Bus = { emit(c: string, d: unknown): void; on(c: string, h: (d: unknown) => unknown): () => void };
+  const { createEventBus } = piAgent as unknown as { createEventBus: () => Bus };
 
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -344,12 +346,17 @@ describe("applyDefaultModel — @role default (E2–E6, X1)", async () => {
     known?: string[];
   }) {
     const state = { roles: opts.roles, known: new Set(opts.known ?? []) };
+    const events = createEventBus();
+    events.on("model:expand-alias", (data) => {
+      const probe = data as { ref: string; literal?: string; error?: string };
+      if (probe.literal === undefined && probe.error === undefined) Object.assign(probe, mapAliasExpansion(probe.ref, state.roles));
+    });
     const setModel = vi.fn(async (_m: unknown) => {});
     const setThinkingLevel = vi.fn();
     const log = vi.fn();
     const deps = {
       loadConfig: () => ({ defaultModel: opts.defaultModel, defaultThinkingLevel: opts.defaultThinkingLevel ?? "" }),
-      readRoles: () => ({ roles: state.roles }),
+      events,
       registry: { find: (p: string, id: string) => (state.known.has(`${p}/${id}`) ? { provider: p, id } : undefined) },
       setModel,
       setThinkingLevel,
@@ -419,20 +426,16 @@ describe("applyDefaultModel — @role default (E2–E6, X1)", async () => {
     expect(u.setModel).toHaveBeenCalledWith({ provider: "proxy", id: "cc/claude-sonnet-5-5" });
   });
 
-  it.each([["invalid JSON", "{ not json"], ["unreadable (directory)", null]])(
-    "X1 providers.json %s → no throw, no setModel, one log line naming @planning",
-    (_label, content) => {
-      const home = fs.mkdtempSync(path.join(os.tmpdir(), "dm-x1-"));
-      const file = path.join(home, ".pi", "agent", "providers.json");
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      if (content === null) fs.mkdirSync(file);
-      else fs.writeFileSync(file, content);
-      const t = setup({ defaultModel: "@planning", roles: {}, known: ["anthropic/claude-sonnet-5-5"] });
-      const deps = { ...t.deps, readRoles: () => readRoleConfigFromDisk(home) };
-      expect(() => applyDefaultModel(deps)).not.toThrow();
-      expect(t.setModel).not.toHaveBeenCalled();
-      expect(t.log).toHaveBeenCalledTimes(1);
-      expect(t.log.mock.calls[0][0]).toContain("@planning");
-    },
-  );
+  it("X1 a throwing alias provider → no throw, no setModel, one log line naming @planning", () => {
+    const t = setup({ defaultModel: "@planning", roles: {}, known: ["anthropic/claude-sonnet-5-5"] });
+    const events = {
+      emit: () => {
+        throw new Error("providers.json unreadable");
+      },
+    };
+    expect(() => applyDefaultModel({ ...t.deps, events })).not.toThrow();
+    expect(t.setModel).not.toHaveBeenCalled();
+    expect(t.log).toHaveBeenCalledTimes(1);
+    expect(t.log.mock.calls[0][0]).toContain("@planning");
+  });
 });

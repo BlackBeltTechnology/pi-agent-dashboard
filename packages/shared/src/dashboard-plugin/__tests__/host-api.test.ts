@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 3.1.0 contract", () => {
+  it("is the current 3.2.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -34,7 +34,11 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     //        (change: decouple-automation-plugin-core-hooks).
     // 3.1.0: runtime `useDockSurface` + `DockSurfaceInput` / `DockSurfaceAction` / `DockSurfaceEnd` /
     //        `RequestDockSurface` (change: move-canvas-server-chip-to-dock-lane).
-    expect(PLUGIN_HOST_API_VERSION).toBe("3.1.0");
+    // 3.2.0: runtime `registerAliasProvider` / `unregisterAliasProvider` + `AliasEntry` /
+    //        `BrowserAliasProvider` / `ProviderAliasAnswer`, `registerHomeVerbHandler` /
+    //        `unregisterHomeVerbHandler` + `HomeVerbHandler` / `HomeVerbValidation` / `HomeVerbContext`
+    //        promoted from `./host` (change: extract-roles-from-core, P3).
+    expect(PLUGIN_HOST_API_VERSION).toBe("3.2.0");
   });
 });
 
@@ -88,9 +92,10 @@ describe("satisfiesHostApi", () => {
     // Host 3.0.0 is a major break: every ^2.x plugin range is refused.
     for (const old of ["^2.0.0", "^2.9.0", "^2.11.0", "^2.14.0", "^2.15.0"]) expect(satisfiesHostApi(old)).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(true);
-    // Host 3.1.0 (useDockSurface) satisfies ^3.1.0; the next minor is refused.
+    // Host 3.2.0 (plugin alias / home-verb registration) satisfies ^3.1.0 and ^3.2.0; the next minor is refused.
     expect(satisfiesHostApi("^3.1.0")).toBe(true);
-    expect(satisfiesHostApi("^3.2.0")).toBe(false);
+    expect(satisfiesHostApi("^3.2.0")).toBe(true);
+    expect(satisfiesHostApi("^3.3.0")).toBe(false);
     expect(satisfiesHostApi("^4.0.0")).toBe(false);
   });
 });

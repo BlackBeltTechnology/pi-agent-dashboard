@@ -3,7 +3,7 @@
 
 import { RoleRef } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { t as i18nT, useI18n } from "../../../lib/i18n/i18n.js";
-import { roleDefaultView } from "../../../lib/roles/useRolesSnapshot.js";
+import { useAliasDefaultView } from "../../../lib/roles/alias-default-view.js";
 import { Advanced, Section as KitSection, Row } from "../kit/index.js";
 import { ModelSelector } from "../ModelSelector.js";
 import { EmbeddedPluginSections, EmbeddedPluginSwitches, useEmbeddedSwitchCount } from "./EmbeddedPluginSections.js";
@@ -11,23 +11,23 @@ import { useConfigPage } from "./page-context.js";
 
 export function DefaultModelPage() {
   const { t } = useI18n();
-  const { catalogueLoading, catalogueUnavailable, config, defaultModelOptions, piMirror, rolesSnapshot, update } = useConfigPage();
+  const { catalogueLoading, catalogueUnavailable, config, defaultModelOptions, piMirror, update } = useConfigPage();
   const embeddedCount = useEmbeddedSwitchCount("default-model");
   // A role pick adopts the role's level ("" = no explicit override). See change: default-model-follows-role (D2).
   const pick = (v: string) => {
     update((c) => { c.defaultModel = v; if (v.startsWith("@")) c.defaultThinkingLevel = ""; });
-    rolesSnapshot.refetch();
   };
   // Thinking levels derive from the selected model's supportedThinkingLevels (the composer's source).
   // No model → locked to `off`; a role default is never locked and shows the role-derived level.
-  // See changes: add-default-thinking-level, default-model-follows-role (D3).
-  const roleView = roleDefaultView(config.defaultModel, rolesSnapshot.liveRows);
+  // The alias resolution comes from the browser alias registry and re-renders on its `subscribe`,
+  // so a role edit / preset switch updates this page without a remount (#1358).
+  // See changes: add-default-thinking-level, default-model-follows-role (D3), extract-roles-from-core (D3, D4).
+  const roleView = useAliasDefaultView(config.defaultModel);
   const effectiveModel = roleView ? roleView.model : config.defaultModel;
   const selected = effectiveModel ? defaultModelOptions.find((m) => `${m.provider}/${m.id}` === effectiveModel) : undefined;
   const locked = !config.defaultModel;
-  const view = rolesSnapshot.liveRows ? roleDefaultView(config.defaultModel, rolesSnapshot.liveRows) : null;
-  const preset = rolesSnapshot.activePreset;
-  const presetName = preset ? <span className="font-medium text-[var(--text-primary)]">{preset}</span> : null;
+  const view = roleView?.status === "unresolved" ? roleView : null;
+  const presetName = view?.scope ? <span className="font-medium text-[var(--text-primary)]">{view.scope}</span> : null;
   // Selector level: a stored level wins; a role default with none shows the role's level tagged "role"
   // (none when unknown, never `off`); no model → locked to `off`. Written values are unchanged.
   const level = locked ? "off" : config.defaultThinkingLevel || (roleView ? roleView.level : "off") || undefined;
@@ -78,10 +78,11 @@ export function DefaultModelPage() {
             {i18nT("settings.piMirrorFailed", { error: piMirror.error ?? "error" }, `Saved, but pi's own default model could not be updated (${piMirror.error ?? "error"}). Use "Apply dashboard default to pi" on Settings → pi → pi settings.`)}
           </p>
         )}
-        {/* Unresolved `@role` default → warning. Roles API absent → nothing. The selector's role-ref display is the only statement of what a role resolves to. */}
-        {view && !view.model && (
+        {/* Unresolved alias default (incl. no provider after load) → warning; pending provider → nothing.
+            The selector's role-ref display is the only statement of what a role resolves to. */}
+        {view && (
           <p className="flex flex-wrap items-center gap-1 text-[12px] text-[var(--severity-warning-fg)]" data-testid="default-model-dangling">
-            <RoleRef role={`@${view.role}`} labels={refLabels} />
+            <RoleRef role={`@${view.alias}`} labels={refLabels} />
             <span>
               {presetName
                 ? <>{i18nT("settings.defaultModelDanglingInPreset", undefined, "has no model in preset")} {presetName}.</>

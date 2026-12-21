@@ -4,6 +4,7 @@ Test helpers (excluded from coverage). One row per file.
 
 | File | Purpose |
 |------|---------|
+| `alias-seam-harness.ts` | Real-bus harness for the alias seam tests: `mutableRegistry(models)` (swap `models`/`auth` per… → see `alias-seam-harness.ts.AGENTS.md` |
 | `auto-start-deps.ts` | `makeDeps`, `cfg`, `WORKTREE_CLI`, `HOST_CLI`, `BUDGET`; `dir` live binding via `setupLockDir()`. Shared by `server-auto-start-guarded` blocking + budget files. See change: migrate-budget-assertions. |
 | `bridge-inbound-peaks.ts` | Recorded peak inbound load per bridge connection (3 prompts/s, burst 8, 1 concurrent bash, /reload fan-out 40). Defaults in `inbound-limits.ts` must stay ≥ 3× these; BP1 asserts it. See change: harden-bridge-inbound-and-discovery (task 2.1). |
 | `bridge-instance-stub.ts` | `makeStubPi`, `makeStubConnection`, `makeStubInstance(overrides, {generation, shared, pi})`. Stub `pi` records `pi.on` handlers in `handlers`. Unset instance fields stay `undefined` so an unexpected read fails loudly. See change: test-trust-audit. `makeStubInstance` supplies a real default `inboundLimits` (`createInboundLimits()`). See change: harden-bridge-inbound-and-discovery. |

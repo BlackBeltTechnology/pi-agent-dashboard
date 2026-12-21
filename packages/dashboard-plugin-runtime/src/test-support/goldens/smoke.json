@@ -1,0 +1,13 @@
+{
+  "smoke/fixed": {
+    "model": "anthropic/claude-haiku-4-5",
+    "level": "low",
+    "nested": {
+      "list": [
+        1,
+        2
+      ],
+      "flag": true
+    }
+  }
+}

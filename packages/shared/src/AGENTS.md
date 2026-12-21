@@ -76,6 +76,8 @@ Files in this directory. One row per source file.
 | `instance-directory.ts` | `listLocalInstances()` / `resolveInstanceRef()` / `formatInstanceLine()` — enumerates `gateway-*.sock` under… → see `instance-directory.ts.AGENTS.md` |
 | `launcher-origin.ts` | Loopback-host-on-configured-port predicate `isLauncherOrigin`. → see `launcher-origin.ts.AGENTS.md` |
 | `live-server.ts` | Pure browser-safe live-server SSRF boundary. `validateLiveTarget({host,port,label})` — loopback-only… → see `live-server.ts.AGENTS.md` |
+| `model-alias.ts` | Generic alias-ref seam contract. → see `model-alias.ts.AGENTS.md` |
+| `model-ref.ts` | Generic model-ref grammar. → see `model-ref.ts.AGENTS.md` |
 | `plugin-mcp-denylist.ts` | Registry of manifest `mcpDenylist` rows (own prefix, reason); loader fills, MCP reads. See change: externalize-flows-and-subagents. |
 | `preview-origins.ts` | `liveServer.previewOrigins` parse+validate. → see `preview-origins.ts.AGENTS.md` |
 | `file-kind.ts` | Pure browser-safe viewer classifier. → see `file-kind.ts.AGENTS.md` |
@@ -144,11 +146,7 @@ Files in this directory. One row per source file.
 | `remote-credentials.ts` | `stripRemoteCredentials(raw)`: http(s) ⇒ drop all userinfo; other `scheme://user:pass@host` ⇒ drop password,… → see `remote-credentials.ts.AGENTS.md` |
 | `renderer-by-ext.ts` | → `renderer-by-ext.ts.AGENTS.md` |
 | `rest-api.ts` | REST endpoint request/response types. → see `rest-api.ts.AGENTS.md` |
-| `role-config-disk.ts` | Node-only `readRoleConfigFromDisk(home?)` +… → see `role-config-disk.ts.AGENTS.md` |
-| `role-name-validation.ts` | Shared role-name trust boundary. → see `role-name-validation.ts.AGENTS.md` |
-| `role-schema.ts` | Pure, `node:fs`-free role-schema core shared by every role… → see `role-schema.ts.AGENTS.md` |
 | `rendezvous.ts` | HOME-derived rendezvous record reader. → see `rendezvous.ts.AGENTS.md` |
-| `roles-prefill.ts` | Role preset mailbox. → see `roles-prefill.ts.AGENTS.md` |
 | `safe-local-path.ts` | `isSafeLocalPath(raw)`: the ONE same-origin request-path predicate (single leading `/`, no `//`/`\`, no… → see `safe-local-path.ts.AGENTS.md` |
 | `sanitize-profiles.ts` | DOMPurify profiles shared by server sanitizers + client `pi-sanitized-html`. → see `sanitize-profiles.ts.AGENTS.md` See change: harden-client-sinks. |
 | `secret-patterns.ts` | → see `secret-patterns.ts.AGENTS.md` |
@@ -197,7 +195,7 @@ Files in this directory. One row per source file.
 | `route-tiers.ts` | `ROUTE_TIERS`, `routeTier(method, pattern)`, `hasRouteTier`… → see `route-tiers.ts.AGENTS.md` |
 | `tiers.ts` | `TIERS`, `Tier`, `isTier`, `rank`, `minTier`, `defaultTierForSource`. → see `tiers.ts.AGENTS.md` |
 | `usage-totals.ts` | Pure usage summing (seed / JSONL reader / replay agree). → see `usage-totals.ts.AGENTS.md` |
-| `__tests__/git-worktree-helpers.budget.test.ts` | Nightly budget lane: #P4 `slugifyBranch` 100 000-dash run < 100 ms. Blocking copy stays in `git-worktree-helpers.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/git-worktree-helpers.budget.test.ts` | Worktree-helper budget test. → see `git-worktree-helpers.budget.test.ts.AGENTS.md` |
 | `__tests__/helpers/old-slugify.ts` | Test helper: `oldSlugify` regex-chain oracle for… → see `old-slugify.ts.AGENTS.md` |
 | `__tests__/helpers/pi-trust-digest-fixture.ts` | Test helper: `makeDigestRoot()` (realpath tmp root + `home`)… → see `pi-trust-digest-fixture.ts.AGENTS.md` |
 | `__tests__/host-port.budget.test.ts` | Nightly budget lane: `normalizeHostKey` 100 000 trailing dots < 200 ms (ReDoS). See change: migrate-budget-assertions. |
@@ -205,7 +203,9 @@ Files in this directory. One row per source file.
 | `__tests__/native-module-abi.budget.test.ts` | Nightly budget lane: P1 stat path p95 < 50 ms, P2 shim-probe path p95 < 250 ms over a 100-entry manifest. See change: migrate-budget-assertions. |
 | `__tests__/pi-trust-resource-digest.budget.test.ts` | Nightly budget lane: #P1 digest 200 files / 2 MiB p95 < 200 ms (pi-trust-mirror spec). See change: migrate-budget-assertions. |
 | `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` 1 MB adversarial inputs < 200 ms (ReDoS, no blocking copy). See change: migrate-budget-assertions. |
-| `__tests__/source-matching.budget.test.ts` | Nightly budget lane: #P5 `sourcesMatch` 100 000-slash run < 100 ms. Blocking copy stays in `source-matching.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/source-matching.budget.test.ts` | Source-matching budget test. → see `source-matching.budget.test.ts.AGENTS.md` |
 | `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` 100k control-char runs < 500 ms. Blocking copy stays in `url-policy.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: direct refs pass; alias refs expand via the expander, ref level beats literal level;… → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
+| `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` (roles enabled) with `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` →… → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
 
 - `live-server.ts` + `LiveCapabilityMintResponse` (mint body; tier `1|2|3|4|5|"legacy"`). Change: serve-live-previews-on-capability-origin.

@@ -2,7 +2,10 @@
  * Preset tabs for BuiltInRolesSettings — S10 seam.
  * Tabs, status line, per-tab staged edits carrying `preset`, per-tab dirty
  * comparison, "Save or discard first" gating, `+` with `fromPreset`.
- * See change: settings-hotfix (items 7, 14; D3).
+ * Writes go to the roles plugin REST routes: one batch per dirty tab in tab
+ * order, stopping at the first failure (C17, C18); a failed preset load keeps
+ * the "In use" dot (C21); dirty gating sends nothing (C25).
+ * See changes: settings-hotfix (items 7, 14; D3), extract-roles-from-core (P6).
  */
 
 import { applyPluginConfigUpdate, CurrentPluginLayer, createSlotRegistry, PluginContextProvider, type RegisteredSource, SettingsDraftProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
@@ -11,7 +14,7 @@ import type {
   UiModelSelectorProps,
   UiThinkingLevelSelectorProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type React from "react";
 
 /**
@@ -68,6 +71,7 @@ function MockThinkingLevelSelector({ current, onSelect, supportedLevels }: UiThi
 }
 
 interface SendCapture {
+  /** Every write: WS sends (none expected since P6) and roles REST calls as `{ route, body }`. */
   messages: unknown[];
   fn: (m: unknown) => void;
 }
@@ -75,9 +79,32 @@ interface SendCapture {
 // `useRolesFeed` asks for a fresh roles/models copy when the surface mounts; those
 // refresh requests are not the dispatches under test (see useRolesFeed.test.tsx).
 const FEED_REQUESTS = new Set(["request_roles", "request_models"]);
+const BATCH = "/api/plugins/roles/batch";
+const PRESET = "/api/plugins/roles/preset";
 
-function makeSend(): SendCapture {
+/** Status for the n-th (0-based) roles REST write, or an Error to reject with (network failure). */
+type Respond = (n: number, route: string) => number | Error;
+
+/**
+ * Captures writes on both transports: the WS `send` and (via a `fetch` stub)
+ * the roles plugin REST routes, answered by `respond` (default 200). The feed
+ * GET is a refresh, not a write, and answers 404 (ignored by the feed).
+ */
+function makeSend(respond: Respond = () => 200): SendCapture {
   const messages: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      if (init?.method === "POST" && url.startsWith("/api/plugins/roles/")) {
+        const n = messages.length;
+        messages.push({ route: url, body: JSON.parse(init.body ?? "null") });
+        const r = respond(n, url);
+        if (r instanceof Error) throw r;
+        return { ok: r >= 200 && r < 300, status: r, json: async () => (r < 300 ? { ok: true } : { error: "unknown preset" }) };
+      }
+      return { ok: false, status: 404, json: async () => null };
+    }),
+  );
   return {
     messages,
     fn: (m: unknown) => {
@@ -113,7 +140,7 @@ function wrap(
   );
 }
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BuiltInRolesSettings } from "../RolesSettingsSection.js";
 
 const models = [
@@ -137,8 +164,8 @@ const seed = (cfg: Record<string, unknown>) =>
     applyPluginConfigUpdate({ type: "plugin_config_update", id: "roles", config: cfg });
   });
 
-function setup(cfg: Record<string, unknown> = base) {
-  const send = makeSend();
+function setup(cfg: Record<string, unknown> = base, respond?: Respond) {
+  const send = makeSend(respond);
   const sources = new Map<string, RegisteredSource>();
   seed(cfg);
   const r = render(wrap(<BuiltInRolesSettings />, send.fn, sources));
@@ -158,6 +185,7 @@ describe("RolesPresetTabs", () => {
   afterEach(() => {
     cleanup();
     seed({});
+    vi.unstubAllGlobals();
   });
 
   // test-plan #R7
@@ -178,7 +206,7 @@ describe("RolesPresetTabs", () => {
     expect(getByTestId("roles-select-planning").getAttribute("data-value")).toBe("proxy/opus-5-5");
     expect(getByTestId("roles-preset-status").textContent).toContain("Not in use. Edits stay in Proxy.");
     expect(getByTestId("roles-preset-use")).toBeTruthy();
-    expect(send.messages.filter((m: any) => m.type === "role_preset_load")).toEqual([]);
+    expect(send.messages).toEqual([]);
     // staged edit persists across the switch
     tab("Anthropic");
     expect(getByTestId("roles-row-vision-dirty")).toBeTruthy();
@@ -195,20 +223,17 @@ describe("RolesPresetTabs", () => {
   });
 
   // test-plan #R8
-  it("Save sends role_set with preset per tab; Live roles carries none; Discard drops all", async () => {
+  it("Save sends one batch per tab with its preset, in tab order", async () => {
     const t = setup();
     t.tab("Proxy");
     t.pick("vision", "proxy/x");
     t.tab("Anthropic");
     t.pick("fast", "proxy/opus-5-5");
     await t.save();
-    expect(t.send.messages).toEqual(
-      expect.arrayContaining([
-        { type: "role_set", sessionId: "sess-live", role: "vision", provider: "proxy", modelId: "proxy/x", preset: "Proxy" },
-        { type: "role_set", sessionId: "sess-live", role: "fast", provider: "proxy", modelId: "proxy/opus-5-5", preset: "Anthropic" },
-      ]),
-    );
-    expect(t.send.messages).toHaveLength(2);
+    expect(t.send.messages).toEqual([
+      { route: BATCH, body: { preset: "Anthropic", set: { fast: "proxy/opus-5-5" } } },
+      { route: BATCH, body: { preset: "Proxy", set: { vision: "proxy/x" } } },
+    ]);
     expect(t.sources.get("plugin:roles")!.isDirty).toBe(false);
   });
 
@@ -216,8 +241,7 @@ describe("RolesPresetTabs", () => {
     const t = setup({ ...base, activePreset: null });
     t.pick("vision", "proxy/x");
     await t.save();
-    expect(t.send.messages).toHaveLength(1);
-    expect("preset" in (t.send.messages[0] as object)).toBe(false);
+    expect(t.send.messages).toEqual([{ route: BATCH, body: { set: { vision: "proxy/x" } } }]);
   });
 
   it("Discard drops every tab's staged edits", () => {
@@ -268,7 +292,7 @@ describe("RolesPresetTabs", () => {
     t.send.messages.length = 0;
     expect(del().disabled).toBe(false);
     fireEvent.click(del());
-    expect(t.send.messages).toEqual([{ type: "role_preset_delete", sessionId: "sess-live", presetName: "Proxy" }]);
+    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "delete", name: "Proxy" } }]);
   });
 
   // test-plan #R11
@@ -307,17 +331,16 @@ describe("RolesPresetTabs", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(t.getByTestId("roles-preset-name-error")).toBeTruthy();
     expect(t.send.messages).toEqual([]);
+    // Free-form preset names ("Proxy 2") are accepted, as before the REST switch.
     fireEvent.change(input, { target: { value: "Proxy 2" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(t.send.messages).toEqual([
-      { type: "role_preset_save", sessionId: "sess-live", presetName: "Proxy 2", fromPreset: "Proxy" },
-    ]);
+    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "save-as", name: "Proxy 2", fromPreset: "Proxy" } }]);
     expect(t.getByTestId("roles-preset-tab-Proxy 2").getAttribute("aria-selected")).toBe("true");
     expect(t.getByTestId("roles-select-planning").getAttribute("data-value")).toBe("proxy/opus-5-5");
     t.send.messages.length = 0;
     t.tab("Proxy");
     fireEvent.click(t.getByTestId("roles-preset-use"));
-    expect(t.send.messages).toEqual([{ type: "role_preset_load", sessionId: "sess-live", presetName: "Proxy" }]);
+    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "load", name: "Proxy" } }]);
   });
 
   it("+ from Live roles sends no fromPreset", () => {
@@ -326,6 +349,88 @@ describe("RolesPresetTabs", () => {
     const input = t.getByTestId("roles-preset-name-input") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Snap" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(t.send.messages).toEqual([{ type: "role_preset_save", sessionId: "sess-live", presetName: "Snap" }]);
+    expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "save-as", name: "Snap" } }]);
+  });
+
+  // test-plan #C17
+  it("C17: three dirty tabs, the second batch fails → exactly 2 requests; first tab clean, second and third dirty", async () => {
+    const t = setup({ ...base, activePreset: null }, (n) => (n === 1 ? 500 : 200));
+    t.pick("fast", "proxy/x"); // Live roles
+    t.tab("Anthropic");
+    t.pick("vision", "proxy/x");
+    t.tab("Proxy");
+    t.pick("planning", "proxy/x");
+    await expect(t.save()).rejects.toThrow(/\/api\/plugins\/roles\/batch.*500/);
+    expect(t.send.messages.map((m: any) => m.body.preset)).toEqual([undefined, "Anthropic"]);
+    expect(t.sources.get("plugin:roles")!.isDirty).toBe(true);
+    t.tab("__live__");
+    expect(t.queryByTestId("roles-row-fast-dirty")).toBeNull();
+    t.tab("Anthropic");
+    expect(t.getByTestId("roles-row-vision-dirty")).toBeTruthy();
+    t.tab("Proxy");
+    expect(t.getByTestId("roles-row-planning-dirty")).toBeTruthy();
+  });
+
+  // test-plan #C18
+  it("C18: dirty Live roles (fast), in-use Anthropic (vision), Proxy (2 roles) → exactly 3 batches, no WS send", async () => {
+    const t = setup({ ...base, activePreset: null });
+    t.pick("fast", "proxy/x"); // Live roles
+    t.tab("Anthropic");
+    t.pick("vision", "proxy/x");
+    t.tab("Proxy");
+    t.pick("planning", "proxy/x");
+    t.pick("vision", "proxy/x");
+    // Another client loads Anthropic: it is now the in-use preset.
+    seed({ ...base, activePreset: "Anthropic" });
+    await t.save();
+    const bodies = t.send.messages.map((m: any) => {
+      expect(m.route).toBe(BATCH);
+      return m.body;
+    });
+    expect(bodies).toHaveLength(3);
+    expect(bodies.find((b: any) => !("preset" in b))).toEqual({ set: { fast: "proxy/x" } });
+    expect(bodies.find((b: any) => b.preset === "Anthropic")).toEqual({ preset: "Anthropic", set: { vision: "proxy/x" } });
+    const proxy = bodies.find((b: any) => b.preset === "Proxy");
+    expect(Object.keys(proxy.set)).toHaveLength(2);
+    expect(t.send.messages.some((m: any) => "type" in m)).toBe(false);
+  });
+
+  // test-plan #C21
+  it("C21: preset load answered 409 → error names route + 409; In use dot stays; tab list unchanged", async () => {
+    const t = setup(base, () => 409);
+    const tabsBefore = Array.from(t.getByRole("tablist").querySelectorAll("[role=tab]")).map((e) => e.getAttribute("data-testid"));
+    t.tab("Proxy");
+    fireEvent.click(t.getByTestId("roles-preset-use"));
+    await waitFor(() => expect(t.getByTestId("roles-write-error").textContent).toMatch(/\/api\/plugins\/roles\/preset.*409/));
+    expect(t.getByTestId("roles-preset-tab-Anthropic").querySelector("[data-testid='roles-preset-in-use-dot']")).toBeTruthy();
+    expect(t.getByTestId("roles-preset-tab-Proxy").querySelector("[data-testid='roles-preset-in-use-dot']")).toBeNull();
+    expect(Array.from(t.getByRole("tablist").querySelectorAll("[role=tab]")).map((e) => e.getAttribute("data-testid"))).toEqual(tabsBefore);
+  });
+
+  // test-plan #C25
+  it.each([
+    ["Live roles", null, "__live__"],
+    ["the in-use preset", "Anthropic", "Anthropic"],
+    ["another preset", "Anthropic", "Proxy"],
+  ])("C25: dirty %s → +, Use and delete disabled with the tooltip, zero requests", (_n, active, editTab) => {
+    const t = setup({ ...base, activePreset: active });
+    t.tab(editTab);
+    t.pick("vision", "proxy/x");
+    t.tab("Proxy");
+    for (const id of ["roles-preset-new", "roles-preset-use", "roles-preset-delete-Proxy"]) {
+      const b = t.getByTestId(id) as HTMLButtonElement;
+      expect(b.disabled, id).toBe(true);
+      expect(b.getAttribute("title"), id).toBe("Save or discard first");
+      fireEvent.click(b);
+    }
+    expect(t.send.messages).toEqual([]);
+  });
+
+  it("C25: clean → +, Use and delete enabled", () => {
+    const t = setup();
+    t.tab("Proxy");
+    for (const id of ["roles-preset-new", "roles-preset-use", "roles-preset-delete-Proxy"]) {
+      expect((t.getByTestId(id) as HTMLButtonElement).disabled, id).toBe(false);
+    }
   });
 });

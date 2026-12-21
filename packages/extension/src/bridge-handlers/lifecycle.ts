@@ -239,6 +239,9 @@ export function registerSessionStart(inst: BridgeInstance): void {
     if (!inst.isActive()) return;
     const newSessionId = ctx.sessionManager.getSessionId();
     inst.pathGate.onSessionStart();
+    // A new session has no settle window or compaction in flight. See change: fix-reload-during-run.
+    inst.heartbeat?.setSettling(false);
+    inst.shared.isCompacting = false;
     // Credential vault: resolve the project from THIS session's own cwd (never the
     // launch directory) on every start reason; an unreadable cwd withdraws all.
     // See change: add-credential-vault (D2, D3).
@@ -346,10 +349,11 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // canvas. Runtime registration for the same conflict-avoidance reason.
     registerCanvasTool(pi);
 
-    // Register the agent-facing role/model tools (list_models, list_roles,
-    // update_roles). list_models reads the in-process session registry via a
-    // live getter so its refs match the human Model Selector exactly.
-    // See change: add-agent-role-model-tools.
+    // Register the agent-facing `list_models` tool. It reads the in-process
+    // session registry via a live getter so its refs match the human Model
+    // Selector exactly. `list_roles` / `update_roles` come only from the roles
+    // plugin bridge entry. See change: add-agent-role-model-tools,
+    // extract-roles-from-core (P7).
     registerRoleModelTools(pi, {
       getRegistry: () => inst.cachedModelRegistry,
       // Live scope read at call time from the latest captured ctx (dynamic via
@@ -656,6 +660,9 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // the server cache never shows a previous bridge's held steers.
     // See change: bridge-owned-cancellable-steer (D7).
     inst.emitQueueUpdate();
+    // Immediate heartbeat right behind the register so the server has settling/backgroundWork
+    // truth at once. See change: fix-reload-during-run.
+    inst.heartbeat?.sendNow();
 
     // D3: mint-on-registration. Ask the mcp-server plugin for this session's
     // /mcp credential now that the socket is (re)registered — the reply
@@ -904,20 +911,10 @@ export function registerSessionStart(inst: BridgeInstance): void {
     inst.heartbeatTimer = setInterval(() => {
       if (!inst.isActive()) return;
       inst.vaultDelivery.tick();
-      inst.connection.send({
-        type: "session_heartbeat",
-        sessionId: inst.sessionId,
-        // Liveness truth for the server's status reconcile: `streaming` is
-        // otherwise a one-way latch and a single dropped `agent_end` sticks
-        // the card on `Thinking…` forever.
-        // `=== true` because the flag is optional and is `undefined` before
-        // the first turn: sent raw it would serialize away and read as "old
-        // bridge, no liveness truth" instead of "idle".
-        // See change: fix-stuck-streaming-status-latch.
-        agentRunning: inst.shared.isAgentStreaming === true,
-        // Fold the bridge→server ring-buffer eviction count into the heartbeat
-        // so it reaches `/api/health`. See change:
-        // fix-stuck-tool-card-on-dropped-event.
+      // One builder for every heartbeat: agentRunning (liveness truth, see change:
+      // fix-stuck-streaming-status-latch), settling, backgroundWork, sampledAt.
+      // See change: fix-reload-during-run.
+      inst.connection.send(inst.heartbeat!.build({
         metrics: {
           ...collectMetrics(),
           droppedBufferedFrames: inst.connection.getDroppedBufferedCount(),
@@ -944,7 +941,7 @@ export function registerSessionStart(inst: BridgeInstance): void {
           // See change: optimize-polling-hot-paths.
           ...pollCost,
         },
-      });
+      }));
     }, HEARTBEAT_INTERVAL);
     inst.shared.timers!.push(inst.heartbeatTimer);
 
@@ -1100,6 +1097,8 @@ export function registerSessionShutdown(inst: BridgeInstance): void {
     // Stop any in-flight side-thread call without persisting into a dying session.
     inst.btw?.reset();
     inst.shared.isAgentStreaming = false;
+    inst.shared.isCompacting = false;
+    inst.heartbeat?.setSettling(false);
     stopMetricsMonitor();
     if (inst.heartbeatTimer) {
       clearInterval(inst.heartbeatTimer);

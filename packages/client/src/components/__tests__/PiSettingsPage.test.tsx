@@ -7,14 +7,16 @@
  * See changes: edit-pi-agent-settings, pi-settings-full-coverage.
  */
 import {
+  type AliasResolution,
   type RegisteredSource,
   SettingsDraftProvider,
   type SettingsDraftRegistry,
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { aliasMapFromRows } from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 import { type PiLegacyCredential, PiSettingsApiError, type PiSettingsReadResponse } from "../../lib/api/pi-settings-api.js";
-import { resolvedMirrorDefaults } from "../../lib/roles/useRolesSnapshot.js";
+import { resolvedMirrorDefaults } from "../../lib/roles/alias-default-view.js";
 import { PiSettingsPage } from "../settings/PiSettingsPage.js";
 
 afterEach(() => cleanup());
@@ -637,11 +639,16 @@ describe("PiSettingsPage", () => {
     });
 
     // See change: default-model-follows-role (test-plan #E18). The Settings panel
-    // passes the RESOLVED role default (resolvedMirrorDefaults) as the baseline.
+    // passes the RESOLVED role default (resolvedMirrorDefaults) as the baseline,
+    // read from the browser alias registry since extract-roles-from-core P5.
     const liveRows = [
       { role: "planning", assigned: true, model: "proxy/cc/claude-sonnet-5-5" },
       { role: "validate", assigned: false },
     ];
+    const resolveRows = (ref: string): AliasResolution => {
+      const literal = aliasMapFromRows(liveRows)[ref.slice(1)];
+      return literal ? { state: "resolved", literal, model: literal } : { state: "unresolved" };
+    };
     it.each([
       ["resolved role default differs", { defaultModel: "@planning", defaultThinkingLevel: "" }, true],
       ["unresolved role default", { defaultModel: "@validate", defaultThinkingLevel: "" }, false],
@@ -656,7 +663,7 @@ describe("PiSettingsPage", () => {
       });
       const r = await mount(
         { defaultProvider: "anthropic", defaultModel: "claude-sonnet-5-5" },
-        { dashboardDefaults: resolvedMirrorDefaults(saved, liveRows), syncDefaults },
+        { dashboardDefaults: resolvedMirrorDefaults(saved, resolveRows), syncDefaults },
       );
       expect(!!r.queryByTestId("pi-settings-sync-defaults")).toBe(shown);
       if (shown) {

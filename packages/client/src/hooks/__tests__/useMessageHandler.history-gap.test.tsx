@@ -1092,3 +1092,64 @@ describe("F4: server backfill to client history splice", () => {
     }
   });
 });
+
+/**
+ * A reset keeps the shown transcript until the replay ends, then merges by entry identity.
+ * See change: fix-reload-during-run (test-plan #E32, D6).
+ */
+describe("session_state_reset — transcript never empties (E32)", () => {
+  const entryEvt = (n: number): DashboardEvent =>
+    ({
+      eventType: "message_start",
+      timestamp: n,
+      data: { message: { role: "user", content: [{ type: "text", text: `e${n}` }] }, entryId: `e${n}` },
+    }) as unknown as DashboardEvent;
+  const shownEntries = (h: Harness) =>
+    (h.states.get(SID)?.messages ?? []).filter((m) => m.id !== HISTORY_GAP_ROW_ID).map((m) => m.entryId);
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `e${from + i}`);
+  const replay = (nums: number[], seqFrom: number, isLast: boolean) =>
+    ({
+      type: "event_replay",
+      sessionId: SID,
+      events: nums.map((n, i) => ({ seq: seqFrom + i, event: entryEvt(n) })),
+      isLast,
+    }) as ServerToBrowserMessage;
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it("e1..e50 shown (e1..e10 above the divider); reset + re-numbered replay e11..e55 → never empty, then e1..e55 once each", () => {
+    const h = mount();
+    // Windowed first load: head e1..e10, gap, tail e11..e50.
+    h.fire(windowMsg({ headMaxSeq: 10, tailMinSeq: 101, gapCount: 5, oldestGapSeq: 11 }));
+    h.fire({
+      type: "event_replay",
+      sessionId: SID,
+      events: [
+        ...range(1, 10).map((n) => ({ seq: n, event: entryEvt(n) })),
+        ...range(11, 50).map((n, i) => ({ seq: 101 + i, event: entryEvt(n) })),
+      ],
+      isLast: true,
+    } as ServerToBrowserMessage);
+    expect(shownEntries(h.get())).toEqual(ids(1, 50));
+    expect(gapIndex(h.get())).toBe(10);
+
+    h.fire({ type: "session_state_reset", sessionId: SID } as ServerToBrowserMessage);
+    expect(gapIndex(h.get())).toBe(-1); // the divider goes with its dropped gap state
+    expect(shownEntries(h.get())).toEqual(ids(1, 50)); // never empty after the reset
+
+    h.fire(replay(range(11, 30), 1, false)); // partial rebuild, re-numbered from seq 1
+    expect(shownEntries(h.get())).toEqual(ids(1, 50)); // still the old transcript, not the partial one
+
+    h.fire(replay(range(31, 55), 21, true));
+    const done = shownEntries(h.get());
+    expect(done).toEqual(ids(1, 55));
+    expect(new Set(done).size).toBe(55);
+    expect(gapIndex(h.get())).toBe(-1);
+  });
+
+  it("a reset on an empty view still rebuilds progressively (no hold)", () => {
+    const h = mount();
+    h.fire({ type: "session_state_reset", sessionId: SID } as ServerToBrowserMessage);
+    h.fire(replay(range(1, 3), 1, false));
+    expect(shownEntries(h.get())).toEqual(ids(1, 3));
+  });
+});

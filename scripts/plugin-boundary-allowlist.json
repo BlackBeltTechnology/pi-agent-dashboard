@@ -113,6 +113,38 @@
       "removedBy": "never"
     },
     {
+      "from": "packages/welcome/src/__tests__/role-presets.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core D10/P7): applyRolePreset is plugin-owned; the tutorial's payload is validated by the real roles plugin home-verb handler.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
+      "from": "packages/welcome/src/sdk/__tests__/protocol.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core D10/P7): applyRolePreset is plugin-owned; the tutorial's payload is validated by the real roles plugin home-verb handler.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
+      "from": "packages/extension/src/__tests__/role-tools-plugin-only.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core A26): core session_start + the real roles plugin bridge prove list_roles / update_roles come only from the plugin (1.8 goldens).",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
+      "from": "packages/extension/src/__tests__/model-resolve-roles-plugin.test.ts",
+      "to": "roles-plugin",
+      "kind": "test",
+      "reason": "Integration test (extract-roles-from-core A2-A4): core model:resolve against the real roles plugin bridge alias provider; core seam tests use the recorded fixture provider.",
+      "disposition": "integration-keep",
+      "removedBy": "never"
+    },
+    {
       "from": "packages/extension/src/__tests__/system-prompt-structured-contributions.test.ts",
       "to": "roles-plugin",
       "kind": "test",
@@ -687,6 +719,36 @@
       "literal": "roles:",
       "count": 1,
       "reason": "Reserved host-namespace denylist (RESERVED_EVENT_PREFIXES): no plugin may emit a privileged roles:* pi.events listener into a session. Names the namespace to refuse it, not to serve it.",
+      "disposition": "keep"
+    }
+  ],
+  "roleVocabRows": [
+    {
+      "file": "packages/shared/src/home-bridge.ts",
+      "literal": "roles",
+      "count": 1,
+      "reason": "Home status snapshot field name (HOME_STATUS_FIELDS wire contract), built from the browser alias registry. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/rest-api.ts",
+      "literal": "unresolved-role",
+      "count": 1,
+      "reason": "Persisted PiMirrorSkip wire value (PI_MIRROR_SKIP_UNRESOLVED_ALIAS, documented as \"unresolved alias\"); kept for compatibility. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/roles",
+      "count": 1,
+      "reason": "Core tier row of the public read-only GET /api/roles (agent-role-introspection external contract); deleting it fails closed to operate. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
+      "disposition": "keep"
+    },
+    {
+      "file": "packages/shared/src/route-tiers.ts",
+      "literal": "/api/roles/used-by",
+      "count": 1,
+      "reason": "Core tier row of the public read-only GET /api/roles/used-by (agent-role-introspection external contract); deleting it fails closed to operate. extract-roles-from-core D6: one of the exactly four role-vocabulary keep rows.",
       "disposition": "keep"
     }
   ]

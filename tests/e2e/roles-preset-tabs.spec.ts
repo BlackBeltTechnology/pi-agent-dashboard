@@ -16,6 +16,8 @@ test.describe("roles preset tabs (L3)", () => {
     page.on("dialog", (d) => d.accept());
     const PA = "e2e-tabs-a";
     const PB = "e2e-tabs-b";
+    // The session only supplies the model catalogue the picker lists; preset actions and the Save are
+    // session-less REST writes (extract-roles-from-core P6). No-session preset switch: roles-rest-writes.spec.ts.
     await spawnFreshGitSession(page);
     await gotoSettings(page, "/settings/plugins/roles");
     await expect(page.getByTestId("roles-group-builtin")).toBeVisible({ timeout: 30_000 });
@@ -59,7 +61,10 @@ test.describe("roles preset tabs (L3)", () => {
       await expect(page.getByTestId(`roles-preset-tab-${PA}`).getByTestId("roles-preset-in-use-dot")).toBeVisible();
       await expect(page.getByTestId(`roles-preset-tab-${PB}`).getByTestId("roles-preset-in-use-dot")).toHaveCount(0);
 
+      // The PB tab's Save is ONE session-less REST batch naming PB.
+      const batch = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/plugins/roles/batch"));
       await page.getByTestId("save-btn").click();
+      expect((await batch).postDataJSON()).toMatchObject({ preset: PB });
       await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
 
       // Reread: PB changed (if the catalogue offers another model), PA and the in-use preset did not.

@@ -2,18 +2,35 @@
  * Server-side `@fast` resolution (test-plan #E18, #X4; tasks 4.1, D5).
  * See change: add-pending-question-stack.
  */
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createMapServerAliasProvider } from "../../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { createBriefModelResolver } from "../brief-model.js";
 
 const model = { provider: "anthropic", id: "haiku" };
 const registry = (found: unknown = model) => ({ find: vi.fn(async () => found) });
 
+/**
+ * Since P4 the ref expands through the alias seam: the `@` provider double
+ * serves the roles of the providers.json text the resolver last read.
+ */
 function make(over: Partial<Parameters<typeof createBriefModelResolver>[0]> = {}) {
+  let roles: Record<string, string> = {};
+  const read = over.readProviders ?? (async () => JSON.stringify({ roles: { fast: "anthropic/haiku" } }));
   return createBriefModelResolver({
-    readProviders: async () => JSON.stringify({ roles: { fast: "anthropic/haiku" } }),
     getRegistry: async () => registry(),
     hasStreamFn: () => true,
+    aliases: () => createMapServerAliasProvider(() => roles),
     ...over,
+    readProviders: async () => {
+      const raw = await read();
+      try {
+        roles = (JSON.parse(raw ?? "{}") as { roles?: Record<string, string> }).roles ?? {};
+      } catch {
+        roles = {};
+      }
+      return raw;
+    },
   });
 }
 
@@ -85,4 +102,43 @@ describe("createBriefModelResolver", () => {
     expect(res.ok).toBe(false);
     expect(warn).toHaveBeenCalled();
   });
+});
+
+// See change: extract-roles-from-core (test-plan #B15, task 4.17).
+describe("brief ref: override > provider default > none", () => {
+  const facade = (provider?: Record<string, string>) => {
+    const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+    if (provider) registry.register("roles", createMapServerAliasProvider(() => provider));
+    return registry.facade;
+  };
+  const rows = [
+    { name: "override @planning + provider", override: "@planning", provider: { planning: "anthropic/opus", fast: "anthropic/haiku" }, want: "@planning", find: ["anthropic", "opus"] },
+    { name: "no override + provider brief→[@fast]", override: undefined, provider: { planning: "anthropic/opus", fast: "anthropic/haiku" }, want: "@fast", find: ["anthropic", "haiku"] },
+    { name: "no override + no provider", override: undefined, provider: undefined, want: undefined, find: undefined },
+    { name: "override @planning + no provider", override: "@planning", provider: undefined, want: "@planning", find: undefined },
+  ] as const;
+  for (const row of rows) {
+    it(row.name, async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const f = facade(row.provider);
+      const expand = vi.spyOn(f, "expand");
+      const reg = registry();
+      const res = await createBriefModelResolver({
+        readProviders: async () => undefined,
+        getRegistry: async () => reg,
+        hasStreamFn: () => true,
+        aliases: () => f,
+        readOverrides: () => (row.override ? { briefModelRef: row.override } : {}),
+      })();
+      expect(expand.mock.calls.map((c) => c[0])).toEqual(row.want ? [row.want] : []);
+      if (row.find) {
+        expect(res.ok).toBe(true);
+        expect(reg.find).toHaveBeenCalledWith(...row.find);
+      } else {
+        expect(res.ok).toBe(false);
+        expect(reg.find).not.toHaveBeenCalled();
+        if (row.want) expect(res).toEqual({ ok: false, reason: `No alias provider answered "${row.want}".` });
+      }
+    });
+  }
 });

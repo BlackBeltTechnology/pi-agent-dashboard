@@ -72,7 +72,16 @@ SHALL also apply that thinking level to the session via pi's thinking-level API
 after the model is set. When `config.defaultThinkingLevel` is empty and
 `config.defaultModel` is a role ref (`@<role>` or `@<role>:<level>`), the bridge
 SHALL apply the ref's `:<level>` suffix, else the level assigned to the role, when
-one exists. The bridge SHALL rely on pi to clamp the requested level to the
+one exists. The bridge SHALL obtain the role's model and level by emitting the
+`model:expand-alias` sub-event directly (see `model-ref-aliases`), not the full
+`model:resolve`, at the moment it applies the default, and SHALL keep its own
+`provider/id` parsing, registry lookup and pending-retry for the literal: a role
+mapped to a not-yet-registered model enters the pending retry and is expanded
+again on retry, and a literal without `provider/` is rejected as today; the role level arrives inside the provider's
+literal `provider/id:level`, and the precedence SHALL be explicit
+`config.defaultThinkingLevel` > ref suffix > role level. The bridge SHALL NOT
+read roles itself. When the ref does not expand (unresolved role or no alias
+provider), the bridge SHALL set neither the model nor the thinking level. The bridge SHALL rely on pi to clamp the requested level to the
 model's capabilities; the bridge SHALL NOT itself reject or pre-validate the
 level.
 
@@ -151,6 +160,25 @@ its existing level.
 - **WHEN** the gate applies the default to a brand-new startup session
 - **THEN** the bridge applies model `anthropic/claude-haiku-5-5`
 - **AND** the bridge does not set the thinking level
+
+#### Scenario: Alias default without a provider sets no level
+
+- **GIVEN** `config.defaultModel` is `@planning`, `config.defaultThinkingLevel` is `high`, and no alias provider is registered
+- **WHEN** the gate applies the default to a brand-new startup session
+- **THEN** the bridge does not call `pi.setModel()` and does not set the thinking level
+
+#### Scenario: Pending retry re-expands and applies the level
+
+- **GIVEN** `config.defaultModel` is `@planning`, `config.defaultThinkingLevel` is `""`, and `planning` expands to `local/ocg/longcat-2.5-preview-free:high`, whose provider is not yet registered at startup
+- **WHEN** the provider's models become available and the pending retry runs
+- **THEN** the retry expands `@planning` again through `model:expand-alias`
+- **AND** the bridge applies model `local/ocg/longcat-2.5-preview-free` and thinking level `high`
+
+#### Scenario: Literal without a provider sets no level
+
+- **GIVEN** `config.defaultModel` is `@coding`, role `coding` is assigned `claude-haiku-5-5:high` (no `provider/`), and `config.defaultThinkingLevel` is `low`
+- **WHEN** the gate applies the default to a brand-new startup session
+- **THEN** the bridge does not call `pi.setModel()`, does not set the thinking level and does not enter the pending retry
 
 ### Requirement: Never override an explicitly requested model
 

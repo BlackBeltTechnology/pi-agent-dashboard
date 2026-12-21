@@ -7,6 +7,7 @@
  */
 import type { AddressInfo } from "node:net";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { type AliasExpander, MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { createServerLlmCaller } from "./llm-caller.js";
 import { mountSystemOneRoutes } from "./routes.js";
 import { defaultDeps, Supervisor } from "./supervisor.js";
@@ -17,7 +18,7 @@ export default async function registerPlugin(ctx: ServerPluginContext): Promise<
   );
   await mountSystemOneRoutes(ctx.fastify, {
     networkGuard: ctx.networkGuard,
-    llmCaller: createServerLlmCaller(ctx.modelRuntime),
+    llmCaller: createServerLlmCaller(ctx.modelRuntime, () => ctx.consume<AliasExpander>(MODEL_ALIASES_SERVICE)),
     managed: supervisor,
   });
   ctx.onShutdown(() => supervisor.stopAllSync());

@@ -76,7 +76,7 @@ describe("ws-message-scope coverage (§7.4 / D10)", () => {
   });
 
   it("classifies global/workspace context-carrying types as non-session", () => {
-    for (const t of ["request_models", "role_set", "list_files", "open_inline_terminal", "ui_management", "spawn_session"]) {
+    for (const t of ["request_models", "list_files", "open_inline_terminal", "ui_management", "spawn_session"]) {
       expect(classifyBrowserMessage(t)).toBe("non-session");
     }
   });

@@ -8,13 +8,14 @@ interface Output {
 }
 
 /**
- * True iff `@coding` resolves to a concrete provider/model through the shared
- * role resolver (the same `roles` map the bridge uses). Imported lazily so a
- * missing workspace link degrades to `no-role` instead of a load failure.
+ * True iff `@coding` resolves to a concrete provider/model through the roles
+ * plugin's role resolver (the same `roles` map the bridge uses; moved out of
+ * `pi-dashboard-shared` by extract-roles-from-core, P7). Imported lazily from
+ * this checkout so a missing module degrades to `no-role` instead of a load failure.
  */
 async function codingRoleResolves(homeDir?: string): Promise<boolean> {
-  const { readRoleConfigFromDisk } = await import("@blackbelt-technology/pi-dashboard-shared/role-config-disk.js");
-  const { resolveDefaultModel } = await import("@blackbelt-technology/pi-dashboard-shared/role-schema.js");
+  const { readRoleConfigFromDisk } = await import("../../../../../packages/roles-plugin/src/shared/role-config-disk.ts");
+  const { resolveDefaultModel } = await import("../../../../../packages/roles-plugin/src/shared/role-schema.ts");
   return resolveDefaultModel("@coding", readRoleConfigFromDisk(homeDir)).kind === "role";
 }
 

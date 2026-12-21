@@ -40,7 +40,7 @@ export const catalog = {
     saveError: "无法保存子代理设置。请确认仪表板正在运行，然后重新保存。",
     settingsLead: "会话如何启动子代理。",
     rolesNotice:
-      "内置的 Explore 代理使用 {role}。请在“模型角色”中为 {role} 指定模型，否则使用角色的代理会报告“尚未配置”。",
+      "内置的 Explore 代理使用 {role}。请在“模型角色”中为 {role} 指定模型，否则使用角色的代理会因“未分配”而无法启动。",
     openModelRoles: "打开模型角色",
     // AgentToolRenderer (moved from the shell; task 4.3). en = call-site fallback.
     agentPrompt: "提示词",
@@ -212,7 +212,7 @@ export const catalog = {
     saveError: "Nem sikerült menteni az alügynök-beállításokat. Ellenőrizd, hogy a dashboard fut-e, majd mentsd újra.",
     settingsLead: "Hogyan indítanak a munkamenetek alügynököket.",
     rolesNotice:
-      "A beépített Explore ügynök a(z) {role} szerepet használja. Adj a(z) {role} szerepnek modellt a Modellszerepek oldalon, különben a szerepeket használó ügynökök „még nincs beállítva” hibát jelentenek.",
+      "A beépített Explore ügynök a(z) {role} szerepet használja. Adj a(z) {role} szerepnek modellt a Modellszerepek oldalon, különben a szerepeket használó ügynökök „nincs hozzárendelve” hibával nem indulnak el.",
     openModelRoles: "Modellszerepek megnyitása",
     // AgentToolRenderer (moved from the shell; task 4.3). en = call-site fallback.
     agentPrompt: "Kérés",

@@ -57,7 +57,7 @@ otherwise.
 
 #### Scenario: Uncorrelated request verbs are not exact-awaited
 
-- **GIVEN** `request_models` / `request_providers` / `request_roles` carry no
+- **GIVEN** `request_models` / `request_providers` carry no
   `requestId` and broadcast their `*_list` reply to all subscribers
 - **WHEN** a caller needs those results
 - **THEN** the client SHALL NOT claim an exact `requestId` round-trip for them; it
@@ -69,6 +69,13 @@ otherwise.
   arrive within it
 - **THEN** the client SHALL reject with a timeout error identifying the awaited
   pattern
+
+#### Scenario: Role reads use the REST read surface
+
+- **GIVEN** the `request_roles` verb is no longer a member of `BrowserToServerMessage`
+- **WHEN** the package builds
+- **THEN** no `request_roles` helper SHALL be generated, and a caller needing the
+  role list SHALL read `GET /api/roles`
 
 ### Requirement: Plugin-action passthrough (goal-plugin today)
 

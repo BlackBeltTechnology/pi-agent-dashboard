@@ -1,0 +1,44 @@
+{
+  "mcp-tools/control": [
+    {
+      "name": "list_roles",
+      "description": "GET /api/roles",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  ],
+  "mcp-tools/observe": [
+    {
+      "name": "list_roles",
+      "description": "GET /api/roles",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  ],
+  "mcp-tools/operate": [
+    {
+      "name": "list_roles",
+      "description": "GET /api/roles",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  ]
+}

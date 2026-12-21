@@ -10,6 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import { getModelRegistry, getStreamSimpleFn } from "../model-proxy/registry-singleton.js";
 import { streamCompletion } from "../model-proxy/streamer.js";
+import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
+import { modelAliases } from "../model-aliases.js";
 import { createBriefModelResolver } from "./brief-model.js";
 
 const BRIEF_MAX_TOKENS = 400;
@@ -27,6 +29,8 @@ export const resolveBriefModel = createBriefModelResolver({
   readProviders: readProvidersFile,
   getRegistry: () => getModelRegistry(),
   hasStreamFn: () => getStreamSimpleFn() !== null,
+  aliases: () => modelAliases(),
+  readOverrides: () => loadConfig(),
 });
 
 /** One `@fast` completion; the caller owns the timeout (`signal`). */

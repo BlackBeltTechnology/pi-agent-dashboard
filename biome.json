@@ -162,6 +162,7 @@
       "includes": [
         "examples/**",
         "openspec/changes/**/spike/**",
+        "openspec/changes/**/bench/**",
         "openspec/changes/**/mockup/**",
         "openspec/changes/**/mockups/**",
         "mockups/**",

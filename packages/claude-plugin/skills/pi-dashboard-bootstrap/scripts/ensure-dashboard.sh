@@ -16,7 +16,7 @@
 #
 # Test-only timing overrides are honoured only when PIDB_TEST=1:
 #   PIDB_TEST_REFUSAL_S PIDB_TEST_RECORD_POLL_S PIDB_TEST_LIVE_POLL_S
-#   PIDB_TEST_READY_S PIDB_TEST_LOCK_WAIT_S PIDB_TEST_NO_SYSTEM_DIRS
+#   PIDB_TEST_READY_S PIDB_TEST_LOCK_WAIT_S PIDB_TEST_NO_SYSTEM_DIRS PIDB_TEST_PRELAUNCH_PAUSE_S
 
 # --- Node range the server accepts (pinned to package.json engines.node and the shared
 # --- isUsableNodeVersion gate by scripts/__tests__/claude-plugin-ensure-dashboard.test.mjs).
@@ -53,6 +53,7 @@ LIVE_POLL_S=60
 READY_S=60
 LOCK_WAIT_S=170
 NO_SYSTEM_DIRS=0
+PRELAUNCH_PAUSE_S=0
 if [ "${PIDB_TEST:-}" = 1 ]; then
   is_num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
   [ -n "${PIDB_TEST_REFUSAL_S:-}" ] && is_num "$PIDB_TEST_REFUSAL_S" && REFUSAL_S=$PIDB_TEST_REFUSAL_S
@@ -60,6 +61,7 @@ if [ "${PIDB_TEST:-}" = 1 ]; then
   [ -n "${PIDB_TEST_LIVE_POLL_S:-}" ] && is_num "$PIDB_TEST_LIVE_POLL_S" && LIVE_POLL_S=$PIDB_TEST_LIVE_POLL_S
   [ -n "${PIDB_TEST_READY_S:-}" ] && is_num "$PIDB_TEST_READY_S" && READY_S=$PIDB_TEST_READY_S
   [ -n "${PIDB_TEST_LOCK_WAIT_S:-}" ] && is_num "$PIDB_TEST_LOCK_WAIT_S" && LOCK_WAIT_S=$PIDB_TEST_LOCK_WAIT_S
+  [ -n "${PIDB_TEST_PRELAUNCH_PAUSE_S:-}" ] && is_num "$PIDB_TEST_PRELAUNCH_PAUSE_S" && PRELAUNCH_PAUSE_S=$PIDB_TEST_PRELAUNCH_PAUSE_S
   [ "${PIDB_TEST_NO_SYSTEM_DIRS:-}" = 1 ] && NO_SYSTEM_DIRS=1
 fi
 
@@ -337,7 +339,7 @@ acquire_lock() {
     if mkdir "$L" 2>/dev/null; then
       HAVE_LOCK=1
       printf '%s\n' "$$" > "$L/holder"
-      ltrace "acquired"
+      ltrace "acquired ino=$(ls -di "$L" 2>/dev/null | cut -d' ' -f1)"
       return 0
     fi
     if lock_stale; then
@@ -552,5 +554,18 @@ settle "$PORT"
 [ "$CLASS" = refused ] || report
 read_records
 if records_blocking; then live_wait; fi
+
+# Still ours? Nightly X5 saw two concurrent runs both take the lock on the first try (the dir
+# vanished or was recreated between them) and both launch. A run whose holder file no longer names
+# it has lost the lock: it must neither launch nor, on exit, remove the new holder's lock — it
+# waits for that holder's dashboard like any lock waiter.
+[ "$PRELAUNCH_PAUSE_S" -gt 0 ] && sleep "$PRELAUNCH_PAUSE_S"
+owner=$(head -n1 "$L/holder" 2>/dev/null | tr -d ' \t\r\n')
+if [ "$owner" != "$$" ]; then
+  ltrace "lost the lock (holder='$owner')"
+  HAVE_LOCK=0
+  wait_verified "$LOCK_WAIT_S" || true
+  die busy 3 "Another bootstrap took over the start of pi-dashboard and no dashboard came up within ${LOCK_WAIT_S}s. Retry in a minute."
+fi
 
 launch

@@ -15,6 +15,7 @@
 import { readFileSync } from "node:fs";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { CONFIG_FILE } from "@blackbelt-technology/pi-dashboard-shared/config.js";
+import { type AliasExpander, MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { parseGrammarConfig } from "../grammar-config.js";
 import type { LlmModelRegistry, LlmStreamFn } from "./backends/llm.js";
 import { mountGrammarRoutes } from "./routes.js";
@@ -72,6 +73,8 @@ export default async function registerPlugin(ctx: ServerPluginContext): Promise<
       ? () => runtime.getModelRegistry() as Promise<LlmModelRegistry | null>
       : undefined,
     streamSimple: runtime ? (runtime.streamSimple as LlmStreamFn) : undefined,
+    // Per request: a provider that registers after this plugin is still seen.
+    getAliases: () => ctx.consume<AliasExpander>(MODEL_ALIASES_SERVICE),
   });
   // "Used by" reporting for the roles plugin (Kind A, resolved per check). The
   // roles plugin may be absent or load later → look it up in onReady; absent =

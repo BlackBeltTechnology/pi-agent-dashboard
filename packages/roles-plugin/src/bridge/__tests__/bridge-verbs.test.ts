@@ -1,11 +1,12 @@
 /**
- * roles-plugin bridge entry: serves the dashboard's role verbs through the
- * generic bridge inbound registry and pushes the global role map to the server
- * as a `roles_list` plugin message (`dashboard:plugin-message`). Replaces the
- * role branches formerly hard-wired into the core bridge dispatch / lifecycle.
- * See change: decouple-roles-plugin-bridge-wiring.
+ * roles-plugin bridge entry: pushes the global role map to the server as a
+ * `roles_list` plugin message (`dashboard:plugin-message`) when the session is
+ * ready. The role WS verbs (`role_set`, `role_preset_*`, `role_remove`,
+ * `request_roles`) are deleted (role writes go over the plugin's REST routes),
+ * so the entry registers no bridge inbound handler for them.
+ * See change: decouple-roles-plugin-bridge-wiring, extract-roles-from-core (P7, D6).
  */
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -53,12 +54,7 @@ function setup() {
     },
   };
   activate({ events });
-  const inbound = (type: string, msg: Record<string, unknown> = {}) => {
-    const handler = getBridgeInboundHandler(type);
-    if (!handler) throw new Error(`no inbound handler for ${type}`);
-    handler({ type, ...msg });
-  };
-  return { events, messages, emitted, inbound };
+  return { events, messages, emitted };
 }
 
 function resetConfig() {
@@ -77,67 +73,12 @@ afterEach(() => {
   resetConfig();
 });
 
-describe("roles bridge entry: inbound verbs", () => {
-  it("registers every role verb with the generic inbound registry", () => {
+describe("roles bridge entry: role WS verbs deleted", () => {
+  it("registers no inbound handler for any removed role verb", () => {
     setup();
     for (const type of ["role_set", "role_preset_load", "role_preset_save", "role_preset_delete", "role_remove", "request_roles"]) {
-      expect(getBridgeInboundHandler(type), type).toBeTypeOf("function");
+      expect(getBridgeInboundHandler(type), type).toBeUndefined();
     }
-  });
-
-  it("role_set persists, then pushes one roles_list plugin message", () => {
-    const t = setup();
-    t.inbound("role_set", { role: "fast", modelId: "anthropic/haiku" });
-    expect(JSON.parse(readFileSync(CONFIG(), "utf-8")).roles.fast).toBe("anthropic/haiku");
-    expect(t.messages).toHaveLength(1);
-    expect(t.messages[0]).toMatchObject({ pluginId: "roles", messageType: "roles_list" });
-    expect(t.messages[0]?.payload.roles.fast).toBe("anthropic/haiku");
-    expect(t.messages[0]?.payload.builtinRoleNames).toContain("fast");
-  });
-
-  it("a refused mutation pushes nothing", () => {
-    const t = setup();
-    t.inbound("role_set", { role: "bad name", modelId: "a/b" });
-    t.inbound("role_preset_load", { presetName: "missing" });
-    t.inbound("role_remove", { role: "coding" }); // built-ins are permanent
-    expect(t.messages).toEqual([]);
-  });
-
-  it("role_set forwards preset; absent stays absent (settings-hotfix D3)", () => {
-    const t = setup();
-    t.inbound("role_set", { role: "fast", modelId: "a/b", preset: "Proxy" });
-    t.inbound("role_set", { role: "fast", modelId: "a/b" });
-    const sets = t.emitted.filter(([c]) => c === "roles:set").map(([, d]) => d);
-    expect("preset" in sets[0]).toBe(true);
-    expect("preset" in sets[1]).toBe(false);
-  });
-
-  it("role_preset_save forwards fromPreset; absent stays absent (settings-hotfix D3)", () => {
-    const t = setup();
-    t.inbound("role_preset_save", { presetName: "N", fromPreset: "Proxy" });
-    t.inbound("role_preset_save", { presetName: "N" });
-    const saves = t.emitted.filter(([c]) => c === "roles:preset-save").map(([, d]) => d);
-    expect(saves[0]).toMatchObject({ name: "N", fromPreset: "Proxy" });
-    expect("fromPreset" in saves[1]).toBe(false);
-  });
-
-  it("preset save → load → delete each push the updated map", () => {
-    const t = setup();
-    t.inbound("role_set", { role: "fast", modelId: "a/b" });
-    t.inbound("role_preset_save", { presetName: "mine" });
-    t.inbound("role_preset_load", { presetName: "mine" });
-    t.inbound("role_preset_delete", { presetName: "mine" });
-    expect(t.messages).toHaveLength(4);
-    expect(t.messages[1]?.payload.presets).toEqual([{ name: "mine", roles: { fast: "a/b" } }]);
-    expect(t.messages[2]?.payload.activePreset).toBe("mine");
-    expect(t.messages[3]?.payload.activePreset).toBeNull();
-  });
-
-  it("request_roles pushes the current map even with no change", () => {
-    const t = setup();
-    t.inbound("request_roles");
-    expect(t.messages).toHaveLength(1);
-    expect(Object.keys(t.messages[0]?.payload.roles ?? {})).toContain("planning");
   });
 });
 

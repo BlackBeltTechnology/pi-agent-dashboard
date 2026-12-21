@@ -14,8 +14,14 @@
  *   backwards to its `flow_started`, folds only its `flow-event` records,
  *   serializes, trims to the byte budget and emits. Never throws.
  *
- * See change: fix-flow-reattach-per-run-state (D3, D4).
+ * - Background work: while a run is active the reporter answers the neutral
+ *   `dashboard:background-work` probe with `{kind:"flow",count:1,label:<flowName>}`
+ *   (push, nothing when idle) and emits `dashboard:background-work-changed` on run
+ *   start and end, so the core heartbeat reports it.
+ *
+ * See change: fix-flow-reattach-per-run-state (D3, D4), fix-reload-during-run (D3).
  */
+import { BACKGROUND_WORK_CHANGED, BACKGROUND_WORK_PROBE } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { FLOW_FILES_REQUEST_EVENT } from "../flow-files-contract.js";
 import { reduceFlowEvent } from "../flow-reducer.js";
@@ -94,10 +100,24 @@ export function buildRunSnapshot(entries: readonly SessionEntryLike[], runId: st
   });
 }
 
+/** Per-bus activation counter: a reload re-activates on the SAME bus, leaving the old listeners attached. */
+const GENERATION_KEY = Symbol.for("pi-dashboard.flows.runReporterGeneration");
+
 export function startRunSnapshotReporter(pi: PiLike): void {
   const events = pi.events;
   if (!events || typeof events.emit !== "function" || typeof events.on !== "function") return;
-  let active: { runId: string } | undefined;
+  const generations = ((globalThis as Record<symbol, unknown>)[GENERATION_KEY] ??= new WeakMap()) as WeakMap<object, number>;
+  const generation = (generations.get(events) ?? 0) + 1;
+  generations.set(events, generation);
+  const current = () => generations.get(events) === generation;
+  let active: { runId: string; flowName?: string } | undefined;
+  const signalChange = () => {
+    try {
+      events.emit(BACKGROUND_WORK_CHANGED, {});
+    } catch {
+      /* best-effort */
+    }
+  };
   let sessionManager: SessionManagerLike | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -123,17 +143,31 @@ export function startRunSnapshotReporter(pi: PiLike): void {
       if (sm) sessionManager = sm;
     });
     pi.on?.("session_shutdown", () => {
+      const wasActive = active !== undefined;
       active = undefined;
+      if (wasActive) signalChange();
       if (timer) clearTimeout(timer);
       timer = undefined;
     });
     events.on("flow:flow-started", (data) => {
       const runId = runIdOf(data);
-      if (runId) active = { runId };
+      if (!runId) return;
+      const name = (data as { flowName?: unknown } | null)?.flowName;
+      active = { runId, flowName: typeof name === "string" && name ? name : undefined };
+      signalChange();
+    });
+    events.on(BACKGROUND_WORK_PROBE, (payload) => {
+      const entries = (payload as { entries?: unknown[] } | null | undefined)?.entries;
+      // A superseded (pre-reload) instance must not double-report the same run.
+      if (!current() || !active || !Array.isArray(entries)) return;
+      entries.push({ kind: "flow", count: 1, ...(active.flowName ? { label: active.flowName } : {}) });
     });
     events.on("flow:complete", (data) => {
       const runId = runIdOf(data);
-      if (runId && runId === active?.runId) active = undefined;
+      if (runId && runId === active?.runId) {
+        active = undefined;
+        signalChange();
+      }
     });
     events.on(FLOW_FILES_REQUEST_EVENT, () => {
       if (timer) clearTimeout(timer);

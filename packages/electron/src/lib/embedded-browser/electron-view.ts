@@ -52,8 +52,9 @@ export function createElectronViewFactory(deps: ElectronViewDeps): ViewFactory {
       dbg.attach("1.3");
       attached = true;
     };
-    if (url && url !== "about:blank") void wc.loadURL(url);
-    else void wc.loadURL("about:blank");
+    // loadURL rejects on an aborted/redirected navigation (ERR_ABORTED); the view reports load state itself.
+    if (url && url !== "about:blank") void wc.loadURL(url).catch(() => undefined);
+    else void wc.loadURL("about:blank").catch(() => undefined);
 
     return {
       getUrl: () => wc.getURL(),

@@ -37,6 +37,11 @@ import {
   type DelegationGuidanceProbe,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/bridge-seams.js";
 import {
+  BACKGROUND_WORK_CHANGED,
+  BACKGROUND_WORK_PROBE,
+  type BackgroundWorkEntry,
+} from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import {
   BRIDGE_READY_CHANNEL,
   type EventForwardDeclaration,
   REGISTER_EVENT_FORWARD_CHANNEL,
@@ -216,6 +221,24 @@ export default function activate(ctx: unknown): void {
   /** `bg-…` id → agentId, from snapshot entries and question/answer frames. */
   const agentOfBg = new Map<string, string>();
 
+  /**
+   * Exact set of running background agents (change: fix-reload-during-run, D3). Unlike `lastSeen`
+   * it drops an agent the moment its terminal frame arrives and counts `asking` agents. It answers
+   * the neutral `dashboard:background-work` probe so the core heartbeat reports running subagents.
+   */
+  const running = new Set<string>();
+  let reportedCount = 0;
+  const syncCount = () => {
+    if (!current() || running.size === reportedCount) return;
+    reportedCount = running.size;
+    safeEmit(BACKGROUND_WORK_CHANGED, {});
+  };
+  safeOn(BACKGROUND_WORK_PROBE, (payload) => {
+    const entries = (payload as { entries?: BackgroundWorkEntry[] } | null | undefined)?.entries;
+    if (!current() || !Array.isArray(entries) || running.size === 0) return;
+    entries.push({ kind: "subagent", count: running.size });
+  });
+
   const syncTimer = () => {
     if (!current()) return;
     if (lastSeen.size > 0 && !slot.handle) {
@@ -254,13 +277,16 @@ export default function activate(ctx: unknown): void {
     // Each answer re-seeds tracking: listed live agents restart their clock, the rest drop.
     lastSeen.clear();
     asking.clear();
+    running.clear();
     for (const e of entries) {
       if (e.id) agentOfBg.set(e.id, e.agentId);
       if (!LIVE_STATUSES.has(e.status)) continue;
+      running.add(e.agentId);
       if (e.asking) asking.add(e.agentId);
       else lastSeen.set(e.agentId, takenAt);
     }
     syncTimer();
+    syncCount();
     const snapshot: RegistrySnapshotPayload = { scope: "registry", kind, entries, takenAt, background: true };
     safeEmit(REGISTRY_SNAPSHOT_CHANNEL, snapshot);
     return true;
@@ -289,6 +315,7 @@ export default function activate(ctx: unknown): void {
       if (!current()) return;
       handler(rec(data));
       syncTimer();
+      syncCount();
     });
   const touch = (agentId: string | undefined) => {
     if (agentId && lastSeen.has(agentId)) lastSeen.set(agentId, Date.now());
@@ -297,6 +324,7 @@ export default function activate(ctx: unknown): void {
   for (const channel of ["subagents:created", "subagents:started"]) {
     track(channel, (d) => {
       const id = str(d.id);
+      if (id && isBackgroundFrame(d)) running.add(id);
       if (id && isBackgroundFrame(d) && !asking.has(id)) lastSeen.set(id, Date.now());
     });
   }
@@ -327,6 +355,9 @@ export default function activate(ctx: unknown): void {
   for (const channel of ["subagents:completed", "subagents:failed"]) {
     track(channel, (d) => {
       const id = str(d.id);
+      if (id) running.delete(id);
+      const agentId = agentOf(d);
+      if (agentId) running.delete(agentId);
       if (!id || (!lastSeen.has(id) && !asking.has(id))) return;
       asking.delete(id);
       lastSeen.set(id, Date.now());
@@ -338,6 +369,7 @@ export default function activate(ctx: unknown): void {
     if (!agentId) return;
     if (str(d.id)) agentOfBg.set(d.id as string, agentId);
     if (!lastSeen.has(agentId) && !asking.has(agentId)) return;
+    running.add(agentId);
     lastSeen.delete(agentId);
     asking.add(agentId);
     // The frame carries only the question id: one registry refresh brings the question text
@@ -364,6 +396,8 @@ export default function activate(ctx: unknown): void {
       if (!current()) return;
       lastSeen.clear();
       asking.clear();
+      running.clear();
+      syncCount();
       for (const handle of linkTimers) clearTimeout(handle);
       linkTimers.clear();
       syncTimer();

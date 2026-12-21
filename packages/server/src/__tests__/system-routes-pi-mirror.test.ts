@@ -1,11 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import Fastify, { type FastifyInstance } from "fastify";
+import { createAliasProviderRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import { setModelAliases } from "../model-aliases.js";
 import { registerSystemRoutes } from "../routes/system-routes.js";
 
 const lockfile = createRequire(import.meta.url)("proper-lockfile") as typeof import("proper-lockfile");
@@ -40,6 +42,7 @@ describe("PUT /api/config → pi default mirror", () => {
 
   afterEach(async () => {
     await app.close();
+    setModelAliases(undefined);
     if (prevAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = prevAgentDir;
   });
@@ -139,10 +142,12 @@ describe("PUT /api/config → pi default mirror", () => {
     expect(piJson().defaultModel).toBe(persisted.split("/").slice(1).join("/"));
   });
   // ── role-ref default (See change: default-model-follows-role) ──
+  // Since extract-roles-from-core P5 the alias resolves through `model.aliases`:
+  // install a host registry with a map `@` provider double.
   const seedRoles = (roles: Record<string, string>) => {
-    const dir = join(homedir(), ".pi", "agent");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "providers.json"), JSON.stringify({ roles }));
+    const registry = createAliasProviderRegistry({ log: () => {}, warn: () => {} });
+    registry.register("roles", createMapServerAliasProvider(() => roles));
+    setModelAliases(registry.facade);
   };
 
   it("E12 @role mirrors its resolved model and level, other keys unchanged", async () => {

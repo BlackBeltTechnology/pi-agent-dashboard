@@ -8,3 +8,9 @@ Phase 3A adds the session reducer registry (`registerSessionEventReducer`, `regi
 - Exports `useDeclaredCardSections`, `useDeclaredToolCallCategories`, `PluginCardSectionSlot`, `DeclaredCardSection`, `DeclaredToolCallCategory`. See change: externalize-flows-and-subagents (phase 7).
 
 Adds `FolderSettingsPageProvider`, `resolveSaveLabel`, `FolderSettingsPageSlot`, `FolderSettingsPageBadgeSlot`, `useFolderSettingsPages`, `resolveFolderMenuHomePages`, `useResolvedFolderMenuItems`, `ResolvedFolderMenuItem`. See change: redesign-kb-folder-page-and-stale-resolver.
+
+Also exports the browser alias registry (`alias-registry.ts`: `registerAliasProvider`, `listAliases`, `resolveAlias`, `subscribeAliasRegistry`, hooks, `markClientPluginsLoaded`, …) and the home-verb handler registry (`home-verb-registry.ts`). Plugin-facing promotion to `public.ts` waits for the host-API minor bump when the first plugin provides (P3). See change: extract-roles-from-core.
+
+P3: keeps only the host reads of the alias registry (`resolveAlias`, `listAliases`, hooks, `markClientPluginsLoaded`, …) and `getHomeVerbHandler`; plugin registration names moved to `public.ts` (host API 3.2.0). See change: extract-roles-from-core.
+
+Exports `setAliasProviderEnabledSet`, `setHomeVerbEnabledSet` (root `index.ts` mirrors them). See change: extract-roles-from-core (P4).

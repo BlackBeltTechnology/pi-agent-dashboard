@@ -16,6 +16,7 @@ import type {
   GrammarErrorCode,
   GrammarHealth,
 } from "../grammar-types.js";
+import type { AliasExpander } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { GrammarConfig } from "../grammar-config.js";
@@ -43,6 +44,8 @@ export interface GrammarRouteDeps {
   getModelRegistry?: () => Promise<LlmModelRegistry | null>;
   /** pi-ai streamSimple adapter for the `llm` backend. */
   streamSimple?: LlmStreamFn;
+  /** Host `model.aliases` facade, looked up per request (alias model refs). */
+  getAliases?: () => AliasExpander | undefined;
   /** Injectable for tests; defaults to the real service. */
   check?: typeof defaultCheckGrammar;
   health?: typeof defaultGetGrammarHealth;
@@ -91,7 +94,8 @@ export function mountGrammarRoutes(fastify: FastifyInstance, deps: GrammarRouteD
 
       let outcome: GrammarCheckOutcome;
       try {
-        outcome = await check({ text, language, config, registry, streamSimple: deps.streamSimple });
+        const aliases = deps.getAliases?.();
+        outcome = await check({ text, language, config, registry, streamSimple: deps.streamSimple, ...(aliases ? { aliases } : {}) });
       } catch {
         outcome = { ok: false, code: "backend_unreachable", message: "grammar backend failed" };
       }

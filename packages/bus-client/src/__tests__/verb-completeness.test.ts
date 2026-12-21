@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { GENERATED_VERBS } from "../generated/verbs.js";
+import { GENERATED_VERBS, VERB_INTERFACE } from "../generated/verbs.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..", "..", "..");
@@ -76,5 +76,20 @@ describe("retired flow verbs (E43)", () => {
   it("GENERATED_VERBS has no flow_control / flow_management", () => {
     expect(GENERATED_VERBS).not.toContain("flow_control");
     expect(GENERATED_VERBS).not.toContain("flow_management");
+  });
+});
+
+/**
+ * A34 (task 7.9): the role WS verbs are deleted from core (role writes moved to
+ * the roles plugin's REST routes), so the bus-client exposes none of them.
+ * See change: extract-roles-from-core (D6).
+ */
+describe("removed role verbs (A34)", () => {
+  it("GENERATED_VERBS / VERB_INTERFACE carry no request_roles or role_* verb", () => {
+    const roleVerbs = ["request_roles", "role_set", "role_preset_load", "role_preset_save", "role_preset_delete", "role_remove"];
+    for (const v of roleVerbs) expect(GENERATED_VERBS as readonly string[]).not.toContain(v);
+    const src = read("packages/bus-client/src/generated/verbs.ts");
+    for (const v of roleVerbs) expect(src).not.toContain(`"${v}"`);
+    for (const v of roleVerbs) expect(Object.hasOwn(VERB_INTERFACE, v)).toBe(false);
   });
 });

@@ -1934,13 +1934,14 @@ The Settings panel module SHALL be loaded the first time a settings view is open
 
 ### Requirement: Default model saves mirror into pi's global settings
 When a Settings save carries a non-empty dashboard `defaultModel`, the dashboard SHALL derive a concrete
-`provider/id`: the value itself, or — for a role ref `@<role>[:<level>]` — the model the role resolves to in
-the current role map. The dashboard SHALL then write pi's global `~/.pi/agent/settings.json`
+`provider/id`: the value itself, or — for a role ref `@<role>[:<level>]` — the model the server alias
+service (`model.aliases`, see `model-ref-aliases`) expands it to at that moment. The dashboard SHALL NOT
+read the role map itself. The dashboard SHALL then write pi's global `~/.pi/agent/settings.json`
 `defaultProvider` (text before the first `/`) and `defaultModel` (text after it). The thinking level to
 mirror SHALL be, for a concrete model, the saved `defaultThinkingLevel`; for a role ref, the saved
-`defaultThinkingLevel` when non-empty, else the ref suffix, else the role-assigned level (none when no
-tier exists). While the persisted `defaultModel` is a role ref, a save carrying either `defaultModel` or
-`defaultThinkingLevel` SHALL derive both pi keys. When that level is a
+`defaultThinkingLevel` when non-empty, else the ref suffix, else the role-assigned level carried by the
+expansion (none when no tier exists). While the persisted `defaultModel` is a role ref, a save carrying
+either `defaultModel` or `defaultThinkingLevel` SHALL derive both pi keys. When that level is a
 non-empty valid thinking level (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`), the dashboard
 SHALL also write pi's `defaultThinkingLevel`. Clearing either dashboard value SHALL leave the
 corresponding pi keys untouched; for a role-ref default an empty `defaultThinkingLevel` is not a clear
@@ -1954,13 +1955,13 @@ neither key SHALL NOT touch pi's file, and pi keys already equal to the derived 
 rewritten.
 
 While the roles plugin is installed and the persisted `defaultModel` is a role ref, the dashboard SHALL
-re-run the mirror with the same rules whenever the effective role map changes (a preset Load, a role edit,
-or an external edit of the role file) AND the role default's resolved model or effective level differs
-from its resolution when last observed, so pi's default follows the role without a Settings save. A
-role-map change that leaves the role default's resolution equal to the one last mirrored or observed, a
-dashboard restart, or a role-map change while `defaultModel` is a concrete value SHALL NOT touch pi's file.
-A role-ref value that does not resolve to a `provider/id` SHALL be reported as skipped with reason
-`unresolved-role`.
+re-run the mirror with the same rules whenever the roles plugin reports that the effective role map changed
+(a preset Load, a role edit, or an external edit of the role file) AND the role default's resolved model or
+effective level, expanded through the alias service, differs from its resolution when last observed, so pi's
+default follows the role without a Settings save. A role-map change that leaves the role default's resolution
+equal to the one last mirrored or observed, a dashboard restart, or a role-map change while `defaultModel` is
+a concrete value SHALL NOT touch pi's file. The last-observed resolution SHALL be seeded when the alias provider registers (not at server start, before plugins load), and a re-mirror that runs before any seed SHALL only seed; so a dashboard restart, including the first re-mirror after plugins load, SHALL NOT write pi's file. A role-ref value that does not resolve to a `provider/id`,
+including when no alias provider is registered, SHALL be reported as skipped with reason `unresolved-role`.
 
 The mirror SHALL NOT reload running sessions. Mirror writes SHALL use the same lock and atomic
 replacement as the pi settings editor, and SHALL read the dashboard values to mirror from the persisted
@@ -2038,6 +2039,18 @@ matching the final dashboard value.
 - **GIVEN** `defaultModel` is `anthropic/claude-opus-5-5`
 - **WHEN** the effective role map changes
 - **THEN** `~/.pi/agent/settings.json` SHALL be byte-identical to before
+
+#### Scenario: Restart does not rewrite pi's default after plugins load
+- **GIVEN** `defaultModel` is `@planning`, the user has since picked another model interactively in pi, and the role map is unchanged
+- **WHEN** the dashboard restarts, the roles plugin registers the alias provider, and it then requests a re-mirror
+- **THEN** the last resolution SHALL be seeded when the provider registers
+- **AND** `~/.pi/agent/settings.json` SHALL be byte-identical to before
+
+#### Scenario: Alias default without a provider is skipped
+- **GIVEN** the roles plugin is not enabled, so no alias provider is registered
+- **WHEN** the user saves Default model `@planning`
+- **THEN** pi's settings SHALL be unchanged
+- **AND** the save response SHALL report the mirror as skipped with reason `unresolved-role`
 
 ### Requirement: OpenSpec Workflow Schema section
 
@@ -2294,7 +2307,7 @@ When `GET /api/config` reports a non-null `trustedTypesEnvOverride`, the Trusted
 
 ### Requirement: Default model may follow a model role
 
-The Default Model control on Models › Default model & roles SHALL offer the model-selector Role tab. Picking a role SHALL set `defaultModel` to the bare role ref `@<role>` (not the role's current model) and `defaultThinkingLevel` to `""`, and include both in the partial sent to `PUT /api/config`. When `defaultModel` is a role ref (`@<role>` or a hand-written `@<role>:<level>`), the control SHALL display it through the shared role-ref display: the role token with the model the role resolves to in the live role map. Picking a concrete model on the Models tab SHALL replace a role ref with that `provider/id`.
+The Default Model control on Models › Default model & roles SHALL offer the model-selector Role tab. Picking a role SHALL set `defaultModel` to the bare role ref `@<role>` (not the role's current model) and `defaultThinkingLevel` to `""`, and include both in the partial sent to `PUT /api/config`. When `defaultModel` is a role ref (`@<role>` or a hand-written `@<role>:<level>`), the control SHALL display it through the shared role-ref display: the role token with the model the ref resolves to in the browser alias registry (see `model-ref-aliases`). When the alias provider reports a change (role edit, preset switch), the display SHALL update without a remount, page reload or reopening the picker. Picking a concrete model on the Models tab SHALL replace a role ref with that `provider/id`.
 
 #### Scenario: Picking a role persists the ref
 - **GIVEN** role `planning` resolves to `anthropic/claude-sonnet-5-5`
@@ -2313,10 +2326,16 @@ The Default Model control on Models › Default model & roles SHALL offer the mo
 - **THEN** the partial sent to `PUT /api/config` SHALL contain `defaultModel: "anthropic/claude-opus-5-5"`
 
 #### Scenario: Roles API absent
-- **GIVEN** `defaultModel` is `@planning` and `GET /api/roles` does not answer 2xx
+- **GIVEN** `defaultModel` is `@planning` and no alias provider is registered in the browser alias registry
 - **WHEN** the Default model & roles page renders and the user opens the picker
 - **THEN** the control SHALL display the `@planning` token
 - **AND** the picker SHALL NOT offer a Roles tab
+
+#### Scenario: Preset switch on the same page updates the row
+- **GIVEN** `defaultModel` is `@planning`, which resolves to `anthropic/claude-sonnet-5-5`
+- **WHEN** the user switches the preset in the embedded Roles section of the same page so `planning` resolves to `proxy/cc/claude-sonnet-5-5`
+- **THEN** the Default model control SHALL display `@planning` with `cc/claude-sonnet-5-5` without a remount, reload or reopening the picker
+- **AND** the persisted `defaultModel` SHALL still be `@planning`
 
 ### Requirement: Settings rail groups and order
 
@@ -2976,7 +2995,7 @@ While `defaultModel` is a role ref, the Default model section of Models › Defa
 
 ### Requirement: Unresolved role Default model shows a warning
 
-While `defaultModel` is a role ref that does not resolve to a `provider/id` (unknown, unassigned, or without `provider/`) and the roles API answers, the Default model section SHALL show a warning-tone notice naming the role ref and the active preset (omitted with no named preset), stating that new sessions use pi's own default model until the role is assigned. It SHALL replace the pi-mirror skip notice.
+While `defaultModel` is a role ref that does not resolve to a `provider/id` (unknown, unassigned, without `provider/`, or no alias provider registered), the Default model section SHALL show a warning-tone notice naming the role ref and the active preset (omitted with no named preset), stating that new sessions use pi's own default model until the role is assigned. The notice SHALL read the resolution from the browser alias registry and SHALL appear or clear without a remount or reload when the alias provider reports a change. While a registered provider has not yet loaded its aliases, the notice SHALL NOT render. It SHALL replace the pi-mirror skip notice.
 
 #### Scenario: Unassigned role shows the fallback notice
 - **GIVEN** `defaultModel` is `@validate` and `validate` has no model in the active preset `Free`
@@ -2984,9 +3003,19 @@ While `defaultModel` is a role ref that does not resolve to a `provider/id` (unk
 - **THEN** the Default model section SHALL show a warning-tone notice naming `@validate` and `Free` and stating that new sessions use pi's own default model
 
 #### Scenario: No notice without the roles API
-- **GIVEN** `defaultModel` is `@validate` and `GET /api/roles` does not answer 2xx
+- **GIVEN** `defaultModel` is `@validate` and the registered alias provider has not loaded its aliases (its roles API did not answer 2xx)
 - **WHEN** the Default model & roles page renders
 - **THEN** the fallback notice SHALL NOT render
+
+#### Scenario: Assigning the role clears the notice live
+- **GIVEN** the notice for `@validate` is shown
+- **WHEN** the user assigns `validate` a model in the embedded Roles section and saves
+- **THEN** the notice SHALL disappear and the selector SHALL show `@validate` with that model, without a reload
+
+#### Scenario: No alias provider shows the fallback notice
+- **GIVEN** `defaultModel` is `@validate` and no alias provider is registered (roles plugin disabled)
+- **WHEN** the Default model & roles page renders
+- **THEN** the Default model section SHALL show the warning-tone notice naming `@validate` with no preset
 
 ### Requirement: Add-on row menu fits its items
 An Add-ons package row's ⋮ menu SHALL be only as tall as its items (up to the available space, then scrolling), with no empty area below the last item.

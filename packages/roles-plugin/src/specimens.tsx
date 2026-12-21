@@ -14,7 +14,16 @@ export const specimens: Readonly<Record<string, ErasedSpecimenSpec>> = {
     env: (f) => ({
       plugin: { id: "roles", catalog },
       pluginConfigs: { roles: { ...f } },
-      routes: [mockRoute("GET", "/api/roles/used-by", { usedBy: {} })],
+      routes: [
+        mockRoute("GET", "/api/roles/used-by", { usedBy: {} }),
+        // The Roles section refreshes from its session-less feed on mount; answer with the fixture's own frame.
+        mockRoute("GET", "/api/plugins/roles/feed", {
+          roles: f.roles,
+          presets: f.presets,
+          activePreset: f.activePreset,
+          builtinRoleNames: f.builtinRoleNames,
+        }),
+      ],
     }),
     load: () => import("./specimen-entries/roles-settings.js"),
   }),

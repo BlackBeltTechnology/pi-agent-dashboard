@@ -6,7 +6,7 @@
  * settings UI both use. See change: make-grammar-fully-plugin-contained.
  */
 import type { GrammarCorrectionView } from "./grammar-types.js";
-import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 
 /**
  * Grammar model: a concrete provider/model OR a role ref (`@role[:level]`,

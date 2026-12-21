@@ -28,3 +28,5 @@ Serve-tool announcement (R4): `canvas_server_declare` → `handleCanvasServerDec
 - `context_breakdown` → `browserGateway.breakdownRelay.set(sessionId,msg)` (gateway already validated); `breakdownRelay.forget` in `sessionManager.onUnregister` (beside `btwRelay.forget`) and `onRemoved`. See change: add-context-breakdown-view.
 
 Catalogue per connection (D6): `providers_list` → `setCatalogueForSession(sid, providers, {cwd: session cwd, connected})`; `models_list` → `setModelsForSession`; `onDisconnect` → `dropCatalogueForSession(sid, remaining)`, `invalidateCatalogue()` when none remain. See change: package-registered-provider-loading.
+
+**Reload liveness (fix-reload-during-run):** live `agent_start`/`agent_end`/`agent_settled` → `noteLiveLifecycle`; `session_heartbeat` → `noteHeartbeat` OUTSIDE the replay guard; `session_register` → `noteBridgeConnected`; `piGateway.onDisconnect` → `noteBridgeClosed(sid, now, headless)`. See change: fix-reload-during-run.

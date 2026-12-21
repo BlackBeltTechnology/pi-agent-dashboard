@@ -29,6 +29,7 @@ import { handleCanvasServerDeclare } from "./canvas/canvas-server-declare.js";
 import { readEffectiveCanvasTypes } from "./canvas/canvas-settings.js";
 import type { DirectoryService } from "./directory-service.js";
 import { captureLifecycleTimestamp } from "./embed-lifecycle/lifecycle-event-capture.js";
+import { noteBridgeClosed, noteBridgeConnected, noteHeartbeat, noteLiveLifecycle } from "./rpc-keeper/reload-liveness.js";
 import { composeWorktreePayload } from "./git-worktree/git-worktree-compose.js";
 import { decideDashboardSource } from "./lifecycle/dashboard-source-decision.js";
 import { bridgeReserverKey, handlePreviewPathRelease, handlePreviewPathRequest } from "./live-server/preview-path-bridge.js";
@@ -541,6 +542,15 @@ export function wireEvents(deps: EventWiringDeps): void {
     // Arm the side-thread bridge-lost grace (10 s, then the in-flight turn is
     // marked interrupted). See change: add-btw-side-thread (D8).
     if (disconnectedSessionId) browserGateway.btwRelay.onBridgeLost(disconnectedSessionId);
+    // Observed socket close: the 120 s disconnected-busy window of the reload
+    // busy rule is measured from here. See change: fix-reload-during-run (D4).
+    if (disconnectedSessionId) {
+      noteBridgeClosed(
+        disconnectedSessionId,
+        Date.now(),
+        browserGateway.headlessPidRegistry.getPid(disconnectedSessionId) !== undefined,
+      );
+    }
     // A gate prompt cannot be answered through a closed bridge: drop the derived
     // flag now; the replay exit re-derives it from the replayed prompts.
     // See change: ask-agent-file-access-in-chat (D7).
@@ -1574,6 +1584,9 @@ export function wireEvents(deps: EventWiringDeps): void {
       if (!replayed) {
         const lifecycleTs = captureLifecycleTimestamp(msg.event.eventType, Date.now());
         if (lifecycleTs) sessionManager.update(sessionId, lifecycleTs);
+        // Reload busy rule: settling + last settle (bridge clock) from LIVE
+        // events only. See change: fix-reload-during-run (D2).
+        noteLiveLifecycle(sessionId, msg.event.eventType, msg.event.timestamp ?? Date.now());
         // A turn started: the session is alive, so a pending idle-alive archive
         // intent must be discarded (spec: turn start clears the intent).
         // See change: archive-sessions-lazy-load.
@@ -1762,6 +1775,10 @@ export function wireEvents(deps: EventWiringDeps): void {
     //
     // See change: fix-stuck-streaming-status-latch.
     if (msg.type === "session_heartbeat") {
+      // Reload liveness (settling / backgroundWork / sampledAt) is recorded
+      // OUTSIDE the replay guard: it is the bridge's current truth, not history.
+      // See change: fix-reload-during-run (D2/D3).
+      noteHeartbeat(sessionId, msg);
       // `typeof === "boolean"`, not `!== undefined`: this arrives off a socket,
       // so a `null` would falsely settle a streaming session and a truthy
       // `"false"` string would falsely set an idle one to `streaming`. Anything
@@ -1815,6 +1832,9 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
 
     if (msg.type === "session_register") {
+      // A live bridge again: ends the disconnected window. Does NOT clear a
+      // settling run (reconnect during retry backoff). See change: fix-reload-during-run (D2/D4).
+      noteBridgeConnected(sessionId);
       if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity, msg.sessionFile);
       // A bridge back within the grace cancels the side-thread interruption; its
       // follow-up `btw_state` resynchronizes. See change: add-btw-side-thread (D8).

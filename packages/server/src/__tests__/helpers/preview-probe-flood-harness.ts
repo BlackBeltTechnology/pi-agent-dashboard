@@ -14,6 +14,7 @@ import { LiveCapabilityStore } from "../../live-server/live-capability.js";
 import type { LiveServerManager } from "../../live-server/live-server-manager.js";
 import { createPreviewDispatch, previewServerFactory } from "../../live-server/preview-dispatch.js";
 import { createPreviewObserver, MAX_TRACKED, REFUSE_WINDOW_MS } from "../../live-server/preview-observe.js";
+import { previewLogHash } from "../../live-server/preview-origin.js";
 import { registerHostGateRoutes } from "../../routes/host-gate-routes.js";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
@@ -122,8 +123,13 @@ export async function runProbeFlood(registerStop: (stop: () => Promise<void>) =>
 
     // refusal log: exactly one line per distinct host (each host is its own key), none duplicated, all redacted
     const refuse = lines.filter((l) => l.startsWith("[live-preview] refuse "));
-    expect(refuse).toHaveLength(FLOOD);
-    expect(new Set(refuse).size).toBe(FLOOD);
+    // `h` is a 32-bit prefix: 10k random labels collide ~1.2 % of runs (nightly 20 Dec: 9999 distinct). A
+    // colliding pair is one `h` key, so the later one may be throttled inside the window. Expect the
+    // hash-distinct count, not the label count.
+    const distinctH = new Set(labels.map(previewLogHash)).size;
+    expect(refuse.length).toBeGreaterThanOrEqual(distinctH);
+    expect(refuse.length).toBeLessThanOrEqual(FLOOD);
+    expect(new Set(refuse).size).toBe(distinctH);
     for (const l of refuse) expect(l).toMatch(/^\[live-preview\] refuse h=[0-9a-f]{8} reason=unknown$/);
     for (const l of lines) for (const label of labels.slice(0, 200)) expect(l).not.toContain(label);
     // …while the limiter's tracked state is bounded at the host gate's cap

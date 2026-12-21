@@ -14,10 +14,12 @@ import type { BrowserLoginConfig, HostAccessPolicyFn, HostResource, Principal, P
 import type { SessionFlags } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-mechanism.js";
 import type { RegisterWsMessageScopeFn } from "@blackbelt-technology/pi-dashboard-shared/plugin-ws-message-scope.js";
 import type { PiResourcesResult } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { PluginLogger } from "../plugin-context.js";
+import type { ServerAliasProvider } from "./alias-provider-registry.js";
 import type { ServeAppOptions } from "./app-mount.js";
+import type { PluginProvidersFile } from "./providers-file.js";
 import {
   type FileHandlerPluginInfo,
   type RegisterFileValidatorFn,
@@ -1402,6 +1404,21 @@ export interface ServerPluginContext {
    */
   providerAuth?: PluginProviderAuth;
   /**
+   * `providers.json` read-modify-write on the host's serialized write chain
+   * (`update(ownedKeys, mutator)`: refuses changes outside `ownedKeys`, never
+   * accepts `providers`, refuses a corrupt file, writes 0600 + fsync).
+   * Optional — absent for untrusted plugins. See change: extract-roles-from-core (D6).
+   */
+  providersFile?: PluginProvidersFile;
+  /**
+   * Register this plugin as the server alias provider for `provider.prefix`
+   * (one provider per prefix; the owning plugin may re-register on reload).
+   * Returns false when refused (logged, naming both plugins). Consumers read it
+   * through `consume("model.aliases")`. Absent on hosts without the seam.
+   * See change: extract-roles-from-core (D2).
+   */
+  registerAliasProvider?: (provider: ServerAliasProvider) => boolean;
+  /**
    * Own-namespace credential store. Optional — absent on hosts that do not
    * wire it. Not trust-gated (own namespace only).
    * See change: expose-plugin-credential-and-oauth-seams (D2).
@@ -1661,6 +1678,10 @@ export interface ServerContextDeps {
   modelRuntime?: PluginModelRuntime;
   /** Provider-credential seam (optional, host-gated). See change: publish-quota-plugin. */
   providerAuth?: PluginProviderAuth;
+  /** providers.json write seam (optional; the host passes it to trusted plugins only). See change: extract-roles-from-core (D6). */
+  providersFile?: PluginProvidersFile;
+  /** Host alias-provider slot (optional); bound to the calling plugin id. See change: extract-roles-from-core (D2). */
+  registerAliasProvider?: (pluginId: string, provider: ServerAliasProvider) => boolean;
   /** Per-plugin credential store factory (optional). See change: expose-plugin-credential-and-oauth-seams. */
   pluginCredentials?: (pluginId: string) => PluginCredentials;
   /** Per-plugin vault reader factory (optional). See change: add-credential-vault. */
@@ -1818,6 +1839,10 @@ export function createServerPluginContext(
 
     modelRuntime: deps.modelRuntime,
     providerAuth: deps.providerAuth,
+    ...(deps.providersFile ? { providersFile: deps.providersFile } : {}),
+    ...(deps.registerAliasProvider
+      ? { registerAliasProvider: (provider: ServerAliasProvider) => deps.registerAliasProvider!(pluginId, provider) }
+      : {}),
     credentials: deps.pluginCredentials?.(pluginId),
     vault: deps.pluginVault?.(pluginId),
     oauth: deps.startPluginOAuthFlow

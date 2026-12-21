@@ -6,29 +6,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { _resetForwardedReloads, type DispatchReloadContext, dispatchReload } from "../rpc-keeper/dispatch-reload.js";
 import { activeExtensionFromEnv, createExtensionReloadGuard } from "../runtime-overlay/extension-reload.js";
 
 const SETTLE = 6_000;
-const RETRY = 2_000;
 
 type Active = { runtimeId: string; dir: string; version?: string } | null;
 
 function setup(active: Active = { runtimeId: "0.9.1", dir: "/rt/0.9.1/ext", version: "0.9.1" }) {
   let current = active;
-  const busy = new Set<string>();
-  const reload = vi.fn<(sid: string) => Promise<unknown>>(async () => "forwarded");
+  /** Default: the dispatch lands at once (`onTerminal(true)`), like an idle respawn. */
+  const reload = vi.fn<(sid: string, onTerminal: (ok: boolean) => void) => void>((_sid, onTerminal) => onTerminal(true));
   const onMismatch = vi.fn();
   const guard = createExtensionReloadGuard({
     active: () => current,
     reload,
-    isBusy: (sid) => busy.has(sid),
     onMismatch,
     realpath: (p) => p.replace(/\/link$/, "/0.9.1/ext"),
     settleMs: SETTLE,
-    retryMs: RETRY,
-    maxWaitMs: 60_000,
   });
-  return { guard, reload, onMismatch, busy, setActive: (a: Active) => (current = a) };
+  return { guard, reload, onMismatch, setActive: (a: Active) => (current = a) };
 }
 
 beforeEach(() => {
@@ -36,6 +33,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("extension reload guard (D8)", () => {
@@ -51,7 +49,7 @@ describe("extension reload guard (D8)", () => {
     const { guard, reload } = setup();
     expect(guard.onRegister("s1", { dir: "/rt/0.9.1/ext", version: "0.9.0" })).toBe("scheduled");
     await vi.advanceTimersByTimeAsync(SETTLE);
-    expect(reload).toHaveBeenCalledWith("s1");
+    expect(reload).toHaveBeenCalledWith("s1", expect.any(Function));
   });
 
   it("mismatch (or a legacy bridge reporting none) → one /reload, only after the settle delay", async () => {
@@ -61,28 +59,78 @@ describe("extension reload guard (D8)", () => {
     await vi.advanceTimersByTimeAsync(SETTLE - 1);
     expect(reload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(reload.mock.calls).toEqual([["s1"], ["s2"]]);
+    expect(reload.mock.calls.map((c) => c[0])).toEqual(["s1", "s2"]);
   });
 
-  it("a busy (mid-turn) session is not reloaded until it is idle — no new register needed", async () => {
-    const { guard, reload, busy } = setup();
-    busy.add("s1");
-    guard.onRegister("s1", { dir: "/rt/0.9.0/ext" });
-    await vi.advanceTimersByTimeAsync(SETTLE + RETRY * 5);
-    expect(reload).not.toHaveBeenCalled();
-    busy.delete("s1");
-    await vi.advanceTimersByTimeAsync(RETRY);
-    expect(reload).toHaveBeenCalledTimes(1);
+  it("#E21 a busy session with a mismatched identity is enqueued on the shared queue; reloadedFor unset until completed, set after", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    _resetForwardedReloads();
+    try {
+      const status = { value: "streaming" };
+      const feedback: string[] = [];
+      const respawn = vi.fn(async () => "completed" as const);
+      const ctx: DispatchReloadContext = {
+        headlessPidRegistry: { getPid: () => 1, listSessions: () => [] },
+        getSession: () => ({ status: status.value }),
+        isSessionConnected: () => true,
+        sendToSession: () => true,
+        respawn,
+        emitCommandFeedback: (_s, _c, st) => feedback.push(st),
+        serverStartedAt: 0,
+      };
+      const guard = createExtensionReloadGuard({
+        active: () => ({ runtimeId: "0.9.1", dir: "/rt/0.9.1/ext", version: "0.9.1" }),
+        reload: (sid, onTerminal) => dispatchReload(sid, ctx, { trigger: "extension-guard", onTerminal: (_s, ok) => onTerminal(ok) }),
+        realpath: (p) => p,
+        settleMs: SETTLE,
+      });
+      expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("scheduled");
+      await vi.advanceTimersByTimeAsync(SETTLE);
+      // enqueued (one deferred notice), not delivered, not consumed
+      expect(feedback).toEqual(["deferred"]);
+      expect(respawn).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(respawn).not.toHaveBeenCalled();
+      // not consumed: a still-mismatched re-register schedules (does not report "mismatch")
+      expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("scheduled");
+      await vi.advanceTimersByTimeAsync(SETTLE); // merges into the queued entry; no 2nd notice
+      expect(feedback).toEqual(["deferred"]);
+      // idle → fires once, completes → consumed
+      status.value = "idle";
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(respawn).toHaveBeenCalledTimes(1);
+      expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("mismatch");
+      await vi.advanceTimersByTimeAsync(SETTLE * 2);
+      expect(respawn).toHaveBeenCalledTimes(1);
+    } finally {
+      _resetForwardedReloads();
+    }
   });
 
-  it("a refused / failed dispatch is retried without a new register, and counts once it lands", async () => {
+  it("a reload that ends in failure (onTerminal(false)) does not consume the one reload — a later register retries", async () => {
     const { guard, reload } = setup();
-    reload.mockResolvedValueOnce("refused").mockRejectedValueOnce(new Error("socket gone"));
+    reload.mockImplementationOnce((_sid, onTerminal) => onTerminal(false));
     guard.onRegister("s1", { dir: "/rt/0.9.0/ext" });
-    await vi.advanceTimersByTimeAsync(SETTLE + RETRY * 3);
-    expect(reload).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(SETTLE);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("scheduled");
+    await vi.advanceTimersByTimeAsync(SETTLE);
+    expect(reload).toHaveBeenCalledTimes(2);
     // landed → a still-mismatched re-register does not reload again
     expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("mismatch");
+  });
+
+  it("a rejecting dispatch is logged, never unhandled, and does not consume the reload", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { guard, reload } = setup();
+    reload.mockImplementationOnce(() => {
+      throw new Error("socket gone");
+    });
+    guard.onRegister("s1", { dir: "/rt/0.9.0/ext" });
+    await vi.advanceTimersByTimeAsync(SETTLE);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" })).toBe("scheduled");
   });
 
   it("F6: re-register still mismatched after its reload → no 2nd /reload; extension_mismatch recorded", async () => {
@@ -104,7 +152,7 @@ describe("extension reload guard (D8)", () => {
     const file = "/home/u/.pi/agent/sessions/docs/a.jsonl";
     expect(guard.onRegister("s1", { dir: "/rt/0.9.0/ext" }, file)).toBe("scheduled");
     await vi.advanceTimersByTimeAsync(SETTLE);
-    expect(reload).toHaveBeenCalledWith("s1");
+    expect(reload).toHaveBeenCalledWith("s1", expect.any(Function));
     // pi came back from /reload with a fresh id but the same session file
     expect(guard.onRegister("s2", { dir: "/rt/0.9.0/ext" }, file)).toBe("mismatch");
     await vi.advanceTimersByTimeAsync(SETTLE * 3);
@@ -130,16 +178,6 @@ describe("extension reload guard (D8)", () => {
     await vi.advanceTimersByTimeAsync(SETTLE * 2);
     expect(reload).not.toHaveBeenCalled();
     expect(guard.mismatches()).toEqual([]);
-  });
-
-  it("gives up after maxWait on a session that never goes idle", async () => {
-    const { guard, reload, busy } = setup();
-    busy.add("s1");
-    guard.onRegister("s1", { dir: "/rt/0.9.0/ext" });
-    await vi.advanceTimersByTimeAsync(120_000);
-    busy.delete("s1");
-    await vi.advanceTimersByTimeAsync(RETRY * 3);
-    expect(reload).not.toHaveBeenCalled();
   });
 
   it("the once-per-session guard is per runtime id: a new active runtime may reload again", async () => {

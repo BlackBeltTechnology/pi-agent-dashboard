@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { mapAliasExpansion } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import {
   applyPiSettingsPatch,
   computePiSettingsEtag,
@@ -654,10 +655,12 @@ describe("pi default re-mirror (role default)", () => {
     writeFileSync(file, JSON.stringify({ defaultProvider: "anthropic", defaultModel: "claude-sonnet-5-5", keep: 1 }, null, 2));
   });
 
+  // Alias expander over the live `roles` map (stands in for the `model.aliases` facade).
+  const aliases = { expand: (ref: string) => mapAliasExpansion(ref, roles) };
   const make = () =>
     createPiDefaultRemirror({
       readDashboardConfig: () => dashboard,
-      readRoles: () => ({ roles }),
+      aliases: () => aliases,
       fsDeps,
       log: (m) => logs.push(m),
     });
@@ -678,7 +681,7 @@ describe("pi default re-mirror (role default)", () => {
     expect(logs).toHaveLength(1);
 
     // Settings save of @planning (mirror write), then pi hand-edited, then an unrelated role edit.
-    await mirrorDefaultsToPi(() => dashboard, ["defaultModel"], fsDeps, () => ({ roles }));
+    await mirrorDefaultsToPi(() => dashboard, ["defaultModel"], fsDeps, aliases);
     r.noteMirrorWrite();
     writeFileSync(file, JSON.stringify({ defaultProvider: "picked", defaultModel: "in-pi" }));
     const handEdited = disk();

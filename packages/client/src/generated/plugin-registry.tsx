@@ -810,7 +810,13 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
         "client": "./src/index.tsx",
         "server": "./src/server/index.ts",
         "bridge": "./src/bridge/index.ts",
-        "i18nCatalog": "catalog"
+        "i18nCatalog": "catalog",
+        "mcpDenylist": [
+            {
+                "pattern": "/api/plugins/roles/",
+                "reason": "role/preset writes behind Settings ▸ Roles (and its feed snapshot); role writes stay a human action. GET /api/roles stays the MCP read surface"
+            }
+        ]
     },
     claims: [
       { pluginId: "roles", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../roles-plugin/src/RolesSettingsSection"), "BuiltInRolesSettings") },
