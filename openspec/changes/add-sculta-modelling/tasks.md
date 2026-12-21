@@ -135,7 +135,7 @@ Blocked by: 2, 3, 5
 
 - [x] 6.1 Rewrite `packages/blender/.pi/skills/blender/SKILL.md` Sculta-first (MCP vs CLI section with one example each, GLB-only hand-off, staging, `render` preview/final/backend, build limits); verify the skill description names Sculta, headless Blender, 3D modelling, rendering and GLB export
 - [x] 6.2 Update the pi-dashboard-blender entry in `packages/shared/src/recommended-extensions.ts` (description + `unlocks` naming `sculta_eval`, `render`, CLI subcommands); verify the shared recommended-extensions tests pass
-- [ ] 6.3 Update `packages/blender/README.md` and the `src/**/AGENTS.md` rows for new files; verify `npm run quality:changed` passes
+- [x] 6.3 Update `packages/blender/README.md` and the `src/**/AGENTS.md` rows for new files; verify `npm run quality:changed` passes
 - [x] 6.4 Delegate to DocScribe: `docs/blender-wasm.md` sections for Sculta proxy, render, companion runtimes, CLI, env vars, known limits; and promotion of durable decisions D1, D2, D5, D6 into `docs/blender-wasm.md`; verify the doc names `COMPAT`, `jolteon-runtime.yml` and `SCULTA_BIN`
 - [x] 6.5 Add test for blender-companion-runtimes/Licences travel with the runtime in `packages/blender/src/__tests__/packaging.test.ts` (exemplar: packages/blender/src/__tests__/packaging.test.ts); seam: Package content (`packaging.test.ts`); input · trigger · observable: packed pi-blender tarball · list tarball entries · no `sculta`, `sculta-mcp`, `jolteon` or `*.wasm` file (test-plan #E50)
 - [ ] 6.6 Maintainer licence review: proxying GPL-3.0 Sculta from the MIT pi-blender package is acceptable and no upstream code, tool descriptions or schemas are copied (test-plan: manual-only) (test-plan #E51)

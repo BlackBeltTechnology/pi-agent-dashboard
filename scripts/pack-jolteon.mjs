@@ -80,6 +80,7 @@ const SKIP_DIRS = new Set([".git", "target", "node_modules"]);
  */
 function findFontLicence(src) {
   const hits = [];
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: recursive dir walk with skip list and two name rules.
   const walk = (dir, rel) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const r = rel ? `${rel}/${e.name}` : e.name;

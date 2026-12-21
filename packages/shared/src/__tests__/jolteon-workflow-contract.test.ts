@@ -97,6 +97,7 @@ const cacheHits = (file: string, wf: Wf): string[] => {
 // ── checkers ────────────────────────────────────────────────────────────────
 
 /** #E73 — trigger, input hygiene, matrix, toolchain, no cache, no `shell:`. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one linear list of #E73 contract rules, each appending its own violation.
 function checkJolteonBuild(wf: Wf, runtimeAsset: Wf, targets: readonly Target[]): string[] {
   const v: string[] = [];
   const f = JOLTEON_FILE;
@@ -163,6 +164,7 @@ function checkJolteonBuild(wf: Wf, runtimeAsset: Wf, targets: readonly Target[])
 }
 
 /** #E74 — the publish job: sole writer, re-hash, refuse existing, prerelease + not latest. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one linear list of #E74 contract rules, each appending its own violation.
 function checkJolteonPublish(wf: Wf): string[] {
   const v: string[] = [];
   const f = JOLTEON_FILE;

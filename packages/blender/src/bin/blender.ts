@@ -27,12 +27,12 @@ import { type CompanionDeps, prepareCompanionLaunch, repairCompanion } from "../
 import { ToolError } from "../errors.js";
 import { type ProbeResult, probeJspi } from "../host/probe.js";
 import { defaultSupervisorDeps, Supervisor } from "../host/supervisor.js";
+import { JOLTEON_PIN } from "../jolteon/pin.js";
 import { ChildRegistry } from "../mcp/children.js";
 import { runServer, type ServerDeps } from "../mcp/server.js";
 import { resolveLimits, resolveRoot } from "../mcp/workspace.js";
 import { registerMcp } from "../mcp-register.js";
 import { type ProvisionDeps, type ProvisionResult, provision } from "../provision.js";
-import { JOLTEON_PIN } from "../jolteon/pin.js";
 import { type DiscoveryFs, defaultDiscoveryFs, discoverBlender } from "../render/blender-native.js";
 import { defaultRenderDeps, RenderCancelled, type RenderDeps, renderFile } from "../render/render.js";
 import { prepareRender } from "../render/tool.js";
@@ -174,6 +174,7 @@ async function ensureBlenderEntry(deps: CliDeps): Promise<{ ok: boolean; entry: 
   }
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one report per selected runtime (blender JSPI gate, sculta, jolteon) with per-runtime failure mapping.
 async function ensureKeyed(only: Exclude<EnsureTarget, "blender">, json: boolean, deps: CliDeps): Promise<number> {
   const runtimes = only === "all" ? (["sculta", "jolteon", "blender"] as const) : ([only] as const);
   const out: Record<string, Record<string, unknown>> = {};
@@ -406,6 +407,7 @@ interface RenderCliArgs {
 }
 
 /** Each value option takes the next token (so `--ev -2` works) or `--opt=value`. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat option table walk; `--k v` and `--k=v` forms, flags and one positional.
 function parseRenderArgs(args: string[]): RenderCliArgs {
   const r: RenderCliArgs = { json: false, help: false, values: {}, final: false };
   for (let i = 0; i < args.length; i++) {

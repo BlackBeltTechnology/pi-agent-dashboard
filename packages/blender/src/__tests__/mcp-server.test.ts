@@ -13,8 +13,8 @@ import { tailBytes } from "../host/jobs.js";
 import { OUTPUT_TAIL_BYTES } from "../host/protocol.js";
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from "../mcp/server.js";
 import { TOOL_DEFS } from "../mcp/tools.js";
-import { JOLTEON_ENV_PRESETS } from "../render/jolteon.js";
 import { resolveLimits } from "../mcp/workspace.js";
+import { JOLTEON_ENV_PRESETS } from "../render/jolteon.js";
 import { cleanupAll, makeHarness, makeRoot, settlesWithin, sleep, tmpDir } from "./helpers/fake-host-kit.js";
 import { FakeSupervisor } from "./helpers/fake-supervisor.js";
 import { LAUNCHER, waitUntil } from "./helpers/mcp-client.js";
@@ -50,7 +50,8 @@ describe("protocol subset", () => {
   });
 
   it("E19(render env): the render `env` description names every Jolteon preset (no JSON-schema enum)", () => {
-    const env = (TOOL_DEFS.find((t) => t.name === "render")?.inputSchema.properties as Record<string, { description: string; enum?: unknown }>).env;
+    const env = (TOOL_DEFS.find((t) => t.name === "render")?.inputSchema.properties as Record<string, { description: string; enum?: unknown }> | undefined)?.env;
+    if (!env) throw new Error("render tool has no `env` property");
     for (const p of JOLTEON_ENV_PRESETS) expect(env.description).toContain(p);
     expect(env.enum).toBeUndefined();
   });

@@ -77,6 +77,7 @@ function globRe(glob) {
 }
 
 /** Minimal ustar/PAX/GNU member lister over a gunzipped buffer (regular files only in `files`). */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one tar header walk (ustar, PAX and GNU long-name records).
 function listMembers(tgz) {
   const tar = gunzipSync(tgz);
   const files = [];

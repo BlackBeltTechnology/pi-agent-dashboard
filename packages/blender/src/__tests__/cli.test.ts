@@ -12,13 +12,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CompanionAsset, CompanionPin } from "../companion/pin.js";
 import { type CliDeps, main, USAGE } from "../bin/blender.js";
+import type { CompanionAsset, CompanionPin } from "../companion/pin.js";
 import type { ProbeResult } from "../host/probe.js";
 import { PIN } from "../pin.js";
 import { type ProvisionDeps, provision } from "../provision.js";
 import { cacheStatus, type JspiMode } from "../report.js";
-import { rendererKit, makeGlb, validGlb } from "./helpers/fake-renderer-kit.js";
+import { makeGlb, rendererKit, validGlb } from "./helpers/fake-renderer-kit.js";
 import { gzipTar, makeRuntimeFixture, sha512Integrity, tarFile } from "./helpers/tar-fixtures.js";
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

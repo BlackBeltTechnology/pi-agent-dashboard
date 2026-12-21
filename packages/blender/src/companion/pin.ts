@@ -105,6 +105,7 @@ const invalid = (message: string): ProvisionError => new ProvisionError("overrid
  * the `<RUNTIME>_BIN` override wins over both. Override paths are only named here; `./provision.ts`
  * validates them. Throws `override-invalid` for an unknown flavour or `native` without a native asset.
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the precedence chain SCULTA_BIN/JOLTEON_BIN > SCULTA_FLAVOR > platform default, each with its own refusal.
 export function resolveAsset(pin: CompanionPin, host: CompanionHost, flavour?: CompanionFlavour): AssetResolution {
   const re = RUNTIME_ENV[pin.runtime];
   const bin = host.env[re.bin];
