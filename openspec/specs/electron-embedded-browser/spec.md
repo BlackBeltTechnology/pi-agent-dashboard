@@ -55,11 +55,11 @@ The embedded browser SHALL be an explicitly selectable browser, on a par with th
 - **THEN** `@electron` SHALL connect that machine's embedded browser after the operator's consent
 
 #### Scenario: Native in the pane
-- **WHEN** the embedded browser's tab is open in a pane and `useClientEnvironment()` reports `shell: "electron"` with the page on the hosting window's local origin
+- **WHEN** the embedded browser's tab is open in a pane, `useClientEnvironment()` reports `shell: "electron"`, and the instance runs on the operator host registered by this window
 - **THEN** the view SHALL render natively over the pane and Pop out / Dock SHALL be offered
 
 #### Scenario: Any other client
-- **WHEN** the client is a browser tab, an installed PWA, or an Electron document on a remote origin
+- **WHEN** the client is a browser tab, an installed PWA, a preload-less Electron document, or an Electron window whose registered host is not the instance's host
 - **THEN** the pane SHALL use the screencast viewer and SHALL NOT offer Pop out / Dock
 
 ### Requirement: Pop-out and dock

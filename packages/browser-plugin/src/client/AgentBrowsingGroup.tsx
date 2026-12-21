@@ -108,7 +108,8 @@ export function AgentBrowsingGroup({
   const ids = useId();
   const readOnly = !enabled;
 
-  const choice: Choice = CHOICE_BY_TARGET[settings.defaultBrowser] ?? "real";
+  // Own keys only: a profile named like an Object.prototype member ("constructor") is a real profile.
+  const choice: Choice = Object.hasOwn(CHOICE_BY_TARGET, settings.defaultBrowser) ? CHOICE_BY_TARGET[settings.defaultBrowser] : "real";
 
   const installedDirs = installedProfiles.map((p) => p.profileDirectory);
   const pickerValue =

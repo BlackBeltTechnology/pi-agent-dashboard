@@ -821,6 +821,16 @@ describe("BrowserSettings — Electron embedded browser choice", () => {
 		expect((getByTestId("browser-default-electron") as HTMLInputElement).disabled).toBe(false);
 	});
 
+	// CodeRabbit #1371: a profile named like an Object.prototype member must not hit an inherited lookup.
+	it("a real profile named 'constructor' still checks the real-profile choice", async () => {
+		installDab({
+			profiles: { constructor: profile({ profileDirectory: "constructor", label: "Odd" }) } as never,
+			settings: { defaultBrowser: "constructor", realProfile: "constructor" },
+		});
+		const { getByTestId } = renderWithPlugin(<BrowserSettings />);
+		await waitFor(() => expect((getByTestId("browser-default-real") as HTMLInputElement).checked).toBe(true));
+	});
+
 	it("a stored @electron default renders checked", async () => {
 		installDab({ settings: { defaultBrowser: "@electron" } });
 		const { getByTestId } = renderWithPlugin(<BrowserSettings />);

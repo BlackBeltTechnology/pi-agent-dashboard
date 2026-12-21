@@ -259,7 +259,7 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // tightened the new copy (-22 B). Unavoidably eager: the browser plugin's zh-CN/hu rows for the "Electron embedded
 // browser" default choice (every plugin catalog ships in the entry) and the runtime `useClientEnvironment` seam
 // (plugin-context hook + App provider prop, +67 B for the prop alone). 639,873 B develop -> 640,024 B locally
-// (local == CI), 24 B over. 626 KiB (641,024 B) leaves ~1 KB for the next change. Owner-approved raise; not a
+// (local == CI), 24 B over; + the three pane-action audit labels -> 640,051 B. 626 KiB (641,024 B) leaves ~970 B. Owner-approved raise; not a
 // general raise.
 const INDEX_GZ_CAP_BYTES = 626 * 1024;
 

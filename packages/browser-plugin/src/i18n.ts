@@ -179,6 +179,9 @@ export const catalog = {
     auditEventOpen: "已在窗格中打开",
     auditEventViewerSubscribe: "实时视图已开始",
     auditEventViewerSubscribeRefused: "实时视图被拒绝",
+    auditEventPopOut: "已弹出",
+    auditEventDock: "已停靠",
+    auditEventOpenExternal: "已在系统浏览器中打开",
     auditEventViewerInput: "实时视图输入",
   },
   hu: {
@@ -348,6 +351,9 @@ export const catalog = {
     auditEventOpen: "Megnyitva a panelen",
     auditEventViewerSubscribe: "Élő nézet elindult",
     auditEventViewerSubscribeRefused: "Élő nézet elutasítva",
+    auditEventPopOut: "Kiemelve",
+    auditEventDock: "Visszadokkolva",
+    auditEventOpenExternal: "Megnyitva a rendszerböngészőben",
     auditEventViewerInput: "Élő nézet bevitel",
   },
 } as const;
