@@ -273,7 +273,7 @@ Ship rule (verify halves):
 - Select-half guard: ≤ 2 lost per set.
 - Recorded result: `openspec/changes/context-manager-kernel/measurements.md` (candidate 2.9696 `per-term`, PASS).
 - Re-run when index grows > 25% (`/context status` flags drift).
-- Latency budget p95 < 250 ms for warm `context_search` (docs + lessons). Numbers in `measurements.md`.
+- Latency budget p95 < 400 ms on nightly budget runner for warm `context_search` (docs + lessons). Numbers in `measurements.md`. See change: calibrate-nightly-budgets-to-runner.
 
 ## Dogfooding
 
