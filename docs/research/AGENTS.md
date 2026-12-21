@@ -56,7 +56,6 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `reverse-engineering-gap-analysis.md` | Gap matrix: `reverse-spec-from-code` vs greenfield vs rebuild target; nobody verifies… → see `reverse-engineering-gap-analysis.md.AGENTS.md` |
 | `reverse-spec-from-code-session.md` | Method playbook. HOW `reverse-spec-from-code` skill + 102-spec backfill built in one pi session. → see `reverse-spec-from-code-session.md.AGENTS.md` |
 | `reverse-spec-from-code.md` | `reverse-spec-from-code` skill prompt tuning + generator-model-loss experiment. → see `reverse-spec-from-code.md.AGENTS.md` |
-| `rust-rune-port-feasibility.md` | Explore-only, no impl. Status: CLOSED (verdict: no full port). Rune client port + Rust server/plugin port feasibility; Rune island spike + napi-rs hot paths only. → see `rust-rune-port-feasibility.md.AGENTS.md` |
 | `self-improvement-memory-adaptation.md` | Research snapshot; follow-up change `add-self-improvement-memory` (design.md authoritative). → see `self-improvement-memory-adaptation.md.AGENTS.md` |
 | `session-derived-taste-learning.md` | Taste-learning vs CommandCode. Verdict: DO NOT BUILD. → see `session-derived-taste-learning.md.AGENTS.md` |
 | `session-guideline-fast-vs-research-ab.md` | A/B test — @fast vs @research model for SessionGuideline subagent. N=1 input session 019f8680. → see `session-guideline-fast-vs-research-ab.md.AGENTS.md` |
