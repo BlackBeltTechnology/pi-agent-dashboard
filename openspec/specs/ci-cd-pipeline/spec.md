@@ -681,9 +681,9 @@ A job in any workflow, reusable callees included, is **release-privileged** when
 
 - its effective permissions grant `write` on any scope, or `id-token: write`;
 - it can see a non-`GITHUB_TOKEN` secret: it references such a secret, it is a reusable-workflow call that passes `secrets:` (a mapping or `inherit`), or it declares an `environment:`;
-- its output is attached to a release. Today: `publish.yml` `runtime-asset` and `publish.yml` `electron`.
+- its output is attached to a release. Today: `publish.yml` `runtime-asset`, `publish.yml` `electron` and `jolteon-runtime.yml` `build`.
 
-Today this classifies these `publish.yml` jobs: `tag-and-push`, `publish`, `github-release`, `runtime-release-assert`, `site-redeploy`, `discord-announce`, `runtime-asset` and `electron`.
+Today this classifies these `publish.yml` jobs: `tag-and-push`, `publish`, `github-release`, `runtime-release-assert`, `site-redeploy`, `discord-announce`, `runtime-asset` and `electron`; and `jolteon-runtime.yml` `build` and `publish`.
 
 A release-privileged job SHALL NOT restore a cache. It SHALL NOT use any `actions/cache` action (cache, restore or save). None of its steps SHALL carry a non-empty value under a cache-enabling key — `cache`, `enable-cache`, `bundler-cache`, `cache-from`, `cache-to` — and expressions count as non-empty. Its dependency installs SHALL resolve from the registry; lockfile-only regeneration, which imports nothing from a store, remains allowed.
 
@@ -734,6 +734,11 @@ In `publish.yml`, no job outside the ships-in-release list, and no reusable work
 
 - **WHEN** read-only jobs restore the pnpm cache: `publish.yml` `ci-checks`, `publish.yml` `smoke` (`_smoke.yml`), `ci.yml` jobs, or the `ci-electron.yml` / `nightly.yml` calls to `_electron-build.yml` with `use_dependency_cache: true`
 - **THEN** the workflow-token-cache contract test SHALL pass
+
+#### Scenario: Jolteon build job restoring a cache fails repo-lint
+
+- **WHEN** `jolteon-runtime.yml` `build` has a step with a non-empty `cache` key or uses `actions/cache` (for example a cargo registry cache)
+- **THEN** the workflow-token-cache contract test SHALL fail, naming the workflow, the job and the step
 
 ### Requirement: The pi-requiring browser-E2E configurations each have a variant leg
 
@@ -810,7 +815,7 @@ The reusable smoke workflow `_smoke.yml` SHALL include a job that installs npm 1
 
 ### Requirement: Release runtime assets are built by one reusable workflow
 
-The repository SHALL define the per-platform runtime-asset build once, in `.github/workflows/_runtime-asset.yml` (`on: workflow_call`, top-level `permissions: contents: read`, inputs `ref`, `version` and `registry_url`, the last defaulting to empty). Its single matrix SHALL list exactly the `{platform, arch}` pairs of `RUNTIME_ASSET_TARGETS`, each on a native runner. No step SHALL carry a cache-enabling key.
+The repository SHALL define the per-platform runtime-asset build once, in `.github/workflows/_runtime-asset.yml` (`on: workflow_call`, top-level `permissions: contents: read`, inputs `ref`, `version` and `registry_url`, the last defaulting to empty). Its single matrix SHALL list exactly the `{platform, arch}` pairs of `RUNTIME_ASSET_TARGETS`, each on a native runner. No step SHALL carry a cache-enabling key. This covers the dashboard runtime asset only. Third-party tool archives built by `jolteon-runtime.yml` follow their own requirement.
 
 #### Scenario: Each target runs on its native runner
 - **WHEN** `_runtime-asset.yml` is read
@@ -908,3 +913,25 @@ Before creating the GitHub Release, the publish workflow SHALL verify the merged
 
 - **WHEN** the workflow merges the per-arch `latest-mac.yml` files
 - **THEN** it SHALL feed them in locale-independent sorted path order, so the merged file is byte-identical across runs with the same inputs
+
+### Requirement: Jolteon runtime archives are built and published by a manual workflow
+`.github/workflows/jolteon-runtime.yml` SHALL run only on `workflow_dispatch`, with one input `upstream_sha`. A full 40-hex commit SHALL be checked before any build step. Inputs SHALL reach `run:` steps only through `env:`. The `build` matrix SHALL equal `RUNTIME_ASSET_TARGETS` on the same native runners as `_runtime-asset.yml`, with top-level `contents: read`. Linux targets SHALL be static musl builds. No step SHALL use `shell:`.
+
+#### Scenario: Matrix drift fails repo-lint
+- **WHEN** a `{platform, arch}` pair differs between `jolteon-runtime.yml` and `RUNTIME_ASSET_TARGETS`
+- **THEN** the Jolteon workflow contract test SHALL fail
+
+#### Scenario: Short or symbolic commit refused
+- **WHEN** the workflow is dispatched with `upstream_sha: main`
+- **THEN** the run fails before checkout of the upstream repository
+
+### Requirement: The Jolteon release never becomes the latest release
+The `publish` job (the only job with `contents: write`) SHALL re-verify each archive against its `.sha512` before upload. It SHALL publish them as GitHub Release `jolteon-runtime-<version>` (version `<upstream crate version>-g<sha7>`, no `+`) with `prerelease: true` and `make_latest: false`. It SHALL fail when that release already exists.
+
+#### Scenario: Latest release unchanged
+- **WHEN** the workflow publishes `jolteon-runtime-0.1.0-g211fdc4`
+- **THEN** the repository's latest release is still the newest `v*` release
+
+#### Scenario: Re-run does not overwrite
+- **WHEN** the workflow is dispatched twice for the same `upstream_sha`
+- **THEN** the second `publish` job fails and the first release's assets are unchanged
