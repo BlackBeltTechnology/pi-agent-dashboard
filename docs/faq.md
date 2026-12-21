@@ -4991,7 +4991,7 @@ grep -rl 'issues/683' tests/e2e | wc -l                                         
 
 ### Cluster → owner
 
-Follow-up change names. None exist yet. Create via `openspec new change <name>`.
+Follow-up change names. None exist yet. Create via `openspec change new <name>`.
 
 | Cluster | Members | Owner change |
 |---|---|---|
