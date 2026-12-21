@@ -214,12 +214,12 @@ export function AgentBrowsingGroup({
             help={t(
               "defaultElectronHelp",
               undefined,
-              "A browser inside the dashboard desktop app. Its own logins, shown natively in the pane.",
+              "A browser inside the desktop app, with its own logins.",
             )}
           >
             {!electronAvailable && (
               <p data-testid="browser-default-electron-unavailable" className={HELP}>
-                {t("defaultElectronUnavailable", undefined, "Unavailable: no dashboard desktop app is connected.")}
+                {t("defaultElectronUnavailable", undefined, "Unavailable: the desktop app is not connected.")}
               </p>
             )}
           </ChoiceCard>
