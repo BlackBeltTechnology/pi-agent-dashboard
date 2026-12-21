@@ -341,6 +341,28 @@ adoption's root-side edits (the mockup index `mockups.indexFile` — for example
 `mockups/AGENTS.md` — and the renamed-away sources), so the checkout `ship-it`
 builds in carries the mockup.
 
+#### 4.1. Push the planning commit (`worktree` and `branch` modes)
+
+Skip in `in-place` mode (no squash merge). Otherwise the planning commit MUST be
+on the remote before the isolation is cut. If it is only local, the change
+branch's squash merge holds just the archived copy, records no deletion, and the
+next pull brings the open `<openspec.changesDir>/<change>/` back.
+
+```bash
+git fetch -q -- <git.remote> <git.baseBranch>
+# other unpushed commits that touch more than planning files (HEAD~1 skips this run's commit)
+git log --oneline <git.baseRef>..HEAD~1 -- . ':(exclude)<openspec.changesDir>'
+git push -- <git.remote> <git.baseBranch>
+```
+
+- The `git log` prints anything → the push would publish those commits too:
+  `ask_user` (push all / stop) before pushing.
+- Push rejected as non-fast-forward → `git merge --no-edit <git.baseRef>`, push
+  again. Merge refused or conflicted → `git merge --abort` if one started, STOP.
+- Any other rejection (protected branch, no access) → **STOP** and report that
+  the planning commit must reach `<git.baseRef>` before `ship-it`.
+  Never force-push.
+
 **`plan-proposal` itself creates no worktree and no branch in any mode.** Then
 **STOP at the isolation boundary** — the boundary is whatever `isolation.mode`
 says, and the report names that mode's next step:
