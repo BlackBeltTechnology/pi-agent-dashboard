@@ -139,7 +139,7 @@ Rejected:
 Context: the user chose a pinned prebuilt artifact that we build and publish.
 
 Choice: `.github/workflows/jolteon-runtime.yml`.
-- **Trigger and inputs.** `on: workflow_dispatch`, input `upstream_sha`. The first step validates `^[0-9a-f]{40}$` from `env:`. `version` is derived as `<crate version from Cargo.toml>-g<sha7>`, with no `+` (GitHub rewrites it in asset names).
+- **Trigger and inputs.** `on: workflow_dispatch`, no input. The upstream commit is a literal in the file (`env.UPSTREAM_SHA` = checkout `ref`), checked as `^[0-9a-f]{40}$` first. (Changed at ship: the original dispatch input `upstream_sha` raised three high CodeQL cache-poisoning alerts, because anyone dispatching could run unreviewed third-party code on the default branch.) `version` is derived as `<crate version from Cargo.toml>-g<sha7>`, with no `+` (GitHub rewrites it in asset names).
 - **`build` job.** Matrix equal to `RUNTIME_ASSET_TARGETS` with the same runners as `_runtime-asset.yml`. `contents: read`, no cache keys, no `shell:`.
   - `dtolnay/rust-toolchain` pinned by SHA (no built-in caching), toolchain `1.100.1`. `actions/setup-node` pinned, Node 26, no `cache`. `cargo about generate` writes `THIRD-PARTY-LICENSES.html` for the statically linked crates into each archive.
   - Linux targets `x86_64/aarch64-unknown-linux-musl` (static); macOS `MACOSX_DEPLOYMENT_TARGET=13.0`.

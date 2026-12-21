@@ -915,15 +915,15 @@ Before creating the GitHub Release, the publish workflow SHALL verify the merged
 - **THEN** it SHALL feed them in locale-independent sorted path order, so the merged file is byte-identical across runs with the same inputs
 
 ### Requirement: Jolteon runtime archives are built and published by a manual workflow
-`.github/workflows/jolteon-runtime.yml` SHALL run only on `workflow_dispatch`, with one input `upstream_sha`. A full 40-hex commit SHALL be checked before any build step. Inputs SHALL reach `run:` steps only through `env:`. The `build` matrix SHALL equal `RUNTIME_ASSET_TARGETS` on the same native runners as `_runtime-asset.yml`, with top-level `contents: read`. Linux targets SHALL be static musl builds. No step SHALL use `shell:`.
+`.github/workflows/jolteon-runtime.yml` SHALL run only on `workflow_dispatch`, with no input. The upstream commit SHALL be a literal full 40-hex SHA in the workflow file (`env.UPSTREAM_SHA`, equal to the upstream checkout `ref`), so it changes only through a reviewed commit. It SHALL be checked before the upstream checkout. The `build` matrix SHALL equal `RUNTIME_ASSET_TARGETS` on the same native runners as `_runtime-asset.yml`, with top-level `contents: read`. Linux targets SHALL be static musl builds. No step SHALL use `shell:`.
 
 #### Scenario: Matrix drift fails repo-lint
 - **WHEN** a `{platform, arch}` pair differs between `jolteon-runtime.yml` and `RUNTIME_ASSET_TARGETS`
 - **THEN** the Jolteon workflow contract test SHALL fail
 
-#### Scenario: Short or symbolic commit refused
-- **WHEN** the workflow is dispatched with `upstream_sha: main`
-- **THEN** the run fails before checkout of the upstream repository
+#### Scenario: Dispatch input or symbolic commit refused
+- **WHEN** the workflow declares a dispatch input, or its upstream commit is not one literal 40-hex SHA in both places
+- **THEN** the Jolteon workflow contract test SHALL fail
 
 ### Requirement: The Jolteon release never becomes the latest release
 The `publish` job (the only job with `contents: write`) SHALL re-verify each archive against its `.sha512` before upload. It SHALL publish them as GitHub Release `jolteon-runtime-<version>` (version `<upstream crate version>-g<sha7>`, no `+`) with `prerelease: true` and `make_latest: false`. It SHALL fail when that release already exists.
@@ -933,5 +933,5 @@ The `publish` job (the only job with `contents: write`) SHALL re-verify each arc
 - **THEN** the repository's latest release is still the newest `v*` release
 
 #### Scenario: Re-run does not overwrite
-- **WHEN** the workflow is dispatched twice for the same `upstream_sha`
+- **WHEN** the workflow is dispatched twice for the same upstream commit
 - **THEN** the second `publish` job fails and the first release's assets are unchanged

@@ -5,8 +5,8 @@
  * WHY. `.github/workflows/jolteon-runtime.yml` builds a third-party binary
  * (wrong-nebula/jolteon) from a dispatch input and publishes it as a GitHub
  * Release of THIS repository. Three things must hold:
- *   - the input never reaches a shell unvalidated (40-hex check from `env:`
- *     before the upstream checkout, no `${{ inputs.* }}` inside `run:`);
+ *   - no dispatch input: the upstream commit is a literal in the reviewed file (`env.UPSTREAM_SHA` = the
+ *     checkout `ref`), checked as 40-hex before the upstream checkout;
  *   - the build covers exactly the dashboard runtime targets, on the same
  *     native runners as `_runtime-asset.yml` (static musl on Linux), with no
  *     cache and no `shell:` key (Windows legs run in the default pwsh);
@@ -102,24 +102,19 @@ function checkJolteonBuild(wf: Wf, runtimeAsset: Wf, targets: readonly Target[])
   const v: string[] = [];
   const f = JOLTEON_FILE;
 
-  // trigger: workflow_dispatch only, single input upstream_sha
+  // trigger: workflow_dispatch only, no inputs (the built commit is reviewed, never typed at dispatch)
   const on = wf.on;
   const triggers = on && typeof on === "object" ? Object.keys(on) : [String(on)];
   if (JSON.stringify(triggers) !== JSON.stringify(["workflow_dispatch"])) v.push(`${f}: must trigger on workflow_dispatch only (got ${JSON.stringify(triggers)})`);
   const inputs = Object.keys(on?.workflow_dispatch?.inputs ?? {});
-  if (JSON.stringify(inputs) !== JSON.stringify(["upstream_sha"])) v.push(`${f}: workflow_dispatch must declare exactly one input upstream_sha (got ${JSON.stringify(inputs)})`);
+  if (inputs.length) v.push(`${f}: workflow_dispatch must declare no input (got ${JSON.stringify(inputs)})`);
+  if (/\b(inputs|github\.event)\./.test(JSON.stringify(wf))) v.push(`${f}: must not reference dispatch inputs or event data`);
 
   // permissions: top-level exactly {contents: read}
   if (JSON.stringify(wf.permissions) !== JSON.stringify({ contents: "read" })) v.push(`${f}: top-level permissions must equal exactly {contents: read}`);
 
   // no `shell:` anywhere (steps, job defaults, workflow defaults)
   for (const p of keyPaths(wf, "shell")) v.push(`${f}: \`shell:\` key at ${p} (Windows legs must use the default shell)`);
-
-  // inputs reach run: only through env:
-  for (const [jobName, job] of Object.entries(wf.jobs ?? {}))
-    stepsOf(job).forEach((s, i) => {
-      if (/\$\{\{[^}]*\b(inputs|github\.event\.inputs)\./.test(runOf(s))) v.push(`${f} job ${jobName} ${label(s, i)}: \`\${{ inputs.* }}\` interpolated inside run: (pass it through env:)`);
-    });
 
   // no cache anywhere, here or in _runtime-asset.yml
   v.push(...cacheHits(f, wf), ...cacheHits(RUNTIME_ASSET_FILE, runtimeAsset));
@@ -139,13 +134,18 @@ function checkJolteonBuild(wf: Wf, runtimeAsset: Wf, targets: readonly Target[])
   for (const r of rows)
     if (r.platform === "linux" && !/^(x86_64|aarch64)-unknown-linux-musl$/.test(String(r.target))) v.push(`${f} job build: linux target ${r.target} is not a static musl target`);
 
-  // 40-hex check (from env:) strictly before the upstream checkout
+  // one literal commit: workflow env = checkout ref, never overridden, 40-hex check before the checkout
   const steps = stepsOf(build);
-  const check = steps.findIndex((s) => /pack-jolteon\.mjs check-sha\b/.test(runOf(s)) && /inputs\.upstream_sha/.test(String(s.env?.UPSTREAM_SHA ?? "")));
+  const check = steps.findIndex((s) => /pack-jolteon\.mjs check-sha\b/.test(runOf(s)));
   const upstream = steps.findIndex((s) => String(s.uses).startsWith("actions/checkout") && s.with?.repository === UPSTREAM_REPO);
-  if (check < 0) v.push(`${f} job build: no 40-hex upstream_sha check step reading UPSTREAM_SHA from env:`);
+  if (check < 0) v.push(`${f} job build: no 40-hex UPSTREAM_SHA check step`);
   if (upstream < 0) v.push(`${f} job build: no checkout of ${UPSTREAM_REPO}`);
-  if (check >= 0 && upstream >= 0 && check > upstream) v.push(`${f} job build: upstream_sha check (steps[${check}]) runs after the ${UPSTREAM_REPO} checkout (steps[${upstream}])`);
+  const sha = (wf as { env?: Record<string, unknown> }).env?.UPSTREAM_SHA;
+  if (typeof sha !== "string" || !/^[0-9a-f]{40}$/.test(sha)) v.push(`${f}: env.UPSTREAM_SHA must be a literal 40-hex commit (got ${JSON.stringify(sha)})`);
+  if (upstream >= 0 && steps[upstream].with?.ref !== sha) v.push(`${f} job build: the ${UPSTREAM_REPO} checkout ref must be the literal env.UPSTREAM_SHA commit (got ${JSON.stringify(steps[upstream].with?.ref)})`);
+  for (const [jobName, job] of Object.entries(wf.jobs ?? {}))
+    if ("UPSTREAM_SHA" in ((job as { env?: object }).env ?? {}) || stepsOf(job).some((s) => "UPSTREAM_SHA" in (s.env ?? {}))) v.push(`${f} job ${jobName}: must not override UPSTREAM_SHA`);
+  if (check >= 0 && upstream >= 0 && check > upstream) v.push(`${f} job build: UPSTREAM_SHA check (steps[${check}]) runs after the ${UPSTREAM_REPO} checkout (steps[${upstream}])`);
 
   // toolchain + node pins
   const rust = steps.find((s) => String(s.uses).startsWith("dtolnay/rust-toolchain"));
@@ -277,13 +277,15 @@ describe("jolteon-runtime.yml — build contract (#E73)", () => {
     expect(vs.some((m) => m.includes("darwin-x64 runs on macos-14"))).toBe(true);
   });
 
-  it("(c) `${{ inputs.upstream_sha }}` inside run: fails naming job and step", () => {
-    const vs = checkJolteonBuild(
-      mutate((wf) => (buildStep(wf, /check-sha/).run = "node scripts/pack-jolteon.mjs check-sha ${{ inputs.upstream_sha }}")),
-      runtimeAsset(),
-      TARGETS,
-    );
-    expect(vs.some((m) => m.includes("job build") && m.includes("inside run:"))).toBe(true);
+  it("(c) a dispatch input, a non-literal or differing commit, or an override fails", () => {
+    const ra = runtimeAsset();
+    const upstream = (wf: any) => wf.jobs.build.steps.find((s: Step) => s.with?.repository === UPSTREAM_REPO);
+    const has = (fn: (wf: any) => void, text: string) => expect(checkJolteonBuild(mutate(fn), ra, TARGETS).some((m) => m.includes(text)), text).toBe(true);
+    has((wf) => (wf.on.workflow_dispatch = { inputs: { upstream_sha: { type: "string" } } }), "must declare no input");
+    has((wf) => (upstream(wf).with.ref = "${{ inputs.upstream_sha }}"), "must not reference dispatch inputs");
+    has((wf) => (upstream(wf).with.ref = "main"), "checkout ref must be the literal");
+    has((wf) => (wf.env.UPSTREAM_SHA = "main"), "must be a literal 40-hex commit");
+    has((wf) => (buildStep(wf, /check-sha/).env = { UPSTREAM_SHA: "main" }), "must not override UPSTREAM_SHA");
   });
 
   it("(d) a `shell:` key fails", () => {
@@ -306,10 +308,9 @@ describe("jolteon-runtime.yml — build contract (#E73)", () => {
     expect(vs.some((m) => m.includes("runs after the wrong-nebula/jolteon checkout"))).toBe(true);
   });
 
-  it("a second trigger, a second input, a write top-level or a non-musl Linux target fails", () => {
+  it("a second trigger, a write top-level or a non-musl Linux target fails", () => {
     const ra = runtimeAsset();
     expect(checkJolteonBuild(mutate((wf) => (wf.on.push = { branches: ["develop"] })), ra, TARGETS).some((m) => m.includes("workflow_dispatch only"))).toBe(true);
-    expect(checkJolteonBuild(mutate((wf) => (wf.on.workflow_dispatch.inputs.extra = { type: "string" })), ra, TARGETS).some((m) => m.includes("exactly one input"))).toBe(true);
     expect(checkJolteonBuild(mutate((wf) => (wf.permissions = { contents: "write" })), ra, TARGETS).some((m) => m.includes("{contents: read}"))).toBe(true);
     expect(
       checkJolteonBuild(mutate((wf) => (wf.jobs.build.strategy.matrix.include.find((r: any) => r.platform === "linux").target = "x86_64-unknown-linux-gnu")), ra, TARGETS).some((m) =>

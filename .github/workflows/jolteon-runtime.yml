@@ -1,7 +1,7 @@
 name: Jolteon runtime release
 
 # Manual release of prebuilt Jolteon renderer archives for pi-blender.
-# Builds wrong-nebula/jolteon at a dispatched full commit SHA on the five
+# Builds wrong-nebula/jolteon at the reviewed commit UPSTREAM_SHA on the five
 # RUNTIME_ASSET_TARGETS native runners (same runners as _runtime-asset.yml),
 # packs `jolteon-<version>-<platform>-<arch>.tar.gz` + `.sha512` with
 # scripts/pack-jolteon.mjs, then publishes GitHub Release
@@ -11,8 +11,9 @@ name: Jolteon runtime release
 # jolteon <version>` regenerates packages/blender/src/jolteon/pin.ts.
 #
 # Hardening (contract: packages/shared/src/__tests__/jolteon-workflow-contract.test.ts):
-#   - `upstream_sha` is validated as 40-hex from `env:` before the upstream
-#     checkout; `${{ inputs.* }}` never appears inside `run:`.
+#   - no dispatch input: the upstream commit is a literal here, so third-party
+#     code only changes through a reviewed PR. Bump `env.UPSTREAM_SHA` AND the
+#     checkout `ref` together (literal, not an expression; the test compares them).
 #   - top-level `contents: read`; `publish` is the only `contents: write` job.
 #   - release-privileged (workflow-token-cache-contract.test.ts SHIPS_IN_RELEASE):
 #     no step restores a cache. No `shell:` key: Windows runs the default pwsh.
@@ -20,11 +21,9 @@ name: Jolteon runtime release
 
 on:
   workflow_dispatch:
-    inputs:
-      upstream_sha:
-        description: Full 40-hex commit SHA of wrong-nebula/jolteon to build
-        type: string
-        required: true
+
+env:
+  UPSTREAM_SHA: 211fdc43be42782a6597f5432a77b14f6e5b5b29
 
 permissions:
   contents: read
@@ -52,16 +51,14 @@ jobs:
           node-version: 26
           # No dependency cache: release-privileged (harden-ci-cache-poisoning D3)
 
-      - name: Validate upstream_sha (full 40-hex commit)
-        env:
-          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+      - name: Validate UPSTREAM_SHA (full 40-hex commit)
         run: node scripts/pack-jolteon.mjs check-sha
 
       - name: Check out wrong-nebula/jolteon
         uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
           repository: wrong-nebula/jolteon
-          ref: ${{ inputs.upstream_sha }}
+          ref: 211fdc43be42782a6597f5432a77b14f6e5b5b29
           path: upstream
           persist-credentials: false
 
@@ -90,8 +87,6 @@ jobs:
         run: cargo about generate --config ../scripts/jolteon-runtime/about.toml --output-file THIRD-PARTY-LICENSES.html ../scripts/jolteon-runtime/about.hbs
 
       - name: Pack archive (${{ matrix.platform }}-${{ matrix.arch }})
-        env:
-          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
         run: node scripts/pack-jolteon.mjs pack --src upstream --target ${{ matrix.target }} --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --notices upstream/THIRD-PARTY-LICENSES.html --out dist-jolteon
 
       - name: Upload archive
@@ -121,9 +116,7 @@ jobs:
         with:
           node-version: 26
 
-      - name: Validate upstream_sha (full 40-hex commit)
-        env:
-          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+      - name: Validate UPSTREAM_SHA (full 40-hex commit)
         run: node scripts/pack-jolteon.mjs check-sha
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -152,7 +145,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.verify.outputs.tag }}
-          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
         run: |
           gh release create "$TAG" dist-jolteon/jolteon-*.tar.gz dist-jolteon/jolteon-*.tar.gz.sha512 \
             --repo "$GITHUB_REPOSITORY" \

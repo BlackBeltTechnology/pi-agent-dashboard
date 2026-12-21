@@ -32,7 +32,7 @@ export const VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?-g[0-9a-f]{7}
 /** @param {string | undefined} sha */
 export function checkSha(sha) {
   if (typeof sha !== "string" || !SHA_RE.test(sha)) {
-    throw new Error(`upstream_sha must be a full 40-hex lowercase commit SHA (got ${JSON.stringify(sha ?? "")})`);
+    throw new Error(`UPSTREAM_SHA must be a full 40-hex lowercase commit SHA (got ${JSON.stringify(sha ?? "")})`);
   }
   return sha;
 }
@@ -211,7 +211,7 @@ function main(argv) {
   const [cmd, ...rest] = argv;
   if (cmd === "check-sha") {
     checkSha(process.env.UPSTREAM_SHA);
-    process.stdout.write("upstream_sha ok\n");
+    process.stdout.write("UPSTREAM_SHA ok\n");
     return;
   }
   if (cmd === "pack") {
