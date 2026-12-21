@@ -185,3 +185,16 @@ describe("#X13 the gate is green on the change's own tree", () => {
     expect(over, `over the ${AGENTS_BYTE_CAP}-byte cap`).toEqual([]);
   });
 });
+
+describe("no OpenSpec change is both open and archived", () => {
+  // A planning commit that never reached the remote comes back after the squash
+  // merge archived the change (the PR diff holds only the archived copy).
+  it("has no openspec/changes/<x> with an archive/<date>-<x> twin", () => {
+    const changes = path.join(repoRoot, "openspec/changes");
+    const archived = new Set(
+      fs.readdirSync(path.join(changes, "archive")).map((d) => d.replace(/^\d{4}-\d{2}-\d{2}-/, "")),
+    );
+    const twins = fs.readdirSync(changes).filter((d) => d !== "archive" && archived.has(d));
+    expect(twins).toEqual([]);
+  });
+});

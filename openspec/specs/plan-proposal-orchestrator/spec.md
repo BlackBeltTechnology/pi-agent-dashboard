@@ -183,6 +183,29 @@ adoption's root-side edits (the mockup index, renamed-away sources) — are comm
 - **WHEN** `plan-proposal` finishes the planning commit on the current branch
 - **THEN** it stops, and starts `ship-it` only after an explicit yes
 
+### Requirement: The planning commit reaches the remote before isolation
+
+In `worktree` and `branch` modes `plan-proposal` SHALL push the planning commit to `git.baseBranch` on `git.remote` before reporting the isolation boundary. A local-only planning commit is missing from the base of the change's squash merge, which then records no deletion of the open change folder. `plan-proposal` SHALL NOT force-push. In `in-place` mode it SHALL NOT push.
+
+#### Scenario: Planning commit is pushed
+- **GIVEN** `isolation.mode` is `worktree` or `branch`
+- **WHEN** the planning commit is on the base branch
+- **THEN** `plan-proposal` pushes the base branch before stopping at the boundary
+
+#### Scenario: Unrelated unpushed commits
+- **GIVEN** earlier local commits that touch files outside `openspec.changesDir` are not on the remote
+- **WHEN** `plan-proposal` is about to push
+- **THEN** it asks through `ask_user` whether to push all or stop
+
+#### Scenario: Push is rejected
+- **WHEN** the push is rejected and cannot be resolved by a clean merge of `git.baseRef`
+- **THEN** `plan-proposal` stops and reports that the planning commit must reach the remote before `ship-it`
+
+#### Scenario: In-place mode
+- **GIVEN** `isolation.mode` is `in-place`
+- **WHEN** the planning commit is made
+- **THEN** `plan-proposal` does not push it
+
 ### Requirement: Adopt pending mockups before doubt-review
 When drafting via `openspec-new-change`/`-ff`/`-continue`, `plan-proposal` SHALL
 state "plan-proposal is driving this change" in its request. After planning
