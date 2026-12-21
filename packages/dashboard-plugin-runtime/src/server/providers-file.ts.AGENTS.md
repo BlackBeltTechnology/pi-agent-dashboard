@@ -1,0 +1,3 @@
+# providers-file.ts — index
+
+Host `~/.pi/agent/providers.json` store (D6). `providersFilePath()`, `readProvidersFileChecked` (corrupt → quarantine `.corrupt-<stamp>` 0600, `{}`+`corrupt`), `writeProvidersFile` (open tmp 0600 + fchmod → write → fsync → rename → fsync dir), `withProvidersFileWrite(fn)` = ONE in-process serialized chain shared with provider CRUD, `createProvidersFileService({path?,warn?})` → `PluginProvidersFile.update(ownedKeys, mutator)` (refuses `providers` before read, corrupt file, any change outside `ownedKeys`; no-op skips write). See change: extract-roles-from-core (task 2.7).

@@ -135,7 +135,8 @@ export default defineConfig({
       "packages/dashboard-plugin-runtime",
       "packages/automation-plugin",
       ...ifPresent("packages/flows-plugin"),
-      "packages/roles-plugin",
+      // Absent during the core-without-roles run (scripts/run-core-without-roles.mjs). See change: extract-roles-from-core (A11).
+      ...ifPresent("packages/roles-plugin"),
       // System-1 decision adapter + its settings/supervisor plugin.
       // See change: add-system-one-registry.
       "packages/system-one",

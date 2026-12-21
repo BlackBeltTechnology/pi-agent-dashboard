@@ -1,18 +1,20 @@
 /**
  * One-shot role pick for session-model pickers (Kind C).
  *
- * Picking `@coding` resolves the role ONCE (fresh `GET /api/roles` at pick
- * time, never a cached list) and applies the concrete model through the
+ * Picking `@coding` resolves the role ONCE (the browser alias registry's
+ * answer at pick time — `resolveAlias`, never a later change) and applies the
+ * concrete model through the
  * caller's existing `selectModel` / `selectLevel`. The running session does NOT
  * follow later preset changes; the picker shows a transient "via @coding" hint
  * that clears when the session model moves off the resolved value.
  *
- * - unassigned role / unreachable roles API → no change + notice
+ * - unassigned role / no alias provider or its snapshot pending → no change + notice
  * - resolved level the target model does not support → model applied, level
  *   skipped + notice (no nearest-level mapping)
  *
- * See change: add-role-aware-model-refs (D8).
+ * See changes: add-role-aware-model-refs (D8), extract-roles-from-core (D3).
  */
+import { resolveAlias } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ModelInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -29,16 +31,12 @@ interface RoleRow {
   thinkingLevel?: string;
 }
 
-async function fetchRoleRow(role: string): Promise<RoleRow | "unavailable"> {
-  try {
-    const res = await fetch("/api/roles");
-    if (!res.ok) return "unavailable";
-    const body = (await res.json()) as { data?: Array<{ preset: string | null; roles: RoleRow[] }> };
-    const live = body.data?.find((g) => g.preset === null) ?? body.data?.[0];
-    return live?.roles.find((r) => r.role === role) ?? { role, assigned: false };
-  } catch {
-    return "unavailable";
-  }
+/** The alias's current answer (bare `@role`: its own level), or `unavailable` (no provider / snapshot pending). */
+function readRoleRow(role: string): RoleRow | "unavailable" {
+  const res = resolveAlias(`@${role}`);
+  if (res.state === "no-provider" || res.state === "resolving") return "unavailable";
+  if (res.state !== "resolved") return { role, assigned: false };
+  return { role, assigned: true, model: res.model, ...(res.level ? { thinkingLevel: res.level } : {}) };
 }
 
 export interface UseRolePickOptions {
@@ -81,22 +79,26 @@ export function useRolePick(opts: UseRolePickOptions): UseRolePick {
         return;
       }
       const role = label.slice(1).split(":")[0] ?? "";
-      void (async () => {
-        const row = await fetchRoleRow(role);
-        if (row === "unavailable") return setNotice({ kind: "unavailable", role: label });
-        if (!row.assigned || !row.model) return setNotice({ kind: "unassigned", role: label });
-        selectModel(row.model);
-        confirmed.current = false;
-        setVia({ role: label, model: row.model });
-        const level = row.thinkingLevel;
-        if (!level || !selectLevel) return;
-        const supported = models?.find((m) => `${m.provider}/${m.id}` === row.model)?.supportedThinkingLevels;
-        if (supported?.length && !supported.includes(level)) {
-          setNotice({ kind: "level-skipped", role: label, level });
-          return;
-        }
-        selectLevel(level);
-      })();
+      const row = readRoleRow(role);
+      if (row === "unavailable") {
+        setNotice({ kind: "unavailable", role: label });
+        return;
+      }
+      if (!row.assigned || !row.model) {
+        setNotice({ kind: "unassigned", role: label });
+        return;
+      }
+      selectModel(row.model);
+      confirmed.current = false;
+      setVia({ role: label, model: row.model });
+      const level = row.thinkingLevel;
+      if (!level || !selectLevel) return;
+      const supported = models?.find((m) => `${m.provider}/${m.id}` === row.model)?.supportedThinkingLevels;
+      if (supported?.length && !supported.includes(level)) {
+        setNotice({ kind: "level-skipped", role: label, level });
+        return;
+      }
+      selectLevel(level);
     },
     [models, selectLevel, selectModel],
   );

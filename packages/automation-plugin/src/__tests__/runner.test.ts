@@ -167,6 +167,10 @@ import path from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { createEngine } from "../server/engine.js";
 import { drainRunStore, listRuns, readChildRuns } from "../server/run-store.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
 
 describe("runner fire-slot ownership (fan-out)", () => {
   let repo: string;
@@ -192,7 +196,7 @@ describe("runner fire-slot ownership (fan-out)", () => {
       spawnSession: async (o) => { calls.push(o); return { success: true, spawnToken: `tok-${calls.length}` }; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
   }

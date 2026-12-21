@@ -18,9 +18,6 @@
  * See change: add-provider-completion-test (D1, D3-D8).
  */
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { ProviderBlock } from "@blackbelt-technology/pi-dashboard-shared/provider-overrides.js";
 import type {
   CompletionHealth,
@@ -30,7 +27,7 @@ import type {
   ProviderTestModelsResponse,
   ProviderTestResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
-import { parseRoleConfig, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type AliasExpander, type AliasPurpose, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import { type AuthData, getAuthStatus, resolveAuthJsonKey, tryReadAuthJson } from "../auth/provider-auth-storage.js";
 import {
   readProvidersFromDisk,
@@ -38,6 +35,7 @@ import {
   resolveProbeApiKey,
   vetProbeTarget,
 } from "../package/provider-probe.js";
+import { modelAliases } from "../model-aliases.js";
 import { createGuardedFetch, type GuardedFetchVet } from "./guarded-fetch.js";
 import type { InternalRegistry } from "./internal-registry.js";
 import {
@@ -124,22 +122,13 @@ export interface CompletionTestDeps {
   readAuth: () => AuthData;
   /** `models.json` provider blocks (overrides). */
   readBlocks: () => Record<string, ProviderBlock>;
-  /** Role → `provider/model[:level]`, from `providers.json`. */
-  readRoles: () => Record<string, string>;
+  /** Host alias facade (`model.aliases`), read per pick: `defaultRefs("completion-test")` + expansion. */
+  aliases: () => AliasExpander & { defaultRefs(purpose: AliasPurpose): string[] };
   /** UI row id → `auth.json` key (strips the `-api` twin suffix). */
   resolveAuthKey: (id: string) => string;
   vet: GuardedFetchVet;
   env: () => NodeJS.ProcessEnv;
   log: (line: string) => void;
-}
-
-function readRolesFromDisk(): Record<string, string> {
-  try {
-    const raw = JSON.parse(readFileSync(join(homedir(), ".pi", "agent", "providers.json"), "utf-8"));
-    return parseRoleConfig(raw).roles;
-  } catch {
-    return {};
-  }
 }
 
 // Every default is a call-time wrapper, so importing this module never touches the model runtime
@@ -152,7 +141,7 @@ const defaultDeps: CompletionTestDeps = {
   readProviders: () => readProvidersFromDisk(),
   readAuth: () => tryReadAuthJson() ?? {},
   readBlocks: () => readBlocks(),
-  readRoles: readRolesFromDisk,
+  aliases: () => modelAliases(),
   resolveAuthKey: (id) => resolveAuthJsonKey(id),
   vet: (url, signal) => vetProbeTarget(url, signal),
   env: () => process.env,
@@ -546,16 +535,18 @@ function hasHeaders(headers: unknown): boolean {
   return !!headers && typeof headers === "object" && Object.keys(headers).length > 0;
 }
 
-/** A configured role's model (`@fast` first), else the lowest-cost candidate (stable on catalogue order). */
+/**
+ * The model of the first alias provider default ref (`defaultRefs("completion-test")`;
+ * the roles plugin answers its assigned roles, `@fast` first) on this provider,
+ * else the lowest-cost candidate (stable on catalogue order).
+ */
 function pickModel(provider: string, candidates: Candidate[]): { model: TestModel; why: string } {
-  const roles = deps.readRoles();
-  const names = Object.keys(roles);
-  const ordered = names.includes("fast") ? ["fast", ...names.filter((n) => n !== "fast")] : names;
-  for (const role of ordered) {
-    const ref = resolveModelRef(`@${role}`, { roles });
+  const aliases = deps.aliases();
+  for (const alias of aliases.defaultRefs("completion-test")) {
+    const ref = resolveAliasRef(alias, aliases);
     if (ref.provider !== provider || !ref.id) continue;
     const found = candidates.find((c) => c.model.id === ref.id);
-    if (found) return { model: found.model, why: `the model your @${role} role uses` };
+    if (found) return { model: found.model, why: `the model your ${alias} role uses` };
   }
   const cost = (m: TestModel): number => (m.cost?.input ?? 0) + (m.cost?.output ?? 0);
   const best = [...candidates].sort((a, b) => cost(a.model) - cost(b.model))[0].model;

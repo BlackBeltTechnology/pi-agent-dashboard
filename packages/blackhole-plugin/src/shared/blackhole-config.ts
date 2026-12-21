@@ -17,7 +17,7 @@
  * See change: add-blackhole-plugin.
  */
 
-import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { parseModelRef } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
 
 /**
  * A role-bound slot as it travels on the PUT wire: a bare role ref string

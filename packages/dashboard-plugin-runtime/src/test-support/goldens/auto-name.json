@@ -1,0 +1,186 @@
+{
+  "auto-name/absent": {
+    "selection": {
+      "reason": "role 'naming' not configured yet; role 'fast' not configured yet"
+    },
+    "finds": [],
+    "streamed": [],
+    "applied": [],
+    "autoNameError": [
+      "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+    ],
+    "outcomes": [
+      {
+        "outcome": "stopped",
+        "reason": "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+      }
+    ]
+  },
+  "auto-name/empty-roles": {
+    "selection": {
+      "reason": "role 'naming' not configured yet; role 'fast' not configured yet"
+    },
+    "finds": [],
+    "streamed": [],
+    "applied": [],
+    "autoNameError": [
+      "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+    ],
+    "outcomes": [
+      {
+        "outcome": "stopped",
+        "reason": "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+      }
+    ]
+  },
+  "auto-name/fast-only": {
+    "selection": {
+      "literal": "anthropic/claude-haiku-4-5:low",
+      "slot": "fast"
+    },
+    "finds": [
+      [
+        "anthropic",
+        "claude-haiku-4-5"
+      ]
+    ],
+    "streamed": [
+      {
+        "provider": "anthropic",
+        "id": "claude-haiku-4-5",
+        "reasoning": true
+      }
+    ],
+    "applied": [
+      "Auth Refactor"
+    ],
+    "autoNameError": [],
+    "outcomes": [
+      {
+        "outcome": "applied",
+        "reason": "Auth Refactor",
+        "modelRef": "anthropic/claude-haiku-4-5:low"
+      }
+    ]
+  },
+  "auto-name/malformed": {
+    "selection": {
+      "reason": "role 'naming' not configured yet; role 'fast' not configured yet"
+    },
+    "finds": [],
+    "streamed": [],
+    "applied": [],
+    "autoNameError": [
+      "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+    ],
+    "outcomes": [
+      {
+        "outcome": "stopped",
+        "reason": "auto-naming stopped: neither the @naming role nor the @fast role is configured (role 'naming' not configured yet; role 'fast' not configured yet)"
+      }
+    ]
+  },
+  "auto-name/naming-bare": {
+    "selection": {
+      "literal": "claude-haiku-4-5",
+      "slot": "naming"
+    },
+    "finds": [],
+    "streamed": [],
+    "applied": [],
+    "autoNameError": [
+      "malformed model ref 'claude-haiku-4-5'"
+    ],
+    "outcomes": [
+      {
+        "outcome": "stopped",
+        "reason": "malformed model ref 'claude-haiku-4-5'",
+        "modelRef": "claude-haiku-4-5"
+      }
+    ]
+  },
+  "auto-name/naming-ghost": {
+    "selection": {
+      "literal": "nope/missing-model",
+      "slot": "naming"
+    },
+    "finds": [
+      [
+        "nope",
+        "missing-model"
+      ]
+    ],
+    "streamed": [],
+    "applied": [],
+    "autoNameError": [
+      "model 'nope/missing-model' not found in registry"
+    ],
+    "outcomes": [
+      {
+        "outcome": "stopped",
+        "reason": "model 'nope/missing-model' not found in registry",
+        "modelRef": "nope/missing-model"
+      }
+    ]
+  },
+  "auto-name/naming-only": {
+    "selection": {
+      "literal": "openai/gpt-5-mini",
+      "slot": "naming"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5-mini"
+      ]
+    ],
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5-mini",
+        "reasoning": true
+      }
+    ],
+    "applied": [
+      "Auth Refactor"
+    ],
+    "autoNameError": [],
+    "outcomes": [
+      {
+        "outcome": "applied",
+        "reason": "Auth Refactor",
+        "modelRef": "openai/gpt-5-mini"
+      }
+    ]
+  },
+  "auto-name/standard": {
+    "selection": {
+      "literal": "openai/gpt-5-mini",
+      "slot": "naming"
+    },
+    "finds": [
+      [
+        "openai",
+        "gpt-5-mini"
+      ]
+    ],
+    "streamed": [
+      {
+        "provider": "openai",
+        "id": "gpt-5-mini",
+        "reasoning": true
+      }
+    ],
+    "applied": [
+      "Auth Refactor"
+    ],
+    "autoNameError": [],
+    "outcomes": [
+      {
+        "outcome": "applied",
+        "reason": "Auth Refactor",
+        "modelRef": "openai/gpt-5-mini"
+      }
+    ]
+  }
+}

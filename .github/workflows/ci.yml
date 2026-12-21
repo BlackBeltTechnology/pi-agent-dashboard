@@ -206,6 +206,21 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
           node scripts/verify-plugin-install-load.mjs --changed "origin/${{ github.base_ref }}"
+      # Parity goldens are immutable: a recorded value may change only for a case id listed in
+      # alias-parity.divergences.json (reason 1-4); the assertGolden helper and the parity corpus
+      # never change. Locally: `npm run check:goldens -- --base origin/develop [--worktree]`.
+      # See change: extract-roles-from-core (design Testing strategy 2).
+      - name: Golden immutability (role parity goldens)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          node scripts/check-golden-immutability.mjs --base "origin/${{ github.base_ref }}"
+      # Core without roles (test-plan #A11): core seam vitest files run with packages/roles-plugin
+      # (and its workspace link) moved out of the tree, so it is neither built nor loaded. Literals
+      # resolve to their goldens; `@fast` gets 'No alias provider answered "@fast".'. The script
+      # restores the package afterwards. See change: extract-roles-from-core (task 8.2 / 8.7).
+      - name: Core without roles (roles plugin not loaded)
+        run: node scripts/run-core-without-roles.mjs
       # kb engine freshness gate. dist/ is gitignored, so a CI build is fresh by
       # construction and can never observe lag; the COMMITTED engine-fingerprint
       # can. A commit that edits packages/kb src without rebuilding fails here

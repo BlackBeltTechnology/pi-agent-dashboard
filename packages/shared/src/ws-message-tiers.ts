@@ -30,7 +30,6 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   request_commands: "observe",
   request_models: "observe",
   request_providers: "observe",
-  request_roles: "observe",
   session_unview: "observe",
   session_view: "observe",
   sessions_page: "observe",
@@ -117,11 +116,6 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   plugin_config_write: "operate",
   provision_response: "operate",
   rename_terminal: "operate",
-  role_preset_delete: "operate",
-  role_preset_load: "operate",
-  role_preset_save: "operate",
-  role_remove: "operate",
-  role_set: "operate",
 };
 
 /** Live dev-server preview (`/live/*` HTTP proxy + WS upgrade). */

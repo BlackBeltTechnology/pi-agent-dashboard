@@ -83,8 +83,8 @@ This companion owns **the sync commands** (`tix pull`, `tix push`, `tix status`,
 - In a tree with `sync-exemption`, the exemption takes the place of the base's `--allow-import` flag and `tix-import` PR label (D13).
 
 ### D7 — Sync rules on top of the base workflow (S4; G5)
-The base workflow applies as specified there (free workflow, GitHub-status template, `workflow.start` / `workflow.ready`, policy warnings, `claim` / `release` / `next`). GitHub allows every move (G5), so the hub has no stricter rule a remote edit could bypass. The sync layer adds:
-- **Pulled moves:** stored with `from` = the hub's folded status at append time, so a stale remote `from` never fails; never warn (no reason or duplicate target on the remote). A pulled Duplicate without a resolvable target is accepted silently (UNVERIFIED: whether the status change exposes the target, Open Questions 2). Any `tix move` corrects a pulled status; no folder-specific exemption.
+The base workflow applies as specified there (free workflow, GitHub-status template, `workflow.start` / `workflow.ready`, policy warnings, `claim` / `release` / `next`; `claim` and `next` refuse a backward move with `move-backward` unless `--backward`, the user's confirmation, base decision 2026-12-18). GitHub allows every move (G5), so the hub has no stricter rule a remote edit could bypass. The sync layer adds:
+- **Pulled moves:** stored with `from` = the hub's folded status at append time, so a stale remote `from` never fails; never warn and never refuse, backward or not (no reason or duplicate target on the remote; the base's `claim` / `next` backward refusal applies to local commands only). A pulled Duplicate without a resolvable target is accepted silently (UNVERIFIED: whether the status change exposes the target, Open Questions 2). Any `tix move` corrects a pulled status; no folder-specific exemption.
 - **Unassign:** a `release` unassign is pushed only for logins mapped through `people`.
 - **Assignee race:** GitHub moves an assigned issue to Todo (G5). Push orders assignee before status and re-reads the issue after both writes; a pulled auto-move is an ordinary `src: github` move.
 - **Status mapping guard:** `workflow.labels` hold GitHub display names for 1:1 matching (D3). The base has no `tix config` commands; `config.yaml` is hand-edited by authorised users (code-owner review) and checked by `tix validate`. Under sync, `validate` also reports an active state left unmapped in `workflow.labels` as an error, so the config PR fails CI; a state rename (`formerly`) renames its `workflow.labels` key in the same edit, and a label keyed by a former or retired state name is reported.
@@ -207,7 +207,7 @@ Base requirements (by title, in the base's specs) the sync layer builds on or ov
 | ticket-cli | Merge resolution | Pulled events union by id; tombstone-aware union drops tombstoned comment ids; stale branch-only `src` events reported (D4, D5, D10). A base-only `tix resolve` resurrects tombstoned comments. | Override |
 | ticket-cli | Resolve reports stale branch events | Branch moves older than a pulled `src` move on the base are reported as stale (D4, D7). | Additive |
 | ticket-cli | Resolve event remedies | `--drop-event` on a `src` event is refused unless a tombstone/ack stops the next pull from re-adding it; `--reid` unchanged. | Override |
-| ticket-cli | Workflow enforcement; Policy warnings; Backward moves; Close reasons; Duplicate moves; Corrections in imported folders | Pulled moves take `from` from the folded status and never warn (no `move-backward`, `reason-missing`, `duplicate-target-missing`); any `tix move` corrects a pulled status (D7). | Additive |
+| ticket-cli | Workflow enforcement; Policy warnings; Backward moves; Close reasons; Duplicate moves; Corrections in imported folders | Pulled moves take `from` from the folded status and never warn or refuse (no `move-backward`, `reason-missing`, `duplicate-target-missing`; the `claim` / `next` backward refusal is local-only); any `tix move` corrects a pulled status (D7). | Additive |
 | ticket-cli | Claim and release; Release | Push orders assignee before status (GitHub assign → Todo); unassign pushed only for mapped logins (D7). | Additive |
 | ticket-cli | Changing the resolution in place | For synced tickets the close reason is a state; change = move between `done`/`not-planned`/`duplicate` (D7). | Override |
 | ticket-cli | Validation entry point; Config conflicts in resolve | `validate` also errors on an active state unmapped in `workflow.labels` and on a label keyed by a former or retired state name (D7). A base-only `validate` accepts such a config. | Override (stricter) |
@@ -240,7 +240,7 @@ Base requirements (by title, in the base's specs) the sync layer builds on or ov
 - Themes, claims, change links (`ticket:` ↔ openspec change), relation directions other than parent/child, blocks, duplicates (G1, G2).
 - `rank` order: org number field or nothing (G4, G6); order may not round-trip.
 - Resolutions beyond Done/Not planned/Duplicate; `blocked` travels as relation/label only (G2, G5).
-- Policy warnings (`move-backward`, `reason-missing`, `duplicate-target-missing`): `tix`-local only; GitHub moves never produce them (G5).
+- Policy warnings (`move-backward`, `reason-missing`, `duplicate-target-missing`) and the `claim` / `next` backward refusal (`move-backward` unless `--backward`): `tix`-local only; GitHub moves never produce them (G5).
 - Attachment bytes: links only, Gitea images do not render inline (G9/G11).
 - Comment edits: open (Open Questions 9); until then remote edits are reported, not applied.
 - Hierarchy beyond GitHub limits (G1).

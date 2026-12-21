@@ -4,7 +4,7 @@
  * role / class / type has catalog keys (`roles.role.<name>.purpose`, `roles.size.<class>.*`,
  * `roles.type.<type>`), so the three languages stay in `src/i18n`.
  *
- * Roles are free-form names in the dashboard (`DEFAULT_ROLE_NAMES` in `packages/shared/src/role-schema.ts`
+ * Roles are free-form names in the dashboard (`DEFAULT_ROLE_NAMES` in `packages/roles-plugin/src/shared/role-schema.ts`
  * seeds `planning coding compact fast vision research naming`); `review` is the role the
  * `CodeReviewer` agent asks for. `cheap` / `default` are NOT roles (nothing references them): the
  * chapter shows them only as examples of adding a custom role.

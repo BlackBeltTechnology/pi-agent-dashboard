@@ -81,8 +81,11 @@ export interface RadiusMcpDeps {
   /** `models.json` declares a custom-gateway `radius`. */
   isOverridden: () => boolean;
   service: () => RadiusMcpService;
-  /** Dispatch `/reload` to the fan-out targets; resolves the count that actually reloaded. */
-  reload: () => Promise<number>;
+  /**
+   * Dispatch `/reload` to the fan-out targets; resolves how many actually
+   * reloaded and how many were deferred (busy). See change: fix-reload-during-run.
+   */
+  reload: () => Promise<{ reloaded: number; deferred: number }>;
 }
 
 export interface RadiusMcpResponse {
@@ -159,31 +162,34 @@ export async function configureRadiusMcp(deps: RadiusMcpDeps): Promise<RadiusMcp
     return writeRefused("write-failed", err instanceof Error ? err.message : "write failed");
   }
   if (!result.ok) return writeRefused(result.refusal.code, result.refusal.message);
-  const reloaded = await deps.reload();
-  return { status: 200, body: { configured: true, written: true, name: plan.name, reloaded } };
+  const { reloaded, deferred } = await deps.reload();
+  return { status: 200, body: { configured: true, written: true, name: plan.name, reloaded, deferred } };
 }
 
-export type ReloadOutcome = "respawn" | "forwarded" | "refused" | "error" | (string & {});
+export type ReloadOutcome = "respawn" | "forwarded" | "deferred" | "merged" | "error" | (string & {});
 
 /**
- * Dispatch `/reload` to every target; count only targets that actually reloaded
- * (`respawn` | `forwarded`). A rejected dispatch is logged by session id with a
- * FIXED message — the rejection's own text may carry anything, including
- * credentials or header values — and not counted.
+ * Dispatch `/reload` to every target; count targets that actually reloaded
+ * (`respawn` | `forwarded`) and those deferred until idle (`deferred` |
+ * `merged`). A rejected dispatch is logged by session id with a FIXED message
+ * — the rejection's own text may carry anything, including credentials or
+ * header values — and not counted. See change: fix-reload-during-run.
  */
 export async function countReloads(
   targets: readonly string[],
   dispatch: (sessionId: string) => Promise<ReloadOutcome>,
   logError: (message: string) => void = (m) => console.error(m),
-): Promise<number> {
-  let count = 0;
+): Promise<{ reloaded: number; deferred: number }> {
+  let reloaded = 0;
+  let deferred = 0;
   for (const sid of targets) {
     try {
       const outcome = await dispatch(sid);
-      if (outcome === "respawn" || outcome === "forwarded") count += 1;
+      if (outcome === "respawn" || outcome === "forwarded") reloaded += 1;
+      else if (outcome === "deferred" || outcome === "merged") deferred += 1;
     } catch {
       logError(`[provider-auth] radius mcp reload dispatch failed for session ${sid}`);
     }
   }
-  return count;
+  return { reloaded, deferred };
 }

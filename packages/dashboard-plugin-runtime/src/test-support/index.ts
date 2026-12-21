@@ -6,7 +6,9 @@
  *
  * See change: add-plugin-ui-primitive-registry.
  */
+export { __resetAliasRegistryForTests } from "../alias-registry.js";
 export { __resetFolderProjectsForTests } from "../folder-project.js";
+export { __resetHomeVerbHandlersForTests } from "../home-verb-registry.js";
 export { __resetSessionDataStoreForTests } from "../session-data-store.js";
 export { __resetSessionReducersForTests } from "../session-event-reducers.js";
 export { __resetSessionEventsStoreForTests } from "../session-events-store.js";

@@ -1,0 +1,3 @@
+# browser-tool.ts — index
+
+`registerBrowserTool(pi, deps?)`: bridge-owned `browser` tool over `agent-browser`; `--session pi-<sha256[:10]>` per pi session, own-only `close` on `session_shutdown` (never reload/relay-attached), `close --all`/`--session default` refused, CLI floor `BROWSER_CLI_FLOOR` 0.41.2 (`PI_BROWSER_ALLOW_OLD_CLI=1` bypass), one start-repair retry, relay/file:// hints, ticket redaction, registers at `session_start` only when no other `browser` tool exists (else warns, never clashes at load). Off: `PI_DASHBOARD_BROWSER_TOOL=off`. Exports `sessionName`, `buildArgv`, `redactTickets`. Registered from `bridge.ts` before the re-entry guard. See change: add-dashboard-browser-tool.

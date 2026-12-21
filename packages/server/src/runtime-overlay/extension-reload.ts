@@ -8,10 +8,12 @@
  * Doctor row.
  *
  * Timing: the reload is never sent at register time — it waits `settleMs`
- * (replay restores the real streaming status) and then until the session is
- * idle (`isBusy`), retrying a refused/failed dispatch, bounded by `maxWaitMs`.
- * Only a dispatch that lands consumes the one reload. A later register
- * (converged or not) supersedes a pending attempt.
+ * (replay restores the real streaming status) and is then dispatched through
+ * `dispatchReload`, whose shared queue defers a busy session (one `deferred`
+ * notice, 10 min bound). Only the terminal `completed` consumes the one
+ * reload (`reloadedFor`). A later register (converged or not) supersedes an
+ * attempt still waiting out `settleMs`.
+ * See change: fix-reload-during-run (the guard's own deferred reloader is gone).
  *
  * The "reloaded once" record is keyed by the session's transcript file when
  * known: pi may re-register after `/reload` under a NEW session id (same
@@ -21,7 +23,6 @@
  */
 import fs from "node:fs";
 import type { BridgeExtensionIdentity } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { createDeferredReloader } from "./deferred-reloader.js";
 
 export interface ActiveExtension {
   runtimeId: string;
@@ -79,38 +80,42 @@ export function activeExtensionFromEnv(env: NodeJS.ProcessEnv = process.env): Ac
 
 export function createExtensionReloadGuard(opts: {
   active: () => ActiveExtension | null;
-  /** Dispatch `/reload`; a `"refused"`/`"error"` outcome (or a throw) is retried. */
-  reload: (sessionId: string) => void | Promise<unknown>;
-  /** Mid-turn / compacting → wait. */
-  isBusy?: (sessionId: string) => boolean;
+  /** Dispatch `/reload` (queued when busy); `onTerminal(ok)` fires once with its terminal. */
+  reload: (sessionId: string, onTerminal: (ok: boolean) => void) => void | Promise<unknown>;
   onMismatch?: (sessionId: string, detail: string) => void;
   realpath?: (p: string) => string;
   settleMs?: number;
-  retryMs?: number;
-  maxWaitMs?: number;
 }): ExtensionReloadGuard {
   const realpath = opts.realpath ?? safeRealpath;
   const settleMs = opts.settleMs ?? 6_000;
-  const retryMs = opts.retryMs ?? 2_000;
-  const maxWaitMs = opts.maxWaitMs ?? 10 * 60_000;
   /** lineage key (sessionFile ?? sessionId) → runtime id whose one reload has landed. */
   const reloadedFor = new Map<string, string>();
   const mismatched = new Map<string, ExtensionMismatch>();
-  const reloader = createDeferredReloader({
-    reload: opts.reload,
-    isBusy: (sid) => opts.isBusy?.(sid) ?? false,
-    retryMs,
-    maxWaitMs,
-  });
+  /** Attempts still waiting out `settleMs`, by session id. */
+  const settling = new Map<string, ReturnType<typeof setTimeout>>();
 
-  const cancel = (sessionId: string) => reloader.cancel(sessionId);
+  const cancel = (sessionId: string) => {
+    const t = settling.get(sessionId);
+    if (t) clearTimeout(t);
+    settling.delete(sessionId);
+  };
 
-  const schedule = (sessionId: string, key: string, runtimeId: string, delay: number) =>
-    reloader.schedule(sessionId, {
-      delayMs: delay,
-      shouldRun: () => opts.active()?.runtimeId === runtimeId, // superseded runtime
-      onReloaded: () => reloadedFor.set(key, runtimeId),
-    });
+  const schedule = (sessionId: string, key: string, runtimeId: string, delay: number) => {
+    cancel(sessionId);
+    const timer = setTimeout(() => {
+      settling.delete(sessionId);
+      if (opts.active()?.runtimeId !== runtimeId) return; // superseded runtime
+      Promise.resolve()
+        .then(() =>
+          opts.reload(sessionId, (ok) => {
+            if (ok) reloadedFor.set(key, runtimeId);
+          }),
+        )
+        .catch((err: unknown) => console.warn(`[runtime-overlay] extension reload failed session=${sessionId}: ${String(err)}`));
+    }, delay);
+    timer.unref?.();
+    settling.set(sessionId, timer);
+  };
 
   return {
     onRegister(sessionId, identity, sessionFile) {

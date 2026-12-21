@@ -1,0 +1,1081 @@
+{
+  "role-ui/default-model-page|absent|@bare|": {
+    "row": "Default model@bareNo model assigned",
+    "trigger": {
+      "text": "@bareNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@bare|medium": {
+    "row": "Default model@bareNo model assigned·medium",
+    "trigger": {
+      "text": "@bareNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@fast:high|": {
+    "row": "Default model@fastNo model assigned·highrole",
+    "trigger": {
+      "text": "@fastNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@fastNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@fast:high|medium": {
+    "row": "Default model@fastNo model assigned·medium",
+    "trigger": {
+      "text": "@fastNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@fastNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@fast|": {
+    "row": "Default model@fastNo model assigned",
+    "trigger": {
+      "text": "@fastNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@fastNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@fast|medium": {
+    "row": "Default model@fastNo model assigned·medium",
+    "trigger": {
+      "text": "@fastNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@fastNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@planning|": {
+    "row": "Default model@planningNo model assigned",
+    "trigger": {
+      "text": "@planningNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@planningNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@planning|medium": {
+    "row": "Default model@planningNo model assigned·medium",
+    "trigger": {
+      "text": "@planningNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@planningNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@reviewer|": {
+    "row": "Default model@reviewerNo model assigned",
+    "trigger": {
+      "text": "@reviewerNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@reviewerNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@reviewer|medium": {
+    "row": "Default model@reviewerNo model assigned·medium",
+    "trigger": {
+      "text": "@reviewerNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@reviewerNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@unknownrole|": {
+    "row": "Default model@unknownroleNo model assigned",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@unknownrole|medium": {
+    "row": "Default model@unknownroleNo model assigned·medium",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@vision|": {
+    "row": "Default model@visionNo model assigned",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|@vision|medium": {
+    "row": "Default model@visionNo model assigned·medium",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|absent|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|absent|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|absent|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|absent|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|absent||": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|absent||medium": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|@bare|": {
+    "row": "Default model@bareNo model assigned",
+    "trigger": {
+      "text": "@bareNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@bare|medium": {
+    "row": "Default model@bareNo model assigned·medium",
+    "trigger": {
+      "text": "@bareNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@fast:high|": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5high thinking·highrole",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5high thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|@fast:high|medium": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5high thinking·medium",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5high thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|@fast|": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5low thinking·lowrole",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5low thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|@fast|medium": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5low thinking·medium",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5low thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|@planning|": {
+    "row": "Default model@planningNo model assigned",
+    "trigger": {
+      "text": "@planningNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@planningNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@planning|medium": {
+    "row": "Default model@planningNo model assigned·medium",
+    "trigger": {
+      "text": "@planningNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@planningNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@reviewer|": {
+    "row": "Default model@reviewerNo model assigned",
+    "trigger": {
+      "text": "@reviewerNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@reviewerNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@reviewer|medium": {
+    "row": "Default model@reviewerNo model assigned·medium",
+    "trigger": {
+      "text": "@reviewerNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@reviewerNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@unknownrole|": {
+    "row": "Default model@unknownroleNo model assigned",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@unknownrole|medium": {
+    "row": "Default model@unknownroleNo model assigned·medium",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@vision|": {
+    "row": "Default model@visionNo model assigned",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|@vision|medium": {
+    "row": "Default model@visionNo model assigned·medium",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|fast-only|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only||": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|fast-only||medium": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|preset-switch|@planning": {
+    "before": "@planninganthropic/claude-sonnet-5-5",
+    "after": "@planningproxy/cc/claude-sonnet-5-5"
+  },
+  "role-ui/default-model-page|standard|@bare|": {
+    "row": "Default model@bareclaude-haiku-4-5",
+    "trigger": {
+      "text": "@bareclaude-haiku-4-5",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|@bare|medium": {
+    "row": "Default model@bareclaude-haiku-4-5·medium",
+    "trigger": {
+      "text": "@bareclaude-haiku-4-5",
+      "ariaLabel": null
+    },
+    "dangling": "@bareNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|@fast:high|": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5high thinking·highrole",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5high thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@fast:high|medium": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5high thinking·medium",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5high thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@fast|": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5low thinking·lowrole",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5low thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@fast|medium": {
+    "row": "Default model@fastanthropic/claude-haiku-4-5low thinking·medium",
+    "trigger": {
+      "text": "@fastanthropic/claude-haiku-4-5low thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@planning|": {
+    "row": "Default model@planninganthropic/claude-opus-4-5",
+    "trigger": {
+      "text": "@planninganthropic/claude-opus-4-5",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@planning|medium": {
+    "row": "Default model@planninganthropic/claude-opus-4-5·medium",
+    "trigger": {
+      "text": "@planninganthropic/claude-opus-4-5",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@reviewer|": {
+    "row": "Default model@revieweropenai/gpt-5-minimedium thinking·mediumrole",
+    "trigger": {
+      "text": "@revieweropenai/gpt-5-minimedium thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@reviewer|medium": {
+    "row": "Default model@revieweropenai/gpt-5-minimedium thinking·medium",
+    "trigger": {
+      "text": "@revieweropenai/gpt-5-minimedium thinking",
+      "ariaLabel": null
+    },
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|@unknownrole|": {
+    "row": "Default model@unknownroleNo model assigned",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|@unknownrole|medium": {
+    "row": "Default model@unknownroleNo model assigned·medium",
+    "trigger": {
+      "text": "@unknownroleNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@unknownroleNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|@vision|": {
+    "row": "Default model@visionNo model assigned",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|@vision|medium": {
+    "row": "Default model@visionNo model assigned·medium",
+    "trigger": {
+      "text": "@visionNo model assigned",
+      "ariaLabel": null
+    },
+    "dangling": "@visionNo model assignedhas no model assigned.New sessions use pi's own default model until it is assigned."
+  },
+  "role-ui/default-model-page|standard|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5·medium",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard||": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/default-model-page|standard||medium": {
+    "row": "Default modelno model·off",
+    "trigger": null,
+    "dangling": null
+  },
+  "role-ui/drift|absent|@bare|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@bare|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@fast:high|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@fast:high|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@fast|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@fast|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@planning|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@planning|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@reviewer|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@reviewer|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@unknownrole|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@unknownrole|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@vision|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|@vision|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|anthropic/claude-opus-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|absent|anthropic/claude-opus-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|absent|claude-haiku-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent|claude-haiku-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|absent||": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|absent||medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|@bare|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@bare|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@fast:high|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "high"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|@fast:high|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|@fast|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "low"
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@fast|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|@planning|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@planning|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@reviewer|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@reviewer|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@unknownrole|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@unknownrole|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@vision|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|@vision|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|anthropic/claude-opus-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|anthropic/claude-opus-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only|claude-haiku-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only|claude-haiku-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|fast-only||": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|fast-only||medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@bare|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@bare|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@fast:high|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "high"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@fast:high|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@fast|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "low"
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@fast|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@planning|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@planning|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@reviewer|": {
+    "dashboardDefaults": {
+      "defaultModel": "openai/gpt-5-mini",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@reviewer|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "openai/gpt-5-mini",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|@unknownrole|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@unknownrole|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@vision|": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|@vision|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|anthropic/claude-opus-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|anthropic/claude-opus-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "anthropic/claude-opus-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard|claude-haiku-4-5|": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard|claude-haiku-4-5|medium": {
+    "dashboardDefaults": {
+      "defaultModel": "claude-haiku-4-5",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/drift|standard||": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": ""
+    },
+    "drift": null
+  },
+  "role-ui/drift|standard||medium": {
+    "dashboardDefaults": {
+      "defaultModel": "",
+      "defaultThinkingLevel": "medium"
+    },
+    "drift": "pi's default model differs from the dashboard default.Apply dashboard default to pi"
+  },
+  "role-ui/home-status|absent": {
+    "rolesFromRows": {},
+    "status": {}
+  },
+  "role-ui/home-status|fast-only": {
+    "rolesFromRows": {
+      "fast": "anthropic/claude-haiku-4-5:low"
+    },
+    "status": {
+      "fast": "anthropic/claude-haiku-4-5:low"
+    }
+  },
+  "role-ui/home-status|standard": {
+    "rolesFromRows": {
+      "planning": "anthropic/claude-opus-4-5",
+      "coding": "openai/gpt-5:high",
+      "fast": "anthropic/claude-haiku-4-5:low",
+      "naming": "openai/gpt-5-mini",
+      "reviewer": "openai/gpt-5-mini:medium",
+      "vendorfree": "openrouter/vendor:free",
+      "upper": "anthropic/claude-haiku-4-5:HIGH",
+      "bare": "claude-haiku-4-5",
+      "ghost": "nope/missing-model"
+    },
+    "status": {
+      "planning": "anthropic/claude-opus-4-5",
+      "coding": "openai/gpt-5:high",
+      "fast": "anthropic/claude-haiku-4-5:low",
+      "naming": "openai/gpt-5-mini",
+      "reviewer": "openai/gpt-5-mini:medium",
+      "vendorfree": "openrouter/vendor:free",
+      "upper": "anthropic/claude-haiku-4-5:HIGH",
+      "ghost": "nope/missing-model"
+    }
+  },
+  "role-ui/role-ref|model-selector-trigger|@fast": {
+    "token": "@fast",
+    "visibleModel": "claude-haiku-4-5",
+    "chip": "low",
+    "textContent": "@fastanthropic/claude-haiku-4-5low thinking",
+    "ariaLabel": null
+  },
+  "role-ui/role-ref|roles-tab-row|@fast": {
+    "token": "@fast",
+    "visibleModel": "claude-haiku-4-5",
+    "chip": "low",
+    "textContent": "@fastanthropic/claude-haiku-4-5low thinking",
+    "ariaLabel": null
+  },
+  "role-ui/sessions-row|absent|@bare|": {
+    "row": "Default model@bareOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@bare|medium": {
+    "row": "Default model@bare · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@fast:high|": {
+    "row": "Default model@fast:highOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@fast:high|medium": {
+    "row": "Default model@fast:high · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@fast|": {
+    "row": "Default model@fastOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@fast|medium": {
+    "row": "Default model@fast · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@planning|": {
+    "row": "Default model@planningOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@planning|medium": {
+    "row": "Default model@planning · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@reviewer|": {
+    "row": "Default model@reviewerOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@reviewer|medium": {
+    "row": "Default model@reviewer · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@unknownrole|": {
+    "row": "Default model@unknownroleOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@unknownrole|medium": {
+    "row": "Default model@unknownrole · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@vision|": {
+    "row": "Default model@visionOpen in Models"
+  },
+  "role-ui/sessions-row|absent|@vision|medium": {
+    "row": "Default model@vision · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5Open in Models"
+  },
+  "role-ui/sessions-row|absent|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5Open in Models"
+  },
+  "role-ui/sessions-row|absent|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|absent||": {
+    "row": "Default modelNot setOpen in Models"
+  },
+  "role-ui/sessions-row|absent||medium": {
+    "row": "Default modelNot setOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@bare|": {
+    "row": "Default model@bareOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@bare|medium": {
+    "row": "Default model@bare · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@fast:high|": {
+    "row": "Default model@fast:highOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@fast:high|medium": {
+    "row": "Default model@fast:high · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@fast|": {
+    "row": "Default model@fastOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@fast|medium": {
+    "row": "Default model@fast · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@planning|": {
+    "row": "Default model@planningOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@planning|medium": {
+    "row": "Default model@planning · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@reviewer|": {
+    "row": "Default model@reviewerOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@reviewer|medium": {
+    "row": "Default model@reviewer · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@unknownrole|": {
+    "row": "Default model@unknownroleOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@unknownrole|medium": {
+    "row": "Default model@unknownrole · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@vision|": {
+    "row": "Default model@visionOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|@vision|medium": {
+    "row": "Default model@vision · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5Open in Models"
+  },
+  "role-ui/sessions-row|fast-only|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5Open in Models"
+  },
+  "role-ui/sessions-row|fast-only|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only||": {
+    "row": "Default modelNot setOpen in Models"
+  },
+  "role-ui/sessions-row|fast-only||medium": {
+    "row": "Default modelNot setOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@bare|": {
+    "row": "Default model@bareOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@bare|medium": {
+    "row": "Default model@bare · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@fast:high|": {
+    "row": "Default model@fast:highOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@fast:high|medium": {
+    "row": "Default model@fast:high · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@fast|": {
+    "row": "Default model@fastOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@fast|medium": {
+    "row": "Default model@fast · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@planning|": {
+    "row": "Default model@planningOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@planning|medium": {
+    "row": "Default model@planning · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@reviewer|": {
+    "row": "Default model@reviewerOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@reviewer|medium": {
+    "row": "Default model@reviewer · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@unknownrole|": {
+    "row": "Default model@unknownroleOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@unknownrole|medium": {
+    "row": "Default model@unknownrole · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@vision|": {
+    "row": "Default model@visionOpen in Models"
+  },
+  "role-ui/sessions-row|standard|@vision|medium": {
+    "row": "Default model@vision · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|anthropic/claude-opus-4-5|": {
+    "row": "Default modelclaude-opus-4-5Open in Models"
+  },
+  "role-ui/sessions-row|standard|anthropic/claude-opus-4-5|medium": {
+    "row": "Default modelclaude-opus-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard|claude-haiku-4-5|": {
+    "row": "Default modelclaude-haiku-4-5Open in Models"
+  },
+  "role-ui/sessions-row|standard|claude-haiku-4-5|medium": {
+    "row": "Default modelclaude-haiku-4-5 · thinking mediumOpen in Models"
+  },
+  "role-ui/sessions-row|standard||": {
+    "row": "Default modelNot setOpen in Models"
+  },
+  "role-ui/sessions-row|standard||medium": {
+    "row": "Default modelNot setOpen in Models"
+  }
+}

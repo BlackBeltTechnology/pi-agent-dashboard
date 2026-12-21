@@ -86,7 +86,7 @@ async function buildApp() {
     browserGateway: { broadcastToAll: vi.fn() } as never,
     oauthRegistry: registryFor(anthropicFlow),
     oauthReady: Promise.resolve(),
-    radiusMcp: { service: () => ({}) as never, reload: async () => 0 },
+    radiusMcp: { service: () => ({}) as never, reload: async () => ({ reloaded: 0, deferred: 0 }) },
   });
   await fastify.ready();
   return fastify;

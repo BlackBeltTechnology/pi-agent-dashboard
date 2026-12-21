@@ -14,10 +14,10 @@ export default defineConfig({
     // See change: contention-harden-real-process-tests.
     testTimeout: 30_000,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
-    // Per-file HOME isolation: role-manager / model-resolve tests write
+    // Per-file HOME isolation: model-resolve / alias-seam tests write
     // ~/.pi/agent/providers.json and clobber each other across parallel forks
     // without it. Config-relative path so worktree-local source wins.
-    // See change: parallelize-test-suite.
+    // See change: parallelize-test-suite, extract-roles-from-core (role-manager moved out).
     setupFiles: [path.resolve(__dirname, "../shared/src/test-support/setup-home-perfile.ts")],
   },
   resolve: {

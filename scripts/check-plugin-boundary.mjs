@@ -55,6 +55,14 @@
  * manifests every run. Rows: `pluginLiteralRows` `{ file, literal, count, reason,
  * disposition: keep|fix }` — NEW above count, STALE below; malformed row = exit 2.
  *
+ * Role-vocabulary check (extract-roles-from-core D6): a non-test core source
+ * (`packages/{extension,server,shared,client,dashboard-plugin-runtime}/src`) naming role
+ * mechanics fails — providers.json role keys, role WS verbs / event channels, `/api/roles*`,
+ * `providers.json#roles`, `unresolved-role`, a default role ref (`@fast[:level]`) as a whole
+ * literal, or the identifiers `lookupRole` / `DEFAULT_ROLE_NAMES` / `loadRoleConfig` /
+ * `saveRoleConfig`. Rows: `roleVocabRows` `{ file, literal, count, reason, disposition: keep }`,
+ * at most `ROLE_VOCAB_KEEP_MAX` (4) — NEW above count, STALE below.
+ *
  * Unique ids: two plugin packages declaring one manifest id fail in every mode
  * (incl. --write-baseline), never allowlistable.
  *
@@ -65,7 +73,8 @@
  *
  * Exit: 0 ok, 1 violations, 2 script error. No dependencies beyond `typescript`.
  *
- * See change: decouple-plugins-from-core; update-flows-plugin (D8); enforce-plugin-boundary-in-ci.
+ * See change: decouple-plugins-from-core; update-flows-plugin (D8); enforce-plugin-boundary-in-ci;
+ * extract-roles-from-core (D6).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -597,6 +606,102 @@ function loadPluginLiteralRows(file) {
   return rows;
 }
 
+// ── Role-vocabulary check (extract-roles-from-core D6, testing strategy 6) ──
+const ROLE_VOCAB_CORE = [...LITERAL_CORE, "dashboard-plugin-runtime"];
+/** Mirrors the roles plugin's `DEFAULT_ROLE_NAMES` (core may not import it). */
+const ROLE_NAMES = ["planning", "coding", "compact", "fast", "vision", "research", "naming"];
+/**
+ * Role mechanics a core literal may not name: providers.json role keys, role WS verbs, role
+ * event channels (`role:x` — a bare `role:` namespace guard is not a channel), the role routes,
+ * the role-store / `#roles` paths, and a default role ref in code (`@fast`, `@fast:high`; user
+ * copy that mentions a role inside a sentence is not code).
+ */
+const ROLE_VOCAB_LITERAL = [
+  /^(roles|rolePresets|activePreset)$/,
+  /^role_(set|remove|preset_\w+)$|^roles_list$|request_roles/,
+  /^roles?:[\w-]/,
+  /providers\.json#roles/,
+  /\/api\/roles(?:$|[/?`])/,
+  /unresolved-role/,
+  new RegExp(`^@(${ROLE_NAMES.join("|")})(:\\w+)?$`),
+];
+/** Role-store / role-resolver identifiers core may not reference. */
+const ROLE_VOCAB_IDENTIFIERS = new Set(["lookupRole", "DEFAULT_ROLE_NAMES", "loadRoleConfig", "saveRoleConfig"]);
+/** Design D6: the role-vocabulary keep rows are exactly four (two `GET /api/roles*` tiers, `unresolved-role`, Home `roles`). */
+export const ROLE_VOCAB_KEEP_MAX = 4;
+
+const isRoleVocabScope = (rel) =>
+  ROLE_VOCAB_CORE.some((p) => rel.startsWith(`${PACKAGES}/${p}/src/`)) &&
+  SOURCE_FILE.test(rel) &&
+  !rel.endsWith(".d.ts") &&
+  !isTestFile(rel) &&
+  !rel.startsWith(`${PACKAGES}/client/src/generated/`);
+
+/** Every role-vocabulary literal / identifier in non-test core sources: `{ file, line, literal }`. */
+export function findRoleVocab(root) {
+  const out = [];
+  for (const rel of walk(path.join(root, PACKAGES), root)) {
+    if (!isRoleVocabScope(rel)) continue;
+    const content = fs.readFileSync(path.join(root, rel), "utf8");
+    const kind = rel.endsWith(".tsx") || rel.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
+    const visit = (n) => {
+      let text = null;
+      if (ts.isIdentifier(n)) {
+        if (ROLE_VOCAB_IDENTIFIERS.has(n.text)) text = n.text;
+      } else if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+        if (!isModuleSpecifier(n) && ROLE_VOCAB_LITERAL.some((re) => re.test(n.text))) text = n.text;
+      }
+      if (text !== null) out.push({ file: rel, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, literal: text });
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+/** Throws (script error) on a malformed `roleVocabRows` row: every row is a reasoned, counted `keep`. */
+function validateRoleVocabRows(rows) {
+  for (const r of rows) {
+    const name = `${r?.file} ${JSON.stringify(r?.literal)}`;
+    if (typeof r?.file !== "string" || typeof r?.literal !== "string") throw new Error(`roleVocabRows: row ${name} needs "file" and "literal"`);
+    if (!Number.isInteger(r.count) || r.count < 1) throw new Error(`roleVocabRows: row ${name} needs a positive integer "count"`);
+    if (typeof r.reason !== "string" || !r.reason.trim() || r.reason === PLACEHOLDER) throw new Error(`roleVocabRows: row ${name} needs a non-placeholder "reason"`);
+    if (r.disposition !== "keep") throw new Error(`roleVocabRows: row ${name} has disposition ${JSON.stringify(r.disposition)} (keep only — core carries no role debt)`);
+  }
+}
+
+/** Role-vocab hits vs counted `roleVocabRows` → NEW / STALE lines, plus a cap breach naming every row. */
+export function reconcileRoleVocab(hits, rows) {
+  const lines = [];
+  if (rows.length > ROLE_VOCAB_KEEP_MAX) {
+    lines.push(
+      `ROLE-VOCAB-KEEP ${rows.length} keep rows > ${ROLE_VOCAB_KEEP_MAX} (extract-roles-from-core D6): ${rows.map((r) => `${r.file} ${fmtLiteral(r.literal)}`).join("; ")} — remove the literal instead of widening the list`,
+    );
+  }
+  const groups = groupHits(hits);
+  const rowByKey = new Map(rows.map((r) => [literalKey(r), r]));
+  for (const [key, group] of groups) {
+    for (const h of group.slice(rowByKey.get(key)?.count ?? 0)) {
+      lines.push(`ROLE-VOCAB ${h.file}:${h.line} ${fmtLiteral(h.literal)} — core names no role mechanics; move it into the roles plugin or a generic alias seam`);
+    }
+  }
+  for (const r of rows) {
+    const found = groups.get(literalKey(r))?.length ?? 0;
+    if (found < r.count) lines.push(`STALE role-vocab row ${r.file} ${fmtLiteral(r.literal)} — count ${r.count}, found ${found}; lower the count or delete the row`);
+  }
+  return lines;
+}
+
+/** Optional `roleVocabRows` (`{ file, literal, count, reason, disposition: "keep" }`). */
+function loadRoleVocabRows(file) {
+  if (!fs.existsSync(file)) return [];
+  const rows = readJson(file)?.roleVocabRows;
+  if (rows === undefined) return [];
+  if (!Array.isArray(rows)) throw new Error(`${file}: "roleVocabRows" must be an array`);
+  return rows;
+}
+
 // ── Edge dispositions (D6), strict debt (D1) and debt-only-shrinks (D3) ──
 const EDGE_DISPOSITIONS = new Set(["integration-keep", "fix"]);
 const canKeep = (edge) => edge.kind === "test" || (edge.kind === "pkg" && edge.field === "devDependencies");
@@ -751,6 +856,7 @@ function writeBaseline(file, edges, pluginHits) {
   const rows = rebaseline(edges, loadRows(file));
   const hostRootImports = loadHostRows(file);
   const literalRows = loadLiteralRows(file);
+  const roleVocabRows = loadRoleVocabRows(file);
   // Always written, even empty: a base without the key skips the debt comparison (bootstrap only, D3).
   const pluginLiteralRows = rebaselinePluginLiterals(pluginHits, loadPluginLiteralRows(file));
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -759,6 +865,7 @@ function writeBaseline(file, edges, pluginHits) {
     ...(hostRootImports.length ? { hostRootImports } : {}),
     ...(literalRows.length ? { literalRows } : {}),
     pluginLiteralRows,
+    ...(roleVocabRows.length ? { roleVocabRows } : {}),
   };
   fs.writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`);
   return rows;
@@ -785,14 +892,17 @@ function main(argv) {
   const hostRows = opts.noAllowlist ? [] : loadHostRows(opts.allowlist);
   const literalRows = opts.noAllowlist ? [] : loadLiteralRows(opts.allowlist);
   const pluginRows = opts.noAllowlist ? [] : loadPluginLiteralRows(opts.allowlist);
+  const roleRows = opts.noAllowlist ? [] : loadRoleVocabRows(opts.allowlist);
   validateEdgeDispositions(rows);
   validatePluginLiteralRows(pluginRows);
+  validateRoleVocabRows(roleRows);
   const lines = [
     ...report(reconcile(edges, rows)),
     ...invalidKeeps(edges, rows),
     ...reconcileHostRoot(findHostRootImports(opts.root), hostRows, runtimeVersion(opts.root)),
     ...reconcileLiterals(findFlowLiterals(opts.root), literalRows),
     ...reconcilePluginLiterals(pluginHits, pluginRows),
+    ...reconcileRoleVocab(findRoleVocab(opts.root), roleRows),
     ...(debtBase ? debtGrowth(debtBase, rows, pluginRows) : []),
     ...(opts.strict ? strictDebt(edges, rows, pluginHits, pluginRows) : []),
   ];

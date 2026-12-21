@@ -117,7 +117,10 @@ describe("real-socket sink behaviour", () => {
     const results: RawResult[] = await Promise.all(streams);
     for (const r of results) expect(r.status).toBe(413);
     expect(c.reads).toHaveLength(220);
-    for (const n of c.reads) expect(n).toBeLessThanOrEqual(8192 + 1024 + 1);
+    // Bounded = the cap plus ONE socket read (the sink stops at the first data event past 8 KiB). TCP may
+    // coalesce the 1 KiB writes, so a read is not one write: CI saw 8192 + 2048 under load. 64 KiB is
+    // the socket read size; the point is 10 MiB streams are not read through.
+    for (const n of c.reads) expect(n).toBeLessThanOrEqual(8192 + 64 * 1024);
     expect(c.store.snapshot().dropped).toBe(220);
     expect(Object.keys(c.store.snapshot().counts.strict)).toHaveLength(0);
     const follow = await report(c, { headers: { "content-type": CT }, chunks: [valid()] }).done;

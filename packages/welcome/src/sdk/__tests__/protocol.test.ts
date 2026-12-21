@@ -1,10 +1,12 @@
 import {
   HOME_FRAME_VERBS,
   type HomeFrameMessage,
+  parseHomeEnvelope,
   parseHomeFrameMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/home-bridge.js";
 import { describe, expect, it } from "vitest";
-import { frameEnvelope, parseHomeParentMessage } from "../protocol";
+import { applyRolePresetHandler } from "../../../../roles-plugin/src/home-verb.js";
+import { frameEnvelope, type PluginFrameMessage, parseHomeParentMessage } from "../protocol";
 
 const env = (type: string, payload: unknown, extra: Record<string, unknown> = {}) => ({ pi: "home", v: 1, type, payload, ...extra });
 
@@ -15,7 +17,6 @@ describe("frameEnvelope → shared parseHomeFrameMessage", () => {
     { type: "openDialog", payload: { id: "pin" } },
     { type: "spawn", payload: { prompt: "hello" } },
     { type: "spawn", payload: { prompt: "hello", cwd: "/tmp/x" } },
-    { type: "applyRolePreset", payload: { roles: { coding: "anthropic/claude-sonnet" } } },
     { type: "refreshShots" },
     { type: "refreshShots", payload: { reset: true } },
     { type: "asset", id: "asset-1", payload: { path: "shots/en/dark/anatomy.webp" } },
@@ -31,6 +32,16 @@ describe("frameEnvelope → shared parseHomeFrameMessage", () => {
       expect(parsed).toEqual({ ok: true, value: msg });
     });
   }
+
+  // Plugin-owned since P7 (extract-roles-from-core D10): core passes only the generic
+  // envelope; the roles plugin's home-verb handler is the real validator.
+  it("applyRolePreset: generic envelope ok, unknown to the core parser, accepted by the roles plugin handler", () => {
+    const msg: PluginFrameMessage = { type: "applyRolePreset", payload: { roles: { coding: "anthropic/claude-sonnet" } } };
+    const envelope = frameEnvelope(msg);
+    expect(parseHomeEnvelope(envelope)).toEqual({ ok: true, value: { type: "applyRolePreset", payload: msg.payload } });
+    expect(parseHomeFrameMessage(envelope)).toEqual({ ok: false, reason: "unknown-verb" });
+    expect(applyRolePresetHandler.validate(envelope.payload)).toEqual({ ok: true, value: msg.payload.roles });
+  });
 });
 
 describe("parseHomeParentMessage", () => {

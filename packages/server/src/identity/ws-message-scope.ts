@@ -15,8 +15,7 @@
  *                      behavior). NOT owner-equality gated.
  *
  * Curation note: several `non-session` types carry a `sessionId` only as CONTEXT
- * for a global/workspace operation (e.g. `request_models`, `role_set`,
- * `list_files`) — those are deliberately NOT owner-gated. The inline-terminal
+ * for a global/workspace operation (e.g. `request_models`, `list_files`) — those are deliberately NOT owner-gated. The inline-terminal
  * commands (`open_inline_terminal`, `close_inline_terminal`) are NOT context-only: they
  * write events into the named session, so their HANDLERS owner-gate that session
  * (`terminal-handler.ts` `mayWriteSession`) while the host policy still decides the
@@ -121,13 +120,7 @@ export const NON_SESSION_MESSAGES: ReadonlySet<string> = new Set([
   "request_commands",
   "request_models",
   "request_providers",
-  "request_roles",
   "reset_folder_card_sections",
-  "role_preset_delete",
-  "role_preset_load",
-  "role_preset_save",
-  "role_remove",
-  "role_set",
   "set_card_section_visibility",
   "set_default_group_by",
   "set_focus_mode",

@@ -5,6 +5,10 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 import { SettingsPanel } from "../SettingsPanel.js";
 
 vi.mock("../../../lib/api/model-proxy-api.js", () => ({
@@ -48,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  installNoAliasProvider(false);
 });
 
 async function open(p: string, props: Record<string, unknown> = {}) {
@@ -155,13 +160,6 @@ describe("19.27 AE27 Default model & roles is the one home", () => {
 // settings-hotfix 8.1 / 8.2 (test-plan #H5, #H6): the Default model selector carries the thinking level.
 describe("H5 Default model selector sets the thinking level", () => {
   const level = (levels: string[]) => ({ provider: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", supportedThinkingLevels: levels });
-  const rolesBody = (planning: string | null, active: string | null = "Free", thinkingLevel?: string) => ({
-    object: "list",
-    data: [
-      { preset: null, active: active === null, roles: [planning ? { role: "planning", assigned: true, model: planning, ...(thinkingLevel ? { thinkingLevel } : {}) } : { role: "planning", assigned: false }, { role: "validate", assigned: false }] },
-      { preset: "Free", active: active === "Free", roles: [] },
-    ],
-  });
   const noRow = () => {
     expect(screen.queryByTestId("thinking")).toBeNull();
     expect(screen.queryByText("Thinking level", { selector: "span,label,div" })).toBeNull();
@@ -188,9 +186,10 @@ describe("H5 Default model selector sets the thinking level", () => {
     expect(within(await screen.findByTestId("default-model")).getByTestId("model-chip-level").textContent).toContain("high");
   });
 
+  // extract-roles-from-core P5: the Default model page reads the browser alias registry.
   it("(b) a role default shows the role's level tagged role; stored level stays empty", async () => {
     modelsReply = () => ok({ success: true, data: [level(["off", "low", "medium", "high"])] });
-    rolesReply = () => ok(rolesBody("anthropic/claude-sonnet-5-5", "Free", "medium"));
+    installBrowserAliasProvider({ planning: "anthropic/claude-sonnet-5-5:medium", validate: "" }, { loaded: true });
     config = { ...baseConfig, defaultModel: "@planning", defaultThinkingLevel: "" };
     await open("/settings/default-model");
     const row = await screen.findByTestId("default-model");
@@ -203,7 +202,7 @@ describe("H5 Default model selector sets the thinking level", () => {
 
   it("(c) a role with an unknown level shows no level and never off", async () => {
     modelsReply = () => ok({ success: true, data: [level(["off", "low", "high"])] });
-    rolesReply = () => ok(rolesBody("anthropic/claude-sonnet-5-5"));
+    installBrowserAliasProvider({ planning: "anthropic/claude-sonnet-5-5", validate: "" }, { loaded: true });
     config = { ...baseConfig, defaultModel: "@planning", defaultThinkingLevel: "" };
     await open("/settings/default-model");
     const row = await screen.findByTestId("default-model");
@@ -225,11 +224,12 @@ describe("H5 Default model selector sets the thinking level", () => {
   });
 });
 
+// extract-roles-from-core P5: resolution + active preset (`scope()`) come from the browser alias registry.
 describe("H6 Unresolved role Default model warning", () => {
-  const body = { object: "list", data: [{ preset: null, active: false, roles: [{ role: "validate", assigned: false }] }, { preset: "Free", active: true, roles: [] }] };
   it("(a) roles API 200 → one warning naming the role, the preset and pi's default", async () => {
     config = { ...baseConfig, defaultModel: "@validate", defaultThinkingLevel: "" };
-    rolesReply = () => ok(body);
+    const provider = installBrowserAliasProvider({ validate: "" }, { loaded: true });
+    provider.scope = () => "Free";
     await open("/settings/default-model");
     const notice = await screen.findByTestId("default-model-dangling");
     expect(screen.getAllByTestId("default-model-dangling")).toHaveLength(1);
@@ -237,12 +237,12 @@ describe("H6 Unresolved role Default model warning", () => {
     expect(notice.textContent).toContain("Free");
     expect(notice.textContent).toContain("pi's own default model");
   });
-  it("(b) roles API 500 → no such notice", async () => {
+  it("(b) roles API 500 (provider registered, aliases never loaded) → no such notice", async () => {
     config = { ...baseConfig, defaultModel: "@validate", defaultThinkingLevel: "" };
-    rolesReply = () => fail(500);
+    installBrowserAliasProvider(undefined, { loaded: true });
     await open("/settings/default-model");
-    await screen.findByTestId("default-model");
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/roles"))).toBe(true));
+    const row = await screen.findByTestId("default-model");
+    await waitFor(() => expect(row.textContent).toContain("@validate"));
     expect(screen.queryByTestId("default-model-dangling")).toBeNull();
   });
 });

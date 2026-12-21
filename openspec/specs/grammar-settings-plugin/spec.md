@@ -215,7 +215,7 @@ meets WCAG-AA contrast in every theme.
 
 ### Requirement: The grammar model MAY follow a model role
 
-The grammar model picker SHALL enable the model-selector Role tab. A role pick SHALL persist in the plugin config as a role ref (`@<role>[:<level>]`) alongside the existing direct `llm: { provider, model }` shape, and the plugin `configSchema` SHALL accept both. Each grammar check SHALL resolve a role ref at check time through the shared role resolver, so a role or preset change takes effect on the next check without re-saving grammar settings. An unresolved role SHALL fail the check with a distinct, user-visible "model role unassigned" outcome, never silently using another model.
+The grammar model picker SHALL enable the model-selector Role tab. A role pick SHALL persist in the plugin config as a role ref (`@<role>[:<level>]`) alongside the existing direct `llm: { provider, model }` shape, and the plugin `configSchema` SHALL accept both. Each grammar check SHALL resolve a role ref at check time through the server alias service `model.aliases` (capability `model-ref-aliases`), looked up on each check, so a role or preset change takes effect on the next check without re-saving grammar settings. An unresolved role, including one with no alias provider registered, SHALL fail the check with a distinct, user-visible "model role unassigned" outcome, never silently using another model.
 
 #### Scenario: Role pick persists as a role ref
 - **WHEN** the user picks `@fast` in the grammar model picker and the host Save Bar commits
@@ -233,6 +233,11 @@ The grammar model picker SHALL enable the model-selector Role tab. A role pick S
 #### Scenario: Direct model config is unchanged
 - **WHEN** the persisted grammar model is a direct `llm: { provider, model }`
 - **THEN** checks SHALL behave exactly as before this change
+
+#### Scenario: No alias provider fails visibly
+- **GIVEN** the roles plugin is disabled, so no alias provider is registered
+- **WHEN** the grammar model is `@fast` and a check runs
+- **THEN** the check SHALL fail with a "model role unassigned" outcome naming `@fast`
 
 ### Requirement: Grammar model prompt is readable
 The model-required prompt (`data-testid="grammar-model-required"`) SHALL render as a warning-severity callout with an icon at 12 px, not 10 px text, and the grammar model trigger SHALL show a role ref through the shared role-ref display.

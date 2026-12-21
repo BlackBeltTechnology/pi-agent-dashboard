@@ -13,6 +13,11 @@ import {
   type ModelConfigValue,
 } from "../../lib/state/ModelConfigContext.js";
 import { ModelSelector } from "../settings/ModelSelector.js";
+import {
+  aliasMapFromRows,
+  installBrowserAliasProvider,
+  installNoAliasProvider,
+} from "../../../../dashboard-plugin-runtime/src/test-support/alias-browser.js";
 
 const models: ModelInfo[] = [
   { provider: "anthropic", id: "claude-opus-4-7", name: "Claude Opus 4.7", reasoning: true, vision: true, contextWindow: 1_000_000, metadataSource: "catalog" },
@@ -501,12 +506,16 @@ describe("ModelSelector Role tab", () => {
       },
     ],
   };
+  /**
+   * Since P4 the picker reads the browser alias registry: a 2xx "roles API"
+   * is a registered `@` provider double serving `rolesBody`; a non-2xx one is
+   * no provider once client plugins finished loading.
+   */
   const stubRoles = (status: number) =>
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => rolesBody })),
-    );
-  afterEach(() => vi.unstubAllGlobals());
+    status >= 200 && status < 300
+      ? installBrowserAliasProvider(aliasMapFromRows(rolesBody.data[0]!.roles), { loaded: true })
+      : installNoAliasProvider();
+  afterEach(() => installNoAliasProvider(false));
 
   it("E26: Role tab only when allowRoles AND /api/roles is 2xx", async () => {
     for (const [allow, status, expected] of [
@@ -616,12 +625,12 @@ describe("ModelSelector retro-ux conformance", () => {
       },
     ],
   };
-  const stubRoles = (status = 200, rolesData: unknown = rolesBody) =>
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: status >= 200 && status < 300, status, json: async () => rolesData })),
-    );
-  afterEach(() => vi.unstubAllGlobals());
+  /** Since P4: a registered `@` provider double (2xx) or no provider (non-2xx); see the Role tab suite. */
+  const stubRoles = (status = 200, rolesData: { object?: string; data: Array<{ preset?: string | null; active?: boolean; roles: Array<{ role: string; assigned?: boolean }> }> } = rolesBody) =>
+    status >= 200 && status < 300
+      ? installBrowserAliasProvider(aliasMapFromRows(rolesData.data[0]!.roles), { loaded: true })
+      : installNoAliasProvider();
+  afterEach(() => installNoAliasProvider(false));
   const flush = () => act(async () => {});
   const four: ModelInfo[] = [
     { provider: "anthropic", id: "a-one" },
@@ -680,7 +689,7 @@ describe("ModelSelector retro-ux conformance", () => {
   });
 
   it("E5: trigger does not claim 'No model assigned' while roles are still loading", () => {
-    stubRoles(404);
+    installBrowserAliasProvider(undefined); // provider registered, first snapshot pending
     render(<ModelSelector current="@fast" models={models} onSelect={() => {}} favorites={[]} allowRoles />);
     const trigger = screen.getByTestId("model-selector-button");
     expect(trigger.textContent).toContain("@fast");

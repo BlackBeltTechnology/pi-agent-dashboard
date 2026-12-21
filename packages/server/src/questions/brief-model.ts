@@ -1,14 +1,22 @@
 /**
- * Server-side `@fast` resolution (D5). No server-side role resolver exists (the
- * lookup lives in the extension), so this composes the shared pieces:
- * providers.json → `parseRoleConfig` → `resolveModelRef('@fast')` → registry
- * lookup. ANY failure to reach a concrete registry model is `unavailable`
- * (never a throw, never a model call): unbound role, unknown model, null
- * registry, unreadable/malformed providers.json, no stream function.
+ * Server-side brief model resolution (D5). The ref to try comes from the user
+ * override `briefModelRef`, else the alias provider's `defaultRefs("brief")`
+ * (the roles plugin answers `["@fast"]`); it expands through the host
+ * `model.aliases` facade, read per call, then the registry lookup. ANY failure
+ * to reach a concrete registry model is `unavailable` (never a throw, never a
+ * model call): no ref, unexpanded alias, no provider, unknown model, null
+ * registry, unreadable/malformed providers.json (the file-health guard stays —
+ * the file holds credentials too), no stream function.
  * Pure over injected deps; production wiring is `brief-runtime.ts`.
- * See change: add-pending-question-stack.
+ * See changes: add-pending-question-stack, extract-roles-from-core (D2, D7).
  */
-import { parseRoleConfig, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import {
+  type AliasDefaultOverrides,
+  type AliasExpander,
+  type AliasPurpose,
+  aliasDefaultRefs,
+  resolveAliasRef,
+} from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 
 export type BriefModelResolution = { ok: true; model: unknown } | { ok: false; reason: string };
 
@@ -17,6 +25,10 @@ export interface BriefModelDeps {
   readProviders: () => Promise<string | undefined>;
   getRegistry: () => Promise<{ find(provider: string, modelId: string): Promise<unknown | null> } | null>;
   hasStreamFn: () => boolean;
+  /** Host alias facade (`model.aliases`), looked up per resolution. */
+  aliases: () => AliasExpander & { defaultRefs(purpose: AliasPurpose): string[] };
+  /** Dashboard config override keys (`briefModelRef`), read per resolution. */
+  readOverrides?: () => AliasDefaultOverrides | undefined;
 }
 
 export function createBriefModelResolver(deps: BriefModelDeps): () => Promise<BriefModelResolution> {
@@ -28,18 +40,20 @@ export function createBriefModelResolver(deps: BriefModelDeps): () => Promise<Br
       console.warn(`[questions] cannot read providers.json, brief generation unavailable: ${(err as Error).message}`);
       return { ok: false, reason: "providers.json unreadable" };
     }
-    let parsed: unknown = {};
     if (raw !== undefined) {
       try {
-        parsed = JSON.parse(raw);
+        JSON.parse(raw);
       } catch {
         // Constant message: a JSON parse error can quote file content (keys live in this file).
         console.warn("[questions] providers.json is not valid JSON, brief generation unavailable");
         return { ok: false, reason: "providers.json malformed" };
       }
     }
-    const ref = resolveModelRef("@fast", parseRoleConfig(parsed));
-    if (ref.unresolved || !ref.provider || !ref.id) return { ok: false, reason: ref.unresolved ?? "@fast does not resolve" };
+    const aliases = deps.aliases();
+    const refs = aliasDefaultRefs("brief", deps.readOverrides?.(), (p) => aliases.defaultRefs(p));
+    if (refs.length === 0) return { ok: false, reason: "no brief model configured" };
+    const ref = resolveAliasRef(refs[0] as string, aliases);
+    if (ref.unresolved || !ref.provider || !ref.id) return { ok: false, reason: ref.unresolved ?? `${refs[0]} does not resolve` };
     if (!deps.hasStreamFn()) return { ok: false, reason: "model runtime not initialized" };
     try {
       const registry = await deps.getRegistry();

@@ -33,6 +33,10 @@ On **Model proxy**, **Share models with other apps** gives editors, scripts and 
 
 ## Good to know
 
+- Roles come from the **Roles** plugin. With it turned off, the Roles section and the Role tab in model pickers are gone, and anything set to a role such as `@fast` (including a role chosen as the Default model) gets a "No alias provider answered" message instead of a model. A session started that way uses pi's own default model.
+- Sessions use roles through the Roles plugin's session bridge. If the server runs with `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`, sessions do not load that bridge, so a role asked for inside a session (for example by a subagent, or a role used as the Default model) does not resolve there and pi's own default model is used. The Settings pages still show what each role resolves to.
+- If the Default model is a role, it follows role changes straight away: switching preset or giving the role another model updates the Default model in every open tab. New sessions use the new model; running sessions keep theirs.
+- You can edit roles and presets without any session open.
 - Credentials you change apply to running sessions straight away.
 - Opening a session, or refreshing a session's model list, also refreshes the model lists of providers from packages in the background, at most once every 5 minutes.
 - A new app key is shown only once when you create it, so copy it then. Keep keys private and revoke a key you no longer need.

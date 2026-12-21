@@ -230,14 +230,19 @@ The surface SHALL reject values pi cannot use. An invalid value SHALL NOT be wri
 ### Requirement: Saving applies the policy to running sessions
 
 Because pi reads its settings once, at session construction, a settings write alone SHALL NOT be
-treated as applied. On a successful save the dashboard SHALL reload every connected session so the
-new policy takes effect immediately.
+treated as applied. On a successful save the dashboard SHALL request a reload for every connected session: idle sessions are reloaded at once, and busy sessions (see `headless-reload`) once they are idle, so a running turn, flow or background subagent is never interrupted.
 
 #### Scenario: Connected sessions are reloaded on save
 
 - **GIVEN** three sessions are connected to the dashboard
 - **WHEN** the user saves a new retry policy
-- **THEN** the dashboard SHALL dispatch a reload to each of the three sessions
+- **THEN** the dashboard SHALL request a reload for each of the three sessions
+
+#### Scenario: A busy session gets the policy once idle
+- **GIVEN** one of the connected sessions is in a retry backoff
+- **WHEN** the user saves a new retry policy
+- **THEN** that session SHALL NOT be reloaded during the backoff
+- **AND** SHALL be reloaded once its run has settled
 
 #### Scenario: A failed write does not reload anything
 

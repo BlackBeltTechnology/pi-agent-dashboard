@@ -1,0 +1,3 @@
+# alias-provider-registry.ts — index
+
+Host-owned server alias slot + `model.aliases` facade (D2). `createAliasProviderRegistry({log,warn,onFirstRegister})` → `{register(pluginId, {prefix, expand, defaultRefs?}), owner(prefix), facade{has, expand, defaultRefs}}`. One provider per prefix (refusal: one warn naming both plugins); same-plugin reload replaces without re-seed; `onFirstRegister` once per prefix (pi-default re-mirror seed); one log line per registration. Facade reads the slot per call; no provider → `{error: No alias provider answered…}` + one warn, `defaultRefs` → `[]`. See change: extract-roles-from-core (task 2.3).

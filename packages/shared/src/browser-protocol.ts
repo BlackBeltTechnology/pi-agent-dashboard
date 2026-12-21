@@ -12,7 +12,7 @@ import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
 import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, ContextBreakdownMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
-import type { ThinkingLevel } from "./role-schema.js";
+import type { ThinkingLevel } from "./model-ref.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
 import type { TerminalSession } from "./terminal-types.js";
 import type {
@@ -2324,51 +2324,6 @@ export interface PromptResponseBrowserMessage {
   images?: ImageContent[];
 }
 
-export interface RoleSetBrowserMessage {
-  type: "role_set";
-  sessionId: string;
-  role: string;
-  modelId: string;
-  /** Stored preset to write (settings-hotfix D3); absent = today's live path. */
-  preset?: string;
-}
-
-export interface RolePresetLoadBrowserMessage {
-  type: "role_preset_load";
-  sessionId: string;
-  presetName: string;
-}
-
-export interface RolePresetSaveBrowserMessage {
-  type: "role_preset_save";
-  sessionId: string;
-  presetName: string;
-  /** Copy this stored preset instead of the live roles (settings-hotfix D3). */
-  fromPreset?: string;
-}
-
-export interface RolePresetDeleteBrowserMessage {
-  type: "role_preset_delete";
-  sessionId: string;
-  presetName: string;
-}
-
-/**
- * Browser → server: remove a CUSTOM role. Forwarded to the target session
- * bridge which purges it via the `roles:remove` handler (built-ins rejected
- * server-side). See change: add-custom-roles-ui.
- */
-export interface RoleRemoveBrowserMessage {
-  type: "role_remove";
-  sessionId: string;
-  role: string;
-}
-
-export interface RequestRolesBrowserMessage {
-  type: "request_roles";
-  sessionId: string;
-}
-
 /**
  * Browser → server: the user invoked a Phase-1 module action / requested
  * row data. Server forwards via `piGateway.sendToSession` to the bridge,
@@ -2475,12 +2430,6 @@ export type BrowserToServerMessage =
   | ForceKillBrowserMessage
   | PluginConfigWriteBrowserMessage
   | PromptResponseBrowserMessage
-  | RoleSetBrowserMessage
-  | RolePresetLoadBrowserMessage
-  | RolePresetSaveBrowserMessage
-  | RolePresetDeleteBrowserMessage
-  | RoleRemoveBrowserMessage
-  | RequestRolesBrowserMessage
   | UiManagementBrowserMessage
   | SessionViewBrowserMessage
   | SessionUnviewBrowserMessage

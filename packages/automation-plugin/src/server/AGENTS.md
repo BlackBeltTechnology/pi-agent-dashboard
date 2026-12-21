@@ -13,7 +13,7 @@ Files in this directory. One row per source file.
 | `folder-scope-contributions.ts` | Folder-scope contribution axis (mirrors `collectActionRegistry`). → see `folder-scope-contributions.ts.AGENTS.md` |
 | `folder-work-source.ts` | `createFolderWorkSource({dir, visibilityTimeoutMs?, now?})` → `WorkSource<string>`. → see `folder-work-source.ts.AGENTS.md` |
 | `index.ts` | registerPlugin. Mounts REST routes synchronously; defers engine init via queueMicrotask (avoids blocking boot… → see `index.ts.AGENTS.md` |
-| `model-resolver.ts` | `resolveModel(model, {readRoles, defaultModel})`. `@role` → providers.json#roles; bare id passthrough;… → see `model-resolver.ts.AGENTS.md` |
+| `model-resolver.ts` | `resolveModel(model, {aliases, defaultModel})`. `@role` → `model.aliases` facade; bare id passthrough;… → see `model-resolver.ts.AGENTS.md` |
 | `resolve-children.ts` | Pure fan-out resolution. `resolveChildren(automation, bound) → {specs: ChildSpec[]; truncated}` expands… → see `resolve-children.ts.AGENTS.md` |
 | `role-usage.ts` | `automationRoleUsage(discovered)` → entries for automations whose `model` is a role ref (feeds `registerUsage`). See change: add-role-aware-model-refs. |
 | `routes.ts` | Mounts `/api/plugins/automation/{list,runs,result,create}` + DELETE. → see `routes.ts.AGENTS.md` |

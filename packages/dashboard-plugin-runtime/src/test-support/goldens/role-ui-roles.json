@@ -1,0 +1,381 @@
+{
+  "role-ui-roles/absent|errors": {
+    "addHint": "✗ Use letters, digits, - or _ only; must start with a letter or digit",
+    "presetError": null,
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
+      }
+    ]
+  },
+  "role-ui-roles/absent|section": {
+    "tabs": [
+      {
+        "id": "roles-preset-tab-__live__",
+        "selected": "true",
+        "text": "Live roles"
+      }
+    ],
+    "status": "Live roles. Changes apply to new sessions.",
+    "unassignedNote": "No roles assigned. Every role uses the Default model until you pick one.",
+    "rows": [
+      "@planningUse default model",
+      "@codingUse default model",
+      "@compactUse default model",
+      "@fastUse default model",
+      "@visionUse default model",
+      "@researchUse default model",
+      "@namingUse default model"
+    ]
+  },
+  "role-ui-roles/absent|staged-edit": {
+    "staged": {
+      "tabs": [
+        {
+          "id": "roles-preset-tab-__live__",
+          "selected": "true",
+          "text": "Live roles"
+        }
+      ],
+      "status": "Live roles. Changes apply to new sessions.",
+      "unassignedNote": null,
+      "rows": [
+        "@planningUse default model",
+        "@codingUse default model",
+        "@compactUse default model",
+        "@fastUnsavedgpt-5-mini·off",
+        "@visionUse default model",
+        "@researchUse default model",
+        "@namingUse default model"
+      ]
+    },
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
+      }
+    ],
+    "picked": "gpt-5-miniopenai/gpt-5-mini"
+  },
+  "role-ui-roles/empty-roles|errors": {
+    "addHint": "✗ Use letters, digits, - or _ only; must start with a letter or digit",
+    "presetError": null,
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
+      }
+    ]
+  },
+  "role-ui-roles/empty-roles|section": {
+    "tabs": [
+      {
+        "id": "roles-preset-tab-__live__",
+        "selected": "true",
+        "text": "Live roles"
+      }
+    ],
+    "status": "Live roles. Changes apply to new sessions.",
+    "unassignedNote": "No roles assigned. Every role uses the Default model until you pick one.",
+    "rows": [
+      "@planningUse default model",
+      "@codingUse default model",
+      "@compactUse default model",
+      "@fastUse default model",
+      "@visionUse default model",
+      "@researchUse default model",
+      "@namingUse default model"
+    ]
+  },
+  "role-ui-roles/empty-roles|staged-edit": {
+    "staged": {
+      "tabs": [
+        {
+          "id": "roles-preset-tab-__live__",
+          "selected": "true",
+          "text": "Live roles"
+        }
+      ],
+      "status": "Live roles. Changes apply to new sessions.",
+      "unassignedNote": null,
+      "rows": [
+        "@planningUse default model",
+        "@codingUse default model",
+        "@compactUse default model",
+        "@fastUnsavedgpt-5-mini·off",
+        "@visionUse default model",
+        "@researchUse default model",
+        "@namingUse default model"
+      ]
+    },
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
+      }
+    ],
+    "picked": "gpt-5-miniopenai/gpt-5-mini"
+  },
+  "role-ui-roles/fast-only|errors": {
+    "addHint": "✗ Use letters, digits, - or _ only; must start with a letter or digit",
+    "presetError": null,
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
+      }
+    ]
+  },
+  "role-ui-roles/fast-only|section": {
+    "tabs": [
+      {
+        "id": "roles-preset-tab-__live__",
+        "selected": "true",
+        "text": "Live roles"
+      }
+    ],
+    "status": "Live roles. Changes apply to new sessions.",
+    "unassignedNote": null,
+    "rows": [
+      "@planningUse default model",
+      "@codingUse default model",
+      "@compactUse default model",
+      "@fastclaude-haiku-4-5·low",
+      "@visionUse default model",
+      "@researchUse default model",
+      "@namingUse default model"
+    ]
+  },
+  "role-ui-roles/fast-only|staged-edit": {
+    "staged": {
+      "tabs": [
+        {
+          "id": "roles-preset-tab-__live__",
+          "selected": "true",
+          "text": "Live roles"
+        }
+      ],
+      "status": "Live roles. Changes apply to new sessions.",
+      "unassignedNote": null,
+      "rows": [
+        "@planningUse default model",
+        "@codingUse default model",
+        "@compactUse default model",
+        "@fastUnsavedgpt-5-mini·low",
+        "@visionUse default model",
+        "@researchUse default model",
+        "@namingUse default model"
+      ]
+    },
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini:low"
+          }
+        }
+      }
+    ],
+    "picked": "gpt-5-miniopenai/gpt-5-mini"
+  },
+  "role-ui-roles/malformed|errors": {
+    "addHint": "✗ Use letters, digits, - or _ only; must start with a letter or digit",
+    "presetError": null,
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/preset",
+        "body": {
+          "action": "save-as",
+          "name": "cheap"
+        }
+      }
+    ]
+  },
+  "role-ui-roles/malformed|section": {
+    "tabs": [
+      {
+        "id": "roles-preset-tab-__live__",
+        "selected": "true",
+        "text": "Live roles"
+      }
+    ],
+    "status": "Live roles. Changes apply to new sessions.",
+    "unassignedNote": "No roles assigned. Every role uses the Default model until you pick one.",
+    "rows": [
+      "@planningUse default model",
+      "@codingUse default model",
+      "@compactUse default model",
+      "@fastUse default model",
+      "@visionUse default model",
+      "@researchUse default model",
+      "@namingUse default model"
+    ]
+  },
+  "role-ui-roles/malformed|staged-edit": {
+    "staged": {
+      "tabs": [
+        {
+          "id": "roles-preset-tab-__live__",
+          "selected": "true",
+          "text": "Live roles"
+        }
+      ],
+      "status": "Live roles. Changes apply to new sessions.",
+      "unassignedNote": null,
+      "rows": [
+        "@planningUse default model",
+        "@codingUse default model",
+        "@compactUse default model",
+        "@fastUnsavedgpt-5-mini·off",
+        "@visionUse default model",
+        "@researchUse default model",
+        "@namingUse default model"
+      ]
+    },
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini"
+          }
+        }
+      }
+    ],
+    "picked": "gpt-5-miniopenai/gpt-5-mini"
+  },
+  "role-ui-roles/role-ref|used-by|@fast": {
+    "token": "@fast",
+    "visibleModel": "claude-haiku-4-5",
+    "chip": "low",
+    "textContent": "@fastanthropic/claude-haiku-4-5low thinking",
+    "ariaLabel": null
+  },
+  "role-ui-roles/standard|errors": {
+    "addHint": "✗ Use letters, digits, - or _ only; must start with a letter or digit",
+    "presetError": "A preset named cheap already exists.",
+    "dispatched": []
+  },
+  "role-ui-roles/standard|section": {
+    "tabs": [
+      {
+        "id": "roles-preset-tab-__live__",
+        "selected": "true",
+        "text": "Live roles"
+      },
+      {
+        "id": "roles-preset-tab-cheap",
+        "selected": "false",
+        "text": "cheap"
+      }
+    ],
+    "status": "Live roles. Changes apply to new sessions.",
+    "unassignedNote": null,
+    "rows": [
+      "@planningclaude-opus-4-5·off",
+      "@codinggpt-5·high",
+      "@compactUse default model",
+      "@fastclaude-haiku-4-5·low",
+      "@visionUse default model",
+      "@naminggpt-5-mini·off",
+      "@bareclaude-haiku-4-5·off×",
+      "@ghostnope/missing-model·off×",
+      "@reviewergpt-5-mini·medium×",
+      "@scribeUse default model×",
+      "@upperanthropic/claude-haiku-4-5:HIGH·off×",
+      "@vendorfreevendor:free·off×"
+    ]
+  },
+  "role-ui-roles/standard|staged-edit": {
+    "staged": {
+      "tabs": [
+        {
+          "id": "roles-preset-tab-__live__",
+          "selected": "true",
+          "text": "Live roles"
+        },
+        {
+          "id": "roles-preset-tab-cheap",
+          "selected": "false",
+          "text": "cheap"
+        }
+      ],
+      "status": "Live roles. Changes apply to new sessions.",
+      "unassignedNote": null,
+      "rows": [
+        "@planningclaude-opus-4-5·off",
+        "@codinggpt-5·high",
+        "@compactUse default model",
+        "@fastUnsavedgpt-5-mini·low",
+        "@visionUse default model",
+        "@naminggpt-5-mini·off",
+        "@bareclaude-haiku-4-5·off×",
+        "@ghostnope/missing-model·off×",
+        "@reviewergpt-5-mini·medium×",
+        "@scribeUse default model×",
+        "@upperanthropic/claude-haiku-4-5:HIGH·off×",
+        "@vendorfreevendor:free·off×"
+      ]
+    },
+    "dispatched": [
+      {
+        "route": "/api/plugins/roles/batch",
+        "body": {
+          "set": {
+            "fast": "openai/gpt-5-mini:low"
+          }
+        }
+      }
+    ],
+    "picked": "gpt-5-miniopenai/gpt-5-mini"
+  },
+  "role-ui-roles/used-by|": {
+    "usedBy": "Used by@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@bare": {
+    "usedBy": "Used by@bareanthropic/claude-haiku-4-5dashboard.defaultModel · Default model (new sessions)@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@fast": {
+    "usedBy": "Used by@fastanthropic/claude-haiku-4-5low thinkingdashboard.defaultModel · Default model (new sessions)automation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@fast:high": {
+    "usedBy": "Used by@fastanthropic/claude-haiku-4-5low thinkingdashboard.defaultModel · Default model (new sessions)automation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@planning": {
+    "usedBy": "Used by@planninganthropic/claude-opus-4-5dashboard.defaultModel · Default model (new sessions)@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@reviewer": {
+    "usedBy": "Used by@revieweropenai/gpt-5-minimedium thinkingdashboard.defaultModel · Default model (new sessions)automation · review@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly"
+  },
+  "role-ui-roles/used-by|@unknownrole": {
+    "usedBy": "Used by@unknownroleNo model assigneddashboard.defaultModel · Default model (new sessions)@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|@vision": {
+    "usedBy": "Used by@visionNo model assigneddashboard.defaultModel · Default model (new sessions)@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|anthropic/claude-opus-4-5": {
+    "usedBy": "Used by@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  },
+  "role-ui-roles/used-by|claude-haiku-4-5": {
+    "usedBy": "Used by@fastanthropic/claude-haiku-4-5low thinkingautomation · nightly@revieweropenai/gpt-5-minimedium thinkingautomation · review"
+  }
+}

@@ -1,0 +1,5284 @@
+{
+  "resolver/absent": {
+    "roleConfig": {
+      "roles": {},
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "",
+      "vision": "",
+      "research": "",
+      "naming": ""
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/absent|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/absent|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {},
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/absent|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {},
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/absent|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {},
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/absent|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {},
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/absent|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {},
+      "reason": "role 'fast' not configured yet"
+    }
+  },
+  "resolver/absent|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {},
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/absent|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {},
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/absent|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast:high' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {},
+      "reason": "role 'fast:high' not configured yet"
+    }
+  },
+  "resolver/absent|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {},
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/absent|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "unresolved": "role 'naming' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "naming",
+      "reason": "role 'naming' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'naming' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {},
+      "reason": "role 'naming' not configured yet"
+    }
+  },
+  "resolver/absent|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {},
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/absent|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {},
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/absent|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {},
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/absent|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {},
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/absent|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {},
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/absent|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {},
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/absent|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {},
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/absent|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {},
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/absent|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {},
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/absent|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {},
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/absent|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/absent|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/absent|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/absent|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/absent|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/absent|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {},
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/absent|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {},
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/empty-roles": {
+    "roleConfig": {
+      "roles": {},
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "",
+      "vision": "",
+      "research": "",
+      "naming": ""
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/empty-roles|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/empty-roles|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {},
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {},
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {},
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {},
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {},
+      "reason": "role 'fast' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {},
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {},
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast:high' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {},
+      "reason": "role 'fast:high' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {},
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "unresolved": "role 'naming' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "naming",
+      "reason": "role 'naming' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'naming' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {},
+      "reason": "role 'naming' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {},
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {},
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {},
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {},
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {},
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {},
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {},
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {},
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {},
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/empty-roles|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {},
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/empty-roles|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/empty-roles|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/empty-roles|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/empty-roles|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/empty-roles|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/empty-roles|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {},
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/empty-roles|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {},
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/fast-only": {
+    "roleConfig": {
+      "roles": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "anthropic/claude-haiku-4-5:low",
+      "vision": "",
+      "research": "",
+      "naming": ""
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/fast-only|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/fast-only|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/fast-only|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/fast-only|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/fast-only|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/fast-only|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-haiku-4-5:low"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "resolved": "anthropic/claude-haiku-4-5:low"
+    }
+  },
+  "resolver/fast-only|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/fast-only|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/fast-only|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/fast-only|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/fast-only|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "unresolved": "role 'naming' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "naming",
+      "reason": "role 'naming' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'naming' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'naming' not configured yet"
+    }
+  },
+  "resolver/fast-only|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/fast-only|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/fast-only|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/fast-only|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/fast-only|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/fast-only|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/fast-only|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/fast-only|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/fast-only|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/fast-only|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/fast-only|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/fast-only|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/fast-only|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/fast-only|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/fast-only|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/fast-only|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/fast-only|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low"
+      },
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/malformed": {
+    "roleConfig": {
+      "roles": {},
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "",
+      "vision": "",
+      "research": "",
+      "naming": ""
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/malformed|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/malformed|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {},
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/malformed|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {},
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/malformed|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {},
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/malformed|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {},
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/malformed|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {},
+      "reason": "role 'fast' not configured yet"
+    }
+  },
+  "resolver/malformed|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {},
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/malformed|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {},
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/malformed|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast:high' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {},
+      "reason": "role 'fast:high' not configured yet"
+    }
+  },
+  "resolver/malformed|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {},
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/malformed|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "unresolved": "role 'naming' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "naming",
+      "reason": "role 'naming' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'naming' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {},
+      "reason": "role 'naming' not configured yet"
+    }
+  },
+  "resolver/malformed|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {},
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/malformed|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {},
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/malformed|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {},
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/malformed|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {},
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/malformed|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {},
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/malformed|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {},
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/malformed|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {},
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/malformed|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {},
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/malformed|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {},
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/malformed|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {},
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/malformed|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/malformed|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/malformed|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {},
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/malformed|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/malformed|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {},
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/malformed|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {},
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/malformed|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {},
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/naming-bare": {
+    "roleConfig": {
+      "roles": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "anthropic/claude-haiku-4-5",
+      "vision": "",
+      "research": "",
+      "naming": "claude-haiku-4-5"
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/naming-bare|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/naming-bare|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-haiku-4-5"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "resolver/naming-bare|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/naming-bare|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "naming",
+      "reason": "role 'naming' has no provider/ prefix"
+    },
+    "lookupRole": {
+      "literal": "claude-haiku-4-5"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "resolved": "claude-haiku-4-5"
+    }
+  },
+  "resolver/naming-bare|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/naming-bare|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/naming-bare|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-bare|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-bare|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/naming-bare|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-bare|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/naming-bare|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/naming-bare|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {
+        "naming": "claude-haiku-4-5",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/naming-ghost": {
+    "roleConfig": {
+      "roles": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "anthropic/claude-haiku-4-5",
+      "vision": "",
+      "research": "",
+      "naming": "nope/missing-model"
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/naming-ghost|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/naming-ghost|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-haiku-4-5"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "resolved": "anthropic/claude-haiku-4-5"
+    }
+  },
+  "resolver/naming-ghost|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/naming-ghost|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "naming",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "lookupRole": {
+      "literal": "nope/missing-model"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "resolved": "nope/missing-model"
+    }
+  },
+  "resolver/naming-ghost|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/naming-ghost|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {
+        "naming": "nope/missing-model",
+        "fast": "anthropic/claude-haiku-4-5"
+      },
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/naming-only": {
+    "roleConfig": {
+      "roles": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "rolePresets": [],
+      "activePreset": null
+    },
+    "overlay": {
+      "planning": "",
+      "coding": "",
+      "compact": "",
+      "fast": "",
+      "vision": "",
+      "research": "",
+      "naming": "openai/gpt-5-mini"
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "research",
+      "naming"
+    ]
+  },
+  "resolver/naming-only|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/naming-only|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/naming-only|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "unresolved": "role 'bare' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'bare' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'bare' not configured yet"
+    }
+  },
+  "resolver/naming-only|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'coding' not configured yet"
+    }
+  },
+  "resolver/naming-only|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "unresolved": "role 'coding' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "coding",
+      "reason": "role 'coding' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'coding:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'coding:low' not configured yet"
+    }
+  },
+  "resolver/naming-only|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'fast' not configured yet"
+    }
+  },
+  "resolver/naming-only|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-only|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/naming-only|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "unresolved": "role 'fast' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast",
+      "reason": "role 'fast' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'fast:high' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'fast:high' not configured yet"
+    }
+  },
+  "resolver/naming-only|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "unresolved": "role 'ghost' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "ghost",
+      "reason": "role 'ghost' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'ghost' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'ghost' not configured yet"
+    }
+  },
+  "resolver/naming-only|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "model": "openai/gpt-5-mini",
+      "provider": "openai",
+      "id": "gpt-5-mini"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "naming",
+      "provider": "openai",
+      "id": "gpt-5-mini"
+    },
+    "lookupRole": {
+      "literal": "openai/gpt-5-mini"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "resolved": "openai/gpt-5-mini"
+    }
+  },
+  "resolver/naming-only|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'planning' not configured yet"
+    }
+  },
+  "resolver/naming-only|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "unresolved": "role 'planning' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "planning",
+      "reason": "role 'planning' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'planning:minimal' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'planning:minimal' not configured yet"
+    }
+  },
+  "resolver/naming-only|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/naming-only|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/naming-only|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "unresolved": "role 'reviewer' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "reviewer",
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'reviewer' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'reviewer' not configured yet"
+    }
+  },
+  "resolver/naming-only|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/naming-only|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/naming-only|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "unresolved": "role 'upper' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "upper",
+      "reason": "role 'upper' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'upper' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'upper' not configured yet"
+    }
+  },
+  "resolver/naming-only|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "unresolved": "role 'vendorfree' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vendorfree",
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vendorfree' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'vendorfree' not configured yet"
+    }
+  },
+  "resolver/naming-only|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/naming-only|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-only|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/naming-only|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/naming-only|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/naming-only|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/naming-only|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/naming-only|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {
+        "naming": "openai/gpt-5-mini"
+      },
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  },
+  "resolver/standard": {
+    "roleConfig": {
+      "roles": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "rolePresets": [
+        {
+          "name": "cheap",
+          "roles": {
+            "fast": "openai/gpt-5-mini",
+            "presetonly": "anthropic/claude-haiku-4-5"
+          }
+        }
+      ],
+      "activePreset": null,
+      "roleNames": [
+        "reviewer",
+        "scribe",
+        "vendorfree",
+        "upper",
+        "bare",
+        "ghost"
+      ],
+      "removedRoles": [
+        "research"
+      ]
+    },
+    "overlay": {
+      "planning": "anthropic/claude-opus-4-5",
+      "coding": "openai/gpt-5:high",
+      "compact": "",
+      "fast": "anthropic/claude-haiku-4-5:low",
+      "vision": "",
+      "naming": "openai/gpt-5-mini",
+      "reviewer": "openai/gpt-5-mini:medium",
+      "scribe": "",
+      "vendorfree": "openrouter/vendor:free",
+      "upper": "anthropic/claude-haiku-4-5:HIGH",
+      "bare": "claude-haiku-4-5",
+      "ghost": "nope/missing-model"
+    },
+    "effective": [
+      "planning",
+      "coding",
+      "compact",
+      "fast",
+      "vision",
+      "naming",
+      "reviewer",
+      "scribe",
+      "vendorfree",
+      "upper",
+      "bare",
+      "ghost"
+    ]
+  },
+  "resolver/standard|@": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "",
+      "reason": "invalid role ref \"@\""
+    },
+    "lookupRole": {
+      "reason": "empty role name"
+    },
+    "legacyProbe": {
+      "ref": "@"
+    }
+  },
+  "resolver/standard|@bad name": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@bad name\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bad name",
+      "reason": "invalid role ref \"@bad name\""
+    },
+    "lookupRole": {
+      "reason": "role 'bad name' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@bad name",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'bad name' not configured yet"
+    }
+  },
+  "resolver/standard|@bare": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "bare",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "bare",
+      "reason": "role 'bare' has no provider/ prefix"
+    },
+    "lookupRole": {
+      "literal": "claude-haiku-4-5"
+    },
+    "legacyProbe": {
+      "ref": "@bare",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "claude-haiku-4-5"
+    }
+  },
+  "resolver/standard|@coding": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "model": "openai/gpt-5",
+      "provider": "openai",
+      "id": "gpt-5",
+      "level": "high"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "coding",
+      "provider": "openai",
+      "id": "gpt-5",
+      "level": "high"
+    },
+    "lookupRole": {
+      "literal": "openai/gpt-5:high"
+    },
+    "legacyProbe": {
+      "ref": "@coding",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "openai/gpt-5:high"
+    }
+  },
+  "resolver/standard|@coding:low": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "coding",
+      "model": "openai/gpt-5",
+      "provider": "openai",
+      "id": "gpt-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "coding",
+      "provider": "openai",
+      "id": "gpt-5",
+      "level": "low"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@coding:low",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/standard|@fast": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-haiku-4-5:low"
+    },
+    "legacyProbe": {
+      "ref": "@fast",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "anthropic/claude-haiku-4-5:low"
+    }
+  },
+  "resolver/standard|@fast:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:HIGH\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:HIGH",
+      "reason": "invalid role ref \"@fast:HIGH\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:HIGH",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'fast:HIGH' not configured yet"
+    }
+  },
+  "resolver/standard|@fast:bogus": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "unresolved": "invalid role ref \"@fast:bogus\""
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "fast:bogus",
+      "reason": "invalid role ref \"@fast:bogus\""
+    },
+    "lookupRole": {
+      "reason": "role 'fast:bogus' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@fast:bogus",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'fast:bogus' not configured yet"
+    }
+  },
+  "resolver/standard|@fast:high": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "fast",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "fast",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "high"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@fast:high",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/standard|@ghost": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "ghost",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "ghost",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "lookupRole": {
+      "literal": "nope/missing-model"
+    },
+    "legacyProbe": {
+      "ref": "@ghost",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "nope/missing-model"
+    }
+  },
+  "resolver/standard|@naming": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "naming",
+      "model": "openai/gpt-5-mini",
+      "provider": "openai",
+      "id": "gpt-5-mini"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "naming",
+      "provider": "openai",
+      "id": "gpt-5-mini"
+    },
+    "lookupRole": {
+      "literal": "openai/gpt-5-mini"
+    },
+    "legacyProbe": {
+      "ref": "@naming",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "openai/gpt-5-mini"
+    }
+  },
+  "resolver/standard|@planning": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "model": "anthropic/claude-opus-4-5",
+      "provider": "anthropic",
+      "id": "claude-opus-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "planning",
+      "provider": "anthropic",
+      "id": "claude-opus-4-5"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-opus-4-5"
+    },
+    "legacyProbe": {
+      "ref": "@planning",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "anthropic/claude-opus-4-5"
+    }
+  },
+  "resolver/standard|@planning:minimal": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "planning",
+      "model": "anthropic/claude-opus-4-5",
+      "provider": "anthropic",
+      "id": "claude-opus-4-5",
+      "level": "minimal"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "planning",
+      "provider": "anthropic",
+      "id": "claude-opus-4-5",
+      "level": "minimal"
+    },
+    "lookupRole": {
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    },
+    "legacyProbe": {
+      "ref": "@planning:minimal",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "throws": "Cannot read properties of undefined (reading 'trim')"
+    }
+  },
+  "resolver/standard|@presetonly": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "presetonly",
+      "unresolved": "role 'presetonly' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "presetonly",
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'presetonly' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@presetonly",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'presetonly' not configured yet"
+    }
+  },
+  "resolver/standard|@research": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "research",
+      "unresolved": "role 'research' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "research",
+      "reason": "role 'research' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'research' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@research",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'research' not configured yet"
+    }
+  },
+  "resolver/standard|@reviewer": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "reviewer",
+      "model": "openai/gpt-5-mini",
+      "provider": "openai",
+      "id": "gpt-5-mini",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "reviewer",
+      "provider": "openai",
+      "id": "gpt-5-mini",
+      "level": "medium"
+    },
+    "lookupRole": {
+      "literal": "openai/gpt-5-mini:medium"
+    },
+    "legacyProbe": {
+      "ref": "@reviewer",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "openai/gpt-5-mini:medium"
+    }
+  },
+  "resolver/standard|@scribe": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "scribe",
+      "unresolved": "role 'scribe' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "scribe",
+      "reason": "role 'scribe' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'scribe' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@scribe",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'scribe' not configured yet"
+    }
+  },
+  "resolver/standard|@unknownrole": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "unknownrole",
+      "unresolved": "role 'unknownrole' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "unknownrole",
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'unknownrole' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@unknownrole",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'unknownrole' not configured yet"
+    }
+  },
+  "resolver/standard|@upper": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "upper",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "upper",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "literal": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "legacyProbe": {
+      "ref": "@upper",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "anthropic/claude-haiku-4-5:HIGH"
+    }
+  },
+  "resolver/standard|@vendorfree": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vendorfree",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "role",
+      "role": "vendorfree",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "lookupRole": {
+      "literal": "openrouter/vendor:free"
+    },
+    "legacyProbe": {
+      "ref": "@vendorfree",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "resolved": "openrouter/vendor:free"
+    }
+  },
+  "resolver/standard|@vision": {
+    "resolveModelRef": {
+      "kind": "role",
+      "role": "vision",
+      "unresolved": "role 'vision' not configured yet"
+    },
+    "resolveDefaultModel": {
+      "kind": "unresolved",
+      "role": "vision",
+      "reason": "role 'vision' not configured yet"
+    },
+    "lookupRole": {
+      "reason": "role 'vision' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "@vision",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'vision' not configured yet"
+    }
+  },
+  "resolver/standard|anthropic/claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/standard|anthropic/claude-haiku-4-5:HIGH": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5:HIGH",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5:HIGH"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:HIGH"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:HIGH",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:HIGH' not configured yet"
+    }
+  },
+  "resolver/standard|anthropic/claude-haiku-4-5:medium": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "anthropic/claude-haiku-4-5",
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5",
+      "level": "medium"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "anthropic/claude-haiku-4-5:medium"
+    },
+    "lookupRole": {
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "anthropic/claude-haiku-4-5:medium",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'anthropic/claude-haiku-4-5:medium' not configured yet"
+    }
+  },
+  "resolver/standard|claude-haiku-4-5": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'claude-haiku-4-5' not configured yet"
+    }
+  },
+  "resolver/standard|claude-haiku-4-5:low": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "claude-haiku-4-5",
+      "level": "low"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "claude-haiku-4-5:low"
+    },
+    "lookupRole": {
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "claude-haiku-4-5:low",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'claude-haiku-4-5:low' not configured yet"
+    }
+  },
+  "resolver/standard|nope/missing-model": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "nope/missing-model",
+      "provider": "nope",
+      "id": "missing-model"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "nope/missing-model"
+    },
+    "lookupRole": {
+      "reason": "role 'nope/missing-model' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "nope/missing-model",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'nope/missing-model' not configured yet"
+    }
+  },
+  "resolver/standard|openrouter/vendor:free": {
+    "resolveModelRef": {
+      "kind": "direct",
+      "model": "openrouter/vendor:free",
+      "provider": "openrouter",
+      "id": "vendor:free"
+    },
+    "resolveDefaultModel": {
+      "kind": "concrete",
+      "value": "openrouter/vendor:free"
+    },
+    "lookupRole": {
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    },
+    "legacyProbe": {
+      "ref": "openrouter/vendor:free",
+      "available": {
+        "fast": "anthropic/claude-haiku-4-5:low",
+        "planning": "anthropic/claude-opus-4-5",
+        "coding": "openai/gpt-5:high",
+        "naming": "openai/gpt-5-mini",
+        "reviewer": "openai/gpt-5-mini:medium",
+        "vendorfree": "openrouter/vendor:free",
+        "upper": "anthropic/claude-haiku-4-5:HIGH",
+        "bare": "claude-haiku-4-5",
+        "ghost": "nope/missing-model"
+      },
+      "reason": "role 'openrouter/vendor:free' not configured yet"
+    }
+  }
+}

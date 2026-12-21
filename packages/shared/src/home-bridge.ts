@@ -5,6 +5,9 @@
  * one set of envelope types, verb allowlists and payload validators.
  *
  * Envelope (both directions): `{ pi: "home", v: 1, type, id?, payload }`.
+ * Core verbs only; plugin-owned verbs (e.g. the roles plugin's
+ * `applyRolePreset`) validate through the runtime home-verb registry and
+ * reach the parent via `parseHomeEnvelope` (change: extract-roles-from-core, D10).
  * Pure TS, no runtime deps, no DOM/Node imports.
  *
  * See change: add-welcome-tutorial (home-frame-bridge spec, design D4).
@@ -32,7 +35,6 @@ export const HOME_FRAME_VERBS = [
   "navigate",
   "openDialog",
   "spawn",
-  "applyRolePreset",
   "refreshShots",
   "asset",
 ] as const;
@@ -43,14 +45,13 @@ export type HomeFrameMessage =
   | { type: "navigate"; id?: string; payload: { to: string } }
   | { type: "openDialog"; id?: string; payload: { id: HomeDialogId } }
   | { type: "spawn"; id?: string; payload: { prompt: string; cwd?: string } }
-  | { type: "applyRolePreset"; id?: string; payload: { roles: Record<string, string> } }
   | { type: "refreshShots"; id?: string; payload?: { reset: true } }
   | { type: "asset"; id?: string; payload: { path: string } };
 
 /** What a tier may do with a verb. `confirm` = allowed only after an explicit user confirmation. */
 export type HomeVerbAccess = "allow" | "confirm" | "deny";
 
-const FIRST_PARTY_ONLY: ReadonlySet<HomeFrameVerb> = new Set(["openDialog", "applyRolePreset", "refreshShots"]);
+const FIRST_PARTY_ONLY: ReadonlySet<HomeFrameVerb> = new Set(["openDialog", "refreshShots"]);
 
 /** Tier allowlist (design D4 table). */
 export function homeVerbAccess(verb: HomeFrameVerb, tier: HomeTier): HomeVerbAccess {
@@ -108,22 +109,6 @@ function parseSpawn(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   return { ok: true, value: { type: "spawn", ...id, payload: { prompt, cwd } } };
 }
 
-function isRoleEntry(name: string, ref: unknown): ref is string {
-  return ROLE_NAME_RE.test(name) && typeof ref === "string" && ref.length <= 200 && ROLE_REF_RE.test(ref) && !CONTROL_CHARS.test(ref);
-}
-
-function parseApplyRolePreset(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
-  if (!isRecord(payload) || !isRecord(payload.roles)) return BAD_SCHEMA;
-  const entries = Object.entries(payload.roles);
-  if (entries.length === 0 || entries.length > 32) return BAD_SCHEMA;
-  const roles: Record<string, string> = {};
-  for (const [name, ref] of entries) {
-    if (!isRoleEntry(name, ref)) return BAD_SCHEMA;
-    roles[name] = ref;
-  }
-  return { ok: true, value: { type: "applyRolePreset", ...id, payload: { roles } } };
-}
-
 /** No payload = refresh; `{ reset: true }` = restore the shipped screenshots instead. Anything else is refused. */
 function parseRefreshShots(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   if (payload === undefined) return { ok: true, value: { type: "refreshShots", ...id } };
@@ -140,12 +125,19 @@ function parseAsset(id: IdPart, payload: unknown): HomeParse<HomeFrameMessage> {
   return { ok: true, value: { type: "asset", ...id, payload: { path } } };
 }
 
+/** The generic v1 envelope of a frame message (verb not checked; payload untouched). */
+export interface HomeEnvelope {
+  type: string;
+  id?: string;
+  payload: unknown;
+}
+
 /**
- * Validate an envelope + the verb's payload. Does NOT check origin/source or the tier;
- * the dispatcher does those. `cwd`/route/asset-path confinement checks that need
- * context (self folder) are in `isAllowedHomeNavigation` / the dispatcher.
+ * Validate only the generic envelope (`pi`, `v`, string `type`, optional `id`
+ * ≤ 128 chars). Plugin-owned verbs (home-verb handler registry) validate their
+ * own payload. See change: extract-roles-from-core (D10).
  */
-export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage> {
+export function parseHomeEnvelope(data: unknown): HomeParse<HomeEnvelope> {
   if (!isRecord(data) || data.pi !== HOME_BRIDGE_PI || typeof data.type !== "string") {
     return { ok: false, reason: "bad-envelope" };
   }
@@ -153,31 +145,35 @@ export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage
   if (data.id !== undefined && (typeof data.id !== "string" || data.id.length === 0 || data.id.length > 128)) {
     return { ok: false, reason: "bad-envelope" };
   }
-  const type = data.type;
+  return { ok: true, value: { type: data.type, ...(data.id === undefined ? {} : { id: data.id as string }), payload: data.payload } };
+}
+
+/**
+ * Validate an envelope + the verb's payload. Does NOT check origin/source or the tier;
+ * the dispatcher does those. `cwd`/route/asset-path confinement checks that need
+ * context (self folder) are in `isAllowedHomeNavigation` / the dispatcher.
+ */
+export function parseHomeFrameMessage(data: unknown): HomeParse<HomeFrameMessage> {
+  const env = parseHomeEnvelope(data);
+  if (!env.ok) return env;
+  const type = env.value.type;
   if (!isVerb(type)) return { ok: false, reason: "unknown-verb" };
-  const id: IdPart = data.id === undefined ? {} : { id: data.id as string };
+  const id: IdPart = env.value.id === undefined ? {} : { id: env.value.id };
   switch (type) {
     case "ready":
       return { ok: true, value: { type, ...id } };
     case "refreshShots":
-      return parseRefreshShots(id, data.payload);
+      return parseRefreshShots(id, env.value.payload);
     case "navigate":
-      return parseNavigate(id, data.payload);
+      return parseNavigate(id, env.value.payload);
     case "openDialog":
-      return parseOpenDialog(id, data.payload);
+      return parseOpenDialog(id, env.value.payload);
     case "spawn":
-      return parseSpawn(id, data.payload);
-    case "applyRolePreset":
-      return parseApplyRolePreset(id, data.payload);
+      return parseSpawn(id, env.value.payload);
     case "asset":
-      return parseAsset(id, data.payload);
+      return parseAsset(id, env.value.payload);
   }
 }
-
-/** Same rule as `role-name-validation.ts` (not imported: that file's contract is the editor UI). */
-const ROLE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-/** `provider/id[:level]` — no whitespace (control characters are refused separately). */
-const ROLE_REF_RE = /^[^\s/]+\/\S+$/;
 
 // ── Path / route confinement ──────────────────────────────────────────────────
 

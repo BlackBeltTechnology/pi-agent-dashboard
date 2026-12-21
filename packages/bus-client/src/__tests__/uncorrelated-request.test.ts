@@ -3,7 +3,7 @@
  * Triple: request_models (no requestId) · attempt exact await · client offers
  * structural match / REST fallback only (test-plan #A4).
  *
- * `request_models`/`request_providers`/`request_roles` carry NO requestId and
+ * `request_models`/`request_providers` carry NO requestId and
  * broadcast their `*_list` reply to all subscribers. The client must NOT pretend
  * an exact requestId round-trip exists; it reads the broadcast by STRUCTURAL
  * match (session id) instead.

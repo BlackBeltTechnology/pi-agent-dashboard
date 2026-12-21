@@ -20,7 +20,7 @@ import { getApiBase } from "../../lib/api/api-context.js";
 import { type BindReachability, collectTrustedEntries, pendingEffectiveHost, unreachableTrustedEntries } from "../../lib/gateway/gateway-config-ops.js";
 import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { displayTrustMode, parseTrustPosture, resolveClientTrustMode, type TrustPosture } from "../../lib/network-trust/trust-posture.js";
-import { resolvedMirrorDefaults, useRolesSnapshot } from "../../lib/roles/useRolesSnapshot.js";
+import { useResolvedMirrorDefaults } from "../../lib/roles/alias-default-view.js";
 import { needsAttention } from "../../lib/services/services-model.js";
 import { RESERVED_SETTINGS_LABELS, resolveSettingsPlacements } from "../../lib/settings-promotions.js";
 import { useShowPluginInternals } from "../../lib/state/plugin-internals-pref.js";
@@ -355,13 +355,10 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     () => mergeModelOptions(catalogueModels, availableModels ?? []),
     [catalogueModels, availableModels],
   );
-  // Live role map + active preset for an `@role` Default model (follow hint,
-  // role-derived level, resolved drift baseline). See change: default-model-follows-role (D3).
-  const rolesSnapshot = useRolesSnapshot();
-  const piDashboardDefaults = useMemo(
-    () => resolvedMirrorDefaults(original ?? undefined, rolesSnapshot.liveRows),
-    [original, rolesSnapshot.liveRows],
-  );
+  // Resolved drift baseline for an alias Default model, read from the browser
+  // alias registry (re-computed on its `subscribe`, #1358).
+  // See change: default-model-follows-role (D3), extract-roles-from-core (D3, D4).
+  const piDashboardDefaults = useResolvedMirrorDefaults(original ?? undefined);
   // LIVE gateway endpoint. The Pi Gateway Port field below is the CONFIGURED
   // value, and since the gateway became socket-by-default that number names a
   // port nothing is bound to — the field advertised a listener that did not
@@ -881,7 +878,6 @@ export function useSettingsController({ availableModels, onMessage, ws, onBack, 
     catalogueLoading,
     refetchCatalogue,
     defaultModelOptions,
-    rolesSnapshot,
     piDashboardDefaults,
     gatewayEndpoint,
     effectiveServerHeapMb,

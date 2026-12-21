@@ -9,29 +9,30 @@
  * `usePluginConfig<BuiltinsConfig>()` config. No new context primitive,
  * no per-session keying, no sentinel session id.
  *
- * Reuses the pre-existing role protocol (`role_set`, `role_preset_load`,
- * `role_preset_save`, `role_preset_delete`); no new WS messages are
- * introduced.
+ * Writes go to the roles plugin's own REST routes (`./roles-write-api.ts`: one
+ * atomic batch per tab Save, preset load / save-as / delete, custom-role
+ * removal); no live pi session is needed (change: extract-roles-from-core,
+ * divergence 2). A failed write surfaces its error and keeps the staged edits.
  *
  * **Deferred persistence (change: defer-role-persistence-with-save-reload).**
- * Picking a role no longer dispatches `role_set` immediately. Picks accumulate
- * in local `pending` state; a dirty marker renders per pill; the user clicks
- * Save to flush `pending` as per-role `role_set` dispatches, or Reload to
- * discard and re-read from disk via `request_roles`.
+ * Picking a role writes nothing. Picks accumulate in local `pending` state; a
+ * dirty marker renders per pill; the host Save commits one batch per dirty tab
+ * (tab order, stopping at the first failure), Reload discards.
  *
  * See change: fix-pi-flows-end-to-end (Group 5 — global roles refactor).
  * See change: defer-role-persistence-with-save-reload.
  */
 
-import { RoleRef, type RoleRefLabels, SettingsHelpTip, useAllSessions, usePluginConfig, usePluginSend, useSettingsDraftSource, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { RoleRef, type RoleRefLabels, SettingsHelpTip, useAllSessions, usePluginConfig, useSettingsDraftSource, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import { isValidRoleName } from "@blackbelt-technology/pi-dashboard-shared/role-name-validation.js";
-import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
-import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "@blackbelt-technology/pi-dashboard-shared/roles-prefill.js";
+import { isValidRoleName } from "./shared/role-name-validation.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { ROLES_PREFILL_EVENT, takeRolesPrefill } from "./shared/roles-prefill.js";
 import { mdiAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { postPresetAction, postRemoveRole, postRoleBatch } from "./roles-write-api.js";
 import { pickLiveSessionId, type RolesFeedState, useRolesFeed } from "./useRolesFeed.js";
 
 /** Tab key for the "Live roles" tab (no preset in use). Never a valid preset name. */
@@ -269,13 +270,8 @@ export function mergeFeedOverConfig(cfg: BuiltinsConfig | undefined, feed: Roles
 export function BuiltInRolesSettings() {
   const t = useT();
   const pluginCfg = usePluginConfig<BuiltinsConfig>();
-  const send = usePluginSend();
-  // pi-flows roles are GLOBAL, but the server's WS routing forwards
-  // role_set / role_preset_* messages to a specific pi session by id
-  // (`piGateway.sendToSession(msg.sessionId, ...)`). The bridge handler
-  // there ignores the routed sessionId and emits roles:* on its own
-  // session's pi.events bus — any live session works as a transport.
-  // Pick the first non-ended session as the routing target.
+  // Role writes need no session (REST); a live pi session only supplies the
+  // models list (`request_models`).
   const allSessions = useAllSessions();
   const liveSessionId = pickLiveSessionId(allSessions as ReadonlyArray<{ id: string; status?: string; driver?: string }>);
   // The live roles/models frames (plugin-local store) override the plugin
@@ -319,6 +315,8 @@ export function BuiltInRolesSettings() {
   // Presets just created with `+` that the next roles_list has not returned yet.
   const [created, setCreated] = useState<Array<{ name: string; roles: Record<string, string> }>>([]);
   const [presetError, setPresetError] = useState<string | null>(null);
+  // Last failed preset action / custom-role removal (route + status text).
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   const rolesMap = cfg?.roles ?? {};
   const usedBy = useRoleUsedBy(rolesMap);
@@ -414,13 +412,17 @@ export function BuiltInRolesSettings() {
   // See change: roles-standalone-defaults-and-local-install-detection.
   const hasAnyAssigned = Object.keys(tabBaseMap).some((role) => isAssigned(role));
 
-  // Discard with a stated handler at the single dispatch seam — a dropped role
-  // message silently leaves the UI showing a change the server never applied.
-  // See change: cleanup-client-plugin-promises.
-  const dispatch = (msg: unknown): void => {
-    void Promise.resolve(send(msg)).catch((err: unknown) => {
-      console.error("[roles-plugin] role dispatch failed:", err);
-    });
+  // Run one immediate write (preset action / custom-role removal): clear the
+  // last error, surface a failure in `roles-write-error`. See change: extract-roles-from-core.
+  const runWrite = (write: Promise<void>, onOk?: () => void, onFail?: () => void): void => {
+    setWriteError(null);
+    write.then(
+      () => onOk?.(),
+      (err: unknown) => {
+        onFail?.();
+        setWriteError(t("roleWriteFailed", { error: err instanceof Error ? err.message : String(err) }, `Role change failed: ${err instanceof Error ? err.message : String(err)}`));
+      },
+    );
   };
 
   /**
@@ -468,46 +470,31 @@ export function BuiltInRolesSettings() {
     setRole(role, joinRefLevel(inferProviderForBareId(base, models), level));
   }
 
-  /**
-   * Flush pending role changes: dispatch one `role_set` per dirty role,
-   * then optimistically clear `pending`. The inbound `roles_list` ack
-   * will auto-clean matching entries (D6); any role that didn't actually
-   * land (rare — server writes are sync) will remain absent from the
-   * server state, so the next render with the same `rolesMap` will not
-   * re-add it to pending — the user must re-pick.
-   *
-   * See change: defer-role-persistence-with-save-reload (D2).
-   */
-  function flushPending() {
-    if (!liveSessionId) return;
-    for (const [tab, entries] of Object.entries(pendingByTab)) {
-      for (const role of computeDirtyRoles(tabBase(tab), entries)) {
-        const newVal = entries[role];
-        const slashIdx = newVal.indexOf("/");
-        const provider = slashIdx > 0 ? newVal.slice(0, slashIdx) : "";
-        dispatch({
-          type: "role_set",
-          sessionId: liveSessionId,
-          role,
-          provider,
-          modelId: newVal,
-          // Live-roles edits carry no `preset` (today's path); every preset tab names its preset.
-          ...(tab !== LIVE_TAB && { preset: tab }),
-        });
-      }
-    }
-    setPendingByTab({});
-  }
-
   // Buffered source: pending role picks persist via the host Settings panel's
-  // unified Save (no section-local Save/Reload toolbar). commit flushes the
-  // staged role_set dispatches; reset discards pending (revert to disk state).
-  // The rolesMap effect above still auto-reconciles inbound acks/external edits.
-  // See change: unify-settings-save-contract.
+  // unified Save (no section-local Save/Reload toolbar). commit sends ONE
+  // atomic batch per dirty tab, in tab order (each preset tab names its preset,
+  // "Live roles" none), clearing each tab once its batch succeeds and stopping
+  // at the first failure — that tab and every later one stay dirty, and the
+  // error propagates to the Save bar. reset discards pending (revert to disk
+  // state). The rolesMap effect above still auto-reconciles acks/external edits.
+  // See changes: unify-settings-save-contract, extract-roles-from-core (D6).
   const commit = async () => {
-    if (!liveSessionId)
-      throw new Error(t("noLiveSession", undefined, "No live pi session to apply role changes"));
-    flushPending();
+    const order = (tab: string) => {
+      const i = tabNames.indexOf(tab);
+      return i < 0 ? tabNames.length : i;
+    };
+    const tabs = Object.keys(pendingByTab).sort((a, b) => order(a) - order(b));
+    for (const tab of tabs) {
+      const entries = pendingByTab[tab] ?? {};
+      const dirty = computeDirtyRoles(tabBase(tab), entries);
+      if (dirty.length === 0) continue;
+      const set = Object.fromEntries(dirty.map((role) => [role, entries[role]]));
+      await postRoleBatch({ ...(tab !== LIVE_TAB && { preset: tab }), set });
+      setPendingByTab((all) => {
+        const { [tab]: _saved, ...rest } = all;
+        return rest;
+      });
+    }
   };
   const reset = () => setPendingByTab({});
   useSettingsDraftSource({ id: "plugin:roles", isDirty, commit, reset });
@@ -515,23 +502,20 @@ export function BuiltInRolesSettings() {
   // Preset actions never flush or drop staged edits: they are disabled while
   // any tab is dirty (SAVE_FIRST tooltip). See change: settings-hotfix (D3).
   function activatePreset(name: string) {
-    if (!liveSessionId || isDirty) return;
-    dispatch({ type: "role_preset_load", sessionId: liveSessionId, presetName: name });
+    if (isDirty) return;
+    runWrite(postPresetAction({ action: "load", name }));
   }
 
   function savePreset(name: string) {
-    if (!liveSessionId || isDirty) return;
+    if (isDirty) return;
     if (presets.some((p) => p.name === name)) {
       setPresetError(t("presetNameExists", { name }, `A preset named ${name} already exists.`));
       return;
     }
     const fromPreset = viewTab === LIVE_TAB ? undefined : viewTab;
-    dispatch({
-      type: "role_preset_save",
-      sessionId: liveSessionId,
-      presetName: name,
-      ...(fromPreset !== undefined && { fromPreset }),
-    });
+    runWrite(postPresetAction({ action: "save-as", name, ...(fromPreset !== undefined && { fromPreset }) }), undefined, () =>
+      setCreated((c) => c.filter((x) => x.name !== name)),
+    );
     setCreated((c) => [...c, { name, roles: { ...tabBaseMap } }]);
     setSelectedTab(name);
     setSavingPreset(false);
@@ -540,12 +524,8 @@ export function BuiltInRolesSettings() {
   }
 
   function deletePreset(name: string) {
-    if (!liveSessionId || isDirty) return;
-    dispatch({
-      type: "role_preset_delete",
-      sessionId: liveSessionId,
-      presetName: name,
-    });
+    if (isDirty) return;
+    runWrite(postPresetAction({ action: "delete", name }));
   }
 
   // Render-set split into Built-in vs Custom groups over the UNION of persisted
@@ -560,8 +540,9 @@ export function BuiltInRolesSettings() {
    * Remove a CUSTOM role. Immediate + confirmed (mirrors preset delete), NOT
    * staged through the Save buffer — removal is a cross-preset purge, so
    * coupling it to the model-assignment Save would make a destructive op
-   * silently pending. Any staged pending pick for the role is dropped so it
-   * can't resurrect a just-removed name. See change: add-custom-roles-ui (D3).
+   * silently pending. Once the removal route succeeds, any staged pending pick
+   * for the role is dropped so it can't resurrect a just-removed name; a
+   * failure shows the error and keeps the role. See change: add-custom-roles-ui (D3).
    */
   function removeCustomRole(role: string) {
     const ok = typeof window !== "undefined"
@@ -574,18 +555,17 @@ export function BuiltInRolesSettings() {
         )
       : true;
     if (!ok) return;
-    setPendingByTab((all) => {
-      const out: Record<string, Record<string, string>> = {};
-      for (const [tab, p] of Object.entries(all)) {
-        const { [role]: _drop, ...rest } = p;
-        out[tab] = rest;
-      }
-      return out;
+    runWrite(postRemoveRole(role), () => {
+      setPendingByTab((all) => {
+        const out: Record<string, Record<string, string>> = {};
+        for (const [tab, p] of Object.entries(all)) {
+          const { [role]: _drop, ...rest } = p;
+          out[tab] = rest;
+        }
+        return out;
+      });
+      setEditingRole((r) => (r === role ? null : r));
     });
-    if (editingRole === role) setEditingRole(null);
-    if (liveSessionId) {
-      dispatch({ type: "role_remove", sessionId: liveSessionId, role });
-    }
   }
 
   /**
@@ -859,6 +839,15 @@ export function BuiltInRolesSettings() {
                 {presetError}
               </span>
             )}
+          </span>
+        )}
+        {writeError && (
+          <span
+            data-testid="roles-write-error"
+            role="alert"
+            className="inline-flex self-start rounded-md border px-2 py-0.5 text-xs bg-[var(--severity-error-bg)] border-[var(--severity-error-border)] text-[var(--severity-error-fg)]"
+          >
+            {writeError}
           </span>
         )}
         <div className="flex flex-wrap items-center gap-2" data-testid="roles-preset-status">

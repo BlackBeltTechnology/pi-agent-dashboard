@@ -45,11 +45,8 @@ export const CLIENT_SPECIMENS: Readonly<Record<string, ErasedSpecimen>> = {
     load: () => import("./entries/provider-list.js"),
   }),
   composer: defineSpecimen<ComposerFixture>({
+    // `useRolePick` reads the browser alias registry (no fetch); nothing is assigned in the tutorial.
     fixtures: COMPOSER_FIXTURES,
-    env: () => ({
-      // `useRolePick` reads the live role group once on a `@role` pick; nothing is assigned in the tutorial.
-      routes: [mockRoute("GET", "/api/roles", { data: [{ preset: null, roles: [] }] })],
-    }),
     load: () => import("./entries/composer.js"),
   }),
   "pairing-requests": defineSpecimen<PairingFixture>({

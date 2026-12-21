@@ -1169,6 +1169,18 @@ export interface DashboardConfig {
    * See change: add-default-thinking-level.
    */
   defaultThinkingLevel: string;
+  /**
+   * Optional user override of the auto-naming model refs (tried in order).
+   * Absent by default: the alias provider's `naming` defaults apply. Never
+   * seeded. See change: extract-roles-from-core (D7).
+   */
+  namingModelRefs?: string[];
+  /**
+   * Optional user override of the question-brief model ref. Absent by default:
+   * the alias provider's `brief` defaults apply. Never seeded.
+   * See change: extract-roles-from-core (D7).
+   */
+  briefModelRef?: string;
   memoryLimits: MemoryLimitsConfig;
   /**
    * V8 heap sizing for SPAWNED PI SESSIONS. Applies to the next spawn (a
@@ -2735,6 +2747,10 @@ export function loadConfig(): DashboardConfig {
       defaultModel: typeof parsed.defaultModel === "string" ? parsed.defaultModel : defaults.defaultModel,
       defaultThinkingLevel:
         typeof parsed.defaultThinkingLevel === "string" ? parsed.defaultThinkingLevel : defaults.defaultThinkingLevel,
+      ...(Array.isArray(parsed.namingModelRefs) && parsed.namingModelRefs.every((r: unknown) => typeof r === "string")
+        ? { namingModelRefs: parsed.namingModelRefs as string[] }
+        : {}),
+      ...(typeof parsed.briefModelRef === "string" ? { briefModelRef: parsed.briefModelRef } : {}),
       auth: parseAuthConfig(parsed.auth),
       identity: parseIdentityConfig(parsed.identity),
       memoryLimits: parseMemoryLimits(parsed.memoryLimits),

@@ -15,7 +15,6 @@ import { claudeCompatExtension } from "@blackbelt-technology/pi-dashboard-shared
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
 import * as git from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { rendezvousEndpoint } from "@blackbelt-technology/pi-dashboard-shared/rendezvous.js";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { AbortLatch } from "./abort-latch.js";
 import { type AutoNamer, createAutoNamer, hasUsableHeaders, type PersistedNamerState, type StreamSimpleFn } from "./auto-session-namer.js";
@@ -39,6 +38,7 @@ import {
 } from "./command-handler.js";
 import { buildSessionContextText, runForkSubagentDraft } from "./commit-draft-agent.js";
 import { ConnectionManager, type WatchdogFireInfo } from "./connection.js";
+import { createHeartbeat } from "./heartbeat.js";
 import { createCredentialGuard, createCredentialGuardToolCallHandler } from "./credential-guard.js";
 import { toCustomEntryForward, toCustomMessageForward } from "./custom-entry-forward.js";
 import { registerDashboardContextInjector } from "./dashboard-context-injector.js";
@@ -76,7 +76,7 @@ import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
-import { activate as activateRoleManager, resolveNamingModel } from "./role-manager.js";
+import { resolveNamingModel } from "./naming-model.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
 import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
@@ -140,12 +140,6 @@ export default async function (pi: ExtensionAPI): Promise<void> {
     // Activate provider management before bridge init so providers are
     // registered before session_start fires and models_list is sent.
     activateProviderRegister(pi);
-
-    // Activate role manager: core `@role` resolution + the deprecated
-    // `role:resolve-model` alias. The `roles:*` handlers that back Settings →
-    // Roles live in the roles plugin's bridge entry
-    // (`decouple-roles-plugin-bridge-wiring`).
-    activateRoleManager(pi);
 
     // Claude subscription compat rewrite on EVERY pi this extension loads
     // into — main sessions and subagent children alike — reading the switch
@@ -237,14 +231,14 @@ function initBridge(pi: ExtensionAPI) {
 
   /**
    * Try to apply the default model from config. Returns the model string if not
-   * found (pending), null if applied or no default. An `@role` default resolves
-   * against the current role map on every call (startup + pending retry).
+   * found (pending), null if applied or no default. An `@alias` default expands
+   * via `model:expand-alias` on every call (startup + pending retry).
    * See change: add-default-thinking-level, default-model-follows-role.
    */
   function applyDefaultModel(): string | null {
     return applyDefaultModelFromConfig({
       loadConfig,
-      readRoles: () => readRoleConfigFromDisk(),
+      events: pi.events,
       registry: inst.cachedModelRegistry,
       setModel: (m) => (pi as any).setModel(m),
       setThinkingLevel: (level) => (pi as any).setThinkingLevel?.(level),
@@ -1269,6 +1263,16 @@ function initBridge(pi: ExtensionAPI) {
     }
   });
 
+  // The one `session_heartbeat` builder (settling + background-work probe + sampledAt) and
+  // its immediate-send trigger on `dashboard:background-work-changed`.
+  // See change: fix-reload-during-run (D2/D3).
+  inst.heartbeat = createHeartbeat({
+    events: pi.events,
+    send: (m) => inst.connection.send(m),
+    sessionId: () => inst.sessionId,
+    isAgentRunning: () => getBridgeState().isAgentStreaming === true,
+  });
+  const disposeBackgroundWorkListener = inst.heartbeat.listen(() => isActive() && inst.sessionReady);
   inst.connection = new ConnectionManager({
     url: inst.dashboardUrl,
     outboundFilter: (m) => vaultForwardFilter.filter(m),
@@ -1441,7 +1445,8 @@ function initBridge(pi: ExtensionAPI) {
     onPostFlush: safe(() => {
       if (!isActive()) return; // Stale listener guard
       if (getBridgeState().isAgentStreaming) return;
-      inst.connection.send({ type: "session_heartbeat", sessionId: inst.sessionId, agentRunning: false });
+      // Same builder as the periodic beat. See change: fix-reload-during-run.
+      inst.connection.send(inst.heartbeat!.build());
     }),
   });
   // The lane's lifecycle hooks compare against this to ignore a moved-away origin.
@@ -1451,7 +1456,16 @@ function initBridge(pi: ExtensionAPI) {
   getBridgeState().connections!.push(inst.connection);
 
   // See change: fix-terminal-session-dashboard-reload.
-  const terminalReload = createTerminalReload({ pi, getSessionId: () => inst.sessionId });
+  const terminalReload = createTerminalReload({
+    pi,
+    getSessionId: () => inst.sessionId,
+    getBusyState: () => ({
+      streaming: getBridgeState().isAgentStreaming === true,
+      compacting: getBridgeState().isCompacting === true,
+      settling: inst.heartbeat?.isSettling() === true,
+      backgroundWork: inst.heartbeat?.probe() ?? [],
+    }),
+  });
 
   // One limiter per bridge process: kept in the process-global state so a
   // `/reload` does not refill the prompt bucket. See change:
@@ -1540,6 +1554,8 @@ function initBridge(pi: ExtensionAPI) {
       // turn. Cleared on the next user prompt (noteUserPrompt) or terminal
       // agent_end. See change: unify-error-retry-lifecycle.
       abortLatch.request(inst.sessionId);
+      // An abort ends the settle window. See change: fix-reload-during-run.
+      inst.heartbeat?.setSettling(false);
       // Install retry cancellation BEFORE invoking pi: abort() can dispatch
       // terminal events synchronously, and those belong to the cancelled chain.
       retryTracker.noteAbort(inst.sessionId);
@@ -2043,7 +2059,9 @@ function initBridge(pi: ExtensionAPI) {
     if (inst.autoNamer) return inst.autoNamer;
     inst.autoNamer = createAutoNamer({
       getAutoNameSessions: () => inst.autoNameSessions,
-      resolveNamingModel,
+      // Alias seam: override `namingModelRefs`, else `model:alias-defaults`; first ref that expands.
+      // See change: extract-roles-from-core (D7).
+      resolveNamingModel: () => resolveNamingModel(pi.events, loadConfig()),
       getRegistry: () => inst.cachedModelRegistry,
       loadStreamSimple,
       getTranscript: () => extractLatestTurnWindow(inst.cachedCtx),
@@ -2298,6 +2316,7 @@ function initBridge(pi: ExtensionAPI) {
     // longer replaces any host function. See change: fix-automation-run-lifecycle.
     disposeEventBusForwarding();
     disposeBaseReservation();
+    disposeBackgroundWorkListener();
     disposeMockupServed();
     pluginForwardRegistry.dispose();
     toolUpdateFilters.dispose();

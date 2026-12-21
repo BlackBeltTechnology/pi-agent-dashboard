@@ -106,7 +106,7 @@ describe("engine stopRun cascade", () => {
       abortSpawnedRun: async (a) => { terminations.push(a); return true; },
       listScopes: () => [{ base: repo, scope: "folder" }],
       config: () => ({ defaultVisibility: "hidden", retention: 100, defaultModel: "m", scanFolder: true, scanGlobal: false, maxRunAgeMs: 30 * 60 * 1000 }),
-      readRoles: () => ({ fast: "m" }),
+      aliases: () => mapAliases(({ fast: "m" })),
       warn: () => {},
     });
   }
@@ -219,6 +219,10 @@ describe("GET /api/plugins/automation/result?sessionId=", () => {
 // ── Honest outcome forwarding + computed listing facts ──────────────────────
 // See change: polish-automation-board (design D3, D5).
 import { setSessionId as storeSetSessionId, startRun as storeStartRun } from "../server/run-store.js";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+
+/** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
+const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
 
 describe("POST /stop forwards the honest outcome", () => {
   it("forwards outcome and alreadyFinalized on a 200", async () => {

@@ -1,5 +1,4 @@
 import { expect, test } from "./fixtures.js";
-import { spawnFreshGitSession } from "./helpers/index.js";
 
 // L3 regression for change: fix-builtin-role-names-relay.
 //
@@ -10,10 +9,11 @@ import { spawnFreshGitSession } from "./helpers/index.js";
 // back-compat render — no Built-in/Custom grouping and no "＋ Add custom role"
 // control — which is exactly the defect this change fixes.
 //
-// Transport: `builtinRoleNames` only reaches the browser once a live pi session
-// exists (App.tsx sends `request_roles` through the first non-ended session).
-// spawnFreshGitSession provides that session; the container's bridge seeds the
-// canonical DEFAULT_ROLE_NAMES set regardless of credential validity.
+// Transport: session-less since extract-roles-from-core (P6, divergence 2). The
+// Roles section loads `builtinRoleNames` from the plugin's feed route
+// (`GET /api/plugins/roles/feed`) — no pi session is spawned here, and no
+// `request_roles` frame exists any more. The plugin seeds the canonical built-in
+// role names regardless of credential validity.
 //
 // Selects on existing app data-testids shipped by RolesSettingsSection
 // (roles-settings / roles-group-builtin / roles-group-custom / roles-add-custom
@@ -23,9 +23,14 @@ test.describe("custom roles UI (L3: builtinRoleNames relay)", () => {
   test("Built-in/Custom groups + Add custom role render (field survives the relay)", async ({
     page,
   }) => {
-    // A live session is the transport for request_roles → roles_list.
-    await spawnFreshGitSession(page);
-
+    // No session spawned: the feed route is the transport (session-less), and no
+    // removed role verb (`request_roles` / `role_*`) is ever sent.
+    const sentRoleVerbs: string[] = [];
+    page.on("websocket", (ws) =>
+      ws.on("framesent", (f) => {
+        if (typeof f.payload === "string" && /"type":"(request_roles|role_[a-z_]+)"/.test(f.payload)) sentRoleVerbs.push(f.payload);
+      }),
+    );
     // The Roles settings section renders on its plugin page: since
     // `plugin-settings-pages`, `claim.tab` is inert and every `settings-section`
     // claim lives at `/settings/plugins/<id>` (SettingsPanel.tsx). This spec
@@ -59,5 +64,6 @@ test.describe("custom roles UI (L3: builtinRoleNames relay)", () => {
 
     // Confirming a valid, non-colliding name opens the scoped model picker.
     await expect(page.getByTestId("roles-model-picker")).toBeVisible({ timeout: 15_000 });
+    expect(sentRoleVerbs).toEqual([]);
   });
 });

@@ -1,0 +1,82 @@
+{
+  "entry-completion/absent": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/empty-roles": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/fast-only": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/malformed": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/naming-bare": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/naming-ghost": {
+    "auto": {
+      "model": "missing-model",
+      "why": "the model your @naming role uses"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/naming-only": {
+    "auto": {
+      "model": "zz-cheap",
+      "why": "the usable text model with the lowest listed cost"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  },
+  "entry-completion/standard": {
+    "auto": {
+      "model": "missing-model",
+      "why": "the model your @ghost role uses"
+    },
+    "models": [
+      "zz-cheap",
+      "missing-model"
+    ]
+  }
+}

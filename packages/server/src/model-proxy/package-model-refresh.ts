@@ -151,16 +151,16 @@ export function createPackageModelRefresh(deps: PackageModelRefreshDeps) {
     if (inFlight || (lastStart !== undefined && t - lastStart < throttleMs)) return;
     inFlight = true;
     lastStart = t;
-    void (async () => {
+    const run = async (): Promise<void> => {
       try {
         const res = await refreshPackageProviders([...deps.appliedIds()], "request_models");
         if (res.changed) deps.notifyBridges();
-      } catch {
-        // refreshPackageProviders never rejects; notifyBridges failures are not ours to surface
       } finally {
         inFlight = false;
       }
-    })();
+    };
+    // refreshPackageProviders never rejects; notifyBridges failures are not ours to surface.
+    void run().catch(() => {});
   }
 
   return { refreshPackageProviders, maybeSharedPackageRefresh };

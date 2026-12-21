@@ -138,6 +138,8 @@ export interface PutPiRetryPolicyResult {
   policy: PiRetryPolicy;
   /** How many connected sessions were reloaded to apply the new policy. */
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
 }
 
 export type PutPiRetryPolicyResponse = ApiResponse<PutPiRetryPolicyResult>;
@@ -201,6 +203,8 @@ export interface PiSettingsWriteResponse {
   raw: string;
   etag: string;
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
   /** Raw writes only: managed keys whose submitted value was replaced from disk. */
   restoredKeys?: string[];
   /** Plain-text API keys still in settings.json after the write (a raw save can add or drop some). */
@@ -216,8 +220,15 @@ export interface PiSettingsConflict {
   raw: string;
 }
 
+/**
+ * `PiMirrorSkip` wire value for an alias default that does not resolve ("unresolved alias").
+ * Kept as `unresolved-role` for compatibility — the one core copy of the literal
+ * (boundary-gate keep row). See change: extract-roles-from-core (D6, D7).
+ */
+export const PI_MIRROR_SKIP_UNRESOLVED_ALIAS = "unresolved-role";
+
 /** Why a mirror skipped the model key. */
-export type PiMirrorSkip = "no-provider-separator" | "unresolved-role";
+export type PiMirrorSkip = "no-provider-separator" | typeof PI_MIRROR_SKIP_UNRESOLVED_ALIAS;
 
 /** Result of mirroring the dashboard default model / thinking level into pi. */
 export interface PiMirrorResult {
@@ -253,6 +264,8 @@ export interface PiLegacyCredentialsResponse {
   raw: string;
   etag: string;
   reloadedSessions: number;
+  /** Busy sessions whose reload waits until idle. See change: fix-reload-during-run. */
+  deferredSessions?: number;
   legacyCredentials: PiLegacyCredential[];
 }
 

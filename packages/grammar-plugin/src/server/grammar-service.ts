@@ -14,8 +14,7 @@ import type {
   GrammarErrorCode,
   GrammarHealth,
 } from "../grammar-types.js";
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import { type ResolvedModelRef, resolveModelRef } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type AliasExpander, type ResolvedAliasRef, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import type { GrammarConfig } from "../grammar-config.js";
 import { checkWithLlm, type LlmModelRegistry, type LlmStreamFn } from "./backends/llm.js";
 import { GrammarBackendError } from "./grammar-errors.js";
@@ -34,15 +33,15 @@ export interface CheckGrammarArgs {
   /** pi-ai streamSimple adapter for the `llm` backend. */
   streamSimple?: LlmStreamFn | null;
   /**
-   * Resolve a role ref (`@fast`) to a concrete model at CHECK time, so a
-   * preset change applies on the next check. Defaults to the shared resolver
-   * over `providers.json`. See change: add-role-aware-model-refs.
+   * The host `model.aliases` facade, looked up by the caller PER CHECK (never
+   * captured at register time), so a provider registered later or a preset
+   * change applies on the next check. Absent → no provider (the alias ref
+   * stays unassigned). See changes: add-role-aware-model-refs, extract-roles-from-core.
    */
-  resolveRole?: (ref: string) => ResolvedModelRef;
+  aliases?: AliasExpander;
+  /** Test override of the alias-ref resolution (defaults to `resolveAliasRef` over `aliases`). */
+  resolveRole?: (ref: string) => Pick<ResolvedAliasRef, "unresolved" | "provider" | "id">;
 }
-
-const defaultResolveRole = (ref: string): ResolvedModelRef =>
-  resolveModelRef(ref, readRoleConfigFromDisk());
 
 /**
  * Run a grammar check honouring the resolved config. Never throws; all
@@ -66,7 +65,7 @@ export async function checkGrammar(args: CheckGrammarArgs): Promise<GrammarCheck
   let model: string | undefined;
   const llm = config.llm;
   if (llm && "role" in llm) {
-    const r = (args.resolveRole ?? defaultResolveRole)(llm.role);
+    const r = args.resolveRole ? args.resolveRole(llm.role) : resolveAliasRef(llm.role, args.aliases);
     if (r.unresolved || !r.provider || !r.id) {
       return {
         ok: false,

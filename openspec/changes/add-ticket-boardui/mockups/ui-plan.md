@@ -77,7 +77,8 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   `open`); deep link → info `SettingsNotice` "The ticket board is off for this folder" + "Open Session cards settings".
   Needs a host seam: plugins cannot read their pill visibility (`usePluginSectionFilter` is client-internal) → export a
   read-only hook from `dashboard-plugin-runtime`. Decided (design D7): keep the generic row text "Pill contributed by Tickets on the directory
-  card."; the off notice explains it. Focus mode hides the board too, with its own notice (decided 2026-12-18).
+  card."; the off notice explains it. Focus mode hides the pill and menu item only; a deep link still renders the board (decided 2026-12-18;
+  ACCEPTED 2026-12-18 `#2026-12-18-ticket-board-focus`).
 - ACCEPTED 2026-12-08 (`#2026-12-08-ticket-status-filter`): Status facet, first in the filter bar. Options = every
   `workflow.states` entry in configured order (not card values), rendered as the accepted status pills + state key when
   relabelled. Choosing states narrows the board to those columns (configured order); choosing a later `done`-category state

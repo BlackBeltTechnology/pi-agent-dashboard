@@ -9,8 +9,9 @@
  *
  * See change: redesign-directory-home-split (design D5).
  */
-import { readRoleConfigFromDisk } from "@blackbelt-technology/pi-dashboard-shared/role-config-disk.js";
-import { type RoleMap, resolveDefaultModel, resolveModelRef, THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/role-schema.js";
+import { type AliasExpander, resolveAliasRef } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
+import { THINKING_LEVELS } from "@blackbelt-technology/pi-dashboard-shared/model-ref.js";
+import { modelAliases } from "../model-aliases.js";
 
 export interface SpawnChoice {
   model?: string;
@@ -109,8 +110,11 @@ export interface SpawnChoiceInput {
 export interface ResolveSpawnChoiceContext {
   /** Settings `defaultModel`, paired with a thinking-only choice. */
   defaultModel?: string;
-  /** Role config reader; called ONLY for `@role` refs. Defaults to `~/.pi/agent/providers.json`. */
-  readRoles?: () => RoleMap;
+  /**
+   * Alias expander, read ONLY for `@alias` refs. Defaults to the host
+   * `model.aliases` facade, looked up per call (see change: extract-roles-from-core, D2).
+   */
+  aliases?: AliasExpander;
 }
 
 export interface ResolvedSpawnChoice {
@@ -130,7 +134,7 @@ function present(v: unknown): boolean {
  *
  * - Literal refs keep `validateSpawnChoice` semantics (explicit `thinkingLevel`
  *   disables `:<level>` suffix splitting).
- * - `@role[:level]` resolves ONCE against the roles file; the concrete
+ * - `@alias[:level]` expands ONCE through `model.aliases`; the concrete
  *   `provider/id` is validated with no level, and the thinking level follows
  *   explicit field > ref suffix > role-assigned level.
  * - A thinking-only choice pairs with `ctx.defaultModel`.
@@ -182,14 +186,8 @@ export function resolveSpawnChoice(input: SpawnChoiceInput, ctx: ResolveSpawnCho
 export function pairDefaultModel(defaultModel: string, thinking: string, ctx: ResolveSpawnChoiceContext = {}): string | undefined {
   let model = defaultModel;
   if (defaultModel.trim().startsWith("@")) {
-    let roles: RoleMap;
-    try {
-      roles = (ctx.readRoles ?? readRoleConfigFromDisk)();
-    } catch {
-      roles = { roles: {} };
-    }
-    const r = resolveDefaultModel(defaultModel.trim(), roles);
-    if (r.kind !== "role") {
+    const r = resolveAliasRef(defaultModel.trim(), ctx.aliases ?? modelAliases());
+    if (r.unresolved || !r.provider || !r.id) {
       console.log(`[dashboard] default model ${defaultModel} unresolved; starting without --model`);
       return undefined;
     }
@@ -205,13 +203,7 @@ function resolveRoleChoice(
   warnings: string[],
 ): SpawnChoice {
   const out: SpawnChoice = {};
-  let roles: RoleMap;
-  try {
-    roles = (ctx.readRoles ?? readRoleConfigFromDisk)();
-  } catch {
-    roles = { roles: {} };
-  }
-  const resolved = resolveModelRef(ref, roles);
+  const resolved = resolveAliasRef(ref, ctx.aliases ?? modelAliases());
   if (resolved.unresolved || !resolved.model) {
     const w = resolved.unresolved ?? `role ref '${ref}' did not resolve`;
     console.warn(`[dashboard] ignoring model choice: ${w}`);
@@ -220,7 +212,7 @@ function resolveRoleChoice(
     // No level and no thinkingLevel → never re-fed as `provider/id:level`.
     const v = validateSpawnChoice({ model: resolved.model, thinkingLevel: undefined });
     if (v.model && v.model === resolved.model) out.model = v.model;
-    else warnings.push(`role '${resolved.role}' is assigned an invalid model`);
+    else warnings.push(`role '${resolved.alias}' is assigned an invalid model`);
   }
   if (levelField !== undefined) {
     if (isThinkingLevel(levelField)) out.thinking = levelField;

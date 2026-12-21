@@ -11,6 +11,11 @@
  * emit `model:resolve` probes and assert the listener's behaviour.
  *
  * Mirrors the structure of pi-dashboard-subagents' `model-resolve.test.ts`.
+ *
+ * `@` refs: core reads no role storage since P7 (extract-roles-from-core);
+ * the `@role` cases attach a minimal map-backed `model:expand-alias` provider
+ * (the roles plugin's contract) — the real plugin is covered by
+ * `model-resolve-roles-plugin.test.ts`.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,6 +103,19 @@ async function bootstrap(registry: any) {
   return fake;
 }
 
+/** Minimal `@` alias provider on the fake bus answering from `roles` (the roles plugin's contract). */
+function withRoleProvider(fake: FakePi, roles: Record<string, string>): void {
+  fake.pi.events.on("model:expand-alias", (p: any) => {
+    const name = p.ref.slice(1);
+    if (!name) p.error = `Invalid role alias "${p.ref}": empty role name.`;
+    else if (roles[name]) p.literal = roles[name];
+    else {
+      p.error = `Role "${p.ref}" is not assigned in ~/.pi/agent/providers.json#roles.`;
+      p.available = { roles };
+    }
+  });
+}
+
 function resetConfig() {
   mkdirSync(join(homedir(), ".pi", "agent"), { recursive: true });
   if (existsSync(CONFIG())) rmSync(CONFIG());
@@ -113,14 +131,12 @@ afterEach(() => {
 });
 
 describe("model:resolve — @role resolution", () => {
-  it("resolves @fast from providers.json#roles to a Model + auth", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/claude-haiku-4-5" },
-    }));
+  it("resolves @fast through the alias provider to a Model + auth", async () => {
     const registry = makeRegistry({
       models: [{ id: "claude-haiku-4-5", provider: "anthropic" }],
     });
     const fake = await bootstrap(registry);
+    withRoleProvider(fake, { fast: "anthropic/claude-haiku-4-5" });
 
     const probe: any = { ref: "@fast" };
     await fake.emit("model:resolve", probe);
@@ -131,11 +147,9 @@ describe("model:resolve — @role resolution", () => {
     expect(probe.auth).toEqual({ ok: true, apiKey: "sk-test", headers: {} });
   });
 
-  it("unknown @role sets probe.error and probe.available.roles hint", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/haiku", research: "anthropic/opus" },
-    }));
+  it("unknown @role carries the provider's probe.error and probe.available.roles hint", async () => {
     const fake = await bootstrap(makeRegistry({ models: [] }));
+    withRoleProvider(fake, { fast: "anthropic/haiku", research: "anthropic/opus" });
 
     const probe: any = { ref: "@unknownrole" };
     await fake.emit("model:resolve", probe);
@@ -145,8 +159,9 @@ describe("model:resolve — @role resolution", () => {
     expect(probe.available?.roles).toEqual({ fast: "anthropic/haiku", research: "anthropic/opus" });
   });
 
-  it("empty @role name surfaces an error", async () => {
+  it("empty @role name surfaces the provider's error", async () => {
     const fake = await bootstrap(makeRegistry({ models: [] }));
+    withRoleProvider(fake, {});
     const probe: any = { ref: "@" };
     await fake.emit("model:resolve", probe);
     expect(probe.model).toBeUndefined();
@@ -241,11 +256,9 @@ describe("model:resolve — thinking suffix", () => {
   });
 
   it("parses :low off @role-resolved literal", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/claude-haiku-4-5:low" },
-    }));
     const m = { id: "claude-haiku-4-5", provider: "anthropic" };
     const fake = await bootstrap(makeRegistry({ models: [m] }));
+    withRoleProvider(fake, { fast: "anthropic/claude-haiku-4-5:low" });
     const probe: any = { ref: "@fast" };
     await fake.emit("model:resolve", probe);
     expect(probe.thinkingLevel).toBe("low");
@@ -288,14 +301,14 @@ describe("model:resolve — cooperative early-return", () => {
 });
 
 describe("model:resolve — malformed providers.json tolerated", () => {
-  it("malformed JSON during @role lookup returns empty available.roles", async () => {
+  it("core never reads the role slice: malformed file + no alias provider → generic error", async () => {
     writeFileSync(CONFIG(), "{ not json");
     const fake = await bootstrap(makeRegistry({ models: [] }));
     const probe: any = { ref: "@fast" };
     await fake.emit("model:resolve", probe);
     expect(probe.model).toBeUndefined();
-    expect(probe.error).toMatch(/Role "@fast"/);
-    expect(probe.available?.roles).toEqual({});
+    expect(probe.error).toBe('No alias provider answered "@fast".');
+    expect(probe.available).toBeUndefined();
   });
 });
 
@@ -362,11 +375,9 @@ describe("model:resolve — dead pi.modelRegistry fallback is gone", () => {
   });
 
   it("@role with a captured warm ref fills probe.model", async () => {
-    writeFileSync(CONFIG(), JSON.stringify({
-      roles: { fast: "anthropic/claude-haiku-4-5" },
-    }));
     const m = { id: "claude-haiku-4-5", provider: "anthropic" };
     const fake = await bootstrap(makeRegistry({ models: [m] }));
+    withRoleProvider(fake, { fast: "anthropic/claude-haiku-4-5" });
 
     const probe: any = { ref: "@fast" };
     await fake.emit("model:resolve", probe);

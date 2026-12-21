@@ -109,7 +109,7 @@ The engine SHALL deliver a run's action prompt to the exact session it spawned f
 
 ### Requirement: Model resolution at spawn time
 
-When `model` is a role ref (`@<role>[:<level>]`), it SHALL be resolved to a concrete provider/model at spawn time via the shared role resolver (the same resolver used by every other dashboard consumer), honoring a ref-level thinking override. A bare provider/model id SHALL be used as-is. An unresolvable `@role` SHALL fall back to a configured default model and surface a run error rather than silently selecting a model. The concrete model passed to the spawn SHALL carry the resolved thinking level as a `:<level>` suffix when one is present (ref level first, else the role assignment's level).
+When `model` is a role ref (`@<role>[:<level>]`), it SHALL be resolved to a concrete provider/model at spawn time via the server alias service `model.aliases` (capability `model-ref-aliases`, the same service used by every other dashboard consumer), looked up on each run, honoring a ref-level thinking override. With the roles plugin enabled the outputs and error text SHALL be unchanged. A bare provider/model id SHALL be used as-is. An unresolvable `@role` (including one with no alias provider registered) SHALL fall back to a configured default model and surface a run error rather than silently selecting a model. The concrete model passed to the spawn SHALL carry the resolved thinking level as a `:<level>` suffix when one is present (ref level first, else the role assignment's level).
 
 #### Scenario: @role resolved live
 
@@ -126,6 +126,12 @@ When `model` is a role ref (`@<role>[:<level>]`), it SHALL be resolved to a conc
 - **GIVEN** role `fast` is assigned `anthropic/claude-haiku-4-5:low`
 - **WHEN** an automation with `model: "@fast"` fires
 - **THEN** the run SHALL spawn with `anthropic/claude-haiku-4-5:low`.
+
+#### Scenario: No alias provider registered
+
+- **GIVEN** the roles plugin is disabled, so no alias provider is registered
+- **WHEN** an automation with `model: "@fast"` fires
+- **THEN** the run SHALL use the configured default model AND record a run error carrying the generic no-provider text naming `@fast`.
 
 ### Requirement: Run monitoring reuses ChatView
 

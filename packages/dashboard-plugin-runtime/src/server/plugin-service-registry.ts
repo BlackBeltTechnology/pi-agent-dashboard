@@ -33,7 +33,7 @@ export function automationActionSource(key: string): string | null {
 }
 
 export interface PluginServiceRegistry {
-  /** Plugin `provide`: store `value` under `name`, attributed to `provider`. Refused (logged, returns) on a key-ownership violation. */
+  /** Plugin `provide`: store `value` under `name`, attributed to `provider`. Refused (logged, returns) on a key-ownership violation or a host-set key. */
   provide(provider: string, name: string, value: unknown): void;
   /** Host-set entry (provider `host`); exempt from key ownership. */
   set(name: string, value: unknown): void;
@@ -60,6 +60,12 @@ export function createPluginServiceRegistry(opts?: { warn?: (msg: string) => voi
           );
           return;
         }
+      }
+      // Host-set entries (e.g. the `model.aliases` facade) are host-owned: a
+      // plugin cannot overwrite them. See change: extract-roles-from-core (D2).
+      if (store.get(name)?.provider === HOST_PROVIDER) {
+        warn(`[plugin-service] refused provide("${name}") by plugin "${provider}": the key is host-owned`);
+        return;
       }
       store.set(name, { value, provider });
     },

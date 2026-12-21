@@ -22,10 +22,10 @@ The `ticket-cycle` skill registered in `pi.skills` SHALL carry its triggers in `
 
 ### Requirement: Schema and config change loop
 
-The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/config.yaml` with no migration: an authorised user edits it; `tix validate` lists every non-conforming file; in the same change the agent fixes them with `tix validate --fix` (former names), `tix edit` (values, added or retyped keys), `tix move` (a retired state or resolution) and `tix unlink` (a retired direction), never by hand and never rewriting `events.jsonl`, until `tix validate` passes. A `name-former-duplicate` (a key beside its former name) SHALL be settled by a human or agent choosing the value with `tix edit <KEY> --unset <former key>` (plus `--set <key>=…` to keep the old value), never by `--fix`.
+The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/config.yaml` with no migration: a contributor edits it; `tix validate` lists every non-conforming file; in the same change the agent fixes them with `tix validate --fix` (former names), `tix edit` (values, added or retyped keys), `tix move` (a retired state or resolution) and `tix unlink` (a retired direction), never by hand and never rewriting `events.jsonl`, until `tix validate` passes. A `name-former-duplicate` (a key beside its former name) SHALL be settled by a human or agent choosing the value with `tix edit <KEY> --unset <former key>` (plus `--set <key>=…` to keep the old value), never by `--fix`.
 
 #### Scenario: Rename applied by an agent
-- **WHEN** an authorised user renamed priority `High` to `P1` (`formerly: [High]`) and `tix validate` lists `name-former` for many tickets
+- **WHEN** a contributor renamed priority `High` to `P1` (`formerly: [High]`) and `tix validate` lists `name-former` for many tickets
 - **THEN** the skill SHALL direct `tix validate --fix` and then `tix validate`, in the same PR as the config change
 
 #### Scenario: Retired state cleared
@@ -36,21 +36,33 @@ The skill SHALL describe applying a change to `tickets/.schema/` or `tickets/con
 - **WHEN** `tix validate` lists `name-former-duplicate` for `T-1` holding `releases` and `fix_versions` (`fix_versions.formerly: [releases]`)
 - **THEN** the skill SHALL show `tix edit T-1 --unset releases` and `tix edit T-1 --set fix_versions=… --unset releases`, ask which value to keep, and SHALL NOT direct `tix validate --fix` for it
 
+### Requirement: Repo-owned key rename confirmed by the user
+
+On `key-role-unbound` the skill SHALL have the agent ask the user whether to rename the repo-owned key, naming the role, both keys and the rules that move with it (format "Key roles"). On yes it SHALL direct `tix validate --fix --rename-key <role>=<key>`, then `tix validate`; on no, a revert of the schema edit. It SHALL never direct `--fix` alone or a hand edit for it.
+
+#### Scenario: Rename confirmed
+- **WHEN** `tix validate` lists `key-role-unbound` naming `priority` and `severity`
+- **THEN** the skill SHALL have the agent ask the user first, and only after a yes show `tix validate --fix --rename-key priority=severity`
+
+#### Scenario: Rename declined
+- **WHEN** the user answers no to that question
+- **THEN** the skill SHALL direct reverting the `tickets/.schema/ticket.json` edit, and SHALL NOT direct `tix validate --fix`
+
+### Requirement: Creating into a done state asks first
+
+The skill SHALL say that `tix new` creates in `workflow.initial` and that creating a ticket straight into a `done` state is rare. Before it, the agent SHALL ask the user, naming the type, title, state and resolution, and only after a yes run `tix new … --status <state> --resolution <name> --confirm-done`; on `create-done` it SHALL not add `--confirm-done` unasked.
+
+#### Scenario: Done creation asks the user
+- **WHEN** an agent is asked to record an already fixed bug as a ticket and `tix new` fails with `create-done`
+- **THEN** the skill SHALL have the agent ask the user first, and only after a yes re-run with `--confirm-done`
+
 ### Requirement: Rename and retirement rules
 
 The skill SHALL state the edit rules of the format: a rename keeps the entry, appends the old name to `formerly` and updates every `config.yaml` reference to it (`workflow.initial`, `start`, `ready`, `workflow.category` and `labels` keys, `search_weights` conditions; both `formerly` and `inverse_formerly` for a self-inverse relation pair); a retirement sets `retired: true`; an entry is deleted only when no event names it; a `formerly` name never becomes an active name again.
 
 #### Scenario: Rename rule shown
-- **WHEN** an authorised user asks the agent to rename state `in-review` to `review`
+- **WHEN** a contributor asks the agent to rename state `in-review` to `review`
 - **THEN** the skill SHALL show `in-review` replaced in `config.yaml` by `{name: review, formerly: [in-review]}` and the `workflow.category` key `in-review` renamed to `review`, and SHALL name no `tix config` command
-
-### Requirement: Config edits only by authorised users
-
-The skill SHALL tell the agent not to change `config.yaml`, `.schema/` or `.frontmatter.yaml` for a user who is not a code owner of them (setup "Required code-owner gating"), and SHALL say this refusal is guidance only: the git host's code-owner review enforces it.
-
-#### Scenario: Request from a user who is not authorised
-- **WHEN** a user who is not a code owner of `tickets/config.yaml` asks the agent to add a state
-- **THEN** the skill SHALL tell the agent to leave `config.yaml` unchanged, route the request to a code owner, and state that code-owner review, not the skill, enforces the rule
 
 ### Requirement: Openspec lifecycle mapping
 
@@ -66,11 +78,15 @@ The skill SHALL document: propose → `tix new` (`backlog`, or reuse a key) + `t
 
 ### Requirement: Closing, reopening and policy warnings
 
-The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; duplicate → `tix move KEY duplicate --of OTHER --reason …`; reopening as a backward `tix move` that returns the `move-backward` warning, and `tix claim --backward` for claiming a ticket past `workflow.start`. It SHALL name the warnings `move-backward`, `reason-missing` and `duplicate-target-missing` and SHALL say they never fail a move. It SHALL say that `duplicate` and `duplicates` are fixed names: a repo that renames or retires either can no longer use `--of`.
+The skill SHALL document: cancel → `tix move KEY not-planned --reason …`; duplicate → `tix move KEY duplicate --of OTHER --reason …`; reopening as a backward `tix move` that returns the `move-backward` warning, and `tix claim --backward` for claiming a ticket past `workflow.start`. It SHALL say that `tix next` stops with `move-backward` when its pick would move backward, and that the agent SHALL show the user the key and the move and re-run `tix next --backward` only after the user confirms. It SHALL name the warnings `move-backward`, `reason-missing` and `duplicate-target-missing` and SHALL say they never fail a move. It SHALL say that `duplicate` and `duplicates` are fixed names: a repo that renames or retires either can no longer use `--of`.
 
 #### Scenario: Reopen documented
 - **WHEN** an agent reads the skill to reopen the `done` ticket `T-7`
 - **THEN** it SHALL find `tix move T-7 todo` with the `move-backward` warning, and `tix claim T-7 --backward`
+
+#### Scenario: Backward next asks the user
+- **WHEN** an agent reads the skill after `tix next` failed with `move-backward`
+- **THEN** it SHALL find that it must ask the user to confirm the backward move and only then run `tix next --backward`
 
 #### Scenario: Cancel and duplicate mapped
 - **WHEN** an agent reads the skill to drop a change linked to `T-7` as a duplicate of `T-3`
@@ -91,6 +107,34 @@ The skill SHALL describe the merge procedure: merge (not rebase) the default bra
 #### Scenario: Stale branch event dropped
 - **WHEN** `tix resolve` fails with `conflict` naming a branch move of `T-1` with `rule: move-from-stale`
 - **THEN** the skill SHALL show `tix resolve --drop-event T-1 <id>` and a later `tix move T-1 …` to redo the move if still wanted
+
+### Requirement: Base check before a PR
+
+The skill SHALL have the agent run `tix validate --base <default branch>` before a PR is opened, after `tix resolve` and its commit, and right before the PR merges with the branch brought up to date, and fix every error before pushing. It SHALL say this is the only base-comparison check: the consuming repo runs no ticket CI, so the check is best effort. On `version-mismatch` it SHALL show the pinned `npx` command from the error.
+
+#### Scenario: Check before opening a PR
+- **WHEN** an agent reads the skill at the PR-opened step for `T-7`
+- **THEN** it SHALL find `tix validate --base origin/<default branch>` before `tix link T-7 --pr`, and the statement that no CI repeats the check
+
+#### Scenario: Check after resolve
+- **WHEN** `tix resolve` succeeded and the merge is committed
+- **THEN** the skill SHALL direct `tix validate --base origin/<default branch>` before the push
+
+#### Scenario: Version mismatch
+- **WHEN** `tix validate --base origin/develop` fails with `version-mismatch` and `error.details.pinned` is `1.4.0`
+- **THEN** the skill SHALL show `npx -y -p @blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0 tix validate --base origin/develop`
+
+#### Scenario: Up to date before merging
+- **WHEN** an agent reads the skill at the step before a PR merges
+- **THEN** it SHALL find: merge the default branch in, `tix resolve`, commit, `tix validate --base origin/<default branch>`, push, and only then merge
+
+### Requirement: Validate after a pull
+
+After every pull of the default branch the skill SHALL have the agent run `tix validate` there and report any error to the user as already on the default branch, naming its fix, before starting other work; it SHALL NOT fix errors the user did not ask about.
+
+#### Scenario: Error found after a pull
+- **WHEN** `git pull` on `develop` brings in two merged PRs and `tix validate` then reports `name-former` for `T-9`
+- **THEN** the skill SHALL have the agent tell the user that `develop` holds the error and name `tix validate --fix`, without fixing it unasked
 
 ### Requirement: Skill structure follows skill-creator
 

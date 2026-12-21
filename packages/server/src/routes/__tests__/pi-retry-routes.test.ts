@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { _resetForwardedReloads } from "../../rpc-keeper/dispatch-reload.js";
+import { _resetReloadLiveness } from "../../rpc-keeper/reload-liveness.js";
 import { registerPiRetryRoutes } from "../pi-retry-routes.js";
+import { createFireAndForgetReload } from "./reload-fanout-fixture.js";
 
 /**
  * PUT applies via a reload fan-out only on a SUCCESSFUL write; an invalid body
@@ -17,7 +20,7 @@ function buildApp() {
   let reloadCalls = 0;
   const reloadConnectedSessions = () => {
     reloadCalls += 1;
-    return 3; // pretend 3 sessions are connected
+    return { reloadedSessions: 3, deferredSessions: 1 }; // pretend 3 reloaded now, 1 deferred
   };
   registerPiRetryRoutes(app, { networkGuard: async () => {}, reloadConnectedSessions });
   return { app, reloads: () => reloadCalls };
@@ -112,8 +115,26 @@ describe("PUT /api/pi-retry", () => {
     expect(body.success).toBe(true);
     expect(body.data.policy).toEqual(policy);
     expect(body.data.reloadedSessions).toBe(3);
+    expect(body.data.deferredSessions).toBe(1);
     expect(reloads()).toBe(1);
     await app.close();
+  });
+
+  it("#E19 retry save is fire-and-forget: 2 sessions, 1 running a flow, respawn never resolves → reloadedSessions 1, deferredSessions 1", async () => {
+    const fx = createFireAndForgetReload();
+    try {
+      const retryApp = Fastify();
+      registerPiRetryRoutes(retryApp, { networkGuard: async () => {}, reloadConnectedSessions: fx.reloadConnectedSessions });
+      const res = await retryApp.inject({ method: "PUT", url: "/api/pi-retry", payload: goodPolicy });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().data).toMatchObject({ reloadedSessions: 1, deferredSessions: 1 });
+      expect(fx.respawn).toHaveBeenCalledTimes(1); // idle one started, never awaited
+      expect(fx.feedback).toEqual([{ sessionId: "flow", status: "deferred" }]);
+      await retryApp.close();
+    } finally {
+      _resetForwardedReloads();
+      _resetReloadLiveness();
+    }
   });
 
   it("rejects an invalid policy and reloads NOTHING", async () => {
