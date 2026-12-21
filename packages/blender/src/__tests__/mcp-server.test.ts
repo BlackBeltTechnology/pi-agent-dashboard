@@ -13,6 +13,7 @@ import { tailBytes } from "../host/jobs.js";
 import { OUTPUT_TAIL_BYTES } from "../host/protocol.js";
 import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from "../mcp/server.js";
 import { TOOL_DEFS } from "../mcp/tools.js";
+import { JOLTEON_ENV_PRESETS } from "../render/jolteon.js";
 import { resolveLimits } from "../mcp/workspace.js";
 import { cleanupAll, makeHarness, makeRoot, settlesWithin, sleep, tmpDir } from "./helpers/fake-host-kit.js";
 import { FakeSupervisor } from "./helpers/fake-supervisor.js";
@@ -46,6 +47,12 @@ describe("protocol subset", () => {
     }
     expect(tools).toEqual(TOOL_DEFS);
     expect(mcp.lines).toHaveLength(2); // the notification produced no response
+  });
+
+  it("E19(render env): the render `env` description names every Jolteon preset (no JSON-schema enum)", () => {
+    const env = (TOOL_DEFS.find((t) => t.name === "render")?.inputSchema.properties as Record<string, { description: string; enum?: unknown }>).env;
+    for (const p of JOLTEON_ENV_PRESETS) expect(env.description).toContain(p);
+    expect(env.enum).toBeUndefined();
   });
 
   it("E20: resources/list is -32601, the line `{bad` is -32700, and stdout holds only JSON-RPC lines", async () => {

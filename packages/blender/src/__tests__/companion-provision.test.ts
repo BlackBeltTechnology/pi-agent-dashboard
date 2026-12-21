@@ -450,6 +450,37 @@ describe("native executables verified before first start; cache repair", () => {
     expect(s.fetchSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("E47(a'): two concurrent first starts on a swapped executable re-provision once; both ready, dir intact", async () => {
+    const s = setup();
+    ready(await provisionCompanion(s.pin, "native", s.deps()));
+    const mcp = path.join(s.nativeDir, "sculta-mcp");
+    const original = fs.readFileSync(mcp);
+    const swapped = Buffer.alloc(original.length, "#");
+    swapped.write("#!/bin/sh\n");
+    fs.writeFileSync(mcp, swapped);
+    s.fetchSpy.mockClear();
+
+    const verified = new Set<string>(); // a new process
+    const hash = async (file: string): Promise<string> => sha256Hex(fs.readFileSync(file));
+    // The second caller's verification finishes after the first caller already re-provisioned.
+    let firstDone: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      firstDone = r;
+    });
+    const slowHash = async (file: string): Promise<string> => {
+      const h = await hash(file);
+      if (path.basename(file) === "sculta-mcp") await Promise.race([gate, new Promise((r) => setTimeout(r, 2000))]);
+      return h;
+    };
+    const pa = prepareCompanionLaunch(s.pin, "native", s.deps({ verified, hashFile: hash })).finally(() => firstDone());
+    const pb = prepareCompanionLaunch(s.pin, "native", s.deps({ verified, hashFile: slowHash }));
+    const [a, b] = await Promise.all([pa, pb]);
+    expect(ready(a).dir).toBe(s.nativeDir);
+    expect(ready(b).dir).toBe(s.nativeDir);
+    expect(s.fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fs.readFileSync(mcp).equals(original)).toBe(true);
+  });
+
   it("E47(b): stamp version ≠ pin → next provision re-downloads", async () => {
     const s = setup();
     ready(await provisionCompanion(s.pin, "native", s.deps()));

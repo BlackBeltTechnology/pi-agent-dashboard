@@ -6,6 +6,7 @@
  * See change: add-sculta-modelling (task 2.2 listing; task 3.3 dispatch).
  */
 import type { ToolDef } from "../mcp/tools.js";
+import { JOLTEON_ENV_PRESETS } from "./jolteon.js";
 
 export const RENDER_TOOL_DEF: ToolDef = {
   name: "render",
@@ -21,7 +22,7 @@ export const RENDER_TOOL_DEF: ToolDef = {
       width: { type: "integer", minimum: 16, maximum: 4096, description: "Image width in pixels (default 960)." },
       height: { type: "integer", minimum: 16, maximum: 4096, description: "Image height in pixels (default 640)." },
       samples: { type: "integer", minimum: 1, maximum: 4096, description: "Samples per pixel (default 64)." },
-      env: { type: "string", description: "Jolteon environment preset (default studio_soft)." },
+      env: { type: "string", description: `Jolteon environment preset (default studio_soft): ${JOLTEON_ENV_PRESETS.join(", ")}. Ignored by backend "blender".` },
       ev: { type: "number", minimum: -16, maximum: 16, description: "Exposure in EV (default 0)." },
       timeoutSec: {
         type: "integer",

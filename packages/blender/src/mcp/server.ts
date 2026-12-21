@@ -36,6 +36,8 @@ export interface ServerDeps {
   sculta?: Partial<ScultaSessionDeps>;
   /** Overrides of the render module deps (tests: fake renderer, env, Jolteon pin, fetch spy). See change: add-sculta-modelling. */
   render?: Partial<RenderDeps>;
+  /** Receives the Sculta session once created, so a signal/disconnect path can shut it down too. */
+  onSculta?: (sculta: ScultaSession) => void;
 }
 
 /** Calls that need the Blender session: they hold its idle clock while queued (design D3). */
@@ -62,6 +64,7 @@ export async function runServer(deps: ServerDeps): Promise<number> {
   const inflight = new Map<Id, Pick<ToolRun, "cancel">>();
   const children = deps.children ?? new ChildRegistry();
   const sculta = new ScultaSession(defaultScultaDeps(deps.root, process.env, { stderr: deps.stderr, registry: children, ...deps.sculta }));
+  deps.onSculta?.(sculta);
   const gate = new SerialGate();
   // Renderer pids go through the registry (design D4): killed on teardown, refused after close.
   const render = defaultRenderDeps(process.env, { register: (pid) => children.register(pid), ...deps.render });
@@ -116,9 +119,12 @@ export async function runServer(deps: ServerDeps): Promise<number> {
         let run: ToolRun | undefined;
         let dropped = false;
         inflight.set(id as Id, {
+          // `dropped` is set unconditionally: between `SerialGate.pump()` admitting this call and the `.then`
+          // below starting it, `run` is unset and `ticket.cancel()` returns false (already running).
           cancel: () => {
+            dropped = true;
             if (run) run.cancel();
-            else if (ticket.cancel()) dropped = true;
+            else ticket.cancel();
           },
         });
         const p = ticket.ready

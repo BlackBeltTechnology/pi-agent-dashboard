@@ -649,6 +649,21 @@ describe("jolteon passthrough (add-sculta-modelling)", () => {
     expect(s.calls[0].args).toEqual(ARGV.slice(1));
     expect(s.calls[0].options.stdio).toBe("inherit");
   });
+
+  it("E65(d): cached runtime fails to start (ENOEXEC) → repairCompanion removes the damaged version dir, exit 69", async () => {
+    const k = companionKit();
+    const dir = path.join(k.env.JOLTEON_HOME as string, "0.0.9-gfix-native");
+    // The cached executable is damaged after provisioning, then fails to start.
+    const s = fakeSpawn((c) => {
+      fs.writeFileSync(path.join(dir, "jolteon"), "garbage");
+      c.emit("error", Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" }));
+    });
+    const h = harness({ ...k.deps, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(ARGV, h.deps)).toBe(69);
+    expect(s.calls).toHaveLength(1);
+    expect(h.stderr()).toContain("failed to start");
+    expect(fs.existsSync(dir)).toBe(false);
+  });
 });
 
 describe.skipIf(process.platform === "win32")("render CLI (add-sculta-modelling)", () => {
@@ -675,6 +690,16 @@ describe.skipIf(process.platform === "win32")("render CLI (add-sculta-modelling)
     expect(await main(["render", "a.glb"], h.deps)).toBe(1);
     expect(h.stderr()).toContain("usage: pi-blender");
     expect(kit.starts()).toHaveLength(0);
+  });
+
+  it("E67(b'): empty -o \"\" / --out= → usage error, exit 1, nothing rendered or written", async () => {
+    for (const argv of [["-o", ""], ["--out="]]) {
+      const { kit, cwd, h } = renderRun();
+      expect(await main(["render", "a.glb", ...argv], h.deps), argv.join(" ")).toBe(1);
+      expect(h.stderr()).toContain("usage: pi-blender");
+      expect(kit.starts()).toHaveLength(0);
+      expect(fs.readdirSync(cwd)).toEqual(["a.glb"]);
+    }
   });
 
   it("E67(c): --width 15 → exit 1, no render", async () => {

@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
 import { killProcess } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import type { CompanionPin, CompanionRuntime } from "../companion/pin.js";
-import { type CompanionDeps, prepareCompanionLaunch } from "../companion/provision.js";
+import { type CompanionDeps, prepareCompanionLaunch, repairCompanion } from "../companion/provision.js";
 import { ToolError } from "../errors.js";
 import { type ProbeResult, probeJspi } from "../host/probe.js";
 import { defaultSupervisorDeps, Supervisor } from "../host/supervisor.js";
@@ -38,6 +38,7 @@ import { defaultRenderDeps, RenderCancelled, type RenderDeps, renderFile } from 
 import { prepareRender } from "../render/tool.js";
 import { type CacheStatus, cacheStatus, companionStatus, failureReport, provisionReport } from "../report.js";
 import { SCULTA_PIN } from "../sculta/pin.js";
+import type { ScultaSession } from "../sculta/session.js";
 
 export const USAGE = `usage: pi-blender <command> [options]
 
@@ -292,11 +293,13 @@ export async function runMcpServer(rootArg: string | undefined, over: Partial<Pi
   // Sculta child and renderer trees: killed at once before the Blender session (design D4), whose
   // shutdown is bounded at 2 s.
   const children = new ChildRegistry();
+  let sculta: ScultaSession | undefined;
   const done = (): void => {
     children.close();
     void children
       .killAll()
-      .then(() => Promise.race([supervisor.shutdown(), new Promise<void>((r) => setTimeout(r, SIGNAL_SHUTDOWN_BOUND_MS).unref())]))
+      // Sculta shutdown also removes its staging dir (as the stdin-EOF path does); bounded with the supervisor.
+      .then(() => Promise.race([Promise.allSettled([sculta?.shutdown(), supervisor.shutdown()]), new Promise<void>((r) => setTimeout(r, SIGNAL_SHUTDOWN_BOUND_MS).unref())]))
       .finally(() => process.exit(0));
   };
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, done);
@@ -311,6 +314,9 @@ export async function runMcpServer(rootArg: string | undefined, over: Partial<Pi
     supervisor,
     version,
     children,
+    onSculta: (s) => {
+      sculta = s;
+    },
     ...(over.render ? { render: over.render } : {}),
     ...(over.sculta ? { sculta: over.sculta } : {}),
   });
@@ -349,12 +355,17 @@ async function passthrough(runtime: CompanionRuntime, args: string[], deps: CliD
     deps.stderr(`pi-blender: provision-failed: the ${runtime} runtime in ${outcome.dir} has no ${runtime} executable\n`);
     return 69;
   }
+  // A cached runtime that fails to start is re-hashed and removed when damaged (as Sculta / render do).
+  const startFailed = async (e: Error): Promise<number> => {
+    deps.stderr(`pi-blender: ${runtime} failed to start: ${e.message}\n`);
+    await repairCompanion(outcome, companionDeps(deps)).catch(() => false);
+    return 69;
+  };
   let child: ReturnType<CliDeps["spawn"]>;
   try {
     child = deps.spawn(launch.command, [...launch.args, ...args], { stdio: "inherit", shell: false, detached: false, env: deps.env });
   } catch (e) {
-    deps.stderr(`pi-blender: ${runtime} failed to start: ${(e as Error).message}\n`);
-    return 69;
+    return startFailed(e as Error);
   }
   // Design D4: the child must not outlive the launcher (signal, or the bin launcher's IPC disconnect).
   const unregister = deps.onTerminate(() => {
@@ -362,10 +373,7 @@ async function passthrough(runtime: CompanionRuntime, args: string[], deps: CliD
   });
   try {
     return await new Promise<number>((resolve) => {
-      child.once("error", (e: Error) => {
-        deps.stderr(`pi-blender: ${runtime} failed to start: ${e.message}\n`);
-        resolve(69);
-      });
+      child.once("error", (e: Error) => resolve(startFailed(e)));
       child.once("close", (code: number | null, signal: NodeJS.Signals | null) => {
         resolve(code ?? 128 + ((signal && os.constants.signals[signal]) || 0));
       });
@@ -451,7 +459,8 @@ async function renderCmd(args: string[], deps: CliDeps): Promise<number> {
     return renderExit(code);
   };
   if (a.error) return fail("invalid-arguments", a.error, true);
-  if (a.input === undefined || a.values.out === undefined) return fail("invalid-arguments", "render needs <input.glb> and -o <out.png>", true);
+  // An empty `-o ""` / `--out=` would resolve to cwd: a usage error like a missing one.
+  if (!a.input || !a.values.out) return fail("invalid-arguments", "render needs <input.glb> and -o <out.png>", true);
   const outAbs = path.resolve(deps.cwd(), a.values.out);
   const inAbs = path.resolve(deps.cwd(), a.input);
   // Domain checks: the MCP tool's `prepareRender` (its `out` stands in for the unconfined CLI path).

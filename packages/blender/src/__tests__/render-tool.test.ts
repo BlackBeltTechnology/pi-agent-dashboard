@@ -46,8 +46,11 @@ function liveHarness(steps: FakeHostConfig["steps"], opts: Parameters<typeof mak
 
 const handoffStep = (glb: Buffer = validGlb(), extra: Record<string, unknown> = {}) => ({ files: { "scene.glb": b64(glb) }, ...extra });
 
+// Tests that start a renderer spawn the fake renderer kit's `#!/bin/sh` wrapper (shell:false) — POSIX only.
+const posixIt = it.skipIf(process.platform === "win32");
+
 describe("E20: render tool (MCP stdio)", () => {
-  it("E20: renders a self-contained GLB to <root>/flange.png with the documented result", async () => {
+  posixIt("E20: renders a self-contained GLB to <root>/flange.png with the documented result", async () => {
     const s = setup();
     fs.copyFileSync(path.join(s.root, "a.glb"), path.join(s.root, "flange.glb"));
     const r = await s.mcp.call("render", { input: "flange.glb", out: "flange.png" });
@@ -61,7 +64,7 @@ describe("E20: render tool (MCP stdio)", () => {
 });
 
 describe("E21: render argument domains (MCP stdio)", () => {
-  it("E21: invalid values are invalid-arguments, nothing spawned or written; edge values render", async () => {
+  posixIt("E21: invalid values are invalid-arguments, nothing spawned or written; edge values render", async () => {
     const s = setup();
     const cases: [Record<string, unknown>, boolean][] = [
       [{ backend: "eevee" }, false],
@@ -93,7 +96,7 @@ describe("E21: render argument domains (MCP stdio)", () => {
 });
 
 describe("E22: out format and env scope (MCP stdio)", () => {
-  it("E22: .jpg → unsupported-format; bad env → invalid for Jolteon, ignored for native Blender", async () => {
+  posixIt("E22: .jpg → unsupported-format; bad env → invalid for Jolteon, ignored for native Blender", async () => {
     const kit = rendererKit();
     const env = { ...kit.env, BLENDER_BIN: kit.bin };
     const s = setup({ kit, render: kit.deps({ envOverride: env }) });
@@ -109,7 +112,7 @@ describe("E22: out format and env scope (MCP stdio)", () => {
 });
 
 describe("E24: self-contained GLB input only (MCP stdio)", () => {
-  it("E24: external URIs, corrupt headers, .gltf and missing files fail before any renderer starts", async () => {
+  posixIt("E24: external URIs, corrupt headers, .gltf and missing files fail before any renderer starts", async () => {
     const s = setup();
     const put = (name: string, bytes: Buffer | string): string => {
       fs.writeFileSync(path.join(s.root, name), bytes);
@@ -150,7 +153,7 @@ describe("E25 / E28 / E30: scene hand-off (MCP stdio)", () => {
     expect(s.kit.starts()).toHaveLength(0);
   });
 
-  it("E28: the handoff job carries the mode; its script exports GLB + cameras + COMPAT, lights only in final", async () => {
+  posixIt("E28: the handoff job carries the mode; its script exports GLB + cameras + COMPAT, lights only in final", async () => {
     const h = liveHarness([{}, handoffStep(), handoffStep()]);
     const s = setup({ sup: h.supervisor() });
     await s.mcp.call("blender_scene", {});
@@ -165,7 +168,7 @@ describe("E25 / E28 / E30: scene hand-off (MCP stdio)", () => {
     expect(script).toContain('export_lights=(A["mode"] == "final")');
   });
 
-  it("E30: the hand-off is bounded by the INPUT limit (1 MiB): equal passes, one byte over fails", async () => {
+  posixIt("E30: the hand-off is bounded by the INPUT limit (1 MiB): equal passes, one byte over fails", async () => {
     const MiB = 1024 * 1024;
     const h = liveHarness([{}, handoffStep(makeGlb({ asset: { version: "2.0" } }, { padTo: MiB })), handoffStep(makeGlb({ asset: { version: "2.0" } }, { padTo: MiB + 1 }))]);
     const dirs: string[] = [];
@@ -201,11 +204,13 @@ describe("E26: render the current Blender scene (MCP stdio)", () => {
     const h = liveHarness([], { probe: { mode: "unavailable", node: "v22.22.0" } });
     const kit = rendererKit();
     const s = setup({ sup: h.supervisor(), kit, render: kit.deps({ envOverride: kit.pinnedEnv }) });
-    expect((await s.mcp.call("render", { out: "a.png" })).data.code).toBe("jspi-unavailable");
+    const r = await s.mcp.call("render", { out: "a.png" });
+    expect(r.data.code).toBe("jspi-unavailable");
+    expect(r.data.message).toContain("Node 24 or newer");
     expect(kit.fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("E26(c): live → one handoff job, renderer once, success", async () => {
+  posixIt("E26(c): live → one handoff job, renderer once, success", async () => {
     const h = liveHarness([{}, handoffStep()]);
     const s = setup({ sup: h.supervisor() });
     await s.mcp.call("blender_scene", {});
@@ -228,7 +233,7 @@ describe("E26: render the current Blender scene (MCP stdio)", () => {
     expect(h.boots()).toHaveLength(1);
   });
 
-  it("E26(e)(f): after a crash, render reports sessionReset once; a following blender_scene does not", async () => {
+  posixIt("E26(e)(f): after a crash, render reports sessionReset once; a following blender_scene does not", async () => {
     const h = liveHarness([{}, { exitCode: 1 }, {}]);
     const s = setup({ sup: h.supervisor() });
     await s.mcp.call("blender_scene", {});
@@ -247,7 +252,7 @@ describe("E26: render the current Blender scene (MCP stdio)", () => {
     expect((await s2.mcp.call("blender_scene", {})).data.sessionReset).toBe(false);
   });
 
-  it("E26(g): JSPI unavailable does not affect render with input; JOLTEON_BIN used, nothing fetched", async () => {
+  posixIt("E26(g): JSPI unavailable does not affect render with input; JOLTEON_BIN used, nothing fetched", async () => {
     const h = liveHarness([], { probe: { mode: "unavailable", node: "v22.22.0" } });
     const s = setup({ sup: h.supervisor() });
     const r = await s.mcp.call("render", { input: "a.glb", out: "a.png" });
@@ -259,7 +264,7 @@ describe("E26: render the current Blender scene (MCP stdio)", () => {
 });
 
 describe("E29: temp dir lifecycle (MCP stdio)", () => {
-  it("E29: the mkdtemp dir is removed after render-failed, success and timeout; no partial PNG in the root", async () => {
+  posixIt("E29: the mkdtemp dir is removed after render-failed, success and timeout; no partial PNG in the root", async () => {
     const h = liveHarness([{}, handoffStep(), handoffStep(), handoffStep()]);
     const dirs: string[] = [];
     const s = setup({ sup: h.supervisor(), steps: [{ exit: 1, partialBytes: 10 }, {}, { never: true, partialBytes: 10 }], render: { mkdtemp: async (p) => dirs[dirs.push(fs.mkdtempSync(p)) - 1] } });
@@ -320,7 +325,7 @@ describe("E37: render failures (MCP stdio)", () => {
 });
 
 describe("E38: a failed render writes nothing (MCP stdio)", () => {
-  it("E38(a)–(e): render-failed / timeout / cancel / over-limit keep the old out; an at-limit PNG is written", async () => {
+  posixIt("E38(a)–(e): render-failed / timeout / cancel / over-limit keep the old out; an at-limit PNG is written", async () => {
     const MiB = 1024 * 1024;
     const s = setup({
       steps: [{ exit: 1, partialBytes: 100 }, { never: true }, { never: true }, { bytes: MiB + 1 }, { bytes: MiB }],
@@ -349,7 +354,7 @@ describe("E38: a failed render writes nothing (MCP stdio)", () => {
 });
 
 describe("E60: timeout ends the session (MCP stdio)", () => {
-  it("E60(a): a stalled renderer → timeout, renderer gone, next blender_scene sessionReset false", async () => {
+  posixIt("E60(a): a stalled renderer → timeout, renderer gone, next blender_scene sessionReset false", async () => {
     const h = liveHarness([{}, {}]);
     const s = setup({ sup: h.supervisor(), steps: [{ never: true, grandchild: true }] });
     await s.mcp.call("blender_scene", {});
@@ -368,7 +373,7 @@ describe("E60: timeout ends the session (MCP stdio)", () => {
     expect((await s.mcp.call("blender_scene", {})).data.sessionReset).toBe(true);
   });
 
-  it("E60(c): the budget covers hand-off plus render (600 ms + 600 ms > 1 s)", async () => {
+  posixIt("E60(c): the budget covers hand-off plus render (600 ms + 600 ms > 1 s)", async () => {
     const h = liveHarness([{}, handoffStep(validGlb(), { delayMs: 600 })]);
     const s = setup({ sup: h.supervisor(), steps: [{ delayMs: 600 }] });
     await s.mcp.call("blender_scene", {});
@@ -377,7 +382,7 @@ describe("E60: timeout ends the session (MCP stdio)", () => {
 });
 
 describe("X6 / X9: provisioning and cache repair (MCP stdio + Companion provisioning)", () => {
-  it("X6: a slow first download is not counted in timeoutSec", async () => {
+  posixIt("X6: a slow first download is not counted in timeoutSec", async () => {
     const kit = rendererKit({ fetchDelayMs: 2000 });
     const s = setup({ kit, render: kit.deps({ envOverride: kit.pinnedEnv }) });
     const r = await s.mcp.call("render", { input: "a.glb", out: "a.png", timeoutSec: 1 });

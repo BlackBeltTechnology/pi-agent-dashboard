@@ -323,10 +323,14 @@ export async function verifyExecutablesOnce(report: CompanionReport, partial: Pa
 export async function prepareCompanionLaunch(pin: CompanionPin, flavour?: CompanionFlavour, partial: Partial<CompanionDeps> = {}): Promise<CompanionOutcome> {
   const deps: CompanionDeps = { ...defaultCompanionDeps(), ...partial };
   const first = await provisionCompanion(pin, flavour, deps);
-  if (first.kind !== "ready" || (await verifyExecutablesOnce(first, deps))) return first;
-  deps.log(`[pi-blender] cached ${pin.runtime} executable in ${first.dir} does not match its stamp; re-provisioning`);
-  fs.rmSync(first.dir, { recursive: true, force: true });
-  return provisionCompanion(pin, flavour, deps);
+  if (first.kind !== "ready") return first;
+  // One verify → delete → re-provision per dir at a time: a concurrent caller must not delete a fresh tree.
+  return singleFlight(`companion-verify:${first.dir}`, async () => {
+    if (await verifyExecutablesOnce(first, deps)) return first;
+    deps.log(`[pi-blender] cached ${pin.runtime} executable in ${first.dir} does not match its stamp; re-provisioning`);
+    fs.rmSync(first.dir, { recursive: true, force: true });
+    return provisionCompanion(pin, flavour, deps);
+  });
 }
 
 // ── Repair ──────────────────────────────────────────────────────────────────

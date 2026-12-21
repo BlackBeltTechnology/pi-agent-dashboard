@@ -39,8 +39,11 @@ function setup(o: { host?: FakeHostConfig["steps"]; renderer?: RendererStep[]; s
   return { h, sup, kit, rk, root, mcp, hostPid, childPid };
 }
 
+// The fake renderer kit spawns a `#!/bin/sh` wrapper (shell:false) — POSIX only.
+const posixIt = it.skipIf(process.platform === "win32");
+
 describe("E54: serial calls across tools (MCP stdio)", () => {
-  it("E54(a)(b)(c): the second call of each pair starts only after the first finished", async () => {
+  posixIt("E54(a)(b)(c): the second call of each pair starts only after the first finished", async () => {
     const s = setup({ host: [{ delayMs: 300 }, {}, {}], renderer: [{ delayMs: 300 }], sculta: { replies: { eval: { delayMs: 300 } } } });
     // (a) two blender_python back to back
     const a1 = s.mcp.callAsync("blender_python", { code: "1" });
@@ -88,7 +91,7 @@ describe("E56: idle clocks (MCP stdio)", () => {
     expect((await s.mcp.call("blender_scene", {})).data.sessionReset).toBe(true);
   }, 20_000);
 
-  it("E56(c): render with input holds neither clock (the Sculta child idles out)", async () => {
+  posixIt("E56(c): render with input holds neither clock (the Sculta child idles out)", async () => {
     const s = setup({ idleMs: 2000 });
     await s.mcp.call("sculta_eval", { code: "x" });
     const child = s.childPid();
@@ -99,7 +102,7 @@ describe("E56: idle clocks (MCP stdio)", () => {
     expect(isAlive(child)).toBe(false);
   }, 20_000);
 
-  it("E56(d): render without input holds the Blender clock", async () => {
+  posixIt("E56(d): render without input holds the Blender clock", async () => {
     const s = setup({ idleMs: 2000, host: [{}, handoff(), handoff(), handoff(), handoff()] });
     await s.mcp.call("blender_scene", {});
     const host = s.hostPid();
@@ -119,7 +122,7 @@ describe("E56: idle clocks (MCP stdio)", () => {
 });
 
 describe("E57: shutdown leaves no process (MCP stdio)", () => {
-  it("E57(a) in-process: stdin close kills host, Sculta child and a stalled renderer; renderer first", async () => {
+  posixIt("E57(a) in-process: stdin close kills host, Sculta child and a stalled renderer; renderer first", async () => {
     const s = setup({ renderer: [{ never: true, grandchild: true }] });
     await s.mcp.call("blender_scene", {});
     await s.mcp.call("sculta_eval", { code: "x" });
@@ -156,8 +159,11 @@ describe("E57: shutdown leaves no process (MCP stdio)", () => {
       for (const n of ["sculta", "sculta-mcp"]) fs.writeFileSync(path.join(scultaBin, n), nativeScript(), { mode: 0o755 });
       const rk = rendererKit({ steps: [{ never: true, grandchild: true }] });
       const marker = path.join(dir, "marker.json");
+      // Private TMPDIR: the Sculta staging dir (`pi-sculta-staging-*`) lands here, so its removal is observable.
+      const tmp = path.join(dir, "tmp");
+      fs.mkdirSync(tmp);
       const rendererLog = path.join(rk.dir, "fake-renderer.log");
-      const env = { ...rk.env, ...kit.env, SCULTA_BIN: scultaBin, FAKE_HOST_CONFIG: hostCfg, LIFECYCLE_MARKER: marker, LIFECYCLE_RENDERER_LOG: rendererLog, LIFECYCLE_ROOT: root };
+      const env = { ...rk.env, ...kit.env, SCULTA_BIN: scultaBin, FAKE_HOST_CONFIG: hostCfg, LIFECYCLE_MARKER: marker, LIFECYCLE_RENDERER_LOG: rendererLog, LIFECYCLE_ROOT: root, TMPDIR: tmp };
       const proc: ChildProcess = spawn(process.execPath, ["--import", pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href, CHILD], {
         env,
         stdio: ipc ? ["pipe", "pipe", "pipe", "ipc"] : ["pipe", "pipe", "pipe"],
@@ -183,11 +189,11 @@ describe("E57: shutdown leaves no process (MCP stdio)", () => {
               .filter(Boolean)
               .map((l) => JSON.parse(l))
           : [];
-      return { proc, call, exited, marker, rk, kit, hostLog, readLog };
+      return { proc, call, exited, marker, rk, kit, hostLog, readLog, tmp };
     }
 
     for (const trigger of ["stdin", "SIGTERM", "SIGINT", "disconnect"] as const) {
-      it(`E57(${trigger}): server exits; host, Sculta child and renderer gone ≤ 5 s; renderer killed before supervisor.shutdown resolved`, async () => {
+      it(`E57(${trigger}): server exits; host, Sculta child and renderer gone ≤ 5 s; Sculta staging removed; renderer killed before supervisor.shutdown resolved`, async () => {
         const c = startChild(trigger === "disconnect");
         try {
           await c.call("blender_scene", {});
@@ -205,6 +211,8 @@ describe("E57: shutdown leaves no process (MCP stdio)", () => {
           expect(c.proc.exitCode !== null || c.proc.signalCode !== null).toBe(true);
           expect(await waitUntil(() => ![host, child, r.pid, r.grandchild as number].some(isAlive), 5000)).toBe(true);
           expect(JSON.parse(fs.readFileSync(c.marker, "utf8")).rendererAlive).toBe(false);
+          // The Sculta session is shut down on every trigger: its staging dir is removed.
+          expect(fs.readdirSync(c.tmp).filter((n) => n.startsWith("pi-sculta-staging-"))).toEqual([]);
         } finally {
           if (c.proc.exitCode === null && c.proc.signalCode === null) c.proc.kill("SIGKILL");
         }
@@ -239,7 +247,7 @@ describe("E59: cancellation by phase (MCP stdio)", () => {
     expect((await s.mcp.call("blender_scene", {})).data.sessionReset).toBe(false);
   }, 20_000);
 
-  it("E59(c): cancelling a Jolteon final render kills the renderer; next blender_scene false", async () => {
+  posixIt("E59(c): cancelling a Jolteon final render kills the renderer; next blender_scene false", async () => {
     const s = setup({ renderer: [{ never: true, grandchild: true }] });
     await s.mcp.call("blender_scene", {});
     const c = s.mcp.callAsync("render", { input: "a.glb", out: "a.png", mode: "final" });

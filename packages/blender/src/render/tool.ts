@@ -132,7 +132,7 @@ export function startRenderTool(rawArgs: unknown, ctx: ToolContext): ToolRun {
         const jspi = ctx.supervisor.probeOnce ? await ctx.supervisor.probeOnce() : undefined;
         if (abort.signal.aborted) return { cancelled: true };
         if (jspi?.mode === "unavailable") {
-          return fail("jspi-unavailable", `rendering the live scene needs the Blender WebAssembly runtime, which needs JSPI; Node ${jspi.node} does not provide it (use Node 24+), or pass \`input\``);
+          return fail("jspi-unavailable", `rendering the live scene needs the Blender WebAssembly runtime, which needs JSPI; Node ${jspi.node} does not provide it (use Node 24 or newer), or pass \`input\``);
         }
         if (!ctx.supervisor.isLive?.()) {
           return fail("invalid-arguments", "no live Blender session to render: build a scene first (blender_* tools), or pass `input` (a .glb)");
