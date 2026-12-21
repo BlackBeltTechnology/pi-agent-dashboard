@@ -181,6 +181,14 @@ function makeExecutable(file: string, content: string, mode = 0o755): string {
   return file;
 }
 
+/**
+ * Override tests check real files, so on a Windows host they run as win32: a simulated POSIX platform would
+ * look for an execute bit that Windows files never have.
+ */
+const WIN = process.platform === "win32";
+const hostPlatform = WIN ? { platform: "win32" as const } : {};
+const exe = (name: string): string => (WIN ? `${name}.exe` : name);
+
 // ── E40: pinned identity ────────────────────────────────────────────────────
 
 describe("pinned companion runtime identities", () => {
@@ -279,12 +287,12 @@ describe("Sculta native first, WebAssembly fallback", () => {
   it("E41(g): a valid SCULTA_BIN wins over SCULTA_FLAVOR=gpu, nothing fetched", async () => {
     const s = setup();
     const bin = tmp();
-    makeExecutable(path.join(bin, "sculta"), "#!/bin/sh\n");
-    makeExecutable(path.join(bin, "sculta-mcp"), "#!/bin/sh\n");
-    const r = ready(await provisionCompanion(s.pin, undefined, s.deps({ env: { SCULTA_HOME: s.scultaHome, SCULTA_BIN: bin, SCULTA_FLAVOR: "gpu" } })));
+    makeExecutable(path.join(bin, exe("sculta")), "#!/bin/sh\n");
+    makeExecutable(path.join(bin, exe("sculta-mcp")), "#!/bin/sh\n");
+    const r = ready(await provisionCompanion(s.pin, undefined, s.deps({ ...hostPlatform, env: { SCULTA_HOME: s.scultaHome, SCULTA_BIN: bin, SCULTA_FLAVOR: "gpu" } })));
     expect(r.source).toBe("override");
-    expect(r.executables["sculta-mcp"]).toBe(path.join(bin, "sculta-mcp"));
-    expect(r.launch["sculta-mcp"]).toEqual({ command: path.join(bin, "sculta-mcp"), args: [] });
+    expect(r.executables["sculta-mcp"]).toBe(path.join(bin, exe("sculta-mcp")));
+    expect(r.launch["sculta-mcp"]).toEqual({ command: path.join(bin, exe("sculta-mcp")), args: [] });
     expect(s.fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -527,9 +535,9 @@ describe("native executables verified before first start; cache repair", () => {
 describe("executable overrides", () => {
   it("E48(a): JOLTEON_BIN = local executable → source override, nothing fetched, never hashed or deleted", async () => {
     const s = setup();
-    const bin = makeExecutable(path.join(tmp(), "jolteon"), "#!/bin/sh\necho local\n");
+    const bin = makeExecutable(path.join(tmp(), exe("jolteon")), "#!/bin/sh\necho local\n");
     const hashSpy = vi.fn<(file: string) => Promise<string>>(async () => "0".repeat(64));
-    const d = s.deps({ env: { JOLTEON_HOME: s.jolteonHome, JOLTEON_BIN: bin }, hashFile: hashSpy });
+    const d = s.deps({ ...hostPlatform, env: { JOLTEON_HOME: s.jolteonHome, JOLTEON_BIN: bin }, hashFile: hashSpy });
     const r = ready(await prepareCompanionLaunch(s.jpin, undefined, d));
     expect(r.source).toBe("override");
     expect(r.executables.jolteon).toBe(bin);
@@ -542,8 +550,8 @@ describe("executable overrides", () => {
 
   it("E48(a): JOLTEON_BIN resolves even when the pin has no asset for the host", async () => {
     const s = setup();
-    const bin = makeExecutable(path.join(tmp(), "jolteon"), "#!/bin/sh\n");
-    const r = ready(await provisionCompanion({ ...s.jpin, assets: {} }, undefined, s.deps({ env: { JOLTEON_BIN: bin } })));
+    const bin = makeExecutable(path.join(tmp(), exe("jolteon")), "#!/bin/sh\n");
+    const r = ready(await provisionCompanion({ ...s.jpin, assets: {} }, undefined, s.deps({ ...hostPlatform, env: { JOLTEON_BIN: bin } })));
     expect(r.source).toBe("override");
   });
 

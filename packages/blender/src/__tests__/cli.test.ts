@@ -630,7 +630,8 @@ describe("jolteon passthrough (add-sculta-modelling)", () => {
     expect(s.calls).toHaveLength(0);
   });
 
-  it("E65(b): freebsd-x64 with JOLTEON_BIN → the override is spawned, its exit code returned", async () => {
+  // Simulates a POSIX platform against a real file: Windows files have no execute bit.
+  it.skipIf(process.platform === "win32")("E65(b): freebsd-x64 with JOLTEON_BIN → the override is spawned, its exit code returned", async () => {
     const k = companionKit();
     const bin = path.join(tmp("jolteon-bin-"), "jolteon");
     fs.writeFileSync(bin, "#!/bin/sh\nexit 0\n", { mode: 0o755 });

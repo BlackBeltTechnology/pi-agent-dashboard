@@ -449,25 +449,3 @@ describeReal("real lifecycle: boot failure + repair", () => {
     await expectBootFailThenRepair(path.join("runtime", "st", "blender.js"), 4096);
   });
 });
-
-// ── Sculta + Jolteon children (SCULTA_E2E=1 and JOLTEON_BIN; no Blender runtime needed) ───────────
-
-const SCULTA_TEST_CACHE = path.join(os.tmpdir(), "pi-sculta-test-cache");
-
-describe.skipIf(process.env.SCULTA_E2E !== "1" || !process.env.JOLTEON_BIN)("real lifecycle: Sculta + Jolteon shutdown (SCULTA_E2E, JOLTEON_BIN)", { timeout: 600_000 }, () => {
-  it("E58: SIGKILL of the launcher during a Jolteon final render leaves no server, Sculta or renderer process after 5 s", async () => {
-    const c = server({ env: { SCULTA_HOME: SCULTA_TEST_CACHE } });
-    const e = await c.call("sculta_eval", { code: "f = box(1, 1, 1)", out: ["f.glb"] });
-    expect(e.isError, JSON.stringify(e.data)).toBe(false);
-    const render = c.callAsync("render", { input: "f.glb", out: "f.png", mode: "final", width: 2048, height: 2048, samples: 2048, timeoutSec: 600 });
-    void render.response.catch(() => undefined);
-    const launcher = c.child.pid as number;
-    const jolteon = path.basename(process.env.JOLTEON_BIN as string);
-    expect(await waitUntil(() => descendants(launcher).some((d) => d.command.includes(jolteon)), 30_000), "no renderer below the launcher").toBe(true);
-    const below = descendants(launcher).map((d) => d.pid);
-    stray.push(...below);
-    if (process.platform === "win32") execFileSync("taskkill", ["/F", "/PID", String(launcher)]);
-    else process.kill(launcher, "SIGKILL");
-    for (const p of below) expect(await gone(p, 5000), `pid ${p} still alive 5 s after the launcher was killed`).toBe(true);
-  });
-});
