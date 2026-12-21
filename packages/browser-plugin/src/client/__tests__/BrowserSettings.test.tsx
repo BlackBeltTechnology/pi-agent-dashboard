@@ -810,7 +810,7 @@ describe("BrowserSettings — Electron embedded browser choice", () => {
 		await waitFor(() => expect(queryByTestId("browser-default-electron-unavailable")).toBeNull());
 		fireEvent.click(getByTestId("browser-default-electron"));
 		await waitFor(() => expect(writes(mock, "/settings", "PUT")).toHaveLength(1));
-		const body = JSON.parse(String((writes(mock, "/settings", "PUT")[0]?.[1] as RequestInit).body));
+		const body = JSON.parse(String((writes(mock, "/settings", "PUT")[0]?.[1] as RequestInit | undefined)?.body));
 		expect(body).toEqual({ defaultBrowser: "@electron" });
 	});
 
