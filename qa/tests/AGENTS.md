@@ -98,6 +98,7 @@ Files in this directory. One row per file. Non-source area. See change: migrate-
 | `pi-runtime-registry.sh` | Linux/macOS pi install registry L2 (#X5). → see `pi-runtime-registry.sh.AGENTS.md` |
 | `run-all.ps1` | Windows QA suite runner. Runs ordered test list (`01-install` … `32-origin-gate`), tallies PASS/FAIL/SKIP, runs `pi-dashboard stop` cleanup, exits 1 on any FAIL or missing-script SKIP; exit-77 precondition SKIP reported loud, not a suite failure. |
 | `run-all.sh` | Bash QA suite runner. Sources nvm, runs the ordered `TESTS` list (currently `01-install` …… → see `run-all.sh.AGENTS.md` |
+| `sculta-wasm.ps1` | L2 Windows x64 (#E42). Packs local `shared` + `blender`, empty `SCULTA_HOME`: `pi-blender ensure --only sculta --json` → `sculta.flavour` = `wasm`, exit 0; MCP `initialize` + `sculta_eval {code:"p = box(1,1,1)", out:["a.glb"]}` not an error, `a.glb` starts `glTF`. Needs network. See change: add-sculta-modelling. |
 | `windows-nsis-branding.ps1` | NSIS installer branding check. Asserts HKCU Add/Remove `Publisher == "BlackBelt Technology"`, optionally… → see `windows-nsis-branding.ps1.AGENTS.md` |
 | `windows-nsis-install-custom-dir.ps1` | NSIS silent install to user-chosen dir (design D3 regression guard). → see `windows-nsis-install-custom-dir.ps1.AGENTS.md` |
 | `windows-nsis-install.ps1` | NSIS per-user default-path silent install (restore-windows-nsis-installer guard). → see `windows-nsis-install.ps1.AGENTS.md` |

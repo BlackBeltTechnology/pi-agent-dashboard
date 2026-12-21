@@ -46,6 +46,11 @@ export interface OpRequest<K extends OpName = OpName> {
   outputLimit: number;
   /** Reads inputs from the workspace at dequeue; may throw a `ToolError` (e.g. `input-not-found`). */
   stage?: () => Promise<Staged>;
+  /**
+   * Fail `invalid-arguments` at dequeue instead of probing/provisioning/booting when no session is live
+   * (`render` scene hand-off, design D2). See change: add-sculta-modelling.
+   */
+  requireLive?: boolean;
 }
 
 interface OutcomeBase {
@@ -129,6 +134,8 @@ export class Supervisor {
   private nextId = 0;
   private stderr: string[] = [];
   private stopped = false;
+  /** Blender-touching calls waiting in the server gate (design D3): counted as queued work by `armIdle()`. */
+  private holds = 0;
 
   constructor(deps: SupervisorDeps) {
     this.deps = deps;
@@ -139,6 +146,29 @@ export class Supervisor {
     const r = this.lost;
     this.lost = false;
     return r;
+  }
+
+  /** A Blender-touching call entered the server gate: the session must not idle out while it waits. */
+  hold(): void {
+    this.holds++;
+    this.clearIdle();
+  }
+
+  /** The held call ended (answered, cancelled or dropped). */
+  release(): void {
+    if (this.holds > 0) this.holds--;
+    this.armIdle();
+  }
+
+  /** Whether a Blender session is live right now (cheap; no probe, no boot). */
+  isLive(): boolean {
+    return this.child !== undefined && this.live;
+  }
+
+  /** Probe JSPI once per process (cached); used by `render` before its live pre-check. */
+  async probeOnce(): Promise<ProbeResult> {
+    this.jspi ??= await this.deps.probe();
+    return this.jspi;
   }
 
   enqueue(req: OpRequest): Call {
@@ -217,6 +247,9 @@ export class Supervisor {
       // Inputs are read first: a bad path must not trigger a probe, a download or a boot.
       const staged = job.req.stage ? await job.req.stage() : { files: {} };
       if (job.cancelled) throw new CancelledError();
+      if (job.req.requireLive && !this.isLive()) {
+        throw new ToolError("invalid-arguments", "no live Blender session: build a scene first (blender_* tools), or pass `input`");
+      }
       await this.ensureLive(job);
       if (job.cancelled) throw new CancelledError();
       return await this.callHost(job, staged, started, reset);
@@ -386,9 +419,9 @@ export class Supervisor {
 
   private armIdle(): void {
     this.clearIdle();
-    if (this.stopped || !this.child || !this.live || this.running || this.queue.length > 0) return;
+    if (this.stopped || !this.child || !this.live || this.running || this.queue.length > 0 || this.holds > 0) return;
     this.idleTimer = setTimeout(() => {
-      if (this.running || this.queue.length > 0) return;
+      if (this.running || this.queue.length > 0 || this.holds > 0) return;
       this.lost = true;
       void this.killHost();
     }, this.deps.idleMs);

@@ -2,11 +2,15 @@
  * Provisioning report (`version`, `source`, `dir`, `bytes`, `licence`, `jspi`), failure report and the
  * read-only cache status. Nothing here downloads or writes.
  *
+ * `companionStatus` adds the read-only Sculta / Jolteon status (`pi-blender status` `companions`).
+ *
  * See change: add-blender-wasm-mcp (spec: Provisioning report, task 2.4).
+ * See change: add-sculta-modelling (task 5.1: companionStatus).
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { COMPANION_STAMP, type CompanionFlavour, type CompanionHost, type CompanionPin, companionVersionDir, resolveAsset } from "./companion/pin.js";
 import { isValidCache, PIN, type PinSpec, ProvisionError, readStamp, resolveCacheRoot } from "./pin.js";
 import type { ProvisionDeps, ProvisionResult } from "./provision.js";
 
@@ -105,4 +109,40 @@ export function cacheStatus(partial: Partial<Pick<ProvisionDeps, "env" | "homedi
   const overrideDir = env.BLENDER_WASM_DIR ? path.resolve(env.BLENDER_WASM_DIR) : undefined;
   const licence = overrideDir ? readLicence(overrideDir) : cached ? readLicence(pinnedDir) : "unknown";
   return { pinned: { version: pin.version, cached, dir: pinnedDir }, root, source: overrideDir ? "override" : "managed", versions, licence };
+}
+
+export interface CompanionStatus {
+  version: string;
+  /** Flavour this host would use; `null` when the platform has no asset (or the override is invalid). */
+  flavour: CompanionFlavour | null;
+  cached: boolean;
+  bytes: number;
+  licence: string;
+  source: "override" | "managed";
+  /** Cache dir, or the override path. */
+  dir?: string;
+  /** Why nothing is usable: `unsupported-platform`, or `override-invalid` with `message`. */
+  code?: string;
+  message?: string;
+}
+
+/** Read-only companion status: never downloads, never writes. `cached` = the version dir carries a stamp. */
+export function companionStatus(pin: CompanionPin, host: CompanionHost): CompanionStatus {
+  const base = { version: pin.version, licence: pin.licence };
+  let res: ReturnType<typeof resolveAsset>;
+  try {
+    res = resolveAsset(pin, host);
+  } catch (e) {
+    return { ...base, flavour: null, cached: false, bytes: 0, source: "managed", ...failureReport(e) };
+  }
+  if (res.kind === "override") {
+    const cached = Object.values(res.executables).every((f) => fs.existsSync(f));
+    return { ...base, flavour: "native", cached, bytes: 0, source: "override", dir: res.value };
+  }
+  if (res.kind === "unsupported-platform") {
+    return { ...base, flavour: null, cached: false, bytes: 0, source: "managed", code: "unsupported-platform", message: `${pin.runtime} ${pin.version} has no build for ${res.platformKey}` };
+  }
+  const dir = companionVersionDir(pin, res.flavour, host.env, host.homedir);
+  const cached = fs.existsSync(path.join(dir, COMPANION_STAMP));
+  return { ...base, licence: res.asset.licence ?? pin.licence, flavour: res.flavour, cached, bytes: cached ? dirBytes(dir) : 0, source: "managed", dir };
 }

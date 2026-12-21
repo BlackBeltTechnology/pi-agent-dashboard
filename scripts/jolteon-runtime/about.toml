@@ -1,0 +1,15 @@
+# cargo-about config for .github/workflows/jolteon-runtime.yml
+# (`cargo about generate` → THIRD-PARTY-LICENSES.html in every Jolteon archive).
+# Licences accepted for crates statically linked into the `jolteon` binary;
+# an unlisted licence fails the build, so a new upstream dependency is reviewed.
+# See change: add-sculta-modelling (design D6).
+accepted = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+]

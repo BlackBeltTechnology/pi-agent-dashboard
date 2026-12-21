@@ -9,7 +9,11 @@
 import * as readline from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import type { Supervisor } from "../host/supervisor.js";
-import { startTool, TOOL_DEFS, type ToolContext, type ToolRun } from "./tools.js";
+import { defaultRenderDeps, type RenderDeps } from "../render/render.js";
+import { defaultScultaDeps, ScultaSession, type ScultaSessionDeps } from "../sculta/session.js";
+import { ChildRegistry } from "./children.js";
+import { MAX_GATE_CALLS, SerialGate } from "./gate.js";
+import { errorResult, startTool, TOOL_DEFS, type ToolContext, type ToolRun } from "./tools.js";
 import type { Limits } from "./workspace.js";
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"] as const;
@@ -24,8 +28,20 @@ export interface ServerDeps {
   stderr: (text: string) => void;
   root: string;
   limits: Limits;
-  supervisor: Pick<Supervisor, "enqueue" | "takeReset" | "shutdown">;
+  supervisor: Pick<Supervisor, "enqueue" | "takeReset" | "shutdown"> & Partial<Pick<Supervisor, "hold" | "release" | "probeOnce" | "isLive">>;
   version: string;
+  /** Child process trees killed on shutdown (design D4); default: a fresh registry. */
+  children?: ChildRegistry;
+  /** Overrides of the Sculta session deps (tests: fake child, fetch spy, env). See change: add-sculta-modelling. */
+  sculta?: Partial<ScultaSessionDeps>;
+  /** Overrides of the render module deps (tests: fake renderer, env, Jolteon pin, fetch spy). See change: add-sculta-modelling. */
+  render?: Partial<RenderDeps>;
+}
+
+/** Calls that need the Blender session: they hold its idle clock while queued (design D3). */
+function touchesBlender(name: string, args: unknown): boolean {
+  if (name.startsWith("blender_")) return true;
+  return name === "render" && !(isObject(args) && args.input !== undefined);
 }
 
 type Id = string | number;
@@ -43,8 +59,13 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 /** Run the server until stdin ends; resolves with the process exit code (always 0). */
 export async function runServer(deps: ServerDeps): Promise<number> {
-  const inflight = new Map<Id, ToolRun>();
-  const ctx: ToolContext = { root: deps.root, supervisor: deps.supervisor as ToolContext["supervisor"], limits: deps.limits };
+  const inflight = new Map<Id, Pick<ToolRun, "cancel">>();
+  const children = deps.children ?? new ChildRegistry();
+  const sculta = new ScultaSession(defaultScultaDeps(deps.root, process.env, { stderr: deps.stderr, registry: children, ...deps.sculta }));
+  const gate = new SerialGate();
+  // Renderer pids go through the registry (design D4): killed on teardown, refused after close.
+  const render = defaultRenderDeps(process.env, { register: (pid) => children.register(pid), ...deps.render });
+  const ctx: ToolContext = { root: deps.root, supervisor: deps.supervisor as ToolContext["supervisor"], limits: deps.limits, sculta, render };
   const pending = new Set<Promise<void>>();
 
   const write = (msg: unknown): void => {
@@ -84,9 +105,28 @@ export async function runServer(deps: ServerDeps): Promise<number> {
         if (!hasId) return;
         const params = isObject(msg.params) ? msg.params : {};
         const name = typeof params.name === "string" ? params.name : "";
-        const run = startTool(name, params.arguments, ctx);
-        inflight.set(id as Id, run);
-        const p = run.promise
+        // Serial gate (design D3): one call at a time for every tool, at most 32 admitted.
+        const ticket = gate.enter();
+        if (!ticket) {
+          reply(id, errorResult("limit-exceeded", `more than ${MAX_GATE_CALLS} calls are queued or running`, false));
+          return;
+        }
+        const holds = touchesBlender(name, params.arguments);
+        if (holds) deps.supervisor.hold?.();
+        let run: ToolRun | undefined;
+        let dropped = false;
+        inflight.set(id as Id, {
+          cancel: () => {
+            if (run) run.cancel();
+            else if (ticket.cancel()) dropped = true;
+          },
+        });
+        const p = ticket.ready
+          .then((admitted) => {
+            if (!admitted || dropped) return { cancelled: true as const };
+            run = startTool(name, params.arguments, ctx);
+            return run.promise;
+          })
           .then((result) => {
             if ("cancelled" in result) return;
             reply(id, result);
@@ -96,6 +136,8 @@ export async function runServer(deps: ServerDeps): Promise<number> {
             reply(id, { isError: true, content: [{ type: "text", text: JSON.stringify({ code: "session-crashed", message: `internal error: ${(e as Error).message}`, sessionReset: false, durationMs: 0 }) }] });
           })
           .finally(() => {
+            ticket.release();
+            if (holds) deps.supervisor.release?.();
             inflight.delete(id as Id);
             pending.delete(p);
           });
@@ -135,6 +177,12 @@ export async function runServer(deps: ServerDeps): Promise<number> {
     handle(parsed as Rpc);
   });
   await new Promise<void>((resolve) => rl.once("close", resolve));
+  // Teardown order (design D4): drop queued calls, refuse new children, kill Sculta/renderer trees now,
+  // then the Blender session.
+  gate.close();
+  children.close();
+  await children.killAll();
+  await sculta.shutdown();
   await deps.supervisor.shutdown();
   // A cancelled call writes no reply. A call still inside probe/provision has no abort hook, so wait for the
   // pending calls only briefly: the client is gone and the process exit ends any in-flight download.

@@ -66,7 +66,11 @@ const TOP_READ_FILES = [
   "ci-gateway-platform.yml",
 ];
 /** Jobs whose output is attached to a GitHub Release (predicate (c)). */
-const SHIPS_IN_RELEASE: Record<string, string[]> = { "publish.yml": ["runtime-asset", "electron"] };
+const SHIPS_IN_RELEASE: Record<string, string[]> = {
+  "publish.yml": ["runtime-asset", "electron"],
+  // Jolteon archives attached to `jolteon-runtime-*` releases (change: add-sculta-modelling, D6).
+  "jolteon-runtime.yml": ["build"],
+};
 /** Callers of `_electron-build.yml` that must keep the dev cache path exercised. */
 const DEV_CACHE_CALLERS: Record<string, string[]> = { "ci-electron.yml": ["build"], "nightly.yml": ["electron"] };
 const CACHE_KEYS = ["cache", "enable-cache", "bundler-cache", "cache-from", "cache-to"];
@@ -407,6 +411,37 @@ describe("workflow token + cache contract", () => {
     expect(hit(checkWorkflows(real()), { rule: 4 })).toEqual([]); // runtime-asset + electron legit
   });
 
+  it("E75: jolteon-runtime.yml build + publish are release-privileged; a cache in build fails naming workflow, job and step", () => {
+    const J = "jolteon-runtime.yml";
+    const files = real();
+    const wf = files.get(J) as Wf;
+    expect(wf, `${J} must exist`).toBeDefined();
+    expect(SHIPS_IN_RELEASE[J]).toContain("build");
+    for (const j of ["build", "publish"]) expect(privilege(J, j, wf.jobs![j], wf).length, `${J} job ${j} must be release-privileged`).toBeGreaterThan(0);
+    expect(hit(checkWorkflows(files), { file: J })).toEqual([]);
+
+    // (b) `cache: cargo` on a build step
+    const b = checkWorkflows(
+      mutated((f) => {
+        const rust = f[J].jobs.build.steps.find((s: Step) => String(s.uses).startsWith("dtolnay/rust-toolchain"));
+        rust.with = { ...(rust.with ?? {}), cache: "cargo" };
+      }),
+    );
+    const bv = hit(b, { rule: 1, file: J, job: "build" });
+    expect(bv).toHaveLength(1);
+    expect(bv[0].step).toContain("dtolnay/rust-toolchain");
+    expect(bv[0].message).toContain(`${J} job build`);
+    expect(bv[0].message).toContain("with.cache");
+
+    // (c) an actions/cache step in build
+    const c = checkWorkflows(
+      mutated((f) => f[J].jobs.build.steps.push({ name: "Cache cargo registry", uses: "actions/cache@v4", with: { path: "~/.cargo/registry", key: "cargo" } })),
+    );
+    const cv = hit(c, { rule: 1, file: J, job: "build" });
+    expect(cv).toHaveLength(1);
+    expect(cv[0].step).toContain("Cache cargo registry · actions/cache@v4");
+    expect(cv[0].message).toContain("uses actions/cache@v4");
+  });
   it("X1: invalid YAML is an error naming the file, never a silent pass", () => {
     expect(() => parseWorkflowTexts(new Map([["bad.yml", "a: {b"]]))).toThrow(/bad\.yml/);
   });

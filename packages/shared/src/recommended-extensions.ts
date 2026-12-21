@@ -628,17 +628,19 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 		source: "npm:@blackbelt-technology/pi-dashboard-blender",
 		displayName: "pi-dashboard-blender",
 		fallbackDescription:
-			"Headless Blender for pi agents without a native install: runs the " +
-			"published Blender WebAssembly build inside Node (Node 24+, ~1.2 GB per " +
-			"session), provisions one integrity-pinned runtime on first use and " +
-			"exposes it as a sandboxed stdio MCP server (blender-wasm) with a " +
-			"project-root-confined file workflow for 3D modelling and GLB export. " +
-			"Exposes the pi-blender CLI.",
+			"3D modelling and rendering for pi agents without a native install: " +
+			"Sculta (declarative CSG modeller, GPL-3.0, fetched on demand as a " +
+			"separate process) for modelling, headless Blender (WebAssembly bpy, " +
+			"Node 24+, ~1.2 GB per session) for imports, staging and conversion, " +
+			"and a render tool (Jolteon CPU renderer or native Blender Cycles). " +
+			"Runtimes are integrity-pinned and provisioned on first use; GLB is the " +
+			"hand-off format. One sandboxed, project-root-confined stdio MCP server " +
+			"(blender-wasm) plus the pi-blender CLI.",
 		status: "optional",
 		unlocks: [
-			"blender skill (headless 3D modelling with bpy, GLB-first export)",
-			"pi-blender CLI (ensure, status, mcp, mcp --register)",
-			"blender-wasm MCP server (blender_scene, blender_python, blender_import, blender_export, blender_reset)",
+			"blender skill (Sculta-first 3D modelling, Blender staging, rendering, GLB export)",
+			"pi-blender CLI (ensure, status, mcp, mcp --register, sculta, jolteon, render)",
+			"blender-wasm MCP server (blender_scene, blender_python, blender_import, blender_export, blender_reset, sculta_eval, sculta_inspect, sculta_tx, sculta_export, render)",
 		],
 	},
 	{

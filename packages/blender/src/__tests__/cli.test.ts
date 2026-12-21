@@ -3,19 +3,23 @@
  * Registration itself is in mcp-register.test.ts.
  *
  * See change: add-blender-wasm-mcp (test-plan E56–E58, E62; tasks 5.5–5.7, 5.11).
+ * See change: add-sculta-modelling (test-plan E61–E65, E67–E69, E72; tasks 5.4–5.8, 5.10–5.13).
  */
 import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CompanionAsset, CompanionPin } from "../companion/pin.js";
 import { type CliDeps, main, USAGE } from "../bin/blender.js";
 import type { ProbeResult } from "../host/probe.js";
 import { PIN } from "../pin.js";
 import { type ProvisionDeps, provision } from "../provision.js";
 import { cacheStatus, type JspiMode } from "../report.js";
-import { makeRuntimeFixture } from "./helpers/tar-fixtures.js";
+import { rendererKit, makeGlb, validGlb } from "./helpers/fake-renderer-kit.js";
+import { gzipTar, makeRuntimeFixture, sha512Integrity, tarFile } from "./helpers/tar-fixtures.js";
 
 const PKG_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LAUNCHER = path.join(PKG_DIR, "bin", "pi-blender");
@@ -66,9 +70,9 @@ function realProvisioning(fetchImpl?: typeof fetch) {
 // ── E56 dispatch ─────────────────────────────────────────────────────────────
 
 describe("dispatch", () => {
-  it("E56: `render` is an unknown command → usage on stderr, exit 1, nothing on stdout", async () => {
+  it("E56/E61: `frobnicate` is an unknown command → usage on stderr, exit 1, nothing on stdout", async () => {
     const h = harness();
-    expect(await main(["render"], h.deps)).toBe(1);
+    expect(await main(["frobnicate"], h.deps)).toBe(1);
     expect(h.stderr()).toBe(USAGE);
     expect(h.stderr()).toMatch(/\bensure\b/);
     expect(h.stderr()).toMatch(/\bstatus\b/);
@@ -108,8 +112,8 @@ describe("dispatch", () => {
     expect(r.status).toBe(0);
   }, 90_000);
 
-  it("E56: bin/pi-blender with no command exits 1 and with `render` exits 1, usage on stderr", () => {
-    for (const args of [[], ["render"]]) {
+  it("E56/E61: bin/pi-blender with no command exits 1 and with `frobnicate` exits 1, usage on stderr", () => {
+    for (const args of [[], ["frobnicate"]]) {
       const r = spawnSync(process.execPath, [LAUNCHER, ...args], { cwd: tmp(), encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" }, timeout: 60_000 });
       expect(r.status, args.join(" ")).toBe(1);
       expect(r.stderr).toContain("usage: pi-blender");
@@ -257,7 +261,7 @@ describe("status", () => {
       jspi: "native",
       node: "v24.0.0-test",
     });
-    expect(Object.keys(body).sort()).toEqual(["jspi", "licence", "node", "pinned", "root", "source", "versions"]);
+    expect(Object.keys(body).sort()).toEqual(["companions", "jspi", "licence", "nativeBlender", "node", "pinned", "root", "source", "versions"]);
     expect(throwingFetch).not.toHaveBeenCalled();
   });
 
@@ -356,4 +360,427 @@ describe("no implicit registration", () => {
     expect(r.stderr).toMatch(/^pi-blender: /m);
     expect(fs.existsSync(path.join(proj, ".pi"))).toBe(false);
   }, 150_000);
+});
+
+// ── add-sculta-modelling: companions, passthroughs, render (E61–E65, E67–E69, E72) ──
+
+const HOST_KEY = `${process.platform}-${process.arch}`;
+const SCULTA_NATIVE_URL = "https://example.test/cli/sculta-native.tgz";
+const SCULTA_WASM_URL = "https://example.test/cli/sculta-wasm.tgz";
+const JOLTEON_URL = "https://example.test/cli/jolteon.tgz";
+
+function fixtureAsset(tgz: Buffer, url: string, over: Partial<CompanionAsset>): CompanionAsset {
+  return { url, bytes: tgz.length, integrity: sha512Integrity(tgz), allowlist: [], executables: [], required: [], ...over };
+}
+
+/** Fixture Sculta (native for this host + wasm) and Jolteon pins over a tmp cache; every download is `fetchSpy`. */
+function companionKit(opts: { fetch?: typeof fetch } = {}) {
+  const home = tmp("cli-companion-");
+  const nativeTgz = gzipTar([tarFile("sculta", "#!/bin/sh\necho sculta\n"), tarFile("sculta-mcp", "#!/bin/sh\necho mcp\n"), tarFile("LICENSE", "GPL\n")]);
+  const wasmTgz = gzipTar([
+    tarFile("package/bin/sculta.mjs", "console.log('sculta');\n"),
+    tarFile("package/bin/sculta-mcp.mjs", "console.log('mcp');\n"),
+    tarFile("package/package.json", JSON.stringify({ name: "sculta-3d", version: "9.9.9" })),
+  ]);
+  const jolteonTgz = gzipTar([tarFile("jolteon", "#!/bin/sh\necho jolteon\n")]);
+  const native = fixtureAsset(nativeTgz, SCULTA_NATIVE_URL, { allowlist: ["sculta", "sculta-mcp", "LICENSE"], executables: ["sculta", "sculta-mcp"], required: ["sculta", "sculta-mcp"] });
+  const wasm = fixtureAsset(wasmTgz, SCULTA_WASM_URL, {
+    strip: "package/",
+    allowlist: ["package/bin/*.mjs", "package/package.json"],
+    required: ["bin/sculta.mjs", "bin/sculta-mcp.mjs"],
+    entries: { sculta: "bin/sculta.mjs", "sculta-mcp": "bin/sculta-mcp.mjs" },
+  });
+  const jolteonAsset = fixtureAsset(jolteonTgz, JOLTEON_URL, { allowlist: ["jolteon"], executables: ["jolteon"], required: ["jolteon"] });
+  const scultaPin: CompanionPin = { runtime: "sculta", version: "9.9.9", licence: "GPL-3.0-or-later", assets: { [HOST_KEY]: native, wasm } as CompanionPin["assets"] };
+  const jolteonPin: CompanionPin = { runtime: "jolteon", version: "0.0.9-gfix", licence: "MIT", assets: { [HOST_KEY]: jolteonAsset } as CompanionPin["assets"] };
+  const bodies = new Map<string, Buffer>([
+    [SCULTA_NATIVE_URL, nativeTgz],
+    [SCULTA_WASM_URL, wasmTgz],
+    [JOLTEON_URL, jolteonTgz],
+  ]);
+  const fetchSpy = vi.fn<typeof fetch>(
+    opts.fetch ??
+      (async (input) => {
+        const body = bodies.get(String(input));
+        return body ? new Response(new Uint8Array(body)) : new Response("nope", { status: 404 });
+      }),
+  );
+  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, SCULTA_HOME: path.join(home, "sculta"), JOLTEON_HOME: path.join(home, "jolteon") };
+  const deps: Partial<CliDeps> = {
+    env,
+    scultaPin,
+    jolteonPin,
+    companion: { homedir: () => home, fetch: fetchSpy, log: () => {}, verified: new Set<string>(), totalTimeoutMs: 2_000, stallTimeoutMs: 1_000 },
+    discovery: { isExecutable: () => false, list: () => [] },
+  };
+  return { home, env, deps, fetchSpy, scultaPin, jolteonPin };
+}
+
+interface SpawnCall {
+  command: string;
+  args: string[];
+  options: { stdio?: unknown; detached?: boolean; shell?: boolean };
+}
+
+/** Fake `spawn`: returns an EventEmitter child (pid 4242) and lets `behave` settle it. */
+function fakeSpawn(behave: (child: EventEmitter) => void = (c) => c.emit("close", 0, null)) {
+  const calls: SpawnCall[] = [];
+  const spawn = vi.fn((command: string, args: string[], options: SpawnCall["options"]) => {
+    calls.push({ command, args, options });
+    const child = Object.assign(new EventEmitter(), { pid: 4242 });
+    setImmediate(() => behave(child));
+    return child;
+  });
+  return { calls, spawn: spawn as unknown as CliDeps["spawn"] };
+}
+
+describe("dispatch (add-sculta-modelling)", () => {
+  it("E61: unknown command and no command → usage listing ensure/status/mcp/sculta/jolteon/render on stderr, exit 1", async () => {
+    for (const argv of [["frobnicate"], []]) {
+      const h = harness();
+      expect(await main(argv, h.deps), argv.join(" ")).toBe(1);
+      for (const cmd of ["ensure", "status", "mcp", "sculta", "jolteon", "render"]) expect(h.stderr()).toMatch(new RegExp(`\\b${cmd}\\b`));
+    }
+  });
+
+  it("E61: --help → usage, exit 0", async () => {
+    const h = harness();
+    expect(await main(["--help"], h.deps)).toBe(0);
+    expect(h.stderr()).toBe(USAGE);
+  });
+
+  it("E61: `sculta --help` goes to Sculta (spawn args [\"--help\"]), no pi-blender usage", async () => {
+    const k = companionKit();
+    const s = fakeSpawn();
+    const h = harness({ ...k.deps, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(["sculta", "--help"], h.deps)).toBe(0);
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0].args.slice(-1)).toEqual(["--help"]);
+    expect(h.stderr()).not.toContain("usage: pi-blender");
+  });
+});
+
+describe("ensure --only (add-sculta-modelling)", () => {
+  it("E62: `ensure --json` (Node 24 flag) keeps the legacy single object, source download, jspi flag, exit 0", async () => {
+    const p = realProvisioning();
+    const h = harness({ probe: probeOf("flag"), provision: p.provisionSpy });
+    expect(await main(["ensure", "--json"], h.deps)).toBe(0);
+    const body = JSON.parse(h.stdout()) as Record<string, unknown>;
+    expect(body).toMatchObject({ source: "download", jspi: "flag" });
+    expect(body.sculta).toBeUndefined();
+  });
+
+  it("E62: `ensure` on Node 22 → jspi unavailable, names Node 24 or newer, no fetch, exit 69", async () => {
+    const p = realProvisioning();
+    const k = companionKit();
+    const h = harness({ ...k.deps, probe: probeOf("unavailable"), provision: p.provisionSpy });
+    expect(await main(["ensure"], h.deps)).toBe(69);
+    expect(h.stderr()).toContain("Node 24 or newer");
+    expect(p.fetchSpy).not.toHaveBeenCalled();
+    expect(k.fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("E62: `ensure --only sculta --json` → {sculta: ready, flavour, licence}, exit 0, blender untouched", async () => {
+    const p = realProvisioning();
+    const k = companionKit();
+    const probe = vi.fn(probeOf("unavailable"));
+    const h = harness({ ...k.deps, probe, provision: p.provisionSpy });
+    expect(await main(["ensure", "--only", "sculta", "--json"], h.deps)).toBe(0);
+    const body = JSON.parse(h.stdout()) as Record<string, Record<string, unknown>>;
+    expect(Object.keys(body)).toEqual(["sculta"]);
+    expect(body.sculta).toMatchObject({ kind: "ready", version: "9.9.9", flavour: "native", licence: "GPL-3.0-or-later", source: "download" });
+    expect(p.provisionSpy).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it("E62: `ensure --only all --json` on Node 22 → sculta + jolteon ready, blender jspi unavailable, exit 69", async () => {
+    const p = realProvisioning();
+    const k = companionKit();
+    const h = harness({ ...k.deps, probe: probeOf("unavailable"), provision: p.provisionSpy });
+    expect(await main(["ensure", "--only=all", "--json"], h.deps)).toBe(69);
+    const body = JSON.parse(h.stdout()) as Record<string, Record<string, unknown>>;
+    expect(Object.keys(body).sort()).toEqual(["blender", "jolteon", "sculta"]);
+    expect(body.sculta).toMatchObject({ kind: "ready" });
+    expect(body.jolteon).toMatchObject({ kind: "ready", version: "0.0.9-gfix", licence: "MIT" });
+    expect(body.blender).toMatchObject({ code: "jspi-unavailable", jspi: "unavailable" });
+    expect(p.fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("E62: `ensure --only cycles` → usage on stderr, exit 1, nothing provisioned", async () => {
+    const k = companionKit();
+    const probe = vi.fn(probeOf("flag"));
+    const h = harness({ ...k.deps, probe });
+    expect(await main(["ensure", "--only", "cycles"], h.deps)).toBe(1);
+    expect(h.stderr()).toContain("usage: pi-blender");
+    expect(probe).not.toHaveBeenCalled();
+    expect(k.fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("status companions (add-sculta-modelling)", () => {
+  function statusRun(extra: Partial<CliDeps> = {}, envOver: NodeJS.ProcessEnv = {}) {
+    const p = realProvisioning();
+    const k = companionKit({
+      fetch: async () => {
+        throw new Error("status must never touch the network");
+      },
+    });
+    const h = harness({ ...k.deps, env: { ...k.env, ...envOver }, probe: probeOf("flag"), cacheStatus: () => cacheStatus(p.provisionDeps), ...extra });
+    return { p, k, h };
+  }
+
+  it("E63: empty cache, offline → exit 0, no fetch, legacy fields kept, companions not cached", async () => {
+    const { p, k, h } = statusRun();
+    expect(await main(["status", "--json"], h.deps)).toBe(0);
+    const body = JSON.parse(h.stdout()) as Record<string, unknown> & { companions: Record<string, Record<string, unknown>> };
+    for (const key of ["pinned", "root", "source", "versions", "licence", "jspi", "node"]) expect(body).toHaveProperty(key);
+    expect(body.companions.sculta).toMatchObject({ version: "9.9.9", flavour: "native", cached: false, bytes: 0, licence: "GPL-3.0-or-later", source: "managed" });
+    expect(body.companions.jolteon).toMatchObject({ version: "0.0.9-gfix", flavour: "native", cached: false, bytes: 0, licence: "MIT", source: "managed" });
+    expect(k.fetchSpy).not.toHaveBeenCalled();
+    expect(p.fetchSpy).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(k.home, "sculta"))).toBe(false);
+  });
+
+  it("E63: SCULTA_BIN set → companions.sculta.source = override", async () => {
+    const dir = tmp("sculta-bin-");
+    const { h } = statusRun({}, { SCULTA_BIN: dir });
+    expect(await main(["status", "--json"], h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout()).companions.sculta).toMatchObject({ source: "override" });
+  });
+
+  it("E63: BLENDER_BIN = an executable → nativeBlender is that path; none found → null", async () => {
+    const bin = path.join(tmp("native-blender-"), "blender");
+    fs.writeFileSync(bin, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const { h } = statusRun({ discovery: { isExecutable: (f) => f === bin, list: () => [] } }, { BLENDER_BIN: bin });
+    expect(await main(["status", "--json"], h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout()).nativeBlender).toBe(bin);
+
+    const none = statusRun();
+    expect(await main(["status", "--json"], none.h.deps)).toBe(0);
+    expect(JSON.parse(none.h.stdout()).nativeBlender).toBeNull();
+  });
+});
+
+describe("sculta passthrough (add-sculta-modelling)", () => {
+  const ARGV = ["sculta", "eval", "--strict", "--out", "a.glb"];
+
+  for (const [label, behave, code] of [
+    ["(a) exits 0", (c: EventEmitter) => c.emit("close", 0, null), 0],
+    ["(b) exits 3", (c: EventEmitter) => c.emit("close", 3, null), 3],
+    ["(c) killed by SIGTERM", (c: EventEmitter) => c.emit("close", null, "SIGTERM"), 143],
+  ] as const) {
+    it(`E64${label}: args unchanged, stdio inherit, not detached → exit ${code}`, async () => {
+      const k = companionKit();
+      const s = fakeSpawn(behave);
+      const h = harness({ ...k.deps, spawn: s.spawn, onTerminate: () => () => {} });
+      expect(await main(ARGV, h.deps)).toBe(code);
+      expect(s.calls).toHaveLength(1);
+      expect(s.calls[0].command).toBe(path.join(k.env.SCULTA_HOME as string, "9.9.9-native", "sculta"));
+      expect(s.calls[0].args).toEqual(["eval", "--strict", "--out", "a.glb"]);
+      expect(s.calls[0].options.stdio).toBe("inherit");
+      expect(s.calls[0].options.detached).toBeFalsy();
+    });
+  }
+
+  it("E64(d): SIGTERM / disconnect on the launcher → killProcess on the child pid", async () => {
+    const k = companionKit();
+    let terminate: (() => void) | undefined;
+    let child: EventEmitter | undefined;
+    const s = fakeSpawn((c) => {
+      child = c;
+      terminate?.();
+    });
+    const kill = vi.fn(async () => {
+      child?.emit("close", null, "SIGTERM");
+    });
+    const unregister = vi.fn();
+    const h = harness({
+      ...k.deps,
+      spawn: s.spawn,
+      kill,
+      onTerminate: (fn) => {
+        terminate = fn;
+        return unregister;
+      },
+    });
+    expect(await main(ARGV, h.deps)).toBe(143);
+    expect(kill).toHaveBeenCalledWith(4242);
+    expect(unregister).toHaveBeenCalled();
+  });
+
+  it("E64(e): flavour wasm → command = process.execPath with the wasm sculta entry", async () => {
+    const k = companionKit();
+    const s = fakeSpawn();
+    const h = harness({ ...k.deps, env: { ...k.env, SCULTA_FLAVOR: "wasm" }, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(ARGV, h.deps)).toBe(0);
+    expect(s.calls[0].command).toBe(process.execPath);
+    expect(s.calls[0].args).toEqual([path.join(k.env.SCULTA_HOME as string, "9.9.9-wasm", "bin", "sculta.mjs"), "eval", "--strict", "--out", "a.glb"]);
+  });
+});
+
+describe("jolteon passthrough (add-sculta-modelling)", () => {
+  const ARGV = ["jolteon", "render", "a.glb", "--mode", "pt", "--spp", "16", "--out", "a.png"];
+
+  it("E65(a): platform freebsd-x64, no JOLTEON_BIN → render-backend-unavailable, exit 69, no spawn", async () => {
+    const k = companionKit();
+    const s = fakeSpawn();
+    const h = harness({ ...k.deps, companion: { ...k.deps.companion, platform: "freebsd", arch: "x64" }, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(ARGV, h.deps)).toBe(69);
+    expect(h.stderr()).toContain("render-backend-unavailable");
+    expect(s.calls).toHaveLength(0);
+  });
+
+  it("E65(b): freebsd-x64 with JOLTEON_BIN → the override is spawned, its exit code returned", async () => {
+    const k = companionKit();
+    const bin = path.join(tmp("jolteon-bin-"), "jolteon");
+    fs.writeFileSync(bin, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const s = fakeSpawn((c) => c.emit("close", 5, null));
+    const h = harness({ ...k.deps, env: { ...k.env, JOLTEON_BIN: bin }, companion: { ...k.deps.companion, platform: "freebsd", arch: "x64" }, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(ARGV, h.deps)).toBe(5);
+    expect(s.calls[0].command).toBe(bin);
+  });
+
+  it("E65(c): cached runtime on this host → args unchanged, stdio inherited", async () => {
+    const k = companionKit();
+    const s = fakeSpawn();
+    const h = harness({ ...k.deps, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(ARGV, h.deps)).toBe(0);
+    expect(s.calls[0].command).toBe(path.join(k.env.JOLTEON_HOME as string, "0.0.9-gfix-native", "jolteon"));
+    expect(s.calls[0].args).toEqual(ARGV.slice(1));
+    expect(s.calls[0].options.stdio).toBe("inherit");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("render CLI (add-sculta-modelling)", () => {
+  function renderRun(steps: Parameters<ReturnType<typeof rendererKit>["setSteps"]>[0] = [], extra: Partial<CliDeps> = {}) {
+    const kit = rendererKit({ steps });
+    const cwd = tmp("cli-render-");
+    fs.writeFileSync(path.join(cwd, "a.glb"), validGlb());
+    const h = harness({ env: kit.env, cwd: () => cwd, render: kit.deps(), onTerminate: () => () => {}, ...extra });
+    return { kit, cwd, h };
+  }
+
+  it("E67(a): ok renderer → a.png written, one JSON report backend jolteon, mode preview, exit 0", async () => {
+    const { cwd, h } = renderRun();
+    expect(await main(["render", "a.glb", "-o", "a.png", "--json"], h.deps)).toBe(0);
+    const report = JSON.parse(h.stdout()) as Record<string, unknown>;
+    expect(report).toMatchObject({ backend: "jolteon", mode: "preview", width: 960, height: 640, out: path.join(cwd, "a.png") });
+    expect(report.bytes).toBe(fs.statSync(path.join(cwd, "a.png")).size);
+    expect(typeof report.durationMs).toBe("number");
+    expect(h.stdout().trim().split("\n")).toHaveLength(1);
+  });
+
+  it("E67(b): no -o → usage on stderr, exit 1", async () => {
+    const { kit, h } = renderRun();
+    expect(await main(["render", "a.glb"], h.deps)).toBe(1);
+    expect(h.stderr()).toContain("usage: pi-blender");
+    expect(kit.starts()).toHaveLength(0);
+  });
+
+  it("E67(c): --width 15 → exit 1, no render", async () => {
+    const { kit, h } = renderRun();
+    expect(await main(["render", "a.glb", "-o", "a.png", "--width", "15"], h.deps)).toBe(1);
+    expect(kit.starts()).toHaveLength(0);
+  });
+
+  it("E67(d): --backend blender with none found → stderr names render-backend-unavailable and BLENDER_BIN, exit 69", async () => {
+    const kit = rendererKit();
+    const cwd = tmp("cli-render-");
+    fs.writeFileSync(path.join(cwd, "a.glb"), validGlb());
+    const h = harness({ env: kit.env, cwd: () => cwd, render: kit.deps({ discovery: { isExecutable: () => false, list: () => [] } }), onTerminate: () => () => {} });
+    expect(await main(["render", "a.glb", "-o", "a.png", "--backend", "blender"], h.deps)).toBe(69);
+    expect(h.stderr()).toContain("render-backend-unavailable");
+    expect(h.stderr()).toContain("BLENDER_BIN");
+  });
+
+  it("E67(e): renderer exits 1 → exit 70", async () => {
+    const { h } = renderRun([{ exit: 1 }]);
+    expect(await main(["render", "a.glb", "-o", "a.png"], h.deps)).toBe(70);
+  });
+
+  it("E67(f): renderer stalls with --timeout 1 → exit 70", async () => {
+    const { h } = renderRun([{ never: true }]);
+    expect(await main(["render", "a.glb", "-o", "a.png", "--timeout", "1"], h.deps)).toBe(70);
+    expect(h.stderr()).toContain("timeout");
+  }, 20_000);
+
+  it("E68(a): cwd = sub dir, `../a.glb -o ../out/a.png` succeeds (unconfined)", async () => {
+    const { cwd, h } = renderRun();
+    const sub = path.join(cwd, "sub");
+    fs.mkdirSync(sub);
+    const h2 = harness({ ...h.deps, cwd: () => sub });
+    expect(await main(["render", "../a.glb", "-o", "../out/a.png"], h2.deps)).toBe(0);
+    expect(fs.existsSync(path.join(cwd, "out", "a.png"))).toBe(true);
+  });
+
+  it("E68(b): existing a.png = OLD, renderer fails → a.png still OLD, no temp sibling", async () => {
+    const { cwd, h } = renderRun([{ exit: 1 }]);
+    fs.writeFileSync(path.join(cwd, "a.png"), "OLD");
+    expect(await main(["render", "a.glb", "-o", "a.png"], h.deps)).toBe(70);
+    expect(fs.readFileSync(path.join(cwd, "a.png"), "utf8")).toBe("OLD");
+    expect(fs.readdirSync(cwd).sort()).toEqual(["a.glb", "a.png"]);
+  });
+
+  it("E68(c): `--ev=-2` and `--ev -2` → renderer argv holds the two tokens --ev, -2", async () => {
+    const { kit, h } = renderRun();
+    expect(await main(["render", "a.glb", "-o", "a.png", "--ev=-2"], h.deps)).toBe(0);
+    expect(await main(["render", "a.glb", "-o", "b.png", "--ev", "-2"], h.deps)).toBe(0);
+    const starts = kit.starts();
+    expect(starts).toHaveLength(2);
+    for (const s of starts) {
+      const i = (s.argv ?? []).indexOf("--ev");
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(s.argv?.[i + 1]).toBe("-2");
+    }
+  });
+
+  it("E69(a): bad.glb with an external image URI → stdout one {code: unsupported-format, message}, exit 1", async () => {
+    const { cwd, h } = renderRun();
+    fs.writeFileSync(path.join(cwd, "bad.glb"), makeGlb({ asset: { version: "2.0" }, images: [{ uri: "tex.png" }] }));
+    expect(await main(["render", "bad.glb", "-o", "a.png", "--json"], h.deps)).toBe(1);
+    const lines = h.stdout().trim().split("\n");
+    expect(lines).toHaveLength(1);
+    const body = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["code", "message"]);
+    expect(body.code).toBe("unsupported-format");
+  });
+
+  it("E69(b): renderer exits 1 → stdout one {code: render-failed, message}, exit 70", async () => {
+    const { h } = renderRun([{ exit: 1 }]);
+    expect(await main(["render", "a.glb", "-o", "a.png", "--json"], h.deps)).toBe(70);
+    const lines = h.stdout().trim().split("\n");
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0])).toMatchObject({ code: "render-failed", message: expect.any(String) });
+  });
+});
+
+describe("companion overrides via the CLI (add-sculta-modelling)", () => {
+  it("E72(a): SCULTA_FLAVOR=gpu → `ensure --only sculta` exit 69, stderr names override-invalid and gpu", async () => {
+    const k = companionKit();
+    const h = harness({ ...k.deps, env: { ...k.env, SCULTA_FLAVOR: "gpu" } });
+    expect(await main(["ensure", "--only", "sculta"], h.deps)).toBe(69);
+    expect(h.stderr()).toContain("override-invalid");
+    expect(h.stderr()).toContain("gpu");
+  });
+
+  it("E72(b): SCULTA_BIN dir lacking sculta → exit 69, names override-invalid and the missing sculta", async () => {
+    const k = companionKit();
+    const h = harness({ ...k.deps, env: { ...k.env, SCULTA_BIN: tmp("empty-sculta-bin-") } });
+    expect(await main(["ensure", "--only", "sculta"], h.deps)).toBe(69);
+    expect(h.stderr()).toContain("override-invalid");
+    expect(h.stderr()).toMatch(/sculta/);
+  });
+
+  it("E72(c): empty cache, offline → `sculta spec` stderr `pi-blender: download-failed`, exit 69, no spawn", async () => {
+    const k = companionKit({
+      fetch: async () => {
+        throw new Error("offline");
+      },
+    });
+    const s = fakeSpawn();
+    const h = harness({ ...k.deps, spawn: s.spawn, onTerminate: () => () => {} });
+    expect(await main(["sculta", "spec"], h.deps)).toBe(69);
+    expect(h.stderr()).toContain("pi-blender: download-failed");
+    expect(s.calls).toHaveLength(0);
+  }, 30_000);
 });

@@ -114,6 +114,19 @@ function body(op: OpName, args: OpArgsMap[OpName]): { body: string; promote: "ou
     }
     case "reset":
       return { promote: "none", body: "    return {}" };
+    case "handoff":
+      // Fixed scene hand-off for `render` (design D2): self-contained GLB, cameras, lights only for `final`,
+      // COMPAT light units. No agent input reaches this script except the validated mode.
+      return {
+        promote: "x",
+        body: `    os.makedirs("/x", exist_ok=True)
+    target = "/x/scene.glb"
+    _bw_check(bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_cameras=True,
+        export_lights=(A["mode"] == "final"), export_import_convert_lighting_mode="COMPAT"), "scene hand-off")
+    if not os.path.exists(target):
+        raise RuntimeError("exporter produced no file")
+    return {}`,
+      };
   }
 }
 
@@ -192,6 +205,7 @@ const ERROR_CODE: Record<OpName, HostErrorCode> = {
   reset: "python-error",
   import: "import-failed",
   export: "export-failed",
+  handoff: "render-failed",
 };
 
 const OUT_PREFIX = "/out/u/";

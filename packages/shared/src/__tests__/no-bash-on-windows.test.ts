@@ -74,6 +74,8 @@ export const WORKFLOW_FILES: readonly string[] = [
   ".github/workflows/nightly.yml",
   ".github/workflows/_runtime-asset.yml",
   ".github/workflows/_electron-build.yml",
+  // change: add-sculta-modelling (D6) — Jolteon build matrix incl. win32-x64
+  ".github/workflows/jolteon-runtime.yml",
 ];
 
 /** A `matrix.platform` value that means "Windows". */
@@ -437,7 +439,7 @@ describe("no `shell: bash` step is reachable on a Windows runner", () => {
     });
   }
 
-  it("E38 real workflow files pass and WORKFLOW_FILES covers all 7 paths", () => {
+  it("E38 real workflow files pass and WORKFLOW_FILES covers all 8 paths", () => {
     expect(WORKFLOW_FILES).toEqual(
       expect.arrayContaining([
         ".github/workflows/publish.yml",
@@ -447,9 +449,10 @@ describe("no `shell: bash` step is reachable on a Windows runner", () => {
         ".github/workflows/nightly.yml",
         ".github/workflows/_runtime-asset.yml",
         ".github/workflows/_electron-build.yml",
+        ".github/workflows/jolteon-runtime.yml",
       ]),
     );
-    expect(WORKFLOW_FILES).toHaveLength(7);
+    expect(WORKFLOW_FILES).toHaveLength(8);
     const all = WORKFLOW_FILES.flatMap((wf) =>
       checkWorkflowText(wf, fs.readFileSync(path.join(REPO_ROOT, wf), "utf8")),
     );
