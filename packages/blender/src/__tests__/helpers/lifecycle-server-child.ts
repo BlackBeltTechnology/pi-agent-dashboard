@@ -6,11 +6,13 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { isProcessAlive } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import { runMcpServer } from "../../bin/blender.js";
 import { Supervisor } from "../../host/supervisor.js";
-import { FAKE_HOST } from "./fake-host-kit.js";
 
+// Not imported from fake-host-kit.ts: that module imports `vitest`, which throws outside a vitest worker.
+const FAKE_HOST = fileURLToPath(new URL("./fake-host.mjs", import.meta.url));
 const marker = process.env.LIFECYCLE_MARKER as string;
 const rendererLog = process.env.LIFECYCLE_RENDERER_LOG as string;
 
