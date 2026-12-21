@@ -51,30 +51,30 @@ describe("#E18 resolution table (onUnavailable: next, first target unavailable)"
   const busyProfile: ConnectOutcome = { ok: false, reason: "busy", status: 409 };
   const noChrome = { available: false, reason: "no-chrome" };
 
-  it("@dedicated, realProfile unset → @dedicated, @headless; headless has no cdpUrl", async () => {
+  it("@dedicated, realProfile unset → @dedicated, @electron, @headless; headless has no cdpUrl", async () => {
     const s = setup({ config: { onUnavailable: "next" }, dedicated: noChrome });
     const r = await resolveBrowserConnect({}, s.deps);
-    expect(targets(r as never)).toEqual(["@dedicated", "@headless"]);
+    expect(targets(r as never)).toEqual(["@dedicated", "@electron", "@headless"]);
     expect(r).toMatchObject({ browser: "headless" });
     expect("cdpUrl" in r).toBe(false);
     expect(s.connectDedicated).not.toHaveBeenCalled();
   });
 
-  it("@dedicated, realProfile P → @dedicated, P, @headless", async () => {
+  it("@dedicated, realProfile P → @dedicated, P, @electron, @headless", async () => {
     const s = setup({ config: { onUnavailable: "next", realProfile: "P" }, dedicated: noChrome, profileConnect: busyProfile });
     const r = await resolveBrowserConnect({}, s.deps);
-    expect(targets(r as never)).toEqual(["@dedicated", "P", "@headless"]);
+    expect(targets(r as never)).toEqual(["@dedicated", "P", "@electron", "@headless"]);
     expect(r).toMatchObject({ browser: "headless" });
   });
 
-  it("first target P == realProfile P → P, @dedicated, @headless (P tried once)", async () => {
+  it("first target P == realProfile P → P, @dedicated, @electron, @headless (P tried once)", async () => {
     const s = setup({
       config: { onUnavailable: "next", defaultBrowser: "P", realProfile: "P" },
       dedicated: noChrome,
       profileConnect: busyProfile,
     });
     const r = await resolveBrowserConnect({}, s.deps);
-    expect(targets(r as never)).toEqual(["P", "@dedicated", "@headless"]);
+    expect(targets(r as never)).toEqual(["P", "@dedicated", "@electron", "@headless"]);
     expect(s.connectProfile).toHaveBeenCalledTimes(1);
   });
 
@@ -143,6 +143,7 @@ describe("#E19 policies (dedicated busy)", () => {
       options: [
         { target: "@dedicated", label: "Dedicated browser", available: false, reason: "busy" },
         { target: "P", label: "Work", available: true },
+        { target: "@electron", label: "Electron embedded browser", available: false, reason: "no-electron-host" },
         { target: "@headless", label: "Headless browser", available: true },
       ],
       attempts: [{ target: "@dedicated", ok: false, reason: "busy" }],
@@ -174,11 +175,12 @@ describe("#E19 policies (dedicated busy)", () => {
     expect(r.options).toEqual([
       { target: "@dedicated", label: "Dedicated browser", available: false, reason: "no-chrome" },
       { target: "Q", label: "Other", available: false, reason: "not-installed" },
+      { target: "@electron", label: "Electron embedded browser", available: false, reason: "no-electron-host" },
       { target: "@headless", label: "Headless browser", available: true },
     ]);
     const s2 = setup({ dedicated: { available: false, reason: "no-chrome" } });
     const r2 = (await resolveBrowserConnect({}, s2.deps)) as { options: Array<{ target: string }> };
-    expect(r2.options.map((o) => o.target)).toEqual(["@dedicated", "@headless"]);
+    expect(r2.options.map((o) => o.target)).toEqual(["@dedicated", "@electron", "@headless"]);
   });
 
   it("a connect-time race (busy reply) is handled like a pre-check busy", async () => {
@@ -192,7 +194,7 @@ describe("#E19 policies (dedicated busy)", () => {
     const s = setup({ profileConnect: { ok: false, reason: "not-installed", status: 409 } });
     const r = (await resolveBrowserConnect({ target: "P" }, s.deps)) as { unavailable: unknown; options: Array<{ target: string }> };
     expect(r.unavailable).toEqual({ target: "P", reason: "not-installed" });
-    expect(r.options.map((o) => o.target)).toEqual(["P", "@dedicated", "@headless"]);
+    expect(r.options.map((o) => o.target)).toEqual(["P", "@dedicated", "@electron", "@headless"]);
   });
 });
 

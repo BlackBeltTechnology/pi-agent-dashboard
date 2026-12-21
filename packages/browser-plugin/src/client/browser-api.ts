@@ -100,7 +100,7 @@ export interface DedicatedStatus {
 
 /** The "Agent browsing" settings (`PUT /api/browser/settings`), read back from `status.settings`. */
 export interface AgentBrowsingSettings {
-  /** `"@dedicated"` | `"@headless"` | a `profileDirectory`. */
+  /** `"@dedicated"` | `"@headless"` | `"@electron"` | a `profileDirectory`. */
   defaultBrowser: string;
   realProfile?: string;
   onUnavailable: "ask" | "next" | "stop";
