@@ -11,12 +11,12 @@ import { resolvePiSessionsDir } from "@blackbelt-technology/pi-dashboard-shared/
 import { hasGitPathSegment } from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { mergeSessionMeta, metaPath, readSessionMeta, type SessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
 import type { DashboardSession, SessionSource } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { STATS_EXTRACTOR_VERSION } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 import { readServiceArchiveBackfillAt, stampServiceArchiveBackfill } from "../persistence/boot-state.js";
 import { decideContextWindow, firstExtractWindow, normalizeLoadedWindow, resolveFallback } from "./context-window.js";
 import { readJsonlMtime } from "./derive-ended-at.js";
 import { readJsonlHeaderSync } from "./jsonl-header-reader.js";
 import { projectPluginRefs, sanitizePersistedBags } from "./plugin-refs.js";
-import { STATS_EXTRACTOR_VERSION } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
 import { extractSessionStats } from "./session-stats-reader.js";
 
 function getSessionsDir(): string {
@@ -260,6 +260,8 @@ export function sessionFromMeta(
     // hidden run stays off the board after upgrade, a shown one stays shown.
     // See change: decouple-automation-plugin-core-hooks.
     backgroundRun: meta.backgroundRun ?? (meta.kind && meta.automationRun ? { visibility: meta.automationRun.visibility } : undefined),
+    // Card folded into its parent's card. See change: agent-teams-docked-panel.
+    foldedUnder: meta.foldedUnder,
     // Restore the core-owned recovery opt-out so cold-start recovery can
     // classify an interrupted session without re-reading the sidecar. Absent
     // ⇒ recoverable (default true). See change: detach-automation-goal-from-core.

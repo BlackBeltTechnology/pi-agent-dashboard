@@ -52,7 +52,7 @@ export interface EditorPaneTabSlotProps {
   path: string;
   session: DashboardSession;
   isActive: boolean;
-  onClose: () => void;
+  onClose: (opts?: { collapse?: boolean }) => void;
   /** Rendered when no enabled claim owns `path` (e.g. plugin disabled). */
   fallback: React.ReactNode;
 }

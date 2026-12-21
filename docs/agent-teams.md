@@ -164,6 +164,40 @@ sequenceDiagram
   S->>H: spawnMember × members (eager)
 ```
 
+## Docked panel
+
+See change: agent-teams-docked-panel.
+
+Slot `content-header-sticky` claim `TeamPanelClaim` (predicate `isTeamSession`). Renders on lead and teammate sessions.
+
+- Narrow viewport (`ui:use-is-mobile`; primitive absent ⇒ always narrow) ⇒ claim returns `null`.
+- Header line: team name, `TeamStatusPill`, counts `live · working · tasks done/total`, `stale` marker when stale, "Open full view" link to `/session/:sessionId/team`, `ShutdownButton`, collapse toggle.
+- Member rows: status pill, name, role, current task. Viewed member row marked, not clickable; other rows open drill-down.
+- Member list caps own height (`max-h-44`) + scrolls inside.
+- States: loading, unavailable (`retry`), ready. Never blank.
+- Collapse persisted per session in `localStorage`, key `agent-teams:panel-collapsed:<sessionId>` (`"1"` = collapsed). In-memory fallback when storage blocked/full.
+- Chip `composer-context-group` claim `TeamChipClaim` toggles panel (`aria-expanded`, `aria-controls=team-panel-<sessionId>`). Narrow ⇒ chip links to `/session/:sessionId/team`.
+- Badge `session-card-badge` claim `TeamBadge`: desktop expands panel (`setPanelCollapsed(id, false)`) then opens session. Narrow ⇒ badge links to `/session/:sessionId/team`.
+- Member row click = `openMemberView` ⇒ `content-view` claim `MemberDrillDownClaim` (predicate `isMemberViewOpen`). Panel stays on top; below renders member activity read-only in `MinimalChatView`.
+- Drill-down: `Back` button calls `closeMemberView`. No composer. Session header + lead composer hidden while open. Session-backed member reads member session events; in-process member reads subagents plugin state on lead session by `childAgentId`.
+- "Open as chat" (session-backed members only) ⇒ `openMemberChat`, closes drill-down. Width ≥1024 px (`(min-width: 1024px)`) ⇒ opens split-pane tab path `team-chat:<memberSessionId>` via `editor-pane-tab` claim (`pathPrefix: "team-chat"`), body `ui:chat-view` (`compact`). Narrower ⇒ navigates to `/session/<memberSessionId>`.
+- Pane Close calls `onClose({collapse: true})`; split ends when no tab left. Tab persistence/restore owned by host pane.
+- `useSessionHistory` subscribes non-selected member session, repeats after reconnect.
+
+## TEAM card section
+
+See change: agent-teams-docked-panel.
+
+Manifest `cardSections`: id `team`, label `TEAM`, slot `session-card-team`. Claim `TeamCardSection` (predicate `isTeamSession`).
+
+- Lead card: collapsed by default — counts `live · working`, attention badge `⚠ n`, first 4 member chips + `+N`; expanded — one row per member (glyph, name, role, status, `limited` when degraded).
+- Teammate card: one line `member of <team>` linking lead session (`team-open-lead`).
+- Member select: session-backed ⇒ navigate member session. In-process, desktop ⇒ open drill-down on lead + navigate lead; narrow ⇒ subagent route.
+- Fold: session field `foldedUnder {sessionId, sectionId}` filed on spawn by `driver` (`FOLD_KEY`, section `team`), persisted/restored by session meta. Cleared (`null`) on `team_closed`.
+- Fold applied at card render, not grouping (`foldedSessionIds`, `useFoldedSessionIds`). Fold never alters search, store, or question routing.
+- Teammate card not folded when: phone viewport, search/filter active, section switched off, plugin disabled, lead absent, lead ended with live teammate, team closed, or parent card not rendering section.
+- Fold condition also requires parent listed, parent not itself folded, `foldedUnder` section visible in card-section prefs and claimed by enabled plugin.
+
 ## Teammate types
 
 Member `agent: <Name>` reuses `.pi/agents` definition. Reader re-implemented in `server/agents.ts`. No dependency on `pi-dashboard-subagents`.

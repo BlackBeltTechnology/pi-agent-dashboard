@@ -195,6 +195,7 @@ export {
   SidebarFolderSectionSlot,
   ToolbarGroup,
   ToolRendererSlot,
+  useCardSectionHasContent,
   useDeclaredCardSections,
   useDeclaredToolCallCategories,
   useFolderSettingsPages,

@@ -15,6 +15,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useLocation } from "wouter";
 import { ARCHIVE_PAGE_SIZE, useArchivedSessions } from "../../hooks/useArchivedSessions.js";
 import { useFlipOnLaneChange } from "../../hooks/useFlipOnLaneChange.js";
+import { useFoldedSessionIds } from "../../hooks/useFoldedSessionIds.js";
 import { useInitStatus } from "../../hooks/useInitStatus.js";
 import { useLaneHysteresis } from "../../hooks/useLaneHysteresis.js";
 import { cssEscape } from "../../lib/css-escape.js";
@@ -860,7 +861,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
   const lanesForGroup = (group: DirectoryGroup): Lane[] | null => {
     const mode = groupByMode(group.cwd);
     if (mode === "none" || sessionSearch.length > 0 || anyTagFilterActive) return null;
-    const alive = group.sessions.filter((s) => s.status !== "ended");
+    const alive = group.sessions.filter((s) => s.status !== "ended" && !foldedIds.has(s.id));
     const order = sessionOrderMap?.get(group.cwd);
     const assign =
       mode === "status"
@@ -1355,6 +1356,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
   const wantTag = selectedTags.size > 0;
   const wantPhase = selectedPhases.size > 0;
   const anyTagFilterActive = wantTag || wantPhase;
+  // Sessions shown inside another session's card. See change: agent-teams-docked-panel.
+  const foldedIds = useFoldedSessionIds(filteredSessions, workspaceFilter.length > 0 || sessionSearch.length > 0 || anyTagFilterActive);
   const passesTagAxes = useCallback(
     (s: DashboardSession): boolean => {
       if (wantTag) {
@@ -1496,14 +1499,14 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           return folderMatchesFilters(g) || (hasArchiveMatch && g.cwd.toLowerCase().includes(workspaceFilter.trim().toLowerCase()));
         }
         return (
-          g.sessions.some((s) => s.status !== "ended") ||
+          g.sessions.some((s) => s.status !== "ended" && !foldedIds.has(s.id)) ||
           (sessionSearch.length === 0 && g.sessions.some((s) => s.id === selectedId)) ||
           // Archive-search matches keep an otherwise-ended folder
           // visible so their `Archive matches` section is reachable.
           (archivedMatchesByGroup?.get(archiveKey(g.cwd))?.length ?? 0) > 0
         );
       }),
-    [visibleTopUnpinned, anyTagFilterActive, workspaceFilter, sessionSearch, selectedId, archivedMatchesByGroup, archiveKey, folderMatchesFilters],
+    [visibleTopUnpinned, anyTagFilterActive, workspaceFilter, sessionSearch, selectedId, archivedMatchesByGroup, archiveKey, folderMatchesFilters, foldedIds],
   );
 
   /**
@@ -1622,7 +1625,11 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     // ADD-ONLY ancestor expand: workspace only if collapsed (idempotent server
     // call); folder only if collapsed, via an explicit expand (never a toggle);
     // ended via an add-only setter — so a re-seek can't re-collapse an ancestor.
-    const { workspaceId, groupPath, isEnded } = resolveFoldAncestors(target);
+    // A folded session has no card of its own: reveal the card it is part of. The chat
+    // still opens on the target itself. See change: agent-teams-docked-panel.
+    const parentId = foldedIds.has(target.id) ? target.foldedUnder?.sessionId : undefined;
+    const card = sessions.find((s) => s.id === parentId) ?? target;
+    const { workspaceId, groupPath, isEnded } = resolveFoldAncestors(card);
     if (workspaceId) {
       const ws = (workspaces ?? []).find((w) => w.id === workspaceId);
       if (ws?.collapsed) onSetWorkspaceCollapsed?.(workspaceId, false);
@@ -1633,14 +1640,14 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     // Canonical match: groups key by `pathKey` but keep a raw display `cwd`.
     const revealKey = pathKey(groupPath, collapsePlatform);
     const revealGroup = allGroups.find((g) => pathKey(g.cwd, collapsePlatform) === revealKey);
-    const revealLane = revealGroup ? laneOfIn(revealGroup, target.id) : undefined;
+    const revealLane = revealGroup ? laneOfIn(revealGroup, card.id) : undefined;
     if (revealLane && isLaneKeyCollapsed(groupPath, revealLane)) setLaneCollapsed(groupPath, revealLane, false);
     if (isEnded) {
       setEndedExpanded((prev) => (prev.has(groupPath) ? prev : new Set(prev).add(groupPath)));
     }
     onSelect(target.id);
 
-    pendingRevealRef.current = { sessionId: target.id, nonce: revealRequest.nonce };
+    pendingRevealRef.current = { sessionId: card.id, nonce: revealRequest.nonce };
     // Fixed give-up backstop — only catches a never-arriving echo; the event
     // (workspaces prop update) wins the happy path first.
     revealTimerRef.current = setTimeout(() => {
@@ -2079,8 +2086,12 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     // `endedTotals`, live-updated) vs the ended sessions actually held. A
     // group key with ended history but zero held sessions renders as a STUB —
     // header + ended expander only. See change: fix-connect-snapshot-frame-loss.
-    const endedTotal = endedTotalsMap?.get(group.cwd) ?? 0;
-    const heldEnded = heldEndedByCwd.get(group.cwd) ?? 0;
+    // Ended sessions folded into another card are held but never listed here, so they do
+    // not count. See change: agent-teams-docked-panel.
+    const cardSessions = foldedIds.size > 0 ? group.sessions.filter((s) => !foldedIds.has(s.id)) : group.sessions;
+    const foldedEnded = foldedIds.size > 0 ? group.sessions.filter((s) => s.status === "ended" && foldedIds.has(s.id)).length : 0;
+    const endedTotal = Math.max(0, (endedTotalsMap?.get(group.cwd) ?? 0) - foldedEnded);
+    const heldEnded = Math.max(0, (heldEndedByCwd.get(group.cwd) ?? 0) - foldedEnded);
     const isStub = !folderHasSessions && endedTotal > 0;
     // Include-archive search matches, shared by the full body and a stub body
     // (an archive match can reveal a stub). See change: fix-sidebar-folder-visibility.
@@ -2631,8 +2642,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
             //      currently rendered.
             // See change: pin-and-search-sessions §8.
             let matched = sessionSearch.length > 0
-              ? filterByQuery(group.sessions, sessionSearch)
-              : group.sessions;
+              ? filterByQuery(cardSessions, sessionSearch)
+              : cardSessions;
             // Tag/phase axes narrow the in-folder set identically to search.
             // See change: add-session-tags.
             if (anyTagFilterActive) matched = matched.filter(passesTagAxes);
@@ -2832,8 +2843,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
               (search auto-expands ended). Click toggles. */}
           {(() => {
             let matched = sessionSearch.length > 0
-              ? filterByQuery(group.sessions, sessionSearch)
-              : group.sessions;
+              ? filterByQuery(cardSessions, sessionSearch)
+              : cardSessions;
             if (anyTagFilterActive) matched = matched.filter(passesTagAxes);
             const endedCount = matched.filter((s) => s.status === "ended").length;
             if (!showFolderEnded) return null;

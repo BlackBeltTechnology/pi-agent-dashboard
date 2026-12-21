@@ -30,6 +30,8 @@ test("S103: lead creates a team and a task; the Team view shows it live; Shut do
   const badge = card.getByTestId("team-badge");
   await expect(badge).toBeVisible({ timeout: 90_000 });
   await badge.click();
+  await expect(page.getByTestId("team-panel")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("team-open-full").click();
   await expect(page).toHaveURL(new RegExp(`/session/${sid}/team$`));
   await expect(page.getByTestId("team-view")).toBeVisible({ timeout: 20_000 });
 
@@ -41,7 +43,7 @@ test("S103: lead creates a team and a task; the Team view shows it live; Shut do
   // A task created by the lead lands on the board (live: the frame or the safety timer, no reload).
   await page.getByTestId("team-back").click();
   await sendPrompt(page, "[[faux:agent-teams-lead-task]] go");
-  await badge.click();
+  await page.getByTestId("team-open-full").click();
   await page.getByRole("tab", { name: /Tasks/ }).click();
   await expect(page.getByTestId("team-task-card").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId("team-task-card").first()).toContainText("e2e task");

@@ -18,15 +18,19 @@
  * `JSON.stringify`). A failure is logged once and retried on the next structural
  * event (create/bind/close), or on a plain change after a short back-off.
  *
+ * Fold: teammates are spawned folded into the lead's card (`foldedUnder`, filed by the
+ * driver). A closed team has no TEAM section on that card any more, so its teammates are
+ * unfolded on `team_closed`.
+ *
  * Isolation: every listener swallows its own failure; a throwing broadcast or
  * assign never reaches the mutation that triggered it. `dispose()` removes the
  * listeners (a plugin re-enable must not leave a second one behind).
- * See change: add-agent-teams-ui.
+ * See change: add-agent-teams-ui, agent-teams-docked-panel.
  */
 import type { Clock } from "../shared/clock.js";
 import { AGENT_TEAMS_PLUGIN_ID } from "../shared/plugin-id.js";
 import type { Team } from "../shared/types.js";
-import { AGENT_TEAMS_EVENT_CHANGED, type AgentTeamsChangedPayload, CHANGED_COALESCE_MS, LEAD_STAMP_KEY } from "../shared/ui-protocol.js";
+import { AGENT_TEAMS_EVENT_CHANGED, type AgentTeamsChangedPayload, CHANGED_COALESCE_MS, FOLD_KEY, LEAD_STAMP_KEY } from "../shared/ui-protocol.js";
 import type { TeamStore } from "./store.js";
 import type { Logger } from "./types.js";
 import type { UiCounters } from "./ui-counters.js";
@@ -177,6 +181,12 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
     }
   }
 
+  // ── teammate cards ──────────────────────────────────────────────────────────
+
+  function unfold(team: Team): void {
+    for (const m of team.members) if (m.sessionId) host.assignSessionRef(m.sessionId, { [FOLD_KEY]: null }, { persist: true });
+  }
+
   // ── listeners (each isolated) ───────────────────────────────────────────────
 
   const guard =
@@ -191,6 +201,7 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
 
   const frame = guard("frame", queueFrame);
   const restamp = guard("stamp", reconcileAll);
+  const unfoldCards = guard("unfold", unfold);
   const offs = [
     store.on("change", ({ team, rev }) => {
       frame(team, rev);
@@ -198,7 +209,10 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
     }),
     store.on("team_created", () => restamp(true)),
     store.on("lead_bound", () => restamp(true)),
-    store.on("team_closed", () => restamp(true)),
+    store.on("team_closed", ({ team }) => {
+      restamp(true);
+      unfoldCards(team);
+    }),
   ];
 
   // A restart hydrates live teams without events: stamp them now (idempotent at the host).

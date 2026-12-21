@@ -10,10 +10,11 @@ import { PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-ru
 import { __resetSessionEventsStoreForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
-import { createInitialState, reduceEvent } from "../../chat/event-reducer.js";
+import { createInitialState, reduceEvent, type SessionState } from "../../chat/event-reducer.js";
+import { LiveSessionStatesProvider } from "../../session/LiveSessionStatesContext.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
 beforeAll(() => {
@@ -121,6 +122,52 @@ describe("ui:chat-view", () => {
     for (const row of assistantRows) expect(count(String(row.content))).toBe(1);
     expect(count("ALPHA one two")).toBe(1);
     expect(count("OMEGA end")).toBe(1);
+  });
+
+  // Change: agent-teams-docked-panel. A plugin pane shows a session that is not selected.
+  describe("a session that is not the selected one", () => {
+    const send = vi.fn();
+    const respondToUi = vi.fn();
+    beforeEach(() => {
+      send.mockClear();
+      respondToUi.mockClear();
+    });
+    const mountLive = (state: SessionState) =>
+      render(
+        <UiPrimitiveProvider value={createHostPrimitiveRegistry()}>
+          <EmbedProviders apiBase="">
+            <PluginContextProvider send={send} selectedSessionId="other">
+              <LiveSessionStatesProvider value={{ states: new Map([["s1", state]]), respondToUi }}>
+                <div style={{ height: 400 }}>
+                  <Plugin />
+                </div>
+              </LiveSessionStatesProvider>
+            </PluginContextProvider>
+          </EmbedProviders>
+        </UiPrimitiveProvider>,
+      );
+
+    it("shows the shell's own state, which holds rows the event stream does not carry", () => {
+      const state = [userMsg(1, "only the shell knows this")].reduce((s, e) => reduceEvent(s, e), createInitialState());
+      mountLive(state);
+      expect(document.body.textContent).toContain("only the shell knows this");
+      expect(document.body.textContent).not.toContain("hello from s1");
+    });
+
+    it("a streaming session can be stopped, and only that session is aborted", () => {
+      mountLive({ ...createInitialState(), status: "streaming", isStreaming: true });
+      fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+      expect(send).toHaveBeenCalledWith({ type: "abort", sessionId: "s1" });
+    });
+
+    it("the unsent text survives an unmount (another pane tab was activated)", () => {
+      const first = mountLive(createInitialState());
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "half a thought" } });
+      first.unmount();
+      mountLive(createInitialState());
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("half a thought");
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+    });
   });
 
   /** @structural-pin the primitive must never mount a second UiPrimitiveProvider (spec: self-providing primitive) */

@@ -16,7 +16,7 @@ export interface PluginTabHostProps {
   path: string;
   sessionId: string;
   isActive: boolean;
-  onClose: () => void;
+  onClose: (opts?: { collapse?: boolean }) => void;
 }
 
 /** The prefix shown in the placeholder — everything before the first `:`. */
@@ -44,7 +44,7 @@ function PluginTabUnavailable({ path, onClose }: { path: string; onClose: () => 
 
 export function PluginTabHost({ path, sessionId, isActive, onClose }: PluginTabHostProps) {
   const session = useShellSessionOrNull(sessionId);
-  const fallback = <PluginTabUnavailable path={path} onClose={onClose} />;
+  const fallback = <PluginTabUnavailable path={path} onClose={() => onClose()} />;
   if (!session) return null;
   return <EditorPaneTabSlot path={path} session={session} isActive={isActive} onClose={onClose} fallback={fallback} />;
 }

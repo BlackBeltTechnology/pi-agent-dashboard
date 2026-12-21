@@ -60,6 +60,37 @@
         "predicate": "isTeamSession"
       },
       {
+        "slot": "session-card-team",
+        "component": "TeamCardSection",
+        "module": "./src/client/TeamCardSection.tsx",
+        "predicate": "isTeamSession"
+      },
+      {
+        "slot": "content-header-sticky",
+        "component": "TeamPanelClaim",
+        "module": "./src/client/TeamPanel.tsx",
+        "predicate": "isTeamSession"
+      },
+      {
+        "slot": "composer-context-group",
+        "component": "TeamChipClaim",
+        "module": "./src/client/TeamChip.tsx",
+        "predicate": "isTeamSession"
+      },
+      {
+        "slot": "content-view",
+        "component": "MemberDrillDownClaim",
+        "module": "./src/client/MemberDrillDown.tsx",
+        "predicate": "isMemberViewOpen"
+      },
+      {
+        "slot": "editor-pane-tab",
+        "component": "TeamChatTab",
+        "module": "./src/client/TeamChatTab.tsx",
+        "labelComponent": "TeamChatLabel",
+        "pathPrefix": "team-chat"
+      },
+      {
         "slot": "shell-overlay-route",
         "component": "TeamViewClaim",
         "module": "./src/client/TeamView.tsx",
@@ -171,6 +202,13 @@
         "module": "./src/client/TeamToolRenderers.tsx"
       }
     ],
+    "cardSections": [
+      {
+        "id": "team",
+        "label": "TEAM",
+        "slot": "session-card-team"
+      }
+    ],
     "emits": [
       "agent-teams:mail",
       "agent-teams:team_closed",
@@ -247,6 +285,7 @@
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "@fastify/rate-limit": "^11.2.0",
     "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
     "yaml": "^2.9.0"
   },
   "devDependencies": {

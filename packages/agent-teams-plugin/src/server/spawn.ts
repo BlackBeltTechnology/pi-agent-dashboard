@@ -276,6 +276,7 @@ export function createSpawnFlow(deps: SpawnFlowDeps) {
       role: "member",
       spawnToken: member.spawnToken,
       ...(team.owner ? { principalOwner: team.owner } : {}),
+      leadSessionId: team.leadSessionId,
       spec,
       ...(resume && member.sessionFile ? { resume: { sessionFile: member.sessionFile } } : {}),
     });

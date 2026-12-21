@@ -35,7 +35,7 @@ Activating a member chip or row SHALL open that member's session in the chat vie
 
 ### Requirement: Teammate sessions are folded into the lead card
 
-When the host can hide cards by team ref, the sidebar SHALL NOT list teammate sessions of a team as separate cards while their lead card is present; they SHALL be reachable only through the TEAM section. A teammate whose lead session is absent from the list SHALL still appear as its own card with a one-line `member of <team>` section. Hiding SHALL never remove a session from the session store or from search.
+The sidebar SHALL NOT list teammate sessions of a team as separate cards while their lead card is present and renders the TEAM section; they SHALL be reachable through the TEAM section. When the lead card does not render the section (phone layout, section switched off, plugin disabled, team closed), when a live teammate's lead has ended, or while a search, tag or folder filter is active, teammate cards SHALL be listed as usual. A teammate whose lead session is absent from the list SHALL still appear as its own card with a one-line `member of <team>` section. Hiding SHALL never remove a session from the session store or from search.
 
 #### Scenario: Lead present
 - **WHEN** the lead and two teammates are listed
@@ -48,3 +48,11 @@ When the host can hide cards by team ref, the sidebar SHALL NOT list teammate se
 #### Scenario: Attention while folded
 - **WHEN** a hidden teammate disconnects or fails
 - **THEN** the lead card's attention badge counts it
+
+#### Scenario: TEAM section not shown
+- **WHEN** the user switches the TEAM card section off
+- **THEN** the teammates are listed as their own cards again
+
+#### Scenario: Search
+- **WHEN** a session search matches a folded teammate
+- **THEN** that teammate's own card is listed

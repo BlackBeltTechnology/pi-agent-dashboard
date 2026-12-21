@@ -23,6 +23,7 @@ import {
 } from "../shared/plugin-id.js";
 import { type MailEventPayload, toWireMail } from "../shared/protocol.js";
 import type { Mail, Team } from "../shared/types.js";
+import { FOLD_KEY, TEAM_CARD_SECTION } from "../shared/ui-protocol.js";
 
 /** Everything a driver needs to start one teammate; produced by the spawn resolver (§5). */
 export interface ResolvedSpawnSpec {
@@ -50,6 +51,8 @@ interface SpawnRequest {
   /** Pre-minted and persisted before the host call so a crash mid-spawn is reconcilable. */
   spawnToken: string;
   principalOwner?: string;
+  /** The lead whose card shows this teammate (its own card is folded into it). */
+  leadSessionId?: string | undefined;
   spec: ResolvedSpawnSpec;
   resume?: { sessionFile: string };
 }
@@ -119,13 +122,14 @@ export type DriverHost = Pick<
 
 export const SESSION_MODE = "session";
 
-function pluginRefFor(req: { teamId: string; member?: string; role: string; principalOwner?: string }): Record<string, unknown> {
-  const { principalOwner, ...ref } = req;
+function pluginRefFor(req: { teamId: string; member?: string; role: string; principalOwner?: string; leadSessionId?: string | undefined }): Record<string, unknown> {
+  const { principalOwner, leadSessionId, ...ref } = req;
   // `principalOwner` arrives as the stored owner key; the host wants the `{iss, sub}` object (a non-key string is dropped).
   const owner = principalOwner ? ownerFromKey(principalOwner) : undefined;
   return {
     [AGENT_TEAMS_PLUGIN_ID]: ref,
     ...(owner ? { principalOwner: owner } : {}),
+    ...(leadSessionId ? { [FOLD_KEY]: { sessionId: leadSessionId, sectionId: TEAM_CARD_SECTION } } : {}),
   };
 }
 
@@ -148,6 +152,7 @@ export function createSessionDriver(host: DriverHost, newToken: () => string = (
           teamId: req.teamId,
           member: req.member,
           role: req.role ?? "member",
+          leadSessionId: req.leadSessionId,
           ...(req.principalOwner ? { principalOwner: req.principalOwner } : {}),
         }),
         // A plain restart re-attaches live sessions; a crash/Reopen must NOT resume

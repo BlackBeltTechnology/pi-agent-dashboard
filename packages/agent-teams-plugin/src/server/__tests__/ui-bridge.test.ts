@@ -272,3 +272,19 @@ describe("counters (task 10.1)", () => {
     expect(JSON.stringify(counted)).not.toContain("SECRET");
   });
 });
+
+describe("teammate cards folded into the lead's card (agent-teams-docked-panel)", () => {
+  it("closing a team unfolds its teammates: the lead card has no TEAM section any more", () => {
+    const s = setup();
+    const t = s.newTeam("one");
+    const other = s.newTeam("two");
+    for (const [team, name] of [[t, "alice"], [t, "bob"], [other, "zoe"]] as const) {
+      s.env.store.reserveMember(team.id, { name, cwd: "/w", mode: "session", spawnToken: `tok-${name}` } as never);
+    }
+    s.env.store.patchMember(t.id, "alice", { sessionId: "S-alice" });
+    s.env.store.patchMember(other.id, "zoe", { sessionId: "S-zoe" });
+    s.env.store.setTeamStatus(t.id, "closed");
+    const unfolds = s.host.assigns.filter((a) => "foldedUnder" in a.ref);
+    expect(unfolds).toEqual([{ sessionId: "S-alice", ref: { foldedUnder: null }, opts: { persist: true } }]); // bob has no session; the other team stays folded
+  });
+});

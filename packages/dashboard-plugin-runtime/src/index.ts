@@ -263,6 +263,8 @@ export {
   UnknownPrimitive,
   /** @deprecated Import `unregisterSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   unregisterSessionReducers,
+  /** @deprecated Import `useCardSectionHasContent` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useCardSectionHasContent,
   /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useDeclaredCardSections,
   /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

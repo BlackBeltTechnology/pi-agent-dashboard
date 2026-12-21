@@ -726,6 +726,11 @@
     "packages/agent-teams-plugin": {
       "entry": [
         "src/client/index.tsx",
+        "src/client/MemberDrillDown.tsx",
+        "src/client/TeamCardSection.tsx",
+        "src/client/TeamChatTab.tsx",
+        "src/client/TeamChip.tsx",
+        "src/client/TeamPanel.tsx",
         "src/client/TeamView.tsx",
         "src/client/MailEntryCard.tsx",
         "src/client/TeamToolRenderers.tsx",

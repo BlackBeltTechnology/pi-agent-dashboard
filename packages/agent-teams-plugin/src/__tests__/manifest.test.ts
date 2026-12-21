@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as entry from "../client/index.js";
+import { TEAM_CHAT_PREFIX } from "../client/member-chat.js";
 import { TEAM_VIEW_PARENT_ROUTE, TEAM_VIEW_ROUTE } from "../client/routes.js";
 import { FAMILY_COMPONENTS, TOOL_FAMILIES } from "../client/tool-families.js";
 import { createSessionDriver } from "../server/driver.js";
@@ -23,6 +24,7 @@ import { createTeamsRuntime } from "../server/runtime.js";
 import { CUSTOM_TYPE_IDLE, CUSTOM_TYPE_MAIL, CUSTOM_TYPE_NOTICE } from "../shared/mail-format.js";
 import { AGENT_TEAMS_EVENT_CHANGED, AGENT_TEAMS_EVENT_INPROC, AGENT_TEAMS_PLUGIN_ID } from "../shared/plugin-id.js";
 import { CORE_TEAM_OPS, LANE_TYPES } from "../shared/protocol.js";
+import { TEAM_CARD_SECTION } from "../shared/ui-protocol.js";
 import { createFakeHostCtx, createFakeRuntimeHost, FakeClock } from "./harness/index.js";
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -145,8 +147,9 @@ describe("manifest claims (S11)", () => {
     expect(claimsManifest.id).toBe("agent-teams");
   });
 
-  it("declares exactly 1 badge + 1 overlay route + 5 custom-entry + 1 folder section + 11 tool-renderer claims", () => {
-    expect(claims).toHaveLength(19);
+  it("declares exactly 1 badge + 1 overlay route + 5 custom-entry + 1 folder section + 11 tool-renderer + 5 docked claims", () => {
+    expect(claims).toHaveLength(24);
+    for (const slot of ["session-card-team", "content-header-sticky", "composer-context-group", "content-view", "editor-pane-tab"]) expect(bySlot(slot), slot).toHaveLength(1);
     expect(bySlot("session-card-badge")).toHaveLength(1);
     expect(bySlot("shell-overlay-route")).toHaveLength(1);
     expect(bySlot("custom-entry-renderer")).toHaveLength(5);
@@ -206,6 +209,14 @@ describe("manifest claims (S11)", () => {
     expect(Object.keys(entry)).toEqual(expect.arrayContaining(["TeamBadge", "isTeamSession"]));
   });
 
+  it("claims the docked surfaces, gated by the eager predicates, and declares the TEAM card section (agent-teams-docked-panel)", () => {
+    for (const slot of ["session-card-team", "content-header-sticky", "composer-context-group"]) expect(bySlot(slot)[0], slot).toMatchObject({ predicate: "isTeamSession" });
+    expect(bySlot("content-view")[0]).toMatchObject({ predicate: "isMemberViewOpen" });
+    expect(bySlot("editor-pane-tab")[0]).toMatchObject({ component: "TeamChatTab", labelComponent: "TeamChatLabel", pathPrefix: TEAM_CHAT_PREFIX });
+    expect((claimsManifest as { cardSections?: unknown }).cardSections).toEqual([{ id: TEAM_CARD_SECTION, label: "TEAM", slot: "session-card-team" }]);
+    expect(Object.keys(entry)).toEqual(expect.arrayContaining(["isMemberViewOpen", "TeamChatLabel"]));
+  });
+
   it("lists the UI's own event in `emits` (the host enforces it for plugin_event frames)", () => {
     expect(claimsManifest.emits).toContain("agent-teams:changed");
   });
@@ -216,7 +227,7 @@ describe("lazy modules (9.1, D9)", () => {
   const moduleFiles = [...new Set(lazy.map((c) => c.module as string))].sort();
 
   it("every lazy claim's module is package-relative, exists, and exports its component by name", () => {
-    expect(lazy).toHaveLength(18);
+    expect(lazy).toHaveLength(23);
     for (const c of lazy) {
       const mod = c.module as string;
       expect(mod.startsWith("./") && !mod.split("/").includes("..")).toBe(true);
@@ -225,12 +236,12 @@ describe("lazy modules (9.1, D9)", () => {
       const src = fs.readFileSync(file, "utf8");
       expect(new RegExp(`export (?:async )?(?:function|const|class) ${c.component}\\b`).test(src), `${mod} exports ${c.component}`).toBe(true);
     }
-    expect(moduleFiles).toEqual(["./src/client/ApprovalCard.tsx", "./src/client/MailEntryCard.tsx", "./src/client/PlaybookCard.tsx", "./src/client/StartTeamFolderAction.tsx", "./src/client/TeamToolRenderers.tsx", "./src/client/TeamView.tsx"]);
+    expect(moduleFiles).toEqual(["ApprovalCard", "MailEntryCard", "MemberDrillDown", "PlaybookCard", "StartTeamFolderAction", "TeamCardSection", "TeamChatTab", "TeamChip", "TeamPanel", "TeamToolRenderers", "TeamView"].map((f) => `./src/client/${f}.tsx`));
   });
 
   it("the eager entry exports no lazy component and imports none of the lazy modules", () => {
     for (const c of lazy) expect(Object.keys(entry), String(c.component)).not.toContain(c.component);
-    const eagerSrc = ["client/index.tsx", "client/TeamBadge.tsx", "client/team-refs.ts", "client/routes.ts", "i18n.ts"].map((f) => fs.readFileSync(path.join(PKG_ROOT, "src", f), "utf8")).join("\n");
+    const eagerSrc = ["client/index.tsx", "client/TeamBadge.tsx", "client/TeamChatLabel.tsx", "client/panel-state.ts", "client/team-refs.ts", "client/routes.ts", "i18n.ts"].map((f) => fs.readFileSync(path.join(PKG_ROOT, "src", f), "utf8")).join("\n");
     for (const f of moduleFiles) expect(eagerSrc, f).not.toContain(path.basename(f, ".tsx"));
     expect(eagerSrc).not.toMatch(/export \* from/);
   });
@@ -240,6 +251,13 @@ const REACHED_BY_IMPORT = [
   "src/client/TeamBadge.tsx",
   "src/client/team-refs.ts",
   "src/client/routes.ts",
+  "src/client/TeamChatLabel.tsx",
+  "src/client/panel-state.ts",
+  // imported by the docked surfaces (agent-teams-docked-panel)
+  "src/client/ShutdownButton.tsx",
+  "src/client/member-chat.ts",
+  "src/client/member-history.ts",
+  "src/client/team-model.ts",
   // imported by the lazy Team view / card / tool modules (task 8.x)
   "src/client/LiveRegion.tsx",
   "src/client/MembersGrid.tsx",
@@ -267,12 +285,12 @@ const REACHED_BY_IMPORT = [
 ];
 
 describe("generated registry and knip (9.2, 9.6)", () => {
-  it("the committed generated registry carries all 19 claims of this plugin and the new emit", () => {
+  it("the committed generated registry carries all 24 claims of this plugin and the new emit", () => {
     const registry = fs.readFileSync(path.join(REPO, "packages/client/src/generated/plugin-registry.tsx"), "utf8");
     const rows = registry.split("\n").filter((l) => l.includes('pluginId: "agent-teams"'));
-    expect(rows).toHaveLength(19);
+    expect(rows).toHaveLength(24);
     for (const op of CORE_TEAM_OPS) expect(rows.some((r) => r.includes(`toolName: "${op}"`)), op).toBe(true);
-    expect(rows.filter((r) => r.includes("lazyClaim(")).length).toBe(18);
+    expect(rows.filter((r) => r.includes("lazyClaim(")).length).toBe(23);
     expect(rows.find((r) => r.includes("session-card-badge"))).toContain("predicate: isTeamSession");
     expect(registry).toContain('"agent-teams:changed"');
   });
