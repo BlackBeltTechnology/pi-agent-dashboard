@@ -465,13 +465,11 @@ describe("crash, timeout and override failures (X1, X2, X5)", () => {
     expect(kit.calls().at(-1)?.pid).not.toBe(pid);
   });
 
-  it("X2 (a): a stuck call times out within 3 s and its child is gone; Sculta reports the loss, Blender does not", async () => {
+  it("X2 (a): a stuck call times out and its child is gone; Sculta reports the loss, Blender does not", async () => {
     const sup = new FakeSupervisor(() => okOutcome({ result: { objects: [] } }));
     const { kit, mcp } = setup({ supervisor: sup as never, cfg: { replies: { eval: { never: true } } } });
-    const t0 = Date.now();
     const r = await mcp.call("sculta_eval", { code: "x", timeoutSec: 1 });
-    expect(r.data.code).toBe("timeout");
-    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(r.data.code).toBe("timeout"); // the "within 3 s" wall-clock bound lives in sculta-session.budget.test.ts
     const pid = kit.calls()[0].pid;
     expect(await waitUntil(() => !isAlive(pid), 2000, 25)).toBe(true);
     expect((await mcp.call("sculta_inspect", {})).data.sessionReset).toBe(true);
