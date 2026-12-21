@@ -156,4 +156,19 @@ describe("AuditList", () => {
 		expect(second.getByTestId("browser-audit-row-OSS-0").textContent).not.toContain("attach");
 		expect(second.getByTestId("browser-audit-row-OSS-1").textContent).not.toContain("viewer-input");
 	});
+
+	// add-electron-local-agent-browser (task 3.2, CodeRabbit #1371): pane-action kinds get their own words.
+	it("pop-out / dock / open-external rows read as their own events, not 'Live view input'", async () => {
+		const entries = ["pop-out", "dock", "open-external"].map((kind, i) => ({
+			ts: 1_700_000_000_000 + i, profileDirectory: "electron-embedded", instanceId: "e1", kind, detail: "tab:1 host:h",
+		}));
+		(globalThis as { fetch?: unknown }).fetch = vi.fn(async () => jsonOk({ entries }));
+		const r = renderWithPlugin(<AuditList profileDirectory="electron-embedded" />);
+		await waitFor(() => expect(r.getByTestId("browser-audit-row-electron-embedded-2")).toBeTruthy());
+		const words = [0, 1, 2].map((i) => r.getByTestId(`browser-audit-row-electron-embedded-${i}`).textContent);
+		expect(words[0]).toContain("Popped out");
+		expect(words[1]).toContain("Docked");
+		expect(words[2]).toContain("Opened in system browser");
+		for (const w of words) expect(w).not.toContain("Live view input");
+	});
 });

@@ -26,7 +26,7 @@ class FakeIpcMain {
 let tmp: ReturnType<typeof tempDir>; let ipc: FakeIpcMain; let host: BrowserHost;
 let win: EventEmitter & { webContents: EventEmitter & { send: ReturnType<typeof vi.fn>; isDestroyed: () => boolean } };
 let dialogShow: Mock<(o: unknown, s: AbortSignal) => Promise<number>>;
-let canOpen: boolean; let launches: string[]; let created: FakeLink[]; let sendHook: ((d: string) => void) | null;
+let canOpen: boolean; let launches: string[]; let logs: string[]; let created: FakeLink[]; let sendHook: ((d: string) => void) | null;
 class FakeLink { started = false; disposed = false; received: string[] = []; actions: string[] = [];
   placed: unknown[] = [];
   place(t: number, r: unknown) { this.placed.push([t, r]); return t !== 99; }
@@ -41,7 +41,7 @@ const extEvents = () => pushes<{ kind: string; linkId: string; data?: string }>(
 const req = (over: Record<string, unknown> = {}) => ({ requestId: "R1", linkId: LINK, instanceId: "i", profileDirectory: EMB, serverLabel: "s", ...over });
 
 beforeEach(() => {
-  tmp = tempDir(); launches = []; created = []; canOpen = false;
+  tmp = tempDir(); launches = []; created = []; canOpen = false; logs = [];
   dialogShow = vi.fn(async () => 0);
   const wc = Object.assign(new EventEmitter(), { send: vi.fn(), isDestroyed: () => false });
   win = Object.assign(new EventEmitter(), { webContents: wc });
@@ -53,7 +53,7 @@ beforeEach(() => {
     dialog: { show: (...a: Parameters<DialogPort["show"]>) => dialogShow(...a) } as DialogPort,
     launch: (c, a) => void launches.push(c + a.join(" ")),
     fetchImpl: (async () => ({ ok: true, json: async () => ({ instanceId: "I1" }) })) as never,
-    log: () => {},
+    log: (line) => void logs.push(line),
     embedded: { profileDirectory: EMB, label: "Electron (embedded)", create: (send) => { sendHook = send; const l = new FakeLink(); created.push(l); return l; } },
   });
   host.attachWindow(win as never);
@@ -127,6 +127,18 @@ describe("embedded link (add-electron-local-agent-browser)", () => {
     expect(await invoke(CH.embedded, "dock")).toEqual({ ok: true, poppedOut: false });
     expect(created[0]!.actions).toEqual(["popOut", "dock"]);
     expect(await invoke(CH.embedded, "rm -rf")).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  // Task 3.2: `[browser-embedded]` log tag; never the linkId.
+  it("logs link open / pop-out / dock / close under [browser-embedded], without the linkId", async () => {
+    await invoke(CH.setTarget, TARGET); await invoke(CH.connect, req());
+    await until(() => created.length === 1);
+    await invoke(CH.embedded, "popOut");
+    await invoke(CH.embedded, "dock");
+    fire(CH.extClose, LINK, 1000);
+    const tagged = logs.filter((l) => l.startsWith("[browser-embedded]"));
+    expect(tagged).toEqual(["[browser-embedded] link open", "[browser-embedded] popOut", "[browser-embedded] dock", "[browser-embedded] link close"]);
+    expect(logs.join("\n")).not.toContain(LINK);
   });
 
   it("embeddedPlace validates, rounds and forwards to the latest link", async () => {

@@ -338,6 +338,7 @@ interface DabFixture {
 	dedicated?: DedicatedStatus;
 	settings?: Record<string, unknown>;
 	profiles?: Record<string, BrowserRouteProfile>;
+	operatorHosts?: unknown[];
 }
 
 function installDab(fx: DabFixture = {}) {
@@ -350,7 +351,9 @@ function installDab(fx: DabFixture = {}) {
 				...(fx.settings ? { settings: fx.settings } : {}),
 			};
 		}
-		if (url.includes("/profiles")) return { profiles: fx.profiles ?? { OSS: profile() } };
+		if (url.includes("/profiles")) {
+			return { profiles: fx.profiles ?? { OSS: profile() }, ...(fx.operatorHosts ? { operatorHosts: fx.operatorHosts } : {}) };
+		}
 		return { entries: [] };
 	});
 }
@@ -788,6 +791,53 @@ function installRoutes(handler: (url: string, init?: RequestInit) => unknown) {
 	(globalThis as { fetch?: unknown }).fetch = mock;
 	return mock;
 }
+
+/** Electron embedded browser choice (change: add-electron-local-agent-browser, task 4.0). */
+describe("BrowserSettings — Electron embedded browser choice", () => {
+	const electronHost = (profiles: string[]) => ({
+		hostId: "h1",
+		label: "Mac",
+		platform: "darwin",
+		online: true,
+		canOpenChrome: false,
+		profiles: profiles.map((d) => ({ profileDirectory: d, label: d, installed: true, instances: [] })),
+	});
+
+	it("with an Electron host online: selectable, no unavailable hint, writes @electron", async () => {
+		const mock = installDab({ operatorHosts: [electronHost(["electron-embedded"])] });
+		const { getByTestId, queryByTestId } = renderWithPlugin(<BrowserSettings />);
+		await waitFor(() => expect(getByTestId("browser-default-electron")).toBeTruthy());
+		await waitFor(() => expect(queryByTestId("browser-default-electron-unavailable")).toBeNull());
+		fireEvent.click(getByTestId("browser-default-electron"));
+		await waitFor(() => expect(writes(mock, "/settings", "PUT")).toHaveLength(1));
+		const body = JSON.parse(String((writes(mock, "/settings", "PUT")[0]?.[1] as RequestInit | undefined)?.body));
+		expect(body).toEqual({ defaultBrowser: "@electron" });
+	});
+
+	it("no Electron host online: still selectable, marked unavailable", async () => {
+		installDab({ operatorHosts: [electronHost(["Default"])] });
+		const { getByTestId } = renderWithPlugin(<BrowserSettings />);
+		await waitFor(() => expect(getByTestId("browser-default-electron-unavailable")).toBeTruthy());
+		expect((getByTestId("browser-default-electron") as HTMLInputElement).disabled).toBe(false);
+	});
+
+	// CodeRabbit #1371: a profile named like an Object.prototype member must not hit an inherited lookup.
+	it("a real profile named 'constructor' still checks the real-profile choice", async () => {
+		installDab({
+			profiles: { constructor: profile({ profileDirectory: "constructor", label: "Odd" }) } as never,
+			settings: { defaultBrowser: "constructor", realProfile: "constructor" },
+		});
+		const { getByTestId } = renderWithPlugin(<BrowserSettings />);
+		await waitFor(() => expect((getByTestId("browser-default-real") as HTMLInputElement).checked).toBe(true));
+	});
+
+	it("a stored @electron default renders checked", async () => {
+		installDab({ settings: { defaultBrowser: "@electron" } });
+		const { getByTestId } = renderWithPlugin(<BrowserSettings />);
+		await waitFor(() => expect((getByTestId("browser-default-electron") as HTMLInputElement).checked).toBe(true));
+		expect((getByTestId("browser-default-dedicated") as HTMLInputElement).checked).toBe(false);
+	});
+});
 
 describe("BrowserSettings — wave-2 consistency", () => {
 	const row = (dir: string, over: Partial<BrowserRouteProfile> = {}) =>

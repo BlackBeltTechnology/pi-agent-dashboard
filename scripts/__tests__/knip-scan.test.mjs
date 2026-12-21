@@ -96,7 +96,8 @@ describe.skipIf(!CI_SCENARIOS)("live knip scan", () => {
 
   it("#E7 reports zero findings in every gated class", () => {
     const counts = countIssues(report);
-    for (const cls of GATED_CLASSES) expect(counts[cls], cls).toBe(0);
+    // Name the offending files in the failure (a CI-only finding cannot be reproduced locally otherwise).
+    for (const cls of GATED_CLASSES) expect(counts[cls], cls === "files" ? `files: ${JSON.stringify([...unusedFiles])}` : cls).toBe(0);
   });
 
   it("reports a count for every gated class", () => {

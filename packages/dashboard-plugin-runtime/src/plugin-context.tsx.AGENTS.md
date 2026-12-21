@@ -5,3 +5,5 @@
 `useSessionPluginState(pluginId, sessionId): unknown` (public, reactive) reads one plugin's opaque `SessionState.pluginState` slot; `undefined` for unknown session/plugin or outside a provider. Provider prop `useSessionPluginState` (shell-wired). `SubagentStateSnapshot`, `EMPTY_SUBAGENTS`, `useSessionSubagents` REMOVED (BREAKING; the subagents plugin builds its own hook on this). See change: move-subagents-to-plugin (9.1).
 
 `useShellToast()` → `ShellToast` `({text, variant?, action?: {label,onClick}, noAutoDismiss?})`; host supplies it via `PluginContextProvider showToast`; no-op without host/provider. Exports `ShellToast`, `ShellToastInput`. See change: redesign-kb-folder-page-and-stale-resolver.
+
+`useClientEnvironment()` / `ClientEnvironment` + provider prop `useClientEnvironment` (stable host hook; default browser/unknown). Host API 3.3.0. See change: add-electron-local-agent-browser.

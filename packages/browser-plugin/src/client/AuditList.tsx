@@ -108,6 +108,12 @@ export function AuditList({ profileDirectory }: AuditListProps): React.ReactElem
         return t("auditEventViewerSubscribe", undefined, "Live view started");
       case "viewer-subscribe-refused":
         return t("auditEventViewerSubscribeRefused", undefined, "Live view refused");
+      case "pop-out":
+        return t("auditEventPopOut", undefined, "Popped out");
+      case "dock":
+        return t("auditEventDock", undefined, "Docked");
+      case "open-external":
+        return t("auditEventOpenExternal", undefined, "Opened in system browser");
       default:
         return t("auditEventViewerInput", undefined, "Live view input");
     }

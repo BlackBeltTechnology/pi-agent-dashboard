@@ -25,6 +25,11 @@ export default defineConfig({
         replacement: path.resolve(__dirname, "../dashboard-plugin-runtime/src/plugin-context.tsx"),
       },
       {
+        // test-utils' PluginContextProvider must share the context instance above.
+        find: "@blackbelt-technology/dashboard-plugin-runtime/host",
+        replacement: path.resolve(__dirname, "../dashboard-plugin-runtime/src/host.ts"),
+      },
+      {
         find: /^@blackbelt-technology\/dashboard-plugin-runtime$/,
         replacement: path.resolve(__dirname, "../dashboard-plugin-runtime/src/index.ts"),
       },

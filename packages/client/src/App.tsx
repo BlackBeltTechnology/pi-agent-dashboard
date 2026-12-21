@@ -280,6 +280,7 @@ import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
 import { ApiContext, deriveApiBase, setGlobalApiBase, VITE_API_URL } from "./lib/api/api-context.js";
 import { buildContextUsageMap } from "./lib/context-usage.js";
 import { noteConnected } from "./lib/environment/locality-store.js";
+import { useClientEnvironment } from "./lib/environment/useClientEnvironment.js";
 import { t as i18nT, registerPluginCatalog, useI18n } from "./lib/i18n/i18n.js";
 import { loginRedirectFor } from "./lib/identity/login-session.js";
 import { LiveSessionCwdsProvider, liveCwdKey } from "./lib/preview/use-mermaid-source.js";
@@ -3360,6 +3361,9 @@ export default function App() {
         language={language}
         showToast={showPluginToast}
         requestSurface={requestPluginDockSurface}
+        // Plugins read the shell's environment detection (stable module hook).
+        // See change: add-electron-local-agent-browser (task 4.00).
+        useClientEnvironment={useClientEnvironment}
       >
       <EmbeddedAppShellProvider shell={embeddedAppShell}>
       <FolderMenuProvider>

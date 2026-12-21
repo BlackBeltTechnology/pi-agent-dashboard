@@ -3,7 +3,7 @@
  *
  * Pure and dependency-injected: the first target is the `target` argument, else
  * `defaultBrowser` (default `@dedicated`). `onUnavailable: "next"` walks the
- * unique sequence first, `@dedicated`, `realProfile`, `@headless`; `"ask"` /
+ * unique sequence first, `@dedicated`, `realProfile`, `@electron`, `@headless`; `"ask"` /
  * `"stop"` stop at the first failure and return `options` / `stopped`. A live
  * dedicated instance held by the CALLING session is closed and reconnected
  * (lost `cdpUrl`, compaction); any other holder is `busy`. Never routes to
@@ -112,7 +112,9 @@ export async function resolveBrowserConnect(args: { target?: unknown }, deps: Co
   const policy: OnUnavailable = cfg.onUnavailable === "next" || cfg.onUnavailable === "stop" ? cfg.onUnavailable : "ask";
   const first = cleanTarget(args?.target) ?? cleanTarget(cfg.defaultBrowser) ?? DEDICATED_TARGET;
   const real = cleanTarget(cfg.realProfile);
-  const chain = [...new Set([first, DEDICATED_TARGET, ...(real ? [real] : []), HEADLESS_TARGET])];
+  // `@electron` sits before `@headless`: it keeps its own logins, headless has none
+  // (spec "Offered everywhere a browser is chosen"; change: add-electron-local-agent-browser).
+  const chain = [...new Set([first, DEDICATED_TARGET, ...(real ? [real] : []), ELECTRON_TARGET, HEADLESS_TARGET])];
   const sequence = policy === "next" ? chain : [first];
   const profiles = await profilesOf(deps);
 

@@ -13,3 +13,5 @@ Host API 2.2.0 adds `PILL_STATES`, `PillState`, `StatusGlyphEntry` (`status-pill
 Adds `useShellToast`, `ShellToast`, `ShellToastInput`, `SettingsHelpTip`, `SettingsOverflowMenu`, `SettingsOverflowMenuItem`. Host API 2.11.0. See change: redesign-kb-folder-page-and-stale-resolver.
 
 Host API 3.2.0: plugin registration promoted from `./host` — `registerAliasProvider` / `unregisterAliasProvider` + `AliasEntry` / `BrowserAliasProvider` / `ProviderAliasAnswer`; `registerHomeVerbHandler` / `unregisterHomeVerbHandler` + `HomeVerbHandler` / `HomeVerbValidation` / `HomeVerbContext`. See change: extract-roles-from-core (P3).
+
+Host API 3.3.0: `useClientEnvironment` + `ClientEnvironment` (shell environment detection for plugins). See change: add-electron-local-agent-browser.
