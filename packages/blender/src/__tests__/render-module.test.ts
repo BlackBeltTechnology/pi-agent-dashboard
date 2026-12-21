@@ -82,7 +82,9 @@ describe("E33: native Blender discovery (Render module)", () => {
     const onPath = path.join(dir, "bin");
     fs.mkdirSync(onPath);
     fs.writeFileSync(path.join(onPath, "blender"), "#!/bin/sh\n", { mode: 0o755 });
-    for (const bin of [plain, path.join(dir, "missing")]) {
+    // A 0o644 file is "not executable" only on POSIX: Windows has no execute bit, so `plain` is checked there only.
+    const invalid = process.platform === "win32" ? [path.join(dir, "missing")] : [plain, path.join(dir, "missing")];
+    for (const bin of invalid) {
       const r = await codeOf(Promise.resolve().then(() => discoverBlender({ BLENDER_BIN: bin, PATH: onPath }, process.platform)));
       expect(r.code).toBe("render-backend-unavailable");
       expect(r.message).toContain(bin);
