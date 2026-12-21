@@ -45,7 +45,16 @@ type AuditKind =
   // CDP verb acknowledged and discarded (Browser.setDownloadBehavior).
   // See change: add-browser-editor-pane-tab.
   | "open"
-  | "dropped";
+  | "dropped"
+  // Pane toolbar actions on an instance (detail `tab:<n> host:<hostId>`).
+  // See change: add-electron-local-agent-browser (task 3.2).
+  | "pop-out"
+  | "dock"
+  | "open-external";
+
+/** Pane toolbar actions accepted by `POST /api/browser/pane-action`. */
+export const PANE_AUDIT_ACTIONS = ["pop-out", "dock", "open-external"] as const;
+export type PaneAuditAction = (typeof PANE_AUDIT_ACTIONS)[number];
 
 export interface AuditEntry {
   /** Epoch ms. */

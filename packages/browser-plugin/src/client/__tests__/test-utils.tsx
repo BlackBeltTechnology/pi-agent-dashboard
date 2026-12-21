@@ -8,7 +8,7 @@
  * `usePluginConfig` / `usePluginMessage` / `usePluginSend` require.
  */
 
-import type { InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type { ClientEnvironment, InteractiveUiRequestSnapshot } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { CurrentPluginLayer, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { type RenderResult, render } from "@testing-library/react";
@@ -71,6 +71,17 @@ interface RenderOptions {
 	feed?: boolean;
 	/** Sessions exposed to `useSessionState` (holder display-name resolution). */
 	sessions?: DashboardSession[];
+	/**
+	 * `useClientEnvironment()` override. Default mirrors the shell's detection:
+	 * `electron` while `window.piDashboard` is installed, else `browser`.
+	 */
+	environment?: ClientEnvironment;
+}
+
+/** Shell detection as the client does it (`window.piDashboard` ⇒ electron), locality unknown. */
+function detectedEnvironment(): ClientEnvironment {
+	const electron = typeof (window as unknown as { piDashboard?: unknown }).piDashboard !== "undefined";
+	return { shell: electron ? "electron" : "browser", serverLocality: "unknown", localityBasis: "none" };
 }
 
 type ShellConnectionStatus = "connecting" | "connected" | "disconnected" | "offline" | "auth_required";
@@ -95,6 +106,7 @@ export function renderWithPlugin(
 			useSessionInteractiveRequests={options.interactiveRequests}
 			connectionStatus={connectionStatus}
 			sessions={options.sessions}
+			useClientEnvironment={() => options.environment ?? detectedEnvironment()}
 		>
 			<CurrentPluginLayer pluginId={options.pluginId ?? "browser"}>
 				{options.feed === false ? null : <BrowserRelayFeed />}

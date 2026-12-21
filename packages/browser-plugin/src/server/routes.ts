@@ -27,7 +27,7 @@
 import { HOST_ID_PATTERN } from "@blackbelt-technology/pi-dashboard-shared/browser-host-identity.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { BrowserRelayTabState } from "../protocol.js";
-import type { AuditEntry, AuditRing } from "./audit.js";
+import { type AuditEntry, type AuditRing, PANE_AUDIT_ACTIONS, type PaneAuditAction } from "./audit.js";
 import type { OperatorHostInfo } from "./operator-hosts.js";
 import type { ProfileListResult, ProfileSource } from "./profiles.js";
 import { isRelayConnectPage, redactExtensionUrl } from "./redact.js";
@@ -379,6 +379,46 @@ export function registerBrowserRoutes(fastify: FastifyInstance, deps: BrowserRou
         reply.code(404);
         return { error: "unknown instance" };
       }
+      return { success: true };
+    },
+  );
+
+  // Pane toolbar action audit: Pop out / Dock / Open in system browser happen in the
+  // client or Electron main; the pane reports them here so the audit trail has them.
+  // Detail is `tab:<n> host:<hostId>` only (no client-supplied text, no URL).
+  // See change: add-electron-local-agent-browser (task 3.2).
+  fastify.post<{ Body: { instanceId?: unknown; tabId?: unknown; action?: unknown } | undefined }>(
+    "/api/browser/pane-action",
+    async (req, reply) => {
+      if (!manager.enabled) {
+        reply.code(403);
+        return { error: "disabled" };
+      }
+      const { instanceId, tabId, action } = req.body ?? {};
+      if (
+        typeof instanceId !== "string" ||
+        instanceId.length === 0 ||
+        typeof tabId !== "number" ||
+        !Number.isSafeInteger(tabId) ||
+        tabId < 0 ||
+        !PANE_AUDIT_ACTIONS.includes(action as PaneAuditAction)
+      ) {
+        reply.code(400);
+        return { error: "instanceId, tabId and a known action are required" };
+      }
+      const instance = manager.instances().find((i) => i.instanceId === instanceId);
+      if (!instance) {
+        reply.code(404);
+        return { error: "unknown instance" };
+      }
+      const host = instance.host ?? "dashboard";
+      audit.append({
+        profileDirectory: instance.profileDirectory,
+        instanceId,
+        kind: action as PaneAuditAction,
+        detail: `tab:${tabId} host:${host}`,
+      });
+      logger.info(`[browser-embedded] ${action as string} instance=${instanceId} tab=${tabId} host=${host}`);
       return { success: true };
     },
   );

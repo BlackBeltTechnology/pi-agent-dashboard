@@ -22,7 +22,7 @@ interface Harness {
 }
 
 /** Boot an instance with a connected extension (handshake done) + CDP client. */
-async function boot(opts: { allowedDomains?: string[]; globalAllowedDomains?: string[]; tabs?: Array<{ id: number; title: string; url: string }>; cdpTimeoutMs?: number; autoAttach?: boolean; onStatusChange?: () => void } = {}): Promise<Harness> {
+async function boot(opts: { allowedDomains?: string[]; globalAllowedDomains?: string[]; tabs?: Array<{ id: number; title: string; url: string }>; cdpTimeoutMs?: number; autoAttach?: boolean; onStatusChange?: () => void; operatorHostId?: string } = {}): Promise<Harness> {
   const audit = new AuditRing();
   const closed: string[] = [];
   const instance = new RelayInstance({
@@ -35,6 +35,7 @@ async function boot(opts: { allowedDomains?: string[]; globalAllowedDomains?: st
     onClosed: (r) => closed.push(r),
     onStatusChange: opts.onStatusChange ?? (() => {}),
     cdpAttachTimeoutMs: opts.cdpTimeoutMs ?? 30_000,
+    ...(opts.operatorHostId ? { operator: { hostId: opts.operatorHostId, linkId: "link-1", carrier: socketPair()[0] } } : {}),
   });
   const [relayExt, extSide] = socketPair();
   instance.attachExtension(relayExt);
@@ -626,6 +627,17 @@ describe("audit URL query stripping on a relay instance (E13)", () => {
     await flush();
     expect(audit.list().find((e) => e.kind === "navigate")?.detail).toBe("https://example.com/cb");
     expect(JSON.stringify(audit.list())).not.toContain("code=abc");
+  });
+
+  // change: add-electron-local-agent-browser task 3.2 — operator (embedded) hosts name their host.
+  it("operator instance: navigate / createTarget carry host id after the stripped URL", async () => {
+    const { cdpSide, audit } = await boot({ operatorHostId: "host-a" });
+    cdpSide.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url: "https://example.com/cb?code=abc#s" } }));
+    cdpSide.send(JSON.stringify({ id: 2, method: "Target.createTarget", params: { url: "https://b.test/x?t=1" } }));
+    await flush();
+    expect(audit.list().find((e) => e.kind === "navigate")?.detail).toBe("https://example.com/cb host:host-a");
+    expect(audit.list().find((e) => e.kind === "createTarget")?.detail).toBe("https://b.test/x host:host-a");
+    expect(JSON.stringify(audit.list())).not.toMatch(/code=abc|t=1/);
   });
 });
 

@@ -89,10 +89,41 @@ export function resolveChromeBinary(deps: ChromeBinaryDeps = {}): string | null 
   const platform = deps.platform ?? process.platform;
   const exists = deps.exists ?? existsSync;
 
-  if (platform === "darwin") return resolveDarwinChrome(deps.home ?? env.HOME ?? homedir(), exists);
-  if (platform === "win32") return resolveWin32Chrome(env, exists);
-  if (platform === "linux") return resolveLinuxChrome(deps.which ?? ((name: string) => whichOnPath(name, env, exists)));
+  let chrome: string | null;
+  if (platform === "darwin") chrome = resolveDarwinChrome(deps.home ?? env.HOME ?? homedir(), exists);
+  else if (platform === "win32") chrome = resolveWin32Chrome(env, exists);
+  else if (platform === "linux") chrome = resolveLinuxChrome(deps.which ?? ((name: string) => whichOnPath(name, env, exists)));
+  else return null;
+  return chrome ?? resolveHeadlessShell(platform, env, exists);
+}
+
+// ── chrome-headless-shell fallback (change: add-electron-local-agent-browser, task 3.3) ──
+// Server/docker hosts without Google Chrome may install `chrome-headless-shell`
+// (`npx @puppeteer/browsers install chrome-headless-shell@stable`); documented,
+// never bundled. Resolved from PATH only, after Google Chrome.
+
+const HEADLESS_SHELL = "chrome-headless-shell";
+
+function resolveHeadlessShell(
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  exists: (p: string) => boolean,
+): string | null {
+  const win = platform === "win32";
+  const p = win ? path.win32 : path.posix;
+  const name = win ? `${HEADLESS_SHELL}.exe` : HEADLESS_SHELL;
+  for (const dir of (env.PATH ?? env.Path ?? "").split(p.delimiter)) {
+    if (dir === "") continue;
+    const candidate = p.join(dir, name);
+    if (exists(candidate)) return candidate;
+  }
   return null;
+}
+
+/** True when `binary` is a `chrome-headless-shell` (headless only — needs no display). */
+export function isHeadlessShellBinary(binary: string): boolean {
+  const base = binary.split(/[\\/]/).pop() ?? "";
+  return base === HEADLESS_SHELL || base.toLowerCase() === `${HEADLESS_SHELL}.exe`;
 }
 
 function resolveDarwinChrome(home: string, exists: (p: string) => boolean): string | null {
@@ -142,9 +173,11 @@ export interface DedicatedAvailabilityDeps extends ChromeBinaryDeps {
 export function dedicatedAvailability(deps: DedicatedAvailabilityDeps = {}): DedicatedAvailability {
   const env = deps.env ?? process.env;
   const platform = deps.platform ?? process.platform;
-  if (resolveChromeBinary({ ...deps, env, platform }) === null) {
+  const binary = resolveChromeBinary({ ...deps, env, platform });
+  if (binary === null) {
     return { available: false, reason: "no-chrome" };
   }
+  if (isHeadlessShellBinary(binary)) return { available: true };
   const systemOpen = deps.systemOpen ?? (() => computeSystemOpen(env, platform));
   if (!systemOpen()) return { available: false, reason: "no-display" };
   return { available: true };

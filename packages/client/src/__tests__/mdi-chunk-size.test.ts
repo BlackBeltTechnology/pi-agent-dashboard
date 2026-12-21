@@ -254,7 +254,14 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // applyRolePreset branch. After the second develop merge: 640,054 B (local == CI), 54 B over. Size win: the
 // roles REST write helpers split into roles-write-api.ts (lazy Roles section chunk) -> 639,873 B, ~127 B
 // headroom (local and CI gzip matched byte-for-byte on the same tree). Owner-approved: keep 625; not a general raise.
-const INDEX_GZ_CAP_BYTES = 625 * 1024;
+// add-electron-local-agent-browser (2026-12-21): 625 -> 626 KiB. Size win first: dropped 4 dead browser-plugin
+// catalog keys (`enabledLabel`, `profilesWarning`, `tokenSet`, `tokenMissing`; 8 zh-CN/hu rows, -112 B) and
+// tightened the new copy (-22 B). Unavoidably eager: the browser plugin's zh-CN/hu rows for the "Electron embedded
+// browser" default choice (every plugin catalog ships in the entry) and the runtime `useClientEnvironment` seam
+// (plugin-context hook + App provider prop, +67 B for the prop alone). 639,873 B develop -> 640,024 B locally
+// (local == CI), 24 B over; + the three pane-action audit labels -> 640,051 B. 626 KiB (641,024 B) leaves ~970 B. Owner-approved raise; not a
+// general raise.
+const INDEX_GZ_CAP_BYTES = 626 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

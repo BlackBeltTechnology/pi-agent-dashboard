@@ -578,3 +578,43 @@ describe("POST /api/browser/connect over a real socket (#X1–#X5)", () => {
     }
   });
 });
+
+/** Pane toolbar actions in the audit trail (change: add-electron-local-agent-browser, task 3.2). */
+describe("POST /api/browser/pane-action", () => {
+  const post = (payload: unknown) => h.app.inject({ method: "POST", url: "/api/browser/pane-action", payload: payload as object });
+
+  it("audits pop-out / dock / open-external with tab and host id", async () => {
+    h.manager.instancesList.push(new StubInstance("emb-1", "electron-embedded", "host-a"));
+    for (const action of ["pop-out", "dock", "open-external"]) {
+      const res = await post({ instanceId: "emb-1", tabId: 3, action });
+      expect(res.statusCode).toBe(200);
+    }
+    // `list()` is newest-first.
+    expect(h.audit.list().map((e) => [e.kind, e.instanceId, e.profileDirectory, e.detail])).toEqual([
+      ["open-external", "emb-1", "electron-embedded", "tab:3 host:host-a"],
+      ["dock", "emb-1", "electron-embedded", "tab:3 host:host-a"],
+      ["pop-out", "emb-1", "electron-embedded", "tab:3 host:host-a"],
+    ]);
+  });
+
+  it("400 on an unknown action or a bad tabId; nothing audited", async () => {
+    h.manager.instancesList.push(new StubInstance("emb-1", "electron-embedded", "host-a"));
+    expect((await post({ instanceId: "emb-1", tabId: 3, action: "navigate" })).statusCode).toBe(400);
+    expect((await post({ instanceId: "emb-1", tabId: "3", action: "dock" })).statusCode).toBe(400);
+    expect((await post({ instanceId: "emb-1", tabId: -1, action: "dock" })).statusCode).toBe(400);
+    expect((await post({ tabId: 3, action: "dock" })).statusCode).toBe(400);
+    expect(h.audit.size).toBe(0);
+  });
+
+  it("404 on an unknown instance", async () => {
+    expect((await post({ instanceId: "nope", tabId: 1, action: "dock" })).statusCode).toBe(404);
+    expect(h.audit.size).toBe(0);
+  });
+
+  it("403 while the plugin is disabled", async () => {
+    h.manager.enabled = false;
+    h.manager.instancesList.push(new StubInstance("emb-1", "electron-embedded", "host-a"));
+    expect((await post({ instanceId: "emb-1", tabId: 1, action: "dock" })).statusCode).toBe(403);
+    expect(h.audit.size).toBe(0);
+  });
+});
