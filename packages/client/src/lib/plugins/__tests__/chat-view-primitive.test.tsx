@@ -43,9 +43,10 @@ function Plugin({ readOnly }: { readOnly?: boolean }) {
   return <ChatView sessionId="s1" readOnly={readOnly} />;
 }
 
-function mount(readOnly?: boolean) {
+/** The primitive loads on demand: resolves once the chat is on screen. */
+async function mount(readOnly?: boolean) {
   const registry = createHostPrimitiveRegistry();
-  return render(
+  render(
     <UiPrimitiveProvider value={registry}>
       <EmbedProviders apiBase="">
         <PluginContextProvider>
@@ -56,6 +57,7 @@ function mount(readOnly?: boolean) {
       </EmbedProviders>
     </UiPrimitiveProvider>,
   );
+  await screen.findByTestId("ui-chat-view");
 }
 
 describe("ui:chat-view", () => {
@@ -68,21 +70,21 @@ describe("ui:chat-view", () => {
     __resetSessionEventsStoreForTests();
   });
 
-  it("renders the session's messages and a composer when not read-only", () => {
-    mount(false);
+  it("renders the session's messages and a composer when not read-only", async () => {
+    await mount(false);
     expect(screen.getByTestId("ui-chat-view")).toBeTruthy();
     expect(screen.getAllByRole("textbox").length).toBe(1);
     expect(document.body.textContent).toContain("hello from s1");
   });
 
-  it("renders the same messages with NO composer when readOnly", () => {
-    mount(true);
+  it("renders the same messages with NO composer when readOnly", async () => {
+    await mount(true);
     expect(screen.queryAllByRole("textbox").length).toBe(0);
     expect(document.body.textContent).toContain("hello from s1");
   });
 
-  it("folds events appended later (incremental) without losing earlier rows", () => {
-    mount(true);
+  it("folds events appended later (incremental) without losing earlier rows", async () => {
+    await mount(true);
     act(() => publishSessionEvents("s1", [userMsg(3, "third line")]));
     expect(document.body.textContent).toContain("hello from s1");
     expect(document.body.textContent).toContain("third line");
@@ -91,8 +93,8 @@ describe("ui:chat-view", () => {
   // Change: bound-client-session-memory (test-plan #F2). The store collapses
   // superseded text snapshots at message end, replacing the array prefix; the
   // fold must refold, not double-apply, and match the raw reduction.
-  it("a collapsing message end refolds to the raw stream's chat with no duplicate assistant row", () => {
-    mount(true);
+  it("a collapsing message end refolds to the raw stream's chat with no duplicate assistant row", async () => {
+    await mount(true);
     let seq = 10;
     const ev = (eventType: string, data: Record<string, unknown>) =>
       ({ seq: ++seq, timestamp: seq, eventType, data }) as unknown as DashboardEvent;
@@ -132,8 +134,8 @@ describe("ui:chat-view", () => {
       send.mockClear();
       respondToUi.mockClear();
     });
-    const mountLive = (state: SessionState) =>
-      render(
+    const mountLive = async (state: SessionState) => {
+      const view = render(
         <UiPrimitiveProvider value={createHostPrimitiveRegistry()}>
           <EmbedProviders apiBase="">
             <PluginContextProvider send={send} selectedSessionId="other">
@@ -146,25 +148,28 @@ describe("ui:chat-view", () => {
           </EmbedProviders>
         </UiPrimitiveProvider>,
       );
+      await screen.findByTestId("ui-chat-view");
+      return view;
+    };
 
-    it("shows the shell's own state, which holds rows the event stream does not carry", () => {
+    it("shows the shell's own state, which holds rows the event stream does not carry", async () => {
       const state = [userMsg(1, "only the shell knows this")].reduce((s, e) => reduceEvent(s, e), createInitialState());
-      mountLive(state);
+      await mountLive(state);
       expect(document.body.textContent).toContain("only the shell knows this");
       expect(document.body.textContent).not.toContain("hello from s1");
     });
 
-    it("a streaming session can be stopped, and only that session is aborted", () => {
-      mountLive({ ...createInitialState(), status: "streaming", isStreaming: true });
+    it("a streaming session can be stopped, and only that session is aborted", async () => {
+      await mountLive({ ...createInitialState(), status: "streaming", isStreaming: true });
       fireEvent.click(screen.getByRole("button", { name: /stop/i }));
       expect(send).toHaveBeenCalledWith({ type: "abort", sessionId: "s1" });
     });
 
-    it("the unsent text survives an unmount (another pane tab was activated)", () => {
-      const first = mountLive(createInitialState());
+    it("the unsent text survives an unmount (another pane tab was activated)", async () => {
+      const first = await mountLive(createInitialState());
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "half a thought" } });
       first.unmount();
-      mountLive(createInitialState());
+      await mountLive(createInitialState());
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("half a thought");
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
     });

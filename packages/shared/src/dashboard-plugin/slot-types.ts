@@ -127,8 +127,7 @@ export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
   "session-card-team": {
     multiplicity: "many",
     payloadTier: "react-only",
-    description:
-      "Contributions inside the TEAM subcard of a session card (declared through manifest `cardSections`). The section can stand in for session cards folded under this one (`DashboardSession.foldedUnder`). See change: agent-teams-docked-panel.",
+    description: "Team contributions inside the TEAM subcard of a session card",
   },
   "workspace-action-bar": {
     multiplicity: "many",

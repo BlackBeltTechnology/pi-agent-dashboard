@@ -234,15 +234,15 @@ describe("lazy modules (9.1, D9)", () => {
       const file = path.join(PKG_ROOT, mod);
       expect(fs.existsSync(file), mod).toBe(true);
       const src = fs.readFileSync(file, "utf8");
-      expect(new RegExp(`export (?:async )?(?:function|const|class) ${c.component}\\b`).test(src), `${mod} exports ${c.component}`).toBe(true);
+      expect(new RegExp(`export (?:(?:async )?(?:function|const|class) |\\{ )${c.component}\\b`).test(src), `${mod} exports ${c.component}`).toBe(true);
     }
-    expect(moduleFiles).toEqual(["ApprovalCard", "MailEntryCard", "MemberDrillDown", "PlaybookCard", "StartTeamFolderAction", "TeamCardSection", "TeamChatTab", "TeamChip", "TeamPanel", "TeamToolRenderers", "TeamView"].map((f) => `./src/client/${f}.tsx`));
+    expect(moduleFiles).toEqual(["ApprovalCard.tsx", "MailEntryCard.tsx", "PlaybookCard.tsx", "StartTeamFolderAction.tsx", "TeamToolRenderers.tsx", "TeamView.tsx", "docked.ts"].map((f) => `./src/client/${f}`));
   });
 
   it("the eager entry exports no lazy component and imports none of the lazy modules", () => {
     for (const c of lazy) expect(Object.keys(entry), String(c.component)).not.toContain(c.component);
     const eagerSrc = ["client/index.tsx", "client/TeamBadge.tsx", "client/TeamChatLabel.tsx", "client/panel-state.ts", "client/team-refs.ts", "client/routes.ts", "i18n.ts"].map((f) => fs.readFileSync(path.join(PKG_ROOT, "src", f), "utf8")).join("\n");
-    for (const f of moduleFiles) expect(eagerSrc, f).not.toContain(path.basename(f, ".tsx"));
+    for (const f of moduleFiles) expect(eagerSrc, f).not.toContain(`./${path.basename(f).replace(/\.tsx?$/, "")}.js`);
     expect(eagerSrc).not.toMatch(/export \* from/);
   });
 });
@@ -254,7 +254,12 @@ const REACHED_BY_IMPORT = [
   "src/client/TeamChatLabel.tsx",
   "src/client/panel-state.ts",
   // imported by the docked surfaces (agent-teams-docked-panel)
+  "src/client/MemberDrillDown.tsx",
   "src/client/ShutdownButton.tsx",
+  "src/client/TeamCardSection.tsx",
+  "src/client/TeamChatTab.tsx",
+  "src/client/TeamChip.tsx",
+  "src/client/TeamPanel.tsx",
   "src/client/member-chat.ts",
   "src/client/member-history.ts",
   "src/client/team-model.ts",

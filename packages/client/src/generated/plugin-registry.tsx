@@ -58,31 +58,31 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
             {
                 "slot": "session-card-team",
                 "component": "TeamCardSection",
-                "module": "./src/client/TeamCardSection.tsx",
+                "module": "./src/client/docked.ts",
                 "predicate": "isTeamSession"
             },
             {
                 "slot": "content-header-sticky",
                 "component": "TeamPanelClaim",
-                "module": "./src/client/TeamPanel.tsx",
+                "module": "./src/client/docked.ts",
                 "predicate": "isTeamSession"
             },
             {
                 "slot": "composer-context-group",
                 "component": "TeamChipClaim",
-                "module": "./src/client/TeamChip.tsx",
+                "module": "./src/client/docked.ts",
                 "predicate": "isTeamSession"
             },
             {
                 "slot": "content-view",
                 "component": "MemberDrillDownClaim",
-                "module": "./src/client/MemberDrillDown.tsx",
+                "module": "./src/client/docked.ts",
                 "predicate": "isMemberViewOpen"
             },
             {
                 "slot": "editor-pane-tab",
                 "component": "TeamChatTab",
-                "module": "./src/client/TeamChatTab.tsx",
+                "module": "./src/client/docked.ts",
                 "pathPrefix": "team-chat",
                 "labelComponent": "TeamChatLabel"
             },
@@ -219,11 +219,11 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     },
     claims: [
       { pluginId: "agent-teams", priority: 100, slot: "session-card-badge", Component: TeamBadge, predicate: isTeamSession },
-      { pluginId: "agent-teams", priority: 100, slot: "session-card-team", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/TeamCardSection"), "TeamCardSection"), predicate: isTeamSession },
-      { pluginId: "agent-teams", priority: 100, slot: "content-header-sticky", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/TeamPanel"), "TeamPanelClaim"), predicate: isTeamSession },
-      { pluginId: "agent-teams", priority: 100, slot: "composer-context-group", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/TeamChip"), "TeamChipClaim"), predicate: isTeamSession },
-      { pluginId: "agent-teams", priority: 100, slot: "content-view", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/MemberDrillDown"), "MemberDrillDownClaim"), predicate: isMemberViewOpen },
-      { pluginId: "agent-teams", priority: 100, slot: "editor-pane-tab", pathPrefix: "team-chat", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/TeamChatTab"), "TeamChatTab"), labelComponentName: "TeamChatLabel", LabelComponent: TeamChatLabel },
+      { pluginId: "agent-teams", priority: 100, slot: "session-card-team", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/docked"), "TeamCardSection"), predicate: isTeamSession },
+      { pluginId: "agent-teams", priority: 100, slot: "content-header-sticky", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/docked"), "TeamPanelClaim"), predicate: isTeamSession },
+      { pluginId: "agent-teams", priority: 100, slot: "composer-context-group", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/docked"), "TeamChipClaim"), predicate: isTeamSession },
+      { pluginId: "agent-teams", priority: 100, slot: "content-view", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/docked"), "MemberDrillDownClaim"), predicate: isMemberViewOpen },
+      { pluginId: "agent-teams", priority: 100, slot: "editor-pane-tab", pathPrefix: "team-chat", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/docked"), "TeamChatTab"), labelComponentName: "TeamChatLabel", LabelComponent: TeamChatLabel },
       { pluginId: "agent-teams", priority: 100, slot: "shell-overlay-route", path: "/session/:sessionId/team", sessionParam: "sessionId", depth: 2, parentPath: "/session/:sessionId", presentation: "content", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/TeamView"), "TeamViewClaim") },
       { pluginId: "agent-teams", priority: 100, slot: "custom-entry-renderer", customType: "agent-teams-mail", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/MailEntryCard"), "MailEntryCard") },
       { pluginId: "agent-teams", priority: 100, slot: "custom-entry-renderer", customType: "agent-teams-idle", Component: lazyClaim(() => import("../../../agent-teams-plugin/src/client/MailEntryCard"), "MailEntryCard") },
@@ -1820,4 +1820,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "3ea04b0b1199780f004c12eeb3db33a67e998e44b1b3a511a52dfeefb07946f3";
+export const PLUGIN_REGISTRY_HASH = "28e0af38791faaf0f64a4c3a54f552398eeab372982f4bbce640ba0878ba96b0";

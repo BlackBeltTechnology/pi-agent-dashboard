@@ -62,31 +62,31 @@
       {
         "slot": "session-card-team",
         "component": "TeamCardSection",
-        "module": "./src/client/TeamCardSection.tsx",
+        "module": "./src/client/docked.ts",
         "predicate": "isTeamSession"
       },
       {
         "slot": "content-header-sticky",
         "component": "TeamPanelClaim",
-        "module": "./src/client/TeamPanel.tsx",
+        "module": "./src/client/docked.ts",
         "predicate": "isTeamSession"
       },
       {
         "slot": "composer-context-group",
         "component": "TeamChipClaim",
-        "module": "./src/client/TeamChip.tsx",
+        "module": "./src/client/docked.ts",
         "predicate": "isTeamSession"
       },
       {
         "slot": "content-view",
         "component": "MemberDrillDownClaim",
-        "module": "./src/client/MemberDrillDown.tsx",
+        "module": "./src/client/docked.ts",
         "predicate": "isMemberViewOpen"
       },
       {
         "slot": "editor-pane-tab",
         "component": "TeamChatTab",
-        "module": "./src/client/TeamChatTab.tsx",
+        "module": "./src/client/docked.ts",
         "labelComponent": "TeamChatLabel",
         "pathPrefix": "team-chat"
       },
