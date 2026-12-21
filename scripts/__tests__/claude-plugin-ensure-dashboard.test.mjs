@@ -466,6 +466,28 @@ describe("bootstrap lock", () => {
     expect(fs.existsSync(lockDir(ctx, port))).toBe(false);
   });
 
+  it("E31b: a run whose lock was taken over before launch does not launch; it waits for the new holder's dashboard", async () => {
+    // Nightly X5: both concurrent bootstraps logged a first-try `acquired` and both launched, i.e. the
+    // lock dir vanished (or was recreated) between them. Simulated deterministically: pause after the
+    // acquire, swap the lock to another live holder, bring that holder's dashboard up.
+    // See change: fix X5 bootstrap double-launch.
+    const ctx = sandbox();
+    const port = await freePort();
+    const run = ctx.run([], { PI_DASHBOARD_PORT: String(port), PIDB_TEST_PRELAUNCH_PAUSE_S: "2", PIDB_TEST_LIVE_POLL_S: "10" });
+    const holder = path.join(lockDir(ctx, port), "holder");
+    for (let i = 0; i < 200 && !(fs.existsSync(holder) && fs.readFileSync(holder, "utf8").trim()); i++) await new Promise((r) => setTimeout(r, 25));
+    fs.rmSync(lockDir(ctx, port), { recursive: true, force: true });
+    fs.mkdirSync(lockDir(ctx, port));
+    fs.writeFileSync(holder, `${process.pid}\n`); // another live run now holds it
+    const fx = await ctx.fixture({ mode: "dashboard", port });
+    ctx.writeMeta({ pid: fx.pid, httpPort: port });
+    const r = await run;
+    expect(r.stderr).toMatch(/lost the lock \(holder='\d+'\)/);
+    expect(r.stdout).toBe(readyOut("already-running", port));
+    noLaunch(ctx);
+    expect(fs.readFileSync(holder, "utf8")).toBe(`${process.pid}\n`); // the loser's exit left the new holder's lock alone
+  });
+
   it("E32: a fresh holder-less lock counts as live → busy, lock untouched", async () => {
     const ctx = sandbox();
     const port = await freePort();
