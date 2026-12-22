@@ -288,6 +288,31 @@ export function filterSessions(
 }
 
 /**
+ * Ids of listed sessions whose own card is not shown because their parent's card stands in
+ * for it (`foldedUnder`). Folded only while that is really true, so no session can become
+ * unreachable: the parent is listed, is not folded itself (no chains, no cycles), has not
+ * ended under a live child, and its card renders the named section (`rendersSection`).
+ * Applied when cards are rendered, never before grouping: folder status, attention,
+ * selection and drag order keep seeing every session. See change: agent-teams-docked-panel.
+ */
+export function foldedSessionIds(
+  sessions: ReadonlyArray<DashboardSession>,
+  rendersSection: (parent: DashboardSession, sectionId: string) => boolean,
+): ReadonlySet<string> {
+  const folded = new Set<string>();
+  if (!sessions.some((s) => s.foldedUnder)) return folded;
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  for (const s of sessions) {
+    if (!s.foldedUnder) continue;
+    const parent = byId.get(s.foldedUnder.sessionId);
+    if (!parent || parent.foldedUnder) continue;
+    if (parent.status === "ended" && s.status !== "ended") continue;
+    if (rendersSection(parent, s.foldedUnder.sectionId)) folded.add(s.id);
+  }
+  return folded;
+}
+
+/**
  * Case-insensitive substring search over a folder's session list.
  * Matches against the same string the user actually sees on the card:
  *   1. `name` (if non-empty)

@@ -11,12 +11,14 @@
  * See change: add-agent-teams-in-process (tasks 10.2, 10.4).
  * See change: add-agent-teams-ui (design D8, D10, D14; tasks 8.4, 8.6).
  */
-import { SettingsActionError, SettingsNotice, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
-import { type ReactElement, useCallback, useRef, useState } from "react";
+import { SettingsActionError, SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type { ReactElement } from "react";
 import { IN_PROCESS_MODE } from "../shared/inproc-protocol.js";
 import type { TeamUiSnapshot } from "../shared/ui-protocol.js";
 import { parallelBound } from "./inproc-view.js";
+import { ShutdownButton } from "./ShutdownButton.js";
 import { type ControlNote, noteKey } from "./team-controls.js";
+import { useTeamModel } from "./team-model.js";
 import { BTN, BTN_DANGER, formatTime, TEXT, TeamStatusPill, useViewT } from "./view-kit.js";
 
 export interface TeamHeaderProps {
@@ -28,8 +30,6 @@ export interface TeamHeaderProps {
   onShutdown: () => void | Promise<void>;
   onBack: () => void;
 }
-
-const LIVE = new Set(["starting", "active", "orphaned"]);
 
 /** Session team: the live busy count. In-process team: the parallelism bound when it applies (own id `team-header-parallel`), else the busy count under `team-header-working`. */
 function ParallelInfo({ snap, working }: { snap: TeamUiSnapshot; working: number }): ReactElement {
@@ -46,12 +46,7 @@ function ParallelInfo({ snap, working }: { snap: TeamUiSnapshot; working: number
 
 export function TeamHeader({ snap, viewedFrom, shutdownPending, shutdownNote, onShutdown, onBack }: TeamHeaderProps): ReactElement {
   const t = useViewT();
-  const ConfirmDialog = useUiPrimitive("ui:confirm-dialog");
-  const [confirming, setConfirming] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const returnFocus = useCallback(() => queueMicrotask(() => trigger.current?.focus()), []);
-  const working = snap.members.filter((m) => m.status === "busy").length;
-  const showShutdown = snap.viewerCanControl && LIVE.has(snap.status);
+  const { working } = useTeamModel(snap);
   const started = formatTime(snap.createdAt);
   const banners: ReactElement[] = [];
   if (snap.persist_degraded)
@@ -97,11 +92,9 @@ export function TeamHeader({ snap, viewedFrom, shutdownPending, shutdownNote, on
             {snap.name}
           </h2>
           <TeamStatusPill status={snap.status} />
-          {showShutdown ? (
-            <button ref={trigger} type="button" className={BTN_DANGER} data-testid="team-shutdown" disabled={shutdownPending} onClick={() => setConfirming(true)}>
-              {shutdownPending ? t("header.closing") : t("header.shutdown")}
-            </button>
-          ) : null}
+          <ShutdownButton snap={snap} pending={shutdownPending} onShutdown={onShutdown} className={BTN_DANGER} testId="team-shutdown">
+            {shutdownPending ? t("header.closing") : t("header.shutdown")}
+          </ShutdownButton>
           {snap.status === "closing" ? (
             <button type="button" className={BTN} disabled data-testid="team-shutdown-closing">
               {t("header.closing")}
@@ -125,21 +118,6 @@ export function TeamHeader({ snap, viewedFrom, shutdownPending, shutdownNote, on
         {shutdownNote !== undefined ? <SettingsActionError id="team-shutdown-error" testId="team-shutdown-error">{t(noteKey(shutdownNote))}</SettingsActionError> : null}
       </header>
       {banners.length > 0 ? <div className="flex shrink-0 flex-col gap-2 px-3 pt-2">{banners}</div> : null}
-      {confirming ? (
-        <ConfirmDialog
-          message={t("confirm.message")}
-          confirmLabel={t("confirm.confirm")}
-          onConfirm={() => {
-            setConfirming(false);
-            returnFocus();
-            void onShutdown();
-          }}
-          onCancel={() => {
-            setConfirming(false);
-            returnFocus();
-          }}
-        />
-      ) : null}
     </>
   );
 }

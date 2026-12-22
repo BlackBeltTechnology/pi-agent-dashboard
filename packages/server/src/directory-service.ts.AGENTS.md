@@ -6,3 +6,5 @@ Server-side directory-scoped ops. Exports `createDirectoryService`, `DirectorySe
 ## add-welcome-tutorial
 
 - `isOptedOutCwd` is true for the welcome dir (`isWelcomeDir`) → readiness `OPTED_OUT`, never polled, no OpenSpec-init offer.
+
+Slow-turn warning: `slow turn: <turn> <wall>ms cpu=<thread CPU>ms [steps: name=Nms …]`; steps on `tickOpen` (`piResources folderHeads reconcileWatchers knownDirectories`) and `dirPollPre` (`serializePrev pollPrefix`). CPU far below wall = waiting/suspension, not computation. See change: reduce-server-main-thread-work.

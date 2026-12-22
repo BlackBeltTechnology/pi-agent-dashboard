@@ -6,7 +6,7 @@
 
 #### Scenario: Fresh repository
 - **WHEN** `tix init --prefix T` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, `tix: <the running package version>`, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly `guide.json`, `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `event.json`, `config.json` and `binding.json`, each equal to the package's `schemas/` file byte for byte, every `.frontmatter.yaml` rule SHALL name one `.schema/<kind>.json`, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
+- **THEN** `tickets/config.yaml` SHALL carry `prefix: T`, no `tix` key, no `attachments` key and the package template workflow (`workflow.states` `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`; `initial: backlog`, `start: in-progress`, `ready: todo`; no `transitions`), `tickets/.schema/` SHALL hold exactly `guide.json`, `ticket.json`, `relations.json`, `comments.json`, `attachments.json`, `event.json`, `config.json` and `binding.json`, each equal to the package's `schemas/` file byte for byte, every `.frontmatter.yaml` rule SHALL name one `.schema/<kind>.json`, `result.created` SHALL list every file written, `result.skipped` SHALL be empty, and `tix validate` SHALL pass on the result
 
 #### Scenario: Re-run keeps local edits
 - **WHEN** `tix init` runs again after `config.yaml` was edited
@@ -18,15 +18,15 @@
 
 ### Requirement: Repo-owned schemas and tool version
 
-After `init` the repo schemas are the repo's own: a re-run SHALL never refresh them from a newer package. `init` SHALL write `tix: <its own package version>` into a new `tickets/config.yaml`; a re-run SHALL leave an existing pin unchanged. Raising the pin is an edit of `config.yaml` together with `tickets/.schema/` in one commit.
+After `init` the repo schemas are the repo's own: a re-run SHALL never refresh them from a newer package. `tix` SHALL NOT record or require a version in the tree; the consuming repo chooses the version through npm, and the package README SHALL document both forms (devDependency with lockfile; `npx -y -p <pkg>@<version> tix`) and that a version needing a schema change is adopted together with the `tickets/.schema/` edit in one commit.
 
 #### Scenario: Re-run keeps a changed repo schema
 - **WHEN** a PR changed `tickets/.schema/ticket.json` and `tix init` from a newer package version runs
-- **THEN** `ticket.json` SHALL be byte-identical and listed in `result.skipped`, and `config.yaml` SHALL keep its `tix:` pin unchanged
+- **THEN** `ticket.json` SHALL be byte-identical and listed in `result.skipped`, and `config.yaml` SHALL be unchanged
 
-#### Scenario: Init writes the pin
-- **WHEN** `tix init --prefix T` from package version `1.4.0` runs in a repository without `tickets/`
-- **THEN** `tickets/config.yaml` SHALL carry `tix: 1.4.0` and `tix validate` from version `1.4.0` SHALL pass on the result
+#### Scenario: No version in the tree
+- **WHEN** `tix init --prefix T` from package version `1.4.0` runs in a repository without `tickets/`, then `tix validate` from version `1.5.0` with the same schemas runs
+- **THEN** no file under `tickets/` SHALL carry the package version, and `tix validate` SHALL exit 0
 
 ### Requirement: Tool files ignored
 

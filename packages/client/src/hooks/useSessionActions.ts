@@ -3,12 +3,12 @@
  * Handles send, abort, resume, spawn, archive, rename, shutdown, terminal, and selection actions.
  */
 
+import { encodePromptAnswer } from "@blackbelt-technology/pi-dashboard-shared/prompt-answer.js";
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
 import type { DashboardSession, ImageContent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useCallback } from "react";
 import { confirmLeave, unsavedStore } from "../components/editor-pane/unsaved-store.js";
 import { createInitialState, resolveInteractiveRequest, type SessionState } from "../lib/chat/event-reducer.js";
-import { encodePromptAnswer } from "@blackbelt-technology/pi-dashboard-shared/prompt-answer.js";
 import { randomUuid } from "../lib/util/random-uuid.js";
 import type { ResumePick } from "./useEndedSessionComposer.js";
 import type { SendVerdict } from "./useWebSocket.js";
@@ -179,40 +179,43 @@ export function useSessionActions(deps: SessionActionDeps) {
     }
   }, [selectedId, send, setSessionStates]);
 
+  /** Answer an interactive request of any session (a chat pane may show one that is not selected). */
+  const respondToSessionUi = useCallback((sessionId: string, requestId: string, result?: unknown, cancelled?: boolean) => {
+    send({ type: "extension_ui_response", sessionId, requestId, result, cancelled });
+    // Also send via PromptBus protocol for new-style prompts.
+    // Encoding precedence (multiselect-aware): see shared/prompt-answer.ts.
+    // Fix: change fix-multiselect-auto-cancel-on-dashboard.
+    const answer = encodePromptAnswer(result, cancelled);
+    // Standalone method:"input" carries pasted images that cannot fit in
+    // the string `answer`; lift them onto the message. Batch images ride
+    // inside `answer` (JSON answers) and are not duplicated here.
+    // See change: add-ask-user-input-multiline-paste.
+    const images =
+      result && typeof result === "object" && Array.isArray((result as any).images)
+        ? (result as any).images
+        : undefined;
+    send({ type: "prompt_response", sessionId, promptId: requestId, answer, cancelled, source: "dashboard-default", images } as any);
+    setSessionStates((prev) => {
+      const next = new Map(prev);
+      const current = next.get(sessionId);
+      if (current) {
+        next.set(sessionId, resolveInteractiveRequest(current, requestId, result, cancelled));
+      }
+      return next;
+    });
+    setSessions((prev) => {
+      const next = new Map(prev);
+      const session = next.get(sessionId);
+      if (session?.currentTool === "ask_user") {
+        next.set(sessionId, { ...session, currentTool: undefined });
+      }
+      return next;
+    });
+  }, [send, setSessionStates, setSessions]);
+
   const handleRespondToUi = useCallback((requestId: string, result?: unknown, cancelled?: boolean) => {
-    if (selectedId) {
-      send({ type: "extension_ui_response", sessionId: selectedId, requestId, result, cancelled });
-      // Also send via PromptBus protocol for new-style prompts.
-      // Encoding precedence (multiselect-aware): see shared/prompt-answer.ts.
-      // Fix: change fix-multiselect-auto-cancel-on-dashboard.
-      const answer = encodePromptAnswer(result, cancelled);
-      // Standalone method:"input" carries pasted images that cannot fit in
-      // the string `answer`; lift them onto the message. Batch images ride
-      // inside `answer` (JSON answers) and are not duplicated here.
-      // See change: add-ask-user-input-multiline-paste.
-      const images =
-        result && typeof result === "object" && Array.isArray((result as any).images)
-          ? (result as any).images
-          : undefined;
-      send({ type: "prompt_response", sessionId: selectedId, promptId: requestId, answer, cancelled, source: "dashboard-default", images } as any);
-      setSessionStates((prev) => {
-        const next = new Map(prev);
-        const current = next.get(selectedId);
-        if (current) {
-          next.set(selectedId, resolveInteractiveRequest(current, requestId, result, cancelled));
-        }
-        return next;
-      });
-      setSessions((prev) => {
-        const next = new Map(prev);
-        const session = next.get(selectedId);
-        if (session?.currentTool === "ask_user") {
-          next.set(selectedId, { ...session, currentTool: undefined });
-        }
-        return next;
-      });
-    }
-  }, [selectedId, send, setSessionStates, setSessions]);
+    if (selectedId) respondToSessionUi(selectedId, requestId, result, cancelled);
+  }, [selectedId, respondToSessionUi]);
 
   const handleSend = useCallback((text: string, images?: ImageContent[], delivery?: "steer" | "followUp") => {
     if (selectedId) {
@@ -597,7 +600,7 @@ export function useSessionActions(deps: SessionActionDeps) {
   }, [selectedId, send]);
 
   return {
-    handleAbort, handleForceKill, handleStopAfterTurn, handleCancelPending, handleRespondToUi, handleSend,
+    handleAbort, handleForceKill, handleStopAfterTurn, handleCancelPending, handleRespondToUi, respondToSessionUi, handleSend,
     handleSelect, handleRenameSession, handleShutdownSession, handleKillProcess,
     handleSendPromptToSession, handleRetrySession, handleResumeSession, handleResumeSessionKeepPosition, handleSpawnSession,
     markPromptUndelivered,

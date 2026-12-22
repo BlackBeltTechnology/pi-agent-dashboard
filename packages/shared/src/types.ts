@@ -608,6 +608,15 @@ export interface DashboardSession {
    */
   backgroundRun?: { visibility?: "hidden" | "shown" };
   /**
+   * This session is part of another session's card: the list does not show its own card
+   * while the card of `sessionId` renders the card section `sectionId` (a manifest
+   * `cardSections` id) that stands in for it. Filed by the spawning plugin in its
+   * `pluginRef`; `null` clears it. A list-only hint: never affects the store, search,
+   * selection or question routing. Persisted.
+   * See change: agent-teams-docked-panel.
+   */
+  foldedUnder?: { sessionId: string; sectionId: string } | null;
+  /**
    * Automation-run identity, set by the automation plugin alongside `kind`. `name`
    * is the automation's folder name; `runId` is the per-occurrence run id
    * (`<date>-<name>` store key). `visibility` carries the run's EFFECTIVE

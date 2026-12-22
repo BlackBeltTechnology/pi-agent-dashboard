@@ -11,7 +11,7 @@ The base change is **not** modified. This change adds a sync layer to `ticket_se
 - **Config read: compatibility before schema (sync-layer rule over base D11).** After the YAML parse, a probe reads only `requires` and `features` and calls the format core's `checkCompatibility(config)`. The extension takes no semver dependency, and the base has no config version to read. Only then does the base D11 check run: meta-schema check of `tickets/.schema/config.json`, then config validation. Under `compat`/`ro`, a failure of either check is a notice (`typo check skipped: tools outdated`), not an error, and the search runs. An outdated-tool cause is never reported as "config invalid, run `tix validate`". A config without `requires`/`features` is `ok` and gets the base behaviour.
 - **Reader behaviour by class (sync-layer rule in place of the base's "newer config, no search").**
   - `ok`: search runs.
-  - `compat`: search runs; first line says a newer ticket-cycle is required and results are complete.
+  - `compat`: search runs; first line says a newer tix is required and results are complete.
   - `ro`: search runs; first line says some tickets may not show correctly.
   - `incompat`: **no search**, neither the repo schema nor the kb db is opened, and the line tells the agent not to answer ticket questions from `kb_search`.
   - Every case is a non-error result with `details.outdated = {class, required, bundled, features}` and `details.notice`. The probe runs before the kb gate check.
