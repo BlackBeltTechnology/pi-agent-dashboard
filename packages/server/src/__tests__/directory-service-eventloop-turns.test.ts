@@ -185,3 +185,61 @@ describe("DirectoryService — per-turn event-loop attribution", () => {
     expect(warns.some((w) => /slow tick:/.test(w))).toBe(false);
   });
 });
+
+// See change: reduce-server-main-thread-work (CPU vs wall in the slow-turn warning).
+describe("DirectoryService — slow-turn warning separates computing from waiting", () => {
+  let service: DirectoryService;
+  let tmpCwd: string;
+
+  beforeEach(() => {
+    tmpCwd = fs.mkdtempSync(path.join(os.tmpdir(), "ds-cputurns-"));
+  });
+  afterEach(() => {
+    service?.stopPolling();
+    vi.restoreAllMocks();
+    fs.rmSync(tmpCwd, { recursive: true, force: true });
+  });
+
+  async function tickOpenWarnings(attach: () => void, perTurnWarnMs: number): Promise<string[]> {
+    const warns: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation((m?: unknown) => { warns.push(String(m)); });
+    let done = false;
+    const watcher = { ...createStubWatcher(), attach: () => { if (!done) { done = true; attach(); } return true; } };
+    service = createDirectoryService(
+      createMockPrefs([tmpCwd]),
+      createMockSessions(),
+      { pollIntervalSeconds: 0.05, jitterSeconds: 0, useWorker: false },
+      { changeWatcher: watcher as any, perTurnWarnMs },
+    );
+    service.startPolling(() => {});
+    await new Promise((r) => setTimeout(r, 90));
+    service.stopPolling();
+    expect(done).toBe(true);
+    return warns.filter((w) => w.includes("slow turn: tickOpen"));
+  }
+
+  const parse = (warning: string) => {
+    const m = /tickOpen (\d+)ms cpu=(\d+)ms .*reconcileWatchers=(\d+)ms/.exec(warning);
+    expect(m, warning).not.toBeNull();
+    return { wall: Number(m![1]), cpu: Number(m![2]), step: Number(m![3]) };
+  };
+
+  it("reports CPU close to wall time and the step for a computing turn", async () => {
+    const [warning] = await tickOpenWarnings(() => blockFor(200), 100);
+    const { wall, cpu, step } = parse(warning!);
+    expect(cpu).toBeGreaterThan(wall / 2);
+    expect(step).toBeGreaterThanOrEqual(190);
+  });
+
+  it("reports CPU far below wall time for a waiting turn", async () => {
+    const sleepSync = () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200); };
+    const [warning] = await tickOpenWarnings(sleepSync, 100);
+    const { wall, cpu } = parse(warning!);
+    expect(wall).toBeGreaterThanOrEqual(190);
+    expect(cpu).toBeLessThan(wall / 4);
+  });
+
+  it("logs nothing for a fast turn", async () => {
+    expect(await tickOpenWarnings(() => {}, 5000)).toEqual([]);
+  });
+});

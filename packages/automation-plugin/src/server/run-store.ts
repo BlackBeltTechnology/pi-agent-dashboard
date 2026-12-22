@@ -590,21 +590,28 @@ export async function findRunBySessionId(scopeBase: string, sessionId: string): 
   return null;
 }
 
+/** Entry names under a scope's runs root (one per top-level occurrence); `[]` when unreadable. */
+export async function listRunIds(scopeBase: string): Promise<string[]> {
+  try {
+    return await fsOp(scopeBase, "readdir", () => fsp.readdir(runsRootFor(scopeBase)));
+  } catch {
+    return [];
+  }
+}
+
+/** Read one top-level occurrence record; `null` when missing or unparsable. */
+export function readRunDir(scopeBase: string, id: string): Promise<RunRecord | null> {
+  return readRecord(scopeBase, runDir(scopeBase, id));
+}
+
 /**
  * List run records for one automation, oldest-first by startedAt. Reads
  * sequentially; an unreadable / unparsable record is skipped, never fatal.
  */
 export async function listRuns(scopeBase: string, name?: string): Promise<RunRecord[]> {
-  const root = runsRootFor(scopeBase);
-  let dirs: string[];
-  try {
-    dirs = await fsOp(scopeBase, "readdir", () => fsp.readdir(root));
-  } catch {
-    return [];
-  }
   const recs: RunRecord[] = [];
-  for (const d of dirs) {
-    const rec = await readRecord(scopeBase, path.join(root, d));
+  for (const d of await listRunIds(scopeBase)) {
+    const rec = await readRunDir(scopeBase, d);
     if (!rec) continue; // not a run dir (e.g. a stray file)
     if (name && rec.name !== name) continue;
     recs.push(rec);

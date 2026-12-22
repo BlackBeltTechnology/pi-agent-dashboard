@@ -787,22 +787,43 @@ export function createDirectoryService(
   const perTurnWarnMs = Number.isFinite(options.perTurnWarnMs)
     ? Math.max(1, options.perTurnWarnMs as number)
     : 250;
+  /** One synchronous turn being timed: wall start, thread CPU start, named steps. */
+  interface TurnTimer {
+    start: number;
+    cpu: NodeJS.CpuUsage;
+    steps: string[];
+  }
+  const startTurn = (): TurnTimer => ({ start: performance.now(), cpu: process.threadCpuUsage(), steps: [] });
+  /** Run one synchronous step of a turn and note its wall time for the warning. */
+  function turnStep<T>(timer: TurnTimer, name: string, fn: () => T): T {
+    const start = performance.now();
+    try {
+      return fn();
+    } finally {
+      timer.steps.push(`${name}=${Math.round(performance.now() - start)}ms`);
+    }
+  }
   /**
-   * Time a single synchronous event-loop turn: given its `performance.now()`
-   * start, self-record `{at, ms, turn}` when its run reaches the spike floor,
+   * Time a single synchronous event-loop turn: given its `startTurn()` timer,
+   * self-record `{at, ms, turn}` when its run reaches the spike floor,
    * and emit the per-turn slow-tick warning when it reaches `perTurnWarnMs`.
    * Measurement failures never propagate. Call at the turn's synchronous exit
    * (before any `await`), NEVER across an await. See change above.
    */
-  function recordTurn(turn: Exclude<EventLoopTurn, null>, startPerf: number): void {
+  function recordTurn(turn: Exclude<EventLoopTurn, null>, timer: TurnTimer): void {
     try {
-      const ms = performance.now() - startPerf;
+      const ms = performance.now() - timer.start;
       if (ms >= eventLoopSpikeFloorMs) {
         eventLoopSpikes?.record({ at: Date.now(), ms, turn });
       }
       if (ms >= perTurnWarnMs) {
+        // CPU far below wall = waiting or suspension, not computation.
+        // See change: reduce-server-main-thread-work.
+        const used = process.threadCpuUsage(timer.cpu);
+        const cpuMs = Math.round((used.user + used.system) / 1000);
+        const steps = timer.steps.length > 0 ? ` steps: ${timer.steps.join(" ")}` : "";
         console.warn(
-          `[openspec-poll] slow turn: ${turn} ${Math.round(ms)}ms (threshold ${perTurnWarnMs}ms). Single synchronous turn blocked the event loop.`,
+          `[openspec-poll] slow turn: ${turn} ${Math.round(ms)}ms cpu=${cpuMs}ms${steps} (threshold ${perTurnWarnMs}ms). Single synchronous turn blocked the event loop.`,
         );
       }
     } catch { /* attribution must never break the poll */ }
@@ -1201,7 +1222,7 @@ export function createDirectoryService(
     }));
 
     // dirPollGate: gate comparison + CLI dispatch. Synchronous up to the spawn await.
-    const gateStart = performance.now();
+    const gateStart = startTurn();
     if (gateEnabled && statusAllGateHit(cache, pre)) {
       recordTurn("dirPollGate", gateStart);
       const reused = await finalizeOpenSpecData(cwd, cache.allData as OpenSpecData, undefined, schemaStatus);
@@ -1219,7 +1240,7 @@ export function createDirectoryService(
     const groupAssignments = await groupsPromise;
 
     // dirPollCli: CLI stdout received → build request dispatched.
-    const cliStart = performance.now();
+    const cliStart = startTurn();
     const failedPayload = async (): Promise<OpenSpecData> => {
       // BROKEN · cli-failed — handled exactly like a failed `openspec list`:
       // cache blanked, retried on the next gated tick (allCwdMtime undefined).
@@ -1262,7 +1283,7 @@ export function createDirectoryService(
 
     // dirPollPost: the build response applied to the cache. Timed up to its
     // first await — never across one.
-    const postStart = performance.now();
+    const postStart = startTurn();
     if (out.kind === "unsupported") {
       statusAllSupport.markUnsupported(cliVersion);
       recordTurn("dirPollPost", postStart);
@@ -1868,15 +1889,17 @@ export function createDirectoryService(
     // list-signal `effectiveMtimeOr` stat-fan). Record BEFORE awaiting so we
     // never time across the await.
     // See change: attribute-openspec-poll-eventloop-stalls.
-    const dirPollPreStart = performance.now();
+    const dirPollPreStart = startTurn();
     const prevCache = caches.get(cwd);
-    const prevJson = prevCache?.serialized ?? (prevCache?.data ? JSON.stringify(prevCache.data) : undefined);
-    const nextPromise = pollDirectoryGated(cwd);
+    const prevJson = turnStep(dirPollPreStart, "serializePrev", () =>
+      prevCache?.serialized ?? (prevCache?.data ? JSON.stringify(prevCache.data) : undefined),
+    );
+    const nextPromise = turnStep(dirPollPreStart, "pollPrefix", () => pollDirectoryGated(cwd));
     recordTurn("dirPollPre", dirPollPreStart);
     const next = await nextPromise;
     // `dirPollPost` = the continuation after the worker resolves:
     // `nextJson` compare + `JSON.stringify` fallback + broadcast.
-    const dirPollPostStart = performance.now();
+    const dirPollPostStart = startTurn();
     const nextSerialized = caches.get(cwd)?.serialized;
     const nextJson = nextSerialized ?? JSON.stringify(next);
     // See change: emit-openspec-pending-from-poll — clear the spinner
@@ -2093,7 +2116,7 @@ export function createDirectoryService(
     // the timer setup, all before the first `await`. Time from entry and
     // self-record at each synchronous exit (early return OR just before the
     // `await Promise.all`). See change: attribute-openspec-poll-eventloop-stalls.
-    const tickOpenStart = performance.now();
+    const tickOpenStart = startTurn();
     // New poll generation: the memoized global signature recomputes lazily on
     // first use this tick (P1: at most one spawn per tick). See change:
     // add-openspec-init-affordances.
@@ -2101,7 +2124,9 @@ export function createDirectoryService(
     // pi-resources watch reconciliation rides this tick (no timer of its own).
     // Before the in-flight / `enabled` gates below so it runs with OpenSpec
     // disabled. See change: optimize-polling-hot-paths (D9).
-    try { reconcilePiResources(); } catch (err) { console.warn("[pi-resources] reconcile failed:", err); }
+    turnStep(tickOpenStart, "piResources", () => {
+      try { reconcilePiResources(); } catch (err) { console.warn("[pi-resources] reconcile failed:", err); }
+    });
     // Folder-HEAD poll runs every tick regardless of openspec enablement and
     // regardless of an in-flight openspec tick. The HEAD reads are now async +
     // non-blocking (change: attribute-openspec-poll-eventloop-stalls) — the
@@ -2109,7 +2134,9 @@ export function createDirectoryService(
     // `tickOpen` stall. Kick it off WITHOUT blocking the loop; await it before
     // the openspec fan-out so `git_head_update` still precedes `openspec_update`
     // per cwd. See change: refresh-folder-header-branch.
-    const folderHeadDone = tickFolderHeads().catch((err) => { console.warn("[folder-head] tick failed:", err); });
+    const folderHeadDone = turnStep(tickOpenStart, "folderHeads", () =>
+      tickFolderHeads().catch((err) => { console.warn("[folder-head] tick failed:", err); }),
+    );
     if (openspecTickInFlight) { recordTurn("tickOpen", tickOpenStart); await folderHeadDone; return; }
     // Master gate: when `openspec.enabled` is false, the tick is a no-op.
     // No CLI spawns. See change: auto-hide-empty-session-subcards.
@@ -2119,7 +2146,9 @@ export function createDirectoryService(
     // newly-known cwds (e.g. session_register) and forgotten ones (unpin /
     // last session ended) without needing explicit lifecycle hooks.
     // See change: fix-openspec-taskcheck-delay.
-    try { reconcileWatchers(); } catch (err) { console.warn("[openspec-watcher] reconcile failed:", err); }
+    turnStep(tickOpenStart, "reconcileWatchers", () => {
+      try { reconcileWatchers(); } catch (err) { console.warn("[openspec-watcher] reconcile failed:", err); }
+    });
     const tickStart = Date.now();
     // Largest deliberate per-dir stagger this tick: excluded from the slow-tick
     // alarm, which must measure poll work, not the jitter wait.
@@ -2129,7 +2158,9 @@ export function createDirectoryService(
     try {
       // Opted-out cwds are never polled (no timers created for them). See
       // change: add-openspec-init-affordances.
-      const dirs = computeKnownDirectories().filter((d) => !isOptedOutCwd(d));
+      const dirs = turnStep(tickOpenStart, "knownDirectories", () =>
+        computeKnownDirectories().filter((d) => !isOptedOutCwd(d)),
+      );
       // Track spawn count by hooking the semaphore's size(). Approximation.
       spawnsBefore = semaphore.size();
       // End of the `tickOpen` synchronous turn: everything above ran in the
