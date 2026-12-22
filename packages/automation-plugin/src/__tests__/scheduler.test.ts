@@ -536,6 +536,28 @@ describe("scheduler logging reports only changes", () => {
     }
   });
 
+  it("arms every automation when a config is cyclic (YAML self-alias)", () => {
+    const { scheduler, logs } = setup();
+    const on: Record<string, unknown> = { kind: "schedule", cron: "* * * * *" };
+    on.self = on;
+    const set = [automation("loop", { on }), automation("after")];
+    scheduler.armAll(set);
+    expect(scheduler.armAll(set)).toBe(false);
+    expect(scheduler.armedKeys()).toHaveLength(2);
+    expect(logs).toHaveLength(2);
+  });
+
+  it("counts an added, changed or removed invalid definition as a change, silently", () => {
+    const { scheduler, logs, warns } = setup();
+    const invalid = (error: string) => ({ ...automation("broken"), valid: false, config: undefined, error }) as DiscoveredAutomation;
+    scheduler.armAll([]);
+    expect(scheduler.armAll([invalid("one")])).toBe(true);
+    expect(scheduler.armAll([invalid("one")])).toBe(false);
+    expect(scheduler.armAll([invalid("two")])).toBe(true);
+    expect(scheduler.armAll([])).toBe(true);
+    expect([...logs, ...warns]).toEqual([]);
+  });
+
   it("still re-arms on every pass", () => {
     const { scheduler, clock, fired } = setup();
     scheduler.armAll([automation("a")]);

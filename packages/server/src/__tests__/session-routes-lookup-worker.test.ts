@@ -116,7 +116,11 @@ describe("lookup routes use the load worker", () => {
   it("answers 500 when the transcript cannot be read", async () => {
     rmSync(sessionFile);
     sessionFile = tmpDir;
-    expect((await get(TOOL_URL)).statusCode).toBe(500);
+    for (const url of [TOOL_URL, ENTRY_URL]) {
+      const res = await get(url);
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toMatchObject({ code: "EISDIR" });
+    }
   });
 
   it("holds the second lookup until the first settles, and survives a failure", async () => {

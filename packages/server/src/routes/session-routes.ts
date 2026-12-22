@@ -120,7 +120,11 @@ export function registerSessionRoutes(
       const req = { sessionId, sessionFile, lookup };
       const pool = loadWorkerPool?.() ?? null;
       const out = pool ? await pool.load(req).result : loadAndReplay({ jobId: 0, ...req });
-      if (!out.success) throw new Error(out.error ?? "transcript lookup failed");
+      if (!out.success) {
+        // Keep `code`: Fastify copies it into the 500 body.
+        const error = new Error(out.error ?? "transcript lookup failed");
+        throw out.errorCode ? Object.assign(error, { code: out.errorCode }) : error;
+      }
       return out.lookup;
     });
     lookupQueue = run.catch(() => {});

@@ -14,6 +14,7 @@
  *
  * See change: add-automation-plugin.
  */
+import { inspect } from "node:util";
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
 import type { ArmDeps, Disposable, FireContext, TriggerRegistry } from "./trigger-registry.js";
 
@@ -112,7 +113,15 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   /** Record `key`'s state for this pass; `report` runs only when it changed. */
   function note(automation: DiscoveredAutomation, outcome: string, report: () => void): void {
     const key = automationKey(automation);
-    const signature = `${outcome}|${JSON.stringify(automation.config)}`;
+    // `inspect`, not JSON: a YAML self-alias makes the config cyclic, and a throw
+    // here would abort the pass after every trigger was disposed.
+    const config = inspect(automation.config, {
+      depth: Infinity,
+      breakLength: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    });
+    const signature = `${outcome}|${config}`;
     const previous = states.get(key); // read first: `rearmOne` writes into `states`
     nextStates.set(key, signature);
     if (previous !== signature) report();
@@ -131,7 +140,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   }
 
   function armOne(automation: DiscoveredAutomation): void {
-    if (!automation.valid || !automation.config) return; // isolate invalid
+    if (!automation.valid || !automation.config) {
+      note(automation, `invalid:${automation.error}`, () => {}); // counts as a change, logs nothing
+      return; // isolate invalid
+    }
     if (automation.config.disabled) {
       note(automation, "disabled", () => log(`[scheduler] skipping disabled ${automationKey(automation)}`));
       return; // valid but disabled — dormant until re-enabled

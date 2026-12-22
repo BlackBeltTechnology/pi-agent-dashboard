@@ -87,6 +87,8 @@ export interface SessionLoadResult {
   success: boolean;
   events: LoadedEvent[];
   error?: string;
+  /** The thrown error's `code` (e.g. `EISDIR`), so a route can re-raise it. */
+  errorCode?: string;
   /** Parsed entry count — telemetry for the hydration sample. Omitted on the
    *  failure path. Additive; not part of the event-parity contract. */
   entryCount?: number;
@@ -152,7 +154,7 @@ export function loadAndReplay(req: SessionLoadRequest): SessionLoadResult {
     };
   } catch (err: any) {
     const error = err?.code === "ENOENT" ? "file_not_found" : (err?.message ?? "parse_error");
-    return { jobId, success: false, events: [], error };
+    return { jobId, success: false, events: [], error, ...(err?.code ? { errorCode: String(err.code) } : {}) };
   }
 }
 
