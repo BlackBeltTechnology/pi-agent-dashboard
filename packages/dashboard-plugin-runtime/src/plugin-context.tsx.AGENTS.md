@@ -7,3 +7,5 @@
 `useShellToast()` → `ShellToast` `({text, variant?, action?: {label,onClick}, noAutoDismiss?})`; host supplies it via `PluginContextProvider showToast`; no-op without host/provider. Exports `ShellToast`, `ShellToastInput`. See change: redesign-kb-folder-page-and-stale-resolver.
 
 `useClientEnvironment()` / `ClientEnvironment` + provider prop `useClientEnvironment` (stable host hook; default browser/unknown). Host API 3.3.0. See change: add-electron-local-agent-browser.
+
+Context `value` memoized; default registry, router (`UNWIRED_ROUTER`), sessions (`EMPTY_SESSIONS`) stable; `CurrentPluginLayer` value memoized. `useSessionPluginState` / `useSessionInteractiveRequests` props may be real hooks: stable identity required, callers follow rules of hooks. See change: reduce-client-per-event-cost (D3).
