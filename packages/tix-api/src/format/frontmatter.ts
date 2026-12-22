@@ -38,7 +38,7 @@ export interface ParsedFrontmatter {
   diagnostics: Diagnostic[];
 }
 
-export const MAX_FRONTMATTER_BYTES = 64 * 1024;
+const MAX_FRONTMATTER_BYTES = 64 * 1024;
 
 const KEY_LINE = /^([a-z_][a-z0-9_]*):(.*)$/;
 const LOOSE_KEY_LINE = /^([^\s:#"'[\]{}-][^\s:]*):(?: (.*))?$/;
@@ -224,10 +224,6 @@ export function normalizeString(value: string): string {
 /** As `normalizeString`, for a list item: edge `'` go too. An empty result means "drop the item". */
 export function normalizeItem(value: string): string {
   return trimWhere(normalizeString(value), (c) => c === "'" || c.trim() === "");
-}
-
-export function normalizeList(values: readonly string[]): string[] {
-  return values.map(normalizeItem).filter((v) => v !== "");
 }
 
 /** NFC + emitter normalisation: the form in which derived values and people names are compared. */

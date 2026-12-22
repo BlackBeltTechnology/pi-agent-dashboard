@@ -43,7 +43,7 @@ export interface TicketEvent {
   instant: number;
 }
 
-export const MAX_EVENT_LINE_BYTES = 16 * 1024;
+const MAX_EVENT_LINE_BYTES = 16 * 1024;
 
 const COMMON = ["id", "ts", "actor", "op", "src"];
 

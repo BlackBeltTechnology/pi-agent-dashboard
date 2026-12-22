@@ -37,7 +37,7 @@ function matchSegment(glob: string, text: string): boolean {
 const MAX_GLOB = 1024;
 
 /** `**` spans any number of segments; paths have at most three, so trying again costs little. */
-export function matchGlob(glob: string, path: string): boolean {
+function matchGlob(glob: string, path: string): boolean {
   if (glob.length > MAX_GLOB) return false;
   const globs = glob.split("/").filter((s, i, all) => s !== "**" || all[i - 1] !== "**");
   const parts = path.split("/");

@@ -49,13 +49,10 @@ describe("no input throws", () => {
   it("weighs with a config nobody checked", () => {
     for (const weights of [[null], 5, undefined, [{ when: null, factor: 0.5 }]]) expect(searchWeight({ status: "todo" }, weights as never)).toBe(1);
   });
-  it("compares long lists in one pass", () => {
-    const list = Array.from({ length: 13_000 }, (_, i) => `label-${i}`);
-    const start = performance.now();
-    expect(evaluateCondition({ labels: list }, { labels: { in: list.map((l) => `x${l}`) } })).toBe(false);
-    expect(evaluateCondition({ labels: list, rank: 5 }, { labels: { in: ["LABEL-12999"] }, rank: { in: ["4", 5] } })).toBe(true);
-    // Not a budget: the quadratic version took over 20 s.
-    expect(performance.now() - start).toBeLessThan(10_000);
+  it("compares numbers and texts of a list condition", () => {
+    const state = { labels: ["a", "B"], rank: 5 };
+    expect(evaluateCondition(state, { labels: { in: ["x", " b "] }, rank: { in: ["4", "5"] } })).toBe(true);
+    expect(evaluateCondition(state, { labels: { in: ["x", ""] } })).toBe(false);
   });
   it("survives a path of any depth", () => {
     expect(errors(check(tree().set(`tickets/T-1/${"a/".repeat(10_000)}x`, "x"))).length).toBeGreaterThan(0);

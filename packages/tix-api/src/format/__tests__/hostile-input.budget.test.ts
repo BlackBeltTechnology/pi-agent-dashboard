@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
+import { evaluateCondition } from "../index.js";
 import { check, config, create, edit, eventId, events, type Files, type Json, random, ref, regenerateAll, rules, schema, shuffle, text, tree } from "./helpers/fixture.js";
 import { syntheticTree } from "./helpers/synthetic.js";
 
@@ -137,4 +138,11 @@ describe("6,320 tickets within 60 s", () => {
     expect(found).toHaveLength(6320);
     expect(new Set(rules(found))).toEqual(new Set(["name-former"]));
   });
+});
+
+it("compares 13,000 labels with 13,000 wanted ones within 1 s", () => {
+  const labels = Array.from({ length: 13_000 }, (_, i) => `label-${i}`);
+  const start = performance.now();
+  expect(evaluateCondition({ labels }, { labels: { in: labels.map((l) => `x${l}`) } })).toBe(false);
+  expect(performance.now() - start).toBeLessThanOrEqual(FILE_BUDGET_MS);
 });
