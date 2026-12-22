@@ -98,6 +98,12 @@ describe("config.yaml", () => {
     const linked = adapter(files, { types: { [CONFIG]: "symlink" } });
     expect(brief(checkTree(linked, [...files.keys()]))).toEqual(["schema-value T-1/ticket.md", "symlink config.yaml"]);
     expect(linked.log.reads).not.toContain(CONFIG);
+    const padded = (bytes: number) => {
+      const source = text(tree(), CONFIG);
+      return check(tree().set(CONFIG, `${source}#${"x".repeat(bytes - Buffer.byteLength(source) - 2)}\n`));
+    };
+    expect(padded(131_072)).toEqual([]);
+    expect(brief(padded(131_073))).toEqual(["size-limit config.yaml"]);
     files.set(CONFIG, "x".repeat(9 * 1024 * 1024));
     expect(brief(check(files))).toEqual(["schema-value T-1/ticket.md", "size-limit config.yaml"]);
   });

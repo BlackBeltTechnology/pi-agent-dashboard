@@ -21,7 +21,7 @@
       "severity": [
         "error"
       ],
-      "when": "frontmatter over 64 KiB, an event line over 16 KiB, or a non-attachment file over 8 MiB"
+      "when": "frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml` or `.frontmatter.yaml` over 128 KiB, or another non-attachment file over 8 MiB"
     },
     {
       "id": "conflict-marker",
@@ -35,7 +35,7 @@
       "severity": [
         "error"
       ],
-      "when": "`tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists"
+      "when": "`tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists, or a ticket folder without `ticket.md` or `events.jsonl`"
     },
     {
       "id": "layout-unexpected-file",
@@ -147,7 +147,7 @@
       "severity": [
         "error"
       ],
-      "when": "a new folder without `create` while `allowImport` is not passed"
+      "when": "a new imported folder while `allowImport` is not passed, or a changed base folder while it is (\"Import runs alone\")"
     },
     {
       "id": "src-move-not-imported",
@@ -317,7 +317,7 @@
         "error",
         "warning"
       ],
-      "when": "a local relation target folder is absent; warning when the `link` carries `url`, else error"
+      "when": "a local relation target folder is absent; warning when the `link` carries `url`, else error; also an external target without `url` (error)"
     },
     {
       "id": "url-invalid",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type Derived, derive, type FolderFiles, readFolderState, regenerate } from "../index.js";
+import { type Derived, derive, type FolderFiles, parseEvents, readFolderState, regenerate } from "../index.js";
 import { brief, check, config, create, type Event, edit, errors, events, type Files, folder, folderSources, type Json, link, move, pointer, random, regenerateAll, rules, setKey, shuffle, type TicketSpec, text, tree, unlink } from "./helpers/fixture.js";
 
 const OID = "a".repeat(64);
@@ -46,6 +46,24 @@ describe("folder input", () => {
     expect(out["ticket.md"]).toBe(files["ticket.md"]);
     expect(out["ticket.md"]).toContain("status: todo\nstatus_category: todo\nresolution:\nassignee:\n");
     expect(readFolderState({ "ticket.md": stale }, config()).state).toMatchObject({ status: "done", resolution: "Fixed", assignee: "" });
+  });
+
+  it("parses any text without throwing (E15)", () => {
+    const good = events(create());
+    const { events: list, diagnostics } = parseEvents(`${good}\n{"id":\n[]\n"str"\nnull\n\uFEFF${good}${good.trimEnd()}`);
+    expect(list).toHaveLength(1);
+    expect(diagnostics.map((d) => d.line)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("folds same-instant events by id after the create (E270)", () => {
+    const at = (id: string, ts: string) => ({ id, ts: `2026-01-01T${ts}:00Z` });
+    const list = [
+      create("todo", at("ZZZZZZ", "10:00")),
+      link("blocks", "X-1", { url: "https://x.example/b", ...at("00000B", "11:00") }),
+      link("blocks", "X-1", { url: "https://x.example/a", ...at("00000A", "11:00") }),
+    ];
+    expect(relations(list.slice(1))?.body).toContain("[X-1](https://x.example/b)");
+    expect(relations([list[2], list[1]])?.body).toContain("[X-1](https://x.example/b)");
   });
 
   it("recovers, sorts and keeps comment blocks (E14)", () => {
@@ -245,7 +263,7 @@ describe("determinism", () => {
     expect(out).toContain('tags: ["component:a", "component:b", "label:a", "label:b"]\n');
   });
 
-  it("renders the golden bytes (E85, E121)", () => {
+  it("renders the golden bytes (E85, E93)", () => {
     const files = folder("JNG-10", {
       events: [
         create("todo", { ts: "2026-11-16T09:47:28.250Z" }),

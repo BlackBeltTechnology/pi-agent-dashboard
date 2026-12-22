@@ -1098,7 +1098,7 @@ Every frontmatter string SHALL be normalised before emission: `"` â†’ `'`, `\` â
 
 #### Scenario: Backslash in a label
 - **WHEN** a producer emits the label `C:\temp "x"`
-- **THEN** the frontmatter SHALL carry `C:/temp 'x'` and validate
+- **THEN** the frontmatter SHALL carry the item `C:/temp 'x` (a list item ends in no quote) and validate, while the same string as a scalar SHALL be `C:/temp 'x'`
 
 #### Scenario: Item reduced to a quote is dropped
 - **WHEN** a producer emits the labels `ok` and `"`
@@ -1786,7 +1786,7 @@ The format core SHALL check pointer agreement without downloading: it reads the 
 
 ### Requirement: Determinism
 
-No file under `tickets/` SHALL contain a generation timestamp or tool version. All timestamps SHALL be UTC (comment headings `YYYY-MM-DD HH:MM` UTC). Orders SHALL be: events `(instant, id)` with `create` first; relation keys by `compareStrings`, their values by `compareKeys`; comments and attachments by `(created, compareIds)`; `tags` grouped as in "Tags mirror grouping keys"; every other set-valued list by `compareStrings`.
+No file under `tickets/` SHALL contain a generation timestamp or tool version. All timestamps SHALL be UTC (comment headings `YYYY-MM-DD HH:MM` UTC). Orders SHALL be: events `(instant, id)` with `create` first; relation keys by `compareStrings`, their values by `compareKeys`; comments and attachments by `(created, compareIds)`; `tags` grouped as in "Tags mirror grouping keys"; every other set-valued list by `compareStrings`, without duplicates. `regenerate` SHALL write the static lists of `ticket.md` in this form, and one out of it SHALL be `schema-value`.
 
 #### Scenario: Regenerate is a no-op
 - **WHEN** every derived file of a valid tree is re-derived
@@ -1888,9 +1888,9 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 |---|---|---|
 | `read-failed` | error | the read adapter (tree or base) throws, rejects, reports a tracked path missing, or its stream fails mid-read |
 | `symlink` | error | a symlink entry under `tickets/` |
-| `size-limit` | error | frontmatter over 64 KiB, an event line over 16 KiB, or a non-attachment file over 8 MiB |
+| `size-limit` | error | frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml` or `.frontmatter.yaml` over 128 KiB, or another non-attachment file over 8 MiB |
 | `conflict-marker` | error | a full conflict-marker sequence in `events.jsonl`, frontmatter, or outside fenced code |
-| `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists |
+| `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists, or a ticket folder without `ticket.md` or `events.jsonl` |
 | `layout-unexpected-file` | error | an entry outside the closed layout or folder contents (case-sensitive names, incl. a `.schema/` file other than the eight `<kind>.json`), or an unbound file |
 | `schema-file-missing` | error | a kind's `tickets/.schema/<kind>.json` is absent (no fallback to the bundled template) |
 | `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator ("Core key subschemas") |
@@ -1906,7 +1906,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `key-mismatch` | error | a file's `key:` differs from its folder |
 | `id-invalid` | error | an attachment id (or other non-heading id) fails its pattern |
 | `id-duplicate` | error | a comment or attachment id used twice in one folder |
-| `import-not-allowed` | error | a new folder without `create` while `allowImport` is not passed |
+| `import-not-allowed` | error | a new imported folder while `allowImport` is not passed, or a changed base folder while it is ("Import runs alone") |
 | `src-move-not-imported` | error | a `move` with `src` in a folder that is not imported |
 | `create-in-base-folder` | error | a new `create` appended to a folder on the base |
 | `src-in-base-folder` | error | a new `src` event appended to a folder on the base |
@@ -1930,7 +1930,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `derived-mismatch` | error | a derived value or body differs from the fold of its folder (incl. the `tags` mirror) |
 | `relation-asymmetric` | error | a symmetric relation present on one side only |
 | `relation-self` | error | a relation (incl. `parent`) whose target is its own folder |
-| `relation-target-missing` | error / warning | a local relation target folder is absent; warning when the `link` carries `url`, else error |
+| `relation-target-missing` | error / warning | a local relation target folder is absent; warning when the `link` carries `url`, else error; also an external target without `url` (error) |
 | `url-invalid` | error | a URL breaks "Untrusted URLs and paths" (an attachment `location` may also be `http://`) |
 | `change-path-invalid` | error | a change path fails its pattern, holds an all-dots segment, or has a non-calendar archive date |
 | `change-path-missing` | warning | no tracked file under a change path |
@@ -1978,6 +1978,14 @@ Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file und
 #### Scenario: Oversized ticket file
 - **WHEN** a `comments.md` is 9 MiB
 - **THEN** validation SHALL report an error without parsing it
+
+### Requirement: YAML file size
+
+`config.yaml` and `.frontmatter.yaml` over 128 KiB SHALL be a `size-limit` error and SHALL NOT be parsed: a YAML parser is too slow for more within the 1 s of "Read adapter isolation".
+
+#### Scenario: Oversized config
+- **WHEN** `tickets/config.yaml` holds 131 073 bytes
+- **THEN** validation SHALL report `size-limit` for it without parsing it, while a valid one of 131 072 bytes SHALL get no size error
 
 ### Requirement: Read adapter isolation
 

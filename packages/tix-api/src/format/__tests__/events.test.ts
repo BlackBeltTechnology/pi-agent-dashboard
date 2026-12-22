@@ -117,13 +117,6 @@ describe("event lines", () => {
       expect(found.map((d) => d.line)).toEqual([2]);
     }
   });
-
-  it("parses any text without throwing (E15)", () => {
-    const good = events(create());
-    const { events: list, diagnostics } = parseEvents(`${good}\n{"id":\n[]\n"str"\nnull\n\uFEFF${good}${good.trimEnd()}`);
-    expect(list).toHaveLength(1);
-    expect(diagnostics.map((d) => d.line)).toEqual([2, 3, 4, 5, 6, 7, 8]);
-  });
 });
 
 describe("event ids", () => {
@@ -205,7 +198,7 @@ describe("create", () => {
 });
 
 describe("order", () => {
-  it("compares instants, then ids, with the create first (E48, E270)", () => {
+  it("compares instants, then ids, with the create first (E48)", () => {
     const list = [
       create("todo", { id: "ZZZZZZ", ts: "2026-11-01T10:00:00Z" }),
       move("todo", "in-progress", { id: "AAAAAA", ts: "2026-11-01T10:00:00.000Z" }),
