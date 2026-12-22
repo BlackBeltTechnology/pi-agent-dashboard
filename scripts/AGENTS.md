@@ -69,6 +69,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `maybe-patch-package.cjs` | postinstall guard: runs patch-package only when module resolvable + patches/ dir exists. → see `maybe-patch-package.cjs.AGENTS.md` |
 | `merge-latest-yml.py` | Merges per-arch `latest-mac.yml` / Windows `latest.yml` update-metadata legs (x64-first `.exe` order) + `--verify` of merged Windows `latest.yml`… → see `merge-latest-yml.py.AGENTS.md` |
 | `measure-replay-compaction.mjs` | Measures the `compact-warm-replay-stream` (#399) win: events / bytes /… → see `measure-replay-compaction.mjs.AGENTS.md` |
+| `measure-live-bandwidth.mjs` | Live `/ws` traffic of a headless tab that opened up to N sessions: decoded + wire bytes/s, `message_update` by sub-type; `--declare` adds a second socket sending `visible_transcripts`. Local proof or `PI_DASHBOARD_TOKEN` mints the ws ticket; run on the server's host. Manual, not a CI gate. See change: reduce-live-stream-bandwidth. |
 | `migrate-child-process-imports.sh` | One-shot sed migration: rewrites `from "node:child_process"` to platform/exec wrapper. → see `migrate-child-process-imports.sh.AGENTS.md` |
 | `mutation-harness.mjs` | Manifest-driven mutation runner for the promise-rule ladder: breaks a covered… → see `mutation-harness.mjs.AGENTS.md` |
 | `mutation-journal-global-setup.mjs` | Root-level vitest `globalSetup` (registered in the ROOT `v… → see `mutation-journal-global-setup.mjs.AGENTS.md` |

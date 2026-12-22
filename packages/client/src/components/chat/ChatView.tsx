@@ -55,6 +55,7 @@ import { usePluginAvailability } from "../../lib/plugins/plugin-availability.js"
 import type { HistoryLoadPhase } from "../../lib/replay/history-load-phase.js";
 import { REPLAY_PILL_DELAY_MS } from "../../lib/replay/loading-history.js";
 import { promptDesyncGatesFromState, usePromptDesync } from "../../lib/session/prompt-desync.js";
+import { registerVisibleTranscript } from "../../lib/session/visible-transcripts.js";
 import { formatMessageTime } from "../../lib/util/format.js";
 import { buildTurnSummaries, type TurnSummary } from "../../lib/util/lineDelta.js";
 import { isOutOfCwd, normalizeUnderCwd } from "../../lib/util/normalize-path.js";
@@ -491,6 +492,9 @@ export interface ChatViewHandle {
 }
 
 const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory }, ref) {
+  // On screen = full-rate streaming for this session (route view and `ui:chat-view`).
+  // See change: reduce-live-stream-bandwidth (D5).
+  useEffect(() => (sessionId ? registerVisibleTranscript(sessionId) : undefined), [sessionId]);
   // `ToolContext` is a published surface (re-exported from `chat-embed`), so an
   // external embedder builds one by hand and would carry no `fileLink` —
   // silently losing file-mention linkification with no type error. Merge a

@@ -177,6 +177,7 @@ One row per file.
 | `global-setup.ts` | → `global-setup.ts.AGENTS.md` |
 | `global-teardown.ts` | → `global-teardown.ts.AGENTS.md` |
 | `headless-reload-dispatch.spec.ts` | → `headless-reload-dispatch.spec.ts.AGENTS.md` |
+| `hidden-transcript-stream.spec.ts` | → `hidden-transcript-stream.spec.ts.AGENTS.md` |
 | `host-gate-allow.spec.ts` | → `host-gate-allow.spec.ts.AGENTS.md` |
 | `host-pressure-badge.spec.ts` | → `host-pressure-badge.spec.ts.AGENTS.md` |
 | `history-backfill-gap.spec.ts` | → `history-backfill-gap.spec.ts.AGENTS.md` |

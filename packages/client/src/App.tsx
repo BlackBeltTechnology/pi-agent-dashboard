@@ -281,6 +281,7 @@ import { usePluginEnabledSet } from "./hooks/usePluginEnabledSet.js";
 import { type PendingSpawnEntry, useSessionActions } from "./hooks/useSessionActions.js";
 import { useCanonicalRouteUrl, useSessionRouteResolution, useVanishedRedirect } from "./hooks/useSessionRouteResolution.js";
 import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
+import { useVisibleTranscriptsDispatcher } from "./hooks/useVisibleTranscriptsDispatcher.js";
 import { ApiContext, deriveApiBase, setGlobalApiBase, VITE_API_URL } from "./lib/api/api-context.js";
 import { buildContextUsageMap } from "./lib/context-usage.js";
 import { noteConnected } from "./lib/environment/locality-store.js";
@@ -944,6 +945,9 @@ export default function App() {
     connectionStatus: status,
     send,
   });
+  // Tells the server which transcripts need full-rate streaming.
+  // See change: reduce-live-stream-bandwidth.
+  useVisibleTranscriptsDispatcher({ connectionStatus: status, socket: ws, send });
   // Terminal snapshot applied ON THE CURRENT CONNECTION — the readiness gate
   // for the one-shot `?focus=terminal` entry (design D2a). Gated on
   // `status === "connected"` so a focus entry during an offline/connecting

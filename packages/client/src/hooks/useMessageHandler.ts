@@ -961,7 +961,11 @@ export function useMessageHandler(
         // Strategy A: accumulate the live event into the durable replay buffer.
         // Origin `live`: broadcast fan-out reaches sessions this tab never
         // subscribed to, so it establishes no provenance on its own.
-        replayPersister?.record(msg.sessionId, [{ seq: msg.seq, event: msg.event }], "live");
+        replayPersister?.record(
+          msg.sessionId,
+          [{ seq: msg.seq, event: msg.event, coalescedFrom: msg.coalescedFrom }],
+          "live",
+        );
         // Coalesce the expensive part into one flush per frame: the ChatView
         // re-render via setSessionStates, and the plugin-runtime per-session
         // event store read by `useSessionEvents(sessionId)`. Both consume the

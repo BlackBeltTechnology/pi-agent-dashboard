@@ -7,6 +7,7 @@ import type { ExitIntent } from "@blackbelt-technology/pi-dashboard-shared/boot-
 import type {
   BrowserOpenSpecUpdateMessage,
   BrowserToServerMessage,
+  EventMessage,
   ServerToBrowserMessage,
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardEvent, NotifyLogEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -32,6 +33,7 @@ import type { SessionManager } from "../session/memory-session-manager.js";
 import type { SessionOrderManager } from "../session/session-order-manager.js";
 // PendingLoadManager removed — server loads sessions directly via DirectoryService
 import { createHeadlessPidRegistry, type HeadlessPidRegistry } from "../spawn-process/headless-pid-registry.js";
+import { createLiveDelivery } from "./live-delivery.js";
 import { createNotifyLog, type NotifyLogStats } from "./notify-log.js";
 
 /**
@@ -256,7 +258,7 @@ import { handleAddFolderToWorkspace, handleCreateWorkspace, handleDeleteWorkspac
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
 import { acpGuardCtx, handleAbort, handleBtwCommand, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
 import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal, handleDetachProposal, handleDismissReplaceProposal, handleFetchContent, handleListSessions, handleRemoveTagGlobally, handleRenameSession, handleSessionsPage, handleSetSessionDisplayPrefs, handleSetSessionProcessDrawer, handleSetSessionTags, handleUnarchiveSession } from "../browser-handlers/session-meta-handler.js";
-import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
+import { cancelReplay, clearGapState, handleHistoryBackfill, handleSubscribe, ownReplay, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
@@ -315,6 +317,12 @@ export interface DroppedFrameStats {
    * externalize-flows-and-subagents (D5).
    */
   deferredFramesByOwner: Record<string, number>;
+  /**
+   * Streaming snapshots of hidden transcripts superseded while held. Declared on
+   * the wire (`coalescedFrom`), so NOT a drop: `total` never moves for it.
+   * See change: reduce-live-stream-bandwidth.
+   */
+  omittedSnapshots: number;
 }
 
 /** Owed registry kind — the frame shape the reconcile must rebuild (D2). */
@@ -371,6 +379,7 @@ export const EMPTY_DROPPED_FRAME_STATS: DroppedFrameStats = {
   statusReconcileQueued: 0,
   statusReconcileSent: 0,
   deferredFramesByOwner: {},
+  omittedSnapshots: 0,
 };
 
 export interface BrowserGateway {
@@ -712,6 +721,21 @@ export interface BrowserGateway {
   registerDisconnectHandler(handler: (ws: WebSocket) => void): void;
 }
 
+/**
+ * `permessage-deflate` for the browser socket; a client that does not offer it
+ * stays uncompressed. See change: reduce-live-stream-bandwidth (D7).
+ */
+const BROWSER_WS_COMPRESSION = {
+  threshold: 16 * 1024,
+  zlibDeflateOptions: { level: 1 },
+  // Required for ws to apply `threshold`; also keeps no transcript data in a
+  // window shared between messages.
+  serverNoContextTakeover: true,
+  clientNoContextTakeover: true,
+  // Process-wide in ws, sized by the first instance: best effort (D8).
+  concurrencyLimit: 4,
+};
+
 /** Default browser keepalive ping interval. See change: harden-ios-safari-memory-and-ws-diagnostics. */
 const DEFAULT_BROWSER_PING_INTERVAL_MS = 30_000;
 
@@ -782,7 +806,7 @@ export function createBrowserGateway(
    *  See change: fix-large-session-resume-replay. */
   replayState?: ReplayState,
 ): BrowserGateway {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, perMessageDeflate: BROWSER_WS_COMPRESSION });
 
   /**
    * Per-socket close diagnostics + keepalive state (D2/D3). A WeakMap, so a
@@ -869,16 +893,20 @@ export function createBrowserGateway(
   const inProcessSubscribers = new Map<string, Set<(msg: ServerToBrowserMessage) => void>>();
   // Track which sessions are mid-replay per WebSocket (suppress live events)
   const replayingSessions = new Map<WebSocket, Set<string>>();
-  // Owner of a socket's current bridge replay-exit flush mute, per session.
-  // A superseded flush may unmute only a socket it still owns, or it would drop
-  // the mute of the newer flush that took over.
-  const flushOwners = new WeakMap<WebSocket, Map<string, number>>();
-  let flushSeq = 0;
 
   function markReplayingWs(targetWs: WebSocket, sessionId: string): void {
     let set = replayingSessions.get(targetWs);
     if (!set) { set = new Set(); replayingSessions.set(targetWs, set); }
     set.add(sessionId);
+    // The replay (and its catch-up) covers a held snapshot.
+    liveDelivery.discard(targetWs, sessionId);
+  }
+
+  function unmarkReplayingWs(targetWs: WebSocket, sessionId: string): void {
+    const set = replayingSessions.get(targetWs);
+    if (!set) return;
+    set.delete(sessionId);
+    if (set.size === 0) replayingSessions.delete(targetWs);
   }
 
   // Track headless child processes with sessionId linkage
@@ -1536,17 +1564,39 @@ export function createBrowserGateway(
     occupancyAboveSince.delete(ws);
   }
 
+  /** Snapshots of transcripts a socket does not show. See change: reduce-live-stream-bandwidth. */
+  const liveDelivery = createLiveDelivery<WebSocket>((ws, frame) => {
+    sendFrame(ws, frame, { sessionId: frame.sessionId, seq: frame.seq });
+  });
+
+  /** A frame that restarts the session's stream: what it carries replaces a held snapshot. */
+  function restartsStream(msg: ServerToBrowserMessage): msg is Extract<ServerToBrowserMessage, { type: "session_state_reset" | "event_replay" }> {
+    return msg.type === "session_state_reset" || (msg.type === "event_replay" && msg.events.length > 0);
+  }
+
+  type SendContext = { sessionId?: string; seq?: number; critical?: boolean; criticalBudget?: { remaining: number } };
+
   /**
-   * Deliver one frame to one socket. Returns whether it reached the wire — a
+   * Deliver one frame to one socket, keeping a held snapshot of its session in
+   * order: an `event` follows it, a stream restart replaces it.
+   * See change: reduce-live-stream-bandwidth (D2). Returns {@link sendFrame}'s result.
+   */
+  function sendTo(ws: WebSocket, msg: ServerToBrowserMessage, ctx?: SendContext): boolean {
+    if (msg.type === "event") {
+      liveDelivery.release(ws, msg.sessionId);
+      return sendFrame(ws, liveDelivery.shape(ws, msg), ctx);
+    }
+    if (restartsStream(msg)) liveDelivery.discard(ws, msg.sessionId);
+    return sendFrame(ws, msg, ctx);
+  }
+
+  /**
+   * Put one frame on one socket. Returns whether it reached the wire — a
    * `false` means shed, deferred as state, or socket not open. Most callers
    * ignore it; the status reconcile does not (it must not count a shed frame as
    * sent). See change: fix-backpressure-status-and-subagent-frames.
    */
-  function sendTo(
-    ws: WebSocket,
-    msg: ServerToBrowserMessage,
-    ctx?: { sessionId?: string; seq?: number; critical?: boolean; criticalBudget?: { remaining: number } },
-  ): boolean {
+  function sendFrame(ws: WebSocket, msg: ServerToBrowserMessage, ctx?: SendContext): boolean {
     if (ws.readyState === WebSocket.OPEN) {
       // Dispatch on the static frame class (D1/D2): a `state` frame routes
       // through `sendState` (deferred, never shed) so no handler can
@@ -1727,6 +1777,11 @@ export function createBrowserGateway(
     // See change: scope-openspec-poll-to-active-cwds.
     if (msg.type === "sessions_reordered") {
       msg = { ...msg, sessionIds: projectOrderThroughWindow(msg.sessionIds) };
+    }
+    // An event sent to all browsers still follows this session's held snapshots.
+    // See change: reduce-live-stream-bandwidth (D2).
+    if (msg.type === "event") {
+      for (const ws of subscriptions.keys()) liveDelivery.release(ws, msg.sessionId);
     }
     if (isResolverActive?.()) {
       if (broadcastOwnerScoped(msg)) return;
@@ -2231,11 +2286,7 @@ export function createBrowserGateway(
           btwRelay,
           breakdownRelay,
           clearReplaying(targetWs, sessionId, lastReplayedSeq) {
-            const set = replayingSessions.get(targetWs);
-            if (set) {
-              set.delete(sessionId);
-              if (set.size === 0) replayingSessions.delete(targetWs);
-            }
+            unmarkReplayingWs(targetWs, sessionId);
             // Send catch-up: any events after lastReplayedSeq
             if (lastReplayedSeq > 0) {
               const catchUp = eventStore.getEvents(sessionId, lastReplayedSeq + 1);
@@ -2329,6 +2380,8 @@ export function createBrowserGateway(
 
         switch (msg.type) {
           case "subscribe":
+            // The replay covers it; sent first it would make the replay overlap.
+            liveDelivery.discard(ws, msg.sessionId);
             handleSubscribe(msg, subs, ctx);
             break;
           // Backfill for the gap left by a windowed replay. Serves the
@@ -2339,6 +2392,7 @@ export function createBrowserGateway(
             break;
           case "unsubscribe":
             subs.delete(msg.sessionId);
+            liveDelivery.discard(ws, msg.sessionId);
             clearGapState(ws, msg.sessionId);
             // Cancel an in-flight hydration once the last subscriber leaves,
             // so clicking session A then B doesn't waste A's parse+replay and
@@ -2671,6 +2725,13 @@ export function createBrowserGateway(
             viewedSessionTracker.unview(msg.sessionId, ws);
             break;
           }
+          // Changes only this socket's live delivery; no reply.
+          // See change: reduce-live-stream-bandwidth (D1, D6).
+          case "visible_transcripts": {
+            // The policy check above is async: a socket closed meanwhile was already forgotten.
+            if (ws.readyState === WebSocket.OPEN) liveDelivery.declare(ws, msg.sessionIds);
+            break;
+          }
           default: {
             const type = (msg as { type?: string } | undefined)?.type;
             // plugin_action fans out by pluginId to the owning plugin's handler.
@@ -2725,6 +2786,7 @@ export function createBrowserGateway(
       if (wss.clients.size === 0) stopKeepalive();
       subscriptions.delete(ws);
       replayingSessions.delete(ws);
+      liveDelivery.forget(ws);
       // A closed socket can never flush; discard its pending state (D2).
       dropPendingState(ws);
       // …nor its owed status reconciles; release the set AND its timer.
@@ -2797,7 +2859,11 @@ export function createBrowserGateway(
       audience: (sessionId) => getSubscribers(sessionId).filter((ws) => sudoCanAnswer(ws)),
       canAnswer: (ws) => sudoCanAnswer(ws as WebSocket),
       // `critical`: the request blocks a helper, so it is exempt from the transcript shed.
-      send: (ws, msg) => sendTo(ws as WebSocket, msg, { sessionId: (msg as { sessionId?: string }).sessionId, critical: true }),
+      send: (ws, msg) => {
+        const { sessionId } = msg as { sessionId?: string };
+        if (sessionId) liveDelivery.release(ws as WebSocket, sessionId);
+        return sendTo(ws as WebSocket, msg, { sessionId, critical: true });
+      },
     },
 
     setSudoCredentialRelay(relay) {
@@ -2825,7 +2891,7 @@ export function createBrowserGateway(
 
     broadcastEvent(sessionId: string, seq: number, event: any) {
       const subscribers = getSubscribers(sessionId);
-      const msg: ServerToBrowserMessage = {
+      const msg: EventMessage = {
         type: "event",
         sessionId,
         seq,
@@ -2842,7 +2908,8 @@ export function createBrowserGateway(
         // Carry sessionId+seq so a back-pressure drop of a live event (the
         // stuck-tool-card cause) is attributable in the warning + counter.
         // See change: fix-stuck-tool-card-on-dropped-event.
-        sendTo(ws, msg, { sessionId, seq });
+        // Live path: a hidden transcript's snapshot may be held here.
+        liveDelivery.deliver(ws, msg);
       }
     },
 
@@ -2879,6 +2946,8 @@ export function createBrowserGateway(
       const subscribers = getSubscribers(sessionId);
       const msg: ServerToBrowserMessage = { type: "session_state_reset", sessionId };
       for (const ws of subscribers) {
+        // The store was wiped: a replay still waiting would send what is gone.
+        if (cancelReplay(ws, sessionId)) unmarkReplayingWs(ws, sessionId);
         sendTo(ws, msg);
       }
       deliverInProcess(sessionId, msg);
@@ -2890,6 +2959,7 @@ export function createBrowserGateway(
     sendToSubscribers(sessionId: string, msg: ServerToBrowserMessage) {
       const subscribers = getSubscribers(sessionId);
       for (const ws of subscribers) {
+        if (!restartsStream(msg)) liveDelivery.release(ws, sessionId);
         sendTo(ws, msg);
       }
       deliverInProcess(sessionId, msg);
@@ -2908,42 +2978,34 @@ export function createBrowserGateway(
       }
       const limit = maxReplayEvents ?? DEFAULT_MEMORY_LIMITS.maxReplayEvents;
       const mode = replayWindowMode ?? DEFAULT_MEMORY_LIMITS.replayWindowMode;
-      const token = ++flushSeq;
-      const sockets = getSubscribers(sessionId);
       // Mute EVERY subscriber synchronously, before the first await, so no live
-      // event slips between the exit and the flush.
-      for (const sock of sockets) {
+      // event slips between the exit and the flush. Each flush owns its sockets'
+      // streams: it stops a replay still waiting, and a later one stops it.
+      const targets = getSubscribers(sessionId).map((sock) => {
+        const replay = ownReplay(sock, sessionId);
         markReplayingWs(sock, sessionId);
-        let owners = flushOwners.get(sock);
-        if (!owners) { owners = new Map(); flushOwners.set(sock, owners); }
-        owners.set(sessionId, token);
-      }
-      const unmute = (sock: WebSocket, lastSeq: number): void => {
-        const owners = flushOwners.get(sock);
-        if (owners?.get(sessionId) !== token) return; // a newer flush owns the mute
-        owners.delete(sessionId);
-        const set = replayingSessions.get(sock);
-        if (set) {
-          set.delete(sessionId);
-          if (set.size === 0) replayingSessions.delete(sock);
-        }
-        if (lastSeq > 0) {
+        return { sock, replay };
+      });
+      await Promise.all(targets.map(async ({ sock, replay }) => {
+        const unmute = (lastSeq: number): void => {
+          replay.done();
+          unmarkReplayingWs(sock, sessionId);
+          if (lastSeq <= 0) return;
           const catchUp = eventStore.getEvents(sessionId, lastSeq + 1);
-          if (catchUp.length > 0) {
-            sendTo(sock, {
-              type: "event_replay",
-              sessionId,
-              events: catchUp.map((e) => ({ seq: e.seq, event: e.event })),
-              isLast: true,
-            });
-          }
-        }
-      };
-      await Promise.all(sockets.map(async (sock) => {
+          if (catchUp.length === 0) return;
+          sendTo(sock, {
+            type: "event_replay",
+            sessionId,
+            events: catchUp.map((e) => ({ seq: e.seq, event: e.event })),
+            isLast: true,
+          });
+        };
         try {
-          const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, isStale, true);
+          const superseded = () => isStale() || replay.isStale();
+          const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, superseded, true);
+          if (replay.isStale()) return; // the new owner has the mute and sends everything
           // Stale: stop without a catch-up (the successor flush resends everything).
-          unmute(sock, isStale() ? 0 : lastSent);
+          unmute(isStale() ? 0 : lastSent);
           // Side thread: the cached state follows the replayed events.
           if (!isStale()) {
             btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
@@ -2951,7 +3013,7 @@ export function createBrowserGateway(
           }
         } catch (err) {
           console.error(`[replay] exit flush failed for ${sessionId}:`, err);
-          unmute(sock, 0);
+          if (!replay.isStale()) unmute(0);
         }
       }));
     },
@@ -3047,6 +3109,7 @@ export function createBrowserGateway(
         statusReconcileQueued,
         statusReconcileSent,
         deferredFramesByOwner: Object.fromEntries(deferredFramesByOwner),
+        omittedSnapshots: liveDelivery.omittedSnapshots(),
       };
     },
 
@@ -3126,6 +3189,7 @@ export function createBrowserGateway(
       const requester = resyncRequesters.peek(requestId);
       if (!requester || requester.readyState !== WebSocket.OPEN) return false;
       if (!getSubscribers(sessionId).includes(requester)) return false;
+      liveDelivery.release(requester, sessionId);
       sendTo(requester, msg, {
         sessionId,
         critical: true,

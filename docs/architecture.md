@@ -832,6 +832,31 @@ Status-based dispatch rests on invariant: `register()` is only path to non-ended
 
 **Test-only injector.** `POST /api/test/force-shed { enabled }` forces transcript-class frames to shed while leaving `bufferedAmount` untouched. Registered ONLY under `PI_E2E_FORCE_SHED=1` (set in `docker/compose.test.yml`, never a real image); still `networkGuard`-gated. Returns the effective state, so an unflagged server reports refusal instead of a silent no-op. Exists because real saturation is a browser failing to drain its own socket, which Playwright cannot induce. Drives `tests/e2e/status-reconcile.spec.ts`.
 
+### Live transcript hold + declaration (change: reduce-live-stream-bandwidth)
+
+Browser declares on-screen transcripts with `visible_transcripts { sessionIds }`. Strings only, first `MAX_VISIBLE_TRANSCRIPTS = 64` kept. Tier `observe`, scope `non-session`; no reply, changes only sender's delivery.
+
+- **Opt-in per connection.** Declaration opts that socket in. Socket that never declares stays untouched (old clients unchanged).
+- **Client side.** `ChatView` registers its `sessionId` in ref-counted registry (`packages/client/src/lib/session/visible-transcripts.ts`) — covers route view and `ui:chat-view`. `useVisibleTranscriptsDispatcher` sends on connect, on change, and on tab visibility change; hidden page declares empty set; changes in one task merge to one message.
+- **Held.** Per (socket, session) outside declared set: streaming snapshots only (`isTextSnapshot` — assistant `message_update` that is not a thinking update, `collapseSnapshotRuns` predicate, includes toolcall deltas). All other frames flow. Newer snapshot replaces held one. Window starts at first hold, never restarted: `HOLD_WINDOW_MS = 2_000` (`packages/server/src/pairing/live-delivery.ts`).
+- **Ordering barrier.** Held snapshot releases before any other frame for that (socket, session): window end; any `event` frame on any send path (barrier lives at per-socket `sendTo`, not in `broadcastEvent` — `broadcast` also releases per subscriber); any frame on per-session subscriber road (`sendToSubscribers`); session entering declared set (`declare`). Released frame passes through normal shed path. Broadcast `state` frames (e.g. `session_updated`) never release.
+- **Discarded, never released.** On subscribe, replay start (`markReplayingWs`), unsubscribe, stream-restart frame (`session_state_reset` / non-empty `event_replay`), socket close (`forget`). Releasing before replay would overlap `firstSeq <= maxSeq` and force a full rebuild.
+- **`coalescedFrom` ≠ loss.** Released frame with omitted snapshots carries `coalescedFrom` = first omitted `seq`. Persister (`replay-persist.ts` `appendNewEvents`) flags a gap only when `(coalescedFrom ?? seq) > max + 1`. Coalesced frame is not loss; real `seq` loss still detected.
+- **Slimming.** Declared sockets get `message_update` without `partial` (and without `data.message` on thinking updates); store + in-process subscribers keep full events (D4).
+- **Compression.** `BROWSER_WS_COMPRESSION` on browser `WebSocketServer` (`perMessageDeflate`): threshold 16 KiB, zlib level 1, `serverNoContextTakeover` + `clientNoContextTakeover`, `concurrencyLimit: 4` (best effort, process-wide in ws). Clients that do not negotiate stay uncompressed. No config knob (D7/D8).
+
+**Rejected alternatives.**
+
+- Client `unsubscribe` + LRU — card chips/plugins read other sessions' events → freeze; `prompt_request` subscribers-only; switching back costs replay; busy session in LRU still streams.
+- Reuse `session_view` — old clients already send it → behaviour change; misses `ui:chat-view` embeds and hidden tabs; drives unread state.
+- Longer bridge window — bridge does not know who watches; viewed session would lag.
+- Delta encoding — changes protocol, reducer, replay, compaction.
+- No timer — surface failing to declare would freeze.
+- Debounce — starves under steady stream.
+- Let side events overtake held frame — persister drops it, flags gap.
+
+See change: `reduce-live-stream-bandwidth`.
+
 ### Sessions snapshot window + paging (changes: fix-connect-snapshot-frame-loss, close-registry-frame-shed-gaps)
 
 On browser connect, gateway emits ONE `sessions_snapshot { sessions, orders, endedTotals }` — replaces per-session `session_added` / per-cwd `sessions_reordered` bootstrap loops; sent LAST (see Frame delivery policy). Live updates after snapshot keep incremental `session_added` / `session_updated` / `session_removed` / `sessions_reordered`.

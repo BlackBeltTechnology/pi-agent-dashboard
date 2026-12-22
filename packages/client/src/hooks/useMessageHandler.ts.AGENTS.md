@@ -42,4 +42,6 @@ Optional `setPathKeyPlatform` dep. `sessions_snapshot` calls it with `msg.pathKe
 
 `session_state_reset` on a view with rows keeps them (gap divider + answered interactive rows dropped) and seeds `SessionState.rebuild`; `event_replay` batches fold into `rebuild` until `isLast`, then `mergeRebuiltTranscript(shown, rebuilt)` (entry identity, not `seq`). Empty view resets as before. Root cause of the shrunken/empty transcript after a respawn: the reset replaced the view with an empty state before the replay refilled it (server delivered every entry — repro in `event-wiring-push.test.ts`). See change: fix-reload-during-run.
 
+`case "event"` passes `msg.coalescedFrom` to `replayPersister.record`. See change: reduce-live-stream-bandwidth.
+
 Plugin event mirror is per-frame: `flushLiveEvents` calls `publishSessionEvents` once per drained session (outside the state updater); `case "event"` no longer publishes. Non-`event` messages drain first, so order vs reset/replay/`plugin_event` holds. `visibilitychange` to hidden flushes a pending frame. See change: reduce-client-per-event-cost (D2).

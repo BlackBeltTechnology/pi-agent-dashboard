@@ -144,6 +144,25 @@ describe("replay-persist", () => {
     expect(del).not.toHaveBeenCalled();
   });
 
+  // Declared omission. See change: reduce-live-stream-bandwidth (D3).
+  it.each([
+    { name: "a declared omission keeps the cursor", coalescedFrom: 11, kept: true },
+    { name: "an omission that overlaps the buffer keeps the cursor", coalescedFrom: 9, kept: true },
+    { name: "loss before a declared omission still voids it", coalescedFrom: 12, kept: false },
+  ])("$name", async ({ coalescedFrom, kept }) => {
+    const { cache, put } = spyCache(createReplayCache({ factory }));
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.seed("X", [evt(9), evt(10)]);
+    p.record("X", [{ ...evt(14), coalescedFrom }], "live");
+    await p.flush("X");
+    if (!kept) {
+      expect(put).not.toHaveBeenCalled();
+      return;
+    }
+    // The wire field is not persisted.
+    expect(put).toHaveBeenCalledWith("X", { maxSeq: 14, payload: [evt(9), evt(10), evt(14)] }, KEY);
+  });
+
   it("restores provenance when a voided buffer is re-seeded (test-plan #E7)", async () => {
     const { cache, put } = spyCache(createReplayCache({ factory }));
     const p = createReplayPersister(cache, 0, () => KEY);

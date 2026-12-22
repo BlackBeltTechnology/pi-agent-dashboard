@@ -672,6 +672,7 @@ describe("registry-reconcile counters + byte-free register (E13/E14)", () => {
       "bySession",
       "coalescedState",
       "deferredFramesByOwner",
+      "omittedSnapshots",
       "stalledSocketsTerminated",
       "statusReconcileQueued",
       "statusReconcileSent",

@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
 import { addInteractiveRequest, createInitialState, reduceEvent, type SessionState } from "../../chat/event-reducer.js";
 import { LiveSessionStatesProvider } from "../../session/LiveSessionStatesContext.js";
+import { visibleTranscriptIds } from "../../session/visible-transcripts.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
 beforeAll(() => {
@@ -61,6 +62,14 @@ async function mount(readOnly?: boolean) {
 }
 
 describe("ui:chat-view", () => {
+  // See change: reduce-live-stream-bandwidth (D5).
+  it("registers its session as an on-screen transcript while mounted", async () => {
+    await mount(true);
+    expect(visibleTranscriptIds()).toEqual(["s1"]);
+    cleanup();
+    expect(visibleTranscriptIds()).toEqual([]);
+  });
+
   beforeEach(() => {
     __resetSessionEventsStoreForTests();
     publishSessionEvents("s1", [userMsg(1, "hello from s1"), userMsg(2, "second line")]);

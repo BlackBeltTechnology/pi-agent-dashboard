@@ -27,7 +27,50 @@ See proposal.md - Why. Checked in code:
 | Replay, remote, 10 sessions | 7.8 MB at 2000; 5.8 MB at 500 |
 | Browser JS heap, 12 sessions | 88–147 MB |
 
-Not measured yet: the split of `message_update` by sub-type (task 1.2). The design covers all of them.
+Sub-type split, from `scripts/measure-live-bandwidth.mjs` (30 s, one undeclared socket, no compression):
+
+| Measure | Local, 12 sessions, 2 streaming | Remote, 5 sessions, none streaming |
+|---|---|---|
+| Decoded | 140.1 kB/s | 0.0 kB/s |
+| Wire | 140.3 kB/s | 0.0 kB/s |
+| `toolcall_delta` | 524 frames, 95.0 kB/s, avg 5.4 kB | - |
+| `thinking_delta` | 99 frames, 15.5 kB/s, avg 4.7 kB | - |
+| `toolcall_end` | 15 frames, 3.1 kB/s | - |
+| `toolcall_start` | 14 frames, 2.1 kB/s | - |
+| `thinking_end` | 6 frames, 1.1 kB/s | - |
+| `text_end` | 2 frames, 0.4 kB/s | - |
+| `thinking_start` | 5 frames, 0.2 kB/s | - |
+
+The remote server was idle, so it gives no split. The local window was light (avg 5 kB per update against 39 kB in the first baseline) and held almost no text streaming. Tool-call deltas dominate: the bridge forwards them per token, and holding covers them.
+
+### Result on the docker harness
+
+Same script, both sockets at once on the same traffic: 6 sessions, all streaming synthetic turns, nothing on screen, 30 s.
+
+| Measure | Undeclared | Declared `[]` |
+|---|---|---|
+| Decoded | 350.8 kB/s | 41.9 kB/s (88.1% less; target 80%) |
+| Wire | 329.5 kB/s | 21.8 kB/s |
+| Wire / decoded | 0.94 | 0.52 |
+| `text_delta` | 1440 frames | 56 frames |
+
+The 0.6 compression target is not judged here: the synthetic frames average 6 kB, under the 16 KB threshold.
+
+### Result on the live servers
+
+Final code, both sockets at once, 30 minutes, nothing on screen.
+
+| Measure | Local, 12 sessions, undeclared | Local, declared `[]` |
+|---|---|---|
+| Decoded | 161.6 kB/s | 13.6 kB/s (91.6% less; target 80%) |
+| Wire | 64.8 kB/s | 9.7 kB/s |
+| Wire / decoded | 0.40 (target at most 0.6) | 0.71 |
+| `toolcall_delta` | 10173 frames, avg 25.5 kB | 260 frames |
+
+- The declared socket compresses less because few large frames are left. Its wire bytes are still 85% lower than the undeclared socket's.
+- RSS over the 30 minutes: local 560 to 800 MB, remote 814 to 840 MB after start-up; no steady growth on either.
+- Server CPU time over the 30 minutes, whole process: local about 100 s, remote about 27 s. There is no before figure for the same load.
+- Not shown: the remote server had 5 sessions and none streamed, so it gives no ratio, and its flat RSS is an idle one.
 
 ## Goals / Non-Goals
 
@@ -104,6 +147,7 @@ perMessageDeflate: {
 
 - `bufferedAmount` is socket bytes plus the sender's queued bytes. Frames waiting for compression count uncompressed; written frames count compressed.
 - The `maxWsBufferBytes` shed threshold still bounds held memory. A slow link fits more logical data before shedding.
+- Found on the live server: opening 12 sessions at once shed 10 to 13 frames without compression and 22 to 28 with it. `sendEventBatches` checked the buffer only after a send, so concurrent replays all saw it drained and sent together; compression keeps bytes counted for longer. It now waits right before each batch, which bounds a burst to the pause threshold plus one batch.
 - Pings queue behind pending compression, as they queue behind buffered data today.
 - Server memory: each connection keeps its deflate state (about 256 KB at zlib defaults), and each tab compresses its own copy.
 - ws warns of zlib memory fragmentation on Linux. Check RSS on the remote server.

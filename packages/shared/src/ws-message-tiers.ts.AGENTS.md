@@ -9,3 +9,5 @@ Plugin frame types (e.g. `flows_open_ack` observe, browser relay/host frames) ar
 - `architect_prompt_response` removed (unlisted → fail-closed `operate`). See change: externalize-flows-and-subagents (D8).
 
 - `request_roles` / `role_set` / `role_preset_*` / `role_remove` removed (unlisted → fail-closed). See change: extract-roles-from-core (P7, D6).
+
+`visible_transcripts: "observe"` (changes only the sender's delivery). See change: reduce-live-stream-bandwidth.
