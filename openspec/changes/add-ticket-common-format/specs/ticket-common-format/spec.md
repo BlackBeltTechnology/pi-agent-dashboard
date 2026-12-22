@@ -2,10 +2,10 @@
 
 ### Requirement: Published format package
 
-`@blackbelt-technology/pi-dashboard-ticket-cycle` SHALL publish under `schemas/` the initial ticket JSON Schemas `<kind>.json` (one per kind, no version; the `tix init` templates for `tickets/.schema/`), the bundled meta-schema `meta.json` ("Bundled meta-schema") and the diagnostic rule catalogue `rules.json`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
+`@blackbelt-technology/tix` SHALL publish under `schemas/` the initial ticket JSON Schemas `<kind>.json` (one per kind, no version; the `tix init` templates for `tickets/.schema/`), the bundled meta-schema `meta.json` ("Bundled meta-schema") and the diagnostic rule catalogue `rules.json`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
 
 #### Scenario: Schema resolvable from the package
-- **WHEN** a consumer resolves `@blackbelt-technology/pi-dashboard-ticket-cycle/schemas/ticket.json`
+- **WHEN** a consumer resolves `@blackbelt-technology/tix/schemas/ticket.json`
 - **THEN** it SHALL get a JSON Schema whose `$id` is `urn:ticket-common:ticket`
 
 #### Scenario: Format core loads from node_modules
@@ -170,7 +170,7 @@ The package root SHALL export `compileRepoSchema(kind, schema)`: it checks `sche
 
 ### Requirement: Core invariants in code
 
-The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`: every key of "Other file keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; the actor, URL and change-path rules; and the value shapes no schema may express as a regex: relation key names ("Relation key names"), the `tix` pin ("Tool version pin"), ticket keys and event, comment and attachment ids. Core keys also exist for `event`: the envelope (`id`, `ts`, `actor`, `op`, `src`), the closed set of ops and every branch's fields ("Event op fields"); for `config`: `schema`, `prefix`, `local_prefixes`, `workflow` with `states`, `initial`, `start`, `ready`, `category` and `labels`, `resolutions`, `types`, `priorities`, `relations`, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, `key_roles`, `tix`, and the entry keys `name`, `formerly`, `retired`, `inverse`, `inverse_formerly`, `theme`, `pattern`, `when`, `factor`; for `binding`: `root`, `closed` and each rule's glob and `schema`. A repo schema that drops, renames, retypes or re-orders a core key, or drops, renames or adds an op or an op field, SHALL be a `meta-schema` error; a repo MAY add keys to `config` and `binding`. A core key the template requires SHALL stay required: a repo schema that removes it from `required` (for `event`, from a branch's `required`) or makes it optional by an object-level combinator ("Core key subschemas") SHALL be `meta-schema`. Core keys and ops are compared with the running package's set, so an additive core change (a new op, op field or core key, design "Risks") SHALL be adopted by raising the `tix` pin in `tickets/config.yaml` ("Tool version pin") and updating the affected `tickets/.schema/` files in one commit (`ticket-handler-cli`): a newer core meeting the older repo schema, or an older core meeting the newer one, SHALL report `meta-schema`. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply to the repo key bound to it ("Key roles"); a rename SHALL NOT drop them silently ("Unconfirmed key rename fails loudly").
+The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`: every key of "Other file keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; the actor, URL and change-path rules; and the value shapes no schema may express as a regex: relation key names ("Relation key names"), ticket keys and event, comment and attachment ids. Core keys also exist for `event`: the envelope (`id`, `ts`, `actor`, `op`, `src`), the closed set of ops and every branch's fields ("Event op fields"); for `config`: `schema`, `prefix`, `local_prefixes`, `workflow` with `states`, `initial`, `start`, `ready`, `category` and `labels`, `resolutions`, `types`, `priorities`, `relations`, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, `key_roles`, and the entry keys `name`, `formerly`, `retired`, `inverse`, `inverse_formerly`, `theme`, `pattern`, `when`, `factor`; for `binding`: `root`, `closed` and each rule's glob and `schema`. A repo schema that drops, renames, retypes or re-orders a core key, or drops, renames or adds an op or an op field, SHALL be a `meta-schema` error; a repo MAY add keys to `config` and `binding`. A core key the template requires SHALL stay required: a repo schema that removes it from `required` (for `event`, from a branch's `required`) or makes it optional by an object-level combinator ("Core key subschemas") SHALL be `meta-schema`. Core keys and ops are compared with the running package's set, so an additive core change (a new op, op field or core key, design "Risks") SHALL be adopted by moving to the newer `tix` package version and updating the affected `tickets/.schema/` files in one commit (`ticket-handler-cli`): a newer core meeting the older repo schema, or an older core meeting the newer one, SHALL report `meta-schema`. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply to the repo key bound to it ("Key roles"); a rename SHALL NOT drop them silently ("Unconfirmed key rename fails loudly").
 
 #### Scenario: Schema drops a core key
 - **WHEN** the repo's `ticket.json` removes `status` from `properties` and `required`
@@ -458,7 +458,7 @@ Derived files SHALL hold, in order: `relations`: `schema`, `key`, `parent`, `chi
 
 ### Requirement: Event lines
 
-Each `events.jsonl` line SHALL be one JSON object conforming to the repo's `event.json`, with the common fields `id` (`[0-9A-HJKMNP-TV-Z]{6}`, unique per file up to identical duplicates), `ts` (see "Event timestamps and line ends"), `actor`, `op`, optional `src` ∈ `jira | github`. A line SHALL carry no version key: a line with `v` SHALL be an `event-schema` error, and readers SHALL never select a schema per line. The event shape SHALL evolve additively only: a new `op` or field ships in a newer format core and `tix`, which the `tix` pin in `config.yaml` selects ("Tool version pin", `ticket-handler-cli`); an existing `op` or field SHALL never change meaning or be removed.
+Each `events.jsonl` line SHALL be one JSON object conforming to the repo's `event.json`, with the common fields `id` (`[0-9A-HJKMNP-TV-Z]{6}`, unique per file up to identical duplicates), `ts` (see "Event timestamps and line ends"), `actor`, `op`, optional `src` ∈ `jira | github`. A line SHALL carry no version key: a line with `v` SHALL be an `event-schema` error, and readers SHALL never select a schema per line. The event shape SHALL evolve additively only: a new `op` or field ships in a newer format core and `tix`, chosen through npm (`ticket-handler-cli` "Repo-owned schemas and tool version"); an existing `op` or field SHALL never change meaning or be removed.
 
 #### Scenario: Duplicate event id
 - **WHEN** two lines of one `events.jsonl` carry the same `id` with different content
@@ -578,7 +578,7 @@ An `edit` event's `fields` SHALL be non-empty and unique; each item SHALL be `de
 
 ### Requirement: Create event
 
-A folder SHALL have at most one `create`, carrying only `status`, which SHALL NOT be `done`-category. A `create` without `src` SHALL have `status` equal to `workflow.initial` of the tree or of the comparison base, after former-name mapping ("Former names"; an error when new against a comparison base, else a warning); a `create` with `src` MAY carry any other configured state. A producer SHALL record an initial assignee as an `assign` event at the creation instant; validation SHALL NOT check this.
+A folder SHALL have at most one `create`, carrying only `status`. A `create` without `src` SHALL NOT be `done`-category and SHALL have `status` equal to `workflow.initial` of the tree or of the comparison base, after former-name mapping ("Former names"; an error when new against a comparison base, else a warning); a `create` with `src` MAY carry any other configured state, `done`-category included (imports are supervised; an imported ticket needs no resolution, "Resolution and resolved"). A producer SHALL record an initial assignee as an `assign` event at the creation instant; validation SHALL NOT check this.
 
 #### Scenario: Late initial assign not validated
 - **WHEN** a folder's `create` is dated `10:00:00Z` and its first `assign` `10:00:01Z`
@@ -597,8 +597,12 @@ A folder SHALL have at most one `create`, carrying only `status`, which SHALL NO
 - **THEN** validation SHALL report no error for it
 
 #### Scenario: Create in a done-category state
-- **WHEN** a `create` with `"src": "jira"` carries `status: not-planned`, a `done`-category state
-- **THEN** validation SHALL report `create-status`, since `resolution` and `resolved` come only from a `move`
+- **WHEN** a `create` without `src` carries `status: done`, a `done`-category state
+- **THEN** validation SHALL report `create-status`
+
+#### Scenario: Imported create in a done-category state
+- **WHEN** a `create` with `"src": "jira"` dated `2027-01-03T10:00:00Z` carries `status: not-planned`, a `done`-category state, and no `move` follows
+- **THEN** validation SHALL report no diagnostic for it, `resolution` and `resolved` SHALL be empty
 
 #### Scenario: Initial state changed while a branch is open
 - **WHEN** the base changes `workflow.initial` from `backlog` to `triage` and a branch's new `create` without `src` carries `backlog`
@@ -638,7 +642,7 @@ The fold SHALL map every state and relation name through its entry's `formerly` 
 
 ### Requirement: Resolution and resolved
 
-`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after former-name mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category. Both SHALL be empty while the folded status is not `done`-category. A retired state SHALL keep its `category` ("Retirement flag"), here and for `status_category`.
+`resolution` SHALL be the `resolution` of the latest `move` into a `done`-category state, after former-name mapping; `resolved` SHALL be the date of the latest `move` into a `done`-category state while the folded status before it was not `done`-category; a `done`-category `src` `create` sets neither, so both stay empty until such a `move`. Both SHALL be empty while the folded status is not `done`-category. A retired state SHALL keep its `category` ("Retirement flag"), here and for `status_category`.
 
 #### Scenario: Reopen clears resolved
 - **WHEN** a ticket moved to `done` on 2026-11-20 and to `todo` on 2026-11-22
@@ -1210,7 +1214,7 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 
 ### Requirement: Configuration file
 
-`config.yaml` SHALL validate against the repo's `config.json` and define the workflow (ordered states, initial, start, ready, category map onto `todo | in-progress | done`, optional `labels`; no transition graph), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, the optional `key_roles` ("Key roles") and the `tix` pin ("Tool version pin"); it SHALL hold no attachment configuration. Status, type, priority, resolution and relation keys used in tickets SHALL be active values defined there ("Current files use active names").
+`config.yaml` SHALL validate against the repo's `config.json` and define the workflow (ordered states, initial, start, ready, category map onto `todo | in-progress | done`, optional `labels`; no transition graph), resolutions, types, priorities (ordered highest first), relation pairs, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, and the optional `key_roles` ("Key roles"); it SHALL hold no attachment configuration and no tool version. Status, type, priority, resolution and relation keys used in tickets SHALL be active values defined there ("Current files use active names").
 
 #### Scenario: Unknown status
 - **WHEN** `ticket.md` says `status: wip` and `wip` is no state
@@ -1223,22 +1227,6 @@ Every relation SHALL appear as a frontmatter key in `relations.md` and as a body
 #### Scenario: Config with transitions rejected
 - **WHEN** `config.yaml` carries `workflow.transitions` or `workflow.retired_transitions` and the repo `config.json` is the bundled template
 - **THEN** `config.yaml` validation SHALL report `schema-unknown-key`
-
-### Requirement: Tool version pin
-
-`config.yaml` SHALL carry the top-level key `tix`, the exact `tix` version the tree is checked with, matching `^[0-9]+\.[0-9]+\.[0-9]+$`; the template `config.json` SHALL declare it without `pattern` and the packed `templates/config.yaml` SHALL carry the package's own version. The format core SHALL check the key's shape only: missing → `schema-missing-key`, malformed → `schema-value`; it SHALL NOT compare versions. `tix` enforces the pin (`ticket-handler-cli` "Running the pinned version").
-
-#### Scenario: Valid pin
-- **WHEN** `config.yaml` carries `tix: 1.4.2`, whatever version the running package has
-- **THEN** validation SHALL report no diagnostic for `tix`
-
-#### Scenario: Range instead of a version
-- **WHEN** `config.yaml` carries `tix: ^1.4`
-- **THEN** validation SHALL report `schema-value` for `tickets/config.yaml`
-
-#### Scenario: Missing pin
-- **WHEN** `config.yaml` has no `tix` key
-- **THEN** validation SHALL report `schema-missing-key` for `tickets/config.yaml`
 
 ### Requirement: Initial state
 
@@ -1928,7 +1916,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `event-schema` | error | an event fails `event.json` or the core event shape: fields, `op` fields, edit fields, `ts`, actor shape, an unknown `op`, or any `v` key |
 | `event-before-create` | error | an event ordered before the folder's `create` |
 | `create-duplicate` | error | more than one `create` in a folder |
-| `create-status` | error / warning | a `create` without `src` whose status ≠ `workflow.initial`, error when new, else warning; any `create` (with or without `src`) whose status is `done`-category, always an error |
+| `create-status` | error / warning | a `create` without `src` whose status ≠ `workflow.initial`, error when new, else warning; a `create` without `src` whose status is `done`-category, always an error (a `src` `create` MAY be `done`-category) |
 | `event-id-collision` | error | two different lines share an event id |
 | `base-event-changed` | error | a base line's bytes or position changed |
 | `base-event-missing` | error | a base line deleted |

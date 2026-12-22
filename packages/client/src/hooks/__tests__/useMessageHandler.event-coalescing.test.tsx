@@ -3,16 +3,20 @@
  *
  * A burst of N live `event` messages arriving before the next animation frame
  * MUST produce at most ONE `setSessionStates` application (⇒ one ChatView
- * render), not N. Per-event side effects (seq tracking, replay buffer, plugin
- * mirror) stay synchronous — verified elsewhere; here we assert the state
- * setter is coalesced onto the rAF flush.
+ * render), not N. Per-event side effects (seq tracking, replay buffer) stay
+ * synchronous — verified elsewhere; here we assert that the state setter and the
+ * plugin event mirror are coalesced onto the rAF flush.
  */
 
+import { getSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { publishSessionEvent } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { __resetSessionEventsStoreForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardEvent, DashboardSession, OpenSpecData } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { renderHook } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { subscribeSessionEvents } from "../../../../dashboard-plugin-runtime/src/session-events-store.js";
 import { type MessageHandlerDeps, type MessageHandlerSetters, useMessageHandler } from "../useMessageHandler.js";
 
 function liveEvent(sessionId: string, seq: number): Extract<ServerToBrowserMessage, { type: "event" }> {
@@ -85,6 +89,84 @@ describe("useMessageHandler — live-event coalescing (render-count probe)", () 
     handle(liveEvent("s1", 4));
     for (const cb of rafCallbacks.splice(0)) cb(performance.now());
     expect(setSessionStates).toHaveBeenCalledTimes(2);
+  });
+
+  describe("plugin event mirror (reduce-client-per-event-cost D2)", () => {
+    const unsubscribers: Array<() => void> = [];
+    beforeEach(() => __resetSessionEventsStoreForTests());
+    afterEach(() => {
+      for (const off of unsubscribers.splice(0)) off();
+      __resetSessionEventsStoreForTests();
+    });
+
+    function countNotifications(sessionId: string) {
+      const cb = vi.fn();
+      unsubscribers.push(subscribeSessionEvents(sessionId, cb));
+      return cb;
+    }
+    const runFrame = () => {
+      for (const cb of rafCallbacks.splice(0)) cb(performance.now());
+    };
+
+    it("a 200-event burst notifies each session's store once, after the frame", () => {
+      const handle = makeHandler();
+      const s1 = countNotifications("s1");
+      const s2 = countNotifications("s2");
+      for (let seq = 1; seq <= 200; seq++) handle(liveEvent(seq % 2 ? "s1" : "s2", seq));
+      expect(s1).toHaveBeenCalledTimes(0);
+      expect(s2).toHaveBeenCalledTimes(0);
+      runFrame();
+      expect(s1).toHaveBeenCalledTimes(1);
+      expect(s2).toHaveBeenCalledTimes(1);
+      expect(getSessionEvents("s1")).toHaveLength(100);
+    });
+
+    it("stores the same events as one-by-one publishing, with a message_end inside the batch", () => {
+      const assistant = (text: string) => ({ role: "assistant", content: [{ type: "text", text }] });
+      const event = (seq: number, eventType: string, data: Record<string, unknown>) =>
+        ({ eventType, timestamp: seq, data }) as unknown as DashboardEvent;
+      const events = [
+        event(1, "message_start", { message: assistant("") }),
+        event(2, "message_update", { message: assistant("a") }),
+        event(3, "message_update", { message: assistant("ab") }),
+        event(4, "message_end", { message: assistant("abc") }),
+        event(5, "message_start", { message: assistant("") }),
+        event(6, "message_update", { message: assistant("d") }),
+      ];
+      const handle = makeHandler();
+      events.forEach((e, i) => handle({ type: "event", sessionId: "s1", seq: i + 1, event: e }));
+      runFrame();
+      for (const e of events) publishSessionEvent("oneByOne", e);
+      expect(getSessionEvents("s1")).toEqual(getSessionEvents("oneByOne"));
+      // The collapse really ran, so the equality above is not vacuous.
+      expect(getSessionEvents("s1").length).toBeLessThan(events.length);
+    });
+
+    it("a reset drains the queue into the store, then clears it", () => {
+      const handle = makeHandler();
+      const lengths: number[] = [];
+      unsubscribers.push(subscribeSessionEvents("s1", () => lengths.push(getSessionEvents("s1").length)));
+      handle(liveEvent("s1", 1));
+      handle(liveEvent("s1", 2));
+      handle({ type: "session_state_reset", sessionId: "s1" } as ServerToBrowserMessage);
+      expect(lengths).toEqual([2, 0]);
+      runFrame();
+      expect(getSessionEvents("s1")).toHaveLength(0);
+    });
+
+    it("hiding the tab flushes a frame that is still pending", () => {
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+      const handle = makeHandler();
+      const s1 = countNotifications("s1");
+      handle(liveEvent("s1", 1));
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(s1).toHaveBeenCalledTimes(0); // still visible: the frame owns the flush
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(s1).toHaveBeenCalledTimes(1);
+      expect(setSessionStates).toHaveBeenCalledTimes(1);
+      hidden.mockRestore();
+    });
   });
 });
 

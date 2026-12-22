@@ -88,6 +88,22 @@ Rejected: `bumpSlotClaimsVersion()` per event. It re-renders every gate.
 
 `renderCard` creates about 15 closures per card and passes `now`, so a memo needs a larger refactor. D4 already covers text deltas, the most frequent event. Revisit if the profile shows tool or usage updates dominate.
 
+### Doubt review (task 1.2)
+
+Findings from an independent review, checked against the code:
+
+| Finding | Resolution |
+|---|---|
+| D5: an array snapshot loops `useSyncExternalStore`; the composer lane calls the gate with no session | Snapshot is a string key of matching claim positions; a missing session gives an empty key and no subscription |
+| D5: a boolean gate would miss a second badge on an open card | The key changes with the matching set, so the gate's component re-renders its slot |
+| D4: `useToast().showToast` changes on every render and defeats `headerExtra` | The three `useToast` callbacks are stable; `headerExtra` depends on primitive fields |
+| D4: equality must cover arrays and `retryAttemptMap` | Covered, with tests per map |
+| D3: default `sessions = []` and the `CurrentPluginLayer` value are unstable | Both are stable |
+| D3: consumers can read the previous value once, before `App`'s layout effect | Accepted: they re-render before paint, as the spec requires. Writing through the state setter would run updaters twice |
+| D2: the batch is published in arrival order, not sorted by `seq` | Kept: the spec requires equality with one-by-one publishing, which is arrival order |
+| D2: events queued at unmount are lost to the store | Accepted: `App` unmounts only with the page; a remount subscribes from scratch |
+| `SplitWorkspaceContext` and `SessionDiffContext` values change per render | Out of scope: not consumed under `SessionList` |
+
 ## Risks / Trade-offs
 
 - [A view refreshed only by context churn goes stale] → audit memoized subtrees (sidebar, `ChatView`) for render-time reads of module state; subscribe each one.
@@ -96,6 +112,8 @@ Rejected: `bumpSlotClaimsVersion()` per event. It re-renders every gate.
 - [A third-party plugin calls the two hooks conditionally] → it now breaks the rules of hooks. In-repo callers call them unconditionally. Document it in the runtime README.
 - [Plugin views lag by one frame] → same lag the transcript already has.
 - [Gate predicates now run per frame for a streaming card] → still less than today (every card, every `App` render); fold is memoized.
+
+- [React keeps the previous event array on a consumer's alternate fiber until its next render] → if `message_end` is the last event a session sends, that message's text snapshots stay in memory until the next event or render. A normal turn end (`turn_end`, `agent_end`) avoids it; see `measurements.md`.
 
 ## Migration Plan
 

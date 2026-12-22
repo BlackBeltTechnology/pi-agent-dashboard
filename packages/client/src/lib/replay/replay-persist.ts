@@ -44,8 +44,13 @@ export interface ReplayPersister {
 }
 
 /** Append the events of `events` newer than `max` to `buf` (dedup by seq).
- *  Returns true when a live frame was dropped (a live seq gap). */
-function appendNewEvents(buf: CachedEvent[], events: CachedEvent[], origin: RecordOrigin, max: number): boolean {
+ *  Returns the new max seq, and whether a live frame was dropped (a live seq gap). */
+function appendNewEvents(
+  buf: CachedEvent[],
+  events: CachedEvent[],
+  origin: RecordOrigin,
+  max: number,
+): { max: number; gap: boolean } {
   let gap = false;
   for (const e of events) {
     // A live subagent end the gateway deferred under back-pressure is a
@@ -65,7 +70,7 @@ function appendNewEvents(buf: CachedEvent[], events: CachedEvent[], origin: Reco
     buf.push(e);
     max = e.seq;
   }
-  return gap;
+  return { max, gap };
 }
 
 /** `buf` with the snapshot runs of assistant ends at or after `from` collapsed
@@ -93,12 +98,9 @@ export function createReplayPersister(
    *  while gaining provenance. Only `seed()`, which replaces the buffer
    *  wholesale, can restore it. */
   const contaminated = new Set<string>();
-
-  function maxSeqOf(buf: CachedEvent[]): number {
-    let m = 0;
-    for (const e of buf) if (e.seq > m) m = e.seq;
-    return m;
-  }
+  /** Highest seq per buffered session, so a live event never scans the buffer.
+   *  See change: reduce-client-per-event-cost (D1). */
+  const maxSeqs = new Map<string, number>();
 
   async function flush(sessionId: string): Promise<void> {
     const t = timers.get(sessionId);
@@ -111,7 +113,7 @@ export function createReplayPersister(
     // No provenance → skip silently. Never delete: a sibling tab may hold a
     // valid entry for this session (design D2/D3).
     if (!descended.has(sessionId)) return;
-    await cache.put(sessionId, { maxSeq: maxSeqOf(buf), payload: buf }, getServerKey());
+    await cache.put(sessionId, { maxSeq: maxSeqs.get(sessionId) ?? 0, payload: buf }, getServerKey());
   }
 
   function schedule(sessionId: string): void {
@@ -130,7 +132,9 @@ export function createReplayPersister(
     if (events.length === 0) return;
     const buf = buffers.get(sessionId) ?? [];
     const appendedFrom = buf.length;
-    if (appendNewEvents(buf, events, origin, maxSeqOf(buf))) {
+    const appended = appendNewEvents(buf, events, origin, maxSeqs.get(sessionId) ?? 0);
+    maxSeqs.set(sessionId, appended.max);
+    if (appended.gap) {
       descended.delete(sessionId);
       contaminated.add(sessionId);
     }
@@ -153,6 +157,10 @@ export function createReplayPersister(
     // Wholesale replacement: no unauthorized row survives, so provenance is
     // restorable even after contamination.
     buffers.set(sessionId, [...events]);
+    // The payload order is not guaranteed, so take the max, not the last row.
+    let max = 0;
+    for (const e of events) if (e.seq > max) max = e.seq;
+    maxSeqs.set(sessionId, max);
     contaminated.delete(sessionId);
     descended.add(sessionId);
     schedule(sessionId);
@@ -165,6 +173,7 @@ export function createReplayPersister(
       timers.delete(sessionId);
     }
     buffers.delete(sessionId);
+    maxSeqs.delete(sessionId);
     descended.delete(sessionId);
     contaminated.delete(sessionId);
     await cache.delete(sessionId);
@@ -180,6 +189,7 @@ export function createReplayPersister(
     for (const t of timers.values()) clearTimeout(t);
     timers.clear();
     buffers.clear();
+    maxSeqs.clear();
     descended.clear();
     contaminated.clear();
   }

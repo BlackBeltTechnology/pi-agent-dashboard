@@ -167,6 +167,17 @@ describe("frames", () => {
     expect(store.getTeam("t1")?.snapshot?.rev).toBe(42);
   });
 
+  it("two frames published in one batch ingest the newest with one refetch", async () => {
+    mount();
+    await advance(0);
+    gets.length = 0;
+    rev = 43;
+    publishSessionEvents("LEAD", [frame(42), frame(43)] as never);
+    await advance(500);
+    expect(snapshotGets()).toHaveLength(1);
+    expect(store.getTeam("t1")?.snapshot?.rev).toBe(43);
+  });
+
   it("a frame of another team, or another event type, is ignored", async () => {
     mount();
     await advance(0);

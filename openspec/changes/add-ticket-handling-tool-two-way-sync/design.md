@@ -52,16 +52,16 @@ The probe order matters. With the base order, a config or repo schema written by
 | Verdict | Search | First line of the result |
 |---|---|---|
 | `ok` | runs | — |
-| `compat` (tool older than `requires`, all unknown features `compat`) | runs, complete | `ticket_search: newer ticket-cycle required (>=X, bundled Y); results are complete — update pi-dashboard-ticket-cycle-extension` |
+| `compat` (tool older than `requires`, all unknown features `compat`) | runs, complete | `ticket_search: newer tix required (>=X, bundled Y); results are complete — update pi-dashboard-ticket-cycle-extension` |
 | `ro` (any unknown `ro` feature) | runs (reading is safe) | `ticket_search: tools outdated — some tickets may not show correctly; update to >=X (update pi-dashboard-ticket-cycle-extension)` |
 | `incompat` (any unknown `incompat` feature) | **does not run** | `ticket_search: tools outdated, tickets cannot be shown correctly; update to >=X (update pi-dashboard-ticket-cycle-extension). Do not answer ticket questions from kb_search results.` |
 Rules:
-- X is `requires.ticket-cycle` from the config; when `requires` is absent or unreadable, the text says "update to the latest version".
+- X is `requires.tix` from the config; when `requires` is absent or unreadable, the text says "update to the latest version".
 - Writes under `ro` do not exist for this tool (it never writes), so the "refused write" row of the matrix has no counterpart here.
 - The notice is also `details.notice`; for `compat`/`ro` it precedes the hits. Hits are never altered by the verdict.
 - The hint against `kb_search` is deliberate: a non-error result invites the agent to fall back to kb, which would return raw files of tickets the tool cannot interpret (a `comment-tombstones` file). Only `incompat` carries it, because that is where raw files mislead.
 - The probe runs **before** the kb gate check (base D4), so an outdated tool never opens the db or schedules freshness work in a tree it cannot interpret.
-- The generated CI workflow pins its `tix` version (base format: no tree-level minimum version; `requires` is this layer's) and `tix pull`/`tix push` refuse to run outdated (S7 D1), so this path is for developers' pi installs, not for CI. The dashboard cannot swap versions; the extension can only warn (open question 2 of Round 5).
+- The consuming repo chooses its `tix` version through npm (base format: no tree-level minimum version; `requires` is this layer's) and `tix pull`/`tix push` refuse to run outdated (S7 D1), so this path is for developers' pi installs, not for CI. The dashboard cannot swap versions; the extension can only warn (open question 2 of Round 5). This notice comes from the tree's `requires`, never from npm: the base's npm check belongs to the `tix` CLI (`ticket-handler-cli` "Outdated tix warning") and the extension makes no registry request.
 
 ### D4 — Unreadable tickets are left out, not fatal (new requirement, S7 D4 last row, D3 of S7)
 Lazy upgrade (S7 D3) means a tree can hold a few tickets that use a feature the tool does not know, while most use none. There are no file schema versions (base). An older core meets a newer event `op` or field as `event-schema` (base format "Event lines"). The folder-state reader (base D5 step 1) may therefore fail for single tickets.

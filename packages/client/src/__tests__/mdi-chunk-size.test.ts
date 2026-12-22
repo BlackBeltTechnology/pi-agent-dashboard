@@ -261,7 +261,11 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // (plugin-context hook + App provider prop, +67 B for the prop alone). 639,873 B develop -> 640,024 B locally
 // (local == CI), 24 B over; + the three pane-action audit labels -> 640,051 B. 626 KiB (641,024 B) leaves ~970 B. Owner-approved raise; not a
 // general raise.
-const INDEX_GZ_CAP_BYTES = 626 * 1024;
+// reduce-client-per-event-cost (2026-12-22): 626 -> 627 KiB. Unavoidably eager: the sidebar render boundary
+// (SidebarSessionList), the session-state mirror behind two plugin hooks, the label clock and the event-following
+// slot gates all run on the cold landing. 640,673 B develop -> 641,508 B locally (+835 B), 484 B over; 627 KiB
+// (642,048 B) leaves 540 B. Owner-approved raise; not a general raise.
+const INDEX_GZ_CAP_BYTES = 627 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

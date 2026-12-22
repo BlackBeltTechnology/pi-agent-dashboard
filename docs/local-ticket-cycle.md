@@ -1,6 +1,6 @@
 # Local ticket cycle — openspec change `ticket-handler-cli`
 
-Status: **openspec change proposed** — [`openspec/changes/ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in the `ticket-cycle` package). This is the change's extended design: lifecycle, CLI surface and decision history. Where details differ, the change's `design.md` and specs win.
+Status: **openspec change proposed** — [`openspec/changes/ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in the `tix` package). This is the change's extended design: lifecycle, CLI surface and decision history. Where details differ, the change's `design.md` and specs win.
 
 The skill that runs the ticket lifecycle in git. Agents and humans create, claim, transition, link, comment on, attach to and close tickets through the `tix` CLI; tickets live in `tickets/` and arrive with `git pull`, the same model as `openspec/`. The data format is specified separately in [Ticket common](ticket-common.md); `tix` is one of its producers. Existing Jira tickets are imported once ([Jira ticket import and cutover](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md)); after cutover the JNG Jira project is frozen read-only and `tickets/` is the only place where tickets change.
 
@@ -12,7 +12,7 @@ The skill that runs the ticket lifecycle in git. Agents and humans create, claim
 ## Packaging
 | Piece | Where | Notes |
 |---|---|---|
-| Package | `packages/ticket-cycle` → `@blackbelt-technology/pi-dashboard-ticket-cycle` | Mostly skills, same shape as `eng-disciplines` / `openspec-workflow` (`pi.skills` in `package.json`) |
+| Package | `packages/tix` → `@blackbelt-technology/tix` | Mostly skills, same shape as `eng-disciplines` / `openspec-workflow` (`pi.skills` in `package.json`) |
 | CLI | `bin/tix.mjs` (`"bin": { "tix": … }`) | Node, zero runtime deps; installed globally with the package (openspec-like: global CLI + committed data). Shells out to `git` / `git lfs` for attachments; `git-lfs` is needed only for attach/fetch |
 | Skill | `.pi/skills/ticket-cycle/SKILL.md` | When-to-use, command reference, lifecycle ↔ openspec mapping, `--json` contract |
 | Schemas | Shipped in this package with the [ticket common](ticket-common.md) format (ticket-common open question 5, decided; dashboard change `add-ticket-common-format`) | `tix init` copies them into `tickets/.schema/` so CI validates without the package |
@@ -98,5 +98,5 @@ Format questions (key scheme, submodules, derived state, kb crowding, spec locat
 An earlier variant kept Jira as the source of truth and pushed git events to it from CI (branch pushed → In Progress, PR opened → remote link, PR merged → comment, change archived → summary comment + Done). Dropped: nothing writes to Jira, and the JNG project is frozen read-only after the import.
 
 ## Next steps
-1. Ticket common is written as the `pi-agent-dashboard` change `add-ticket-common-format` (creates `packages/ticket-cycle` with schemas, templates and format core; no CLI). The follow-up change adding the `tix` CLI and the lifecycle skill is `ticket-handler-cli`.
+1. Ticket common is written as the `pi-agent-dashboard` change `add-ticket-common-format` (creates `packages/tix` with schemas, templates and format core; no CLI). The follow-up change adding the `tix` CLI and the lifecycle skill is `ticket-handler-cli`.
 2. Written as the judo-ng change `import-jira-tickets`: runs the Jira import (see the import design), rewires the openspec/feature skills and `models/judo-meta-esm/AGENTS.md` to `tix`, and replaces the Jira dependencies.

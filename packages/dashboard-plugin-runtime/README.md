@@ -155,6 +155,10 @@ function MyBadge({ session }) {
 
 **You MUST call these hooks from within a slot contribution component** (i.e. inside a `CurrentPluginLayer`). Calling them from outside throws a descriptive error.
 
+**All of these hooks follow the rules of hooks.** Call them unconditionally at the top level of a component or custom hook. `useSessionPluginState` and `useSessionInteractiveRequests` hold a real subscription, so a conditional call breaks React's hook order. Subscribe to the state you render: a shell re-render no longer refreshes a plugin component whose inputs did not change. See change: reduce-client-per-event-cost.
+
+A `shouldRender` predicate that reads `getSessionEvents(session.id)` needs no nudge: the session gates re-evaluate it when that session's events change.
+
 ### Slot-claims invalidation store
 
 A plugin whose `shouldRender` gate depends on a signal that resolves AFTER first render (e.g. a boot-time installed check) calls `bumpSlotClaimsVersion()` once the signal lands. Every mounted gate wrapper — including cards of idle/ended sessions that never broadcast `session_updated` again — re-invokes `shouldRender` synchronously. Global signals only; no per-session payload rides a bump. See change: add-blackhole-session-pipeline.
