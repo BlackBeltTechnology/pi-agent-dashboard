@@ -13,7 +13,7 @@ import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/t
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
-import { createInitialState, reduceEvent, type SessionState } from "../../chat/event-reducer.js";
+import { addInteractiveRequest, createInitialState, reduceEvent, type SessionState } from "../../chat/event-reducer.js";
 import { LiveSessionStatesProvider } from "../../session/LiveSessionStatesContext.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
@@ -163,6 +163,12 @@ describe("ui:chat-view", () => {
       await mountLive({ ...createInitialState(), status: "streaming", isStreaming: true });
       fireEvent.click(screen.getByRole("button", { name: /stop/i }));
       expect(send).toHaveBeenCalledWith({ type: "abort", sessionId: "s1" });
+    });
+
+    it("answers an open question in that session", async () => {
+      await mountLive(addInteractiveRequest(createInitialState(), "r1", "confirm", { title: "Proceed?" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^yes|allow|confirm$/i }));
+      expect(respondToUi).toHaveBeenCalledWith("s1", "r1", expect.anything(), undefined);
     });
 
     it("the unsent text survives an unmount (another pane tab was activated)", async () => {

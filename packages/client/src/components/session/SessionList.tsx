@@ -1500,7 +1500,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
         }
         return (
           g.sessions.some((s) => s.status !== "ended" && !foldedIds.has(s.id)) ||
-          (sessionSearch.length === 0 && g.sessions.some((s) => s.id === selectedId)) ||
+          (sessionSearch.length === 0 && g.sessions.some((s) => s.id === selectedId && !foldedIds.has(s.id))) ||
           // Archive-search matches keep an otherwise-ended folder
           // visible so their `Archive matches` section is reachable.
           (archivedMatchesByGroup?.get(archiveKey(g.cwd))?.length ?? 0) > 0

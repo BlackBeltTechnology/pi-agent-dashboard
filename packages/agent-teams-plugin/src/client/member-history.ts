@@ -67,7 +67,7 @@ export function entriesFromEvents(events: readonly HistoryEvent[]): MinimalChatE
     if (!data || str(data.parentToolCallId)) continue;
     if (eventType === "message_end" && isRecord(data.message)) out.push(...messageEntries(data.message));
     else if (eventType === "tool_execution_start") {
-      toolAt.set(str(data.toolCallId), out.length);
+      if (str(data.toolCallId)) toolAt.set(str(data.toolCallId), out.length);
       out.push({ kind: "tool", toolName: str(data.toolName) || "unknown", input: data.args });
     } else if (eventType === "tool_execution_end") finishTool(data);
   }
@@ -110,7 +110,7 @@ export function historyFromSubagent(state: unknown, childAgentId: string): Membe
     meta: {
       ...(str(sub.modelName) ? { modelName: str(sub.modelName) } : {}),
       ...(tokens ? { tokens } : {}),
-      ...(typeof sub.durationMs === "number" ? { durationMs: sub.durationMs } : {}),
+      ...(typeof sub.durationMs === "number" && Number.isFinite(sub.durationMs) ? { durationMs: sub.durationMs } : {}),
     },
     ...(str(sub.result).trim() ? { summary: str(sub.result) } : {}),
   };

@@ -102,6 +102,12 @@ describe("SessionList with folded sessions", () => {
     expect(screen.queryByTestId("folder-ended-toggle-/repo")).toBeNull();
   });
 
+  it("a selected folded session does not keep an empty folder on screen", () => {
+    renderList([mk("lead"), mate("a", { cwd: "/elsewhere" })], { props: { selectedId: "a" } });
+    expect(cards()).toEqual(["lead"]);
+    expect(document.body.textContent).not.toContain("elsewhere");
+  });
+
   it("seeking to a folded session selects it and reveals the card it is part of", async () => {
     const { onSelect, rerender } = renderList([mk("lead"), mate("a")]);
     const lead = document.querySelector('[data-session-id="lead"]') as HTMLElement;

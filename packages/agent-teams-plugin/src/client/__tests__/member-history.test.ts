@@ -51,6 +51,19 @@ describe("entriesFromEvents", () => {
   });
 });
 
+describe("malformed ids and numbers", () => {
+  it("a result without a call id never lands on another call", () => {
+    const out = entriesFromEvents([
+      { eventType: "tool_execution_start", data: { toolName: "read" } },
+      { eventType: "tool_execution_end", data: { result: "stray" } },
+    ]);
+    expect(out).toEqual([{ kind: "tool", toolName: "read", input: undefined }]);
+  });
+  it("drops a non-finite duration", () => {
+    expect(historyFromSubagent(new Map([["c1", { durationMs: Number.NaN }]]), "c1")?.meta).toEqual({});
+  });
+});
+
 describe("historyFromSubagent", () => {
   it("maps entries, metadata and the closing summary", () => {
     const state = new Map([["c1", { entries: [{ kind: "tool", toolName: "read", input: 1, output: 2 }, { kind: "retry", text: "again" }, { kind: "weird" }, null], modelName: "m", tokens: { input: 5, output: 2, total: 7 }, durationMs: 9, result: "ok" }]]);

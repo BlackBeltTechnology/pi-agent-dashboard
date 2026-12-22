@@ -287,4 +287,43 @@ describe("teammate cards folded into the lead's card (agent-teams-docked-panel)"
     const unfolds = s.host.assigns.filter((a) => "foldedUnder" in a.ref);
     expect(unfolds).toEqual([{ sessionId: "S-alice", ref: { foldedUnder: null }, opts: { persist: true } }]); // bob has no session; the other team stays folded
   });
+
+  /** A team with `names` bound to `S-<name>`, except the ones in `unbound`. */
+  function teamWith(s: ReturnType<typeof setup>, names: string[], unbound: string[] = []) {
+    const t = s.newTeam("one");
+    for (const name of names) {
+      s.env.store.reserveMember(t.id, { name, cwd: "/w", mode: "session", spawnToken: `tok-${name}` } as never);
+      if (!unbound.includes(name)) s.env.store.patchMember(t.id, name, { sessionId: `S-${name}` });
+    }
+    return t;
+  }
+  const folds = (s: ReturnType<typeof setup>) => s.host.assigns.filter((a) => "foldedUnder" in a.ref).map((a) => [a.sessionId, a.ref.foldedUnder]);
+  const under = (sessionId: string) => ({ sessionId, sectionId: "team" });
+
+  it("a new lead takes the teammates' cards with it, also of one that binds later (review r1 B1)", () => {
+    const s = setup();
+    const t = teamWith(s, ["alice", "late"], ["late"]);
+    expect(folds(s), "the spawn already filed the fold").toEqual([]);
+    s.env.store.bindLead(t.id, "S-new");
+    expect(folds(s)).toEqual([["S-alice", under("S-new")]]);
+    s.env.store.patchMember(t.id, "late", { sessionId: "S-late" });
+    s.mail(t.id);
+    expect(folds(s)).toEqual([["S-alice", under("S-new")], ["S-late", under("S-new")]]);
+  });
+
+  it("one failing session does not keep the others folded, and is retried (review r1 B1)", () => {
+    const s = setup();
+    const t = teamWith(s, ["alice", "bob"]);
+    const real = s.host.host.assignSessionRef;
+    let broken = true;
+    s.host.host.assignSessionRef = (sid, ref, opts) => {
+      if (broken && sid === "S-alice") throw new Error("boom");
+      return real(sid, ref, opts);
+    };
+    s.env.store.bindLead(t.id, "S-new");
+    expect(folds(s)).toEqual([["S-bob", under("S-new")]]);
+    broken = false;
+    s.env.store.setTeamStatus(t.id, "closed");
+    expect(folds(s).slice(1).sort()).toEqual([["S-alice", null], ["S-bob", null]]);
+  });
 });

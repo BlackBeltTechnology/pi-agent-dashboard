@@ -19,8 +19,9 @@
  * event (create/bind/close), or on a plain change after a short back-off.
  *
  * Fold: teammates are spawned folded into the lead's card (`foldedUnder`, filed by the
- * driver). A closed team has no TEAM section on that card any more, so its teammates are
- * unfolded on `team_closed`.
+ * driver). When the lead is re-bound the fold follows the new lead; a closed team has no
+ * TEAM section on that card any more, so its teammates are unfolded. A write that failed
+ * is retried on the team's next change, and never holds back the other teammates.
  *
  * Isolation: every listener swallows its own failure; a throwing broadcast or
  * assign never reaches the mutation that triggered it. `dispose()` removes the
@@ -30,7 +31,7 @@
 import type { Clock } from "../shared/clock.js";
 import { AGENT_TEAMS_PLUGIN_ID } from "../shared/plugin-id.js";
 import type { Team } from "../shared/types.js";
-import { AGENT_TEAMS_EVENT_CHANGED, type AgentTeamsChangedPayload, CHANGED_COALESCE_MS, FOLD_KEY, LEAD_STAMP_KEY } from "../shared/ui-protocol.js";
+import { AGENT_TEAMS_EVENT_CHANGED, type AgentTeamsChangedPayload, CHANGED_COALESCE_MS, FOLD_KEY, LEAD_STAMP_KEY, TEAM_CARD_SECTION } from "../shared/ui-protocol.js";
 import type { TeamStore } from "./store.js";
 import type { Logger } from "./types.js";
 import type { UiCounters } from "./ui-counters.js";
@@ -183,8 +184,33 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
 
   // ── teammate cards ──────────────────────────────────────────────────────────
 
-  function unfold(team: Team): void {
-    for (const m of team.members) if (m.sessionId) host.assignSessionRef(m.sessionId, { [FOLD_KEY]: null }, { persist: true });
+  /** Teams whose spawn-time folds no longer hold (lead re-bound, or closed) → fold target last applied per session. */
+  const refolds = new Map<string, Map<string, string | null>>();
+
+  function fold(sessionId: string, lead: string | null): boolean {
+    try {
+      return host.assignSessionRef(sessionId, { [FOLD_KEY]: lead === null ? null : { sessionId: lead, sectionId: TEAM_CARD_SECTION } }, { persist: true });
+    } catch (err) {
+      logger.warn(`agent-teams: fold failed session=${sessionId}: ${(err as Error).message}`);
+      return false;
+    }
+  }
+
+  function refold(team: Team): void {
+    const applied = refolds.get(team.id);
+    if (!applied) return;
+    const lead = team.status === "closed" ? null : (team.leadSessionId ?? null);
+    for (const { sessionId } of team.members) {
+      if (sessionId && applied.get(sessionId) !== lead && fold(sessionId, lead)) applied.set(sessionId, lead);
+    }
+    // Closed and every bound teammate unfolded: nothing left to follow.
+    if (lead === null && team.members.every((m) => !m.sessionId || applied.get(m.sessionId) === null)) refolds.delete(team.id);
+  }
+
+  /** The spawn-time folds of `team` are out of date: rewrite them now and keep them in step. */
+  function moveFolds(team: Team): void {
+    if (!refolds.has(team.id)) refolds.set(team.id, new Map());
+    refold(team);
   }
 
   // ── listeners (each isolated) ───────────────────────────────────────────────
@@ -201,17 +227,22 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
 
   const frame = guard("frame", queueFrame);
   const restamp = guard("stamp", reconcileAll);
-  const unfoldCards = guard("unfold", unfold);
+  const followFolds = guard("fold", refold);
+  const startFolds = guard("fold", moveFolds);
   const offs = [
     store.on("change", ({ team, rev }) => {
       frame(team, rev);
       restamp(false);
+      followFolds(team);
     }),
     store.on("team_created", () => restamp(true)),
-    store.on("lead_bound", () => restamp(true)),
+    store.on("lead_bound", ({ team, rebind }) => {
+      restamp(true);
+      if (rebind) startFolds(team);
+    }),
     store.on("team_closed", ({ team }) => {
       restamp(true);
-      unfoldCards(team);
+      startFolds(team);
     }),
   ];
 
@@ -227,6 +258,7 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
       windows.clear();
       stamped.clear();
       failedAt.clear();
+      refolds.clear();
     },
   };
 }
