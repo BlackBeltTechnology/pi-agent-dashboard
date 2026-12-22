@@ -35,7 +35,7 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `.git/index` SHALL keep its modification time
 
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `ticket-cycle` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `tix` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
@@ -202,7 +202,7 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 
 ### Requirement: `tix` is run safely
 
-`tix` SHALL be the CLI bundled with `@blackbelt-technology/pi-dashboard-ticket-cycle` (`bin/tix.mjs`), resolved once from the package root (found through the package's main export, since it exports no `./bin/*`); a `tix` from `PATH` or from the opened folder SHALL never run. The plugin manifest SHALL NOT declare `requires.binaries`.
+`tix` SHALL be the CLI bundled with `@blackbelt-technology/tix` (`bin/tix.mjs`), resolved once from the package root (found through the package's main export, since it exports no `./bin/*`); a `tix` from `PATH` or from the opened folder SHALL never run. The plugin manifest SHALL NOT declare `requires.binaries`.
 
 #### Scenario: No tix on PATH
 - **WHEN** no `tix` is on the server host's `PATH`
