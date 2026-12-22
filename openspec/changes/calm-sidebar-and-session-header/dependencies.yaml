@@ -10,5 +10,3 @@ related:
     reason: edits the same session card and folder header code
   - change: extract-openspec-as-plugin
     reason: edits the same session card and folder header code
-  - change: reduce-client-per-event-cost
-    reason: both change how often sidebar rows render

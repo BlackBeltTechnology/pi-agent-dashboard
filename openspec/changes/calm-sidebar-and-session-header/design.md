@@ -7,13 +7,14 @@ See proposal.md for the motivation and `mockups/2026-12-22-calm-sidebar/ui-plan.
 What shapes the approach:
 
 - `SessionCard.tsx` holds logic and both layouts: the phone branch returns early at `packages/client/src/components/session/SessionCard.tsx:1239`, the desktop card starts at `SessionCard.tsx:1385`. Its dialogs render inside the card (`SessionCard.tsx:1781`), and plugins keep dialogs inside their folder sections, so replacing what surrounds them closes an open dialog.
-- Folders are drawn by `renderGroup`, a closure inside `SessionList` (`SessionList.tsx:2043`) that mixes computed values and markup.
-- `SessionList` already reads the Focus state (`SessionList.tsx:735`). The server sends it before the sessions, on every connect (`packages/server/src/pairing/browser-gateway.ts:2025`).
+- Folders are drawn by `renderGroup`, a closure inside `SessionList` (`SessionList.tsx:2050`) that mixes computed values and markup.
+- `SessionList` already reads the Focus state (`SessionList.tsx:742`). The server sends it before the sessions, on every connect (`packages/server/src/pairing/browser-gateway.ts:2025`).
 - `--status-*` are set twice: in `index.css` and, inline for every theme, by `statusVars` in `packages/client/src/lib/theme/themes.ts:63`.
 - The built-in profile hides 14 core ids (`packages/shared/src/card-sections.ts:62`) and every plugin id, by one rule for id prefixes and one for sections a plugin declares (`defaultFocusValue`).
-- `SessionList` gets only the ids of failed sessions. `App.tsx:2216` builds `errorSessionIds` from `state.lastError` and drops the message.
+- `SessionList` gets only the ids of failed sessions. `App.tsx:2215` builds `errorSessionIds` from `state.lastError` and drops the message.
 - `GroupGitInfo` seeds a folder's git status from any session in the group, worktree sessions included (`SessionCard.tsx:619`).
 - Settings › Session cards previews the real `SessionList` (`settings/pages/SessionCardsPreview.tsx:104`) and outlines the part a setting controls through `data-card-part`.
+- `SidebarSessionList` skips a render while the contents of all props are equal, and the list ticks every 5 seconds for its time labels. New props must follow its rules: maps compared by content, no handler called during render.
 - The entry chunk is close to its gzip cap (`packages/client/src/__tests__/mdi-chunk-size.test.ts`).
 - The welcome tutorial and the docs capture find parts by `data-tour` ids (`packages/welcome/src/tour-anchors.ts:23`).
 
@@ -70,7 +71,7 @@ Rejected: lifting every dialog above both designs, because plugin dialogs live i
 
 **D15. The status tokens move to the stronger accents (durable).**
 Context: `--status-*` alias the accent fills (`packages/client/src/index.css:159`). Against the sidebar surfaces, working measures 1.8:1 and idle 2.2:1 in the default light theme, and the shape is now often the only status sign.
-Choice: alias `--status-{needs-you,working,idle,error,notice}` to the `-text` accents of the same hue, in `index.css` and in `statusVars` of `themes.ts`, and darken the light `--status-unread`. One token set fixes rows, folder counts, the OpenSpec board and the chat, and keeps them in step.
+Choice: alias `--status-{needs-you,working,idle,error,notice}` to the `-text` accents of the same hue, in `index.css` and in `statusVars` of `themes.ts`, and darken the light `--status-unread`. The marketing site copies three of these values (`marketing-site`) and changes with them. One token set fixes rows, folder counts, the OpenSpec board and the chat, and keeps them in step.
 Rejected: colours of their own for the rows, because the folder counts and the board would then disagree with them.
 
 **D16. The lifecycle logic is reused, not rewritten.** The five segments keep the state derivation and inert rules of `OpenSpecStepper`; only a new layout variant is added for the row.

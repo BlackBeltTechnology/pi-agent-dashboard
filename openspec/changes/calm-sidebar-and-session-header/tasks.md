@@ -21,7 +21,7 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 3.1 Move the status tokens to the stronger accents in `index.css` and in `statusVars` of `themes.ts`, and darken the light unread colour (D15). Verify: the status-token contrast test of this group passes.
+- [ ] 3.1 Move the status tokens to the stronger accents in `index.css` and in `statusVars` of `themes.ts`, darken the light unread colour, and copy the new values to the marketing site in `site/` (D15). Verify: the status-token contrast test of this group passes.
 - [ ] 3.2 Give each `TAG_PALETTE` entry a light value and let `TagChip.tsx` take it from CSS variables (D11) (seam: `tagColor`). Verify: a unit test checks 4.5:1 in all built-in themes and an unchanged name-to-colour mapping.
 - [ ] 3.3 Write L1 test `packages/client/src/lib/__tests__/tag-contrast.test.ts` (harness exemplar: `packages/client/src/lib/__tests__/theme-body-text-contrast.test.ts`), before 3.2, failing first. Input: tags `feature`, `docs`, `plugins`, `q4`, `café` in all 18 palettes · trigger: `tagColor` is called and its value for the theme mode is resolved · observable: names stay slate, teal, indigo, green, orange; text reaches 4.5:1 on its chip in every palette (test-plan #E14)
 - [ ] 3.4 Write L1 test `packages/client/src/lib/__tests__/status-token-contrast.test.ts` (harness exemplar: `packages/client/src/lib/__tests__/theme-body-text-contrast.test.ts`), before 3.1, failing first. Input: the six status tokens in all 18 palettes, read from `THEMES` and from `index.css` · trigger: contrast is computed against `--bg-primary` and `--bg-secondary` · observable: every value is at least 3:1 (test-plan #E15)
