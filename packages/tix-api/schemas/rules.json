@@ -21,7 +21,7 @@
       "severity": [
         "error"
       ],
-      "when": "frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml` or `.frontmatter.yaml` over 128 KiB, or another non-attachment file over 8 MiB"
+      "when": "frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml`, `.frontmatter.yaml` or a repo schema over 64 KiB, or another non-attachment file over 8 MiB"
     },
     {
       "id": "conflict-marker",
@@ -56,7 +56,7 @@
       "severity": [
         "error"
       ],
-      "when": "a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator (\"Core key subschemas\")"
+      "when": "a repo schema that is not JSON, fails the bundled meta-schema, \"Bounded repo schemas\" or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator (\"Core key subschemas\")"
     },
     {
       "id": "schema-unbound",

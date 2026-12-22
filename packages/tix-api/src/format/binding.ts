@@ -1,7 +1,7 @@
 /** `tickets/.frontmatter.yaml`: glob → schema rules, checked against the kind each path fixes (spec "Kind fixed by path"). */
 import { type Diagnostic, diag } from "./rules.js";
-import { isObject, type JsonObject, KINDS, type Kind, schemaIssues } from "./schemas.js";
-import type { SchemaView } from "./validate.js";
+import { isObject, type JsonObject, KINDS, type Kind } from "./schemas.js";
+import { issuesOf, type SchemaView } from "./validate.js";
 
 export const BINDING_FILE = "tickets/.frontmatter.yaml";
 
@@ -74,6 +74,9 @@ const FIXED_PATHS: readonly (readonly [path: string, kind: Kind])[] = [
   ...(["ticket", "relations", "comments", "attachments"] as const).map((kind) => [`*/${kind}.md`, kind] as const),
 ];
 
+/** As `maxItems` in binding.json: every rule is matched against every file. */
+const MAX_RULES = 100;
+
 interface Rule {
   glob: string;
   schema: string;
@@ -83,7 +86,7 @@ function bindingRules(binding: JsonObject): Rule[] {
   const rules = (Array.isArray(binding.rules) ? binding.rules : [])
     .filter(isObject)
     .filter((r): r is JsonObject & Rule => typeof r.glob === "string" && typeof r.schema === "string");
-  return [...new Map(rules.map((r) => [`${r.glob}\0${r.schema}`, r])).values()];
+  return [...new Map(rules.slice(0, MAX_RULES).map((r) => [`${r.glob}\0${r.schema}`, r])).values()];
 }
 
 const schemaPath = (kind: Kind): string => `.schema/${kind}.json`;
@@ -99,7 +102,7 @@ function ruleProblem({ glob, schema }: Rule, kinds: ReadonlySet<Kind>): string |
 /** `paths` are the tracked files of a known kind, relative to `tickets/`. */
 export function checkBinding(binding: JsonObject, view: SchemaView, paths: readonly string[]): Diagnostic[] {
   const out: Diagnostic[] = [];
-  for (const { rule, path, message } of view.validate(binding) ? [] : schemaIssues(view.validate.errors ?? [])) {
+  for (const { rule, path, message } of issuesOf(view, binding)) {
     if (view.trusted || rule !== "schema-unknown-key") out.push(diag(rule, BINDING_FILE, `\`${path.join(".")}\` ${message}`));
   }
   const probes = new Map<string, Kind>([...paths.map((path) => [path, kindOfPath(path) as Kind] as const), ...FIXED_PATHS]);

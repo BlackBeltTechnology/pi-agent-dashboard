@@ -19,7 +19,7 @@ import {
 import { compareKeys, nfc, slug } from "./helpers.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { bundledSchema, coreKeys, type JsonObject, type Kind, propertiesOf } from "./schemas.js";
-import { formatDate, formatInstant } from "./shapes.js";
+import { formatDate, formatInstant, RELATION_NAME } from "./shapes.js";
 import { fencedLines, findConflict, toLf } from "./text.js";
 import { checkFrontmatter, schemaView } from "./validate.js";
 
@@ -109,10 +109,11 @@ function deriveRelations(key: string, fold: Fold, model: ConfigModel): Pick<Deri
   const parent = relations.find((r) => r.rel === "parent");
   const children = relations.filter((r) => r.rel === "child");
   const links = relations.filter((r) => r.rel !== "parent" && r.rel !== "child");
-  const byDirection: Record<string, string[]> = {};
-  for (const l of links) {
-    byDirection[l.rel] ??= [];
-    byDirection[l.rel].push(l.key);
+  const byDirection = new Map<string, string[]>();
+  for (const { rel, key: target } of links) {
+    const targets = byDirection.get(rel);
+    if (targets) targets.push(target);
+    else byDirection.set(rel, [target]);
   }
   const sections: [title: string, lines: string[]][] = [
     ["Parent", parent ? [link(parent.key, parent.url)] : []],
@@ -137,7 +138,7 @@ function deriveRelations(key: string, fold: Fold, model: ConfigModel): Pick<Deri
         changes: items(changes.map((c) => c.path)),
         prs: items(prs),
         commits: commits.map((c) => c.commit),
-        ...byDirection,
+        ...Object.fromEntries(byDirection),
       },
       body: `${body.join("\n")}\n`,
     },
@@ -146,8 +147,8 @@ function deriveRelations(key: string, fold: Fold, model: ConfigModel): Pick<Deri
 
 const table = (header: string, rows: string[]): string[] => (rows.length > 0 ? [`| ${header} |`, "|---|---|", ...rows] : []);
 
-/** A change name is free text in an event; keep it inside its cell. */
-const cell = (s: string): string => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replaceAll("|", "\\|");
+/** A change name is free text in an event; escape what Markdown or HTML would act on. */
+const cell = (s: string): string => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replace(/[\\`*[\]<>|&]/g, "\\$&");
 
 function deriveComments(key: string, comments: ParsedComments["comments"]): Frontmatter {
   const themes = sortedUnique(items(comments.flatMap((c) => c.themes)));
@@ -241,6 +242,12 @@ function loadAndDerive(files: FolderFiles, config: TicketConfig): LoadedFolder {
   const stop = diagnostics.some((d) => d.severity === "error" && d.rule !== "event-id-collision");
   if (stop) return { diagnostics };
   const fold = foldWith(events.events, model);
+  // An unresolved name is kept as written, and a relation name becomes a frontmatter key.
+  const unsafe = fold.relations.find((r) => !RELATION_NAME.test(r.rel));
+  if (unsafe) {
+    const message = `${JSON.stringify(unsafe.rel)} is no relation name`;
+    return { diagnostics: [...diagnostics, diag("name-unknown", "events.jsonl", message, { eventId: unsafe.eventId })] };
+  }
   return { folder, fold, derived: deriveFolder(folder, fold, model), diagnostics };
 }
 
@@ -321,11 +328,13 @@ const PARENT_LINE = /^Parent: \[[^\]]*\]\([^)]*\)$/;
 /** `# <title>`, blank, facts, optional `Parent:` line, then the description as it was. */
 function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"]): string {
   const lines = ticket.body.split("\n");
-  const title = lines[0].startsWith("# ") || lines[0] === "#" ? (lines.shift() as string) : `# ${ticket.data?.title ?? ""}`;
-  while (lines.length > 0 && lines[0].trim() === "") lines.shift();
-  if (FACTS_LINE.test(lines[0] ?? "") || lines[0]?.startsWith("Updated ")) lines.shift();
-  if (PARENT_LINE.test(lines[0] ?? "")) lines.shift();
-  const rest = lines.join("\n");
+  const titled = lines[0].startsWith("# ") || lines[0] === "#";
+  const title = titled ? lines[0] : `# ${ticket.data?.title ?? ""}`;
+  let at = titled ? 1 : 0;
+  while (at < lines.length && lines[at].trim() === "") at++;
+  if (FACTS_LINE.test(lines[at] ?? "") || lines[at]?.startsWith("Updated ")) at++;
+  if (PARENT_LINE.test(lines[at] ?? "")) at++;
+  const rest = lines.slice(at).join("\n");
   const head = [title, "", derived.facts, ...(derived.parentLine ? [derived.parentLine] : [])].join("\n");
   if (rest.trim() === "") return `${head}\n`;
   return `${head}\n${rest.startsWith("\n") ? "" : "\n"}${rest}${rest.endsWith("\n") ? "" : "\n"}`;
@@ -335,9 +344,10 @@ function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"])
 export function ticketBodyProblems(body: string, title: unknown, derived: Derived["ticket"]): string[] {
   const lines = body.split("\n");
   const problems: string[] = [];
-  const heading = /^#(?: (.*))?$/.exec(lines[0])?.[1] ?? "";
+  const heading = /^#(?: (.*))?$/.exec(lines[0]);
   const expectedTitle = typeof title === "string" ? title : "";
-  if (!lines[0].startsWith("#") || (heading && expectedTitle && comparable(heading) !== comparable(expectedTitle))) {
+  const written = heading?.[1] ?? "";
+  if (!heading || (written && expectedTitle && comparable(written) !== comparable(expectedTitle))) {
     problems.push("the first body line must be `# <title>`");
   }
   if (lines[1] !== "" || lines[2] !== derived.facts) {

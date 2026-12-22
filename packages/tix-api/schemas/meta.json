@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:ticket-common:meta",
   "title": "What a repo ticket schema may express",
-  "description": "A closed keyword list: a keyword not listed here (pattern, patternProperties, unevaluatedProperties, dependent*, if/then/else, allOf, not, $dynamicRef, a misspelling) is rejected. The format core checks in code what this file cannot say: local $ref only, closed objects per kind, scalar property values, core keys.",
+  "description": "A closed keyword list: a keyword not listed here (pattern, patternProperties, unevaluatedProperties, dependent*, if/then/else, allOf, not, $dynamicRef, a misspelling) is rejected. The format core checks in code what this file cannot say: local $ref only, closed objects per kind, scalar property values, core keys. The formats `url` (quadratic) and `regex` (would compile tree content) are left out.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -84,7 +84,33 @@
     },
     "const": true,
     "format": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "date",
+        "time",
+        "date-time",
+        "iso-time",
+        "iso-date-time",
+        "duration",
+        "uri",
+        "uri-reference",
+        "uri-template",
+        "email",
+        "hostname",
+        "ipv4",
+        "ipv6",
+        "uuid",
+        "json-pointer",
+        "json-pointer-uri-fragment",
+        "relative-json-pointer",
+        "byte",
+        "int32",
+        "int64",
+        "float",
+        "double",
+        "password",
+        "binary"
+      ]
     },
     "minimum": {
       "type": "number"
@@ -245,7 +271,33 @@
         },
         "const": true,
         "format": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "date",
+            "time",
+            "date-time",
+            "iso-time",
+            "iso-date-time",
+            "duration",
+            "uri",
+            "uri-reference",
+            "uri-template",
+            "email",
+            "hostname",
+            "ipv4",
+            "ipv6",
+            "uuid",
+            "json-pointer",
+            "json-pointer-uri-fragment",
+            "relative-json-pointer",
+            "byte",
+            "int32",
+            "int64",
+            "float",
+            "double",
+            "password",
+            "binary"
+          ]
         },
         "minimum": {
           "type": "number"

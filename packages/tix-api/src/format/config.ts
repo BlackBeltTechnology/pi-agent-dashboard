@@ -29,6 +29,7 @@ export interface Resolved<E extends Entry> {
 export class Names<E extends Entry> {
   private readonly current = new Map<string, E>();
   private readonly former = new Map<string, E>();
+  private active?: ReadonlySet<string>;
 
   readonly entries: readonly E[];
 
@@ -46,6 +47,12 @@ export class Names<E extends Entry> {
     if (entry) return { entry, former: false };
     const renamed = this.former.get(key);
     return renamed && { entry: renamed, former: true };
+  }
+
+  /** Does an active entry carry this name, in any case? */
+  hasActive(name: string): boolean {
+    this.active ??= new Set(this.entries.filter((e) => !e.retired).map((e) => e.name.toLowerCase()));
+    return this.active.has(nfc(name).trim().toLowerCase());
   }
 
   /** The current name, or the given one when it names nothing. */

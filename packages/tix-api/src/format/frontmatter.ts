@@ -5,7 +5,7 @@
  * parser and YAML 1.2 core, and everything outside it is an error. So nothing is ever expanded or evaluated, and the
  * cost is linear in the input. `yaml.test.ts` cross-checks the result against the `yaml` package.
  */
-import { nfc } from "./helpers.js";
+import { nfc, trimSpaces, trimWhere } from "./helpers.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { splitDocument, toLf } from "./text.js";
 
@@ -205,7 +205,7 @@ function parseBlock(block: string, file: string): Pick<ParsedFrontmatter, "data"
     entry.quoted = true;
     if (inner === "") return;
     for (const part of inner.split(",")) {
-      const item = parseItem(part.replace(/^ +| +$/g, ""), true);
+      const item = parseItem(trimSpaces(part), true);
       if (item.problem) return fail(item.problem.rule, line, `\`${entry.key}\` ${item.problem.message}`, entry);
       entry.value.push(item.value);
       entry.quoted &&= item.quoted;
@@ -223,7 +223,7 @@ export function normalizeString(value: string): string {
 
 /** As `normalizeString`, for a list item: edge `'` go too. An empty result means "drop the item". */
 export function normalizeItem(value: string): string {
-  return normalizeString(value).replace(/^[\s\uFEFF']+|[\s\uFEFF']+$/g, "");
+  return trimWhere(normalizeString(value), (c) => c === "'" || c.trim() === "");
 }
 
 export function normalizeList(values: readonly string[]): string[] {

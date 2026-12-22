@@ -1,6 +1,22 @@
 /** Pinned, locale-independent comparison and naming helpers (spec "Pinned comparison helpers", "Pinned name helpers"). */
 
-export const nfc = (s: string): string => s.normalize("NFC");
+const ASCII = /^[\0-\x7f]*$/;
+/** Unicode's stream-safe format allows 30 marks in a row; normalising a longer run is quadratic in its length. */
+const LONG_MARK_RUN = /\p{M}{31}/u;
+
+/** NFC form. Text with an absurd run of combining marks is left as it is. */
+export const nfc = (s: string): string => (ASCII.test(s) || LONG_MARK_RUN.test(s) ? s : s.normalize("NFC"));
+
+/** Drop the characters `isEdge` accepts from both ends, in linear time (a `[..]+$` regex is quadratic). */
+export function trimWhere(s: string, isEdge: (char: string) => boolean): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && isEdge(s[start])) start++;
+  while (end > start && isEdge(s[end - 1])) end--;
+  return s.slice(start, end);
+}
+
+export const trimSpaces = (s: string): string => trimWhere(s, (c) => c === " ");
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -47,6 +63,7 @@ export const compareIds = (a: string, b: string): number => comparePrefixed(a, b
 /** Lowercase kebab slug; an empty result means "drop it". */
 export function slug(s: string): string {
   return s
+    .replace(/\p{M}{31,}/gu, "")
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()

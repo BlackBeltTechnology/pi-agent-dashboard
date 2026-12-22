@@ -6,12 +6,16 @@ import { type Diagnostic, diag, type RuleId } from "./rules.js";
 import {
   bundledSchema,
   bundledValidator,
+  compile,
   compileRepoSchema,
   coreKeys,
+  expandedSize,
+  formerProperties,
   isObject,
   type JsonObject,
   type Kind,
   propertiesOf,
+  type SchemaIssue,
   schemaIssues,
 } from "./schemas.js";
 import { RELATION_NAME, urlProblem } from "./shapes.js";
@@ -21,6 +25,8 @@ export interface SchemaView {
   /** The repo schema passed every check, so its repo-owned keys count. */
   trusted: boolean;
   validate: ValidateFunction;
+  /** What `validate` was compiled from. */
+  schema: JsonObject;
   properties: JsonObject;
   /** `formerly` name of a property → the property. */
   former: ReadonlyMap<string, string>;
@@ -37,6 +43,7 @@ function coreView(kind: Kind): SchemaView {
     view = {
       trusted: false,
       validate: bundledValidator(kind),
+      schema: bundledSchema(kind),
       properties: propertiesOf(bundledSchema(kind)),
       former: new Map(),
       diagnostics: [],
@@ -61,28 +68,30 @@ function buildView(kind: Kind, schema: unknown): SchemaView {
   const { validate, diagnostics } = compileRepoSchema(kind, schema);
   if (!validate) return { ...coreView(kind), diagnostics };
   const properties = propertiesOf(schema);
-  const { former, reused, claimed } = formerProperties(properties);
+  const { former, claimed } = formerProperties(properties);
   const file = `tickets/.schema/${kind}.json`;
-  const problems = [
-    ...reused.map((n) => diag("name-reused", file, `\`${n}\` is a property and a \`formerly\` name; a former name is never used again`)),
-    ...claimed.map((n) => diag("name-former-claimed", file, `two properties claim the former name \`${n}\``)),
-  ];
-  if (reused.length > 0) return { ...coreView(kind), diagnostics: problems };
-  return { trusted: true, validate, properties, former, diagnostics: problems };
+  const problems = claimed.map((n) => diag("name-former-claimed", file, `two properties claim the former name \`${n}\``));
+  return { trusted: true, validate, schema: schema as JsonObject, properties, former, diagnostics: problems };
 }
 
-function formerProperties(properties: JsonObject) {
-  const former = new Map<string, string>();
-  const reused: string[] = [];
-  const claimed: string[] = [];
-  for (const [name, sub] of Object.entries(properties)) {
-    for (const old of isObject(sub) && Array.isArray(sub.formerly) ? (sub.formerly as string[]).map(nfc) : []) {
-      if (Object.hasOwn(properties, old)) reused.push(old);
-      else if (former.has(old)) claimed.push(old);
-      else former.set(old, name);
-    }
+/** Above this many schema nodes × data values, collecting every error could take seconds; the first one must do. */
+const MAX_ERROR_WORK = 2_000_000;
+
+const failFast = new WeakMap<JsonObject, ValidateFunction>();
+
+function valueCount(data: unknown): number {
+  if (typeof data !== "object" || data === null) return 1;
+  return Object.values(data).reduce((n: number, child) => n + valueCount(child), 1);
+}
+
+/** Every way the data breaks the schema, or only the first for data and schemas of hostile size. */
+export function issuesOf({ schema, validate }: SchemaView, data: JsonObject): SchemaIssue[] {
+  let run = validate;
+  if (expandedSize(schema) * valueCount(data) > MAX_ERROR_WORK) {
+    run = failFast.get(schema) ?? compile(schema, false);
+    failFast.set(schema, run);
   }
-  return { former, reused, claimed };
+  return run(data) ? [] : schemaIssues(run.errors ?? []);
 }
 
 /** Does the value of a property accept a type, or a format, in one of its scalar branches? */
@@ -114,7 +123,7 @@ export function checkFrontmatter(
     out.push(diag(rule, file, message, { line: entry?.line ?? 1 }));
   };
 
-  const issues = view.validate(parsed.data) ? [] : schemaIssues(view.validate.errors ?? []);
+  const issues = issuesOf(view, parsed.data);
   for (const { rule, path, message } of issues) {
     const key = path[0];
     if (judged.has(key)) continue;

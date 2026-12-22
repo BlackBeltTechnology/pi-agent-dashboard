@@ -20,10 +20,10 @@ import {
 import { type Fold, foldWith, orderEvents, parseEvents, type TicketEvent } from "./events.js";
 import { comparable, type Frontmatter, normalizeItem, type ParsedFrontmatter, parseFrontmatter } from "./frontmatter.js";
 import { nfc } from "./helpers.js";
-import { type Diagnostic, diag, type RuleId } from "./rules.js";
+import { type Diagnostic, diag, MAX_FILE_DIAGNOSTICS, type RuleId } from "./rules.js";
 import { isObject, type JsonObject, KINDS, type Kind } from "./schemas.js";
 import { isSessionId, LOCAL_KEY } from "./shapes.js";
-import { decodeLines, decodeUtf8, type FolderEntry, MAX_FILE_BYTES, type ReadAdapter, Source, type TreeRef } from "./source.js";
+import { decodeLines, decodeUtf8, type FolderEntry, MAX_FILE_BYTES, MAX_PARSED_BYTES, type ReadAdapter, Source, type TreeRef } from "./source.js";
 import { toLf } from "./text.js";
 import { themeKey } from "./themes.js";
 import { checkFrontmatter, type SchemaView, schemaView } from "./validate.js";
@@ -62,6 +62,8 @@ export function checkTree(
   return diagnostics.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : order(a) - order(b)));
 }
 
+type ContentHash = { oid: string; size: bigint } | "over-budget" | undefined;
+
 type ReportEvent = (rule: RuleId, event: TicketEvent, message: string, severity?: "error" | "warning") => void;
 
 /** What the cross-folder pass needs to know about a folder. */
@@ -85,16 +87,21 @@ class TreeCheck {
 
   private readonly options: CheckTreeOptions;
   private readonly push: (d: Diagnostic) => void;
-  /** Tracked entries that are no readable file; already reported. */
-  private readonly blocked = new Set<string>();
+  private readonly hashes = new Map<Source, Map<string, ContentHash>>();
+  /** Diagnostics so far, by file. */
+  private readonly counts = new Map<string, number>();
 
   constructor(ref: TreeRef, options: CheckTreeOptions, push: (d: Diagnostic) => void) {
     this.options = options;
-    this.push = push;
-    this.tree = new Source(ref, push);
+    this.push = (d) => {
+      const count = (this.counts.get(d.file) ?? 0) + 1;
+      this.counts.set(d.file, count);
+      if (count <= MAX_FILE_DIAGNOSTICS) push(d);
+    };
+    this.tree = new Source(ref, this.push);
     this.folders = this.checkLayout();
     // A merge base alone means nothing.
-    if (options.base) this.base = new BaseCheck(options.base, options.mergeBase, this.tree, push);
+    if (options.base) this.base = new BaseCheck(options.base, options.mergeBase, this.tree, this.push);
     this.changeDirs = changeDirectories(this.tree.tracked);
   }
 
@@ -125,52 +132,40 @@ class TreeCheck {
   /** Report misplaced entries and symlinks; returns the readable ticket folders. */
   private checkLayout(): Map<string, FolderEntry> {
     const { tree } = this;
-    const directories = new Map<string, boolean>();
     const inFolders: string[] = [];
+    const keys = new Set<string>();
     const badKeys = new Set<string>();
+    const brokenDirectories = new Map<string, "symlink" | "file">();
+    for (const path of tree.malformedPaths) {
+      this.report("layout-unexpected-file", path, "the path has an empty, `.` or `..` segment");
+    }
     for (const path of tree.ticketPaths) {
-      if (!this.isReachable(path, directories)) continue;
-      const isFile = this.checkEntryType(path);
+      const broken = tree.brokenDirectory(path);
+      if (broken) {
+        brokenDirectories.set(broken.path, broken.type);
+        continue;
+      }
       const place = this.placeOf(path);
       const key = path.split("/")[1];
-      if (place === "unexpected") {
-        if (isFile) this.report("layout-unexpected-file", path, "this file has no place in the tickets/ layout");
-      } else if (place === "folder" && !LOCAL_KEY.test(key)) badKeys.add(key);
+      if (tree.entryType(path) === "symlink") this.report("symlink", path, SYMLINK);
+      else if (place === "unexpected") this.report("layout-unexpected-file", path, "this file has no place in the tickets/ layout");
+      if (path.split("/").length > 2 && LOCAL_KEY.test(key)) keys.add(key);
+      if (place === "folder" && !LOCAL_KEY.test(key)) badKeys.add(key);
       else if (place === "folder") inFolders.push(path);
+    }
+    for (const [path, type] of brokenDirectories) {
+      if (type === "symlink") this.report("symlink", path, SYMLINK);
+      else this.report("layout-unexpected-file", path, "a file stands where a directory must be");
     }
     for (const key of badKeys) this.report("key-invalid", `tickets/${key}`, `\`${key}\` is no ticket key`);
     for (const name of tree.ticketPaths.length > 0 ? ROOT_FILES : []) {
       const path = `tickets/${name}`;
       if (!tree.tracked.has(path)) this.report("layout-missing-entry", path, `tickets/ needs ${name}`);
     }
-    return tree.folders(inFolders);
-  }
-
-  /** Is every directory above the path a real one? Asked, and reported, once per directory. */
-  private isReachable(path: string, directories: Map<string, boolean>): boolean {
-    if (!path.includes("/")) return true;
-    const parent = path.slice(0, path.lastIndexOf("/"));
-    const known = directories.get(parent);
-    if (known !== undefined) return known;
-    let ok = this.isReachable(parent, directories);
-    if (ok) {
-      const type = this.tree.type(parent);
-      if (type === "symlink") this.report("symlink", parent, SYMLINK);
-      else if (type === "file") this.report("layout-unexpected-file", parent, "a file stands where a directory must be");
-      ok = type !== "symlink" && type !== "file" && !this.tree.hasFailed(parent);
-    }
-    directories.set(parent, ok);
-    return ok;
-  }
-
-  /** Is the tracked entry a file? Anything else is reported and never read. */
-  private checkEntryType(path: string): boolean {
-    const type = this.tree.type(path);
-    if (type === "file") return true;
-    this.blocked.add(path);
-    if (type === "symlink") this.report("symlink", path, SYMLINK);
-    else this.tree.fail(path, type === "directory" ? "the tracked file is a directory" : "the tracked file does not exist");
-    return false;
+    const folders = tree.folders(inFolders);
+    // A folder holding only misplaced files still lacks its own.
+    for (const key of keys) if (!folders.has(key)) folders.set(key, { files: new Set(), attachments: [] });
+    return folders;
   }
 
   private placeOf(path: string): "root" | "folder" | "unexpected" {
@@ -186,14 +181,14 @@ class TreeCheck {
   }
 
   /** The file's bytes, unless it is unreadable or over the size limit (both reported). */
-  private read(path: string): Uint8Array | undefined {
-    if (this.blocked.has(path) || !this.tree.tracked.has(path)) return undefined;
+  private read(path: string, limit = MAX_FILE_BYTES): Uint8Array | undefined {
+    if (!this.tree.tracked.has(path) || !this.tree.isFile(path)) return undefined;
     const size = this.tree.size(path);
     if (this.tree.hasFailed(path)) return undefined;
-    const bytes = size !== undefined && size > MAX_FILE_BYTES ? undefined : this.tree.bytes(path);
+    const bytes = size !== undefined && size > limit ? undefined : this.tree.bytes(path);
     const length = bytes?.length ?? size;
-    if (length !== undefined && length > MAX_FILE_BYTES) {
-      this.report("size-limit", path, `the file holds ${length} bytes, more than ${MAX_FILE_BYTES}`);
+    if (length !== undefined && length > limit) {
+      this.report("size-limit", path, `the file holds ${length} bytes, more than ${limit}`);
       return undefined;
     }
     return bytes;
@@ -201,17 +196,26 @@ class TreeCheck {
 
   private readText(path: string, rule: RuleId): string | undefined {
     const bytes = this.read(path);
-    if (!bytes) return undefined;
+    return bytes && this.decode(path, bytes, rule);
+  }
+
+  private decode(path: string, bytes: Uint8Array, rule: RuleId): string | undefined {
     const text = decodeUtf8(bytes);
     if (text === undefined) this.report(rule, path, "the file is no valid UTF-8");
     return text;
+  }
+
+  /** Text of a file whose parser is slow: a repo schema or a YAML file. */
+  private readSmallText(path: string, rule: RuleId): string | undefined {
+    const bytes = this.read(path, MAX_PARSED_BYTES);
+    return bytes && this.decode(path, bytes, rule);
   }
 
   private loadSchemas(): void {
     for (const kind of KINDS) {
       const path = `tickets/.schema/${kind}.json`;
       if (!this.tree.tracked.has(path)) this.report("schema-file-missing", path, `the repo schema of the kind \`${kind}\` is missing`);
-      const text = this.readText(path, "meta-schema");
+      const text = this.readSmallText(path, "meta-schema");
       const view = text === undefined ? schemaView(kind, undefined) : viewOfText(kind, text);
       this.views[kind] = view;
       for (const d of view.diagnostics) this.push(d);
@@ -219,7 +223,7 @@ class TreeCheck {
   }
 
   private loadConfig(): void {
-    const text = this.readText(CONFIG_FILE, "schema-value");
+    const text = this.readSmallText(CONFIG_FILE, "schema-value");
     if (text === undefined) return;
     const { data, diagnostics } = parseYamlFile(text, CONFIG_FILE);
     for (const d of diagnostics) this.push(d);
@@ -235,7 +239,7 @@ class TreeCheck {
   }
 
   private checkBindingFile(): void {
-    const text = this.readText(BINDING_FILE, "schema-value");
+    const text = this.readSmallText(BINDING_FILE, "schema-value");
     if (text === undefined) return;
     const { data, diagnostics } = parseYamlFile(text, BINDING_FILE);
     for (const d of diagnostics) this.push(d);
@@ -419,9 +423,8 @@ class TreeCheck {
 
   private checkStoredFile(path: string, row: AttachmentRow, file: string): void {
     const at = { line: row.line };
-    if (this.blocked.has(path)) return;
     if (!this.tree.tracked.has(path)) {
-      const exists = this.tree.type(path) !== undefined;
+      const exists = this.tree.entryType(path) !== undefined;
       const [rule, what] = exists ? (["attachment-location", "is not tracked"] as const) : (["attachment-file-missing", "does not exist"] as const);
       return this.report(rule, file, `the file of attachment ${row.id}, ${path}, ${what}`, at);
     }
@@ -436,8 +439,16 @@ class TreeCheck {
     }
   }
 
-  /** Oid and size of an attachment, from its LFS pointer or by hashing. `undefined` when a read failed (reported). */
-  private contentHash(source: Source, path: string): { oid: string; size: bigint } | "over-budget" | undefined {
+  /** As `readHash`, once per file however many rows name it. */
+  private contentHash(source: Source, path: string): ContentHash {
+    const known = this.hashes.get(source) ?? new Map<string, ContentHash>();
+    this.hashes.set(source, known);
+    if (!known.has(path)) known.set(path, this.readHash(source, path));
+    return known.get(path);
+  }
+
+  /** Oid and size of an attachment, from its LFS pointer or by hashing. `undefined` when it could not be read. */
+  private readHash(source: Source, path: string): ContentHash {
     const budget = this.options.hashBudgetBytes ?? DEFAULT_HASH_BUDGET;
     const size = source.size(path);
     if (source.hasFailed(path)) return undefined;

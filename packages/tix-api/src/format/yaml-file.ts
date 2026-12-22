@@ -4,31 +4,36 @@ import { type Diagnostic, diag } from "./rules.js";
 import { isObject, type JsonObject } from "./schemas.js";
 import { toLf } from "./text.js";
 
-/** The YAML library reads about 1 MiB/s; this keeps any file within the 1 s a single file may take. */
-export const MAX_YAML_BYTES = 128 * 1024;
-
+/** The caller bounds the size of `source` (`MAX_PARSED_BYTES`). */
 export function parseYamlFile(source: string, file: string): { data?: JsonObject; diagnostics: Diagnostic[] } {
-  const bytes = Buffer.byteLength(source);
-  if (bytes > MAX_YAML_BYTES) {
-    return { diagnostics: [diag("size-limit", file, `the file holds ${bytes} bytes, more than ${MAX_YAML_BYTES}`)] };
-  }
   try {
-    // The library's own `uniqueKeys` check is quadratic in the size of a map; repeated keys are found below.
-    const doc = parseDocument(toLf(source), { version: "1.2", schema: "core", uniqueKeys: false, logLevel: "silent" });
+    // The library's `uniqueKeys` and `prettyErrors` are quadratic; repeated keys and line numbers are found here.
+    const text = toLf(source);
+    const doc = parseDocument(text, {
+      version: "1.2",
+      schema: "core",
+      uniqueKeys: false,
+      prettyErrors: false,
+      logLevel: "silent",
+    });
     const error = doc.errors[0];
     if (error) {
-      const line = error.linePos?.[0].line;
+      const line = text.slice(0, error.pos[0]).split("\n").length;
       const message = `the YAML does not parse: ${error.message.split("\n")[0]}`;
-      return { diagnostics: [diag("frontmatter-parse", file, message, line ? { line } : {})] };
+      return { diagnostics: [diag("frontmatter-parse", file, message, { line })] };
     }
     let refused = false;
     let repeated: string | undefined;
     visit(doc, (_key, node) => {
       refused = isAlias(node) || (isNode(node) && ("anchor" in node && !!node.anchor || !!node.tag?.startsWith("!")));
-      if (isMap(node)) repeated ??= repeatedKey(node.items.map((pair) => pair.key));
+      if (isMap(node)) {
+        // A nested structure as a key would be stringified level by level, exponentially.
+        refused ||= node.items.some((pair) => pair.key !== null && !isScalar(pair.key));
+        if (!refused) repeated ??= repeatedKey(node.items.map((pair) => (isScalar(pair.key) ? pair.key.value : null)));
+      }
       return refused ? visit.BREAK : undefined;
     });
-    if (refused) return { diagnostics: [diag("yaml-profile", file, "anchors, aliases and custom tags are not allowed")] };
+    if (refused) return { diagnostics: [diag("yaml-profile", file, "anchors, aliases, custom tags and nested keys are not allowed")] };
     if (repeated !== undefined) return { diagnostics: [diag("frontmatter-parse", file, `the key \`${repeated}\` is repeated`)] };
     const data: unknown = doc.toJS({ maxAliasCount: 0 });
     if (!isObject(data)) return { diagnostics: [diag("schema-value", file, "the file must be a map")] };
@@ -39,10 +44,11 @@ export function parseYamlFile(source: string, file: string): { data?: JsonObject
   }
 }
 
+/** The keys as they end up in the parsed object, where an empty key is `""`. */
 function repeatedKey(keys: readonly unknown[]): string | undefined {
   const seen = new Set<string>();
   for (const key of keys) {
-    const name = String(isScalar(key) ? key.value : key);
+    const name = String(key ?? "");
     if (seen.has(name)) return name;
     seen.add(name);
   }

@@ -27,6 +27,12 @@ export interface TreeRef {
 
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Limit of `config.yaml`, `.frontmatter.yaml` and each repo schema. Their parsers need milliseconds per KiB of hostile
+ * text; this keeps any one of them within the 1 s a single file may take.
+ */
+export const MAX_PARSED_BYTES = 64 * 1024;
+
 const isThenable = (v: unknown): v is PromiseLike<unknown> => typeof (v as { then?: unknown } | null)?.then === "function";
 
 export interface FolderEntry {
@@ -36,20 +42,30 @@ export interface FolderEntry {
   attachments: string[];
 }
 
+/** `tickets/<KEY>/attachments/<file>`: nothing the format reads lies deeper. */
+const MAX_SEGMENTS = 4;
+
 export class Source {
-  /** Tracked files, `/`-separated. */
+  /** Tracked files, `/`-separated, without those whose path is no plain relative path. */
   readonly tracked: ReadonlySet<string>;
   /** Tracked paths under `tickets/`, sorted. */
   readonly ticketPaths: string[];
+  /** Tracked paths under `tickets/` with an empty, `.` or `..` segment. Never handed to the adapter. */
+  readonly malformedPaths: string[];
   private readonly failed = new Set<string>();
+  private readonly types = new Map<string, EntryType | undefined>();
   private readonly ref: TreeRef;
   private readonly report: (d: Diagnostic) => void;
 
   constructor(ref: TreeRef, report: (d: Diagnostic) => void) {
     this.ref = ref;
     this.report = report;
-    this.tracked = new Set(ref.trackedFiles.map((p) => p.replaceAll("\\", "/")));
-    this.ticketPaths = [...this.tracked].filter((p) => p.startsWith("tickets/") || p === "tickets").sort();
+    const isPlain = (path: string) => !path.split("/").some((s) => s === "" || s === "." || s === "..");
+    const paths = [...new Set(ref.trackedFiles.map((p) => p.replaceAll("\\", "/")))];
+    this.tracked = new Set(paths.filter(isPlain));
+    const underTickets = (path: string) => path.startsWith("tickets/") || path === "tickets";
+    this.ticketPaths = [...this.tracked].filter(underTickets).sort();
+    this.malformedPaths = paths.filter((p) => underTickets(p) && !isPlain(p)).sort();
   }
 
   /** Has a read of this path failed (and been reported)? */
@@ -57,7 +73,7 @@ export class Source {
     return this.failed.has(path);
   }
 
-  fail(path: string, message: string): undefined {
+  private fail(path: string, message: string): undefined {
     if (!this.failed.has(path)) this.report(diag("read-failed", path, message));
     this.failed.add(path);
     return undefined;
@@ -76,16 +92,48 @@ export class Source {
     }
   }
 
-  type(path: string): EntryType | undefined {
-    return this.attempt(path, () => this.ref.adapter.type(path));
+  /** The entry's own type, asked once. */
+  private typeOf(path: string): EntryType | undefined {
+    if (!this.types.has(path)) this.types.set(path, this.attempt(path, () => this.ref.adapter.type(path)));
+    return this.types.get(path);
+  }
+
+  /** The topmost directory above the path that is a symlink or a file. Nothing below it is ever asked for. */
+  brokenDirectory(path: string): { path: string; type: "symlink" | "file" } | undefined {
+    const segments = path.split("/");
+    for (let i = 1; i < Math.min(segments.length, MAX_SEGMENTS); i++) {
+      const parent = segments.slice(0, i).join("/");
+      const type = this.typeOf(parent);
+      if (type === "symlink" || type === "file") return { path: parent, type };
+    }
+    return undefined;
+  }
+
+  /** What the path itself is, without following a symlink anywhere on the way. */
+  entryType(path: string): EntryType | undefined {
+    return this.brokenDirectory(path) ? undefined : this.typeOf(path);
+  }
+
+  /**
+   * May the content of a tracked path be read? A symlink may not: `checkTree` reports one of the checked tree, and one
+   * of a base is no content to compare with. A missing entry or a directory is a failed read.
+   */
+  isFile(path: string): boolean {
+    if (path.split("/").length > MAX_SEGMENTS || this.brokenDirectory(path)) return false;
+    const type = this.typeOf(path);
+    if (type === "directory") this.fail(path, "the tracked file is a directory");
+    else if (type === undefined) this.fail(path, "the tracked file does not exist");
+    return type === "file" && !this.failed.has(path);
   }
 
   size(path: string): number | undefined {
     const { adapter } = this.ref;
-    return adapter.size ? this.attempt(path, () => adapter.size?.(path)) : undefined;
+    if (!adapter.size || !this.isFile(path)) return undefined;
+    return this.attempt(path, () => adapter.size?.(path));
   }
 
   bytes(path: string): Uint8Array | undefined {
+    if (!this.isFile(path)) return undefined;
     return this.attempt(path, () => {
       const value = this.ref.adapter.read(path);
       if (isThenable(value)) return value as never;
@@ -94,11 +142,10 @@ export class Source {
     });
   }
 
-  /**
-   * Feed the file's bytes to `each` until it returns `false`. Returns `false` when the read failed, now or mid-way.
-   */
+  /** Feed the file's bytes to `each` until it returns `false`. Returns `false` when the file could not be read. */
   stream(path: string, each: (chunk: Uint8Array) => boolean): boolean {
     const { adapter } = this.ref;
+    if (!this.isFile(path)) return false;
     if (!adapter.chunks) {
       const whole = this.bytes(path);
       if (whole) each(whole);

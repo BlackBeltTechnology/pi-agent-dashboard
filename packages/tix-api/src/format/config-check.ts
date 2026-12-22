@@ -15,10 +15,10 @@ import {
 import { isKbSafeString } from "./frontmatter.js";
 import { nfc } from "./helpers.js";
 import { type Diagnostic, diag, type RuleId } from "./rules.js";
-import { isObject, type JsonObject, type Kind, schemaIssues } from "./schemas.js";
+import { isObject, type JsonObject, type Kind } from "./schemas.js";
 import { isCalendarDate, KEY_PREFIX, RELATION_NAME } from "./shapes.js";
 import { MAX_PATTERN_CODE_POINTS, MAX_PHRASES, themePhrases } from "./themes.js";
-import type { SchemaView } from "./validate.js";
+import { issuesOf, type SchemaView } from "./validate.js";
 
 export const CONFIG_FILE = "tickets/config.yaml";
 
@@ -61,8 +61,7 @@ export function checkConfig(config: TicketConfig, views: Record<Kind, SchemaView
 }
 
 function schemaProblems(config: TicketConfig, view: SchemaView, report: Report): void {
-  if (view.validate(config)) return;
-  for (const { rule, path, message } of schemaIssues(view.validate.errors ?? [])) {
+  for (const { rule, path, message } of issuesOf(view, config)) {
     if (!view.trusted && rule === "schema-unknown-key") continue;
     const at = path.join(".");
     // The finer rules of the catalogue own these two blocks; one report per rule entry.
@@ -249,8 +248,11 @@ const VALUE_OF: Record<FieldType, (v: unknown) => boolean> = {
 function searchWeightProblems(config: TicketConfig, model: ConfigModel, views: Record<Kind, SchemaView>, report: Report): void {
   if (!Array.isArray(config.search_weights)) return;
   const { ticket, relations } = views;
-  const names: Record<string, Names<Entry>> = { status: model.states, resolution: model.resolutions };
-  if (ticket.trusted) Object.assign(names, { [model.roles.type]: model.types, [model.roles.priority]: model.priorities });
+  const names = new Map<string, Names<Entry>>([
+    ["status", model.states],
+    ["resolution", model.resolutions],
+  ]);
+  if (ticket.trusted) names.set(model.roles.type, model.types).set(model.roles.priority, model.priorities);
 
   config.search_weights.forEach((rule, i) => {
     const when = isObject(rule) && isObject(rule.when) ? rule.when : {};
@@ -271,7 +273,7 @@ function searchWeightProblems(config: TicketConfig, model: ConfigModel, views: R
         report("condition-shape", `\`${at}\` names no key of ticket.json or relations.json and no relation`);
         continue;
       }
-      conditionProblems(condition, type, names[field], at, report);
+      conditionProblems(condition, type, names.get(field), at, report);
     }
   });
 }
@@ -300,7 +302,7 @@ function conditionProblems(
   if (!names) return;
   for (const value of values as string[]) {
     // Conditions compare case-insensitively, so an active name in another case is fine.
-    const active = names.entries.some((e) => !e.retired && e.name.toLowerCase() === nfc(value).trim().toLowerCase());
+    const active = names.hasActive(value);
     if (!active) checkReference(names, value, at, report);
   }
 }

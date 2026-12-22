@@ -1,6 +1,6 @@
 /** `attachments.md` body: one table, a row per attachment; and the Git LFS pointer format. */
 import { compareIds, nfc, sanitizeFileName } from "./helpers.js";
-import { type Diagnostic, diag, type RuleId } from "./rules.js";
+import { type Diagnostic, diag, MAX_FILE_DIAGNOSTICS, type RuleId } from "./rules.js";
 import { ATTACHMENT_ID, parseInstant, urlProblem } from "./shapes.js";
 import { toLf } from "./text.js";
 
@@ -63,6 +63,7 @@ export function parseAttachments(body: string, bodyLine = 1, file = "attachments
     const parsed = parseRow(raw);
     if ("rule" in parsed) {
       report(parsed.rule, i, parsed.message);
+      if (diagnostics.length >= MAX_FILE_DIAGNOSTICS) break;
       continue;
     }
     if (seen.has(parsed.id)) report("id-duplicate", i, `the attachment id ${parsed.id} is used twice`);
@@ -91,7 +92,7 @@ function parseRow(raw: string): Omit<AttachmentRow, "raw" | "line"> | { rule: Ru
   } else if (!REPO_LOCATION.test(location) || location.slice(5).split("/").includes("..")) {
     return bad("the location must be attachments/<id>-<name>, repo:<path>@<sha> or an http(s) URL", "attachment-location");
   }
-  if (!/^(?:0|[1-9]\d*)?$/.test(size)) return bad("`size` must be a byte count");
+  if (!/^(?:0|[1-9]\d{0,15})?$/.test(size)) return bad("`size` must be a byte count");
   if (!/^(?:[0-9a-f]{64})?$/.test(sha256)) return bad("`sha256` must be 64 lower-case hex digits");
   if (stored && (size === "" || sha256 === "")) return bad("a stored file needs `size` and `sha256`");
   const instant = parseInstant(created);
@@ -107,12 +108,11 @@ export function renderAttachments({ head, rows }: ParsedAttachments): string {
 
 export const MAX_POINTER_BYTES = 1024;
 
+const LFS_POINTER =
+  /^version https:\/\/git-lfs\.github\.com\/spec\/v1\n(?:ext-\d-\S+ sha256:[0-9a-f]{64}\n)*oid sha256:([0-9a-f]{64})\nsize (\d{1,16})\n?$/;
+
 /** The oid and size of a Git LFS pointer, or `undefined` when the text is no pointer (so it is content). */
 export function parseLfsPointer(source: string): { oid: string; size: bigint } | undefined {
-  const lines = toLf(source).split("\n");
-  if (!/^version https?:\/\/\S+$/.test(lines[0])) return undefined;
-  const value = (key: string) => lines.find((l) => l.startsWith(`${key} `))?.slice(key.length + 1);
-  const oid = /^sha256:([0-9a-f]{64})$/.exec(value("oid") ?? "")?.[1];
-  const size = value("size");
-  return oid && size && /^\d+$/.test(size) ? { oid, size: BigInt(size) } : undefined;
+  const m = LFS_POINTER.exec(toLf(source));
+  return m ? { oid: m[1], size: BigInt(m[2]) } : undefined;
 }

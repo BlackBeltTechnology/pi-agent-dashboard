@@ -101,6 +101,9 @@ export interface Diagnostic {
   message: string;
 }
 
+/** At most this many diagnostics are reported per file: enough to act on, and bounded for a hostile file. */
+export const MAX_FILE_DIAGNOSTICS = 1000;
+
 export function diag(
   rule: RuleId,
   file: string,

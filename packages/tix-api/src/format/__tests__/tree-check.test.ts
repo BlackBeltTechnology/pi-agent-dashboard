@@ -161,6 +161,7 @@ describe("layout", () => {
       "layout-unexpected-file JNG-10/screenshot.png",
       "layout-missing-entry JNG-20/ticket.md",
     ]);
+    expect(brief(check(tree().set("tickets/T-2/foo.txt", "x")))).toEqual(["layout-missing-entry T-2/events.jsonl", "layout-unexpected-file T-2/foo.txt", "layout-missing-entry T-2/ticket.md"]);
   });
 });
 

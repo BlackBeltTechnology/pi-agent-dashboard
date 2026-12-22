@@ -36,7 +36,8 @@
             "minLength": 1
           }
         }
-      }
+      },
+      "maxItems": 100
     }
   }
 }

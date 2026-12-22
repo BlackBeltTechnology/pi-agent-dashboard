@@ -1,5 +1,5 @@
 /** `comment_themes`: literal phrases matched as whole words in linear time, never a regular expression. */
-import { nfc } from "./helpers.js";
+import { nfc, trimSpaces } from "./helpers.js";
 import { isObject } from "./schemas.js";
 
 /** Only this many UTF-16 code units of a comment are read. */
@@ -9,7 +9,7 @@ export const MAX_PHRASES = 32;
 
 const fold = (s: string): string => nfc(s).toLowerCase();
 
-export const themePhrases = (pattern: string): string[] => pattern.split("|").map((p) => p.replace(/^ +| +$/g, ""));
+export const themePhrases = (pattern: string): string[] => pattern.split("|").map(trimSpaces);
 
 /** Form in which a theme name written on a comment is compared with the configured ones. */
 export const themeKey = fold;
@@ -33,7 +33,17 @@ export function matchThemes(text: string, commentThemes: unknown): string[] {
   if (!Array.isArray(commentThemes)) return [];
   const haystack = fold(text.slice(0, WINDOW));
   const afterWindow = codePointAt(text, WINDOW);
+  const known = new Map<string, boolean>();
+  /** Each distinct phrase is searched once, however many themes name it. */
   const occurs = (phrase: string): boolean => {
+    let found = known.get(phrase);
+    if (found === undefined) {
+      found = search(phrase);
+      known.set(phrase, found);
+    }
+    return found;
+  };
+  const search = (phrase: string): boolean => {
     if (phrase === "") return false;
     for (let at = haystack.indexOf(phrase); at >= 0; at = haystack.indexOf(phrase, at + 1)) {
       const end = at + phrase.length;

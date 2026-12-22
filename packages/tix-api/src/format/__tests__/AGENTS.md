@@ -21,6 +21,7 @@ Test names carry test-plan ids (`E12`, `X3`, `P4`). `*-git` files use real tempo
 | `emitter.test.ts` | Canonical bytes, normalisation, idempotence. See change: add-ticket-common-format. |
 | `events-git.test.ts` | `create` status, same-status moves, autocrlf. See change: add-ticket-common-format. |
 | `events.test.ts` | Line parsing, event shape, fold. See change: add-ticket-common-format. |
+| `hardening.test.ts` | Regressions of security review: crashes, hangs, symlinks, path escapes, fake pointers. See change: add-ticket-common-format. |
 | `helpers.test.ts` | Pinned helper vectors, `stateRank`. See change: add-ticket-common-format. |
 | `hostile-input.budget.test.ts` | 1 s per hostile file, 60 s per tree (nightly). See change: add-ticket-common-format. |
 | `key-roles.test.ts` | `key_roles`, `key-role-*`. See change: add-ticket-common-format. |

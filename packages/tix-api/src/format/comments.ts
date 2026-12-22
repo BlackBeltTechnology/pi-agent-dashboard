@@ -1,6 +1,6 @@
 /** `comments.md` body: one `### <minute> · <author> · <id>` heading per comment, append-only. */
 import { compareIds, nfc } from "./helpers.js";
-import { type Diagnostic, diag } from "./rules.js";
+import { type Diagnostic, diag, MAX_FILE_DIAGNOSTICS } from "./rules.js";
 import { COMMENT_ID, isCalendarDate } from "./shapes.js";
 import { fencedLines, isHeadingUpTo3 } from "./text.js";
 
@@ -29,9 +29,6 @@ function parseHeading(text: string): Pick<Comment, "id" | "author" | "instant"> 
   return { id, author: nfc(author), instant: Date.parse(`${m[1]}T${m[2]}:00Z`) };
 }
 
-/** Enough to act on; a hostile file could otherwise yield a million diagnostics. */
-const MAX_HEADING_PROBLEMS = 1000;
-
 export interface ParsedComments {
   /** First line of the body, the `# Comments on <KEY>` title. */
   title: string;
@@ -53,7 +50,7 @@ export function parseComments(body: string, bodyLine = 1, file = "comments.md"):
     const parsed = heading ? parseHeading(lines[i]) : undefined;
     if (parsed) starts.push({ at: i, heading: parsed });
     else if (heading) {
-      if (diagnostics.length === MAX_HEADING_PROBLEMS) continue;
+      if (diagnostics.length === MAX_FILE_DIAGNOSTICS) continue;
       const message = "a heading of level 1–3 must be `### YYYY-MM-DD HH:MM · <author> · <id>`; demote it to level 4 or fence it";
       diagnostics.push(diag("comment-heading-invalid", file, message, { line: bodyLine + i }));
     } else if (starts.length === 0 && strayLine === undefined && lines[i].trim() !== "") strayLine = bodyLine + i;

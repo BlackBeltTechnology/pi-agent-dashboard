@@ -5,6 +5,7 @@
 import { createRequire } from "node:module";
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
+import { nfc } from "./helpers.js";
 import { type Diagnostic, diag } from "./rules.js";
 
 export const KINDS = ["guide", "ticket", "relations", "comments", "attachments", "event", "config", "binding"] as const;
@@ -46,7 +47,7 @@ const FRONTMATTER_KINDS: ReadonlySet<Kind> = new Set<Kind>(["guide", "ticket", "
 
 const addFormats = ((addFormatsModule as { default?: unknown }).default ?? addFormatsModule) as (ajv: Ajv2020) => void;
 
-function compile(schema: JsonObject, allErrors = true): ValidateFunction {
+export function compile(schema: JsonObject, allErrors = true): ValidateFunction {
   const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors, logger: false });
   addFormats(ajv);
   ajv.addKeyword({ keyword: "formerly" });
@@ -80,10 +81,30 @@ export function compileRepoSchema(
   try {
     const problem = repoSchemaProblem(kind as Kind, schema);
     if (problem) return reject(problem);
+    const { reused } = formerProperties(propertiesOf(schema));
+    if (reused.length > 0) {
+      const message = (n: string) => `\`${n}\` is a property and a \`formerly\` name; a former name is never used again`;
+      return { diagnostics: reused.map((n) => diag("name-reused", file, message(n))) };
+    }
     return { validate: compile(schema as JsonObject) };
   } catch (error) {
     return reject(`the schema does not compile: ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+/** `formerly` names of the properties, with those that are also a property or claimed twice. */
+export function formerProperties(properties: JsonObject) {
+  const former = new Map<string, string>();
+  const reused: string[] = [];
+  const claimed: string[] = [];
+  for (const [name, sub] of Object.entries(properties)) {
+    for (const old of isObject(sub) && Array.isArray(sub.formerly) ? (sub.formerly as string[]).map(nfc) : []) {
+      if (Object.hasOwn(properties, old)) reused.push(old);
+      else if (former.has(old)) claimed.push(old);
+      else former.set(old, name);
+    }
+  }
+  return { former, reused, claimed };
 }
 
 // ── meta-schema ──────────────────────────────────────────────────────────────
@@ -98,10 +119,32 @@ function tooDeep(value: unknown, depth = 0): boolean {
   return false;
 }
 
+/** Cap on subschemas and `enum` values with every `$ref` written out; the largest template has under 300. */
+const MAX_NODES = 2000;
+
+/** Size of a schema with its local `$ref`s expanded, `Infinity` when circular. Counts each node once, so it is linear. */
+export function expandedSize(root: JsonObject): number {
+  const sizes = new Map<unknown, number>();
+  const size = (node: unknown): number => {
+    if (typeof node !== "object" || node === null) return 0;
+    const known = sizes.get(node);
+    if (known !== undefined) return known;
+    // Until it is known, a node that refers back to itself has no finite size.
+    sizes.set(node, Number.POSITIVE_INFINITY);
+    let total = Array.isArray(node) ? node.length : 1;
+    for (const child of Object.values(node)) total += size(child);
+    if (isObject(node) && typeof node.$ref === "string") total += size(resolveRef(node.$ref, root));
+    sizes.set(node, total);
+    return total;
+  };
+  return size(root);
+}
+
 /** The first reason a repo schema is refused, or `undefined`. `template` is a parameter for tests only. */
 export function repoSchemaProblem(kind: Kind, schema: unknown, template = bundledSchema(kind)): string | undefined {
   if (!isObject(schema)) return "the schema is no JSON object";
   if (tooDeep(schema)) return `the schema nests deeper than ${MAX_DEPTH} levels`;
+  if (expandedSize(schema) > MAX_NODES) return `the schema holds more than ${MAX_NODES} subschemas and enum values, or a circular \`$ref\``;
   metaValidator ??= compile(BUNDLED.get("meta") as JsonObject, false);
   if (!metaValidator(schema)) return describeMetaError(metaValidator.errors ?? []);
   if (schema.$id !== `urn:ticket-common:${kind}`) return `\`$id\` must be urn:ticket-common:${kind}`;
@@ -157,6 +200,9 @@ const isObjectSchema = (node: JsonObject): boolean => node.type === "object" || 
 function nodeProblem(node: JsonObject, path: string): string | undefined {
   const at = path || "/";
   if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) return `${at} has a \`$ref\` that is not local (\`#…\`)`;
+  if (node.uniqueItems && !hasScalarType(node.items)) {
+    return `${at} uses \`uniqueItems\` on items without a scalar \`type\``;
+  }
   const typed = ["type", "anyOf", "oneOf", "$ref", "enum", "const", "properties"].some((k) => k in node);
   if (!typed && !path.endsWith("/propertyNames")) return `${at} accepts any value: it needs a \`type\``;
   if (node.type === "array" && !node.items) return `the array at ${at} needs \`items\``;
@@ -167,6 +213,10 @@ function nodeProblem(node: JsonObject, path: string): string | undefined {
 }
 
 const SCALAR_TYPES = new Set(["string", "integer", "number", "boolean", "null"]);
+
+/** ajv compares unique items by hashing only when their `type` says they are scalars. */
+const hasScalarType = (node: unknown): boolean =>
+  isObject(node) && [node.type].flat().every((t) => SCALAR_TYPES.has(t as string));
 
 /** A scalar, or `anyOf` scalars, or a local `$ref` to one. */
 function isScalarSchema(node: unknown, root: JsonObject, hops = 0): boolean {
@@ -305,13 +355,15 @@ export function schemaIssues(errors: readonly ErrorObject[]): SchemaIssue[] {
   const isKeyError = (e: ErrorObject) => e.keyword === "additionalProperties" || e.keyword === "required";
   // Below a failed anyOf, the branch that got furthest explains the failure; plain type mismatches do not.
   const wrappers = new Set(errors.filter((e) => e.keyword === "anyOf").map((e) => e.instancePath));
+  /** Paths with a more telling error at or below them. */
   const explained = new Set<string>();
-  for (const at of wrappers) {
-    if (errors.some((e) => e.instancePath.startsWith(`${at}/`) || (e.instancePath === at && isKeyError(e)))) explained.add(at);
+  for (const e of errors) {
+    if (isKeyError(e)) explained.add(e.instancePath);
+    for (let i = e.instancePath.lastIndexOf("/"); i > 0; i = e.instancePath.lastIndexOf("/", i - 1)) explained.add(e.instancePath.slice(0, i));
   }
   const issues = new Map<string, SchemaIssue>();
   for (const e of errors) {
-    if (explained.has(e.instancePath) && !isKeyError(e)) continue;
+    if (wrappers.has(e.instancePath) && explained.has(e.instancePath) && !isKeyError(e)) continue;
     if (wrappers.has(e.instancePath) && e.keyword === "type") continue;
     const path = pathOf(e);
     let rule: SchemaIssue["rule"] = "schema-value";
@@ -325,7 +377,9 @@ export function schemaIssues(errors: readonly ErrorObject[]): SchemaIssue[] {
       rule = "schema-missing-key";
       message = "is required";
     } else if (e.keyword === "const" || e.keyword === "enum") {
-      message = `must be ${JSON.stringify(e.params.allowedValue ?? e.params.allowedValues)}`;
+      const allowed: unknown[] = e.params.allowedValues ?? [e.params.allowedValue];
+      const shown = allowed.slice(0, 10).map((v) => JSON.stringify(v));
+      message = `must be ${shown.join(" or ")}${allowed.length > shown.length ? " or another listed value" : ""}`;
     } else if (e.keyword === "anyOf") {
       message = "has the wrong type or format";
     }

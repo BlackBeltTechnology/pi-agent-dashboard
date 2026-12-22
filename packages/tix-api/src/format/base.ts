@@ -7,7 +7,7 @@ import { parseEvents, type TicketEvent } from "./events.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { keyPrefix } from "./shapes.js";
-import { decodeLines, decodeUtf8, type FolderEntry, Source, type TreeRef } from "./source.js";
+import { decodeLines, decodeUtf8, type FolderEntry, MAX_PARSED_BYTES, Source, type TreeRef } from "./source.js";
 import { toLf } from "./text.js";
 import { parseYamlFile } from "./yaml-file.js";
 
@@ -52,7 +52,8 @@ export class BaseCheck {
   /** The base's `config.yaml`, when it has a readable one. */
   config(): ConfigModel | undefined {
     if (this.model === null) {
-      const text = this.textOf(this.source, CONFIG_FILE);
+      const bytes = this.source.tracked.has(CONFIG_FILE) ? this.source.bytes(CONFIG_FILE) : undefined;
+      const text = bytes && bytes.length <= MAX_PARSED_BYTES ? decodeUtf8(bytes) : undefined;
       const data = text === undefined ? undefined : parseYamlFile(text, CONFIG_FILE).data;
       this.model = data && configModel(data);
     }
@@ -135,8 +136,9 @@ export class BaseCheck {
     const base = read(this.source);
     if (base.size === 0) return;
     const tree = blocks(comments ?? []);
+    const lines = new Map(comments?.map((c) => [c.id, c.line]));
     for (const id of this.changedEntries(base, tree, this.merge && read(this.merge.source))) {
-      const line = comments?.find((c) => c.id === id)?.line;
+      const line = lines.get(id);
       const message = `the comment ${id} was ${tree.has(id) ? "changed" : "removed"}; comments are append-only`;
       this.push(diag("comment-changed", path, message, line === undefined ? {} : { line }));
     }
@@ -158,8 +160,9 @@ export class BaseCheck {
       const [before, after] = [hash(this.source, file), hash(this.tree, file)];
       if (typeof before === "object" && typeof after === "object" && before.oid !== after.oid) changed.add(row.id);
     }
+    const lines = new Map(attachments?.map((r) => [r.id, r.line]));
     for (const id of changed) {
-      const line = attachments?.find((r) => r.id === id)?.line;
+      const line = lines.get(id);
       const message = `the attachment ${id} was ${tree.has(id) ? "changed" : "removed"}; a stored attachment is never overwritten`;
       this.push(diag("attachment-overwritten", path, message, line === undefined ? {} : { line }));
     }

@@ -21,11 +21,15 @@ check(tree());
 describe("one hostile file (P2, P3, P14)", () => {
   const frontmatter = (lines: string) => edit(tree(), TICKET, "\n---\n#", `\n${lines}\n---\n#`);
   const deep = (open: string, close: string, n: number) => open.repeat(n) + close.repeat(n);
-  const badSchema = () => {
-    const s = JSON.stringify({ ...schema("ticket"), pattern: "(a+)+$", $ref: "https://evil.example/x" });
-    const n = Math.floor((7.9 * MIB - s.length) / 12);
-    return s.replace(/}$/, `,"x":${deep('{"x":', "}", n)}}`.replace('{"x":}', "{}"));
+  const inConfig = (content: string) => tree().set("tickets/config.yaml", content);
+  const HEADER = "| id | file | location | size | type | sha256 | author | created |\n|---|---|---|---|---|---|---|---|\n";
+  const commented = (body: string, author = "Ann") => `---\nschema: comments\nkey: T-1\n---\n# Comments on T-1\n\n### 2026-01-01 10:00 · ${author} · c-1\n${body}\n`;
+  const withTicketSchema = (change: (s: Json) => unknown, line = "zz: 1") => {
+    const s = schema("ticket");
+    change(s);
+    return frontmatter(line).set("tickets/.schema/ticket.json", JSON.stringify(s));
   };
+  const doubling = (levels: number) => Object.fromEntries(Array.from({ length: levels }, (_, i) => [`d${i}`, i ? { anyOf: [{ $ref: `#/$defs/d${i - 1}` }, { $ref: `#/$defs/d${i - 1}` }] } : { type: "string" }]));
   it.each<[string, () => Files, string]>([
     ["a 1 MiB frontmatter block", () => frontmatter(`x: ${"a".repeat(MIB)}`), "size-limit"],
     ["an alias bomb", () => frontmatter(Array.from({ length: 9 }, (_, i) => `a${i}: &a${i} [${Array(9).fill(i ? `*a${i - 1}` : "x").join(", ")}]`).join("\n")), "yaml-profile"],
@@ -35,13 +39,25 @@ describe("one hostile file (P2, P3, P14)", () => {
     ["8 MiB of headings", () => tree().set("tickets/T-1/comments.md", `---\nschema: comments\nkey: T-1\n---\n# Comments on T-1\n${"### x · ".repeat(120)}\n`.repeat(1).padEnd(7 * MIB, "### x\n")), "comment-heading-invalid"],
     ["a comment heading of 7 MiB", () => tree().set("tickets/T-1/comments.md", `---\nschema: comments\nkey: T-1\n---\n# Comments on T-1\n### 2026-01-01 10:00 · ${" · ".repeat((7 * MIB) / 4)}\n`), "comment-heading-invalid"],
     ["an attachment row of 7 MiB", () => tree().set("tickets/T-1/attachments.md", `---\nschema: attachments\nkey: T-1\n---\n\n| id | file | location | size | type | sha256 | author | created |\n|---|---|---|---|---|---|---|---|\n${"| a ".repeat((7 * MIB) / 4)}|\n`), "attachment-row"],
-    ["a deeply nested schema with a pattern", () => tree().set("tickets/.schema/ticket.json", badSchema()), "meta-schema"],
-    ["a wide schema", () => tree().set("tickets/.schema/ticket.json", JSON.stringify({ ...schema("ticket"), x: Array.from({ length: 700_000 }, (_, i) => i) })), "meta-schema"],
-    ["a nested config.yaml", () => tree().set("tickets/config.yaml", `a: ${deep("[", "]", 10_000)}`), "frontmatter-parse"],
-    ["a wide map in config.yaml", () => tree().set("tickets/config.yaml", Array.from({ length: 11_000 }, (_, i) => `k${i}: v`).join("\n")), "schema-unknown-key"],
-    ["a config.yaml of 7 MiB", () => tree().set("tickets/config.yaml", "k: v\n".repeat((7 * MIB) / 5)), "size-limit"],
-    ["a flow list in .frontmatter.yaml", () => tree().set("tickets/.frontmatter.yaml", `rules: [${"x,".repeat(65_000)}]`), "schema-value"],
-    ["many rules in .frontmatter.yaml", () => tree().set("tickets/.frontmatter.yaml", `root: tickets\nclosed: true\nrules:\n${Array.from({ length: 2500 }, (_, i) => `  - {glob: "**/*a*a*a*${i}*.md", schema: x}\n`).join("")}`), "schema-unbound"],
+    ["a deeply nested schema", () => tree().set("tickets/.schema/ticket.json", deep('{"x":', "}", 9000).replace('{"x":}', "{}")), "meta-schema"],
+    ["a schema of 7 MiB", () => tree().set("tickets/.schema/ticket.json", JSON.stringify(Array.from({ length: 700_000 }, (_, i) => i))), "size-limit"],
+    ["a wide schema", () => withTicketSchema((s) => Object.assign(s.properties, Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [`p${i}`, { type: "string" }])))), "schema-unknown-key"],
+    ["a schema doubling at every level", () => withTicketSchema((s) => (s.$defs = doubling(27))), "meta-schema"],
+    ["a circular schema", () => withTicketSchema((s) => (s.properties.x = { $ref: "#/properties/x" })), "meta-schema"],
+    ["many branches over many items", () => withTicketSchema((s) => (s.properties.x = { type: "array", items: { anyOf: Array.from({ length: 800 }, () => ({ type: "integer" })) } }), `x: [${"a, ".repeat(18_000)}a]`), "schema-value"],
+    ["a nested config.yaml", () => inConfig(`a: ${deep("[", "]", 10_000)}`), "frontmatter-parse"],
+    ["nested keys", () => inConfig(`${"? ".repeat(40)}a`), "yaml-profile"],
+    ["stray brackets", () => inConfig(`a: ${"]".repeat(65_000)}`), "frontmatter-parse"],
+    ["a wide map in config.yaml", () => inConfig(Array.from({ length: 5700 }, (_, i) => `k${i}: v`).join("\n")), "schema-unknown-key"],
+    ["wrong items in config.yaml", () => inConfig(`types: [${"1,".repeat(32_000)}]`), "schema-missing-key"],
+    ["a config.yaml of 7 MiB", () => inConfig("k: v\n".repeat((7 * MIB) / 5)), "size-limit"],
+    ["a flow list in .frontmatter.yaml", () => tree().set("tickets/.frontmatter.yaml", `rules: [${"x,".repeat(32_000)}]`), "schema-value"],
+    ["many rules in .frontmatter.yaml", () => tree().set("tickets/.frontmatter.yaml", `root: tickets\nclosed: true\nrules:\n${Array.from({ length: 1500 }, (_, i) => `  - {glob: "**/*a*a*${i}*.md", schema: x}\n`).join("")}`), "schema-unbound"],
+    ["8 MiB of blank event lines", () => tree().set(EVENTS, "\n".repeat(7.9 * MIB)), "event-parse"],
+    ["8 MiB of broken event lines", () => tree().set(EVENTS, "x\n".repeat(3.9 * MIB)), "event-parse"],
+    ["quotes inside a theme", () => tree().set("tickets/T-1/comments.md", commented(`themes: a${"'".repeat(4 * MIB)}b`)), "schema-missing-key"],
+    ["combining marks in an author", () => tree().set("tickets/T-1/comments.md", commented("x", "\u0301\u0316".repeat(200_000))), "schema-missing-key"],
+    ["a digit run in an attachment row", () => tree().set("tickets/T-1/attachments.md", `---\nschema: attachments\nkey: T-1\n---\n\n${HEADER}| 1 | a | https://x.example | ${"1".repeat(7 * MIB)} | a | | a | 2026-01-01T10:00:00Z |\n`), "attachment-row"],
     ["a 1 MiB folder name", () => tree().set(`tickets/${"A".repeat(MIB)}-1/ticket.md`, "x"), "key-invalid"],
     ["a 1 MiB comment id", () => tree().set("tickets/T-1/comments.md", `---\nschema: comments\nkey: T-1\n---\n# Comments on T-1\n\n### 2026-01-01 10:00 · Ann · c-${"1".repeat(MIB)}\n`), "comment-heading-invalid"],
   ])("returns an error for %s within 1 s", { timeout: 60_000 }, (_name, build, rule) => {

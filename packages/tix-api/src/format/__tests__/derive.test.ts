@@ -441,6 +441,8 @@ describe("relations.md", () => {
     expect(result.derived).toBeUndefined();
     const named = relations([change("openspec/changes/x", "a|b\nc")]);
     expect(named?.body).toContain("| a\\|b c | [openspec");
+    const html = relations([change("openspec/changes/x", "[ok](javascript:alert(1)) <img src=x>")]);
+    expect(html?.body).toContain("| \\[ok\\](javascript:alert(1)) \\<img src=x\\> | [openspec");
   });
 });
 

@@ -1,7 +1,7 @@
 /** `events.jsonl`: line parsing, the closed event shape, and the fold (spec "Event lines" … "Links fold as a set"). */
 import { type ConfigModel, configModel, type TicketConfig } from "./config.js";
 import { compareKeys, compareStrings, nfc } from "./helpers.js";
-import { type Diagnostic, diag, type RuleId } from "./rules.js";
+import { type Diagnostic, diag, MAX_FILE_DIAGNOSTICS, type RuleId } from "./rules.js";
 import { isObject, type JsonObject } from "./schemas.js";
 import {
   COMMIT,
@@ -145,18 +145,20 @@ function linkProblem(event: JsonObject): Problem | undefined {
   return emailProblem(event);
 }
 
-/** Does the top-level object of a valid JSON text repeat a member name? `JSON.parse` silently keeps the last one. */
+/** Does an object in a valid JSON text repeat a member name? `JSON.parse` silently keeps the last one. */
 function duplicateMember(json: string): string | undefined {
   const scopes: (Set<string> | undefined)[] = [];
-  const strings = /"(?:[^"\\]|\\.)*"|[{}[\]]/g;
-  for (let m = strings.exec(json); m; m = strings.exec(json)) {
+  const tokens = /"(?:[^"\\]|\\.)*"|[{}[\]]/g;
+  const colon = /\s*:/y;
+  for (let m = tokens.exec(json); m; m = tokens.exec(json)) {
     const token = m[0];
     if (token === "{") scopes.push(new Set());
     else if (token === "[") scopes.push(undefined);
     else if (token === "}" || token === "]") scopes.pop();
     else {
+      colon.lastIndex = tokens.lastIndex;
       const names = scopes.at(-1);
-      if (!names || !/^\s*:/.test(json.slice(strings.lastIndex, strings.lastIndex + 32))) continue;
+      if (!names || !colon.test(json)) continue;
       const name = JSON.parse(token) as string;
       if (names.has(name)) return name;
       names.add(name);
@@ -237,8 +239,8 @@ export function parseEvents(source: string, file = "events.jsonl"): ParsedEvents
     diagnostics.push(diag("conflict-marker", file, "git conflict markers in events.jsonl", { line: conflict[0] + 1 }));
   }
 
-  lines.forEach((raw, index) => {
-    if (conflict?.includes(index)) return;
+  for (const [index, raw] of lines.entries()) {
+    if (conflict?.includes(index)) continue;
     const line = index + 1;
     const read = readLine(raw);
     if (read.problem) {
@@ -247,15 +249,17 @@ export function parseEvents(source: string, file = "events.jsonl"): ParsedEvents
     }
     if (!read.event) {
       complete = false;
-      return;
+      // The folder cannot be folded any more, and a million bad lines need no million diagnostics.
+      if (diagnostics.length >= MAX_FILE_DIAGNOSTICS) break;
+      continue;
     }
     const event: TicketEvent = { ...read.event, line };
     const twins = byId.get(event.id) ?? new Map<string, TicketEvent>();
     byId.set(event.id, twins);
-    if (twins.has(contentOf(event))) return;
+    if (twins.has(contentOf(event))) continue;
     twins.set(contentOf(event), event);
     events.push(event);
-  });
+  }
 
   if (!terminated && !diagnostics.some((d) => d.line === lines.length)) {
     diagnostics.push(diag("event-line-end", file, "the last line does not end in a newline", { line: lines.length }));
