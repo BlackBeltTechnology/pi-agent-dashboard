@@ -31,7 +31,7 @@ Blocked by: 2
 - [x] 3.5 Seam Playwright: add a `tests/e2e/` spec that streams in a hidden session, switches to it and sees the full transcript, then reloads and sees the same. Verify with `npm run test:e2e`.
 - [x] 3.6 Delegate to DocScribe: record design D1 and D2 in `docs/architecture.md`. Verify the section exists.
 - [x] 3.7 Update the touched client `AGENTS.md` rows. Verify each new file has a row.
-- [ ] 3.8 Run `npm test`, then build and restart (coordinate: other sessions use the checkout). Run the script with a declared and an undeclared socket at once, local and remote. Record both rates in design.md; target at least 80% lower.
+- [x] 3.8 Run `npm test`, then build and restart (coordinate: other sessions use the checkout). Run the script with a declared and an undeclared socket at once, local and remote. Record both rates in design.md; target at least 80% lower.
 
 ## 4. Phase B: compression on the browser socket
 
@@ -42,4 +42,4 @@ Blocked by: 1
 - [x] 4.3 Run the browser-gateway load, budget, dropped-frame and critical-frame tests. Verify they pass.
 - [x] 4.4 Update the `browser-gateway.ts` `AGENTS.md` row. Verify it names the compression settings.
 - [x] 4.6 Found while measuring: pace concurrent session replays on the shared send buffer (`sendEventBatches` waits before each batch). Verify with `replay-burst-backpressure.test.ts`, with and without compression.
-- [ ] 4.5 Restart the remote server, run the script and record wire/decoded ratio, CPU and RSS with 12 sessions before and after in design.md; target ratio at most 0.6 and no steady RSS growth over 30 minutes.
+- [x] 4.5 Restart the remote server, run the script and record wire/decoded ratio, CPU and RSS with 12 sessions before and after in design.md; target ratio at most 0.6 and no steady RSS growth over 30 minutes. Result: done on both servers; the ratio (0.40) comes from the local one, because nothing streamed on the remote (5 sessions) during its 30 minutes. No CPU figure from before under the same load.

@@ -18,24 +18,17 @@ export function useVisibleTranscriptsDispatcher({ connectionStatus, send }: UseV
   useEffect(() => {
     if (connectionStatus !== "connected") return;
     let lastDeclared: string | undefined;
-    let queued = false;
     let active = true;
 
     const declare = () => {
       const sessionIds = document.visibilityState === "hidden" ? [] : visibleTranscriptIds();
       const key = JSON.stringify(sessionIds);
-      if (key === lastDeclared) return;
+      if (!active || key === lastDeclared) return;
       lastDeclared = key;
       send({ type: "visible_transcripts", sessionIds });
     };
-    const schedule = () => {
-      if (queued) return;
-      queued = true;
-      queueMicrotask(() => {
-        queued = false;
-        if (active) declare();
-      });
-    };
+    // After the current task, so an unmount + mount is seen as one change.
+    const schedule = () => queueMicrotask(declare);
 
     declare();
     const unsubscribe = subscribeVisibleTranscripts(schedule);
