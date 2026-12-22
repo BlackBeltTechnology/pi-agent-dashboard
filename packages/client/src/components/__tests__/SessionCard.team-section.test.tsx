@@ -19,7 +19,7 @@ const claim = plugin?.claims.find((c) => c.slot === "session-card-team");
 
 function renderCard(refs: Record<string, unknown>) {
   const registry = createSlotRegistry();
-  registry.registerPlugin({ id: "agent-teams", displayName: "Agent Teams", cardSections: (plugin?.manifest as { cardSections?: never[] }).cardSections });
+  registry.registerPlugin({ id: "agent-teams", displayName: "Agent Teams", cardSections: (plugin?.manifest as { cardSections?: never[] } | undefined)?.cardSections });
   registry.addClaim({ pluginId: "agent-teams", priority: 100, slot: "session-card-team", predicate: claim?.predicate, Component: () => <span data-testid="team-claim" /> });
   const session = { id: "s1", cwd: "/repo", source: "tui", status: "active", startedAt: 1, tokensIn: 0, tokensOut: 0, cost: 0, ...refs } as unknown as DashboardSession;
   render(
