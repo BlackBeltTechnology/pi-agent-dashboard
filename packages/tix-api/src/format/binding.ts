@@ -17,13 +17,16 @@ export function kindOfPath(path: string): Kind | undefined {
     : undefined;
 }
 
-/** Match one path segment against a segment with `*` wildcards: literal pieces in order, found by `indexOf`. */
-function matchSegment(glob: string, text: string): boolean {
-  const pieces = glob.split("*");
-  if (pieces.length === 1) return glob === text;
+/** One segment of a glob: the literal texts between its `*`, or `**` for any number of segments. */
+type Segment = "**" | { pieces: string[]; length: number };
+
+/** Literal pieces in order, found by `indexOf`. */
+function matchSegment({ pieces, length }: Exclude<Segment, "**">, text: string): boolean {
+  if (text.length < length) return false;
   const first = pieces[0];
+  if (pieces.length === 1) return first === text;
   const last = pieces[pieces.length - 1];
-  if (text.length < first.length + last.length || !text.startsWith(first) || !text.endsWith(last)) return false;
+  if (!text.startsWith(first) || !text.endsWith(last)) return false;
   const end = text.length - last.length;
   let at = first.length;
   for (const piece of pieces.slice(1, -1)) {
@@ -36,20 +39,33 @@ function matchSegment(glob: string, text: string): boolean {
 
 const MAX_GLOB = 1024;
 
+/** Split a glob once, for all paths. `undefined` when it is too long to match anything. */
+function parseGlob(glob: string): Segment[] | undefined {
+  if (glob.length > MAX_GLOB) return undefined;
+  return glob
+    .split("/")
+    .filter((s, i, all) => s !== "**" || all[i - 1] !== "**")
+    .map((s) => {
+      if (s === "**") return s;
+      const all = s.split("*");
+      const pieces = all.filter((piece, i) => piece !== "" || i === 0 || i === all.length - 1);
+      return { pieces, length: pieces.join("").length };
+    });
+}
+
 /** `**` spans any number of segments; paths have at most three, so trying again costs little. */
-function matchGlob(glob: string, path: string): boolean {
-  if (glob.length > MAX_GLOB) return false;
-  const globs = glob.split("/").filter((s, i, all) => s !== "**" || all[i - 1] !== "**");
+function matchGlob(globs: readonly Segment[], path: string): boolean {
   const parts = path.split("/");
   let g = 0;
   let p = 0;
   let star = -1;
   let mark = 0;
   while (p < parts.length) {
-    if (globs[g] === "**") {
+    const glob = globs[g];
+    if (glob === "**") {
       star = g++;
       mark = p;
-    } else if (g < globs.length && matchSegment(globs[g], parts[p])) {
+    } else if (glob && matchSegment(glob, parts[p])) {
       g++;
       p++;
     } else if (star >= 0) {
@@ -103,7 +119,8 @@ export function checkBinding(binding: JsonObject, view: SchemaView, paths: reado
   const probes = new Map<string, Kind>([...paths.map((path) => [path, kindOfPath(path) as Kind] as const), ...FIXED_PATHS]);
   const bound = new Set<string>();
   for (const rule of bindingRules(binding)) {
-    const matched = [...probes].filter(([path]) => matchGlob(rule.glob, path));
+    const glob = parseGlob(rule.glob);
+    const matched = glob ? [...probes].filter(([path]) => matchGlob(glob, path)) : [];
     for (const [path] of matched) bound.add(path);
     const problem = ruleProblem(rule, new Set(matched.map(([, kind]) => kind)));
     if (problem) out.push(diag("schema-unbound", BINDING_FILE, problem));

@@ -22,6 +22,7 @@ import { RELATION_NAME, urlProblem } from "./shapes.js";
 
 /** A schema ready to validate with. Without a usable repo schema only the core keys are checked. */
 export interface SchemaView {
+  kind: Kind;
   /** The repo schema passed every check, so its repo-owned keys count. */
   trusted: boolean;
   validate: ValidateFunction;
@@ -41,6 +42,7 @@ function coreView(kind: Kind): SchemaView {
   let view = coreViews.get(kind);
   if (!view) {
     view = {
+      kind,
       trusted: false,
       validate: bundledValidator(kind),
       schema: bundledSchema(kind),
@@ -71,7 +73,7 @@ function buildView(kind: Kind, schema: unknown): SchemaView {
   const { former, claimed } = formerProperties(properties);
   const file = `tickets/.schema/${kind}.json`;
   const problems = claimed.map((n) => diag("name-former-claimed", file, `two properties claim the former name \`${n}\``));
-  return { trusted: true, validate, schema: schema as JsonObject, properties, former, diagnostics: problems };
+  return { kind, trusted: true, validate, schema: schema as JsonObject, properties, former, diagnostics: problems };
 }
 
 /** Above this many schema nodes × data values, collecting every error could take seconds; the first one must do. */
@@ -84,7 +86,7 @@ function valueCount(data: unknown): number {
   return Object.values(data).reduce((n: number, child) => n + valueCount(child), 1);
 }
 
-/** Drop every `additionalProperties: false`: callers ignore unknown keys of a core-only view, so none may come first. */
+/** Without any `additionalProperties: false`: callers ignore the unknown keys of a core-only view. */
 function opened(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(opened);
   if (!isObject(node)) return node;
@@ -93,14 +95,22 @@ function opened(node: unknown): unknown {
   );
 }
 
-/** Core-only: likewise for the relation names, which are repo-owned keys of the top level. */
-const coreOnly = ({ additionalProperties: _, ...schema }: JsonObject): JsonObject => opened(schema) as JsonObject;
+/**
+ * What a core-only view reports, and nothing else: with one error to give, it must not be one that callers ignore. So
+ * the repo-owned keys go, those of the template and the relation names included.
+ */
+function coreOnly(kind: Kind, { additionalProperties: _, ...schema }: JsonObject): JsonObject {
+  const core = new Set(coreKeys(kind));
+  const properties = Object.fromEntries(Object.entries(propertiesOf(schema)).filter(([name]) => core.has(name)));
+  const required = ((schema.required as string[] | undefined) ?? []).filter((name) => core.has(name));
+  return opened({ ...schema, properties, required }) as JsonObject;
+}
 
 /** Every way the data breaks the schema, or only the first for data and schemas of hostile size. */
-export function issuesOf({ schema, trusted, validate }: SchemaView, data: JsonObject): SchemaIssue[] {
+export function issuesOf({ kind, schema, trusted, validate }: SchemaView, data: JsonObject): SchemaIssue[] {
   let run = validate;
   if (expandedSize(schema) * valueCount(data) > MAX_ERROR_WORK) {
-    run = failFast.get(schema) ?? compile(trusted ? schema : coreOnly(schema), false);
+    run = failFast.get(schema) ?? compile(trusted ? schema : coreOnly(kind, schema), false);
     failFast.set(schema, run);
   }
   return run(data) ? [] : schemaIssues(run.errors ?? []);

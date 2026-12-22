@@ -113,6 +113,13 @@ it("resolves 1,000 former names over 10,000 events within 2 s (P10)", { timeout:
   expect(ms).toBeLessThanOrEqual(2000);
 });
 
+it("does not list every directory of long change paths", { timeout: 60_000 }, () => {
+  const long = Array.from({ length: 1000 }, (_, i): [string, string] => [`r${i}/openspec/changes/${"a/".repeat(2030)}f`, "x"]);
+  const { found, ms } = timed(new Map([...tree(), ...long]));
+  expect(found).toEqual([]);
+  expect(ms).toBeLessThanOrEqual(FILE_BUDGET_MS);
+});
+
 describe("6,320 tickets within 60 s", () => {
   it("with links, a long history, a base and a merge base (P1, P5, P6)", { timeout: 600_000 }, () => {
     const files = syntheticTree({ links: 5, longHistory: 1000 });

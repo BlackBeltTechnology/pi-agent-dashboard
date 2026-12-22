@@ -149,7 +149,12 @@ export class Source {
   size(path: string): number | undefined {
     const { adapter } = this.ref;
     if (!adapter.size || !this.isFile(path)) return undefined;
-    return this.attempt(path, () => adapter.size?.(path));
+    return this.attempt(path, () => {
+      const size: unknown = adapter.size?.(path);
+      if (isThenable(size)) return size as never;
+      if (typeof size !== "number" || !(size >= 0)) throw new Error("the adapter returned no size");
+      return size;
+    });
   }
 
   bytes(path: string): Uint8Array | undefined {
@@ -174,6 +179,7 @@ export class Source {
     const done = this.attempt(path, () => {
       for (const chunk of adapter.chunks?.(path) ?? []) {
         if (isThenable(chunk)) throw new Error("the adapter streams promises; it must be synchronous");
+        if (!(chunk instanceof Uint8Array)) throw new Error("the adapter streams no bytes");
         if (!each(chunk)) break;
       }
       return true;

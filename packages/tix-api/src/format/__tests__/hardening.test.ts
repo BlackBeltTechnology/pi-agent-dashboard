@@ -176,16 +176,43 @@ describe("findings of the third security review", () => {
     expect(slug(`a${`${"\u0301".repeat(30)}\uFF9E`.repeat(20_000)}b`)).toBe("ab");
     expect(slug("Ünïcode ﬁle Ⅳ")).toBe("unicode-file-iv");
   });
-  it("shows a core error however large the rest is", () => {
+  it.each([
+    ["an unknown key", /$^/m, "zzz: 1"],
+    ["a missing repo-owned key", /^type: .*\n/m, ""],
+    ["a repo-owned key of another type", /^priority: .*\n/m, "priority: [1]"],
+  ])("shows a core error behind %s, however large the rest is", (_name, dropped, line) => {
     for (const items of [10, 30_000]) {
       const files = tree();
       edit(files, "tickets/T-1/ticket.md", /^status: .*$/m, "status: [1]");
       edit(files, "tickets/T-1/ticket.md", /^labels: .*\n/m, "");
-      const big = text(files, "tickets/T-1/ticket.md").replace("\n---\n#", `\nzzz: 1\nlabels: [${"a,".repeat(items)}a]\n---\n#`);
+      const big = text(files, "tickets/T-1/ticket.md").replace(dropped, "").replace("\n---\n#", `\n${line ? `${line}\n` : ""}labels: [${"a,".repeat(items)}a]\n---\n#`);
       const { state, diagnostics } = readFolderState({ "ticket.md": big }, config());
       expect(rules(diagnostics)).toContain("schema-value");
       expect(state).toBeUndefined();
     }
+  });
+  it("finds the directory of a change by its tracked files", () => {
+    const files = tree({ tickets: { "T-1": { events: [create(), { op: "link", change: "x", path: "sub/openspec/changes/x" }, { op: "link", change: "y", path: "openspec/changes/y" }] } } });
+    const run = (...tracked: string[]) => rules(checkTree(adapter(files), [...files.keys(), ...tracked]));
+    expect(run("sub/openspec/changes/x/a.md", "openspec/changes/y/b/c.md")).toEqual([]);
+    expect(run("sub/openspec/changes/x-1/a.md", "openspec/changes/y")).toEqual(["change-path-missing", "change-path-missing"]);
+  });
+  it("reports an adapter whose size or chunks are of a wrong type", () => {
+    const row = ["1", "s.png", "attachments/1-s.png", "10", "image/png", OID, "Jane Doe", "2026-11-06T10:00:00Z"];
+    const files = tree({ tickets: { "T-1": { attachments: [row], files: { "1-s.png": "x".repeat(10) } } } });
+    const run = (change: Json) => rules(checkTree(Object.assign(adapter(files), change), [...files.keys()]));
+    for (const size of [Object.create(null), Symbol("x"), "10", Number.NaN]) expect(run({ size: () => size })).toContain("read-failed");
+    for (const chunk of ["text", new Uint16Array(4), null]) expect(run({ chunks: () => [chunk] })).toContain("read-failed");
+  });
+  it("matches globs of any shape", () => {
+    const bound = (glob: string) => {
+      const files = tree();
+      const parts = text(files, "tickets/.frontmatter.yaml").split('"*/ticket.md"');
+      expect(parts).toHaveLength(2);
+      return check(files.set("tickets/.frontmatter.yaml", parts.join(JSON.stringify(glob)))).length === 0;
+    };
+    for (const glob of ["*/ticket.md", "**/ticket.md", "*/t**t.md", "*/*ick*.md", "**/*/**/ticket.md", "T-*/ticket*"]) expect(bound(glob), glob).toBe(true);
+    for (const glob of ["*/*/ticket.md", "*/ticket.md*x", "*/*t*t*t*t*.md", "ticket.md"]) expect(bound(glob), glob).toBe(false);
   });
   it("reports an adapter that answers with no entry type", () => {
     for (const answer of ["other", 42, true, {}, "FILE", null]) {

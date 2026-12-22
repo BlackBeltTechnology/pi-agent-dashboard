@@ -76,7 +76,8 @@ interface FolderResult {
 class TreeCheck {
   private readonly tree: Source;
   private readonly base?: BaseCheck;
-  private readonly changeDirs: ReadonlySet<string>;
+  /** Tracked files of openspec changes, sorted. */
+  private readonly changeFiles: readonly string[];
   private readonly usage = new Usage();
   private views = {} as Record<Kind, SchemaView>;
   private model?: ConfigModel;
@@ -104,7 +105,7 @@ class TreeCheck {
     this.folders = this.checkLayout();
     // A merge base alone means nothing.
     if (options.base) this.base = new BaseCheck(options.base, options.mergeBase, this.tree, this.push);
-    this.changeDirs = changeDirectories(this.tree.tracked);
+    this.changeFiles = [...this.tree.tracked].filter((path) => path.includes("openspec/changes/")).sort();
   }
 
   private report(rule: RuleId, file: string, message: string, extra?: Parameters<typeof diag>[3]): void {
@@ -718,24 +719,22 @@ class TreeCheck {
       }
     }
     for (const { path } of fold.changes) {
-      if (!this.changeDirs.has(path)) this.report("change-path-missing", file, `no tracked file under the change ${path}`);
+      if (!hasFileUnder(this.changeFiles, path)) this.report("change-path-missing", file, `no tracked file under the change ${path}`);
     }
   }
 }
 
-/** No system can check out a longer path; every prefix of one costs its length. */
-const MAX_PATH = 4096;
-
-/** Every directory of a tracked file that looks like an openspec change. */
-function changeDirectories(tracked: ReadonlySet<string>): Set<string> {
-  const out = new Set<string>();
-  for (const path of tracked) {
-    const at = path.indexOf("openspec/changes/");
-    if (at < 0) continue;
-    const from = at + "openspec/changes/".length;
-    for (let i = path.indexOf("/", from); i >= 0 && i <= MAX_PATH; i = path.indexOf("/", i + 1)) out.add(path.slice(0, i));
+/** Is there a tracked file under this directory? `sorted` holds paths in code unit order; no list of directories is built. */
+function hasFileUnder(sorted: readonly string[], directory: string): boolean {
+  const prefix = `${directory}/`;
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] < prefix) low = middle + 1;
+    else high = middle;
   }
-  return out;
+  return sorted[low]?.startsWith(prefix) ?? false;
 }
 
 /** Compiling eight schemas costs more than checking a small tree, and a server checks the same repo again and again. */
