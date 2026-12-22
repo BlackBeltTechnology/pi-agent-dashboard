@@ -2,178 +2,6 @@
 
 ## MODIFIED Requirements
 
-### Requirement: OpenSpec phase shown once
-
-The tags line SHALL render only user tags. The OpenSpec phase SHALL be shown only on the change line. The `openspec` section SHALL gate the change line of desktop rows and the documents and tasks lines. The `openspec-badge` section SHALL keep gating the phase: on the change line, or on a line of its own that names phase, change and task count when the change line is hidden or names another change.
-
-#### Scenario: Phase without tags
-
-- **GIVEN** a session with an OpenSpec phase and no user tags, `openspec-badge` and `tags` visible
-- **WHEN** the session is selected
-- **THEN** the phase SHALL appear once, on the line that names the change
-- **AND** no tags line SHALL render
-
-#### Scenario: Hiding OpenSpec removes the phase entirely
-
-- **GIVEN** `openspec` and `openspec-badge` hidden and `tags` visible
-- **WHEN** a session with an OpenSpec phase and one user tag renders
-- **THEN** no change line SHALL render and the tags line SHALL show the user tag only
-
-### Requirement: Toggleable section set
-
-The system SHALL expose visibility control for these sections.
-
-Session card:
-- built-in subcards and lines: `openspec` (the change line of desktop rows, and the documents and tasks lines of the selected row), `openspec-badge` (the phase, the line of a detected change, and the change line of phone rows), `git` (branch and pull request lines, and the branch of a worktree row), `process`, `tags` (tags line), `spawn` (the New session / New worktree session items of the desktop session actions menu, formerly the `+Session` / `+Worktree` buttons);
-- plugin subcards: `kb`, `memory`, and `status` (the STATUS subcard as a whole), plus every section a loaded plugin declares in its manifest `cardSections` (for example `flows`, declared by the flows plugin; see `plugin-manifest-registries`);
-- per-plugin entries: `badge-<pluginId>` for each plugin contributing to the session-card badge area, and `actionbar-<pluginId>` for each plugin contributing to the `session-card-action-bar` slot (rendered in the session actions menu's PLUGINS group).
-
-Directory (folder) card: `folder-git`, `folder-banner`, `folder-openspec`, `folder-create`, `folder-ended`, and `pill-<pluginId>` for each plugin contributing a folder pill.
-
-Per-plugin ids SHALL be formed from the contributing plugin's id and SHALL satisfy the section-id validation rule; a plugin whose derived id would be invalid SHALL NOT get a switch and its contribution SHALL stay visible.
-
-Core SHALL NOT list a plugin-declared section id in `CARD_SECTION_IDS` or the client section meta. A stored value for a declared id SHALL be kept while its plugin is absent.
-
-The context usage bar SHALL NOT be part of this set; it remains governed by the existing display preference.
-
-#### Scenario: Context usage bar is not duplicated
-
-- **WHEN** the Session cards settings page renders
-- **THEN** no Show/Hide control for the context usage bar SHALL render
-- **AND** a link to the display preference that governs it SHALL render
-
-#### Scenario: Per-plugin badge switch
-
-- **GIVEN** the automation and goal plugins both contribute session-card badges
-- **WHEN** the user hides `badge-automation` globally
-- **THEN** automation badges SHALL NOT render on any session card
-- **AND** goal badges SHALL still render
-
-#### Scenario: Hide the automations folder pill
-
-- **GIVEN** the automation plugin contributes a folder pill
-- **WHEN** the user hides `pill-automation` for folder `/a`
-- **THEN** the Automations pill SHALL NOT render on `/a`'s directory card
-- **AND** the other folder pills on `/a` SHALL still render
-
-#### Scenario: Hiding spawn removes the spawn menu items
-
-- **GIVEN** `spawn` is hidden for folder `/a`
-- **WHEN** the session actions menu opens for a session in `/a`
-- **THEN** neither New session nor New worktree session SHALL render
-- **AND** Fork and Resume SHALL be unaffected
-
-#### Scenario: Hiding git removes the header git row
-
-- **GIVEN** `git` is hidden for folder `/a`
-- **AND** a worktree session in `/a` has `gitBranch` set and `cwdMissing: true`
-- **WHEN** that session renders, selected or not
-- **THEN** no branch, pull request or commit action SHALL render on its row
-- **AND** `[data-testid="cwd-gone-pill"]` SHALL still render as a warning line
-
-#### Scenario: Flows switch follows the flows plugin
-
-- **GIVEN** the flows plugin is loaded and declares section `flows`
-- **WHEN** the Session cards settings page renders
-- **THEN** a `flows` switch SHALL render
-- **AND** with the flows plugin absent no `flows` switch SHALL render and a stored `flows` value SHALL be unchanged
-
-### Requirement: Directory card blocks honor visibility
-
-Each expanded directory card SHALL omit every block whose section resolves hidden for that folder: `folder-git` (the branch line), `folder-banner`, `folder-openspec`, each `pill-<pluginId>`, `folder-create` (the start buttons), and `folder-ended` (the ended toggle). The folder header (name, status, actions menu) and the session cards SHALL always render. Hidden blocks SHALL leave no empty grid cells or dividers.
-
-#### Scenario: Minimal directory card
-
-- **GIVEN** every directory-card section hidden for `/a`, and `/a` needs no setup
-- **WHEN** `/a` is expanded
-- **THEN** only the folder header and `/a`'s session cards SHALL render
-
-#### Scenario: Ended row hidden
-
-- **GIVEN** `folder-ended` hidden for `/a` and `/a` has ended sessions
-- **WHEN** `/a` renders
-- **THEN** no ended-sessions expander SHALL render for `/a`
-
-### Requirement: Global defaults in Settings
-
-Settings › Workspace › Session cards (`/settings/session-cards`) SHALL hold the global defaults on its Normal tab: one on/off switch per toggleable section, under plain names, in the groups Card rows, Plugin rows, Lines, Folder card and Effects. The page SHALL show no folder scope switch and no "Inherited" / "Set in this folder" chips; a row that folders set differently SHALL show the chip "Differs in N folders" ("Differs in 1 folder"). Switch changes SHALL buffer into the Settings draft and persist only on Save, like other Settings pages (see settings-panel "Settings Save Bar"). The old ALL-CAPS name SHALL appear only in the row's `?` help ("Was \"GIT\"."). Old links to the General block (`/settings/general?scroll=card-sections-settings`) SHALL open this page.
-
-#### Scenario: Override count shown
-
-- **GIVEN** folders `/a` and `/b` override `flows`
-- **WHEN** the global Session cards page renders
-- **THEN** the "Flows" row SHALL show the chip "Differs in 2 folders"
-- **AND** activating the chip SHALL list `/a` and `/b` with their values
-
-#### Scenario: Directory-card switch applies everywhere
-
-- **GIVEN** no folder overrides `folder-create`
-- **WHEN** the user switches "Create buttons" off in the Folder card group
-- **THEN** directory cards in the sidebar SHALL still render the start buttons
-- **AND** after the user saves, no directory card SHALL render them
-
-#### Scenario: Plain names replace ALL-CAPS labels
-
-- **WHEN** the global Session cards page renders
-- **THEN** the Card rows group SHALL list "OpenSpec change", "Git status" and "Running processes"
-- **AND** no row label SHALL read `OPENSPEC`, `GIT` or `PROCESS`
-
-#### Scenario: Old General link opens the page
-
-- **WHEN** the user opens `/settings/general?scroll=card-sections-settings`
-- **THEN** Settings SHALL show Workspace › Session cards
-
-### Requirement: Visibility resolution order
-
-The effective visibility of a section SHALL resolve as: focus profile value (only while Focus mode is on, and only if the profile sets it) → folder override (if set) → global default (if set) → legacy parent value (if the id has a parent and the parent resolves through folder override or global default) → visible, except the two effects (`fx-status-animation`, `fx-selected-glow`), which resolve to off (`card-visual-effects`).
-
-Legacy parents: `openspec-badge` → `openspec`; every `badge-<pluginId>` → `status`. Session-card sections resolve against the session's group folder; directory-card sections resolve against the folder the card represents.
-
-A section resolved as visible SHALL still auto-hide when it has no content, as it does today. A section resolved as hidden SHALL NOT render, regardless of content, except for the PROCESS safety chip and the folder banner safety chip.
-
-#### Scenario: No preferences at all
-
-- **GIVEN** no global defaults, no folder overrides and Focus mode off
-- **WHEN** a session card or directory card renders
-- **THEN** every section SHALL render and neither effect SHALL run
-
-#### Scenario: Global hide applies to folders without override
-
-- **GIVEN** global default `flows = hidden` and folder `/a` has no override for `flows`
-- **WHEN** a session in `/a` with an active flow renders
-- **THEN** the FLOWS subcard SHALL NOT render
-
-#### Scenario: Folder override beats global
-
-- **GIVEN** global default `git = hidden` and folder `/a` override `git = visible`
-- **WHEN** a session in `/a` renders
-- **THEN** its branch lines SHALL render (subject to their own render gate)
-
-#### Scenario: Visible but empty still hides
-
-- **GIVEN** `memory` resolves visible and no plugin claims the memory slot
-- **WHEN** a session card renders
-- **THEN** no MEMORY subcard SHALL render
-
-#### Scenario: Legacy parent preserved
-
-- **GIVEN** a stored global `openspec = hidden` written before this change and no value for `openspec-badge`
-- **WHEN** a session with an OpenSpec phase renders
-- **THEN** no OpenSpec line SHALL render
-
-#### Scenario: Child overrides parent
-
-- **GIVEN** global `openspec = hidden` and global `openspec-badge = visible`
-- **WHEN** a session with an attached change renders
-- **THEN** the phase line SHALL render with phase, change name and task count, whether or not the session is selected
-- **AND** the documents and tasks lines SHALL NOT render
-
-#### Scenario: Focus profile beats folder override
-
-- **GIVEN** Focus mode on with profile `git = hidden` and folder `/a` override `git = visible`
-- **WHEN** a session in `/a` renders
-- **THEN** its branch lines SHALL NOT render
-
 ### Requirement: Session cards page shows a live preview
 
 The Session cards page SHALL show a "Live preview" in Settings and in Folder settings, laid out by the width the page itself gets (not by the window width):
@@ -181,7 +9,7 @@ The Session cards page SHALL show a "Live preview" in Settings and in Folder set
 - **medium page** (780 px up to but excluding 1000 px): the preview SHALL sit beside the rows at a smaller scale than a real card;
 - **narrow page** (below 780 px): the preview SHALL sit above the rows in a collapsible "Live preview" section.
 
-When the preview sits beside the rows, the rows column SHALL be at least as wide as the preview column, the preview SHALL never sit beside the rows while the page is narrower than 780 px, and the collapse control SHALL never show while the page is 780 px or wider. Beside the rows the preview SHALL stay in view while the rows scroll, SHALL have an opaque background, SHALL never be taller than the visible scroll area (its own content scrolls instead), and SHALL NOT cover any row, label, help icon or switch at any page width. It SHALL render the real folder card with one selected live session, one live session with a change that is not selected, plus ended sessions (so the folder's ended-sessions part shows), filled with example data, labelled "Global · example data" (Normal tab), "Focus mode · example data" (Focus mode tab) or "As in <folder> · example data" (Folder settings). The preview SHALL follow the visibility of the selected tab including unsaved draft changes: the Normal tab and the Folder settings page with Focus treated as off, the Focus mode tab with Focus treated as on using the tab's profile draft and the Normal tab's draft for rows that follow Normal. It SHALL update on every change and SHALL NOT be interactive. It SHALL show example data only: neither the sidebar header nor "Waiting on you" SHALL render in it.
+When the preview sits beside the rows, the rows column SHALL be at least as wide as the preview column, the preview SHALL never sit beside the rows while the page is narrower than 780 px, and the collapse control SHALL never show while the page is 780 px or wider. Beside the rows the preview SHALL stay in view while the rows scroll, SHALL have an opaque background, SHALL never be taller than the visible scroll area (its own content scrolls instead), and SHALL NOT cover any row, label, help icon or switch at any page width. It SHALL render the real folder card with one live session card plus ended sessions (so the folder's ended-sessions part shows), filled with example data, labelled "Global · example data" (Normal tab), "Focus mode · example data" (Focus mode tab) or "As in <folder> · example data" (Folder settings). The preview SHALL follow the visibility of the selected tab including unsaved draft changes: the Normal tab and the Folder settings page with Focus treated as off, the Focus mode tab with Focus treated as on using the tab's profile draft and the Normal tab's draft for rows that follow Normal. It SHALL render the design of the selected tab: the standard design on the Normal tab and in Folder settings, the Focus design on the Focus mode tab, there with one selected and one unselected live session, both with an attached change, and with the row controls visible, so that every row can outline its part. It SHALL NOT show "Waiting on you" or any real session. It SHALL update on every change and SHALL NOT be interactive.
 
 #### Scenario: Preview follows a switch
 
@@ -204,8 +32,8 @@ When the preview sits beside the rows, the rows column SHALL be at least as wide
 #### Scenario: Focus tab previews the profile
 
 - **GIVEN** Focus mode off
-- **WHEN** the user selects the Focus mode tab and sets "Tags strip" to Show, without saving
-- **THEN** the preview SHALL render the built-in-minimal card with the tags strip, labelled "Focus mode · example data"
+- **WHEN** the user selects the Focus mode tab and switches "Tags strip" off, without saving
+- **THEN** the preview SHALL render the Focus design without tags, labelled "Focus mode · example data"
 - **AND** the sidebar SHALL NOT change
 
 #### Scenario: Wide folder page shows a full-size preview
@@ -251,3 +79,25 @@ When the preview sits beside the rows, the rows column SHALL be at least as wide
 - **WHEN** the user scrolls each row switch into view in turn, down to the last row
 - **THEN** no row switch SHALL have the preview as the topmost element at its own centre point
 - **AND** the preview SHALL be no taller than the visible scroll area
+
+### Requirement: Session cards tabs buffer into the Settings draft
+
+Edits on both tabs of the global Session cards page SHALL be Settings draft changes attributed to the Session cards page. They SHALL survive switching tabs and Settings pages, count in the Save Bar, mark the Session cards rail item dirty, and be written by Save and reverted by Discard with any other unsaved Settings change.
+
+#### Scenario: Edits survive a page switch
+
+- **GIVEN** the user switched "Git row" off on the Normal tab and switched "Tags strip" off on the Focus mode tab, without saving
+- **WHEN** the user opens another Settings page and comes back
+- **THEN** both changes SHALL still be shown and counted in the Save Bar
+
+#### Scenario: Save writes both tabs
+
+- **GIVEN** unsaved changes on both tabs
+- **WHEN** the user activates Save in the Save Bar
+- **THEN** the global visibility change and the focus profile change SHALL both be written and the Session cards dirty dot SHALL clear
+
+#### Scenario: Discard reverts both tabs
+
+- **GIVEN** unsaved changes on both tabs
+- **WHEN** the user activates Discard in the Save Bar
+- **THEN** both tabs' rows and the preview SHALL show the stored values again

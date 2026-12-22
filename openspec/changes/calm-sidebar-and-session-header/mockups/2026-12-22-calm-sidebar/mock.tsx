@@ -1,5 +1,5 @@
 // Calm sidebar, version A (user pick 2026-12-22): sidebar header, "Waiting on you", directory, session cards, and
-// the one-row chat header. Mapping of every control and the rules used: ./ui-plan.md.
+// the one-row chat header. Decided the same day: the sidebar is the design of Focus mode. Mapping of every control and the rules used: ./ui-plan.md.
 import { Fix, Issue, type Mock } from "mock-site/kit";
 import type { ReactNode } from "react";
 import { fixtures, noticeFixtures, PINNED, PLUGGED, QUERY, RESUME_ERRORS, RETRY, SESSIONS, SPAWN_ERRORS, searchFixtures, UNRESUMED, WARNED, WORKSPACES } from "./data.ts";
@@ -25,11 +25,13 @@ const RESUME_LIST = { resumeErrors: RESUME_ERRORS, onDismissResumeError: () => {
 const FOCUS_LIST = { folderAttentionPeek: true, collapsedGroups: [] };
 const PLUGIN_LIST = { selectedId: "p-flow", errorSessionIds: new Set<string>() };
 
-const Col = ({ children, height }: { children: ReactNode; height?: number }) => <Shell><div className="p-4"><div style={{ width: SIDEBAR_W, height }} className="flex flex-col gap-5">{children}</div></div></Shell>;
+/** Everything proposed for the sidebar shows with Focus mode on. */
+const On = ({ children }: { children: ReactNode }) => <Shell><Focused>{children}</Focused></Shell>;
+const Col = ({ children, height }: { children: ReactNode; height?: number }) => <On><div className="p-4"><div style={{ width: SIDEBAR_W, height }} className="flex flex-col gap-5">{children}</div></div></On>;
 const Box = ({ children }: { children: ReactNode }) => <div className="border border-[var(--border-subtle)] bg-[var(--bg-primary)]">{children}</div>;
 
 const mock: Mock = {
-  title: "Sidebar and chat header - calmer, denser",
+  title: "Focus mode sidebar, and the chat header",
   category: "Sidebar",
   fixtures,
   locate: {
@@ -40,7 +42,7 @@ const mock: Mock = {
   },
   frames: [
     {
-      title: "Whole sidebar", width: 800, why: "Questions, failures and unread results first. Colour only where you must act.",
+      title: "Whole sidebar", width: 800, why: "Left: Focus off, stays as it is. Right: Focus on. Questions, failures and unread results come first.",
       current: <div className="p-4"><Issue n={1} tip="One card fills the screen" block><div style={{ height: H }}><Today /></div></Issue></div>,
       proposed: <Col height={H}><Fix n={1} tip="What waits, then every folder" block><div style={{ height: H }}><CalmSidebar /></div></Fix></Col>,
     },
@@ -50,16 +52,16 @@ const mock: Mock = {
       proposed: <Col><Fix n={2} tip="One icon and hue per kind of fact" block><Box><RowsCloseUp /></Box></Fix></Col>,
     },
     {
-      title: "Sidebar header and directory", width: 800, why: "Four header rows become two. Six tool tiles become one line of warnings; the rest is under More.",
+      title: "Sidebar header and directory", width: 800, why: "Four header rows become two; the first keeps its order. Six tool tiles become one line of warnings; the rest is under More.",
       current: <div className="p-4"><Issue n={3} tip="Six tiles before the first session" block><div style={{ height: 640 }}><Today css={NO_CARDS} /></div></Issue></div>,
       proposed: <Col><Fix n="3a" tip="Two rows" block><Box><SidebarHeader /></Box></Fix><Fix n="3b" tip="Same icons as the cards" block><Box><DirectoryCloseUp /></Box></Fix></Col>,
     },
     {
       title: "Filter and tools, opened", width: 800, why: "Scope, archived, hidden, tags and phase share one panel. More lists every tool with its action.",
-      proposed: <Shell><div className="flex items-start gap-6 p-4"><div style={{ width: SIDEBAR_W, height: 260 }}><SidebarHeader filterOpen /></div><div style={{ width: SIDEBAR_W }}><Box><DirectoryCloseUp toolsOpen /></Box></div></div></Shell>,
+      proposed: <On><div className="flex items-start gap-6 p-4"><div style={{ width: SIDEBAR_W, height: 260 }}><SidebarHeader filterOpen /></div><div style={{ width: SIDEBAR_W }}><Box><DirectoryCloseUp toolsOpen /></Box></div></div></On>,
     },
     {
-      title: "Chat header", width: 1100, why: "Three lines become one, in groups: which session, how it runs, what it belongs to.",
+      title: "Chat header", width: 1100, why: "In both modes. Three lines become one: which session, how it runs, what it belongs to.",
       current: <Shell><div className="p-4"><Issue n={5} tip="Meta wraps to three lines" block><TodayChatHeader /></Issue></div></Shell>,
       proposed: <Shell><ChatContext><div className="p-4"><Fix n={5} tip="One 48 px row" block><ChatHeader /></Fix></div></ChatContext></Shell>,
     },
@@ -86,7 +88,7 @@ const mock: Mock = {
     {
       title: "Phone", phone: true, why: "Same rows with 44 px targets. A tap opens the session. Tags and processes stay on the row.",
       current: <Issue n={10} tip="First session below the fold" block><div style={{ height: 1000 }}><Today width={375} css={PHONE} /></div></Issue>,
-      proposed: <Shell><Fix n={10} tip="What waits is on the first screen" block><div style={{ height: 1000 }}><CalmSidebar phone /></div></Fix></Shell>,
+      proposed: <On><Fix n={10} tip="What waits is on the first screen" block><div style={{ height: 1000 }}><CalmSidebar phone /></div></Fix></On>,
     },
     {
       title: "Checkout setup and failed resume", width: 800, why: "Setup uses the same notice box. A failed resume is a warning line on its row, with today's dismiss.",
@@ -94,9 +96,9 @@ const mock: Mock = {
       proposed: <Col><Fix n="11a" tip="Running and failed, log one click away" block><Box><InitCloseUp /></Box></Fix><Fix n="11b" tip="Folded folders" block><Box><InitFolded /></Box></Fix><Fix n="11c" tip="The reason stays on the row" block><Box><RowsOf sessions={[UNRESUMED]} /></Box></Fix></Col>,
     },
     {
-      title: "Focus mode", width: 800, why: "Same rows without folder lines, change, tags and buttons. What waits stays on top, for every folder.",
+      title: "Sparse view", width: 800, why: "Focus as it is today, and the same rows with parts hidden: for users who saved a Focus profile.",
       current: <div className="p-4"><Issue n={12} tip="Calm already, but folders repeat" block><div style={{ height: 760 }}><Focused><Today list={FOCUS_LIST} /></Focused></div></Issue></div>,
-      proposed: <Focused><Col><Fix n={12} tip="Title, what happens, facts" block><div style={{ height: 760 }}><FocusSidebar /></div></Fix></Col></Focused>,
+      proposed: <Col><Fix n={12} tip="Title, what happens, facts" block><div style={{ height: 760 }}><FocusSidebar /></div></Fix></Col>,
     },
     {
       title: "Search, ended and archived", width: 800, why: "Only folders with a match. Ended sessions are normal rows in grey; archived ones take one line.", fixtures: searchFixtures,

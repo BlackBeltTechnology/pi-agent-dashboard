@@ -1,4 +1,4 @@
-# UI plan: calmer, denser sidebar and chat header
+# UI plan: the Focus mode sidebar, and the chat header
 
 Design Read: product-ui · one developer running many agent sessions · calm, exact · VARIANCE 2 / MOTION 1 / DENSITY 8.
 Redesign mode: preserve. Every control keeps its action and `data-testid`; what moves is listed below.
@@ -10,15 +10,19 @@ and three strengths; picked: coloured icon. Round 4: "the proposal name is not s
 parts (workspaces, lanes, folder notices, session warnings, phone). Round 5: checkout setup, failed resume, Focus mode,
 search with ended and archived sessions, plugin lines.
 
+Changed 2026-12-22 (user): "this new card design be the focus mode design". The whole sidebar below shows only while
+Focus mode is on, with every part visible (frame 1). Focus off keeps today's sidebar. The chat header applies in both
+modes. "Current" in the frames is Focus off. A saved Focus profile keeps its sparse view (frame 12).
+
 Accepted 2026-12-22, as two changes: `calm-sidebar-and-session-header` (this one) and `declarative-plugin-card-lines`
 (plugin and tool lines, frames 3, 4 and 14). Decided while writing them, not drawn in the mock:
 
-- Both card effects stay as switches, off by default.
+- Both card effects are off in the built-in Focus profile and stay on with Focus off.
 - How a session was started: tooltip of the status shape, plus a word on the facts line when it is not a plain terminal.
 - Two folders with the same name each show the parent folder that differs.
 - A known pull request gets a second branch line; the branch line also shows commits behind.
-- The folder actions menu stays as it is today. The mock's "Group sessions by" and "Unpin" items are not built: an earlier
-  decision put both in Folder settings. A pinned folder keeps its small pin mark, in the secondary text colour.
+- The folder actions menu stays as it is. A pinned folder keeps its small pin mark, in the secondary text colour.
+- The first header row keeps its order, so the Focus button stays under the pointer when the mode switches.
 - The branch icon of a folder opens the branch dialog; the name links to the branch page when there is one.
 - A change a session works on without being attached to it is named on the row too.
 - Phone rows keep the stop control of a running tool.
@@ -59,7 +63,7 @@ WCAG 1.4.1 (status = shape and colour), WCAG 2.5.8 (24 px targets).
 | Tags row, scope toggle, funnel | one filter panel |
 | Add Folder (full-width button) | icon beside the filter |
 | Question pill (questions + to review) | "Waiting on you" section: questions, failures, finished but unread. Hidden at zero, five rows then "Show all" |
-| Folder path prefix, pin icon | tooltip on the folder name; pin state in the folder menu |
+| Folder path prefix, pin icon | path in the tooltip of the folder name; a small grey pin mark beside it |
 | Dirty pill + Commit (both open one dialog) | one `Commit N` button |
 | OpenSpec tile | `OpenSpec` line |
 | Five plugin tiles | `Tools` line: warnings in words, all five with their actions under More |
@@ -75,13 +79,13 @@ WCAG 1.4.1 (status = shape and colour), WCAG 2.5.8 (24 px targets).
 | New Workspace button, Add Folder per workspace | header add menu; icon on the workspace heading |
 | Workspace box, name, count, menu | one heading line; folded, it shows the counts of its sessions |
 | Lane rail, glyph, count, fold | plain heading per lane, same words and glyphs |
-| Group-by chip | folder menu item "Group sessions by"; the lanes themselves show that grouping is on |
+| Group-by chip | Folder settings, as today; the lanes themselves show that grouping is on |
 | Setup, trust, start-failed banners | one notice recipe: icon, sentence, action; words in the header when folded |
 | Unresponsive, below-floor, folder-missing pills | one line of words under the title |
 | ACP, device, moved, queue chips | one quiet line under the model |
 | Setup running / failed chip, progress bar, log | same notice recipe with a spinner; last log line inside, full log behind "Log", "Retry" on failure |
 | Resume-failed box under the card | warning line on the row, with the same dismiss |
-| Focus mode | same sections hidden as today's profile; "Waiting on you" stays, for every folder |
+| Focus mode | is this design; every part visible, both effects off, only the active folder open |
 | Search results | only folders with a match and their matching rows; folder lines and buttons are hidden while searching |
 | Archive matches, archived list | one line per archived session: name, end date, restore, delete |
 | Hide ended (top and bottom), archived toggle | "5 ended" and "23 archived" side by side under the folder |
@@ -109,5 +113,5 @@ WCAG 1.4.1 (status = shape and colour), WCAG 2.5.8 (24 px targets).
 ## Not covered by this mock
 
 - The MEMORY section: parked in the app (`shouldRenderMemorySubcard` returns false). If it returns, it is a plugin line.
-- Accordion folder list outside Focus mode, drag states, hidden sessions, ended-by-page loading: behaviour unchanged.
+- The standard sidebar (Focus off), the moment of switching, drag states, hidden sessions, ended-by-page loading: behaviour unchanged.
 - Widths other than 340 px and 375 px.

@@ -1,21 +1,5 @@
 # Spec Delta
 
-## ADDED Requirements
-
-### Requirement: Tag filters live in the filter panel
-
-The user-tag group and the read-only phase group SHALL render as separate groups in the sidebar's filter panel (`sidebar-header`). Selected tags and phases SHALL count toward the number shown on the filter funnel, so a closed panel never hides an active filter. Removing a tag everywhere, the chip overflow limit and the zero-match hint SHALL keep working there.
-
-#### Scenario: Filter by tag
-
-- **WHEN** the user opens the panel and selects the tag `docs`
-- **THEN** the list SHALL show only sessions with that tag and the funnel SHALL count it
-
-#### Scenario: Phase stays read-only
-
-- **WHEN** the panel renders with phases in use
-- **THEN** phase chips SHALL offer filtering only and no removal
-
 ## MODIFIED Requirements
 
 ### Requirement: Tag color is derived deterministically from the tag name
@@ -52,9 +36,9 @@ color override. Tag text SHALL reach 4.5:1 against its chip in every built-in th
 The dashboard SHALL render a session's user tags as colorized chips. Each user chip SHALL
 offer a remove control. An add-tag affordance SHALL open a free-form text input that
 autocompletes over the union of all tags currently in use across sessions, while still
-allowing entry of a brand-new tag. The full editable strip SHALL open from the tags control of the session header, which shows
-the number of tags, and from "Edit tags" in the title menu. The selected session row SHALL show a
-compact read view that collapses overflow beyond a cap to a `+N` indicator.
+allowing entry of a brand-new tag. The full editable strip SHALL open from the tags control of
+the session header, which shows the number of tags, and from "Edit tags" in the title menu; the session card SHALL show a compact read view that collapses overflow beyond a cap
+to a `+N` indicator.
 
 #### Scenario: Add a new tag with autocomplete
 
@@ -71,11 +55,5 @@ compact read view that collapses overflow beyond a cap to a `+N` indicator.
 #### Scenario: Card collapses tag overflow
 
 - **WHEN** a session has more user tags than the card display cap
-- **THEN** its selected row SHALL show the first N chips followed by a `+N` indicator
+- **THEN** the card SHALL show the first N chips followed by a `+N` indicator
 - **AND** the full set SHALL be visible in the strip that the header opens
-
-## REMOVED Requirements
-
-### Requirement: Sidebar tag area is collapsible as one unit
-**Reason**: The tag area no longer takes a row of its own in the sidebar.
-**Migration**: See "Tag filters live in the filter panel". The stored fold state is ignored.

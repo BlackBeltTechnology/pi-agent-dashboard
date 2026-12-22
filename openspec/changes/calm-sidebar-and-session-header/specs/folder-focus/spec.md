@@ -2,37 +2,21 @@
 
 ## MODIFIED Requirements
 
-### Requirement: Render-mode resolution
+### Requirement: Folder list mode setting
 
-In accordion mode each folder SHALL render in one of four modes. "Has attention" is true only when `folderAttentionPeek` is on AND at least one of the folder's visible sessions needs attention (see `session-filtering`).
+The dashboard SHALL expose a global setting `folderListMode` with values `classic` and `accordion`, persisted in the server config and defaulting to `classic`, and a setting `folderAttentionPeek` defaulting to on. The peek SHALL apply while Focus mode is off; in Focus mode status counts take its place (`focus-folder-section`), and the description of the setting SHALL say so. An unrecognized persisted `folderListMode` SHALL be read as `classic`. The effective mode SHALL be the focus profile's `folderListMode` while Focus mode is on and the profile sets it, otherwise the configured value.
 
-| focused | collapsed | pinned open | has attention | mode |
-|---|---|---|---|---|
-| any | any | yes | any | full |
-| yes | no | no | any | full |
-| yes | yes | no | any | collapsed |
-| no | any | no | yes | compact with attention |
-| no | any | no | no | compact empty |
+In `classic` mode folder-list behavior (which folders expand, header and chevron clicks, which session cards a folder lists) SHALL be exactly as before this change; block-level visibility changes from `session-card-section-visibility` still apply. In `accordion` mode the requirements below SHALL apply.
 
-`full` and `collapsed` SHALL render as an expanded or collapsed folder does in classic mode. Both compact modes SHALL render the condensed folder header (as a collapsed folder) followed by the compact body defined by `session-filtering`, so a compact-empty folder is a single header row. While a session search or workspace filter is active, every folder with matches SHALL render `full`.
+#### Scenario: Classic is the default
+- **WHEN** no `folderListMode` is persisted
+- **THEN** the effective mode SHALL be `classic` and folders SHALL follow only their persisted collapsed state
 
-#### Scenario: Pinned open wins
+#### Scenario: Unknown mode falls back to classic
+- **WHEN** the persisted `folderListMode` is an unrecognized string
+- **THEN** the effective mode SHALL be `classic`
 
-- **GIVEN** `/foo` pinned open, unfocused and collapsed
-- **THEN** `/foo` SHALL render `full`
-
-#### Scenario: Unfocused without attention
-
-- **GIVEN** `/foo` unfocused, not pinned open, no session needing attention
-- **THEN** `/foo` SHALL render the condensed header and the compact-empty body
-
-#### Scenario: Search forces full
-
-- **GIVEN** an active session search matching a session in unfocused `/foo`
-- **THEN** `/foo` SHALL render `full`
-
-#### Scenario: Compact folder has no Group-by row
-
-- **GIVEN** unfocused `/foo` in a compact mode with a non-default group-by setting
-- **THEN** `/foo` SHALL be a single header row
-- **AND** a classic collapsed folder with the same setting SHALL be a single header row too
+#### Scenario: Attention peek off
+- **GIVEN** accordion mode and `folderAttentionPeek` off
+- **WHEN** an unfocused folder that is not pinned open has a streaming session
+- **THEN** the folder SHALL render in compact-empty form
