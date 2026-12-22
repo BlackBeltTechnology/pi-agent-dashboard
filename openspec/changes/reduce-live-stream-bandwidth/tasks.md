@@ -41,4 +41,5 @@ Blocked by: 1
 - [x] 4.2 Add the `perMessageDeflate` options from design D7 to the browser `WebSocketServer`. Verify 4.1 passes.
 - [x] 4.3 Run the browser-gateway load, budget, dropped-frame and critical-frame tests. Verify they pass.
 - [x] 4.4 Update the `browser-gateway.ts` `AGENTS.md` row. Verify it names the compression settings.
+- [x] 4.6 Found while measuring: pace concurrent session replays on the shared send buffer (`sendEventBatches` waits before each batch). Verify with `replay-burst-backpressure.test.ts`, with and without compression.
 - [ ] 4.5 Restart the remote server, run the script and record wire/decoded ratio, CPU and RSS with 12 sessions before and after in design.md; target ratio at most 0.6 and no steady RSS growth over 30 minutes.

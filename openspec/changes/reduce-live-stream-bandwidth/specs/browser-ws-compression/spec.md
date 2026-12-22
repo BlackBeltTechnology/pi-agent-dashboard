@@ -32,7 +32,7 @@ The server SHALL compress an outgoing message of 16 KB or more on a negotiated c
 
 ### Requirement: Compression SHALL preserve order and back-pressure bounds
 
-Messages SHALL arrive in send order. Bytes waiting for compression SHALL count toward the configured send-buffer limit.
+Messages SHALL arrive in send order. Bytes waiting for compression SHALL count toward the configured send-buffer limit. Session replays that share a connection SHALL be paced against that shared buffer, so that a client that keeps reading loses no replay batch.
 
 #### Scenario: Small message after a large one
 
@@ -43,3 +43,8 @@ Messages SHALL arrive in send order. Bytes waiting for compression SHALL count t
 
 - **WHEN** a negotiated client stops reading while frames keep coming
 - **THEN** the server SHALL shed or defer frames at the configured send-buffer limit as it does without compression
+
+#### Scenario: Many sessions opened at once
+
+- **WHEN** a reading client opens 12 sessions with large histories at the same time, with or without compression
+- **THEN** every replay batch SHALL arrive and no frame SHALL be shed

@@ -131,6 +131,7 @@ perMessageDeflate: {
 
 - `bufferedAmount` is socket bytes plus the sender's queued bytes. Frames waiting for compression count uncompressed; written frames count compressed.
 - The `maxWsBufferBytes` shed threshold still bounds held memory. A slow link fits more logical data before shedding.
+- Found on the live server: opening 12 sessions at once shed 10 to 13 frames without compression and 22 to 28 with it. `sendEventBatches` checked the buffer only after a send, so concurrent replays all saw it drained and sent together; compression keeps bytes counted for longer. It now waits right before each batch, which bounds a burst to the pause threshold plus one batch.
 - Pings queue behind pending compression, as they queue behind buffered data today.
 - Server memory: each connection keeps its deflate state (about 256 KB at zlib defaults), and each tab compresses its own copy.
 - ws warns of zlib memory fragmentation on Linux. Check RSS on the remote server.

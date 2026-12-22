@@ -1,0 +1,66 @@
+/**
+ * Opening many sessions at once must not shed replay batches: a lost batch is a
+ * hole in a transcript. Concurrent replays share one send buffer, and frames
+ * waiting for compression stay in it longer.
+ * See change: reduce-live-stream-bandwidth.
+ */
+import { randomBytes } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
+import { createBrowserGateway } from "../pairing/browser-gateway.js";
+import { createMemoryEventStore } from "../persistence/memory-event-store.js";
+import { createMemorySessionManager } from "../session/memory-session-manager.js";
+import { makeStubPiGateway } from "./helpers/load-fixtures.js";
+import { until } from "./helpers/real-browser-ws.js";
+
+const SESSIONS = 12;
+const EVENTS = 400; // two batches of ~400 KB per session
+
+describe("replay burst over one socket", () => {
+  let close: () => Promise<void> = async () => {};
+  afterEach(async () => {
+    await close();
+    vi.restoreAllMocks();
+  });
+
+  it.each([false, true])("12 sessions opened at once arrive whole (compression: %s)", async (perMessageDeflate) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const manager = createMemorySessionManager();
+    const store = createMemoryEventStore(() => false);
+    const ids = Array.from({ length: SESSIONS }, (_, i) => `s${i}`);
+    for (const id of ids) {
+      manager.register({ id, cwd: "/repo/a", source: "tui" });
+      for (let k = 0; k < EVENTS; k++) {
+        const data = { toolCallId: `${k}`, result: randomBytes(1000).toString("hex") };
+        store.insertEvent(id, { eventType: "tool_execution_end", timestamp: k, data });
+      }
+    }
+    const gateway = createBrowserGateway(manager, store, makeStubPiGateway());
+    const server = http.createServer();
+    server.on("upgrade", (req, socket, head) => {
+      gateway.wss.handleUpgrade(req, socket, head, (ws) => gateway.wss.emit("connection", ws, req));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const ws = new WebSocket(`ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`, { perMessageDeflate });
+    close = async () => {
+      ws.terminate();
+      gateway.wss.close();
+      await new Promise<void>((r) => server.close(() => r()));
+    };
+    const received = new Map<string, number>();
+    const done = new Set<string>();
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw.toString()) as { type: string; sessionId: string; events: unknown[]; isLast: boolean };
+      if (msg.type !== "event_replay") return;
+      received.set(msg.sessionId, (received.get(msg.sessionId) ?? 0) + msg.events.length);
+      if (msg.isLast) done.add(msg.sessionId);
+    });
+    await new Promise((r) => ws.once("open", r));
+    for (const sessionId of ids) ws.send(JSON.stringify({ type: "subscribe", sessionId }));
+    await until(() => done.size === SESSIONS, 10_000);
+    expect(Object.fromEntries(received)).toEqual(Object.fromEntries(ids.map((id) => [id, EVENTS])));
+    expect(gateway.getDroppedFrameStats().total).toBe(0);
+  });
+});

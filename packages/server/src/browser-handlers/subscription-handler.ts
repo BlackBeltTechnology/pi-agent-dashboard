@@ -96,6 +96,16 @@ function waitForBridgeReplay(
 const REPLAY_BATCH_SIZE = 200;
 /** Max buffered bytes before pausing replay sends (1MB) */
 const BACKPRESSURE_THRESHOLD = 1_024 * 1_024;
+
+const isBackedUp = (ws: WebSocket): boolean => ws.readyState === ws.OPEN && ws.bufferedAmount > BACKPRESSURE_THRESHOLD;
+
+/** Resolve once the socket is below the threshold, or no longer open. */
+async function waitForDrain(ws: WebSocket): Promise<void> {
+  for (let delayMs = 10; isBackedUp(ws); delayMs = 50) {
+    await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
 /**
  * Interval between cold-hydration keepalive markers. While `loadSessionEvents`
  * parses a large on-disk session, re-emit the empty non-terminal
@@ -521,6 +531,10 @@ export async function sendEventBatches(
     return preCompactionMaxSeq;
   }
   for (let i = 0; i < compacted.length; i += REPLAY_BATCH_SIZE) {
+    // Right before the send: replays of other sessions share this buffer, and a
+    // batch sent over the limit is shed, leaving a hole in the transcript.
+    // See change: reduce-live-stream-bandwidth.
+    if (isBackedUp(ws)) await waitForDrain(ws);
     if (ws.readyState !== ws.OPEN) return 0;
     if (isStale?.()) return 0;
     const batch = compacted.slice(i, i + REPLAY_BATCH_SIZE);
@@ -535,21 +549,9 @@ export async function sendEventBatches(
       isLast: i + REPLAY_BATCH_SIZE >= compacted.length,
     });
     // Yield to event loop between batches to allow GC and buffer flushing
-    if (ws.bufferedAmount > BACKPRESSURE_THRESHOLD) {
-      await new Promise<void>((resolve) => {
-        const check = () => {
-          if (ws.readyState !== ws.OPEN || ws.bufferedAmount < BACKPRESSURE_THRESHOLD) {
-            resolve();
-          } else {
-            setTimeout(check, 50);
-          }
-        };
-        setTimeout(check, 10);
-      });
-    } else {
-      await new Promise<void>((r) => setImmediate(r));
-    }
+    await new Promise<void>((r) => setImmediate(r));
   }
+  if (isBackedUp(ws)) await waitForDrain(ws);
   return preCompactionMaxSeq;
 }
 
