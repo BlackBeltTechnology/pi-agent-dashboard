@@ -20,3 +20,7 @@
 ## 5. Verification
 
 - [x] 5.1 `openspec validate calibrate-nightly-budgets-to-runner --strict` passes; the nightly `workflow_dispatch` on the branch shows the `budget` job green.
+
+## 6. Ship-time CodeQL triage
+
+- [x] 6.1 Prune 17 stale entries and accept the 18 alerts already on `develop` in `codeql-baseline.json` (user decision per alert group). Verify: `node scripts/codeql-local.mjs --check-baseline-diff origin/develop` exits 0; `codeql-baseline-gates.test.ts` passes.
