@@ -28,7 +28,7 @@ Blocked by: 2
 - [x] 3.2 Pass `coalescedFrom` from `useMessageHandler.ts` to `record` and apply design D3 without persisting the field. Verify 3.1 and existing persister tests pass.
 - [x] 3.3 Seam dispatcher (new): write failing jsdom tests for connect, mount, unmount, two views of one session, hidden page. Verify they fail.
 - [x] 3.4 Add the ref-counted registry and dispatcher; register from `ChatView`. Verify 3.3 passes and `ui:chat-view` declares its session.
-- [ ] 3.5 Seam Playwright: add a `tests/e2e/` spec that streams in a hidden session, switches to it and sees the full transcript, then reloads and sees the same. Verify with `npm run test:e2e`.
+- [x] 3.5 Seam Playwright: add a `tests/e2e/` spec that streams in a hidden session, switches to it and sees the full transcript, then reloads and sees the same. Verify with `npm run test:e2e`.
 - [x] 3.6 Delegate to DocScribe: record design D1 and D2 in `docs/architecture.md`. Verify the section exists.
 - [x] 3.7 Update the touched client `AGENTS.md` rows. Verify each new file has a row.
 - [ ] 3.8 Run `npm test`, then build and restart (coordinate: other sessions use the checkout). Run the script with a declared and an undeclared socket at once, local and remote. Record both rates in design.md; target at least 80% lower.

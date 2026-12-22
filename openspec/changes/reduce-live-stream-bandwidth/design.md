@@ -43,6 +43,19 @@ Sub-type split, from `scripts/measure-live-bandwidth.mjs` (30 s, one undeclared 
 
 The remote server was idle, so it gives no split. The local window was light (avg 5 kB per update against 39 kB in the first baseline) and held almost no text streaming. Tool-call deltas dominate: the bridge forwards them per token, and holding covers them.
 
+### Result on the docker harness
+
+Same script, both sockets at once on the same traffic: 6 sessions, all streaming synthetic turns, nothing on screen, 30 s.
+
+| Measure | Undeclared | Declared `[]` |
+|---|---|---|
+| Decoded | 350.8 kB/s | 41.9 kB/s (88.1% less; target 80%) |
+| Wire | 329.5 kB/s | 21.8 kB/s |
+| Wire / decoded | 0.94 | 0.52 |
+| `text_delta` | 1440 frames | 56 frames |
+
+The 0.6 compression target is not judged here: the synthetic frames average 6 kB, under the 16 KB threshold.
+
 ## Goals / Non-Goals
 
 **Goals:** less live traffic with the same rendered transcript; old clients unchanged; each phase ships and rolls back alone.

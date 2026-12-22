@@ -40,8 +40,11 @@ test("a session that streamed while hidden shows its full transcript when opened
   const hidden = await spawnFreshGitSession(page);
   hiddenId = (await hidden.getAttribute("data-session-id")) ?? "";
   expect(hiddenId).not.toBe("");
-  await hidden.click();
+  // Spawning reloads the page, so open the hidden session only afterwards: this
+  // page must be subscribed to it, and then navigate away without a reload.
   const shown = await spawnFreshGitSession(page);
+  await hidden.click();
+  await expect(page).toHaveURL(new RegExp(hiddenId));
   await shown.click();
   await sendPrompt(page, "[[faux:plain-text]] go");
 
