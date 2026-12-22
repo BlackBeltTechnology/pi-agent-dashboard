@@ -113,8 +113,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   function note(automation: DiscoveredAutomation, outcome: string, report: () => void): void {
     const key = automationKey(automation);
     const signature = `${outcome}|${JSON.stringify(automation.config)}`;
+    const previous = states.get(key); // read first: `rearmOne` writes into `states`
     nextStates.set(key, signature);
-    if (states.get(key) !== signature) report();
+    if (previous !== signature) report();
   }
 
   function disposeKey(key: string): void {
@@ -185,7 +186,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     rearmOne(key: string, automation: DiscoveredAutomation | null): void {
       disposeKey(key);
       nextStates = states;
-      if (!automation?.valid) states.delete(key);
+      if (!automation?.valid || automationKey(automation) !== key) states.delete(key);
       if (automation) armOne(automation);
     },
 

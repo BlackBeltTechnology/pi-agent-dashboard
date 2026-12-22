@@ -6,7 +6,11 @@
  *  - re-arm disposes the prior trigger (no duplicate fire)
  * See change: add-automation-plugin.
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { makeFileTrigger } from "../server/file-trigger.js";
 import { scheduleTrigger } from "../server/schedule-trigger.js";
 import { createScheduler, MAX_DELAY as SCHED_MAX_DELAY, setLongTimer } from "../server/scheduler.js";
 import { TriggerRegistry } from "../server/trigger-registry.js";
@@ -490,6 +494,46 @@ describe("scheduler logging reports only changes", () => {
     logs.length = 0;
     expect(scheduler.armAll([automation("a")])).toBe(true);
     expect(logs).toHaveLength(1);
+  });
+
+  it("logs a rearmOne change once and stays silent when unchanged", () => {
+    const { scheduler, logs } = setup();
+    const key = "folder:/repo/.pi/automation/a";
+    scheduler.rearmOne(key, automation("a"));
+    scheduler.rearmOne(key, automation("a"));
+    expect(logs).toHaveLength(1);
+    scheduler.rearmOne(key, automation("a", { disabled: true }));
+    expect(logs).toHaveLength(2);
+  });
+
+  it("picks up a watch folder created between identical passes, logging once", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sched-file-"));
+    const inbox = path.join(root, "inbox");
+    const logs: string[] = [];
+    const fired: unknown[] = [];
+    let emit: ((...args: unknown[]) => void) | undefined;
+    const registry = new TriggerRegistry();
+    registry.register(
+      makeFileTrigger((dir) => {
+        fs.statSync(dir); // like fs.watch: throws while the folder is missing
+        return { on: (event, cb) => { if (event === "change") emit = cb; }, close: () => {} };
+      }),
+    );
+    const scheduler = createScheduler({ registry, onFire: (_a, ctx) => fired.push(ctx.value), log: (m) => logs.push(m) });
+    try {
+      const watched = [automation("f", { on: { kind: "file", path: inbox } })];
+      scheduler.armAll(watched);
+      expect(emit).toBeUndefined();
+      fs.mkdirSync(inbox);
+      scheduler.armAll(watched);
+      fs.writeFileSync(path.join(inbox, "new.txt"), "x");
+      emit!("rename", "new.txt");
+      expect(fired).toEqual([path.join(inbox, "new.txt")]);
+      expect(logs).toHaveLength(1);
+    } finally {
+      scheduler.disposeAll();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("still re-arms on every pass", () => {
