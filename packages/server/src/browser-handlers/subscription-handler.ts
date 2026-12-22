@@ -947,11 +947,16 @@ export function handleSubscribe(
 
   if (eventStore.hasEvents(msg.sessionId)) {
     const replay = ownReplay(ws, msg.sessionId);
+    // An unsubscribe stops the replay too. It keeps the ownership until it
+    // notices, so a quick re-subscribe still counts as a takeover.
+    const stopped = () => replay.isStale() || !subs.has(msg.sessionId);
     /** After the last batch. A superseded replay leaves the mute to its successor. */
     const finishReplay = (lastSent: number): void => {
       if (replay.isStale()) return;
+      const unsubscribed = stopped();
       replay.done();
-      clearReplaying(ws, msg.sessionId, lastSent);
+      clearReplaying(ws, msg.sessionId, unsubscribed ? 0 : lastSent);
+      if (unsubscribed) return;
       replayPendingUiRequests(ws, msg.sessionId);
       replayNotifyLog(ws, msg.sessionId);
       replayUiState(ws, msg.sessionId, ctx);
@@ -994,7 +999,7 @@ export function handleSubscribe(
       replaySessionAssets(ws, msg.sessionId, ctx);
       markReplaying(ws, msg.sessionId);
       // Stale lastSeq is ALWAYS a full stream — window it (D1).
-      sendEventBatches(ws, msg.sessionId, events, sendTo, maxReplayEvents, replayWindowMode, replay.isStale)
+      sendEventBatches(ws, msg.sessionId, events, sendTo, maxReplayEvents, replayWindowMode, stopped)
         .then(finishReplay)
         .catch(failReplay);
     } else {
@@ -1035,7 +1040,7 @@ export function handleSubscribe(
       // See change: fix-cold-subscribe-replay-interleave.
       if (events.length > 0) {
         markReplaying(ws, msg.sessionId);
-        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode, replay.isStale, replay.tookOver)
+        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode, stopped, replay.tookOver)
           .then(finishReplay)
           .catch(failReplay);
       } else {
@@ -1261,7 +1266,8 @@ export function handleSubscribe(
             // Cold hydration is ALWAYS a full stream — window it (D1). The
             // `history_window` message is emitted per subscriber inside this
             // loop by `sendEventBatches` itself.
-            const isStale = () => superseded() || replay.isStale();
+            const unsubscribed = () => !getSubscribers(msg.sessionId).includes(sub);
+            const isStale = () => superseded() || replay.isStale() || unsubscribed();
             const lastSent = await sendEventBatches(sub, msg.sessionId, stored, sendTo, maxReplayEvents, replayWindowMode, isStale).catch(
               (err) => {
                 for (const t of targets) release(t, 0);
@@ -1272,6 +1278,10 @@ export function handleSubscribe(
             if (superseded()) break;
             // Another sender took this socket's stream over.
             if (replay.isStale()) continue;
+            if (unsubscribed()) {
+              release(target, 0);
+              continue;
+            }
             release(target, lastSent);
             replayPendingUiRequests(sub, msg.sessionId);
             replayNotifyLog(sub, msg.sessionId);

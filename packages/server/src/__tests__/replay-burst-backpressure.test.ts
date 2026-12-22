@@ -139,6 +139,25 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     expect(liveArrives()).toBe(true);
   });
 
+  it.each([false, true])("an unsubscribe stops a waiting replay (cold: %s)", async (cold) => {
+    const { client, subscribe, settle, replays } = setup({ cold });
+    subscribe(0);
+    await vi.advanceTimersByTimeAsync(0);
+    client.ws.emit("message", Buffer.from(JSON.stringify({ type: "unsubscribe", sessionId: "s" })));
+    await settle();
+    expect(replays()).toEqual([]);
+  });
+
+  it("a quick re-subscribe after an unsubscribe replays in full and is not muted", async () => {
+    const { client, subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    client.ws.emit("message", Buffer.from(JSON.stringify({ type: "unsubscribe", sessionId: "s" })));
+    subscribe(100);
+    await settle();
+    expect(replays()).toEqual(["1-120"]);
+    expect(liveArrives()).toBe(true);
+  });
+
   it("a store wipe (bridge register) stops a waiting replay", async () => {
     const { gateway, store, subscribe, settle, replays, liveArrives } = setup();
     subscribe(100);
