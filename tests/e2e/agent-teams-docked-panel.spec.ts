@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { routed, routeTeams, sessionIdOf, teamRefFrame, teamState } from "./helpers/agent-teams.js";
-import { dragChatPaneTo, openIdleGrid } from "./helpers/flow-card-grid.js";
+import { openIdleGrid } from "./helpers/flow-card-grid.js";
 import { installFrameInjector, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
@@ -28,7 +28,9 @@ test.describe("agent-teams docked panel", () => {
     const list = page.getByTestId("team-panel-members");
     expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight + 1), "ten members scroll inside the list").toBe(true);
 
-    const pane = await dragChatPaneTo(page, 300);
+    // Below 600 px of viewport height the shell turns mobile, so the pane itself is pinned short.
+    const pane = page.getByTestId("split-chat-pane");
+    await pane.evaluate((el) => Object.assign((el as HTMLElement).style, { flex: "none", width: "900px", height: "380px", maxHeight: "380px" }));
     const header = pane.locator(":scope > div").first();
     expect(await header.evaluate((el) => el.scrollHeight > el.clientHeight + 1), "the sticky row owns the scrollbar").toBe(true);
     const chat = (await pane.locator('[data-testid="chat-scroll-container"]').boundingBox())!;
@@ -53,17 +55,25 @@ test.describe("agent-teams docked panel", () => {
     await routeTeams(page, team);
     const mateCard = await spawnFreshGitSession(page);
     const mate = await sessionIdOf(mateCard);
-    const leadCard = await spawnFreshGitSession(page);
-    const lead = await sessionIdOf(leadCard);
+    await spawnFreshGitSession(page);
+    // The helper may name the first session again (it lists cards right after a page load): take the other card.
+    const other = page.locator(`[data-testid="session-card-desktop"]:not([data-session-id="${mate}"])`).first();
+    await expect(other).toBeVisible({ timeout: 60_000 });
+    const lead = await sessionIdOf(other);
     const cardOf = (id: string) => page.locator(`[data-session-id="${id}"]`);
     team.state = teamState({ leadSessionId: lead, members: [{ name: "alice", status: "busy", role: "dev", sessionId: mate }, { name: "bob", status: "disconnected" }] });
 
-    injector.send(teamRefFrame(lead, "t-e2e"));
-    injector.send(teamRefFrame(mate, "t-e2e", "member"));
-    injector.send({ type: "session_updated", sessionId: mate, updates: { foldedUnder: { sessionId: lead, sectionId: "team" } } });
+    // A real registration frame replaces the row and with it the injected stamps: stamp until they hold.
+    const stamp = () =>
+      expect(async () => {
+        injector.send(teamRefFrame(lead, "t-e2e"));
+        injector.send(teamRefFrame(mate, "t-e2e", "member"));
+        injector.send({ type: "session_updated", sessionId: mate, updates: { foldedUnder: { sessionId: lead, sectionId: "team" } } });
+        await expect(cardOf(lead).getByTestId("team-section")).toBeVisible({ timeout: 2_000 });
+        await expect(cardOf(mate), "the teammate is inside the lead's card").toHaveCount(0, { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+    await stamp();
     const section = cardOf(lead).getByTestId("team-section");
-    await expect(section).toBeVisible({ timeout: 15_000 });
-    await expect(cardOf(mate), "the teammate is inside the lead's card").toHaveCount(0);
     await expect(section.getByTestId("card-team-attention")).toHaveAccessibleName("1 need attention");
 
     // Panel and chip.
@@ -73,8 +83,7 @@ test.describe("agent-teams docked panel", () => {
     await expect(page.getByTestId("team-panel-members")).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId("send-button")).toBeVisible({ timeout: 30_000 });
-    injector.send(teamRefFrame(lead, "t-e2e"));
-    injector.send(teamRefFrame(mate, "t-e2e", "member"));
+    await stamp();
     await expect(page.getByTestId("team-panel")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("team-panel-members"), "collapse survived the reload").toHaveCount(0);
     await page.getByTestId("team-collapse").click();
@@ -101,7 +110,8 @@ test.describe("agent-teams docked panel", () => {
     // Phone: no panel, the chip goes to the route.
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.getByTestId("team-panel")).toHaveCount(0);
-    await page.getByTestId("team-chip").click();
+    await page.getByTestId("composer-dock-chip-context").click(); // on a phone the context lane opens as a sheet
+    await page.getByTestId("team-chip").filter({ visible: true }).click();
     await expect(page).toHaveURL(new RegExp(`/session/${lead}/team$`));
   });
 });

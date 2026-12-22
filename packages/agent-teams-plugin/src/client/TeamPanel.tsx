@@ -98,17 +98,17 @@ function ReadyPanel({ snap, sessionId, stale, selected, store }: ReadyPanelProps
   const open = (name: string): void => openMemberView(sessionId, name);
   return (
     <PanelFrame sessionId={sessionId} label={t("panel.label", { name: snap.name })}>
-      <div className={LINE} data-testid="team-panel-header">
+      {/* One line; in a very narrow pane the controls wrap below, so the name is never squeezed out. */}
+      <div className={`${LINE} flex-wrap`} data-testid="team-panel-header">
         <Icon path={mdiRobotOutline} size={0.7} className="shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
-        <span className="min-w-0 truncate font-semibold" data-testid="team-panel-name">
+        <span className="min-w-[4rem] max-w-[16rem] truncate font-semibold" data-testid="team-panel-name">
           {snap.name}
         </span>
         <TeamStatusPill status={snap.status} />
-        <span className="min-w-0 truncate text-[var(--text-secondary)]" data-testid="team-panel-counts">
+        <span className="min-w-0 flex-1 basis-0 truncate text-[var(--text-secondary)]" data-testid="team-panel-counts">
           {t("panel.live", { n: model.live })} · {t("panel.working", { n: model.working })} · {t("panel.tasks", { done: model.done, total: model.total })}
           {stale ? <> · {t("panel.stale")}</> : null}
         </span>
-        <span className="flex-1" />
         <Link href={teamViewPath(sessionId)} data-testid="team-open-full" className={ICONBTN} aria-label={t("panel.openFull")} title={t("panel.openFull")}>
           <Icon path={mdiOpenInNew} size={0.65} aria-hidden="true" />
         </Link>

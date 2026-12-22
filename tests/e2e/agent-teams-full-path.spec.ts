@@ -40,6 +40,13 @@ test("S103: lead creates a team and a task; the Team view shows it live; Shut do
   await expect(alice).toBeVisible({ timeout: 60_000 });
   await expect(alice.getByTestId("team-member-status")).toHaveText(/.{3,}/);
 
+  // The real teammate session is folded into the lead's card (change: agent-teams-docked-panel).
+  const teams = (await (await page.request.get(`/api/plugins/agent-teams/teams?sessionId=${sid}`)).json()) as { teams: Array<{ id: string }> };
+  const mate = async () => ((await (await page.request.get(`/api/plugins/agent-teams/teams/${teams.teams[0]?.id}`)).json()) as { members: Array<{ sessionId?: string }> }).members[0]?.sessionId;
+  await expect.poll(mate, { timeout: 60_000 }).toBeTruthy();
+  await expect(card.getByTestId("card-chip-alice")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(`[data-session-id="${await mate()}"]`)).toHaveCount(0);
+
   // A task created by the lead lands on the board (live: the frame or the safety timer, no reload).
   await page.getByTestId("team-back").click();
   await sendPrompt(page, "[[faux:agent-teams-lead-task]] go");
