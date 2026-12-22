@@ -252,6 +252,7 @@ const FolderHomeContainer = lazy(() =>
 import { applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ArchivedSessionSummary, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
+import { claimsToRouteDescriptors } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/route-descriptor.js";
 import type { ProviderRefreshError } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import type { GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
@@ -269,11 +270,13 @@ import { EmbedExit, EmbedHome } from "./components/shell/EmbedExit.js";
 import type { ToolContext } from "./components/tool-renderers/index.js";
 import { makeToolContext } from "./components/tool-renderers/make-tool-context.js";
 import { AddFoldersDialog } from "./components/workspace/AddFoldersDialog.js";
+import { PLUGIN_REGISTRY } from "./generated/plugin-registry.js";
 import { useCardFxAttributes } from "./hooks/useCardFxAttributes.js";
 import { useEmbedMode } from "./hooks/useEmbedMode.js";
 import { useEndedSessionComposer } from "./hooks/useEndedSessionComposer.js";
 import { useOpenSpecActions } from "./hooks/useOpenSpecActions.js";
 import { usePendingPromptTimeout } from "./hooks/usePendingPromptTimeout.js";
+import { usePluginEnabledSet } from "./hooks/usePluginEnabledSet.js";
 import { type PendingSpawnEntry, useSessionActions } from "./hooks/useSessionActions.js";
 import { useCanonicalRouteUrl, useSessionRouteResolution, useVanishedRedirect } from "./hooks/useSessionRouteResolution.js";
 import { useViewDispatcher } from "./hooks/useViewDispatcher.js";
@@ -283,23 +286,6 @@ import { noteConnected } from "./lib/environment/locality-store.js";
 import { useClientEnvironment } from "./lib/environment/useClientEnvironment.js";
 import { t as i18nT, registerPluginCatalog, useI18n } from "./lib/i18n/i18n.js";
 import { loginRedirectFor } from "./lib/identity/login-session.js";
-import { LiveSessionCwdsProvider, liveCwdKey } from "./lib/preview/use-mermaid-source.js";
-import { runUrgencyMigration } from "./lib/session/group-by-migration.js";
-import { addLookupOnly, mergeLookupRows as mergeLookupRowsIntoMap } from "./lib/session/lookup-merge.js";
-import { deriveRetryProjection } from "./lib/session/retry-projection.js";
-import { SessionAssetsProvider } from "./lib/session/SessionAssetsContext.js";
-import { deriveSelectedSessionId } from "./lib/session/selectedSessionId.js";
-import { selectViewedSessionId } from "./lib/session/selectViewedSessionId.js";
-import { clearLegacyCollapsedGroups, decideCollapsedFoldersMigration, readLegacyCollapsedGroups, writeLegacyCollapsedGroups } from "./lib/session/session-filter-storage.js";
-import { type CardSectionsContextValue, CardSectionsProvider } from "./lib/state/CardSectionsContext.js";
-import { DisplayPrefsProvider, resolveSessionOverride } from "./lib/state/DisplayPrefsContext.js";
-import { publishSessionStates, useMirroredInteractiveRequests, useMirroredPluginState } from "./lib/session/session-state-mirror.js";
-import { openArtifactForViewport } from "./lib/util/artifact-view-gate.js";
-
-
-import { claimsToRouteDescriptors } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/route-descriptor.js";
-import { PLUGIN_REGISTRY } from "./generated/plugin-registry.js";
-import { usePluginEnabledSet } from "./hooks/usePluginEnabledSet.js";
 import { registerPluginRouteDescriptors } from "./lib/nav/back-target.js";
 import { setEventTypeOwners } from "./lib/plugins/event-type-owners.js";
 import { setPluginEntryTypes } from "./lib/plugins/plugin-entry-types.js";
@@ -309,7 +295,19 @@ import {
   startRuntimePluginLoader,
   useRuntimePluginNames,
 } from "./lib/plugins/runtime-plugin-loader.js";
+import { LiveSessionCwdsProvider, liveCwdKey } from "./lib/preview/use-mermaid-source.js";
 import { logRejection } from "./lib/report-error.js";
+import { runUrgencyMigration } from "./lib/session/group-by-migration.js";
+import { addLookupOnly, mergeLookupRows as mergeLookupRowsIntoMap } from "./lib/session/lookup-merge.js";
+import { deriveRetryProjection } from "./lib/session/retry-projection.js";
+import { SessionAssetsProvider } from "./lib/session/SessionAssetsContext.js";
+import { deriveSelectedSessionId } from "./lib/session/selectedSessionId.js";
+import { selectViewedSessionId } from "./lib/session/selectViewedSessionId.js";
+import { clearLegacyCollapsedGroups, decideCollapsedFoldersMigration, readLegacyCollapsedGroups, writeLegacyCollapsedGroups } from "./lib/session/session-filter-storage.js";
+import { publishSessionStates, useMirroredInteractiveRequests, useMirroredPluginState } from "./lib/session/session-state-mirror.js";
+import { type CardSectionsContextValue, CardSectionsProvider } from "./lib/state/CardSectionsContext.js";
+import { DisplayPrefsProvider, resolveSessionOverride } from "./lib/state/DisplayPrefsContext.js";
+import { openArtifactForViewport } from "./lib/util/artifact-view-gate.js";
 import { randomUuid } from "./lib/util/random-uuid.js";
 
 // Populate the slot registry from the build-time generated plugin manifest.
@@ -2269,7 +2267,7 @@ export default function App() {
   const accessItems = useMemo<AccessItem[]>(() => [
     {
       id: "remote-access",
-      label: i18nT("connection.remoteAccess", undefined, "Remote access"),
+      label: t("connection.remoteAccess", undefined, "Remote access"),
       sublabel: remoteAccess.label.replace(/^Remote access: /, ""),
       icon: mdiAccessPointNetwork,
       testId: "tunnel-btn",
@@ -2283,7 +2281,7 @@ export default function App() {
       ? [
           {
             id: "install-app",
-            label: i18nT("packages.installApp", undefined, "Install app"),
+            label: t("packages.installApp", undefined, "Install app"),
             icon: mdiDownload,
             testId: "install-btn",
             onSelect: () => {
@@ -2292,7 +2290,7 @@ export default function App() {
           },
         ]
       : []),
-  ], [language, remoteAccess.label, remoteAccess.tone, navigate, installPrompt.canInstall, installPrompt.isInstalled, installPrompt.prompt]);
+  ], [t, remoteAccess.label, remoteAccess.tone, navigate, installPrompt.canInstall, installPrompt.isInstalled, installPrompt.prompt]);
 
   // Memoized with stable inputs: a new element would re-render the whole sidebar.
   // See change: reduce-client-per-event-cost (D4).

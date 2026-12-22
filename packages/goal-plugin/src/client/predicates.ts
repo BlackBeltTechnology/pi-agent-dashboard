@@ -10,8 +10,9 @@
  *
  * See change: add-goal-continuation-plugin, reduce-client-per-event-cost (D5).
  */
-import type { DashboardEvent, DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+
 import { getSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime";
+import type { DashboardEvent, DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { deriveSnapshot } from "./goal-state.js";
 
 const goalByEvents = new WeakMap<readonly DashboardEvent[], boolean>();
