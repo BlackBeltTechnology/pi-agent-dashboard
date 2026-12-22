@@ -1,3 +1,3 @@
 # ticket-common.md — index
 
-Design: `tickets/` data format. Layout `tickets/<KEY>/`, events = source of truth, `ticket_handling` T1–T9. Moved judo-ng. → see `ticket-common.md.AGENTS.md`. See change: add-ticket-common-format, add-ticket-handling-tool.
+Design: `tickets/` data format (planned, unbuilt). Layout `tickets/<KEY>/`, events = source of truth, repo-owned unversioned schemas, free workflow, Git LFS attachments, ticket-specific FTS5 search index; `ticket_handling` T1–T9; measurements history. → see `ticket-common.md`. See change: add-ticket-common-format, add-ticket-api, add-ticket-handling-tool, ticket-handler-cli, add-ticket-boardui.

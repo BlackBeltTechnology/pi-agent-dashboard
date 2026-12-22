@@ -1,102 +1,136 @@
-# Local ticket cycle — openspec change `ticket-handler-cli`
+# Local ticket cycle — openspec changes `ticket-handler-cli`, `add-ticket-api`, `add-ticket-common-format`
 
-Status: **openspec change proposed** — [`openspec/changes/ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in the `tix` package). This is the change's extended design: lifecycle, CLI surface and decision history. Where details differ, the change's `design.md` and specs win.
+Status: **openspec changes proposed, not implemented** —
+[`ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
+[`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) (operations + search in `@blackbelt-technology/tix-api`),
+[`add-ticket-common-format`](../openspec/changes/add-ticket-common-format/proposal.md) (format core + schema templates in `packages/tix-api`).
+This is the extended design: lifecycle, CLI surface and decision history. Where details differ, the changes' `design.md` and specs win.
 
-The skill that runs the ticket lifecycle in git. Agents and humans create, claim, transition, link, comment on, attach to and close tickets through the `tix` CLI; tickets live in `tickets/` and arrive with `git pull`, the same model as `openspec/`. The data format is specified separately in [Ticket common](ticket-common.md); `tix` is one of its producers. Existing Jira tickets are imported once ([Jira ticket import and cutover](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md)); after cutover the JNG Jira project is frozen read-only and `tickets/` is the only place where tickets change.
+The skill that runs the ticket lifecycle in git. Agents and humans create, claim, move, link, comment on, attach to and close tickets through the `tix` CLI; tickets live in `tickets/` and arrive with `git pull`, the same model as `openspec/`. The data format is specified separately in [Ticket common](ticket-common.md); `tix` is one of its producers. Existing Jira tickets are imported once ([Jira ticket import and cutover](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md)); after cutover the JNG Jira project is frozen read-only and `tickets/` is the only place where tickets change.
 
 ## Intent
-- The whole ticket lifecycle runs **locally through a CLI**: create, claim, transition, link, comment, attach, close. No Jira, no token for ticket work, works offline.
-- Tickets are committed data: diffable, kb-searchable, merged and reviewed like code.
-- Shipped as a **dashboard skill package**, so any pi project can use it, not only judo-ng.
+- The whole ticket lifecycle runs **locally through a CLI**: create, claim, move, link, comment, attach, close. No Jira, no token for ticket work, works offline.
+- Tickets are committed data: diffable, searchable, merged and reviewed like code.
+- Shipped as dashboard/pi packages, so any pi project can use it, not only judo-ng.
+- `tix` is a thin wrapper over the ticket API; `ticket_search` and the board are thin callers of the same API.
 
 ## Packaging
 | Piece | Where | Notes |
 |---|---|---|
-| Package | `packages/tix` → `@blackbelt-technology/tix` | Mostly skills, same shape as `eng-disciplines` / `openspec-workflow` (`pi.skills` in `package.json`) |
-| CLI | `bin/tix.mjs` (`"bin": { "tix": … }`) | Node, zero runtime deps; installed globally with the package (openspec-like: global CLI + committed data). Shells out to `git` / `git lfs` for attachments; `git-lfs` is needed only for attach/fetch |
-| Skill | `.pi/skills/ticket-cycle/SKILL.md` | When-to-use, command reference, lifecycle ↔ openspec mapping, `--json` contract |
-| Schemas | Shipped in this package with the [ticket common](ticket-common.md) format (ticket-common open question 5, decided; dashboard change `add-ticket-common-format`) | `tix init` copies them into `tickets/.schema/` so CI validates without the package |
-| Per-repo data | `tickets/` (committed) + `tickets/config.yaml` | `tix init` scaffolds; no other per-repo install step |
+| API package | `packages/tix-api` → `@blackbelt-technology/tix-api` | Format core at root export (schemas, templates, parse/fold/derive/check); operations + search at `./api` (`openTickets`, `initTickets`). No kb dependency; manual npm publish; lockstep version. |
+| CLI package | `packages/tix` → `@blackbelt-technology/tix` | CLI only: `bin/tix.mjs` (`"bin": { "tix": … }`), `src/cli/**`, `cli-schemas/`, lifecycle skill. Depends on `@blackbelt-technology/tix-api` at exactly the same version. Node `>=22.19.0`. |
+| Agent tool package | `packages/ticket-cycle-extension` → `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` | `ticket_handling` tool with `ticket_search` submodule; thin wrapper over `tickets.search`; depends on `tix-api`. |
+| Board plugin | `packages/ticket-boardui-plugin` → `@blackbelt-technology/pi-dashboard-ticket-boardui-plugin` | Read-only board; detail via `tickets.show` from `tix-api/api`. No writes. |
+| Skill | `.pi/skills/ticket-cycle/SKILL.md` (+ `references/commands.md`, `references/format.md`) | Command reference, `--json` contract, merge/follow-up procedure, schema/config change loop, openspec mapping. Authored with `skill-creator`. |
+| Schemas | `packages/tix-api/schemas/` + `templates/` | Initial unversioned `<kind>.json` schemas (`guide`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config`, `binding`) + `meta.json`; `tix init` copies them to `tickets/.schema/`, where the repo owns them (re-run never refreshes). |
+| Per-repo data | `tickets/` (committed) + `tickets/config.yaml` | `tix init` scaffolds; root `.gitignore`, `.gitattributes`, `.lfsconfig` entries merged. No other per-repo install step, no version key in the tree. |
+| Search index | `<git-dir>/tix/search.db` | Private SQLite FTS5 ticket index; per checkout, never committed; tree mode or unusable file → temporary in-memory index. |
+
+Release: both `tix-api` and `tix` are published manually, `tix-api` first, same lockstep version; `ticket-cycle-extension` and the board plugin follow the repo release wiring. A repo that wants one fixed `tix` version uses npm (devDependency + lockfile, or `npx -y -p @blackbelt-technology/tix@<version> tix`); the tree records no tool version and `tix` enforces none, but warns on stderr when a newer version is on npm.
 
 ## How `tix` writes tickets
-- Every command that changes state appends one event to `events.jsonl` (`O_APPEND`, single-line write) and re-derives the derived files and keys in the same step (see [Layout](ticket-common.md#layout)).
-- Static fields change only through `tix edit`, which also records an `edit` event.
-- New keys, comment ids (`n-…`) and attachment ids (`a-…`) are generated by `tix`. Keys stay `<PREFIX>-<number>` (judo-ng: `JNG-<number>`): `tix new` takes the next number from develop, and a branch's ticket is renumbered on a collision before merge ([ticket-common open question 1](ticket-common.md#open-questions), decided).
-- `actor` = pi session id or `$USER`.
+- `tix` contains no ticket logic: every command calls one operation of `@blackbelt-technology/tix-api/api`. The API owns the single write path: appends event lines to each touched folder, re-derives derived files and keys through the format core in the same step, and never commits or pushes (see [Layout](ticket-common.md#layout)).
+- Static fields change only through `tix edit`, which records one `edit` event listing changed keys. `parent` is derived from `parent`/`child` link events; `--parent` writes those events, never an `edit` field.
+- New keys, comment ids (`n-…`) and attachment ids (`a-…`) are generated by `tix`. Keys stay `<PREFIX>-<number>` (judo-ng: `JNG-<number>`): `tix new` allocates max over the working tree, the base ref (`--base` > `TIX_BASE` > `origin/HEAD`), and clone-wide key reservations, plus one; `tix` never fetches. A branch's unmerged ticket is renumbered on a collision before merge; references change only by appended `unlink` old + `link` new events. A folder on the base branch never moves ([ticket-common open question 1](ticket-common.md#open-questions), decided).
+- Identity: the **person** is the first of `--as <name>` / `TIX_PERSON` (a canonical `people` name or configured bot, else `unknown-value`), the `people` entry whose aliases contain `$USER`, the entry whose aliases contain `git config user.name`, else the git user name or `$USER` as is with a warning. A missing person or one containing `@` fails a write with `no-identity`. **`actor`** is `PI_SESSION_ID` when it is a lowercase UUID and no person override is given, else the person.
+- Write transaction: prepare outside the lock (editor, revision, attachment copy/hash), take `tickets/.lock`, re-read and check, compute, journal multi-folder writes outside `tickets/`, append/replace files with fencing, clean up. On I/O failure restore every touched file (`io`). A rejected command writes nothing apart from lock artefacts.
+- Concurrency: one clone-wide write lock `tickets/.lock` (`O_EXCL` record `{pid, host, started, token}`, heartbeat 30 s; wait up to `TIX_LOCK_TIMEOUT_MS`, default 10000, then `lock-busy` exit 3; stale only when pid dead on host, unreadable/foreign idle 2 min, or worker-thread lock idle 2 min / any lock idle 10 min). Key reservations live in `<git-common-dir>/tix/keys`; claims in `<git-common-dir>/tix/claims`; interrupted multi-folder writes leave `<git-common-dir>/tix/journal-*`, replayed by `tix validate --fix-derived`. `--root` mode has no reservations, no claims and no journal inside the git common dir (journal beside `tickets/`).
+- Claims: `tix claim` / `tix next` record `{key, worktree, person, ts}`. `next` skips keys claimed by another existing worktree less than 24 h ago; `claim` on such a key fails with `assigned-to-other` unless `--force`; entries of removed worktrees or 24 h old are pruned.
+- Damaged tickets: `show` fails with `validation-failed` and diagnostics; `list` and `next` skip damaged tickets, warn on stderr and name them in `result.warnings`; `resolve` reads merge-base/side blobs, so conflict markers in working-tree files are its normal input.
 
-## Merge strategy: squash and merge, no merge drivers
-- Ticket changes made on a feature branch reach develop inside the PR's single squash commit (`JNG-xxxx … (#n)`), together with the code. Ticket state and code land atomically, matching how PRs already land on develop (see the CIFLOW docs: "squash PR to develop").
+## Merge strategy: squash and merge, union events
+- Ticket changes made on a feature branch reach develop inside the PR's single squash commit (`JNG-xxxx … (#n)`), together with the code. Ticket state and code land atomically, matching how PRs already land on develop.
 - The branch's intermediate `tix` commits disappear in the squash. Nothing is lost: every event carries `ts`, and every comment heading carries its date and id, so the history lives in the files, not in git.
-- No `.gitattributes` merge drivers (`merge=union` / `merge=ours`). GitHub's PR merge does not run them, so they would only help local merges.
-- **Conflicts:** when an already-merged PR touched the same ticket file, GitHub reports a conflict. The author updates the branch locally (`git merge origin/develop` or rebase) and runs `tix resolve`, which settles conflicts in `tickets/` mechanically:
-  - `events.jsonl`, `comments.md`, `attachments.md`: union of both sides by `id`, sorted (possible because the format makes them append-only with unique ids).
-  - Derived files and keys (`relations.md`, derived `ticket.md` frontmatter, `comments.md` / `attachments.md` frontmatter): re-derived from the merged sources.
-  - Static fields in `ticket.md`: left as a normal conflict for a human (rare).
-- **`index.md` never conflicts:** only CI writes it, on develop, after each squash merge (`chore(tickets): reindex` auto-commit). Feature branches never commit it. `tix list` and `tix show` read the ticket files, not `index.md`.
-- `tix validate` (PR check) fails on unresolved conflict markers, duplicate ids, derived values that disagree with their sources, or a feature branch that changed `index.md`.
+- `.gitattributes` sets `tickets/** text eol=lf` and `tickets/*/events.jsonl merge=union` (git's built-in union driver; each event is one self-contained line). `comments.md` gets no driver: git's line-based union can drop comment bodies, so a concurrent comment append conflicts and the producer unions comment blocks by id. Derived files are regenerated, never hand-merged. GitHub's PR merge ignores merge drivers, so a conflicting PR is merged locally first.
+- **`tix resolve`:** supports merging the default branch into a non-default branch and rebasing a non-default branch onto it, else fails with `conflict` naming the supported flow. Holds the write lock for its run; reads merge-base, default-side and branch blobs (never conflicted working-tree files); writes only under `tickets/`, never touches the git index; reports `paths`, `conflicts`, `warnings`, `followUps`.
+  - `events.jsonl`, comment sections and attachment rows: union by id; default-side `events.jsonl` kept byte-for-byte and in order, branch-only lines appended. Event lines are never rewritten or sorted.
+  - Renumbering: colliding branch tickets are renumbered in key order from one cursor, keys reserved with `MERGE_HEAD` + `create` id so a re-run is deterministic; references change by appended `unlink`/`link` events. Rebase collisions fail with `conflict`.
+  - Former names: merge-base/default/branch blobs normalised through `formerly` lists of the merged `config.yaml`/schemas before the three-way static merge; event lines untouched.
+  - Static fields in `ticket.md`: merged three-way per field; a two-sided different change stays a `conflict` for a human.
+  - Core checks against the default side: branch-caused errors → `conflicts`; judgement cases (retired state/resolution/direction, retired static value, retyped value, missing required key) → `warnings` + `followUps` naming the fix; damage already on the default side → warnings only.
+  - `config.yaml`, `tickets/.schema/` or `.frontmatter.yaml` changed on both sides and left unmerged → `conflict` naming the file before writing; a cleanly merged file is used as merged (its core error is a `conflict` only if the default side lacks it).
+  - Remedies: repeatable `--drop-event <KEY> <id>` (branch-only line; not `create`, `edit` or renumbering line) and `--reid <KEY> <id>` (fresh id for a colliding branch event, comment or attachment row), applied before the core checks.
+- **No ticket CI and no generated index:** `tix init` writes no CI workflow; the consuming repo runs no ticket CI. `tickets/index.md` is not part of the format (dropped 2026-12-18); there is no `tix index` and no reindex job. `tix list`, `tix show`, `tix search` and the board read ticket files / the search index directly.
+- **Base check (best effort):** the lifecycle skill runs `tix validate --base <default branch>` before a PR is opened, after `tix resolve` + commit, and right before merging with the branch up to date. `tix validate --base` reports stale moves (`move-from-stale`), base-event changes, key collisions, new imported folders without `--allow-import`, and warns on LFS config changes; an unresolvable base ref or missing merge base is `usage`. `--allow-import` is for the one-time import author only and admits only PRs adding new folders.
 
 ## CLI (`tix`)
-Every command takes `--json` (stable machine output for agents) and exits non-zero on invalid transitions or unknown keys. `tix` resolves `tickets/` in the root repo from any cwd, also from inside a submodule (`git rev-parse --show-superproject-working-tree`, else the current repo's top level).
+Every command takes `--json` (one versioned JSON envelope on stdout: `{v:1, ok, command, result}` or `{v:1, ok:false, command, error:{code, message, details?}}`), prints human warnings to stderr, and exits non-zero on errors. Exit codes: 0 success, 1 domain error, 2 `usage`, 3 `lock-busy`, 4 `external-tool`, 5 `io`. Stable error codes: `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `create-done`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`. `--version` and `--help` need no root. `--root <dir>` / `TIX_ROOT` selects `<dir>/tickets/` without git (every command except `init`, `resolve`, `fetch`, `--base`, and `validate --fix` works there). `tix` resolves `tickets/` in the root repo from any cwd, also from inside a submodule (`git rev-parse --show-superproject-working-tree`, else current repo top level).
 
 | Command | Effect |
 |---|---|
-| `tix init [--prefix T] [--lfs-url <url>]` | Scaffold `tickets/config.yaml`, `AGENTS.md`, `.frontmatter.yaml`, `.schema/`; write (merge) the root `.gitattributes` LFS line and `.lfsconfig` (`--lfs-url` adds `url = <url>` for a separate LFS server) |
-| `tix new <type> "<title>" [--parent K] [--component C] [--module M]… [--body-file F]` | Create `KEY/ticket.md` + `create` event; prints key |
-| `tix list [--status S] [--type T] [--parent K] [--module M] [--assignee A] [--has-comments] [--theme T]` | Query ticket state (from `ticket.md` derived frontmatter and `comments.md`) |
-| `tix show KEY` | Static fields, current state, history rendered from events, comments, attachments |
-| `tix next [--component C] [--module M]` | Pick highest-priority `todo` ticket and **claim** it (assign + move to `in-progress`) atomically |
-| `tix claim KEY` / `tix release KEY` | Assign to current actor / unassign |
-| `tix move KEY <status>` | Validated against `config.yaml` transitions |
-| `tix link KEY --pr URL \| --change <openspec-change> \| --rel <relation> KEY2` | Remote link / openspec link / relation; regenerates `relations.md` |
-| `tix note KEY "<text>" [--theme T] [--body-file F]` | Append a comment to `comments.md` (creates the file if needed) and re-derive its frontmatter; prints the comment id |
-| `tix attach KEY <file> \| repo:<path>@<sha> \| <url>` | Copy a local file into `tickets/<KEY>/attachments/` (Git LFS), or record a repo / external reference; see [Attachments](#attachments) |
-| `tix fetch KEY <attachment-id>` | Pull one LFS attachment into the working tree and verify its `sha256` |
-| `tix edit KEY` | Edit static fields + description (records an `edit` event) |
-| `tix index` | Regenerate `index.md` (deterministic, no timestamps; includes a `comments` count column). Run by CI on develop only |
-| `tix resolve` | After `git merge origin/develop` / rebase: settle conflicts under `tickets/` (union by id, re-derive derived files and keys); leaves static-field conflicts to a human |
-| `tix validate` | CI/pre-commit check of the ticket-common [validity rules](ticket-common.md#validity-rules) |
+| `tix init --prefix <P> [--lfs-url <url>]` | Scaffold `tickets/config.yaml`, `AGENTS.md`, `.frontmatter.yaml`, `.schema/` from package templates; refuse inside a submodule; never overwrite existing files; merge root `.gitignore` lines, `.gitattributes` lines (`eol=lf`, `events.jsonl merge=union`, LFS line) and `.lfsconfig` (`fetchexclude`, optional `url`, validated https/loopback http). Returns `created`, `skipped`. |
+| `tix new <type> "<title>" [--parent K] [--priority P] [--component C] [--module M]… [--label L]… [--body-file F] [--status S [--resolution R] --confirm-done]` | Create `KEY/ticket.md` + `events.jsonl` with one `create` in `workflow.initial`; prints key. Creating into a `done` state requires `--confirm-done` (`create-done` otherwise); writes `create` + `move` in one write. `--parent` writes parent/child link events. |
+| `tix list [filters] [--json]` | Query ticket state with `--status`, `--type`, `--parent`, `--module`, `--component`, `--assignee`, `--has-comments`, `--theme`, and repeatable `--filter <field>:<op>:<value>` for every API filter. Returns `{tickets, warnings}`. |
+| `tix search <query> [filters] [--limit N]` | Search the ticket API index; filter flags of `tix list` plus `--filter`; `--limit` default 10; prints key/status/assignee/title/matching text, `--json` returns `{hits, notices, warnings}`; empty query → `usage` naming `tix list`; no match exits 0. |
+| `tix show KEY` | Static fields, derived state, events, relations, changes, PRs, commits, comments, attachments; `--json` carries `title` and `description`. |
+| `tix next [--component C] [--module M] [--backward]` | Pick first `workflow.ready` ticket (unassigned or own, not claimed by another worktree < 24 h), ordered by `priorities` (empty last), `rank` (empty last), key; claim it to `workflow.start`. Result `{ticket, warnings}`; none → `ticket: null`. Backward pick fails `move-backward` unless `--backward`. |
+| `tix claim KEY [--backward] [--force]` | Assign to person and move to `workflow.start` (no-op for own ticket already there); fails `assigned-to-other` on another's/claimed ticket unless `--force`; refuses backward move unless `--backward`. |
+| `tix release KEY [--force]` | Clear assignee, remove claims entry, move back to `workflow.initial` unless `done`-category (then keep status); no `move-backward` warning. |
+| `tix move KEY <status> [--resolution R] [--reason TEXT] [--of OTHER]` | Move between any two different active states (no transition graph). `--reason` records a comment when non-blank; closing to a non-first `done`-category state without reason warns `reason-missing`; backward warns `move-backward`. `--of OTHER` (only with `duplicate`) writes `duplicates`/`is_duplicated_by` link pair; missing target warns `duplicate-target-missing`. Same-status move on `done`-category changes resolution in place. |
+| `tix link KEY --pr <url> \| --commit <repo>@<sha> --url <url> \| --change <name> [--path <dir>] [--archived] \| --rel <relation> <KEY2> [--url <url>]` | Remote PR/commit link, openspec change link (all active matching change dirs, or one `--path`; `--archived` unlinks old path + links archived path), or relation (written in both folders; local target without folder needs `--url`; https-only URLs). Regenerates `relations.md`. |
+| `tix unlink KEY --rel <relation> <KEY2>` | Remove both sides of a relation (also the only command naming a retired direction). |
+| `tix note KEY "<text>" [--theme T] [--body-file F]` | Append one comment with `n-` id at `(created, id)` position; demotes body headings ≤ 3 to level 4; themes = `comment_themes` matches + configured `--theme` (unconfigured → `unknown-value`); prints comment id. |
+| `tix attach KEY <file> \| repo:<path>@<sha> \| <url>` | Copy local file to `tickets/<KEY>/attachments/<a-id>-<sanitized name>`, write row (no event), refuse overwrite; under lock write file/row, release, then `git add` + verify LFS pointer (no time limit). Requires `git-lfs` and LFS filter for local files; `repo:`/URL references need none. See [Attachments](#attachments). |
+| `tix fetch KEY <attachment-id>` | Pull one LFS attachment in place (overrides `fetchexclude`), verify `sha256` against row; mismatch → `validation-failed` and restore pointer; needs `git-lfs`. |
+| `tix edit KEY [field flags] [--parent K\|""] [--set key=value] [--unset key]` | Change static fields without a prompt (`--title`, `--type`, `--priority`, `--rank`, `--component`, `--module`, `--label`, `--fix-version`, `--add-*`/`--remove-*`, `--body-file`, `--set`, `--unset`) and record one `edit` event; `--parent` writes link/unlink events; without flags/`--parent` opens `$EDITOR` only on a TTY without `--json`, passing the read revision so concurrent change fails `stale`. |
+| `tix resolve [--drop-event KEY ID]… [--reid KEY ID]…` | Merge/rebase conflict resolution under `tickets/` (union by id, renumber collisions, former-name normalisation, re-derive, three-way static merge); never changes git index; reports `paths`, `conflicts`, `warnings`, `followUps`. |
+| `tix validate [--base <ref>] [--key K] [--allow-import] [--fix] [--fix-derived] [--drop-torn-line K] [--rename-key role=key]…` | Run format-core tree check (tracked-file list in git; all files but `.lock`/`*.tix-tmp` in root mode); exit 1 `validation-failed` on errors, 0 on warnings. `--fix-derived` replays journals, drops temp files, re-derives, repairs missing final newline; `--fix` also applies `formerly` renames; `--rename-key` confirms a repo-owned key rename. No ticket CI; the skill runs it, `--base` is the base-comparison check. |
 
-Within one clone, concurrency (parallel agents) is handled by a gitignored `tickets/.lock` (`O_EXCL`) around `next` / `claim` / `move`. Appends use `O_APPEND` single-line writes.
+Outdated warning: every command except `--version` prints one stderr warning when the running version is older than the cached npm `latest` (refreshed in background once per 24 h, 5 s timeout, never delays the command); skipped in `--root` mode, with `CI` set or `TIX_NO_UPDATE_CHECK=1`.
 
 ## Workflow enforcement
-`tix move` validates every transition against the `config.yaml` workflow ([Workflow data](ticket-common.md#workflow-data-default-configyaml)); `blocked` is reachable from and to any open state, `cancelled` is terminal.
+There is **no transition graph**: `tix move` accepts any active state other than the current one; `config.yaml` has no `transitions` key. `workflow.start` (active `in-progress` category, template `in-progress`) and `workflow.ready` (active `todo` category, template `todo`) are required; `claim` moves to `start`, `next` picks from `ready`. Policy rules are warnings in `result.warnings`, never errors, emitted only by `tix` (never by validation, resolve or imported `src` moves):
+- `move-backward` when `stateRank(to) < stateRank(from)` (e.g. reopen `done → todo`; `done → not-planned` is not backward). `claim` refuses a backward move with error `move-backward` unless `--backward`; `next` stops with `move-backward` unless `--backward`; `release` never warns.
+- `reason-missing` when closing to a non-first `done`-category state without a non-blank `--reason`; the move still succeeds.
+- `duplicate-target-missing` when `tix move KEY duplicate` lacks `--of`; `duplicate`/`duplicates` are fixed names (renaming/retiring disables `--of`).
+- Corrections in imported folders: any folder accepts a move to any active state, so a wrong imported status is fixed with an ordinary `tix move`.
+- Retired values: cleanup move after a retirement always targets `workflow.initial` (reopening a retired `done`-category state clears its resolution); `tix unlink --rel <retired>` removes a retired-direction link; a retired resolution is repaired by a same-status `move --resolution <active>` on a `done`-category ticket or by leaving the state.
 
 ## Lifecycle mapping
-Replaces the missing `/jira-cli` steps.
+Replaces the missing `/jira-cli` steps. Guidance only; no `openspec-*` skill changes.
 
 | Trigger | `tix` action | Who |
 |---|---|---|
-| `openspec-propose` / `feature-propose` | `tix new` (or reuse an existing key) + `tix link KEY --change <name>`; `ticket: KEY` in `proposal.md` frontmatter | agent (skill step) |
-| `openspec-apply-change` / `feature-apply` starts | `tix claim KEY` → `in-progress` | agent |
-| Feature branch `feature/KEY_*` created | `tix move KEY in-progress` (idempotent) | `judoctl` / agent |
-| PR opened | PR title starts with `KEY`; PR body gets the ticket title and a short summary from `tix show KEY` (replaces the Jira description step of the submodule PR workflows); then `tix link KEY --pr URL` + `tix move KEY in-review` | `feature-ship` |
-| `openspec-archive-change` | `tix note KEY --theme resolution "<one-line summary + archived change path>"` + `tix move KEY done` (full summary stays in the archived openspec change, linked via `--change`) | agent |
-| `tix move KEY cancelled` | Requires a `tix note` stating why (in Jira, 44% of `Wont fix` tickets carry their reason in a comment) | agent |
+| `openspec-propose` / `feature-propose` | `tix new` (status `backlog`, or reuse an existing key) + `tix link KEY --change <name>`; `ticket: KEY` in `proposal.md` frontmatter | agent (skill step) |
+| `openspec-apply-change` / `feature-apply` starts | `tix claim KEY` → `workflow.start` (`in-progress`; `--backward` only for reopen) | agent |
+| PR opened | `tix validate --base <default branch>` first; PR title starts with `KEY`; PR body gets title + short summary from `tix show KEY --json`; `tix link KEY --pr URL` + `tix move KEY in-review` | `feature-ship` / agent |
+| PR merged | branch kept up to date: merge default branch, `tix resolve`, commit, `tix validate --base`, push, merge; finish all `followUps` | agent |
+| `openspec-archive-change` | `tix link KEY --change <name> --archived` + `tix note KEY` (with `--theme resolution` only when `comment_themes` configures `resolution`, else untagged) + `tix move KEY done` | agent |
+| Cancel | `tix move KEY not-planned --reason …` | agent |
+| Duplicate | `tix move KEY duplicate --of OTHER --reason …` | agent |
+| Reopen | backward `tix move KEY <active>` (warning `move-backward`); `tix claim KEY --backward` to claim past `workflow.start` | agent |
+| Triage on develop | `chore/tickets-<date>` branch, one squash PR, re-rank only moved tickets | human/agent |
+| After pull of default branch | run `tix validate` there, report any error to user as already on default branch, do not fix unasked | agent |
 
-`models/judo-meta-esm/AGENTS.md` and the openspec/feature skills switch from `/jira-cli` to `tix`.
+Schema/config changes are applied, not migrated: edit `tickets/.schema/` or `tickets/config.yaml`; `tix validate` lists every non-conforming file; in the same change fix with `tix validate --fix` (former names), `tix edit`, `tix move`, `tix unlink` until `tix validate` passes; never rewrite `events.jsonl`. A repo-owned key rename (`key-role-unbound`) requires asking the user, then `tix validate --fix --rename-key <role>=<key>`. The consumer repo's root `AGENTS.md` and judo-ng's openspec/feature skills are rewired by `import-jira-tickets`, not by this change.
 
 ## Attachments
 Format, file naming and LFS policy: [Ticket common → Attachments](ticket-common.md#attachments-git-lfs).
-- **Attach:** `tix attach KEY <file>` copies the file to `tickets/<KEY>/attachments/<id>-<name>`, stages it (the LFS clean filter creates the object), computes `sha256`, size and MIME type, records the row and the event, and refuses to overwrite an existing path. The bytes upload to the LFS server (the git host's by default, the `.lfsconfig` `lfs.url` server when set) with the normal `git push` of the branch. Attachments are permanent once pushed, so the content scan (secrets, personal data) happens before staging.
-- **References:** `tix attach KEY repo:<path>@<sha>` or `<url>` records a reference without copying a file.
-- **Fetch:** clones hold pointer files only (`.lfsconfig` `fetchexclude = tickets/**`). `tix fetch KEY <id>` runs `git lfs pull --include "tickets/<KEY>/attachments/<file>" --exclude ""` (command-line include/exclude override the committed `fetchexclude`; to be verified in implementation), then verifies the `sha256`. The file appears in place in the working tree.
-- `git-lfs` is needed only for `attach` and `fetch`; every other command, `tix validate` included, works without it.
-- **Separate LFS server:** `tix init --lfs-url <url>` points the repo's LFS objects at another server; the git repo stays where it is. git-lfs authenticates there through the normal git credential helper for that host (e.g. a personal access token), needed only for `attach` (push) and `fetch`; CI never needs it (pointer-only checkouts). The git host's web UI then shows only the pointer; `tix fetch` is the way to read a file.
+- **Attach:** `tix attach KEY <file>` writes the file to `tickets/<KEY>/attachments/<a-id>-<sanitized name>` and records the row under the lock (no event), releases the lock, then stages the file with `git add` so the LFS clean filter creates the pointer; verifies the staged blob is an LFS pointer whose oid equals the computed `sha256`, else unstages and fails `external-tool` keeping file and row. Fails before writing when `filter.lfs` is not configured or `.gitattributes` lacks the attachment LFS line (`external-tool` naming `git lfs install`); warns when no `git lfs pre-push` hook exists. Refuses to overwrite; content scan (secrets, personal data) happens before staging. Bytes reach the LFS server only with the user's `git push`.
+- **References:** `tix attach KEY repo:<path>@<sha>` or `<url>` records a reference without copying a file; needs no `git-lfs`.
+- **Fetch:** clones hold pointer files only (`.lfsconfig` `fetchexclude = tickets/**`). `tix fetch KEY <id>` runs `git lfs pull` for exactly that file (command-line include/exclude override the committed `fetchexclude`) and verifies `sha256`, restoring the pointer on mismatch. Checks the row first: bad basename or location outside `tickets/<KEY>/attachments/` → `validation-failed`; a `repo:`/URL row → `usage`. No cache directory.
+- `git-lfs` is needed only for local-file `attach` and `fetch`; every other command, `tix validate` included, works without it.
+- **LFS server:** `tix init --lfs-url <url>` points the repo's LFS objects at another server (absolute `https`, or loopback `http`); the git repo stays where it is. git-lfs authenticates through the normal git credential helper for that host (e.g. a personal access token), needed only for `attach` (push) and `fetch`; `tix` stores and passes no LFS credentials. CI never needs it (pointer-only checkouts). The git host's web UI then shows only the pointer; `tix fetch` reads the file.
 
 ## Relation to the other designs
-- [Ticket common](ticket-common.md) specifies the data; `tix` reads and writes only that format.
-- The [Jira import](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md) produces the same format once; imported tickets are ordinary tickets for `tix`. After cutover nothing in `tickets/` is read-only.
+- [Ticket common](ticket-common.md) specifies the data; `tix`, `ticket_search` and the board read and write only that format through the API.
+- [`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) owns the operations and the search index; `tix` wraps them, `ticket_search` and the board call them directly.
+- The [Jira import](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md) produces the same format once; imported tickets are ordinary tickets for `tix`. After cutover nothing in `tickets/` is read-only. The import gate: `import-jira-tickets` merges only after a release containing the ticket packages (and after `ticket_handling` / `tix-api` / `tix` are published).
 
 ## Open questions
 1. ~~Jira coupling~~ — answered: Jira tickets are imported once; the JNG Jira project is then frozen read-only as a historical copy, never deleted (see the import design).
 2. ~~CLI language~~ — answered: Node in the dashboard package; the Jira importer is a separate one-off Python script in judo-ng.
-3. ~~Priority~~ — decided: `tix next` orders by priority (imported Jira priorities kept), then by the static `rank` seeded from the Jira board order; no FIFO by `create` ([ticket-common open question 6](ticket-common.md#open-questions)).
+3. ~~Priority~~ — decided: `tix next` orders by configured `priorities` (empty last), then by the static `rank` seeded from the Jira board order (empty last), then by key; no FIFO by `create` ([ticket-common open question 6](ticket-common.md#open-questions)).
+4. ~~Package shape~~ — decided 2026-12-22: `@blackbelt-technology/tix-api` holds format core + operations + search; `@blackbelt-technology/tix` is CLI only, exact same version. Earlier "operations inside the `tix` command" and "tool built on kb" plans are superseded.
 
-Format questions (key scheme, submodules, derived state, kb crowding, spec location, backlog order) are all decided: [Ticket common → Open questions](ticket-common.md#open-questions).
+Format questions (key scheme, submodules, derived state, kb crowding/search, spec location, backlog order, attachments, schema versioning) are all decided: [Ticket common → Open questions](ticket-common.md#open-questions).
 
 ## Background: pushing to Jira (superseded)
 An earlier variant kept Jira as the source of truth and pushed git events to it from CI (branch pushed → In Progress, PR opened → remote link, PR merged → comment, change archived → summary comment + Done). Dropped: nothing writes to Jira, and the JNG project is frozen read-only after the import.
 
 ## Next steps
-1. Ticket common is written as the `pi-agent-dashboard` change `add-ticket-common-format` (creates `packages/tix` with schemas, templates and format core; no CLI). The follow-up change adding the `tix` CLI and the lifecycle skill is `ticket-handler-cli`.
-2. Written as the judo-ng change `import-jira-tickets`: runs the Jira import (see the import design), rewires the openspec/feature skills and `models/judo-meta-esm/AGENTS.md` to `tix`, and replaces the Jira dependencies.
+All planned, none implemented yet. Shipping order (dependencies in each change's `dependencies.yaml`):
+1. `add-ticket-common-format` (wave 1): `packages/tix-api` with schemas, templates, format core (root export), format skill section; no CLI.
+2. `add-ticket-api` (wave 2): `./api` operations, search index, repo setup (`initTickets`), `ticket-api` / `ticket-operations` / `ticket-repo-setup`.
+3. `ticket-handler-cli` (wave 3): `packages/tix` CLI + lifecycle skill. In parallel: `add-ticket-handling-tool` (`packages/ticket-cycle-extension`, `ticket_handling` / `ticket_search`) and `add-ticket-boardui` (`packages/ticket-boardui-plugin`, read-only board).
+4. Downstream judo-ng `import-jira-tickets`: run the Jira import (see the import design), rewire the openspec/feature skills and `models/judo-meta-esm/AGENTS.md` to `tix`, replace the Jira dependencies.

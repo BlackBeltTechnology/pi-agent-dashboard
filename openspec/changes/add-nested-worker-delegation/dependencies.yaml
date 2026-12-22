@@ -5,7 +5,7 @@ blocked_by:
 # Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
 not_blocked_by:
   - change: ab-test-rlm-delegation-claim
-    reason: "delegation" there means RLM sub-calls in-process, unrelated to worker tasks
+    reason: '"delegation" there means RLM sub-calls in-process, unrelated to worker tasks'
 # Changes that are related but impose no order.
 related:
   - change: add-worker-extension-provisioning
