@@ -21,13 +21,17 @@ export const TOOL_ERROR_CODES = [
   "export-failed",
   "timeout",
   "session-crashed",
+  // See change: add-sculta-modelling (blender-mcp-server "Tool failures are tool results").
+  "sculta-error",
+  "render-backend-unavailable",
+  "render-failed",
 ] as const;
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
 
 /** Codes a host can answer with; every other code is raised by the server. */
-export type HostErrorCode = "python-error" | "import-failed" | "export-failed" | "limit-exceeded";
+export type HostErrorCode = "python-error" | "import-failed" | "export-failed" | "limit-exceeded" | "render-failed";
 
-export type OpName = "python" | "scene" | "import" | "export" | "reset";
+export type OpName = "python" | "scene" | "import" | "export" | "reset" | "handoff";
 
 export interface PythonArgs {
   /** Agent Python source. */
@@ -51,12 +55,17 @@ export interface ExportArgs {
 export interface ResetArgs {
   mode: "factory" | "empty";
 }
+/** Scene hand-off for `render` without `input` (design D2): fixed GLB export, lights only in `final`. */
+export interface HandoffArgs {
+  mode: "preview" | "final";
+}
 export interface OpArgsMap {
   python: PythonArgs;
   scene: SceneArgs;
   import: ImportArgs;
   export: ExportArgs;
   reset: ResetArgs;
+  handoff: HandoffArgs;
 }
 
 /** Server → host. */

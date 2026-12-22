@@ -10,32 +10,32 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { freePort, httpGet } from "./mock-site-fake-launcher";
+import { freePort, httpGet, stopForeground } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
 
 vi.setConfig({ testTimeout: 600_000 });
 
 const roots: string[] = [];
-const stops: (() => void)[] = [];
-afterEach(() => {
-  for (const s of stops.splice(0)) s();
+const stops: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  await Promise.all(stops.splice(0).map((s) => s()));
   for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true });
 });
 
 /** Start the foreground launcher and wait for the marker at `<base>__mock/decisions`. */
-async function start(root: string, port: number, base?: string): Promise<() => void> {
+async function start(root: string, port: number, base?: string): Promise<() => Promise<void>> {
   const cli = path.resolve(__dirname, "../mock-site/serve-cli.mjs");
   const child = spawn(process.execPath, [cli, "--port", String(port), ...(base ? ["--base", base] : [])], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout?.on("data", (c) => (out += c));
   child.stderr?.on("data", (c) => (out += c));
-  const stop = () => void child.kill("SIGKILL");
+  const stop = () => stopForeground(child);
   stops.push(stop);
   for (let i = 0; i < 240; i++) {
     if ((await httpGet(port, `${base ?? "/"}__mock/decisions`)).body.includes("mockSite")) return stop;
     await new Promise((r) => setTimeout(r, 500));
   }
-  stop();
+  await stop();
   throw new Error(`mock site did not start:\n${out.slice(-1500)}`);
 }
 const marks = async (port: number, p: string) => (await httpGet(port, p)).body.includes("mockSite");
@@ -104,6 +104,6 @@ describe("T.E187 — the app's base never leaks in; the site's base comes only f
     expect((await httpGet(p1, "/one/")).body).toContain('src="/one/@fs/');
     expect((await httpGet(p2, "/two/")).body).toContain('src="/two/@fs/');
     for (const [port, prefix] of [[p1, "/app/"], [p2, "/app/"], [p1, "/"], [p2, "/"]] as const) expect(await marks(port, `${prefix}__mock/decisions`), `${port}${prefix}`).toBe(false);
-    for (const stop of [stopA, stopB, stop1, stop2]) stop();
+    await Promise.all([stopA, stopB, stop1, stop2].map((stop) => stop()));
   });
 });

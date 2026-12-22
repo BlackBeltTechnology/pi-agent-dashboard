@@ -174,3 +174,16 @@ export async function waitFor(cond: () => boolean | Promise<boolean>, ms = 15_00
     await new Promise((r) => setTimeout(r, step));
   }
 }
+
+/**
+ * Stop a foreground `serve-cli.mjs` child WITHOUT orphaning its Vite server: SIGTERM (serve-cli forwards it
+ * to Vite and exits when Vite exits), wait up to `ms`, then SIGKILL as a last resort. A bare SIGKILL of the
+ * wrapper skips the forwarding and leaves Vite + its esbuild service running, reparented to init.
+ */
+export async function stopForeground(child: ChildProcess, ms = 10_000): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise<void>((r) => child.once("exit", () => r()));
+  child.kill("SIGTERM");
+  const done = await Promise.race([exited.then(() => true), realSleep(ms).then(() => false)]);
+  if (!done) child.kill("SIGKILL");
+}

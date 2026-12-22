@@ -18,6 +18,8 @@ export interface TarEntryOpts {
   type?: string;
   data?: Buffer | string;
   linkname?: string;
+  /** Header mode bits; default `0o644`. */
+  mode?: number;
 }
 
 function octal(value: number, width: number): string {
@@ -33,7 +35,7 @@ export function tarEntry(opts: TarEntryOpts): Buffer {
   const data = typeof opts.data === "string" ? Buffer.from(opts.data) : (opts.data ?? Buffer.alloc(0));
   const header = Buffer.alloc(BLOCK);
   field(header, 0, opts.name, 100);
-  field(header, 100, octal(0o644, 8), 8);
+  field(header, 100, octal(opts.mode ?? 0o644, 8), 8);
   field(header, 108, octal(0, 8), 8);
   field(header, 116, octal(0, 8), 8);
   field(header, 124, octal(data.length, 12), 12);
