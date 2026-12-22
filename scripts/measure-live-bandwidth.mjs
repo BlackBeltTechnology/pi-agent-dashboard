@@ -24,9 +24,9 @@ import { createRequire } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-const require = createRequire(new URL("../packages/server/package.json", import.meta.url));
-const { WebSocket } = require("ws");
-const jiti = require("jiti")(import.meta.filename, { interopDefault: true });
+const serverRequire = createRequire(new URL("../packages/server/package.json", import.meta.url));
+const { WebSocket } = serverRequire("ws");
+const jiti = serverRequire("jiti")(import.meta.filename, { interopDefault: true });
 const { proofHeaders } = jiti("../packages/extension/.pi/skills/pi-dashboard/scripts/local-proof.ts");
 
 const args = process.argv.slice(2);
