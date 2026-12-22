@@ -77,5 +77,5 @@ Additive. Client-only for Phase A: add claims to the plugin manifest, ship with 
 
 ## Open Questions
 
-- Stack order when flows and team both claim `content-header-sticky` (by plugin priority vs. insertion)? Verify during implementation what the slot does today; either result satisfies the specs.
+- Resolved (task 4.1): the slot orders claims by `(priority, pluginId)`. Both plugins use priority 100, so the team panel (`agent-teams`) sits above the flows panel. Both have their own collapse control and stay reachable by scrolling the row; no priority change needed (task 4.2).
 - Should the chip also show pending plan-approval / unread mail counts? Deferrable polish; no spec impact.
