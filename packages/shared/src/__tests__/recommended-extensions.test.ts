@@ -272,6 +272,20 @@ describe("blender entry", () => {
 		expect(unlocks).toMatch(/pi-blender CLI/);
 		expect(unlocks).toMatch(/blender-wasm MCP server/);
 	});
+
+	it("E71: unlocks names the blender skill, pi-blender with sculta/jolteon/render, sculta_eval and render", () => {
+		const entry = RECOMMENDED_EXTENSIONS.find((e) => e.id === "@blackbelt-technology/pi-dashboard-blender");
+		expect(entry?.status).toBe("optional");
+		expect(entry?.source).toBe("npm:@blackbelt-technology/pi-dashboard-blender");
+		const unlocks = entry?.unlocks ?? [];
+		expect(unlocks.some((u) => /\bblender skill\b/.test(u))).toBe(true);
+		const cli = unlocks.find((u) => u.startsWith("pi-blender CLI")) ?? "";
+		for (const sub of ["sculta", "jolteon", "render"]) expect(cli, sub).toMatch(new RegExp(`\\b${sub}\\b`));
+		const mcp = unlocks.find((u) => u.startsWith("blender-wasm MCP server")) ?? "";
+		expect(mcp).toMatch(/\bsculta_eval\b/);
+		expect(mcp).toMatch(/\brender\b/);
+		expect(entry?.fallbackDescription).toMatch(/Sculta/);
+	});
 });
 
 describe("untrusted-content guard posture (harden-agent-tool-guards D5, T.85)", () => {

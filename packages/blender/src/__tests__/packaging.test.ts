@@ -86,6 +86,31 @@ describe("blender packaging", () => {
     expect(files.filter((f) => f.startsWith("src/") && f.endsWith(".test.ts"))).toEqual([]);
   }, 200_000);
 
+  it("E50: the packed tarball carries no Sculta or Jolteon runtime — no `sculta`, `sculta-mcp`, `jolteon` executable and no `*.wasm` file", () => {
+    const { files } = packOnce();
+    const runtime = files.filter((f) => {
+      const base = path.posix.basename(f).replace(/\.exe$/, "");
+      return ["sculta", "sculta-mcp", "jolteon"].includes(base) || f.endsWith(".wasm");
+    });
+    expect(runtime).toEqual([]);
+  }, 200_000);
+
+  it("E70: the blender skill is Sculta-first — description names Sculta, headless Blender, 3D modelling, rendering, GLB export; body covers CLI, Sculta, GLB hand-off, render and session rules", () => {
+    const text = fs.readFileSync(path.join(pkgDir, ".pi/skills/blender/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
+    const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
+    expect(m, "frontmatter").not.toBeNull();
+    const [, front, body] = m as RegExpExecArray;
+    const description = /^description: (.+)$/m.exec(front)?.[1] ?? "";
+    expect(description).toMatch(/Sculta/);
+    expect(description).toMatch(/headless Blender/i);
+    expect(description).toMatch(/3D modell?ing/i);
+    expect(description).toMatch(/\brender(ing)?\b/i);
+    expect(description).toMatch(/GLB export/i);
+    for (const s of ["pi-blender sculta", "sculta_eval", "blender_import", ".blend", "render", "preview", "final", 'backend: "blender"', "sessionReset", "inputs"]) {
+      expect(body, s).toContain(s);
+    }
+  });
+
   it("E67/5.3: the bundles are self-contained — no bare import of a workspace package, and worker-boot.cjs is the verbatim CommonJS copy", async () => {
     const tmp = scratchDir("blender-bundle-");
     const { tarball } = packOnce();

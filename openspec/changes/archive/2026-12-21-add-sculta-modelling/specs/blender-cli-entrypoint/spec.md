@@ -21,7 +21,7 @@
 `pi-blender jolteon <args…>` SHALL provision the pinned Jolteon runtime when needed, then run its `jolteon` CLI with `<args…>` unchanged, with the same stdio, exit-code and launcher-death behaviour as the Sculta passthrough. A platform without a pinned Jolteon asset and no `JOLTEON_BIN` SHALL print `render-backend-unavailable` and exit `69`.
 
 #### Scenario: Direct path-traced render
-- **WHEN** `pi-blender jolteon render a.glb --mode pt --spp 16 --out a.png` runs
+- **WHEN** `pi-blender jolteon render a.glb --mode pt --spp 16 --no-strict --out a.png` runs
 - **THEN** `a.png` is written and the exit code is `0`
 
 ### Requirement: Render CLI

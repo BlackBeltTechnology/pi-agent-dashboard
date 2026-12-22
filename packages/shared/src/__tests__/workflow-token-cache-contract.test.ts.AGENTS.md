@@ -7,3 +7,5 @@ Rules: 0 explicit token permissions (top-level block or job-level; `TOP_READ_FIL
 Release-privileged: (a) write scope / `write-all` / `id-token: write`, (b) non-GITHUB_TOKEN secret / `secrets:` / `environment:`, (c) listed in `SHIPS_IN_RELEASE` (top of file; update when a new job's output is attached to a release). Evaluated per call site for reusable callees.
 
 Falsification fixtures mutate a clone of the real tree. See change: harden-ci-cache-poisoning.
+
+`SHIPS_IN_RELEASE` includes `jolteon-runtime.yml` `build`; E75 asserts `build` + `publish` release-privileged and that `cache: cargo` on the rust-toolchain step or an added `actions/cache` step fails rule 1 naming workflow, job, step. See change: add-sculta-modelling.

@@ -12,12 +12,22 @@ import { AUDIT, isAlive, makeSandbox, sleep, waitDead } from "./harness-recorder
 
 let sb;
 let child;
-afterEach(() => {
-  if (child?.pid) {
+afterEach(async () => {
+  if (child?.pid && isAlive(child.pid)) {
+    // SIGTERM first: the recorder's trap stops its `docker events` pipeline, which runs in its OWN
+    // process group (`set -m`). A bare group SIGKILL skips the trap and orphans that pipeline
+    // (a forked `harness-audit.sh` subshell + `tail -f`) forever.
     try {
-      process.kill(-child.pid, "SIGKILL");
+      process.kill(-child.pid, "SIGTERM");
     } catch {
       /* gone */
+    }
+    if (!(await waitDead(child.pid, 3000))) {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        /* gone */
+      }
     }
   }
   child = undefined;

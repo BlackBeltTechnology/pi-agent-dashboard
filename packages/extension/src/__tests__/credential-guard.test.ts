@@ -325,6 +325,18 @@ describe("T.7: write/edit content is exempt for provider secrets", () => {
   });
 });
 
+describe("E80 (add-sculta-modelling): out / paths / input are scanned, arrays and nested included", () => {
+  it("blocks out[], paths[], input and nested items[].out naming a credential file; description stays unscanned", () => {
+    const { call } = make();
+    const A = "~/.pi/agent/auth.json";
+    expect(blocked(call("mcp_tool", { out: [A] }))?.block, "(a) out").toBe(true);
+    expect(blocked(call("mcp_tool", { paths: ["a.glb", A] }))?.block, "(b) paths").toBe(true);
+    expect(blocked(call("mcp_tool", { input: A }))?.block, "(c) input").toBe(true);
+    expect(blocked(call("mcp_tool", { items: [{ out: A }] }))?.block, "(d) nested").toBe(true);
+    expect(call("mcp_tool", { description: "~/.pi/dashboard/vault.json" }), "(e) description").toBeUndefined();
+  });
+});
+
 describe("T.8: extension tools", () => {
   it("blocks MCP/extension tool inputs naming a secret (text-path)", () => {
     const { call } = make();

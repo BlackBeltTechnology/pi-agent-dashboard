@@ -14,7 +14,7 @@ import { type Mock, vi } from "vitest";
 import type { ProbeResult } from "../../host/probe.js";
 import type { HostErrorCode, OpName } from "../../host/protocol.js";
 import { type Call, type Cancelled, type OpRequest, type Outcome, Supervisor, type SupervisorDeps } from "../../host/supervisor.js";
-import { startTool, type ToolContext } from "../../mcp/tools.js";
+import { startTool, type ToolContext, type ToolResult } from "../../mcp/tools.js";
 import { resolveLimits } from "../../mcp/workspace.js";
 import type { ProvisionResult } from "../../provision.js";
 
@@ -33,8 +33,8 @@ export interface OpStep {
   result?: Record<string, unknown>;
   output?: string;
   outputTruncated?: boolean;
-  /** Output files keyed verbatim (unconfined, e.g. `../../x`), string contents. */
-  files?: Record<string, string>;
+  /** Output files keyed verbatim (unconfined, e.g. `../../x`), string contents or `{base64}` for binary. */
+  files?: Record<string, string | { base64: string }>;
   error?: { code: HostErrorCode; message: string };
   /** Exit mid-call with this code (no result). */
   exitCode?: number;
@@ -190,7 +190,7 @@ export interface ParsedTool {
   data: Record<string, unknown> & { code?: string; message?: string };
   /** Last block when there is more than one. */
   output?: string;
-  raw: { isError?: true; content: { type: "text"; text: string }[] };
+  raw: ToolResult;
 }
 
 /** A tool context over `supervisor` with an optional limits override. */
@@ -204,8 +204,8 @@ export async function callTool(name: string, args: unknown, ctx: ToolContext): P
   if ("cancelled" in res) throw new Error("call was cancelled");
   return {
     isError: res.isError === true,
-    data: JSON.parse(res.content[0].text) as ParsedTool["data"],
-    output: res.content.length > 1 ? res.content[res.content.length - 1].text : undefined,
+    data: JSON.parse((res.content[0] as { text: string }).text) as ParsedTool["data"],
+    output: res.content.length > 1 ? (res.content[res.content.length - 1] as { text?: string }).text : undefined,
     raw: res,
   };
 }

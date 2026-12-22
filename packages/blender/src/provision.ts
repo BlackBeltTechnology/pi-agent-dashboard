@@ -145,7 +145,7 @@ export function sweepStaleStaging(root: string, now: number): void {
 
 // ── Hashing ─────────────────────────────────────────────────────────────────
 
-async function hashFile(file: string): Promise<StampedFile> {
+export async function hashFile(file: string): Promise<StampedFile> {
   const hash = createHash("sha256");
   let bytes = 0;
   for await (const chunk of fs.createReadStream(file)) {
@@ -171,7 +171,10 @@ function writeAll(fd: number, chunk: Uint8Array): void {
 }
 
 /** Total + stall watchdog: `expired` rejects (and `signal` aborts) when either budget is exceeded. */
-function startWatchdog(deps: ProvisionDeps): { signal: AbortSignal; expired: Promise<never>; touch: () => void; stop: () => void } {
+/** The timer/fetch subset of {@link ProvisionDeps} a bounded download needs (shared with companion runtimes). */
+export type DownloadDeps = Pick<ProvisionDeps, "fetch" | "setTimeout" | "clearTimeout" | "totalTimeoutMs" | "stallTimeoutMs">;
+
+function startWatchdog(deps: DownloadDeps): { signal: AbortSignal; expired: Promise<never>; touch: () => void; stop: () => void } {
   const ac = new AbortController();
   let fire!: (e: Error) => void;
   const expired = new Promise<never>((_, reject) => {
@@ -204,8 +207,13 @@ function startWatchdog(deps: ProvisionDeps): { signal: AbortSignal; expired: Pro
  * `pin.bytes` (reading stops as soon as one byte more is seen). Returns the sha512 hex digest.
  * Synchronous file writes keep the loop microtask-driven (deterministic under fake timers).
  */
-async function downloadTarball(deps: ProvisionDeps, dest: string): Promise<string> {
-  const { pin } = deps;
+function downloadTarball(deps: ProvisionDeps, dest: string): Promise<string> {
+  return downloadBounded(deps, deps.pin.tarball, deps.pin.bytes, dest);
+}
+
+/** Bounded streamed GET of `url` to `dest` (at most `maxBytes`, watchdog per `deps`); returns the sha512 hex digest. */
+export async function downloadBounded(deps: DownloadDeps, url: string, maxBytes: number, dest: string): Promise<string> {
+  const pin = { tarball: url, bytes: maxBytes };
   const dog = startWatchdog(deps);
   let fd: number | undefined;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -316,7 +324,7 @@ async function expandRuntime(tree: string): Promise<{ manifest: StManifest; know
 
 // ── Stamp ───────────────────────────────────────────────────────────────────
 
-function listFiles(dir: string, prefix = ""): string[] {
+export function listFiles(dir: string, prefix = ""): string[] {
   const out: string[] = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = prefix ? `${prefix}/${e.name}` : e.name;

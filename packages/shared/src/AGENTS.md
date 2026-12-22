@@ -40,6 +40,7 @@ Files in this directory. One row per source file.
 | `__tests__/site-seo-contract.test.ts` | E1–E23 `site/` SEO pins → see `__tests__/site-seo-contract.test.ts.AGENTS.md` |
 | `__tests__/spec-collateral-wiring.test.ts` | Repo-lint for spec-collateral wiring (X6, W1–W5). → see `__tests__/spec-collateral-wiring.test.ts.AGENTS.md` |
 | `__tests__/state-replay.test.ts` | L1 for the persisted `compaction` → `session_compact` replay arm (change: replay-compaction-boundary, E1–E7 +… → see `__tests__/state-replay.test.ts.AGENTS.md` |
+| `__tests__/jolteon-workflow-contract.test.ts` | `jolteon-runtime.yml` lint. → see `__tests__/jolteon-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/workflow-token-cache-contract.test.ts` | Repo-lint: workflow token permissions + no release-job cache. → see `__tests__/workflow-token-cache-contract.test.ts.AGENTS.md` |
 | `__tests__/config-keeper-log.test.ts` | keeperLog parse boundaries (test-plan… → see `__tests__/config-keeper-log.test.ts.AGENTS.md` |
 | `agent-credential-files.ts` | Import-free leaf: `PI_AGENT_SECRET_FILES` (hard block), `PI_AGENT_ASK_READ_FILES`/`_DIRS` (ask on read). → see `agent-credential-files.ts.AGENTS.md` |
@@ -200,11 +201,11 @@ Files in this directory. One row per source file.
 | `__tests__/helpers/pi-trust-digest-fixture.ts` | Test helper: `makeDigestRoot()` (realpath tmp root + `home`)… → see `pi-trust-digest-fixture.ts.AGENTS.md` |
 | `__tests__/host-port.budget.test.ts` | Nightly budget lane: `normalizeHostKey` 100 000 trailing dots < 200 ms (ReDoS). See change: migrate-budget-assertions. |
 | `__tests__/model-catalogue.budget.test.ts` | Nightly budget lane: #P2 `mergeModelOptions` large-union p95 < 50 ms. See change: migrate-budget-assertions. |
-| `__tests__/native-module-abi.budget.test.ts` | Nightly budget lane: P1 stat path p95 < 50 ms, P2 shim-probe path p95 < 250 ms over a 100-entry manifest. See change: migrate-budget-assertions. |
-| `__tests__/pi-trust-resource-digest.budget.test.ts` | Nightly budget lane: #P1 digest 200 files / 2 MiB p95 < 200 ms (pi-trust-mirror spec). See change: migrate-budget-assertions. |
-| `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` 1 MB adversarial inputs < 200 ms (ReDoS, no blocking copy). See change: migrate-budget-assertions. |
+| `__tests__/native-module-abi.budget.test.ts` | Nightly budget lane: `native-module-abi` probe-path p95 bounds. → see `__tests__/native-module-abi.budget.test.ts.AGENTS.md` |
+| `__tests__/pi-trust-resource-digest.budget.test.ts` | Nightly budget lane: resource digest p95. → see `__tests__/pi-trust-resource-digest.budget.test.ts.AGENTS.md` |
+| `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` ReDoS bound. → see `__tests__/redaction.budget.test.ts.AGENTS.md` |
 | `__tests__/source-matching.budget.test.ts` | Source-matching budget test. → see `source-matching.budget.test.ts.AGENTS.md` |
-| `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` 100k control-char runs < 500 ms. Blocking copy stays in `url-policy.test.ts`. See change: migrate-budget-assertions. |
+| `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` throughput. → see `__tests__/url-policy.budget.test.ts.AGENTS.md` |
 | `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: direct refs pass; alias refs expand via the expander, ref level beats literal level;… → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
 | `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` (roles enabled) with `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` →… → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
 

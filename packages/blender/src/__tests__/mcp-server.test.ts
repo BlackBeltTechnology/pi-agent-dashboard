@@ -8,101 +8,30 @@
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import * as readline from "node:readline";
-import { PassThrough } from "node:stream";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tailBytes } from "../host/jobs.js";
 import { OUTPUT_TAIL_BYTES } from "../host/protocol.js";
-import { LATEST_PROTOCOL_VERSION, runServer, type ServerDeps, SUPPORTED_PROTOCOL_VERSIONS } from "../mcp/server.js";
+import { LATEST_PROTOCOL_VERSION, SUPPORTED_PROTOCOL_VERSIONS } from "../mcp/server.js";
 import { TOOL_DEFS } from "../mcp/tools.js";
 import { resolveLimits } from "../mcp/workspace.js";
+import { JOLTEON_ENV_PRESETS } from "../render/jolteon.js";
 import { cleanupAll, makeHarness, makeRoot, settlesWithin, sleep, tmpDir } from "./helpers/fake-host-kit.js";
 import { FakeSupervisor } from "./helpers/fake-supervisor.js";
 import { LAUNCHER, waitUntil } from "./helpers/mcp-client.js";
-
-type Msg = { jsonrpc?: string; id?: number | null; result?: Record<string, unknown>; error?: { code: number; message: string } };
-interface ToolMsg {
-  isError?: boolean;
-  content: { type: string; text: string }[];
-}
-
-interface Mcp {
-  /** Every raw stdout line. */
-  lines: string[];
-  stderr: string[];
-  send(method: string, params?: unknown): { id: number; response: Promise<Msg> };
-  notify(method: string, params?: unknown): void;
-  raw(line: string): void;
-  call(name: string, args?: unknown): Promise<{ isError: boolean; data: Record<string, unknown> & { code?: string; message?: string }; output?: string; raw: ToolMsg }>;
-  end(): Promise<number>;
-}
-
-const started: Mcp[] = [];
-
-function startMcp(supervisor: ServerDeps["supervisor"], root: string = makeRoot(), limits = resolveLimits({})): Mcp {
-  const stdin = new PassThrough();
-  const stdout = new PassThrough();
-  const lines: string[] = [];
-  const stderr: string[] = [];
-  const waiters = new Map<number, (m: Msg) => void>();
-  const rl = readline.createInterface({ input: stdout });
-  rl.on("line", (line) => {
-    lines.push(line);
-    try {
-      const m = JSON.parse(line) as Msg;
-      if (typeof m.id === "number") waiters.get(m.id)?.(m);
-    } catch {
-      /* asserted by the tests that care */
-    }
-  });
-  const done = runServer({ stdin, stdout, stderr: (t) => stderr.push(t), root, limits, supervisor, version: "9.9.9" });
-  let n = 0;
-  const send: Mcp["send"] = (method, params) => {
-    const id = ++n;
-    const response = new Promise<Msg>((resolve) => waiters.set(id, resolve));
-    stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    return { id, response };
-  };
-  let ended: Promise<number> | undefined;
-  const mcp: Mcp = {
-    lines,
-    stderr,
-    send,
-    notify: (method, params) => void stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`),
-    raw: (line) => void stdin.write(`${line}\n`),
-    call: async (name, args) => {
-      const msg = await send("tools/call", { name, arguments: args }).response;
-      const raw = msg.result as unknown as ToolMsg;
-      return {
-        isError: raw.isError === true,
-        data: JSON.parse(raw.content[0].text) as Record<string, unknown>,
-        output: raw.content.length > 1 ? raw.content[raw.content.length - 1].text : undefined,
-        raw,
-      };
-    },
-    end: () => {
-      ended ??= (async () => {
-        stdin.end();
-        const code = await done;
-        rl.close();
-        return code;
-      })();
-      return ended;
-    },
-  };
-  started.push(mcp);
-  return mcp;
-}
+import { endAllMcp, type Mcp, type Msg, startMcp, type ToolMsg } from "./helpers/mcp-stdio.js";
+import { scultaKit } from "./helpers/sculta-kit.js";
 
 afterEach(async () => {
-  for (const m of started.splice(0)) await m.end().catch(() => undefined);
+  await endAllMcp();
   await cleanupAll();
 });
 
-const TOOL_NAMES = ["blender_export", "blender_import", "blender_python", "blender_reset", "blender_scene"];
+// The 10 tools in `tools/list` order (add-sculta-modelling: Blender tools, Sculta tools, render).
+const TOOL_ORDER = ["blender_python", "blender_scene", "blender_import", "blender_export", "blender_reset", "sculta_eval", "sculta_inspect", "sculta_tx", "sculta_export", "render"];
+const TOOL_NAMES = [...TOOL_ORDER].sort();
 
 describe("protocol subset", () => {
-  it("E19: initialize advertises the tools capability; tools/list returns exactly the 5 tools, each with an inputSchema", async () => {
+  it("E19: initialize advertises the tools capability; tools/list returns exactly the 10 tools, each with an inputSchema", async () => {
     const mcp = startMcp(new FakeSupervisor());
     const init = await mcp.send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }).response;
     expect(init.result?.capabilities).toEqual({ tools: {} });
@@ -118,6 +47,13 @@ describe("protocol subset", () => {
     }
     expect(tools).toEqual(TOOL_DEFS);
     expect(mcp.lines).toHaveLength(2); // the notification produced no response
+  });
+
+  it("E19(render env): the render `env` description names every Jolteon preset (no JSON-schema enum)", () => {
+    const env = (TOOL_DEFS.find((t) => t.name === "render")?.inputSchema.properties as Record<string, { description: string; enum?: unknown }> | undefined)?.env;
+    if (!env) throw new Error("render tool has no `env` property");
+    for (const p of JOLTEON_ENV_PRESETS) expect(env.description).toContain(p);
+    expect(env.enum).toBeUndefined();
   });
 
   it("E20: resources/list is -32601, the line `{bad` is -32700, and stdout holds only JSON-RPC lines", async () => {
@@ -382,7 +318,7 @@ describe("lazy start and concurrency", () => {
     const mcp = startMcp(h.supervisor());
     expect((await mcp.send("initialize", { protocolVersion: "2025-06-18" }).response).result).toBeDefined();
     expect((await mcp.send("ping").response).result).toEqual({});
-    expect(((await mcp.send("tools/list").response).result as { tools: unknown[] }).tools).toHaveLength(5);
+    expect(((await mcp.send("tools/list").response).result as { tools: unknown[] }).tools).toHaveLength(10);
     // an argument-validation failure is also lazy
     expect((await mcp.call("blender_python", { code: 1 })).data.code).toBe("invalid-arguments");
     await sleep(100);
@@ -504,4 +440,66 @@ describe("startup root check", () => {
     expect(r.stderr).toContain("afile");
     expect(r.stderr).toContain("not a directory");
   }, 60_000);
+});
+
+describe("Sculta tools on the shared server (add-sculta-modelling)", () => {
+  it("E1: offline with an empty cache, initialize / ping / tools/list succeed; the list is the 10 tools in order; nothing is fetched or spawned", async () => {
+    const kit = scultaKit();
+    const offline = vi.fn<typeof fetch>(async () => {
+      throw new Error("offline");
+    });
+    const h = makeHarness();
+    const mcp = startMcp(h.supervisor(), makeRoot(), resolveLimits({}), { sculta: kit.deps({ companion: { ...kit.deps().companion, fetch: offline } }) });
+    const init = await mcp.send("initialize", { protocolVersion: "2025-06-18" }).response;
+    expect(init.result?.capabilities).toEqual({ tools: {} });
+    expect((await mcp.send("ping").response).result).toEqual({});
+    const tools = ((await mcp.send("tools/list").response).result as { tools: { name: string; inputSchema: { type: string } }[] }).tools;
+    expect(tools.map((t) => t.name)).toEqual(TOOL_ORDER);
+    for (const t of tools) expect(t.inputSchema.type).toBe("object");
+    await sleep(50);
+    expect(offline).not.toHaveBeenCalled();
+    expect(kit.starts()).toHaveLength(0);
+    expect(h.spies.provision).not.toHaveBeenCalled();
+    expect(h.spies.spawnHost).not.toHaveBeenCalled();
+  });
+
+  it("E52: -32601 / -32700 still apply; unknown blender_render / sculta_foo are invalid-arguments results; child non-JSON stdout goes to stderr only", async () => {
+    const kit = scultaKit({ cfg: { banner: "banner" } });
+    const mcp = startMcp(new FakeSupervisor(), makeRoot(), resolveLimits({}), { sculta: kit.deps() });
+    expect((await mcp.send("resources/list").response).error?.code).toBe(-32601);
+    const before = mcp.lines.length;
+    mcp.raw("garbage");
+    expect(await waitUntil(() => mcp.lines.length === before + 1, 3000, 10)).toBe(true);
+    expect((JSON.parse(mcp.lines[before]) as Msg).error?.code).toBe(-32700);
+    for (const name of ["blender_render", "sculta_foo"]) {
+      const msg = await mcp.send("tools/call", { name, arguments: {} }).response;
+      expect(msg.error).toBeUndefined();
+      const raw = msg.result as unknown as ToolMsg;
+      expect(raw.isError).toBe(true);
+      expect((JSON.parse(raw.content[0].text) as { code: string }).code).toBe("invalid-arguments");
+    }
+    expect((await mcp.call("sculta_eval", { code: "x" })).isError).toBe(false);
+    await mcp.end();
+    for (const l of mcp.lines) expect((JSON.parse(l) as Msg).jsonrpc).toBe("2.0");
+    expect(mcp.lines.join("\n")).not.toContain("banner");
+    expect(mcp.stderr.join("")).toContain("banner");
+  });
+
+  it("E55: 32 calls (running + queued, Sculta and Blender mixed) are admitted; the 33rd is limit-exceeded at once; the others are unaffected", async () => {
+    const kit = scultaKit({ cfg: { replies: { eval: { never: true } } } });
+    const mcp = startMcp(new FakeSupervisor(), makeRoot(), resolveLimits({}), { sculta: kit.deps() });
+    const stalled = mcp.callAsync("sculta_eval", { code: "stall", timeoutSec: 600 });
+    expect(await waitUntil(() => kit.calls().length === 1, 10_000, 20)).toBe(true);
+    const queued = Array.from({ length: 31 }, (_, i) => (i % 2 ? mcp.callAsync("blender_scene", {}) : mcp.callAsync("sculta_eval", { code: `q${i}` })));
+    const extra = await mcp.call("blender_scene", {});
+    expect(extra.isError).toBe(true);
+    expect(extra.data.code).toBe("limit-exceeded");
+    for (const q of queued) expect(await settlesWithin(q.response, 0)).toBe(false);
+    expect(await settlesWithin(stalled.response, 0)).toBe(false);
+    kit.setCfg({ replies: {} }); // the next child answers
+    mcp.notify("notifications/cancelled", { requestId: stalled.id });
+    const results = await Promise.all(queued.map((q) => q.response));
+    for (const r of results) expect(r.isError).toBe(false);
+    expect(await settlesWithin(stalled.response, 100)).toBe(false);
+  });
 });
