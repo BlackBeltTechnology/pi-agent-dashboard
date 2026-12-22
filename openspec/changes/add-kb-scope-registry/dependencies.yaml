@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: extract-kb-scope-plugins
+    reason: follow-up on top of this change; it declares the blocked_by edge
+# Changes that are related but impose no order.
+related:
+  - change: add-ticket-handling-tool
+    reason: a ticket scope could be contributed through this registry later; ticket_search does not need it
