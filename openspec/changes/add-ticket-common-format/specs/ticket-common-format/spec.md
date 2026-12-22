@@ -1786,7 +1786,7 @@ The format core SHALL check pointer agreement without downloading: it reads the 
 
 ### Requirement: Determinism
 
-No file under `tickets/` SHALL contain a generation timestamp or tool version. All timestamps SHALL be UTC (comment headings `YYYY-MM-DD HH:MM` UTC). Orders SHALL be: events `(instant, id)` with `create` first; relation keys by `compareStrings`, their values by `compareKeys`; comments and attachments by `(created, compareIds)`; `tags` grouped as in "Tags mirror grouping keys"; every other set-valued list by `compareStrings`, without duplicates. `regenerate` SHALL write the static lists of `ticket.md` in this form, and one out of it SHALL be `schema-value`.
+No file under `tickets/` SHALL contain a generation timestamp or tool version. All timestamps SHALL be UTC (comment headings `YYYY-MM-DD HH:MM` UTC). Orders SHALL be: events `(instant, id)` with `create` first; relation keys by `compareStrings`, their values by `compareKeys`; comments and attachments by `(created, compareIds)`; `tags` grouped as in "Tags mirror grouping keys"; every other set-valued list by `compareStrings`.
 
 #### Scenario: Regenerate is a no-op
 - **WHEN** every derived file of a valid tree is re-derived
@@ -1795,6 +1795,14 @@ No file under `tickets/` SHALL contain a generation timestamp or tool version. A
 #### Scenario: Numeric key order
 - **WHEN** a ticket links `JNG-10` and `JNG-9`
 - **THEN** `JNG-9` SHALL be listed first
+
+### Requirement: Static lists are sets
+
+The static lists of `ticket.md` (`components`, `referenced_modules`, `labels`, `fix_versions`, `aliases`, or the keys bound to them) SHALL be ordered by `compareStrings` without duplicates. `regenerate` SHALL write them so, and a list out of this form SHALL be `schema-value`.
+
+#### Scenario: Unsorted labels
+- **WHEN** a hand-written `ticket.md` holds `labels: [b, a]`
+- **THEN** validation SHALL report `schema-value` naming `labels`, and `regenerate` SHALL write `labels: [a, b]`
 
 ### Requirement: Pinned comparison helpers
 

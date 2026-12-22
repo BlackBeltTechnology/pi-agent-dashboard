@@ -127,6 +127,16 @@ describe("people and modules", () => {
     for (const name of ["pi-agent", "jdoe", "Jane Doe", "Jose\u0301"]) expect(run(name), name).toEqual([]);
     for (const name of ["Unknown Person", "jane doe"]) expect(run(name)).toMatchObject([{ rule: "person-unknown", severity: "warning" }]);
   });
+  it("wants every static list sorted and without repeats (Static lists are sets)", () => {
+    for (const key of ["components", "labels", "fix_versions"]) {
+      const files = setKey(tree(), TICKET, key, "[b, a]");
+      const found = check(files).filter((d) => !d.message.includes("`tags`"));
+      expect(found).toMatchObject([{ rule: "schema-value", file: TICKET }]);
+      expect(found[0].message).toContain(`\`${key}\``);
+      expect(text(regenerateAll(files), TICKET)).toContain(`${key}: [a, b]\n`);
+      expect(check(files)).toEqual([]);
+    }
+  });
   it("warns about an unknown module and wants a sorted set (E219)", () => {
     const run = (value: string) => check(setKey(tree(), TICKET, "referenced_modules", value)).filter((d) => !d.message.includes("`tags`"));
     expect(run("[old-repo]")).toMatchObject([{ rule: "module-unknown", severity: "warning" }]);
