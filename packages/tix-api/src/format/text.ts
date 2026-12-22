@@ -35,7 +35,7 @@ function countNewlines(s: string): number {
   return n;
 }
 
-/** CommonMark fenced code: `true` for every line inside a fence, its delimiter lines included. */
+/** CommonMark fenced code in LF lines: `true` for every line inside a fence, its delimiter lines included. */
 export function fencedLines(lines: readonly string[]): boolean[] {
   const fenced: boolean[] = new Array(lines.length).fill(false);
   let open: { char: string; size: number } | undefined;
@@ -71,9 +71,9 @@ const HEADING_UP_TO_3 = /^( {0,3})(#{1,3})(?=[ \t]|$)/;
 
 export const isHeadingUpTo3 = (line: string): boolean => HEADING_UP_TO_3.test(line);
 
-/** Demote ATX headings of level 1–3 outside fenced code to level 4, for a comment body about to be appended. */
+/** Demote ATX headings of level 1–3 outside fenced code to level 4, for a comment body about to be appended. Returns LF text. */
 export function demoteHeadings(body: string): string {
-  const lines = body.split("\n");
+  const lines = toLf(body).split("\n");
   const fenced = fencedLines(lines);
   return lines.map((line, i) => (fenced[i] ? line : line.replace(HEADING_UP_TO_3, "$1####"))).join("\n");
 }

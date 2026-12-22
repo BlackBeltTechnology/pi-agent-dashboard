@@ -81,6 +81,19 @@ describe("folder input", () => {
     expect(regenerate({ ...sources, "ticket.md": out }, config()).files["ticket.md"]).toBe(out);
   });
 
+  it("replaces a facts line with trailing spaces", () => {
+    const sources = folderSources("JNG-10", {});
+    const ticket = (sources["ticket.md"] as string).replace("\nCreated 2026-11-01\n", "\nCreated 2026-11-01  \nParent: [JNG-1](../JNG-1/ticket.md)\n");
+    expect(regenerate({ ...sources, "ticket.md": ticket }, config())).toEqual(regenerate(sources, config()));
+  });
+
+  it("does not derive from a `created` that is no date", () => {
+    for (const created of ["2024-01-01T10:00:00+02:00", "yesterday", "2024-02-30", "5"]) {
+      const sources = folderSources("JNG-10", { events: "", static: { created, imported_from: "https://x.example" } });
+      expect(regenerate(sources, config())).toMatchObject({ files: {}, diagnostics: [{ rule: "schema-value" }] });
+    }
+  });
+
   it("writes the title once when a blank line precedes it", () => {
     const sources = folderSources("JNG-10", {});
     const ticket = (sources["ticket.md"] as string).replace("---\n# A ticket", "---\n\n# A ticket");

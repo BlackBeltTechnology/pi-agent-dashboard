@@ -19,7 +19,7 @@ import {
 import { compareKeys, nfc, slug } from "./helpers.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { bundledSchema, coreKeys, type JsonObject, type Kind, propertiesOf } from "./schemas.js";
-import { formatDate, formatInstant, RELATION_NAME } from "./shapes.js";
+import { formatDate, formatInstant, isCalendarDate, RELATION_NAME } from "./shapes.js";
 import { MAX_FILE_BYTES } from "./source.js";
 import { fencedLines, findConflict, toLf } from "./text.js";
 import { checkFrontmatter, schemaView } from "./validate.js";
@@ -232,6 +232,10 @@ function loadAndDerive(files: FolderFiles, config: TicketConfig): LoadedFolder {
   const events = parseEvents(eventsText);
   append(diagnostics, events.diagnostics.filter((d) => !events.complete || d.rule === "event-id-collision"));
   const folder: Folder = { key: String(ticket.data?.key ?? ""), ticket, events };
+  const created = ticket.data?.created ?? "";
+  if (!events.events.some((e) => e.op === "create") && created !== "" && !isCalendarDate(String(created))) {
+    diagnostics.push(diag("schema-value", "ticket.md", `\`created: ${created}\` is no date`));
+  }
   if (folder.key === "") diagnostics.push(diag("schema-missing-key", "ticket.md", "`key` is required"));
   if (commentsText !== undefined) {
     const fm = load(commentsText, "comments.md", new Set(coreKeys("comments")));
@@ -349,9 +353,9 @@ function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"])
   const title = titled ? lines[at++] : `# ${ticket.data?.title ?? ""}`;
   skipBlank();
   // Only right below a facts line is a Parent line the derived one; elsewhere it is part of the description.
-  if (FACTS_LINE.test(lines[at] ?? "")) {
+  if (FACTS_LINE.test((lines[at] ?? "").trimEnd())) {
     at++;
-    if (PARENT_LINE.test(lines[at] ?? "")) at++;
+    if (PARENT_LINE.test((lines[at] ?? "").trimEnd())) at++;
   }
   const rest = lines.slice(at).join("\n");
   const head = [title, "", derived.facts, ...(derived.parentLine ? [derived.parentLine] : [])].join("\n");

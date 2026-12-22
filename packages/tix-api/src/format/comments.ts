@@ -58,7 +58,7 @@ export function parseComments(body: string, bodyLine = 1, file = "comments.md"):
   const comments = starts.map(({ at, heading }, n) => {
     let end = starts[n + 1]?.at ?? lines.length;
     while (end > at + 1 && lines[end - 1].trim() === "") end--;
-    const themesLine = end > at + 1 ? /^themes:(.*)$/.exec(lines[at + 1])?.[1] : undefined;
+    const themesLine = end > at + 1 ? /^themes:([^]*)$/.exec(lines[at + 1])?.[1] : undefined;
     return {
       ...heading,
       themes: (themesLine ?? "").split(",").map((t) => nfc(t.trim())).filter(Boolean),

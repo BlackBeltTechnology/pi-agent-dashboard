@@ -82,6 +82,12 @@ describe("code fences", () => {
   it("sees a fence whatever its info string holds", () => {
     for (const info of ["\u2028", "\u2029x", "\r"]) expect(demoteHeadings(`\`\`\`${info}\n# x\n\`\`\``)).toContain("\n# x\n");
   });
+  it("reads a CRLF body as the file will hold it", () => {
+    expect(demoteHeadings("```sh\r\n# in\r\n```\r\n## out\r\n")).toBe("```sh\n# in\n```\n#### out\n");
+  });
+  it("reads every theme of a line, whatever separator it holds", () => {
+    expect(parseComments(`# t\n\n${heading("2026-01-01 10:00", "Ann", "c-1")}\nthemes: a\u2028b, c\n`).comments[0].themes).toEqual(["a\u2028b", "c"]);
+  });
   it("demotes headings of level 1–3 outside fences only (E245)", () => {
     expect(demoteHeadings("# H1\n## H2\n### H3\n#### H4\n```\n## H2\n```\n#tag\n   ## x")).toBe("#### H1\n#### H2\n#### H3\n#### H4\n```\n## H2\n```\n#tag\n   #### x");
   });

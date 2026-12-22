@@ -146,7 +146,7 @@ describe("base events", () => {
     const twice = new Map(base).set(path, `${[L1, L2, L3, L2].join("\n")}\n`);
     const after = (next: string[]) => checkLanding(twice, regenerateAll(new Map(base).set(path, `${next.join("\n")}\n`))).map((d) => d.rule);
     expect(after([L1, L2, L3, L2, added])).toEqual([]);
-    // Two equal lines are one event, so one of them may go.
+    // Two equal lines are one event, so a later copy may go.
     expect(after([L1, L2, L3])).toEqual([]);
     expect(after([L1, L3, L2])).toEqual(["base-event-changed"]);
   });
