@@ -258,7 +258,7 @@ import { handleAddFolderToWorkspace, handleCreateWorkspace, handleDeleteWorkspac
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
 import { acpGuardCtx, handleAbort, handleBtwCommand, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
 import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal, handleDetachProposal, handleDismissReplaceProposal, handleFetchContent, handleListSessions, handleRemoveTagGlobally, handleRenameSession, handleSessionsPage, handleSetSessionDisplayPrefs, handleSetSessionProcessDrawer, handleSetSessionTags, handleUnarchiveSession } from "../browser-handlers/session-meta-handler.js";
-import { clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
+import { cancelReplay, clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
@@ -905,6 +905,13 @@ export function createBrowserGateway(
     set.add(sessionId);
     // The replay (and its catch-up) covers a held snapshot.
     liveDelivery.discard(targetWs, sessionId);
+  }
+
+  function unmarkReplayingWs(targetWs: WebSocket, sessionId: string): void {
+    const set = replayingSessions.get(targetWs);
+    if (!set) return;
+    set.delete(sessionId);
+    if (set.size === 0) replayingSessions.delete(targetWs);
   }
 
   // Track headless child processes with sessionId linkage
@@ -2284,11 +2291,7 @@ export function createBrowserGateway(
           btwRelay,
           breakdownRelay,
           clearReplaying(targetWs, sessionId, lastReplayedSeq) {
-            const set = replayingSessions.get(targetWs);
-            if (set) {
-              set.delete(sessionId);
-              if (set.size === 0) replayingSessions.delete(targetWs);
-            }
+            unmarkReplayingWs(targetWs, sessionId);
             // Send catch-up: any events after lastReplayedSeq
             if (lastReplayedSeq > 0) {
               const catchUp = eventStore.getEvents(sessionId, lastReplayedSeq + 1);
@@ -2948,6 +2951,8 @@ export function createBrowserGateway(
       const subscribers = getSubscribers(sessionId);
       const msg: ServerToBrowserMessage = { type: "session_state_reset", sessionId };
       for (const ws of subscribers) {
+        // The store was wiped: a replay still waiting would send what is gone.
+        if (cancelReplay(ws, sessionId)) unmarkReplayingWs(ws, sessionId);
         sendTo(ws, msg);
       }
       deliverInProcess(sessionId, msg);
@@ -2983,6 +2988,8 @@ export function createBrowserGateway(
       // Mute EVERY subscriber synchronously, before the first await, so no live
       // event slips between the exit and the flush.
       for (const sock of sockets) {
+        // This flush replaces a subscribe replay still waiting, and takes its mute over.
+        cancelReplay(sock, sessionId);
         markReplayingWs(sock, sessionId);
         let owners = flushOwners.get(sock);
         if (!owners) { owners = new Map(); flushOwners.set(sock, owners); }
@@ -2992,11 +2999,7 @@ export function createBrowserGateway(
         const owners = flushOwners.get(sock);
         if (owners?.get(sessionId) !== token) return; // a newer flush owns the mute
         owners.delete(sessionId);
-        const set = replayingSessions.get(sock);
-        if (set) {
-          set.delete(sessionId);
-          if (set.size === 0) replayingSessions.delete(sock);
-        }
+        unmarkReplayingWs(sock, sessionId);
         if (lastSeq > 0) {
           const catchUp = eventStore.getEvents(sessionId, lastSeq + 1);
           if (catchUp.length > 0) {

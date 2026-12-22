@@ -278,17 +278,18 @@ function bumpSubscriptionGeneration(ws: WebSocket, sessionId: string): number {
 }
 
 /**
- * Warm replays in flight: socket → session → the subscribe that owns it. A
- * replay may wait for the shared send buffer, so a newer subscribe of the same
- * session must stop it: sent late, an older delta would make the client rebuild
- * from that delta alone. See change: reduce-live-stream-bandwidth.
+ * Subscribe replays in flight: socket → session → the replay that owns the
+ * stream (and its live-event mute). A replay may wait for the shared send
+ * buffer, so whoever takes the stream over must stop it first: sent late, an
+ * older delta would make the client rebuild from that delta alone.
+ * See change: reduce-live-stream-bandwidth.
  */
-const warmReplays = new WeakMap<WebSocket, Map<string, symbol>>();
+const replayOwners = new WeakMap<WebSocket, Map<string, symbol>>();
 
-/** Make this subscribe the owner. `tookOver`: an older replay was still in flight. */
-function ownWarmReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isStale: () => boolean; done: () => void } {
-  const owners = warmReplays.get(ws) ?? new Map<string, symbol>();
-  warmReplays.set(ws, owners);
+/** Take the stream over. `tookOver`: an older replay was still in flight. */
+function ownReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isStale: () => boolean; done: () => void } {
+  const owners = replayOwners.get(ws) ?? new Map<string, symbol>();
+  replayOwners.set(ws, owners);
   const tookOver = owners.has(sessionId);
   const token = Symbol(sessionId);
   owners.set(sessionId, token);
@@ -300,6 +301,14 @@ function ownWarmReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; i
       if (!isStale()) owners.delete(sessionId);
     },
   };
+}
+
+/**
+ * Stop the replay in flight, if any: the store was wiped or another sender
+ * replays it. Returns true when there was one; the caller now owns its mute.
+ */
+export function cancelReplay(ws: WebSocket, sessionId: string): boolean {
+  return replayOwners.get(ws)?.delete(sessionId) ?? false;
 }
 
 /** Drop all gap bookkeeping for a (socket, session). Called on unsubscribe. */
@@ -934,7 +943,7 @@ export function handleSubscribe(
   };
 
   if (eventStore.hasEvents(msg.sessionId)) {
-    const replay = ownWarmReplay(ws, msg.sessionId);
+    const replay = ownReplay(ws, msg.sessionId);
     /** After the last batch. A superseded replay leaves the mute to its successor. */
     const finishReplay = (lastSent: number): void => {
       if (replay.isStale()) return;
@@ -1228,8 +1237,20 @@ export function handleSubscribe(
           sessionManager.update(msg.sessionId, metaUpdates);
           broadcast({ type: "session_updated", sessionId: msg.sessionId, updates: metaUpdates });
           const stored = eventStore.getEvents(msg.sessionId, 1);
-          const subscribers = getSubscribers(msg.sessionId);
-          for (const sub of subscribers) {
+          // Mute live events for every subscriber until its replay is out: the
+          // sends below may wait, and a live event sent first would be wiped by
+          // the replay. `clearReplaying` catches up. See change: reduce-live-stream-bandwidth.
+          const targets = getSubscribers(msg.sessionId).map((sub) => {
+            markReplaying(sub, msg.sessionId);
+            return { sub, replay: ownReplay(sub, msg.sessionId) };
+          });
+          const release = ({ sub, replay }: (typeof targets)[number], lastSent: number): void => {
+            if (replay.isStale()) return;
+            replay.done();
+            clearReplaying(sub, msg.sessionId, lastSent);
+          };
+          for (const target of targets) {
+            const { sub, replay } = target;
             // Recorded BEFORE the send so a follower arriving while this fan-out
             // awaits knows it was covered and must not replay again.
             replayedSockets.add(sub);
@@ -1238,13 +1259,24 @@ export function handleSubscribe(
             // Cold hydration is ALWAYS a full stream — window it (D1). The
             // `history_window` message is emitted per subscriber inside this
             // loop by `sendEventBatches` itself.
-            await sendEventBatches(sub, msg.sessionId, stored, sendTo, maxReplayEvents, replayWindowMode, superseded);
+            const isStale = () => superseded() || replay.isStale();
+            const lastSent = await sendEventBatches(sub, msg.sessionId, stored, sendTo, maxReplayEvents, replayWindowMode, isStale).catch(
+              (err) => {
+                for (const t of targets) release(t, 0);
+                throw err;
+              },
+            );
             // A register superseded the fan-out: stop; the exit flush serves everyone.
             if (superseded()) break;
+            // Another sender took this socket's stream over.
+            if (replay.isStale()) continue;
+            release(target, lastSent);
             replayPendingUiRequests(sub, msg.sessionId);
             replayNotifyLog(sub, msg.sessionId);
             replayUiState(sub, msg.sessionId, ctx);
           }
+          // Only after a `break`: the subscribers that were not served.
+          for (const target of targets) release(target, 0);
           // Fit AFTER the batches are on the wire: the rows (with their
           // placeholders) render immediately and each image swaps in as its
           // derivative lands, so hydration is never blocked on a resize.

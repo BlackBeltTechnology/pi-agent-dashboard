@@ -12,7 +12,7 @@ import { WebSocket } from "ws";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
-import { makeStubPiGateway } from "./helpers/load-fixtures.js";
+import { buildLoadGatewayEx, makeFakeDirectoryService, makeStubPiGateway } from "./helpers/load-fixtures.js";
 import { until } from "./helpers/real-browser-ws.js";
 import { attachCapturedWs } from "./helpers/status-debt-fixtures.js";
 
@@ -75,13 +75,19 @@ describe("a replay superseded while it waits for the shared buffer", () => {
   });
 
   /** A session with events 1..120 on a socket whose buffer is backed up. */
-  function setup() {
+  function setup({ cold = false } = {}) {
     const manager = createMemorySessionManager();
     const store = createMemoryEventStore(() => false);
-    manager.register({ id: "s", cwd: "/repo/a", source: "tui" });
-    const add = (n: number) => store.insertEvent("s", { eventType: "tool_execution_end", timestamp: n, data: { toolCallId: `${n}` } });
-    for (let n = 1; n <= 120; n++) add(n);
-    const gateway = createBrowserGateway(manager, store, makeStubPiGateway());
+    manager.register({ id: "s", cwd: "/repo/a", source: "tui", sessionFile: "/x/s.jsonl" });
+    const history = Array.from({ length: 120 }, (_, i) => ({
+      eventType: "tool_execution_end",
+      timestamp: i,
+      data: { toolCallId: `${i}` },
+    }));
+    if (!cold) for (const event of history) store.insertEvent("s", event);
+    const { service } = makeFakeDirectoryService();
+    service.loadSessionEvents = async () => ({ success: true, events: history }) as never;
+    const { gateway } = buildLoadGatewayEx(manager, { eventStore: store, directoryService: service });
     const client = attachCapturedWs(gateway);
     client.ws.bufferedAmount = 2 * 1024 * 1024;
     const subscribe = (lastSeq: number) =>
@@ -103,7 +109,7 @@ describe("a replay superseded while it waits for the shared buffer", () => {
       gateway.broadcastEvent("s", seq, event);
       return client.framesOfType<{ seq: number }>("event").some((f) => f.seq === seq);
     };
-    return { subscribe, settle, replays, liveArrives };
+    return { gateway, store, subscribe, settle, replays, liveArrives };
   }
 
   it("sends only the newer full replay", async () => {
@@ -130,6 +136,36 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     expect(replays()).toEqual([]);
     await settle();
     expect(replays()).toEqual(["101-120"]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it("a store wipe (bridge register) stops a waiting replay", async () => {
+    const { gateway, store, subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    store.deleteEventsForSession("s");
+    gateway.broadcastSessionStateReset("s");
+    await settle();
+    expect(replays()).toEqual([]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it("the bridge exit flush replaces a waiting replay", async () => {
+    const { gateway, subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    const flushed = gateway.replayStoreToSubscribers("s", () => false);
+    await settle();
+    await flushed;
+    expect(replays()).toEqual(["1-120"]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it("a live event during a waiting cold replay arrives after it, not before", async () => {
+    const { subscribe, settle, replays, liveArrives } = setup({ cold: true });
+    subscribe(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(liveArrives()).toBe(false);
+    await settle();
+    expect(replays()).toEqual(["1-120", "121-121"]);
     expect(liveArrives()).toBe(true);
   });
 });
