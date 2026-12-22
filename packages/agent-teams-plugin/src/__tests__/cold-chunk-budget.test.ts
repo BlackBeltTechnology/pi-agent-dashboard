@@ -61,8 +61,8 @@ describe("eager closure (S79)", () => {
   const closure = eagerClosure();
   const rel = [...closure.keys()].map((f) => path.relative(SRC, f)).sort();
 
-  it("is exactly the entry, the badge, the predicate, the route table and the catalog", () => {
-    expect(rel).toEqual(["client/TeamBadge.tsx", "client/index.tsx", "client/routes.ts", "client/team-refs.ts", "i18n.ts"]);
+  it("is exactly the entry, the badge, the chat-tab label, the predicates with their UI state, the route table and the catalog", () => {
+    expect(rel).toEqual(["client/TeamBadge.tsx", "client/TeamChatLabel.tsx", "client/index.tsx", "client/panel-state.ts", "client/routes.ts", "client/team-refs.ts", "i18n.ts"]);
   });
 
   it("imports no @mdi package (no icon in the cold chunk)", () => {

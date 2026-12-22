@@ -45,3 +45,10 @@ Files in this directory. One row per source file.
 | `cards.test.tsx` | Approval + playbook cards (#S9, #F6, #F7): only the server header is parsed, posted `planId` is the header's, peer text never becomes controls/markup, non-control cards, collapsed playbook. See change: add-agent-teams-templates-hooks. |
 | `folder-section.test.tsx` | #F10: ONE Start item per folder, sidebar placement only; dialog posts the folder cwd. See change: add-agent-teams-templates-hooks. |
 | `start-dialog.test.tsx` | StartTeamDialog (#F1–#F3, #F8, S15): list states, hook confirmation with shown hash, one POST in flight, error + retry, Esc/✕, commands as literal text, no raw key. See change: add-agent-teams-templates-hooks. |
+| `docked-harness.tsx` | `mountDocked`: the docked claims in a real slot registry through the host slot consumers, scripted `/teams` server, memory router; narrow / selected / plugin-state options, `sent` + `cardClicks` recorders. See change: agent-teams-docked-panel. |
+| `member-drill-down.test.tsx` | `content-view` claim: closed by default, sources, empty / gone states, Back, Open as chat by width. See change: agent-teams-docked-panel. |
+| `member-history.test.ts` | Drill-down adapter mapping, order, malformed input. See change: agent-teams-docked-panel. |
+| `team-card-section.test.tsx` | TEAM card section: collapsed / expanded, attention, selection, teammate line. See change: agent-teams-docked-panel. |
+| `team-chat-tab.test.tsx` | `team-chat:` tab: host chat of the member, Close collapses, gone session. See change: agent-teams-docked-panel. |
+| `team-model.test.ts` | View-model for every member / team status. See change: agent-teams-docked-panel. |
+| `team-panel.test.tsx` | Panel + chip through their claims: gating, collapse persistence, capped list, shutdown gate, narrow fallback. See change: agent-teams-docked-panel. |

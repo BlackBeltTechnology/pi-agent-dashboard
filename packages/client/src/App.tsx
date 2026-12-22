@@ -154,6 +154,7 @@ import { rehydrateSession } from "./lib/replay/rehydrate-session.js";
 import { deriveServerKey, replayCache } from "./lib/replay/replay-cache.js";
 import { createReplayPersister } from "./lib/replay/replay-persist.js";
 import { viewedSession } from "./lib/session/archived-read-only-session.js";
+import { LiveSessionStatesProvider } from "./lib/session/LiveSessionStatesContext.js";
 import { setSpawnDefaults as mirrorSpawnDefaults } from "./lib/spawn/spawn-choice-memory.js";
 import { siblingSpawnOpts } from "./lib/spawn/spawn-opts.js";
 import { deleteDraft, readAllDrafts, writeDraft } from "./lib/state/draft-storage.js";
@@ -2015,7 +2016,7 @@ export default function App() {
     // primitives). QueuePanel is display-only; Stop is now the bare abort
     // (no yank-to-draft, which produced ghost duplicates). See change:
     // honest-mid-turn-queue-surface.
-    handleAbort, handleForceKill, handleStopAfterTurn, handleCancelPending, handleRespondToUi, handleSend,
+    handleAbort, handleForceKill, handleStopAfterTurn, handleCancelPending, handleRespondToUi, respondToSessionUi, handleSend,
     handleSelect, handleRenameSession, handleShutdownSession, handleKillProcess,
     handleSendPromptToSession, handleRetrySession, handleResumeSession, handleResumeSessionKeepPosition, handleSpawnSession,
     handleArchiveSession, handleUnarchiveSession, handleSetSessionTags, removeTagGlobally,
@@ -2027,6 +2028,9 @@ export default function App() {
     removeSteeringEntry, clearSteeringEntries,
     markPromptUndelivered,
   } = sessionActions;
+  // Chat states of every session, for a plugin pane showing a session that is not selected.
+  // See change: agent-teams-docked-panel.
+  const liveSessionStates = useMemo(() => ({ states: sessionStates, respondToUi: respondToSessionUi }), [sessionStates, respondToSessionUi]);
 
   // A prompt queued while the socket was not open is dropped if the reconnect
   // never lands inside the outbox window. Correct that to an honest,
@@ -3368,6 +3372,7 @@ export default function App() {
       <EmbeddedAppShellProvider shell={embeddedAppShell}>
       <FolderMenuProvider>
       <ShellSessionsProvider value={sessions}>
+      <LiveSessionStatesProvider value={liveSessionStates}>
       <LiveSessionCwdsProvider cwdKey={sessionCwdKey}>
         <ErrorBoundary fallback={
           <div className="min-h-screen flex items-center justify-center p-8 bg-[var(--bg-primary)] text-[var(--text-primary)]" data-testid="shell-error-fallback">
@@ -3449,6 +3454,7 @@ export default function App() {
           </SplitWorkspaceProvider>
         </ErrorBoundary>
       </LiveSessionCwdsProvider>
+      </LiveSessionStatesProvider>
       </ShellSessionsProvider>
       </FolderMenuProvider>
       </EmbeddedAppShellProvider>

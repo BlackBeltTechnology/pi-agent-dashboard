@@ -19,8 +19,8 @@ import { useSlotIntents } from "./intent-store.js";
 import { sendPluginAction } from "./plugin-action-bridge.js";
 import { CurrentPluginLayer, useRuntimeT, useSlotRegistryOrNull } from "./plugin-context.js";
 import { decodeFolderPath } from "./sdk.js";
-import { useShellSessionOrNull } from "./shell-sessions-context.js";
 import { FolderSettingsPageProvider } from "./settings-draft-context.js";
+import { useShellSessionOrNull } from "./shell-sessions-context.js";
 import { useSlotClaimsVersion } from "./slot-claims-invalidation.js";
 import { SlotErrorBoundary } from "./slot-error-boundary.js";
 import type { FolderDescriptor } from "./slot-registry.js";
@@ -90,6 +90,23 @@ export function useSlotHasVisibleClaimsForSession(
   if (!registry) return false;
   return forSessionRendered(registry.getClaims(slotId), session).some(
     (c) => !isPluginVisible || isPluginVisible(c.pluginId),
+  );
+}
+
+/**
+ * Does this session's card have content for a declared card section, i.e. the plugin that
+ * declares `sectionId` holds a claim in its slot that renders for the session? Same rule as
+ * the declared subcards; the user's section visibility is the caller's. Returned as a
+ * function so a list can ask for many sessions. See change: agent-teams-docked-panel.
+ */
+export function useCardSectionHasContent(): (sectionId: string, session: DashboardSession) => boolean {
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is the trigger, claims are read from the registry
+  return useCallback(
+    (sectionId, session) =>
+      registry?.getCardSections().some((s) => s.id === sectionId && forSessionRendered(registry.getClaims(s.slot as SlotId), session).some((c) => c.pluginId === s.pluginId)) ?? false,
+    [registry, version],
   );
 }
 

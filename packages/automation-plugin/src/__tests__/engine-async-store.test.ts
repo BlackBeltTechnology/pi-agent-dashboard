@@ -12,8 +12,8 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DiscoveredAutomation } from "../shared/automation-types.js";
 import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
+import type { DiscoveredAutomation } from "../shared/automation-types.js";
 
 /** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
 const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
@@ -411,5 +411,82 @@ describe("reaper: per-scope disk pass", () => {
     await h.engine.flushPersistence();
     expect(readStatus(repo, "orphan-kid")).toBe("error");
     expect(readStatus(repo, "orphan-parent")).toBe("error");
+  });
+});
+
+// See change: reduce-server-main-thread-work (sweeps skip settled records).
+describe("reaper: settled run records are not re-read", () => {
+  const T0 = 1_000_000;
+  const recordFile = (...ids: string[]) => path.join(runsRoot(repo), ...ids, "run.json");
+
+  function put(ids: string[], status: string, extra: Record<string, unknown> = {}): void {
+    fs.mkdirSync(path.dirname(recordFile(...ids)), { recursive: true });
+    const runId = ids[ids.length - 1]!;
+    const rec = { runId, name: "pull", status, startedAt: T0, ...(ids.length > 1 ? { parentRunId: ids[0] } : {}), ...extra };
+    fs.writeFileSync(recordFile(...ids), JSON.stringify(rec));
+  }
+  const sweep = async (h: Harness): Promise<void> => {
+    await h.engine.reapStaleRuns();
+    await h.engine.flushPersistence();
+  };
+  const overdue = () => makeEngine({ nowRef: { v: T0 + 5000 } });
+
+  it("leaves a settled record alone until a new engine reads it", async () => {
+    put(["flat"], "done");
+    put(["parent"], "done", { children: ["kid"] });
+    put(["parent", "kid"], "done");
+    const h = overdue();
+    await sweep(h);
+    put(["flat"], "running");
+    put(["parent"], "running", { children: ["kid"] });
+    put(["parent", "kid"], "running");
+    await sweep(h);
+    expect(readStatus(repo, "flat")).toBe("running");
+    expect(readStatus(repo, "kid")).toBe("running");
+
+    await sweep(overdue());
+    expect(readStatus(repo, "flat")).toBe("error");
+    expect(readStatus(repo, "kid")).toBe("error");
+  });
+
+  it("reads running, unreadable and missing-child occurrences again", async () => {
+    put(["young"], "running", { startedAt: T0 + 4500 });
+    fs.mkdirSync(path.dirname(recordFile("broken")), { recursive: true });
+    fs.writeFileSync(recordFile("broken"), "{ nope");
+    put(["parent"], "done", { children: ["late"] });
+    const h = overdue();
+    await sweep(h);
+
+    put(["broken"], "running");
+    put(["parent", "late"], "running");
+    h.nowRef.v = T0 + 10_000;
+    await sweep(h);
+    for (const id of ["young", "broken", "late"]) expect(readStatus(repo, id)).toBe("error");
+  });
+
+  it("retries a failed finalize", async () => {
+    put(["flat"], "running");
+    const h = overdue();
+    const spy = vi.spyOn(fsp, "rename").mockRejectedValueOnce(new Error("EIO"));
+    await sweep(h);
+    expect(readStatus(repo, "flat")).toBe("running");
+    spy.mockRestore();
+    await sweep(h);
+    expect(readStatus(repo, "flat")).toBe("error");
+  });
+
+  it("reads a new directory, and a removed then recreated one", async () => {
+    put(["flat"], "done");
+    const h = overdue();
+    await sweep(h);
+
+    put(["fresh"], "running");
+    fs.rmSync(path.dirname(recordFile("flat")), { recursive: true });
+    await sweep(h);
+    expect(readStatus(repo, "fresh")).toBe("error");
+
+    put(["flat"], "running");
+    await sweep(h);
+    expect(readStatus(repo, "flat")).toBe("error");
   });
 });

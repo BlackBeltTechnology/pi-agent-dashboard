@@ -2,11 +2,14 @@
 /**
  * Session badge (test-plan S13, S73, S90 unit half): the pure `isTeamSession`
  * predicate over the top-level ref projection, and the eager `TeamBadge` link.
- * See change: add-agent-teams-ui.
+ * With room for the docked panel the badge opens it; a narrow viewport links to the route.
+ * See change: add-agent-teams-ui, agent-teams-docked-panel.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isPanelCollapsed, setPanelCollapsed } from "../panel-state.js";
 import { teamViewPath } from "../routes.js";
 import { TeamBadge } from "../TeamBadge.js";
 import { isTeamSession, teamRoleOf } from "../team-refs.js";
@@ -53,7 +56,30 @@ describe("isTeamSession predicate (S13)", () => {
 });
 
 describe("TeamBadge", () => {
-  const view = (ui: ReactElement) => render(ui);
+  const wrap = (ui: ReactElement, narrow = true) => withUiPrimitiveProvider({ "ui:use-is-mobile": (() => narrow) as never }, ui);
+  const view = (ui: ReactElement, narrow?: boolean) => {
+    const r = render(wrap(ui, narrow));
+    return { ...r, rerender: (next: ReactElement) => r.rerender(wrap(next, narrow)) };
+  };
+
+  it("desktop: opens the session with the docked panel expanded, without the click reaching the card", () => {
+    setPanelCollapsed("S1", true);
+    const onCard = vi.fn();
+    view(<div onClick={onCard}><TeamBadge session={sess({ "agent-teams-lead": { teamId: "t1" } }) as never} /></div>, false);
+    const link = screen.getByTestId("team-badge");
+    expect(link.getAttribute("href")).toBe("/session/S1");
+    fireEvent.click(link);
+    expect(isPanelCollapsed("S1")).toBe(false);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("narrow: goes to the Team view and leaves the panel state alone", () => {
+    setPanelCollapsed("S1", true);
+    view(<TeamBadge session={sess({ "agent-teams-lead": { teamId: "t1" } }) as never} />);
+    fireEvent.click(screen.getByTestId("team-badge"));
+    expect(window.location.pathname).toBe("/session/S1/team");
+    expect(isPanelCollapsed("S1")).toBe(true);
+  });
 
   it("lead: shows Lead, link to the Team view, accessible name states the role", () => {
     view(<TeamBadge session={sess({ "agent-teams-lead": { teamId: "t1" } }) as never} />);

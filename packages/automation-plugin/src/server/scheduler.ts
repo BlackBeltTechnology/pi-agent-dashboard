@@ -14,6 +14,7 @@
  *
  * See change: add-automation-plugin.
  */
+import { inspect } from "node:util";
 import type { DiscoveredAutomation } from "../shared/automation-types.js";
 import type { ArmDeps, Disposable, FireContext, TriggerRegistry } from "./trigger-registry.js";
 
@@ -69,8 +70,12 @@ export function automationKey(a: DiscoveredAutomation): string {
 }
 
 export interface Scheduler {
-  /** Replace the full armed set from a fresh scan (dispose-all, re-arm valid). */
-  armAll(automations: DiscoveredAutomation[]): void;
+  /**
+   * Replace the full armed set from a fresh scan (dispose-all, re-arm valid).
+   * Returns whether any automation's logged state (armed/disabled/failed,
+   * including its config) differs from the previous pass.
+   */
+  armAll(automations: DiscoveredAutomation[]): boolean;
   /** Dispose+re-arm a single automation (or dispose if now absent/invalid). */
   rearmOne(key: string, automation: DiscoveredAutomation | null): void;
   /** Armed automation keys currently active. */
@@ -100,6 +105,28 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   // key → { disposable, automation }
   const armed = new Map<string, { disposable: Disposable }>();
 
+  // key → last logged state. Survives the dispose-and-re-arm of each pass so an
+  // unchanged automation is not logged again. See change: reduce-server-main-thread-work.
+  let states = new Map<string, string>();
+  let nextStates = states;
+
+  /** Record `key`'s state for this pass; `report` runs only when it changed. */
+  function note(automation: DiscoveredAutomation, outcome: string, report: () => void): void {
+    const key = automationKey(automation);
+    // `inspect`, not JSON: a YAML self-alias makes the config cyclic, and a throw
+    // here would abort the pass after every trigger was disposed.
+    const config = inspect(automation.config, {
+      depth: Infinity,
+      breakLength: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    });
+    const signature = `${outcome}|${config}`;
+    const previous = states.get(key); // read first: `rearmOne` writes into `states`
+    nextStates.set(key, signature);
+    if (previous !== signature) report();
+  }
+
   function disposeKey(key: string): void {
     const entry = armed.get(key);
     if (entry) {
@@ -113,22 +140,30 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   }
 
   function armOne(automation: DiscoveredAutomation): void {
-    if (!automation.valid || !automation.config) return; // isolate invalid
+    if (!automation.valid || !automation.config) {
+      note(automation, `invalid:${automation.error}`, () => {}); // counts as a change, logs nothing
+      return; // isolate invalid
+    }
     if (automation.config.disabled) {
-      log(`[scheduler] skipping disabled ${automationKey(automation)}`);
+      note(automation, "disabled", () => log(`[scheduler] skipping disabled ${automationKey(automation)}`));
       return; // valid but disabled — dormant until re-enabled
     }
     const kind = automation.config.on.kind;
     const type = deps.registry.get(kind);
     if (!type) {
-      warn(`[scheduler] no trigger type for kind="${kind}" (${automationKey(automation)})`);
+      note(automation, "no-kind", () =>
+        warn(`[scheduler] no trigger type for kind="${kind}" (${automationKey(automation)})`),
+      );
       return;
     }
     let cfg: unknown;
     try {
       cfg = type.parse(automation.config.on);
     } catch (e) {
-      warn(`[scheduler] parse failed for ${automationKey(automation)}: ${e instanceof Error ? e.message : String(e)}`);
+      const reason = e instanceof Error ? e.message : String(e);
+      note(automation, `parse-failed:${reason}`, () =>
+        warn(`[scheduler] parse failed for ${automationKey(automation)}: ${reason}`),
+      );
       return;
     }
     const disposable = type.arm(
@@ -146,17 +181,24 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const key = automationKey(automation);
     disposeKey(key);
     armed.set(key, { disposable });
-    log(`[scheduler] armed ${automationKey(automation)} (kind=${kind})`);
+    note(automation, "armed", () => log(`[scheduler] armed ${key} (kind=${kind})`));
   }
 
   return {
-    armAll(automations: DiscoveredAutomation[]): void {
+    armAll(automations: DiscoveredAutomation[]): boolean {
       for (const key of [...armed.keys()]) disposeKey(key);
+      nextStates = new Map();
       for (const a of automations) armOne(a);
+      const changed =
+        nextStates.size !== states.size || [...nextStates].some(([key, sig]) => states.get(key) !== sig);
+      states = nextStates;
+      return changed;
     },
 
     rearmOne(key: string, automation: DiscoveredAutomation | null): void {
       disposeKey(key);
+      nextStates = states;
+      if (!automation?.valid || automationKey(automation) !== key) states.delete(key);
       if (automation) armOne(automation);
     },
 
@@ -166,6 +208,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
 
     disposeAll(): void {
       for (const key of [...armed.keys()]) disposeKey(key);
+      states.clear();
     },
   };
 }

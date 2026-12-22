@@ -111,8 +111,12 @@ export interface EditorPaneTabProps {
   session: DashboardSession;
   /** True while this tab is the pane's active tab (the body mounts only then). */
   isActive: boolean;
-  /** Close this tab. */
-  onClose: () => void;
+  /**
+   * Close this tab. `collapse: true` also closes the pane when no tab is left, for a body
+   * whose own Close control ends the side-by-side view; the default keeps the pane open on
+   * its empty state. See change: agent-teams-docked-panel.
+   */
+  onClose: (opts?: { collapse?: boolean }) => void;
   pluginContext: AnyPluginContext;
 }
 
@@ -228,6 +232,10 @@ export interface SlotPropsMap {
     pluginContext: AnyPluginContext;
   };
   "session-card-flows": {
+    session: DashboardSession;
+    pluginContext: AnyPluginContext;
+  };
+  "session-card-team": {
     session: DashboardSession;
     pluginContext: AnyPluginContext;
   };

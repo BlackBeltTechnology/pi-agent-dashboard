@@ -17,12 +17,14 @@ import {
   finishRun,
   finishRunIfRunning,
   isSafeRunId,
+  listRunIds,
   listRuns,
   listStaleRunningRuns,
   makeRunId,
   pruneRuns,
   readChildRuns,
   readRun,
+  readRunDir,
   resolveRunDir,
   setRunStoreWarn,
   setSessionId,
@@ -420,5 +422,21 @@ describe("run-store — async persistence", () => {
     expect(maxTotal).toBeLessThanOrEqual(3);
     expect(warns.filter((w) => w === `run-store queue wait: >=1000ms scope=${path.resolve(healthy)}`)).toHaveLength(1);
     void d; // stays queued: all three global permits are held by the hung scopes
+  });
+});
+
+// See change: reduce-server-main-thread-work (helpers behind the settled-run sweep).
+describe("run-store — per-directory reads", () => {
+  it("lists occurrence directories and reads one; missing or unparsable is null", async () => {
+    const root = path.join(base, ".pi", "automation", "runs");
+    expect(await listRunIds(base)).toEqual([]);
+    fs.mkdirSync(path.join(root, "a"), { recursive: true });
+    fs.mkdirSync(path.join(root, "b"), { recursive: true });
+    fs.writeFileSync(path.join(root, "a", "run.json"), JSON.stringify({ runId: "a", status: "done", startedAt: 1 }));
+    fs.writeFileSync(path.join(root, "b", "run.json"), "{ nope");
+    expect((await listRunIds(base)).sort()).toEqual(["a", "b"]);
+    expect((await readRunDir(base, "a"))?.status).toBe("done");
+    expect(await readRunDir(base, "b")).toBeNull();
+    expect(await readRunDir(base, "gone")).toBeNull();
   });
 });

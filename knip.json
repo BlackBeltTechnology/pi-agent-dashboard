@@ -726,6 +726,7 @@
     "packages/agent-teams-plugin": {
       "entry": [
         "src/client/index.tsx",
+        "src/client/docked.ts",
         "src/client/TeamView.tsx",
         "src/client/MailEntryCard.tsx",
         "src/client/TeamToolRenderers.tsx",

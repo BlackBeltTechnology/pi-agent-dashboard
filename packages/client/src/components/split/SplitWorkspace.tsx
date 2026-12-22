@@ -24,11 +24,11 @@ import { mdiChevronRight, mdiViewSplitVertical } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useCallback, useRef } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import type { SplitMode, SplitOrientation } from "../../lib/layout/split-state.js";
 import { type AxisRect, ratioFromPointer } from "../../lib/layout/useSplitRatio.js";
-import { SplitDivider } from "./SplitDivider.js";
+import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import { RestoreTab } from "./RestoreTab.js";
+import { SplitDivider } from "./SplitDivider.js";
 
 interface SplitWorkspaceProps {
   mode: SplitMode;
@@ -166,7 +166,7 @@ export function SplitWorkspace({
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
           style={isSplit ? { flexGrow: 1 - ratio, flexShrink: 1, flexBasis: 0 } : { flex: "1 1 0" }}
         >
-          {editor}
+          <PopoverBoundaryProvider value={editorPaneRef}>{editor}</PopoverBoundaryProvider>
         </div>
       )}
 

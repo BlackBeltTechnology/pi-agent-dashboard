@@ -52,8 +52,9 @@ import {
   finishParentRunIfRunning as storeFinishParentRunIfRunning,
   finishRun as storeFinishRun,
   finishRunIfRunning as storeFinishRunIfRunning,
-  listRuns as storeListRuns,
+  listRunIds as storeListRunIds,
   readChildRuns as storeReadChildRuns,
+  readRunDir as storeReadRunDir,
   setSessionId as storeSetSessionId,
   startChildRun as storeStartChildRun,
   startParentRun as storeStartParentRun,
@@ -463,8 +464,13 @@ export function createEngine(deps: EngineDeps): Engine {
   // Set first thing in `dispose()`; every await in the disk reaper checks it so a
   // disposed engine writes nothing. See change: fix-automation-run-store-eventloop-block.
   let disposed = false;
+  // Last `refresh()` summary line: an unchanged one is not logged again.
+  // See change: reduce-server-main-thread-work.
+  let lastArmSummary = "";
   // scopeBase → the single in-flight disk reaper pass for that scope.
   const diskSweeps = new Map<string, { startedAt: number; promise: Promise<void> }>();
+  // scope base → ids of settled occurrences the orphan sweep no longer reads.
+  const settledRuns = new Map<string, Set<string>>();
 
   /**
    * The ONLY RunContext constructor: starts the child's run record and builds
@@ -586,10 +592,27 @@ export function createEngine(deps: EngineDeps): Engine {
    * Disk reaper pass for ONE scope: on-disk orphans (records with no live
    * context, left by a prior process). Every await is followed by a `disposed`
    * check, so a disposed engine writes nothing.
+   *
+   * Settled occurrences (record and every listed child read, none `running`)
+   * are not read again while their directory exists. The cache is in memory,
+   * so a restart reads everything. See change: reduce-server-main-thread-work.
    */
   async function reapScopeFromDisk(base: string, now: number, maxAgeMs: number): Promise<void> {
-    const records = await storeListRuns(base);
+    const key = path.resolve(base);
+    const known = settledRuns.get(key);
+    const ids = await storeListRunIds(base);
     if (disposed) return;
+    // Rebuilt from the listing, so vanished directories are forgotten.
+    const settled = new Set(ids.filter((id) => known?.has(id)));
+    settledRuns.set(key, settled);
+    const unsettled: Array<{ id: string; rec: RunRecord }> = [];
+    for (const id of ids) {
+      if (settled.has(id)) continue;
+      const rec = await storeReadRunDir(base, id);
+      if (disposed) return;
+      if (rec) unsettled.push({ id, rec });
+    }
+    unsettled.sort((a, b) => a.rec.startedAt - b.rec.startedAt);
     const orphanParents: RunRecord[] = [];
     // `children` marks a parent occurrence: never reaped directly — it finalizes
     // via the child counter. Enumerate its children so a stale child is swept.
@@ -621,17 +644,22 @@ export function createEngine(deps: EngineDeps): Engine {
         warn(`[engine] reaper finalize failed for ${rec.runId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     };
-    for (const rec of records) {
+    // Judged on the state as READ: a record finalized in this pass is read once
+    // more next sweep, so a failed write is never cached as settled.
+    for (const { id, rec } of unsettled) {
       if (rec.children) {
         if (rec.status === "running" && !parents.has(rec.runId)) orphanParents.push(rec);
-        for (const child of await storeReadChildRuns(base, rec)) {
-          if (disposed) return;
+        const kids = await storeReadChildRuns(base, rec);
+        if (disposed) return;
+        const allDone = kids.length === rec.children.length && kids.every((k) => k.status !== "running");
+        if (rec.status !== "running" && allDone) settled.add(id);
+        for (const child of kids) {
           await finishOrphan(child);
           if (disposed) return;
         }
-        if (disposed) return;
         continue;
       }
+      if (rec.status !== "running") settled.add(id);
       await finishOrphan(rec); // legacy flat record
       if (disposed) return;
     }
@@ -694,6 +722,9 @@ export function createEngine(deps: EngineDeps): Engine {
         });
       passes.push(entry.promise);
     }
+    // Forget scopes that are no longer listed.
+    const liveKeys = new Set([...seenBases].map((b) => path.resolve(b)));
+    for (const key of settledRuns.keys()) if (!liveKeys.has(key)) settledRuns.delete(key);
     return Promise.all(passes).then(() => undefined);
   }
 
@@ -1368,8 +1399,10 @@ export function createEngine(deps: EngineDeps): Engine {
           ),
         );
       }
-      scheduler.armAll(all);
-      log(`[engine] armed ${scheduler.armedKeys().length} automation(s) across ${scopes.length} scope(s)`);
+      const changed = scheduler.armAll(all);
+      const summary = `[engine] armed ${scheduler.armedKeys().length} automation(s) across ${scopes.length} scope(s)`;
+      if (changed || summary !== lastArmSummary) log(summary);
+      lastArmSummary = summary;
     },
 
     startRunFor,
