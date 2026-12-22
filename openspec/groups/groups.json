@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "groups": [
     {
-      "id": "decouple",
-      "name": "Decouple",
-      "color": "#3b82f6",
+      "id": "kb",
+      "name": "KB",
+      "color": "#a855f7",
       "order": 0
     },
     {
@@ -135,12 +135,6 @@
       "name": "Remote Workers",
       "color": "#14b8a6",
       "order": 22
-    },
-    {
-      "id": "kb",
-      "name": "KB",
-      "color": "#a855f7",
-      "order": 23
     }
   ],
   "assignments": {
@@ -490,11 +484,6 @@
     "burn-down-knip-dead-code-debt": "queue",
     "add-client-environment-detection": "queue",
     "add-desktop-intent-router": "next-phase",
-    "plugin-declared-route-tiers": "decouple",
-    "decouple-roles-plugin-bridge-wiring": "decouple",
-    "decouple-kb-plugin-core-hooks": "decouple",
-    "decouple-browser-plugin-protocol": "decouple",
-    "decouple-automation-plugin-core-hooks": "decouple",
     "bound-client-session-memory": "queue",
     "add-remote-worker-delegation": "remote-workers",
     "add-nested-worker-delegation": "remote-workers",
@@ -504,31 +493,5 @@
     "add-ticket-api": "ticketing",
     "add-kb-scope-registry": "kb",
     "extract-kb-scope-plugins": "kb"
-  },
-  "changeOrder": {
-    "__ungrouped__": [
-      "calm-sidebar-and-session-header",
-      "copy-tool-state-on-write",
-      "declarative-plugin-card-lines",
-      "harden-log-retention-and-meta-writes",
-      "redesign-sim-page-and-agent-checks",
-      "reduce-live-stream-bandwidth",
-      "retest-plain-language-hard-battery",
-      "track-pi-anthropic-tool-removal-fix",
-      "ab-test-rlm-delegation-claim",
-      "add-embedded-browser-cookie-import",
-      "worktree-init-confirm-over-ws"
-    ],
-    "ticketing": [
-      "add-ticket-api",
-      "add-ticket-boardui",
-      "add-ticket-common-format",
-      "add-ticket-handling-tool",
-      "ticket-handler-cli"
-    ],
-    "kb": [
-      "add-kb-scope-registry",
-      "extract-kb-scope-plugins"
-    ]
   }
 }
