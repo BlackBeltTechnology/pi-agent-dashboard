@@ -35,6 +35,7 @@ export type CoreSlotId =
   // React-or-descriptor slots
   | "session-card-memory"
   | "session-card-flows"
+  | "session-card-team"
   | "session-card-badge"
   | "content-view"
   | "content-header-sticky"
@@ -122,6 +123,11 @@ export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
     multiplicity: "many",
     payloadTier: "react-only",
     description: "Flow contributions inside the FLOWS subcard of a session card",
+  },
+  "session-card-team": {
+    multiplicity: "many",
+    payloadTier: "react-only",
+    description: "Team contributions inside the TEAM subcard of a session card",
   },
   "workspace-action-bar": {
     multiplicity: "many",
@@ -310,6 +316,7 @@ type SessionScopedSlot =
   | "session-card-action-bar"
   | "session-card-memory"
   | "session-card-flows"
+  | "session-card-team"
   | "workspace-action-bar"
   | "content-view"
   | "content-header-sticky"

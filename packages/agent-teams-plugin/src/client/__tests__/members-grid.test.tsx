@@ -6,7 +6,8 @@
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { currentTasks, MembersGrid, type MembersGridProps } from "../MembersGrid.js";
+import { MembersGrid, type MembersGridProps } from "../MembersGrid.js";
+import { currentTasks } from "../team-model.js";
 import { member, snap, task } from "./view-fixtures.js";
 
 afterEach(cleanup);

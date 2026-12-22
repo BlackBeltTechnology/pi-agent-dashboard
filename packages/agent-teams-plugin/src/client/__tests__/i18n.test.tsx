@@ -103,7 +103,7 @@ describe("keys the code references exist", () => {
   });
   it("each source file only uses keys that exist in ITS table", () => {
     const keysIn = (file: string, re: RegExp): string[] => [...fs.readFileSync(path.join(CLIENT, file), "utf8").matchAll(re)].map((m) => m[1] as string);
-    const viewFiles = ["MembersGrid.tsx", "TaskBoard.tsx", "MessageLog.tsx", "TeamHeader.tsx", "TeamTabs.tsx", "TeamView.tsx", "LiveRegion.tsx", "view-kit.tsx"];
+    const viewFiles = ["MembersGrid.tsx", "TaskBoard.tsx", "MessageLog.tsx", "TeamHeader.tsx", "TeamTabs.tsx", "TeamView.tsx", "LiveRegion.tsx", "view-kit.tsx", "TeamPanel.tsx", "TeamChip.tsx", "TeamCardSection.tsx", "TeamChatTab.tsx", "MemberDrillDown.tsx", "ShutdownButton.tsx"];
     for (const f of viewFiles) for (const k of keysIn(f, /\bt\("([a-zA-Z0-9_.]+)"/g)) expect(view[k], `${f}: ${k}`).toBeDefined();
     for (const k of keysIn("MailEntryCard.tsx", /\bt\("([a-zA-Z0-9_.]+)"/g)) expect(MAIL_TABLES.en[k], `MailEntryCard: ${k}`).toBeDefined();
     for (const k of keysIn("TeamToolRenderers.tsx", /\bt\("([a-zA-Z0-9_.]+)"/g)) expect(tool[k], `TeamToolRenderers: ${k}`).toBeDefined();

@@ -21,6 +21,13 @@ export const CHANGED_COALESCE_MS = 1000;
 /** Lead stamp: top-level session-ref key written for the lead session (teammates use core's `agent-teams`). */
 export const LEAD_STAMP_KEY = "agent-teams-lead";
 
+/**
+ * Host session key that folds a teammate's card into its lead's card, and the card section
+ * (manifest `cardSections` id) that stands in for it. See change: agent-teams-docked-panel.
+ */
+export const FOLD_KEY = "foldedUnder";
+export const TEAM_CARD_SECTION = "team";
+
 /** The snapshot as served to the UI: core's view plus the server epoch and the viewer's control capability. */
 export interface TeamUiSnapshot extends TeamSnapshot {
   /** Random id minted at server start; a changed epoch forces a refetch. */

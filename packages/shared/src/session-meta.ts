@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
 import type { BootRecord } from "./boot-state.js";
+import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
 import type { AutoNamerPersistedState, ClosedReason, NotifyLogEntry, SessionClosePolicy, SessionDriver } from "./types.js";
 
 /**
@@ -176,6 +176,9 @@ export interface SessionMeta {
    * See change: decouple-automation-plugin-core-hooks.
    */
   backgroundRun?: { visibility?: "hidden" | "shown" };
+
+  /** Mirror of `DashboardSession.foldedUnder`. See change: agent-teams-docked-panel. */
+  foldedUnder?: { sessionId: string; sectionId: string } | null;
 
   /**
    * Disposability marker mirror of `DashboardSession.lifecyclePolicy`.

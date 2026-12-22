@@ -14,19 +14,13 @@
 import { SettingsActionError, SettingsNotice } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { memo, type ReactElement } from "react";
 import { Link } from "wouter";
-import type { SnapshotMember, SnapshotTask } from "../shared/snapshot.js";
+import type { SnapshotMember } from "../shared/snapshot.js";
 import type { TeamUiSnapshot } from "../shared/ui-protocol.js";
 import { formatCwd } from "./format-cwd.js";
 import { queuePositionOf, subagentHref } from "./inproc-view.js";
 import { type ControlNote, noteKey } from "./team-controls.js";
+import { currentTasks } from "./team-model.js";
 import { BTN, Empty, LINKBTN, MemberStatusPill, useViewT } from "./view-kit.js";
-
-const numeric = (id: string): number => (/^\d+$/.test(id) ? Number(id) : Number.POSITIVE_INFINITY);
-
-/** In-progress tasks a member owns, lowest id first (ties by string order). */
-export function currentTasks(tasks: readonly SnapshotTask[], member: string): SnapshotTask[] {
-  return tasks.filter((t) => t.status === "in_progress" && t.owner === member).sort((a, b) => numeric(a.id) - numeric(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
 
 export interface MembersGridProps {
   snap: TeamUiSnapshot;

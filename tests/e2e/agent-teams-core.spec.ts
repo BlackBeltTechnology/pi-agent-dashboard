@@ -141,7 +141,7 @@ test.describe("agent-teams core (L3)", () => {
     await shutdownSessions(page, created.splice(0));
   });
 
-  test("S133 teammate session visible as an ordinary session card", async ({ page }) => {
+  test("S133 teammate session is an ordinary, openable session, picked from the lead's card", async ({ page }) => {
     await gotoDashboard(page);
     const known = await teamIds(page);
     test.skip(known === undefined, "agent-teams plugin routes are not served by this harness");
@@ -149,13 +149,19 @@ test.describe("agent-teams core (L3)", () => {
     created.push(aliceSessionId, leadSessionId);
     expect(aliceSessionId, "alice must be bound to a session").toBeTruthy();
 
-    // alice is an ordinary, openable session card showing her name.
-    const aliceCard = cardOf(page, aliceSessionId);
-    await expect(aliceCard).toBeVisible({ timeout: 60_000 });
-    await expect(aliceCard).toContainText(/alice/i);
+    // alice is shown inside the lead's card, not as a card of her own; her chip opens her
+    // ordinary session (change: agent-teams-docked-panel).
+    const aliceChip = leadCard.getByTestId("card-chip-alice");
+    await expect(aliceChip).toBeVisible({ timeout: 60_000 });
+    await expect(aliceChip).toContainText(/alice/i);
+    await expect(cardOf(page, aliceSessionId)).toHaveCount(0);
     const lead = await snapshot(page, teamId);
     expect(memberOf(lead, "alice")?.cwd, "the member snapshot carries her cwd").toBeTruthy();
-    await aliceCard.click();
+    // The UI's snapshot trails REST by up to one coalescing window; a member still starting has no session to open.
+    await expect(aliceChip).toHaveAccessibleName("alice, Idle", { timeout: 20_000 });
+    await aliceChip.click();
+    await expect(page).toHaveURL(new RegExp(`/session/${aliceSessionId}$`));
+    await expect(aliceChip).toHaveAttribute("aria-current", "true");
     await dismissOverlays(page);
     await expect(page.getByPlaceholder(/message/i).first()).toBeVisible();
 
@@ -193,10 +199,11 @@ test.describe("agent-teams core (L3)", () => {
     await gotoDashboard(page);
     const known = await teamIds(page);
     test.skip(known === undefined, "agent-teams plugin routes are not served by this harness");
-    const { leadSessionId, teamId, aliceSessionId } = await startTeam(page, new Set(known));
+    const { leadCard, leadSessionId, teamId, aliceSessionId } = await startTeam(page, new Set(known));
     created.push(aliceSessionId, leadSessionId);
     expect(aliceSessionId, "alice must be bound to a session").toBeTruthy();
-    await expect(cardOf(page, aliceSessionId)).toBeVisible({ timeout: 60_000 });
+    await expect(leadCard.getByTestId("card-chip-alice")).toBeVisible({ timeout: 60_000 });
+    await expect(cardOf(page, aliceSessionId)).toHaveCount(0);
 
     const before = await serverIdentity(page);
     expect(before, "server identity must be readable before the restart").not.toBeNull();
@@ -215,10 +222,10 @@ test.describe("agent-teams core (L3)", () => {
       .toBe(true);
     await page.reload();
 
-    // Both session cards survive and re-attach; alice is not duplicated.
+    // The lead card survives and re-attaches; alice is still inside it (the fold is persisted), once.
     await expect(cardOf(page, leadSessionId)).toBeVisible({ timeout: 90_000 });
-    await expect(cardOf(page, aliceSessionId)).toBeVisible({ timeout: 90_000 });
-    await expect(cardOf(page, aliceSessionId)).toHaveCount(1);
+    await expect(leadCard.getByTestId("card-chip-alice")).toHaveCount(1, { timeout: 90_000 });
+    await expect(cardOf(page, aliceSessionId)).toHaveCount(0);
 
     // The team converges to bridge truth: nobody stays `disconnected`/`spawning` after the reconcile grace.
     await expect

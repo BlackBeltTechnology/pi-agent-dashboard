@@ -38,11 +38,15 @@ const EAGER_SLOTS = new Set([
  * `agent-teams:sidebar-folder-section` renders NOTHING itself (it only registers one folder-menu item and hosts a
  * dialog), so a pending load shows no gap; eager would put the menu icon + dialog glue into the cold chunk.
  * See change: add-agent-teams-templates-hooks (design D11).
+ * `agent-teams:composer-context-group` (the `Team · n working` chip) reads the teams store, which the plugin's own
+ * cold-chunk budget keeps out of the eager closure; it renders in team sessions only, next to the panel it toggles
+ * (lazy too), so both appear together. See change: agent-teams-docked-panel.
  * `subagents:custom-entry-renderer` (mail/run roster cards) is lazy for the same reason as agent-teams' cards:
  * the generic card is the Suspense fallback, and eager put ~6.6 KB gz into the cold chunk over the entry cap.
  * See change: add-designed-subagent-cards (owner decision 2026-12-06).
  */
 const HOT_SLOT_LAZY_EXCEPTIONS = new Set([
+  "agent-teams:composer-context-group",
   "agent-teams:custom-entry-renderer",
   "agent-teams:sidebar-folder-section",
   "subagents:custom-entry-renderer",
