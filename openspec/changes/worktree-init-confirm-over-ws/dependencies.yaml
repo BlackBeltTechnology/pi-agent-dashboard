@@ -1,0 +1,6 @@
+# dashboard-grant-pipeline-trust (the operator-socket precedent) is already archived.
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: add-worker-extension-provisioning
+    reason: reads worktree-init-trust.json; its format does not change here
