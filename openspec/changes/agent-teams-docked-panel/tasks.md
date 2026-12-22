@@ -77,7 +77,7 @@ Blocked by: 2, 3, 4, 5, 6, 7
 
 - [x] 9.1 Isolated verification (temp HOME, non-8000 ports, openspec poll disabled) of a real session-mode team: panel, chip, TEAM section, folding, drill-down in dark and light; verify `lsof -i:8000` shows the original live server PID unchanged.
 - [x] 9.2 Run `mock-check` for both mocks and `npm run check:mockups -- --base origin/develop`; verify they report ok and `mock-decide list` shows the card-section mock accepted and the docked-panel mock decided.
-- [ ] 9.3 Run `npm run quality:changed` and `npm test`; verify no new Biome ratchet violation and a green summary.
+- [x] 9.3 Run `npm run quality:changed` and `npm test`; verify no new Biome ratchet violation and a green summary.
 
 ## Workflow follow-up
 
