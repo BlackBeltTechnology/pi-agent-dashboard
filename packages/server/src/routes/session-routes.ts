@@ -20,7 +20,8 @@ import { decodeCursor, type SessionArchive } from "../session/session-archive.js
 import { buildSessionDiffCached, type SessionDiffResult, sessionDiffResultSize } from "../session/session-diff.js";
 import { SessionDiffCache } from "../session/session-diff-cache.js";
 import { resolveDiffSource } from "../session/session-diff-source.js";
-import { findSessionCustomEntry, findSessionToolCallPayload } from "../session/session-file-reader.js";
+import type { findSessionCustomEntry, findSessionToolCallPayload } from "../session/session-file-reader.js";
+import { loadAndReplay, type SessionLoadRequest } from "../session/session-load-worker.js";
 import type { SessionLoadWorkerPool } from "../session/session-load-worker-pool.js";
 import { originOf } from "../session/session-origin.js";
 import type { NetworkGuard } from "./route-deps.js";
@@ -107,6 +108,24 @@ export function registerSessionRoutes(
     const principal = principalOf(request);
     return items.filter((it) => canAccessSession({ active: isActive, principal, owner: it.principalOwner }));
   };
+
+  // Transcript payload lookups parse a whole `.jsonl`, so they run in the
+  // session-load worker, ONE AT A TIME: concurrent clicks queue instead of
+  // holding one parsed transcript per pool slot. No pool → same function
+  // in-process. A failed lookup throws (500) and does not stall the queue.
+  // See change: reduce-server-main-thread-work.
+  let lookupQueue: Promise<unknown> = Promise.resolve();
+  function lookupInTranscript(sessionId: string, sessionFile: string, lookup: NonNullable<SessionLoadRequest["lookup"]>) {
+    const run = lookupQueue.then(async () => {
+      const req = { sessionId, sessionFile, lookup };
+      const pool = loadWorkerPool?.() ?? null;
+      const out = pool ? await pool.load(req).result : loadAndReplay({ jobId: 0, ...req });
+      if (!out.success) throw new Error(out.error ?? "transcript lookup failed");
+      return out.lookup;
+    });
+    lookupQueue = run.catch(() => {});
+    return run;
+  }
 
   // Per-server session-diff result cache + single-flight coordinator. Short TTL
   // so repeated UI polls of an unchanged session skip recompute, and concurrent
@@ -326,7 +345,10 @@ export function registerSessionRoutes(
       if (!gateHttpSession(reply, active(), principalOf(request), session.principalOwner)) {
         return { success: false, error: "session not found" } satisfies ApiResponse;
       }
-      const payload = findSessionToolCallPayload(session.sessionFile, toolCallId);
+      const payload = (await lookupInTranscript(sessionId, session.sessionFile, {
+        kind: "tool-call",
+        id: toolCallId,
+      })) as ReturnType<typeof findSessionToolCallPayload>;
       if (!payload) {
         reply.code(404);
         return { success: false, error: "tool call not found" } satisfies ApiResponse;
@@ -367,7 +389,10 @@ export function registerSessionRoutes(
         reply.code(404);
         return { success: false, error: "entry not found" } satisfies ApiResponse;
       }
-      const entry = findSessionCustomEntry(session.sessionFile, entryId);
+      const entry = (await lookupInTranscript(sessionId, session.sessionFile, {
+        kind: "custom-entry",
+        id: entryId,
+      })) as ReturnType<typeof findSessionCustomEntry>;
       if (!entry) {
         // Debug, never error: an unflushed/evicted/off-branch entry is expected.
         request.log.debug(

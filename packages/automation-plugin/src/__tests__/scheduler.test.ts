@@ -418,3 +418,86 @@ describe("scheduler identity: scope + discovered path", () => {
     expect(count(X)).toBe(2); // */3 only (10:33, 10:36); the */2 trigger is gone
   });
 });
+
+// See change: reduce-server-main-thread-work (scheduler logs only changes).
+describe("scheduler logging reports only changes", () => {
+  function automation(name: string, over: Record<string, unknown> = {}): DiscoveredAutomation {
+    return {
+      name,
+      scope: "folder",
+      dir: `/repo/.pi/automation/${name}`,
+      valid: true,
+      config: {
+        on: { kind: "schedule", cron: "* * * * *" },
+        action: { kind: "prompt", prompt: "./prompt.md" },
+        model: "@fast",
+        mode: "local",
+        sandbox: "workspace-write",
+        concurrency: "skip",
+        ...over,
+      },
+    } as DiscoveredAutomation;
+  }
+
+  function setup() {
+    const logs: string[] = [];
+    const warns: string[] = [];
+    const clock = fakeClock(Date.parse("2026-01-01T00:00:00Z"));
+    const registry = new TriggerRegistry();
+    registry.register(scheduleTrigger);
+    let fired = 0;
+    const scheduler = createScheduler({
+      registry,
+      now: clock.now,
+      setTimer: clock.setTimer,
+      onFire: () => {
+        fired += 1;
+      },
+      log: (m) => logs.push(m),
+      warn: (m) => warns.push(m),
+    });
+    return { scheduler, logs, warns, clock, fired: () => fired };
+  }
+
+  const set = () => [
+    automation("a"),
+    automation("off", { disabled: true }),
+    automation("bad", { on: { kind: "nope" } }),
+  ];
+
+  it("logs arming, disabled skip and failure once across identical passes", () => {
+    const { scheduler, logs, warns } = setup();
+    expect(scheduler.armAll(set())).toBe(true);
+    expect(scheduler.armAll(set())).toBe(false);
+    expect(logs.filter((l) => l.includes("armed folder:"))).toHaveLength(1);
+    expect(logs.filter((l) => l.includes("skipping disabled"))).toHaveLength(1);
+    expect(warns.filter((l) => l.includes("no trigger type"))).toHaveLength(1);
+  });
+
+  it("logs an edited automation again", () => {
+    const { scheduler, logs } = setup();
+    scheduler.armAll([automation("a"), automation("b")]);
+    logs.length = 0;
+    const edited = automation("a", { on: { kind: "schedule", cron: "*/5 * * * *" } });
+    expect(scheduler.armAll([edited, automation("b")])).toBe(true);
+    expect(logs).toEqual(["[scheduler] armed folder:/repo/.pi/automation/a (kind=schedule)"]);
+  });
+
+  it("reports a removal as a change and re-logs a re-added automation", () => {
+    const { scheduler, logs } = setup();
+    scheduler.armAll([automation("a")]);
+    expect(scheduler.armAll([])).toBe(true);
+    logs.length = 0;
+    expect(scheduler.armAll([automation("a")])).toBe(true);
+    expect(logs).toHaveLength(1);
+  });
+
+  it("still re-arms on every pass", () => {
+    const { scheduler, clock, fired } = setup();
+    scheduler.armAll([automation("a")]);
+    scheduler.armAll([automation("a")]);
+    clock.advanceTo(clock.now() + 60_000);
+    expect(fired()).toBe(1);
+    expect(scheduler.armedKeys()).toHaveLength(1);
+  });
+});

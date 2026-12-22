@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared/state-replay.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectDiffEvents } from "../session/session-diff-source.js";
-import { loadSessionEntries } from "../session/session-file-reader.js";
+import { findSessionCustomEntry, findSessionToolCallPayload, loadSessionEntries } from "../session/session-file-reader.js";
 import { loadAndReplay } from "../session/session-load-worker.js";
 import { createSessionLoadWorkerPool } from "../session/session-load-worker-pool.js";
 
@@ -420,5 +420,49 @@ describe("session-load-worker-pool — cancellation", () => {
     } finally {
       await pool.dispose();
     }
+  });
+});
+
+// See change: reduce-server-main-thread-work (lookup routes parse off the main loop).
+describe("loadAndReplay lookup requests", () => {
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), "session-load-lookup-"));
+  });
+  afterEach(() => rmSync(tmpDir, { recursive: true, force: true }));
+
+  function lookupFixture(): string {
+    return writeSession("lookup.jsonl", [
+      { type: "session", id: "S", cwd: "/tmp" },
+      { type: "custom", id: "off", parentId: null, customType: "x", data: { n: 0 } },
+      { type: "custom", id: "c1", parentId: null, customType: "x", data: { n: 1 } },
+      {
+        type: "message", id: "m1", parentId: "c1",
+        message: { role: "assistant", content: [{ type: "toolCall", id: "tc1", name: "write", arguments: { content: "body", edits: [1] } }] },
+      },
+    ]);
+  }
+
+  const run = (sessionFile: string, kind: "tool-call" | "custom-entry", id: string) =>
+    loadAndReplay({ jobId: 1, sessionId: "S", sessionFile, lookup: { kind, id } });
+
+  it.each([
+    ["tool-call", "tc1"],
+    ["tool-call", "nope"],
+    ["custom-entry", "c1"],
+    ["custom-entry", "off"],
+    ["custom-entry", "nope"],
+  ] as const)("matches the in-process %s lookup for %s", (kind, id) => {
+    const file = lookupFixture();
+    const find = kind === "tool-call" ? findSessionToolCallPayload : findSessionCustomEntry;
+    const out = run(file, kind, id);
+    expect(out.success).toBe(true);
+    expect(out.lookup).toEqual(find(file, id));
+    expect(out.events).toEqual([]);
+  });
+
+  it("returns null for a missing file and fails for an unreadable one", () => {
+    expect(run(join(tmpDir, "gone.jsonl"), "tool-call", "tc1")).toMatchObject({ success: true, lookup: null });
+    expect(() => findSessionToolCallPayload(tmpDir, "tc1")).toThrow();
+    expect(run(tmpDir, "tool-call", "tc1").success).toBe(false);
   });
 });
