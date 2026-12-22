@@ -99,9 +99,9 @@ const BACKPRESSURE_THRESHOLD = 1_024 * 1_024;
 
 const isBackedUp = (ws: WebSocket): boolean => ws.readyState === ws.OPEN && ws.bufferedAmount > BACKPRESSURE_THRESHOLD;
 
-/** Resolve once the socket is below the threshold, or no longer open. */
-async function waitForDrain(ws: WebSocket): Promise<void> {
-  for (let delayMs = 10; isBackedUp(ws); delayMs = 50) {
+/** Resolve once the socket is below the threshold or no longer open, or `isStale`. */
+async function waitForDrain(ws: WebSocket, isStale?: () => boolean): Promise<void> {
+  for (let delayMs = 10; isBackedUp(ws) && !isStale?.(); delayMs = 50) {
     await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
   }
 }
@@ -571,7 +571,7 @@ export async function sendEventBatches(
     // Right before the send: replays of other sessions share this buffer, and a
     // batch sent over the limit is shed, leaving a hole in the transcript.
     // See change: reduce-live-stream-bandwidth.
-    if (isBackedUp(ws)) await waitForDrain(ws);
+    if (isBackedUp(ws)) await waitForDrain(ws, isStale);
     if (ws.readyState !== ws.OPEN) return 0;
     if (isStale?.()) return 0;
     const batch = compacted.slice(i, i + REPLAY_BATCH_SIZE);
@@ -588,7 +588,7 @@ export async function sendEventBatches(
     // Yield to event loop between batches to allow GC and buffer flushing
     await new Promise<void>((r) => setImmediate(r));
   }
-  if (isBackedUp(ws)) await waitForDrain(ws);
+  if (isBackedUp(ws)) await waitForDrain(ws, isStale);
   return preCompactionMaxSeq;
 }
 
@@ -1256,39 +1256,38 @@ export function handleSubscribe(
             replay.done();
             clearReplaying(sub, msg.sessionId, lastSent);
           };
-          for (const target of targets) {
-            const { sub, replay } = target;
-            // Recorded BEFORE the send so a follower arriving while this fan-out
-            // awaits knows it was covered and must not replay again.
-            replayedSockets.add(sub);
-            // Asset registry first — see change: chat-markdown-local-images-and-math.
-            replaySessionAssets(sub, msg.sessionId, ctx);
-            // Cold hydration is ALWAYS a full stream — window it (D1). The
-            // `history_window` message is emitted per subscriber inside this
-            // loop by `sendEventBatches` itself.
-            const unsubscribed = () => !getSubscribers(msg.sessionId).includes(sub);
-            const isStale = () => superseded() || replay.isStale() || unsubscribed();
-            const lastSent = await sendEventBatches(sub, msg.sessionId, stored, sendTo, maxReplayEvents, replayWindowMode, isStale).catch(
-              (err) => {
-                for (const t of targets) release(t, 0);
-                throw err;
-              },
-            );
-            // A register superseded the fan-out: stop; the exit flush serves everyone.
-            if (superseded()) break;
-            // Another sender took this socket's stream over.
-            if (replay.isStale()) continue;
-            if (unsubscribed()) {
-              release(target, 0);
-              continue;
-            }
-            release(target, lastSent);
-            replayPendingUiRequests(sub, msg.sessionId);
-            replayNotifyLog(sub, msg.sessionId);
-            replayUiState(sub, msg.sessionId, ctx);
-          }
-          // Only after a `break`: the subscribers that were not served.
-          for (const target of targets) release(target, 0);
+          // In parallel: one stalled socket must not keep the others muted.
+          await Promise.all(
+            targets.map(async (target) => {
+              const { sub, replay } = target;
+              const unsubscribed = () => !getSubscribers(msg.sessionId).includes(sub);
+              const stopped = () => superseded() || replay.isStale() || unsubscribed();
+              // Recorded BEFORE the send so a follower arriving while this fan-out
+              // awaits knows it was covered and must not replay again.
+              replayedSockets.add(sub);
+              // Asset registry first — see change: chat-markdown-local-images-and-math.
+              replaySessionAssets(sub, msg.sessionId, ctx);
+              // Cold hydration is ALWAYS a full stream — window it (D1). The
+              // `history_window` message is emitted per subscriber inside this
+              // loop by `sendEventBatches` itself.
+              const lastSent = await sendEventBatches(sub, msg.sessionId, stored, sendTo, maxReplayEvents, replayWindowMode, stopped).catch(
+                (err) => {
+                  release(target, 0);
+                  throw err;
+                },
+              );
+              // A register (its exit flush serves everyone), a newer owner of this
+              // stream, or an unsubscribe.
+              if (stopped()) {
+                release(target, 0);
+                return;
+              }
+              release(target, lastSent);
+              replayPendingUiRequests(sub, msg.sessionId);
+              replayNotifyLog(sub, msg.sessionId);
+              replayUiState(sub, msg.sessionId, ctx);
+            }),
+          );
           // Fit AFTER the batches are on the wire: the rows (with their
           // placeholders) render immediately and each image swaps in as its
           // derivative lands, so hydration is never blocked on a resize.

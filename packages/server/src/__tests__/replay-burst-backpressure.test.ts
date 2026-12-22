@@ -86,7 +86,8 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     }));
     if (!cold) for (const event of history) store.insertEvent("s", event);
     const { service } = makeFakeDirectoryService();
-    service.loadSessionEvents = async () => ({ success: true, events: history }) as never;
+    let loads = 0; // like the real service: one load serves every subscriber
+    service.loadSessionEvents = async () => (loads++ === 0 ? { success: true, events: history } : { success: false, error: "cancelled" }) as never;
     const { gateway } = buildLoadGatewayEx(manager, { eventStore: store, directoryService: service });
     const client = attachCapturedWs(gateway);
     client.ws.bufferedAmount = 2 * 1024 * 1024;
@@ -146,6 +147,25 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     client.ws.emit("message", Buffer.from(JSON.stringify({ type: "unsubscribe", sessionId: "s" })));
     await settle();
     expect(replays()).toEqual([]);
+  });
+
+  it("a stalled subscriber does not hold up another one's cold replay", async () => {
+    const { gateway, subscribe, replays } = setup({ cold: true }); // this socket never drains
+    const healthy = attachCapturedWs(gateway);
+    subscribe(0);
+    healthy.ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "s", lastSeq: 0 })));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(replays()).toEqual([]);
+    const batches = healthy.framesOfType<{ events: unknown[] }>("event_replay").filter((f) => f.events.length > 0);
+    expect(batches.map((f) => f.events.length)).toEqual([120]);
+  });
+
+  it("a stopped replay does not keep polling a stalled socket", async () => {
+    const { client, subscribe } = setup();
+    subscribe(100);
+    client.ws.emit("message", Buffer.from(JSON.stringify({ type: "unsubscribe", sessionId: "s" })));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("a quick re-subscribe after an unsubscribe replays in full and is not muted", async () => {
