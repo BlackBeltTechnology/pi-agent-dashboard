@@ -2,10 +2,10 @@
 
 ### Requirement: Published format package
 
-`@blackbelt-technology/tix` SHALL publish under `schemas/` the initial ticket JSON Schemas `<kind>.json` (one per kind, no version; the `tix init` templates for `tickets/.schema/`), the bundled meta-schema `meta.json` ("Bundled meta-schema") and the diagnostic rule catalogue `rules.json`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
+`@blackbelt-technology/tix-api` SHALL publish under `schemas/` the initial ticket JSON Schemas `<kind>.json` (one per kind, no version; the `tix init` templates for `tickets/.schema/`), the bundled meta-schema `meta.json` ("Bundled meta-schema") and the diagnostic rule catalogue `rules.json`, the per-repo templates under `templates/`, and a compiled format core importable from the package root by plain Node. The format core SHALL perform no filesystem writes and no network access. The package SHALL ship no pi extension and SHALL NOT depend on kb packages.
 
 #### Scenario: Schema resolvable from the package
-- **WHEN** a consumer resolves `@blackbelt-technology/tix/schemas/ticket.json`
+- **WHEN** a consumer resolves `@blackbelt-technology/tix-api/schemas/ticket.json`
 - **THEN** it SHALL get a JSON Schema whose `$id` is `urn:ticket-common:ticket`
 
 #### Scenario: Format core loads from node_modules
@@ -698,7 +698,7 @@ Validation SHALL report each of these union results as an error for the merging 
 
 ### Requirement: Merge drivers
 
-The `gitattributes` template SHALL carry `tickets/*/events.jsonl merge=union` (git's built-in union driver) next to the LFS line, no `eol` attribute (CRLF is normalised on read, see "Event timestamps and line ends"), and no merge driver for `comments.md`: git's union is line-based and can drop or merge comment bodies, so a concurrent comment append conflicts and the producer unions comment blocks by id.
+The `gitattributes` template SHALL carry `tickets/*/events.jsonl merge=union` (git's built-in union driver) next to the LFS line, no `eol` attribute (CRLF is normalised on read, see "Event timestamps and line ends"; `tix init` adds its own `eol=lf` line), and no merge driver for `comments.md`: git's union is line-based and can drop or merge comment bodies, so a concurrent comment append conflicts and the producer unions comment blocks by id.
 
 #### Scenario: Comments unioned out of order
 - **WHEN** a producer unions two sides' comment blocks by id and branch B's block comes after branch A's newer one
@@ -2005,7 +2005,7 @@ A full check of a generated tree of 6,320 tickets, each with 20 events, 5 commen
 
 ### Requirement: Guide warns about DOX
 
-The `tickets/AGENTS.md` guide template (`templates/tickets-guide.md`) and the format skill (`.pi/skills/ticket-cycle/SKILL.md`, both in the package) SHALL state that DOX lint `--fix` must not run over `tickets/`, and the guide SHALL contain no `| File | Purpose |` table. The guide SHALL carry the routing row: find a ticket or ask about ticket state → `ticket_handling` (`ticket_search`).
+The `tickets/AGENTS.md` guide template (`templates/tickets-guide.md`) and the format skill (`.pi/skills/ticket-cycle/SKILL.md`, started in this package and moved to the `tix` package by `ticket-handler-cli`) SHALL state that DOX lint `--fix` must not run over `tickets/`, and the guide SHALL contain no `| File | Purpose |` table. The guide SHALL carry the routing row: find a ticket or ask about ticket state → `ticket_handling` (`ticket_search`).
 
 #### Scenario: Guide content
 - **WHEN** the packed `templates/tickets-guide.md` and `.pi/skills/ticket-cycle/SKILL.md` are read

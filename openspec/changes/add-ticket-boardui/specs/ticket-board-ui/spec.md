@@ -143,7 +143,7 @@ A `done`-category move target other than the first `done`-category state SHALL c
 
 ### Requirement: Claim command follows the start state
 
-`tix claim <KEY>` SHALL be offered for every unassigned ticket in an active state, including one already in `workflow.start` (`tix` then assigns without a move, ticket-cli "Claim and release"). When the status ranks after `workflow.start` (the claim's move would be backward, which `tix` refuses without the flag) the offered command SHALL be `tix claim <KEY> --backward`, marked `↩`.
+`tix claim <KEY>` SHALL be offered for every unassigned ticket in an active state, including one already in `workflow.start` (`tix` then assigns without a move, ticket-operations "Claim and release"). When the status ranks after `workflow.start` (the claim's move would be backward, which `tix` refuses without the flag) the offered command SHALL be `tix claim <KEY> --backward`, marked `↩`.
 
 #### Scenario: Claim from the backlog
 - **WHEN** an unassigned `backlog` ticket is shown and `workflow.start` is `in-progress`
@@ -206,18 +206,18 @@ A URL `status`, `type` or `priority` value that is a key of the matching `/board
 - **THEN** the board SHALL show the `review` column, the filter bar SHALL show `review` active with the notice "in-review is now review", and the URL SHALL carry `status=review`
 
 ### Requirement: Detail panel
-The detail panel SHALL render the `tix show` sections it recognises and SHALL NOT depend on any beyond the title and description: description and comments through `ui:markdown-content`, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments. It SHALL show the card fields for anything missing and the `tix` version. Every other ticket string SHALL render as escaped text.
+The detail panel SHALL render the sections of the ticket details it recognises and SHALL NOT depend on any beyond the title and description: description and comments through `ui:markdown-content`, history, relations grouped by configured direction, linked openspec changes opening on the OpenSpec board, PRs and commits, attachments. It SHALL show the card fields for anything missing. Every other ticket string SHALL render as escaped text.
 
 #### Scenario: Ticket markdown is sanitized
 - **WHEN** a ticket description contains `<script>` or an `onerror` attribute
 - **THEN** the rendered panel SHALL contain no executable script or event handler
 
 #### Scenario: Partial show result
-- **WHEN** the `tix show` result lacks a comments section
+- **WHEN** the ticket details lack a comments section
 - **THEN** the panel SHALL render the other sections and show the comment count from the card
 
 #### Scenario: Unrecognised section shape
-- **WHEN** the `tix show` result carries `history` in a shape the panel does not recognise
+- **WHEN** the ticket details carry `history` in a shape the panel does not recognise
 - **THEN** the panel SHALL render the title, the description, every recognised section and the card fields, omit `history`, and show no error
 
 ### Requirement: Safe links
@@ -232,23 +232,19 @@ Links in the detail panel SHALL be clickable only for `http:` and `https:`; Git 
 - **THEN** it SHALL render as plain text, not as a link
 
 ### Requirement: Detail errors
-With a `detailError` the panel SHALL show the card fields and a matching hint: reinstall or update the dashboard when its bundled `tix` is missing, retry after a timeout, open the ticket with `tix show <KEY>` in a terminal for a too-large detail or a `tix_failed` (naming the `tixCode` when present). A 503 `busy` answer SHALL show the card fields and a "busy, retry" hint with a retry button.
+With a `detailError` the panel SHALL show the card fields and a matching hint: retry after a timeout, open the ticket with `tix show <KEY>` in a terminal for a too-large detail or a `detail_failed` (naming the `detailCode` when present). A 503 `busy` answer SHALL show the card fields and a "busy, retry" hint with a retry button.
 
 #### Scenario: Busy detail
 - **WHEN** `/ticket` answers 503 `busy`
 - **THEN** the panel SHALL show the card fields, a "busy" hint and a retry button that refetches `/ticket`
 
-#### Scenario: tix error hint
-- **WHEN** the detail response carries `detailError: "tix_failed"` and `tixCode: "validation-failed"`
+#### Scenario: Failed detail hint
+- **WHEN** the detail response carries `detailError: "detail_failed"` and `detailCode: "validation-failed"`
 - **THEN** the panel SHALL show the card fields, `validation-failed`, and the command `tix show <KEY>` to run in a terminal
 
 #### Scenario: Deep link to an unreadable ticket
 - **WHEN** the user opens `/folder/<encodedCwd>/tickets/T-3` and `/ticket` answers 404 `unreadable_ticket`
 - **THEN** the board SHALL show that the ticket could not be read, with the diagnostic message, instead of a detail panel
-
-#### Scenario: tix missing hint
-- **WHEN** the detail response carries `detailError: "tix_missing"`
-- **THEN** the panel SHALL show the card fields and a hint to reinstall or update the dashboard
 
 ### Requirement: Partial detail
 When a `detail_too_large` response carries `partial`, the panel SHALL show, before the card fields, a warning that the ticket is too large to show everything here, naming what is shown and what is not, with the copyable command `tix show <KEY>`. It SHALL then render the partial `show` sections, marking a cut description ("first N of M characters"), fewer comments than the total ("latest N of M") and each shortened comment.

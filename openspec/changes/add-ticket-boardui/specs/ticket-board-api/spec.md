@@ -20,22 +20,22 @@ The plugin SHALL declare the one-segment `projectTypes` marker `tickets` (type `
 - **THEN** the response SHALL be 403 (or 503 while admission is unavailable) and no file SHALL be read
 
 ### Requirement: The server never changes tickets
-The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename or delete any file under the folder, SHALL NOT take `tickets/.lock`, SHALL spawn no `tix` subcommand other than `show` and `--version`, and SHALL run git only read-only with `--no-optional-locks`.
+The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename or delete any file under the folder, SHALL NOT take `tickets/.lock`, SHALL call no ticket API operation other than `show`, opened in tree mode without an identity, SHALL run no `tix` command, and SHALL run git only read-only with `--no-optional-locks`.
 
 #### Scenario: Write method refused
 - **WHEN** a client sends `POST`, `PUT`, `PATCH` or `DELETE` to any `/api/plugins/ticket-boardui/` path
 - **THEN** the response SHALL be 404 or 405 and the folder's working tree SHALL be unchanged
 
-#### Scenario: Only read-only subprocesses
-- **WHEN** the full server test suite runs with the subprocess helper spied
-- **THEN** every `tix` invocation SHALL start with `show` or `--version`, and every `git` invocation SHALL carry `--no-optional-locks`
+#### Scenario: Only read operations
+- **WHEN** the full server test suite runs with the ticket API and the subprocess helper spied
+- **THEN** the only operation called SHALL be `show`, every opening SHALL use tree mode without an identity, and every process started SHALL be `git` with `--no-optional-locks`
 
 #### Scenario: Git index untouched
 - **WHEN** `/header` runs in a repository with a stale index stat cache
 - **THEN** `.git/index` SHALL keep its modification time
 
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the `tix` format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
@@ -174,71 +174,83 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 
 #### Scenario: Skipped key has no detail
 - **WHEN** `T-1` was skipped as a symlink and `/ticket?key=T-1` is requested
-- **THEN** the response SHALL be 404 `unreadable_ticket` and no subprocess SHALL be spawned
+- **THEN** the response SHALL be 404 `unreadable_ticket` and the ticket API SHALL NOT be called
 
-### Requirement: Ticket detail through `tix show`
+### Requirement: Ticket detail through the ticket API
 
-`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL validate `key` against `^[A-Z][A-Z0-9]*-[1-9][0-9]{0,14}$` (the format core's local-key pattern, common-format "Ticket keys"), build the folder's index when none exists, run `tix show <key> --json --root <cwd>`, validate the result against `cli-schemas/show@1`, and return it with the card fields, a `schemaValid` flag and, when available, the cached `tix --version` result.
+`GET /api/plugins/ticket-boardui/ticket?cwd=&key=` SHALL validate `key` against `^[A-Z][A-Z0-9]*-[1-9][0-9]{0,14}$` (the format core's local-key pattern, common-format "Ticket keys"), build the folder's index when none exists, call `show` of `@blackbelt-technology/tix-api/api` for that key, opened in tree mode with the folder as explicit root, and return the result unchanged together with the card fields.
 
 #### Scenario: Invalid key
 - **WHEN** `key=../../etc` is requested
-- **THEN** the response SHALL be 400 `invalid_key` and no subprocess SHALL be spawned
+- **THEN** the response SHALL be 400 `invalid_key` and the ticket API SHALL NOT be called
+
+#### Scenario: Result passed on unchanged
+- **WHEN** `/ticket?key=T-1` is requested and `show` is called directly for `T-1` in tree mode on the same unchanged tree
+- **THEN** the detail in the response SHALL equal that result
 
 ### Requirement: Ticket detail errors
 
-`/ticket` SHALL answer 404 with `not_a_ticket_repo` (`isTicketRepo` false, or reported by `tix`), `unknown-key` (no folder, or reported by `tix`), or `unreadable_ticket` (key in `diagnostics`, with its message). Any other `tix` error envelope, a non-zero exit without an envelope, or non-JSON output SHALL answer 200 with the card fields and `detailError: "tix_failed"`, carrying `tixCode` when `tix` reported one.
+`/ticket` SHALL answer 404 with `not_a_ticket_repo` (`isTicketRepo` false, or the API's `not-a-ticket-repo`), `unknown-key` (no folder, or reported by the API), or `unreadable_ticket` (key in `diagnostics`, with its message). Any other failure of the call SHALL answer 200 with the card fields and `detailError: "detail_failed"`, carrying the `TicketError` code as `detailCode` when there is one.
 
-#### Scenario: Other tix error
-- **WHEN** `tix show T-1 --json` fails with `error.code: "validation-failed"`
-- **THEN** the response SHALL be 200 with the card fields, `detailError: "tix_failed"` and `tixCode: "validation-failed"`
+#### Scenario: Other ticket error
+- **WHEN** `show` for `T-1` fails with the code `validation-failed`
+- **THEN** the response SHALL be 200 with the card fields, `detailError: "detail_failed"` and `detailCode: "validation-failed"`
 
-#### Scenario: tix crashes without an envelope
-- **WHEN** `tix show` exits non-zero and prints no JSON
-- **THEN** the response SHALL be 200 with the card fields and `detailError: "tix_failed"` without `tixCode`
+#### Scenario: Unexpected failure
+- **WHEN** `show` throws an error that is not a `TicketError`
+- **THEN** the response SHALL be 200 with the card fields and `detailError: "detail_failed"` without `detailCode`
 
 #### Scenario: Unknown key
-- **WHEN** `tix show T-999 --json` reports `unknown-key`
+- **WHEN** `show` for `T-999` fails with `unknown-key`
 - **THEN** the response SHALL be 404 carrying `code: "unknown-key"`
 
-### Requirement: `tix` is run safely
+### Requirement: No `tix` is needed
 
-`tix` SHALL be the CLI bundled with `@blackbelt-technology/tix` (`bin/tix.mjs`), resolved once from the package root (found through the package's main export, since it exports no `./bin/*`); a `tix` from `PATH` or from the opened folder SHALL never run. The plugin manifest SHALL NOT declare `requires.binaries`.
+The plugin SHALL work without an installed or bundled `tix` command and SHALL never look one up or run one, also not from the opened folder. The plugin manifest SHALL NOT declare `requires.binaries`.
 
 #### Scenario: No tix on PATH
 - **WHEN** no `tix` is on the server host's `PATH`
-- **THEN** `/ticket` SHALL still return the `tix show` result, and the plugin status SHALL report no missing requirement
+- **THEN** `/ticket` SHALL still return the ticket's details, and the plugin status SHALL report no missing requirement
 
 #### Scenario: Committed shim ignored
 - **WHEN** the opened folder contains an executable `tix` or `tix.cmd` at its root
 - **THEN** it SHALL NOT be executed
 
-### Requirement: `tix` process options
+### Requirement: Detail calls run in their own worker
 
-`tix` SHALL run as `[process.execPath, <bin/tix.mjs>, …]`, with `ELECTRON_RUN_AS_NODE=1` set when the server runs on the Electron binary, asynchronously and without a shell on every platform, with the user's home as working directory and without any `TIX_*` environment variable.
+`show` SHALL run in a worker thread that does no index work, so that a slow or ended detail call affects neither the dashboard server nor the board's index and live updates.
 
 #### Scenario: Server stays responsive
-- **WHEN** a `tix show` call takes 5 s
+- **WHEN** a `show` call blocks its thread for 5 s
 - **THEN** an unrelated dashboard request made during those 5 s SHALL be answered within 100 ms
 
-### Requirement: Subprocesses are bounded
-A `tix show` call SHALL run as its own process group and time out after 10 s, terminating the whole tree, and SHALL be killed once its output exceeds 16 MiB. At most 4 calls SHALL run at once and at most 16 wait; a further request, or a request still waiting after 10 s, SHALL answer 503 `busy`. A request closed by the client SHALL drop its waiting call or terminate its running one.
+#### Scenario: Live updates go on
+- **WHEN** a ticket changes in a watched folder while a `show` call blocks its thread
+- **THEN** its `ticket_board_changed` message SHALL still be broadcast within 1 s
 
-#### Scenario: Timeout kills the tree
-- **WHEN** `tix show` does not finish within 10 s
-- **THEN** its process tree SHALL be terminated and the response SHALL carry `detailError: "tix_timeout"`
+### Requirement: Detail calls are bounded
+One detail call SHALL run at a time and at most 16 further requests SHALL wait; a request beyond that, or one still waiting after 10 s, SHALL answer 503 `busy`. A call running for 10 s SHALL be ended by terminating the worker, and the next waiting request SHALL run in a new one. A result over 16 MiB as JSON SHALL be dropped in the worker. A request closed by the client SHALL drop its waiting call or cancel its running one.
+
+#### Scenario: Timeout restarts the worker
+- **WHEN** `show` for `T-1` does not finish within 10 s and a request for `T-2` has been waiting for 5 s
+- **THEN** the `T-1` response SHALL carry `detailError: "detail_timeout"`, the worker SHALL be terminated, and `T-2` SHALL be answered from a new worker
+
+#### Scenario: Index survives a detail timeout
+- **WHEN** a detail call is ended by the time limit while another folder's index build runs
+- **THEN** that build SHALL finish, and `/board` of an already indexed folder SHALL answer from its existing index
 
 ### Requirement: Detail degrades instead of failing
-When the bundled `tix` entry cannot be resolved, `tix` times out, or its output exceeds the cap, the detail response SHALL be 200 with the card fields and `detailError` set to `tix_missing`, `tix_timeout` or `detail_too_large` (`tix_failed` for `tix` errors, see "Ticket detail errors").
+When a detail call reaches the time limit, its result is over the size limit, or its worker fails, the detail response SHALL be 200 with the card fields and `detailError` set to `detail_timeout`, `detail_too_large` or `detail_failed` (other errors: see "Ticket detail errors"). After a worker failure the next request SHALL use a new worker.
 
-#### Scenario: tix missing
-- **WHEN** the bundled `bin/tix.mjs` cannot be resolved
-- **THEN** the detail response SHALL carry `detailError: "tix_missing"` and the card fields of the ticket
+#### Scenario: Worker fails during a call
+- **WHEN** the detail worker exits while it handles `T-1`
+- **THEN** the `T-1` response SHALL carry `detailError: "detail_failed"` and the card fields, and the next `/ticket` request SHALL be answered from a new worker
 
 ### Requirement: Too-large detail is partial
 With `detail_too_large` the response SHALL also carry `show` with the description, relations and comments read by the format core from `ticket.md`, `relations.md` and `comments.md`, never `events.jsonl`, and a `partial` object reporting the description's shown and total characters when cut, the comments shown and total, and the omitted sections (`history`, `changes`, `prs`, `commits`, `attachments`). When those files cannot be read, `show` and `partial` SHALL be absent.
 
 #### Scenario: Too-large ticket still shows its description
-- **WHEN** `tix show` for `T-1` exceeds the output cap and `T-1/ticket.md` holds a 29,116-character description and `comments.md` 25 comments
+- **WHEN** the `show` result for `T-1` exceeds the size limit and `T-1/ticket.md` holds a 29,116-character description and `comments.md` 25 comments
 - **THEN** the response SHALL carry `detailError: "detail_too_large"`, a description of at most 16,000 characters, the latest 20 comments, and `partial` with `description.total: 29116`, `comments: {shown: 20, total: 25}` and the five omitted sections
 
 ### Requirement: Partial detail is capped
