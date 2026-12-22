@@ -947,7 +947,7 @@ export default function App() {
   });
   // Tells the server which transcripts need full-rate streaming.
   // See change: reduce-live-stream-bandwidth.
-  useVisibleTranscriptsDispatcher({ connectionStatus: status, send });
+  useVisibleTranscriptsDispatcher({ connectionStatus: status, socket: ws, send });
   // Terminal snapshot applied ON THE CURRENT CONNECTION — the readiness gate
   // for the one-shot `?focus=terminal` entry (design D2a). Gated on
   // `status === "connected"` so a focus entry during an offline/connecting

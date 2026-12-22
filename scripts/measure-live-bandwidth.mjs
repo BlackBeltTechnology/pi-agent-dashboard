@@ -80,12 +80,15 @@ function updateSubType(event) {
 async function openTab(label, visible) {
   const ws = new WebSocket(await wsUrl(), { perMessageDeflate: !values["no-deflate"], maxPayload: 0 });
   let counters = null;
+  /** Subscribed sessions whose replay has not ended yet. */
+  const replaying = new Set();
   let snapshot;
   const gotSnapshot = new Promise((resolve) => (snapshot = resolve));
   ws.on("message", (raw) => {
     if (counters) counters.decoded += raw.length;
     const msg = JSON.parse(raw.toString());
     if (msg.type === "sessions_snapshot") snapshot(msg.sessions);
+    if (msg.type === "event_replay" && msg.isLast) replaying.delete(msg.sessionId);
     if (!counters) return;
     counters.frames++;
     if (msg.type !== "event") return;
@@ -111,7 +114,11 @@ async function openTab(label, visible) {
     label,
     extensions: ws.extensions || "none",
     sessions: () => gotSnapshot,
-    subscribe: (id) => ws.send(JSON.stringify({ type: "subscribe", sessionId: id })),
+    subscribe(id) {
+      replaying.add(id);
+      ws.send(JSON.stringify({ type: "subscribe", sessionId: id }));
+    },
+    pendingReplays: () => replaying.size,
     start() {
       counters = { decoded: 0, frames: 0, eventBytes: 0, updates: {} };
       counters.wireStart = ws._socket.bytesRead;
@@ -149,6 +156,12 @@ const ids = all
   .map((s) => s.id);
 console.log(`${base.origin}: ${ids.length} sessions opened, settle ${settleMs / 1000} s, window ${seconds} s`);
 for (const tab of tabs) for (const id of ids) tab.subscribe(id);
+// Replay frames are not live traffic: settle only once every replay ended.
+const deadline = Date.now() + 120_000;
+while (tabs.some((tab) => tab.pendingReplays() > 0)) {
+  if (Date.now() > deadline) throw new Error("replays did not finish within 120 s");
+  await sleep(200);
+}
 await sleep(settleMs);
 for (const tab of tabs) tab.start();
 await sleep(seconds * 1000);

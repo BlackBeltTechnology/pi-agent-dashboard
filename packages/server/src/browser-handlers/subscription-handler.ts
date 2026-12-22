@@ -277,6 +277,31 @@ function bumpSubscriptionGeneration(ws: WebSocket, sessionId: string): number {
   return generation;
 }
 
+/**
+ * Warm replays in flight: socket → session → the subscribe that owns it. A
+ * replay may wait for the shared send buffer, so a newer subscribe of the same
+ * session must stop it: sent late, an older delta would make the client rebuild
+ * from that delta alone. See change: reduce-live-stream-bandwidth.
+ */
+const warmReplays = new WeakMap<WebSocket, Map<string, symbol>>();
+
+/** Make this subscribe the owner. `tookOver`: an older replay was still in flight. */
+function ownWarmReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isStale: () => boolean; done: () => void } {
+  const owners = warmReplays.get(ws) ?? new Map<string, symbol>();
+  warmReplays.set(ws, owners);
+  const tookOver = owners.has(sessionId);
+  const token = Symbol(sessionId);
+  owners.set(sessionId, token);
+  const isStale = () => owners.get(sessionId) !== token;
+  return {
+    tookOver,
+    isStale,
+    done: () => {
+      if (!isStale()) owners.delete(sessionId);
+    },
+  };
+}
+
 /** Drop all gap bookkeeping for a (socket, session). Called on unsubscribe. */
 export function clearGapState(ws: WebSocket, sessionId: string): void {
   gapStates.get(ws)?.delete(sessionId);
@@ -909,6 +934,21 @@ export function handleSubscribe(
   };
 
   if (eventStore.hasEvents(msg.sessionId)) {
+    const replay = ownWarmReplay(ws, msg.sessionId);
+    /** After the last batch. A superseded replay leaves the mute to its successor. */
+    const finishReplay = (lastSent: number): void => {
+      if (replay.isStale()) return;
+      replay.done();
+      clearReplaying(ws, msg.sessionId, lastSent);
+      replayPendingUiRequests(ws, msg.sessionId);
+      replayNotifyLog(ws, msg.sessionId);
+      replayUiState(ws, msg.sessionId, ctx);
+    };
+    const failReplay = (err: unknown): void => {
+      if (replay.isStale()) return;
+      replay.done();
+      onReplayFailed(err);
+    };
     const lastSeq = msg.lastSeq ?? 0;
     const maxSeq = eventStore.getMaxSeq(msg.sessionId);
 
@@ -941,14 +981,9 @@ export function handleSubscribe(
       replaySessionAssets(ws, msg.sessionId, ctx);
       markReplaying(ws, msg.sessionId);
       // Stale lastSeq is ALWAYS a full stream — window it (D1).
-      sendEventBatches(ws, msg.sessionId, events, sendTo, maxReplayEvents, replayWindowMode)
-        .then((lastSent) => {
-          clearReplaying(ws, msg.sessionId, lastSent);
-          replayPendingUiRequests(ws, msg.sessionId);
-          replayNotifyLog(ws, msg.sessionId);
-          replayUiState(ws, msg.sessionId, ctx);
-        })
-        .catch(onReplayFailed);
+      sendEventBatches(ws, msg.sessionId, events, sendTo, maxReplayEvents, replayWindowMode, replay.isStale)
+        .then(finishReplay)
+        .catch(failReplay);
     } else {
       const events = eventStore.getEvents(msg.sessionId, lastSeq + 1);
       /**
@@ -987,15 +1022,13 @@ export function handleSubscribe(
       // See change: fix-cold-subscribe-replay-interleave.
       if (events.length > 0) {
         markReplaying(ws, msg.sessionId);
-        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode)
-          .then((lastSent) => {
-            clearReplaying(ws, msg.sessionId, lastSent);
-            replayPendingUiRequests(ws, msg.sessionId);
-            replayNotifyLog(ws, msg.sessionId);
-            replayUiState(ws, msg.sessionId, ctx);
-          })
-          .catch(onReplayFailed);
+        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode, replay.isStale)
+          .then(finishReplay)
+          .catch(failReplay);
       } else {
+        // Nothing to send, but a replay this subscribe stopped had muted live events.
+        replay.done();
+        if (replay.tookOver) clearReplaying(ws, msg.sessionId, 0);
         sendEventBatches(ws, msg.sessionId, events, sendTo)
           .then(() => {
             replayPendingUiRequests(ws, msg.sessionId);

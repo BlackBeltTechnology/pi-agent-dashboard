@@ -17,11 +17,14 @@ function setPageHidden(hidden: boolean) {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
+const firstSocket = {};
+
 function setup(status: ConnectionStatus) {
   const send = vi.fn();
   const { rerender, unmount } = renderHook(
-    (p: { status: ConnectionStatus }) => useVisibleTranscriptsDispatcher({ connectionStatus: p.status, send }),
-    { initialProps: { status } },
+    (p: { status: ConnectionStatus; socket?: object }) =>
+      useVisibleTranscriptsDispatcher({ connectionStatus: p.status, socket: p.socket ?? firstSocket, send }),
+    { initialProps: { status } as { status: ConnectionStatus; socket?: object } },
   );
   return { rerender, unmount, declared: () => send.mock.calls.map(([m]) => m.sessionIds) };
 }
@@ -41,6 +44,14 @@ describe("useVisibleTranscriptsDispatcher", () => {
     expect(declared()).toEqual([[]]);
     rerender({ status: "offline" });
     rerender({ status: "connected" });
+    expect(declared()).toEqual([[], []]);
+  });
+
+  it("declares again on a new socket even when the status never left connected (server switch)", () => {
+    const { rerender, declared } = setup("connected");
+    rerender({ status: "connected" });
+    expect(declared()).toEqual([[]]);
+    rerender({ status: "connected", socket: {} });
     expect(declared()).toEqual([[], []]);
   });
 

@@ -7,13 +7,14 @@
 import { randomBytes } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { createBrowserGateway } from "../pairing/browser-gateway.js";
 import { createMemoryEventStore } from "../persistence/memory-event-store.js";
 import { createMemorySessionManager } from "../session/memory-session-manager.js";
 import { makeStubPiGateway } from "./helpers/load-fixtures.js";
 import { until } from "./helpers/real-browser-ws.js";
+import { attachCapturedWs } from "./helpers/status-debt-fixtures.js";
 
 const SESSIONS = 12;
 const EVENTS = 400; // two batches of ~400 KB per session
@@ -62,5 +63,73 @@ describe("replay burst over one socket", () => {
     await until(() => done.size === SESSIONS, 10_000);
     expect(Object.fromEntries(received)).toEqual(Object.fromEntries(ids.map((id) => [id, EVENTS])));
     expect(gateway.getDroppedFrameStats().total).toBe(0);
+  });
+});
+
+describe("a replay superseded while it waits for the shared buffer", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A session with events 1..120 on a socket whose buffer is backed up. */
+  function setup() {
+    const manager = createMemorySessionManager();
+    const store = createMemoryEventStore(() => false);
+    manager.register({ id: "s", cwd: "/repo/a", source: "tui" });
+    const add = (n: number) => store.insertEvent("s", { eventType: "tool_execution_end", timestamp: n, data: { toolCallId: `${n}` } });
+    for (let n = 1; n <= 120; n++) add(n);
+    const gateway = createBrowserGateway(manager, store, makeStubPiGateway());
+    const client = attachCapturedWs(gateway);
+    client.ws.bufferedAmount = 2 * 1024 * 1024;
+    const subscribe = (lastSeq: number) =>
+      client.ws.emit("message", Buffer.from(JSON.stringify({ type: "subscribe", sessionId: "s", lastSeq })));
+    const settle = async () => {
+      client.drain();
+      await vi.advanceTimersByTimeAsync(500);
+    };
+    /** `first-last` seq of every non-empty replay frame. */
+    const replays = () =>
+      client
+        .framesOfType<{ events: Array<{ seq: number }> }>("event_replay")
+        .filter((f) => f.events.length > 0)
+        .map((f) => `${f.events[0].seq}-${f.events[f.events.length - 1].seq}`);
+    /** A live event reaches the socket: the replay mute is gone. */
+    const liveArrives = () => {
+      const event = { eventType: "tool_execution_end", timestamp: 1, data: { toolCallId: "live" } };
+      const seq = store.insertEvent("s", event);
+      gateway.broadcastEvent("s", seq, event);
+      return client.framesOfType<{ seq: number }>("event").some((f) => f.seq === seq);
+    };
+    return { subscribe, settle, replays, liveArrives };
+  }
+
+  it("sends only the newer full replay", async () => {
+    const { subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    subscribe(0);
+    await settle();
+    expect(replays()).toEqual(["1-120"]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it("does not leave the session muted when the newer subscribe has nothing to replay", async () => {
+    const { subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    subscribe(120);
+    await settle();
+    expect(replays()).toEqual([]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it("a single waiting replay is sent once the buffer drains", async () => {
+    const { subscribe, settle, replays, liveArrives } = setup();
+    subscribe(100);
+    expect(replays()).toEqual([]);
+    await settle();
+    expect(replays()).toEqual(["101-120"]);
+    expect(liveArrives()).toBe(true);
   });
 });

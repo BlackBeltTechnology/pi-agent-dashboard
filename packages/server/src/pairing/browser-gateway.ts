@@ -2730,7 +2730,8 @@ export function createBrowserGateway(
           // Changes only this socket's live delivery; no reply.
           // See change: reduce-live-stream-bandwidth (D1, D6).
           case "visible_transcripts": {
-            liveDelivery.declare(ws, msg.sessionIds);
+            // The policy check above is async: a socket closed meanwhile was already forgotten.
+            if (ws.readyState === WebSocket.OPEN) liveDelivery.declare(ws, msg.sessionIds);
             break;
           }
           default: {

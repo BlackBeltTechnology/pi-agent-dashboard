@@ -5,6 +5,8 @@ import type { ConnectionStatus } from "./useWebSocket.js";
 
 export interface UseVisibleTranscriptsDispatcherDeps {
   connectionStatus: ConnectionStatus;
+  /** Current socket. A server switch replaces it while the status stays `connected`. */
+  socket: unknown;
   send: (msg: VisibleTranscriptsBrowserMessage) => void;
 }
 
@@ -14,9 +16,9 @@ export interface UseVisibleTranscriptsDispatcherDeps {
  * task are merged, so a session switch sends one declaration.
  * See change: reduce-live-stream-bandwidth (D5).
  */
-export function useVisibleTranscriptsDispatcher({ connectionStatus, send }: UseVisibleTranscriptsDispatcherDeps): void {
+export function useVisibleTranscriptsDispatcher({ connectionStatus, socket, send }: UseVisibleTranscriptsDispatcherDeps): void {
   useEffect(() => {
-    if (connectionStatus !== "connected") return;
+    if (connectionStatus !== "connected" || !socket) return;
     let lastDeclared: string | undefined;
     let active = true;
 
@@ -38,5 +40,5 @@ export function useVisibleTranscriptsDispatcher({ connectionStatus, send }: UseV
       unsubscribe();
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [connectionStatus, send]);
+  }, [connectionStatus, socket, send]);
 }
