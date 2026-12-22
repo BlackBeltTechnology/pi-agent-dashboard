@@ -38,7 +38,7 @@ After `init` the repo schemas are the repo's own: a re-run SHALL never refresh t
 
 ### Requirement: Git LFS tracking for attachments
 
-`tix init` SHALL ensure the repository root `.gitattributes` contains `tickets/** text eol=lf` followed by `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` contains `[lfs] fetchexclude = tickets/**`, adding each only when absent and preserving existing content, so clone and checkout get attachment pointer files only. It SHALL NOT require `git-lfs` to be installed.
+`tix init` SHALL ensure the repository root `.gitattributes` contains `tickets/** text eol=lf`, `tickets/*/events.jsonl merge=union` and, after them, `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text` and the root `.lfsconfig` contains `[lfs] fetchexclude = tickets/**`, adding each only when absent and preserving existing content, so clone and checkout get attachment pointer files only. It SHALL NOT require `git-lfs` to be installed.
 
 #### Scenario: Idempotent LFS entries
 - **WHEN** `tix init` runs twice in a repository whose `.gitattributes` already holds other lines

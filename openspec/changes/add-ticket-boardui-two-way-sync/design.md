@@ -18,7 +18,7 @@ Siblings: `add-ticket-common-format-two-way-sync` (format: tombstone op, feature
 - Board stays read-only and never starts, requests or simulates a sync.
 - Pulled moves and closures land in the base workflow's columns with no board change.
 - The user can see how fresh the hub is relative to the remote ("last synced") and jump to the GitHub issue.
-- An outdated dashboard says so (S7 wording) and still shows every ticket it can.
+- An outdated dashboard says so (S7 wording) and shows what the shared mode table allows (D7).
 - Sync bursts (pulled commits) keep the base live-update behaviour.
 
 **Non-Goals:**
@@ -31,7 +31,7 @@ Siblings: `add-ticket-common-format-two-way-sync` (format: tombstone op, feature
 ## Decisions
 
 ### D1 — Board never triggers or hosts sync
-No sync button and no auto-sync. The server still spawns only `tix show` and `tix --version`, holds no `tickets/.lock`, and makes no network call to GitHub or Jira. The "Commands" block may show copyable `tix pull` / `tix push` lines (text only, like the other commands), never run them; they are folder-level, so they sit under the ticket commands, not per target.
+No sync button and no auto-sync. The server still calls only `show` of the ticket API (`@blackbelt-technology/tix-api/api`, base D10), runs no `tix` command, holds no `tickets/.lock`, and makes no network call to GitHub or Jira. The "Commands" block may show copyable `tix pull` / `tix push` lines (text only, like the other commands), never run them; they are folder-level, so they sit under the ticket commands, not per target.
 Rationale: pull and push are user actions that can end in a merge the user must resolve (S8); a UI trigger would make the dashboard a writer to the remote and to the working tree. Remote changes reach the board only as git commits (pull merges), never as writes by the plugin.
 Applies: S1, S2, S8. Facts: G7 (rate limits are the sync's budget, not the board's).
 
@@ -64,26 +64,25 @@ Pulled changes land in other clones as commits through `git pull`/merge; in the 
 Applies: S8. Facts: G5.
 
 ### D6 — Deleted comments and sync-origin history (S5)
-`comments.md` is the derived rendering of non-tombstoned comments, so list and detail panel need no change: the `count` in the card shrinks, the comment section hides at 0, and the partial-detail fallback (reads `comments.md`) never sees deleted text. What the sync layer adds is in history, which comes from `tix show`: it will include the tombstone event (new op, `ticket-handler-cli-two-way-sync` / format companion). The panel's recogniser renders a deleted comment as one line "comment removed" with the actor and time, never the content, and any event op it does not recognise as a generic escaped line (op name + actor) so a new op cannot break rendering. Events with `src` show a small "via GitHub"/"via Jira" tag (optional if `show@1` returns `src`).
+`comments.md` is the derived rendering of non-tombstoned comments, so list and detail panel need no change: the `count` in the card shrinks, the comment section hides at 0, and the partial-detail fallback (reads `comments.md`) never sees deleted text. What the sync layer adds is in history, which comes from the ticket API's `show`: it will include the tombstone event (new op, `ticket-handler-cli-two-way-sync` / format companion). The panel's recogniser renders a deleted comment as one line "comment removed" with the actor and time, never the content, and any event op it does not recognise as a generic escaped line (op name + actor) so a new op cannot break rendering. Events with `src` show a small "via GitHub"/"via Jira" tag (optional if `show` returns `src`).
 Comment edits remain an open question in S5: if edits are allowed, the panel would render the edited text only; no board change beyond that.
 Applies: S5, S10. Facts: G14 (comments editable/deletable on GitHub).
 
-### D7 — Outdated tools: levels, banner, supported tickets still shown (S7)
-The base reads no schema version and has no newer-format banner (`formatTooNew` removed 2026-12-17; base design "Decided 2026-12-17"); its only no-cards rule is a `config.yaml` failing the repo config schema (base "Config errors"). When the sync layer is in use, the board adds the D4 behaviour matrix of Round 5, using `requires.tix` against the bundled format core version and `features:` classes in `config.yaml`. The board is a reader, so the "writer" columns never apply to it. `/board` adds `outdated?: {required: ">=X", level: "notice"|"warn"|"error", unknownFeatures: [name…], leftOut: N}`, a new optional field. `requires` and `features` must be declared by the repo config schema (template from `add-ticket-common-format-two-way-sync`); undeclared, the base strict-schema rule makes them a `configError`.
+### D7 — Outdated tools: modes and banner (S7)
+The base reads no schema version and has no newer-format banner (`formatTooNew` removed 2026-12-17; base design "Decided 2026-12-17"); its only no-cards rule is a config or repo config schema that cannot be used (base "Config errors"). When the sync layer is in use, the board follows the mode table in `ticket-handler-cli-two-way-sync` D14: the card list is `list`, the detail panel is `show`. The board is a reader, so the `write` column never applies to it. The board's index uses the format core directly, so it calls `checkCompatibility(config, toolVersion)` itself, with the version of its bundled `@blackbelt-technology/tix-api`. `/board` adds `outdated?: {mode, required: ">=X", unknown: [name…], leftOut: N}`, a new optional field, absent for `ok`.
 
-| Situation (reader) | Level | Banner / behaviour |
+| `mode` | Banner | Cards |
 |---|---|---|
-| bundled ≥ `requires`, or no unknown features | none | normal |
-| bundled < `requires`, unknown features all `compat` | notice | one-line "newer tix required (X); update the dashboard"; all tickets shown |
-| any unknown `ro` feature | warn | "tools outdated, some tickets may not show correctly; update to ≥ X"; all supported tickets shown |
-| any unknown `incompat` feature | error | "tools outdated, tickets cannot be shown correctly; update to ≥ X"; supported tickets still listed (see below) |
-| a ticket file at a schema version the core lacks | per D3 of S7: that ticket left out | banner names the count (`leftOut`) |
-| `config.yaml` at a schema version the core lacks (tree-wide bump; last resort, S7) | error | no cards: the workflow cannot be trusted |
+| `ok` | none | base behaviour |
+| `compat` | notice: one-line "newer tix required (X); update the dashboard" | shown |
+| `ro` | warning: "tools outdated, some tickets may not show correctly; update to ≥ X" | shown |
+| `incompat` | error: "tools outdated, tickets cannot be shown correctly; update to ≥ X" | none |
 
-Config precedence under the sync layer (the base reads no schema version, base design "Decided 2026-12-17"): unparseable YAML → `configError`; repo config schema missing/invalid or `config.yaml` failing it → `configError`, no cards (`requires` and `features` are valid only when the repo config schema declares them; no sync key exists, S6); unknown features → banner level by class, cards shown; unknown ticket schema → ticket left out.
-The deliberate choice for `incompat`: the Round 5 matrix says an old reader reports the Round 4 error. The board shows that error banner (red, top of the board) **and** still lists every ticket whose files validate at a known schema and does not use the unknown feature, instead of an empty board (task decision). Reason: `config@1` stays valid under `features:` (S7), the board only shows validated frontmatter, and an empty board hides tickets that are fine; a feature that changes how a *supported* ticket reads cannot be excluded by the board, so the banner says "cannot be shown correctly" and the UI marks the card list as possibly incomplete. This diverges from the matrix and is an open question.
-The banner always names the required version and the update action ("update dashboard", the dashboard's existing update path; no per-repo core, S7 open question 2). Announced once per change of state, like the base banner. `ticket_search` shows the matching message as a non-error result (owned by `add-ticket-handling-tool-two-way-sync`). `diagnostics` stay separate: they list unreadable tickets, not outdated-tool omissions. The bundled `tix` must support the S7 reader behaviour so the banner and `tix show` agree. The banner depends only on the tree's `requires` / `features`; the CLI's npm check (`ticket-handler-cli` "Outdated tix warning") is skipped in root mode, which the board uses, so it never feeds the banner.
-Applies: S7. Facts: none from GitHub; this is hub-internal (schema versions never reach GitHub).
+- **Unreadable tickets** (`compat`, `ro`): a ticket that uses a feature the core cannot read is left out; the banner names the count (`leftOut`).
+- **Config order under the sync layer:** unparseable YAML → `configError`, no cards. Then the compatibility check; `incompat` stops here. Then the base check of the repo config schema and of `config.yaml` against it. A failure is `configError` with no cards when the mode is `ok` (this includes `requires` / `features` that the repo config schema does not declare). Under `compat` and `ro` it is the notice `typo check skipped: tools outdated` and the cards are shown (`ticket-handler-cli-two-way-sync` Open Questions 19). No sync key exists (S6).
+
+The banner always names the required version and the update action ("update dashboard", the dashboard's existing update path; no per-repo core, S7 open question 2). Announced once per change of state. `ticket_search` shows the matching message as a non-error result (owned by `add-ticket-handling-tool-two-way-sync`). `diagnostics` stay separate: they list damaged tickets, not outdated-tool omissions. The banner and the detail panel agree because the API's `show` applies the same table. The banner depends only on the tree's `requires` / `features`; the npm check (`ticket-handler-cli` "Outdated tix warning") belongs to the `tix` command, which the board never runs, so it never feeds the banner.
+Applies: S7. Facts: none from GitHub; this is hub-internal (feature names never reach GitHub).
 
 ### D8 — (removed: variant B dropped 2026-12-18)
 
@@ -104,15 +103,15 @@ Base requirements (by title, in `add-ticket-boardui`) the sync layer builds on o
 
 | Base spec | Base requirement | Sync-layer rule | Status |
 |---|---|---|---|
-| ticket-board-api | The server never changes tickets | Also never spawns `tix pull`/`tix push`, no network call to GitHub/Jira (D1). | additive |
+| ticket-board-api | The server never changes tickets | Also never pulls or pushes, no network call to GitHub/Jira (D1). | additive |
 | ticket-board-api | Board list from frontmatter | Statuses outside `workflow.states` stay diagnostics (D2). | additive |
 | ticket-board-api | Card fields | Remote link stays detail-only (D3). | additive |
 | ticket-board-api | Partial refetch by key | `removedKeys` also carries keys removed by pulled commits (D5). | additive |
-| ticket-board-api | Config errors | `requires`/`features` admitted when the repo config schema declares them; unknown features → banner level, cards shown; a config failing the repo schema stays the only "no cards" case (D7). | override |
-| ticket-board-api | Ticket detail through `tix show` | `links` on `/ticket` (D3); tombstone recogniser, `src` tag, generic line for unknown ops (D6). | additive |
+| ticket-board-api | Config errors | Compatibility check first; `incompat` → error banner, no cards; under `compat`/`ro` a failed config check is a notice and cards are shown; under `ok` the base rule applies (D7). | override |
+| ticket-board-api | Ticket detail through the ticket API | `links` on `/ticket` (D3); tombstone recogniser, `src` tag, generic line for unknown ops (D6). | additive |
 | ticket-board-api | Live updates | Sync arrives as pulled commits; latency = until a `tix pull` merge reaches the clone (D5). | additive |
 | ticket-board-api | Full rebuild on broad changes | Catch-up pulls above 200 keys take the rebuild path; several broadcasts per burst accepted (D5). | additive |
-| ticket-board-api | Outdated format is announced (new) | `outdated {required, level, unknownFeatures, leftOut}`, new optional field (base has no `formatTooNew`); three levels; supported tickets still shown (D7). | additive (new requirement) |
+| ticket-board-api | Outdated format is announced (new) | `outdated {mode, required, unknown, leftOut}`, new optional field (base has no `formatTooNew`); three levels (D7). | additive (new requirement) |
 | ticket-board-api | Git header state | `lastSync` + `changedSince` from pulled `src: github` events; repo from clone-local git config (D4). | override (base never reads `events.jsonl`; adds an event read + budget, OQ 10) |
 | ticket-board-api | Git header without git | `lastSync` omitted with the other git fields (D4). | additive |
 | ticket-board-ui | Closed tickets window | Relies on `resolved` = GitHub event time for pulled closures, set by `tix pull` (D2). | additive (CLI dependency) |
@@ -120,10 +119,10 @@ Base requirements (by title, in `add-ticket-boardui`) the sync layer builds on o
 | ticket-board-ui | Offered commands follow the workflow | Base rules unchanged; optional folder-level `tix pull`/`tix push` lines under the ticket commands (D1, D2). | additive |
 | ticket-board-ui | Detail panel | GitHub (and frozen-JNG) link, "comment removed" line, `src` tag (D3, D6). | additive |
 | ticket-board-ui | Safe links | Remote links render through it; base must be `https` (D3). | additive |
-| ticket-board-ui | Outdated format banner (new) | Three levels with the S7 wording; names required version; update-dashboard action; supported tickets still listed (D7). | additive (new requirement) |
+| ticket-board-ui | Outdated format banner (new) | Three levels with the S7 wording; names required version; update-dashboard action (D7). | additive (new requirement) |
 | ticket-board-ui | Git header | "Last synced <time> · N tickets changed since" indicator (D4). | additive |
 
-Design-level points (base `design.md`): D5 config precedence (replaced under the sync layer by D7's list); D10 bundled `tix` (must carry the S7 reader behaviour, D7); D11 security (link base, D3). Columns, tones, offered commands and claim rules are base content and unchanged.
+Design-level points (base `design.md`): D5 config precedence (replaced under the sync layer by D7's list); D10 details through the ticket API (which must carry the S7 reader behaviour, D7); D11 security (link base, D3). Columns, tones, offered commands and claim rules are base content and unchanged.
 
 ## Remote losses
 
@@ -142,18 +141,18 @@ What the hub board shows but GitHub cannot round-trip (nothing the board does is
 - **[Pulled-event dependency]** → `lastSync` depends on pulled `src: github` events (format contract) and the link base on the clone-local `git config tix.github.repo`; without them the datum or link is silently absent.
 - **[Auto-moves flip columns]** → GitHub moves issues itself (assign → Todo, linked PR → In progress / In review, G5); the card jumps after the next pull merge with no local action. Documented, not mitigated.
 - **[Offered commands do not bind the remote]** → `↩` marks and `--reason`/`--of` placeholders reflect local `tix` warnings and refusals only (G5); remote edits bypass them and arrive as pulled moves.
-- **[Incompat shows partial cards]** → D7 shows supported tickets under the red banner; a feature altering how supported tickets read could mislead. The banner says "cannot be shown correctly" and the list is marked incomplete.
+- **[Unknown `incompat` feature empties the board]** → D7 shows only the error banner, which names the version to update to (Open Question 2).
 - **[Sync burst cost]** → Catch-up pulls rebuild the index (≤ 750 ms flush per broadcast); initial 6.3k-ticket pull is one rebuild, within the base budget.
 - **[Link base from git config]** → A mistaken clone-local setting could point the link elsewhere; the base must be `https` and renders as an ordinary external link. Residual risk accepted; setting-only alternative is an open question.
 
 ## Migration Plan
 
-Order: (1) `add-ticket-boardui` complete and shipped; (2) `add-ticket-common-format-two-way-sync` and `ticket-handler-cli-two-way-sync` land (tombstone op, features/`requires`, pulled-event sync base, `show@1` additions); (3) this change, as an additive layer on the shipped board; (4) judo-ng `sync-github-issues` migrates the data and creates the sync repo after a dashboard release that contains the new banner is installed; from then on users pull and push. No data migration in the board; rollback = base board behaviour with the base banner. How the override points ship (compatibility, versioning) is Open Question 9.
+Order: (1) `add-ticket-boardui` complete and shipped; (2) `add-ticket-common-format-two-way-sync` and `ticket-handler-cli-two-way-sync` land (tombstone op, features/`requires`, pulled-event sync base, additions to the `show` result); (3) this change, as an additive layer on the shipped board; (4) judo-ng `sync-github-issues` migrates the data and creates the sync repo after a dashboard release that contains the new banner is installed; from then on users pull and push. No data migration in the board; rollback = base board behaviour. How the override points ship (compatibility, versioning) is Open Question 9.
 
 ## Open Questions
 
 1. Source of the GitHub link base: clone-local git config only, dashboard folder setting only, or both (D3/D4)?
-2. `incompat` unknown feature: show supported tickets under the error banner (this design) or no cards (strict Round 5 matrix) (D7)?
+2. `incompat` unknown feature: no cards (shared table, this design) or the readable tickets under the error banner (D7)?
 3. ~~Transitions: fully connected, or local-strict with pulled moves exempt (S4)?~~ Decided 2026-12-16 in the base: free workflow, no transition graph, backward moves warned and marked `↩`.
 4. ~~S3 variant A vs B: decides whether D8 and the `provisional` card flag exist.~~ **Decided:** variant A only (user; see ticket-handler-cli-two-way-sync D9); variant B dropped.
 5. ~~Trailer name and format~~ **Obsolete:** no sync trailer; `lastSync` comes from pulled events (D4).

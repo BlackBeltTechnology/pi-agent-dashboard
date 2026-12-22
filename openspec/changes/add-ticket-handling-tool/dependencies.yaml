@@ -1,5 +1,9 @@
 blocked_by:
   - change: add-ticket-common-format
-    reason: "consumes the @blackbelt-technology/tix format core (folder-state reader, condition evaluator, searchWeight), the tickets/config.yaml search_weights schema and the guide template; package split (tix vs ticket-cycle-extension) decided there"
-  - change: ticket-handler-cli
-    reason: "this change extracts tix's root resolution and tracked-folder enumeration (src/cli) into @blackbelt-technology/tix ./repo so ticket_search and tix list share them (T1)"
+    reason: "defines the ticket format, the tickets/config.yaml search_weights schema and the guide template with the ticket_handling routing row; creates packages/tix-api"
+  - change: add-ticket-api
+    reason: "ticket_search is a thin wrapper over tickets.search of @blackbelt-technology/tix-api/api"
+not_blocked_by: []
+related:
+  # tix search returns the same results, through the same API
+  - ticket-handler-cli
