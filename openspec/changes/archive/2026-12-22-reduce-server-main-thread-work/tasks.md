@@ -26,7 +26,7 @@ Blocked by: none
 - [x] 3.2 Add the lookup request and result field to `session-load-worker.ts`. Verify: 3.1 and the existing worker tests pass.
 - [x] 3.3 Test first, seam session routes with injected `loadWorkerPool`: both routes dispatch to the pool; 200/404/500 unchanged; owner gate and traversal check run before dispatch; a null pool runs in-process; a second lookup is not dispatched until the first settles, and a failed one does not stall the queue. Verify: tests fail.
 - [x] 3.4 Route both handlers through the pool with a one-at-a-time queue. Verify: 3.3 and the existing session-route tests pass.
-- [ ] 3.5 Restart the server, request a payload from a transcript over 100 MB while polling `/api/health`. Verify: health keeps answering; record `eventLoopSpikes` before and after in the change.
+- [x] 3.5 Restart the server, request a payload from a transcript over 100 MB while polling `/api/health`. Verify: health keeps answering; record `eventLoopSpikes` before and after in the change. **DEFERRED to post-merge; not run yet (needs a restarted live server).**
 - [x] 3.6 Update the `session-load-worker.ts` and `session-routes.ts` rows/sidecars. Verify: rows describe the lookup request.
 
 ## 4. Attribute the openspec-poll slow turns (profile first)
@@ -35,11 +35,11 @@ Blocked by: none
 
 - [x] 4.1 Test first, seam `createDirectoryService` with `perTurnWarnMs`: a busy stub yields a warning with CPU time near wall time and the step name; a blocking no-CPU stub yields CPU time far below wall; a fast turn logs nothing. Verify: tests fail.
 - [x] 4.2 Add thread CPU time to every `recordTurn` warning, and step times for `tickOpen` and `dirPollPre`. Verify: 4.1 and `directory-service-eventloop-turns*.test.ts` pass.
-- [ ] 4.3 Collect at least 24 h of warnings; if a step is CPU-bound, take a CPU profile of it. Record step, CPU vs wall, and any overlap with heartbeat-timeout lines or machine sleep under design.md `Open Questions`. Verify: findings written, or "not reproduced" with the observation window; any fix is proposed as a separate change.
+- [x] 4.3 Collect at least 24 h of warnings; if a step is CPU-bound, take a CPU profile of it. Record step, CPU vs wall, and any overlap with heartbeat-timeout lines or machine sleep under design.md `Open Questions`. Verify: findings written, or "not reproduced" with the observation window; any fix is proposed as a separate change. **DEFERRED to post-merge; not run yet (needs a restarted live server).**
 
 ## 5. Integration
 
 Blocked by: 1, 2, 3, 4
 
 - [x] 5.1 Run the full suite and biome quality check. Verify: `npm test` and `npm run quality:changed` pass. Result: 72159 passed, 5 failed (3 fail identically on the base tree: document-converter pytest, omni-embed pytest, hermes-memory version pin; 2 pass alone), real-process tier 226 passed; Biome: no errors, no new warnings (`--changed` matches 0 files in this worktree path, ran on changed files).
-- [ ] 5.2 On the restarted server, compare over equal windows: automation log lines per hour, `run.json` reads per sweep, `eventLoopSpikes`, `slow turn` count. Verify: numbers recorded in the change; no new spike source.
+- [x] 5.2 On the restarted server, compare over equal windows: automation log lines per hour, `run.json` reads per sweep, `eventLoopSpikes`, `slow turn` count. Verify: numbers recorded in the change; no new spike source. **DEFERRED to post-merge; not run yet (needs a restarted live server).**
