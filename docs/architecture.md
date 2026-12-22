@@ -1741,7 +1741,7 @@ Generic channel. Any plugin routes pi events bridge→server→browser + request
 - `dashboard:enqueue-followup` event. Plugin bridge emits `{text}`. Main bridge `enqueueSystemFollowup` ships text through single `bridgeFollowUp` drain. Ungated push, survives closed `isAgentStreaming` gate. Generic — any plugin requests system follow-up.
 - `dashboard:plugin-message` event. Plugin bridge emits `{pluginId, messageType, payload}`. Main bridge wraps in `plugin_pi_message` over extension WS.
 - `plugin_pi_message` (ExtensionToServer). Server `event-wiring` dispatches to `ServerPluginContext.registerPiHandler(messageType, handler)`.
-- `plugin_event` (ServerToBrowser). Plugin server `broadcastToSubscribers`. Shell `useMessageHandler` routes `event` → `publishSessionEvent` → plugin `useSessionEvents`.
+- `plugin_event` (ServerToBrowser). Plugin server `broadcastToSubscribers`. Shell `useMessageHandler` queues `event` frames. `flushLiveEvents` publishes one batch per session per animation frame via `publishSessionEvents`; also fires on `visibilitychange` to hidden. Any non-`event` message drains queue first. `plugin_event` publishes at once via `publishSessionEvent`. See change: reduce-client-per-event-cost.
 - New `ServerPluginContext` capabilities. `onEvent(handler)` subscribes all forwarded events. `sendToSession(sessionId, text)` sends prompt/command; `/`-prefixed text routes to extension-command dispatch (Path C keeper headless).
 - Optional host read seams: `getPiResources?(cwd?, {fresh?})` (raw `PiResourcesResult`), `onPiResourcesInvalidated?(handler)` (fires on `invalidatePiResources` + `commands_list`). See [`plugin-seams.md`](plugin-seams.md#host-read-seams-getpiresources--onpiresourcesinvalidated).
 

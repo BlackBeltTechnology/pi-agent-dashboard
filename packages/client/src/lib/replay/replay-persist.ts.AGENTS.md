@@ -6,3 +6,5 @@ record() SKIPS a live-origin event whose `event.data.deferredProjection === true
 record() collapses, after its per-event loop, the snapshot runs of every assistant `message_end` appended in the call (live or replay) via `collapseSnapshotRuns`; the end is never removed so max seq + live gap check unchanged. seed() NOT collapsed (server full sweep, already compacted). See change: bound-client-session-memory.
 
 `record()` events may carry `coalescedFrom` (live, never persisted): gap = `(coalescedFrom ?? seq) > max + 1`, so a declared omission keeps the cursor and a loss before it still voids it. See change: reduce-live-stream-bandwidth.
+
+Max seq stored per session (`maxSeqs`: set in `record`/`seed`, cleared in `drop`/`resetBuffers`); `record` never scans the buffer. `seed` scans its payload once (order not guaranteed). See change: reduce-client-per-event-cost (D1).
