@@ -56,6 +56,22 @@ Same script, both sockets at once on the same traffic: 6 sessions, all streaming
 
 The 0.6 compression target is not judged here: the synthetic frames average 6 kB, under the 16 KB threshold.
 
+### Result on the live servers
+
+Final code, both sockets at once, 30 minutes, nothing on screen.
+
+| Measure | Local, 12 sessions, undeclared | Local, declared `[]` |
+|---|---|---|
+| Decoded | 161.6 kB/s | 13.6 kB/s (91.6% less; target 80%) |
+| Wire | 64.8 kB/s | 9.7 kB/s |
+| Wire / decoded | 0.40 (target at most 0.6) | 0.71 |
+| `toolcall_delta` | 10173 frames, avg 25.5 kB | 260 frames |
+
+- The declared socket compresses less because few large frames are left. Its wire bytes are still 85% lower than the undeclared socket's.
+- RSS over the 30 minutes: local 560 to 800 MB, remote 814 to 840 MB after start-up; no steady growth on either.
+- Server CPU time over the 30 minutes, whole process: local about 100 s, remote about 27 s. There is no before figure for the same load.
+- Not shown: the remote server had 5 sessions and none streamed, so it gives no ratio, and its flat RSS is an idle one.
+
 ## Goals / Non-Goals
 
 **Goals:** less live traffic with the same rendered transcript; old clients unchanged; each phase ships and rolls back alone.

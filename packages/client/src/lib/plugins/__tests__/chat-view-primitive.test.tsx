@@ -63,10 +63,10 @@ async function mount(readOnly?: boolean) {
 
 describe("ui:chat-view", () => {
   // See change: reduce-live-stream-bandwidth (D5).
-  it("registers its session as an on-screen transcript while mounted", () => {
-    const view = mount(true);
+  it("registers its session as an on-screen transcript while mounted", async () => {
+    await mount(true);
     expect(visibleTranscriptIds()).toEqual(["s1"]);
-    view.unmount();
+    cleanup();
     expect(visibleTranscriptIds()).toEqual([]);
   });
 

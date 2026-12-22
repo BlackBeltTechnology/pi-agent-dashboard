@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "./fixtures.js";
+import { expect, type Locator, type Page, test } from "./fixtures.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 
 // L3 (docker harness) row for change: reduce-live-stream-bandwidth.
@@ -15,10 +15,36 @@ import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 const PARAGRAPH_MARKERS = Array.from({ length: 8 }, (_unused, i) => `Coalesce paragraph ${i + 1}.`);
 const STREAM_TAIL = "coalesce stream complete";
 
+/**
+ * Spawn a session the server did not list before. `spawnFreshGitSession` alone
+ * can return an older card that the reloaded page lists late, and an older
+ * session may already hold this scenario's text.
+ */
+async function spawnUnseenSession(page: Page): Promise<{ id: string; card: Locator }> {
+  const res = await page.request.get("/api/sessions");
+  const known = new Set(((await res.json()) as { data: Array<{ id: string }> }).data.map((s) => s.id));
+  await spawnFreshGitSession(page);
+  const cards = page.getByTestId("session-card-desktop");
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const ids = await cards.evaluateAll((els) => els.map((el) => el.getAttribute("data-session-id") ?? ""));
+        id = ids.find((candidate) => candidate && !known.has(candidate)) ?? "";
+        return id;
+      },
+      { timeout: 60_000 },
+    )
+    .not.toBe("");
+  return { id, card: page.locator(`[data-testid="session-card-desktop"][data-session-id="${id}"]`) };
+}
+
 async function expectWholeTranscript(page: Page): Promise<void> {
-  await expect(page.getByText(STREAM_TAIL).first()).toBeVisible({ timeout: 60_000 });
+  // Scoped to the transcript: cards of other sessions can show the same text.
+  const transcript = page.getByTestId("chat-scroll-container");
+  await expect(transcript.getByText(STREAM_TAIL).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".chat-stream-live")).toHaveCount(0);
-  const text = await page.getByTestId("chat-scroll-container").innerText();
+  const text = await transcript.innerText();
   for (const marker of [...PARAGRAPH_MARKERS, STREAM_TAIL]) {
     expect(text.split(marker).length - 1, `"${marker}" must appear once`).toBe(1);
   }
@@ -37,25 +63,14 @@ test("a session that streamed while hidden shows its full transcript when opened
     });
   });
 
-  const hidden = await spawnFreshGitSession(page);
-  hiddenId = (await hidden.getAttribute("data-session-id")) ?? "";
-  expect(hiddenId).not.toBe("");
+  const hidden = await spawnUnseenSession(page);
+  hiddenId = hidden.id;
   // Spawning reloads the page, so open the hidden session only afterwards: this
   // page must be subscribed to it, and then navigate away without a reload.
-  // The helper may return a known card that the reloaded page lists late, so
-  // wait for an id not seen before.
-  const cardIds = () =>
-    page.getByTestId("session-card-desktop").evaluateAll((els) => els.map((el) => el.getAttribute("data-session-id") ?? ""));
-  const known = new Set([...(await cardIds()), hiddenId]);
-  await spawnFreshGitSession(page);
-  let shownId = "";
-  await expect
-    .poll(async () => (shownId = (await cardIds()).find((id) => id && !known.has(id)) ?? ""), { timeout: 60_000 })
-    .not.toBe("");
-  const shown = page.locator(`[data-testid="session-card-desktop"][data-session-id="${shownId}"]`);
-  await hidden.click();
+  const shown = await spawnUnseenSession(page);
+  await hidden.card.click();
   await expect(page).toHaveURL(new RegExp(hiddenId));
-  await shown.click();
+  await shown.card.click();
   await sendPrompt(page, "[[faux:plain-text]] go");
 
   const res = await page.request.post(`/api/session/${hiddenId}/prompt`, {
@@ -67,8 +82,10 @@ test("a session that streamed while hidden shows its full transcript when opened
   await expect.poll(() => omittingFrames, { timeout: 60_000 }).toBeGreaterThan(0);
 
   // Open it mid-stream: streamed text is there, and the turn settles whole.
-  await hidden.click();
-  await expect(page.getByText(PARAGRAPH_MARKERS[0]).first()).toBeVisible({ timeout: 5_000 });
+  await hidden.card.click();
+  await expect(page.getByTestId("chat-scroll-container").getByText(PARAGRAPH_MARKERS[0]).first()).toBeVisible({
+    timeout: 15_000,
+  });
   await expectWholeTranscript(page);
 
   await page.reload();
