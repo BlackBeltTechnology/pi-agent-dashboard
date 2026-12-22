@@ -4,3 +4,5 @@ Folder settings overlay passes `frame="window"` (no `opaqueBackdrop`), same wind
 Mounts `NotificationStackHost` + `PackageRunBannerHost` once, outside both shells (next to `PluginToastHost`). See change: addons-queue-strip-and-result-banners.
 
 Passes `useClientEnvironment` to `PluginContextProvider` (plugin host API 3.3.0). See change: add-electron-local-agent-browser.
+
+Renders `SidebarSessionList` (not `SessionList`) with `archiveSessionList` + memoized `sidebarHeaderExtra`. Publishes `sessionStates` to `session-state-mirror` in a layout effect; passes its two hooks to `PluginContextProvider`. See change: reduce-client-per-event-cost (D3, D4).
