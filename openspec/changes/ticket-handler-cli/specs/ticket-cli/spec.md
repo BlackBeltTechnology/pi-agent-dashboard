@@ -36,30 +36,6 @@ In `--root` / `TIX_ROOT` mode `init`, `resolve`, `fetch` and `--base` on any com
 - **WHEN** priority `P1` carries `formerly: [High]`, `/tmp/out/tickets/T-1/ticket.md` says `priority: High`, and `tix validate --fix --root /tmp/out` runs
 - **THEN** it SHALL exit 0, `T-1/ticket.md` SHALL say `priority: P1`, and no `git` process SHALL be started
 
-### Requirement: Running the pinned version
-
-Every write command, `resolve` and `validate` (any `--fix*`) SHALL fail with `version-mismatch`, writing nothing, when the running version differs from `tix:` in `tickets/config.yaml` or it is missing. Details SHALL be `{running, pinned}` (`pinned` null when missing); the message SHALL name both and the `npx -y -p …ticket-cycle@<pinned> tix` command. `show`, `list` and `--version` SHALL still work; `init` is exempt. An unmerged or unparseable `config.yaml` SHALL skip this check.
-
-#### Scenario: Mismatch refuses a write
-- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix note T-1 "x" --json` from version `1.5.0` runs
-- **THEN** it SHALL exit 1 with `version-mismatch`, `error.details` SHALL be `{running: "1.5.0", pinned: "1.4.0"}`, the message SHALL name `npx -y -p @blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0 tix`, and no file SHALL change
-
-#### Scenario: Show still works on mismatch
-- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix show T-1 --json` from version `1.5.0` runs
-- **THEN** it SHALL exit 0 with the ticket
-
-#### Scenario: Missing pin refuses validate
-- **WHEN** `config.yaml` has no `tix` key and `tix validate --json` runs
-- **THEN** it SHALL exit 1 with `version-mismatch` and `error.details.pinned` SHALL be `null`
-
-#### Scenario: Matching version passes
-- **WHEN** `config.yaml` carries `tix: 1.4.0` and `tix validate` from version `1.4.0` runs on a conforming tree
-- **THEN** it SHALL exit 0
-
-#### Scenario: Conflicted config.yaml
-- **WHEN** a merge left `tickets/config.yaml` unmerged with conflict markers on the `tix:` line and `tix resolve --json` runs
-- **THEN** it SHALL fail with `conflict` naming `tickets/config.yaml`, not with `version-mismatch`
-
 ### Requirement: JSON output contract
 
 With `--json`, every command SHALL write exactly one JSON document to stdout: `{"v":1,"ok":true,"command":…,"result":…}` or `{"v":1,"ok":false,"command":…,"error":{"code":…,"message":…,"details"?:…}}`. Human-readable warnings SHALL go to stderr. Exit codes: 0 success, 1 domain error, 2 `usage`, 3 `lock-busy`, 4 `external-tool`, 5 `io`.
@@ -78,7 +54,27 @@ With `--json`, every command SHALL write exactly one JSON document to stdout: `{
 
 #### Scenario: Stable error codes
 - **WHEN** any command fails
-- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `create-done`, `version-mismatch`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
+- **THEN** `error.code` SHALL be one of `not-a-ticket-repo`, `usage`, `unknown-key`, `unknown-value`, `move-backward`, `create-done`, `assigned-to-other`, `no-identity`, `lock-busy`, `stale`, `conflict`, `validation-failed`, `external-tool`, `io`, `not-found`, `exists`
+
+### Requirement: Outdated tix warning
+
+When the running version is older than the last known npm `latest` version of the package, every command except `--version` SHALL print one stderr warning naming both versions and the update command. It SHALL NOT change stdout, the exit code or any file under `tickets/`. The known version SHALL come from a per-user cache, refreshed in the background when missing or older than 24 h, without delaying the command.
+
+#### Scenario: Newer version published
+- **WHEN** the cache holds `latest` `1.5.0` and `tix note T-1 "x" --json` from version `1.4.0` runs
+- **THEN** the note SHALL be written with exit 0, stdout SHALL hold only the JSON document, and stderr SHALL hold one line naming `1.4.0`, `1.5.0` and the update command
+
+#### Scenario: Running version is current or newer
+- **WHEN** the running version equals `latest` or is higher
+- **THEN** no warning SHALL be printed
+
+#### Scenario: Registry unreachable
+- **WHEN** no cache exists and the npm registry does not answer
+- **THEN** the command SHALL finish without waiting for it, with its normal result and no warning or error about the check
+
+#### Scenario: Check skipped
+- **WHEN** the cache holds a newer `latest` and `tix` runs with `--root`, with `CI` set or with `TIX_NO_UPDATE_CHECK=1`
+- **THEN** no warning SHALL be printed and no registry request SHALL be made
 
 ### Requirement: Result shapes
 
@@ -86,7 +82,7 @@ The package SHALL ship under `cli-schemas/` (export `./cli-schemas/*`) a JSON Sc
 
 #### Scenario: Result matches its published schema
 - **WHEN** any command runs with `--json`
-- **THEN** its `result` or `error.details` SHALL validate against the matching schema resolved from `@blackbelt-technology/pi-dashboard-ticket-cycle/cli-schemas/`
+- **THEN** its `result` or `error.details` SHALL validate against the matching schema resolved from `@blackbelt-technology/tix/cli-schemas/`
 
 #### Scenario: Failed validation keeps its diagnostics
 - **WHEN** `tix validate --json` finds an error
@@ -206,7 +202,7 @@ The person SHALL be the first of: `--as <name>` or `TIX_PERSON` (a canonical `pe
 
 ### Requirement: Creating a ticket into a done state
 
-`tix new <type> "<title>" --status <state> [--resolution <name>]` SHALL accept only a `done`-category `<state>` (else `usage`) and SHALL fail with `create-done` (details `{status, resolution}`), writing nothing, unless `--confirm-done` is given. With it, `tix` SHALL write a `create` in `workflow.initial` and, at the same instant, a `move` into `<state>` carrying the resolution, in one write; the format forbids a `done`-category `create`.
+`tix new <type> "<title>" --status <state> [--resolution <name>]` SHALL accept only a `done`-category `<state>` (else `usage`) and SHALL fail with `create-done` (details `{status, resolution}`), writing nothing, unless `--confirm-done` is given. With it, `tix` SHALL write a `create` in `workflow.initial` and, at the same instant, a `move` into `<state>` carrying the resolution, in one write; the format forbids a `done`-category `create` without `src` (only an import's `src` `create` MAY be `done`-category, `add-ticket-common-format` D-IMPORTDONE).
 
 #### Scenario: Done creation refused
 - **WHEN** `tix new Task "Old bug" --status done --resolution fixed --json` runs
@@ -1037,7 +1033,7 @@ The budgets SHALL be measured in the existing nightly budget job (`*.budget.test
 
 #### Scenario: Budget tests stay out of npm test
 - **WHEN** `npm test` runs
-- **THEN** no `packages/ticket-cycle` `*.budget.test.ts` file SHALL execute
+- **THEN** no `packages/tix` `*.budget.test.ts` file SHALL execute
 
 ### Requirement: Validation of event dates and LFS configuration
 

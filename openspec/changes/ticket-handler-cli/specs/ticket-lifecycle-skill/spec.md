@@ -110,7 +110,7 @@ The skill SHALL describe the merge procedure: merge (not rebase) the default bra
 
 ### Requirement: Base check before a PR
 
-The skill SHALL have the agent run `tix validate --base <default branch>` before a PR is opened, after `tix resolve` and its commit, and right before the PR merges with the branch brought up to date, and fix every error before pushing. It SHALL say this is the only base-comparison check: the consuming repo runs no ticket CI, so the check is best effort. On `version-mismatch` it SHALL show the pinned `npx` command from the error.
+The skill SHALL have the agent run `tix validate --base <default branch>` before a PR is opened, after `tix resolve` and its commit, and right before the PR merges with the branch brought up to date, and fix every error before pushing. It SHALL say this is the only base-comparison check: the consuming repo runs no ticket CI, so the check is best effort. It SHALL say how a repo sets the `tix` version through npm.
 
 #### Scenario: Check before opening a PR
 - **WHEN** an agent reads the skill at the PR-opened step for `T-7`
@@ -120,13 +120,21 @@ The skill SHALL have the agent run `tix validate --base <default branch>` before
 - **WHEN** `tix resolve` succeeded and the merge is committed
 - **THEN** the skill SHALL direct `tix validate --base origin/<default branch>` before the push
 
-#### Scenario: Version mismatch
-- **WHEN** `tix validate --base origin/develop` fails with `version-mismatch` and `error.details.pinned` is `1.4.0`
-- **THEN** the skill SHALL show `npx -y -p @blackbelt-technology/pi-dashboard-ticket-cycle@1.4.0 tix validate --base origin/develop`
+#### Scenario: Choosing the tix version
+- **WHEN** an agent reads how to run `tix` at one fixed version
+- **THEN** the skill SHALL say that `tix` enforces no version, show the devDependency form with its lockfile (run as `npx --no -- tix`, which never downloads a package) and `npx -y -p @blackbelt-technology/tix@<version> tix`, and SHALL NOT mention a `tix:` key in `tickets/config.yaml`
 
 #### Scenario: Up to date before merging
 - **WHEN** an agent reads the skill at the step before a PR merges
 - **THEN** it SHALL find: merge the default branch in, `tix resolve`, commit, `tix validate --base origin/<default branch>`, push, and only then merge
+
+### Requirement: Outdated tix reported to the user
+
+When `tix` prints the outdated warning, the skill SHALL have the agent tell the user once per session, with both versions and the update command, and continue the task. The agent SHALL NOT update `tix` unasked.
+
+#### Scenario: Agent sees the outdated warning
+- **WHEN** a `tix` command succeeds and its stderr says version `1.5.0` is available
+- **THEN** the skill SHALL direct the agent to pass this on to the user and carry on without updating
 
 ### Requirement: Validate after a pull
 

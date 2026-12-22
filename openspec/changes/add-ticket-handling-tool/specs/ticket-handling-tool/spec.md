@@ -2,7 +2,7 @@
 
 ### Requirement: One ticket tool with submodules
 
-`pi-dashboard-ticket-cycle-extension` SHALL register one agent tool `ticket_handling` for tickets only. A call SHALL name a `submodule` and pass its `args`. An unknown submodule SHALL give an error listing the known names; `args` not matching the submodule's schema SHALL give an invalid-args error (checked in `execute`) and no search. Submodules SHALL share one implementation of index access, folder state and conditions from the `pi-dashboard-ticket-cycle` format core.
+`pi-dashboard-ticket-cycle-extension` SHALL register one agent tool `ticket_handling` for tickets only. A call SHALL name a `submodule` and pass its `args`. An unknown submodule SHALL give an error listing the known names; `args` not matching the submodule's schema SHALL give an invalid-args error (checked in `execute`) and no search. Submodules SHALL share one implementation of index access, folder state and conditions from the `@blackbelt-technology/tix` format core.
 
 #### Scenario: Unknown submodule
 - **WHEN** the tool is called with `submodule: "ticket_merge"`
@@ -98,11 +98,35 @@ Filter values SHALL match current names, as folder state carries them (format "S
 
 ### Requirement: Same index, same freshness
 
-`ticket_search` SHALL query the existing kb index of the tickets root through the kb library, create no second index, and refresh it before the query with `kb_search`'s bounded freshness wait and status lines. It SHALL NOT itself start a first index build or a forced source rebuild: it SHALL check the index gate first, skipping sources missing on disk, and SHALL refresh only through its own handle on the existing database (residual race: design D4).
+`ticket_search` SHALL query the existing kb index of the tickets root, create no second index and issue only reads on it. It SHALL compare the ticket files on disk with kb's file records; when they differ it SHALL run kb's own `kb index` command for that root as a separate process, wait at most `kb_search`'s freshness budget, then search. It SHALL NOT run it when no index exists or a source gate is stale, checked beforehand (residual race: design D4).
 
 #### Scenario: New ticket found after refresh
 - **WHEN** a ticket folder is added and `ticket_search` runs within the freshness budget
 - **THEN** the new ticket SHALL be searchable in that call
+
+#### Scenario: Nothing changed
+- **WHEN** no ticket file differs from kb's file records
+- **THEN** `ticket_search` SHALL start no `kb index` process
+
+#### Scenario: Refresh slower than the budget
+- **WHEN** `kb index` does not finish within the freshness budget
+- **THEN** the result SHALL come from the existing index and SHALL say how many ticket files are not up to date, the process SHALL keep running, and a further search SHALL NOT start a second one for that root
+
+#### Scenario: Refresh failed
+- **WHEN** `kb index` cannot start or exits with an error
+- **THEN** the result SHALL come from the existing index with the number of ticket files not up to date and the reason, and SHALL NOT be an error
+
+#### Scenario: File kb does not index
+- **WHEN** a ticket file is still missing from kb's file records after a completed `kb index` (for example excluded by the kb config)
+- **THEN** later searches SHALL NOT start `kb index` for it again until the file or the kb config changes
+
+#### Scenario: Deleted ticket
+- **WHEN** a ticket folder was deleted after the last index
+- **THEN** it SHALL count as a difference and SHALL NOT be returned
+
+#### Scenario: Newer index schema
+- **WHEN** the database's `user_version` is above kb's `SCHEMA_VERSION`
+- **THEN** `ticket_search` SHALL NOT start `kb index` or query the database, and SHALL report the kb version skew
 
 #### Scenario: Concurrent reindex with kb_search
 - **WHEN** `kb_search` and `ticket_search` refresh the same index at the same time
@@ -117,12 +141,12 @@ Filter values SHALL match current names, as folder state carries them (format "S
 - **THEN** the result SHALL name the superproject root (not the submodule) as the place to index
 
 #### Scenario: Stale source gate
-- **WHEN** any configured source present on disk has a stale index gate because the engine or the kb index options changed, including a source that does not cover `tickets/`
-- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate the database, and SHALL return results from the existing index with the stale line and the rebuild hint
+- **WHEN** any configured source present on disk has a stale index gate because the engine, the ontology or the kb index options changed, including a source that does not cover `tickets/`
+- **THEN** `ticket_search` SHALL NOT start `kb index`, SHALL NOT migrate the database, and SHALL return results from the existing index with the stale line and the rebuild hint
 
 #### Scenario: Old index schema
 - **WHEN** the database's `user_version` is below kb's `SCHEMA_VERSION`
-- **THEN** `ticket_search` SHALL start no reindex pass, SHALL NOT migrate or query the database, and SHALL return the rebuild hint with no hits
+- **THEN** `ticket_search` SHALL NOT start `kb index`, SHALL NOT migrate or query the database, and SHALL return the rebuild hint with no hits
 
 #### Scenario: Source directory missing on disk
 - **WHEN** a configured kb source's directory does not exist and every other source's gate is fresh
