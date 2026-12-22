@@ -183,7 +183,7 @@ Each synchronous `git` probe of a kernel git search or fetch SHALL be started wi
 
 #### Scenario: Warm latency
 - **WHEN** 100 golden queries run over this repo's warm index with a populated, up-to-date `lessons.db` and `scope: ["docs", "lessons"]`, both scopes retrieved through the shared query worker with its worker already started
-- **THEN** the p95 `context_search` latency is below 250 ms
+- **THEN** the p95 `context_search` latency on the nightly budget runner is below 400 ms
 - **AND** the cold first-search time for `lessons.db` and the query worker's cold start time are reported in `measurements.md` (not budgeted)
 
 ### Requirement: Every requested scope ends in one terminal outcome

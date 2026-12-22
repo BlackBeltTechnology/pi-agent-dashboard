@@ -9,90 +9,6 @@
   "entries": [
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "24d281e18977dc6:1",
-      "count": 1,
-      "reason": "github-dismissed (#232, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "4cf599e05dc89b22:1",
-      "count": 1,
-      "reason": "github-dismissed (#229, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "4ee1899934dc68e7:1",
-      "count": 1,
-      "reason": "github-dismissed (#367, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "690423bc3ab267b9:1",
-      "count": 1,
-      "reason": "github-dismissed (#253, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "6ca8dac9ec14c0cb:1",
-      "count": 1,
-      "reason": "github-dismissed (#236, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "81b0199ec98111ca:1",
-      "count": 1,
-      "reason": "accepted-risk: new darwin step runs packages/electron/scripts/zip-roundtrip-check.sh (add-macos-update-zip). Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning); pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "83bf59a0f706d5a9:1",
-      "count": 1,
-      "reason": "github-dismissed (#437, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning); pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "987353e31257f59:1",
-      "count": 1,
-      "reason": "accepted-risk: relocated pre-existing finding (verdaccio@6.11.1 pin at the nightly Install Verdaccio step; replaces dismissed #237). Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "99c66561c0d7d504:1",
-      "count": 1,
-      "reason": "github-dismissed (#235, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "ae9a0839d4a99afc:1",
-      "count": 1,
-      "reason": "github-dismissed (#231, won't fix): Release caller passes use_dependency_cache: false (default false); cached callers (ci-electron, nightly) produce dev/nightly artifacts attached to no release. design.md D4; pinned by workflow-token-cache-contract.test.ts."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "cc39d8d719b88a6e:1",
-      "count": 1,
-      "reason": "accepted-risk: re-key of dismissed #234 after shell: bash removal (D3c). Release caller passes use_dependency_cache: false; cached callers produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
-      "file": ".github/workflows/_electron-build.yml",
-      "lineHash": "cd198c49ae403fb0:1",
-      "count": 1,
-      "reason": "accepted-risk: re-key of dismissed #233 after shell: bash removal (D3c). Release caller passes use_dependency_cache: false; cached callers produce dev/nightly artifacts attached to no release. design.md D4 (harden-ci-cache-poisoning)."
-    },
-    {
-      "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/_runtime-asset.yml",
       "lineHash": "40c83c5658f0e903:1",
       "count": 1,
@@ -206,16 +122,16 @@
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
-      "lineHash": "3dcbef471c5e01fd:1",
+      "lineHash": "3e0037de27c57875:1",
       "count": 1,
-      "reason": "accepted-risk: relocated pre-existing finding (replaces dismissed #238-#240 after the release-gate rerun-once edit). Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+      "reason": "github-dismissed (#241, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
       "file": ".github/workflows/publish.yml",
-      "lineHash": "3e0037de27c57875:1",
+      "lineHash": "3ed70f6aa8fdf1ee:1",
       "count": 1,
-      "reason": "github-dismissed (#241, won't fix): Read-only token, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning)."
+      "reason": "accepted-risk: relocated pre-existing ci-checks finding. Read-only token, no secrets, output attached to no release; the shipped build is a cold install. design.md D5 (harden-ci-cache-poisoning). GitHub #564"
     },
     {
       "ruleId": "actions/cache-poisoning/poisonable-step",
@@ -267,6 +183,13 @@
       "reason": "accepted-risk: ctx.serveApp static handler for a trusted plugin's public build (extension allowlist, realpath confinement, no data); a per-request limit would break the legitimate 40 MB wasm + asset fan-out of an app load; hash taken from the PR-985 CodeQL analysis (codeql CLI unavailable locally)"
     },
     {
+      "ruleId": "js/weak-cryptographic-algorithm",
+      "file": "packages/extension/src/bridge-handlers/context-breakdown.ts",
+      "lineHash": "366924480e6052b7:1",
+      "count": 1,
+      "reason": "false-positive: SHA-1 is an in-memory change detector (lastHash) that skips re-sending an unchanged breakdown; no security use. GitHub #571"
+    },
+    {
       "ruleId": "js/insufficient-password-hash",
       "file": "packages/extension/src/provider-model-cache.ts",
       "lineHash": "837f6c52b0776f20:1",
@@ -286,6 +209,13 @@
       "lineHash": "3c44617d372ea8ea:1",
       "count": 1,
       "reason": "github-dismissed (#326, false positive): False positive for a path-containment feature: the flagged expression IS the containment/verification guard, not a gap in one. Reviewed in bulk (same class) during ship of add-access-grants-and-review."
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/access/containment-gate.ts",
+      "lineHash": "3ca05bc7164b71d5:1",
+      "count": 1,
+      "reason": "false-positive: lstat inside the access gate, after an operator allow and only when the realpath is within the allowed subject (missingUnderAnswer). Same class as dismissed #326. GitHub #572"
     },
     {
       "ruleId": "js/path-injection",
@@ -444,16 +374,23 @@
     {
       "ruleId": "js/path-injection",
       "file": "packages/server/src/git-worktree/git-operations.ts",
-      "lineHash": "898d45d355ac9d2d:1",
+      "lineHash": "6cfbeaa193967b09:1",
       "count": 1,
-      "reason": "github-dismissed (#78, won't fix): operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:220); path is the caller-chosen worktree target by design, only option/control-char checked (isValidRefArg)"
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
     },
     {
       "ruleId": "js/path-injection",
       "file": "packages/server/src/git-worktree/git-operations.ts",
-      "lineHash": "898d45d355ac9d2d:2",
+      "lineHash": "6cfbeaa193967b09:2",
       "count": 1,
-      "reason": "github-dismissed (#103, won't fix): operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:220); path is the caller-chosen worktree target by design, only option/control-char checked (isValidRefArg)"
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/git-worktree/git-operations.ts",
+      "lineHash": "9ef423b7362e1f86:1",
+      "count": 1,
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
     },
     {
       "ruleId": "js/path-injection",
@@ -472,6 +409,13 @@
     {
       "ruleId": "js/path-injection",
       "file": "packages/server/src/git-worktree/git-operations.ts",
+      "lineHash": "e103bea674a35bff:1",
+      "count": 1,
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/git-worktree/git-operations.ts",
       "lineHash": "e4f2c3ea8fbd125d:1",
       "count": 2,
       "reason": "github-dismissed (#85, #86, won't fix): operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:220); path is the caller-chosen worktree target by design, only option/control-char checked (isValidRefArg)"
@@ -479,23 +423,23 @@
     {
       "ruleId": "js/path-injection",
       "file": "packages/server/src/git-worktree/git-operations.ts",
+      "lineHash": "e8fe3ab25a2831b5:1",
+      "count": 1,
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/git-worktree/git-operations.ts",
+      "lineHash": "e8fe3ab25a2831b5:2",
+      "count": 1,
+      "reason": "operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:258); path is the caller-chosen worktree target by design (isValidRefArg only). GitHub #558-#563"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/server/src/git-worktree/git-operations.ts",
       "lineHash": "ec77555d97374540:1",
       "count": 1,
       "reason": "github-dismissed (#96, won't fix): operator-authz: gate: realRootWithSep packages/server/src/git-worktree/git-operations.ts:2219; control POST /api/git/worktree/orphan-cleanup: lexical (:2185) and realpath containment in repo root; registered worktrees and .git refused"
-    },
-    {
-      "ruleId": "js/path-injection",
-      "file": "packages/server/src/git-worktree/git-operations.ts",
-      "lineHash": "f893e576687d4fea:1",
-      "count": 1,
-      "reason": "github-dismissed (#77, won't fix): operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:220); path is the caller-chosen worktree target by design, only option/control-char checked (isValidRefArg)"
-    },
-    {
-      "ruleId": "js/path-injection",
-      "file": "packages/server/src/git-worktree/git-operations.ts",
-      "lineHash": "f893e576687d4fea:2",
-      "count": 1,
-      "reason": "github-dismissed (#102, won't fix): operator-authz: control-tier: POST /api/git/worktree and /from-pr; cwd admitted (admitGitCwd git-routes.ts:220); path is the caller-chosen worktree target by design, only option/control-char checked (isValidRefArg)"
     },
     {
       "ruleId": "js/path-injection",
@@ -632,6 +576,34 @@
     },
     {
       "ruleId": "js/path-injection",
+      "file": "packages/shared/src/pi-installs/derive.ts",
+      "lineHash": "4b194eaae886c9d8:1",
+      "count": 1,
+      "reason": "operator-authz: gate: networkGuard packages/server/src/routes/pi-runtime-routes.ts:172; any absolute pi install path is valid by design; realpath + complete-pi-package check in derivePiInstall. GitHub #579-#582"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/shared/src/pi-installs/derive.ts",
+      "lineHash": "69a0bc2853496a8f:1",
+      "count": 1,
+      "reason": "operator-authz: gate: networkGuard packages/server/src/routes/pi-runtime-routes.ts:172; any absolute pi install path is valid by design; realpath + complete-pi-package check in derivePiInstall. GitHub #579-#582"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/shared/src/pi-installs/derive.ts",
+      "lineHash": "b2484c5655366e6a:1",
+      "count": 1,
+      "reason": "operator-authz: gate: networkGuard packages/server/src/routes/pi-runtime-routes.ts:172; any absolute pi install path is valid by design; realpath + complete-pi-package check in derivePiInstall. GitHub #579-#582"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/shared/src/pi-installs/derive.ts",
+      "lineHash": "f97553de567a4565:1",
+      "count": 1,
+      "reason": "operator-authz: gate: networkGuard packages/server/src/routes/pi-runtime-routes.ts:172; any absolute pi install path is valid by design; realpath + complete-pi-package check in derivePiInstall. GitHub #579-#582"
+    },
+    {
+      "ruleId": "js/path-injection",
       "file": "packages/shared/src/pi-installs/installs.ts",
       "lineHash": "f4273b93326cb583:1",
       "count": 1,
@@ -654,9 +626,23 @@
     {
       "ruleId": "js/command-line-injection",
       "file": "packages/shared/src/platform/exec.ts",
+      "lineHash": "5801d5cd18d251c9:1",
+      "count": 1,
+      "reason": "false-positive: execFile argv, no shell: gh pr create takes title and body as values after their flags; gh path comes from the tool registry. Async twin of dismissed #245. GitHub #574, #575"
+    },
+    {
+      "ruleId": "js/command-line-injection",
+      "file": "packages/shared/src/platform/exec.ts",
       "lineHash": "7111598f00fc819:1",
       "count": 1,
       "reason": "github-dismissed (#245, false positive): false-positive: the flows reach execFileSync as argv with no shell: gh pr create takes title, body and branch as values after their flags, and tmux takes cwd as the value of -c"
+    },
+    {
+      "ruleId": "js/command-line-injection",
+      "file": "packages/shared/src/platform/exec.ts",
+      "lineHash": "9cf5799dfc99c95c:1",
+      "count": 1,
+      "reason": "false-positive: execFile argv, no shell: gh pr create takes title and body as values after their flags; gh path comes from the tool registry. Async twin of dismissed #245. GitHub #574, #575"
     },
     {
       "ruleId": "js/command-line-injection",
@@ -720,6 +706,13 @@
       "lineHash": "f9591166d8e691cf:1",
       "count": 1,
       "reason": "github-dismissed (#276, false positive): false-positive: binDir is the resolved runtime directory (rt.nodeBinDir); the script and shim names are literals"
+    },
+    {
+      "ruleId": "js/path-injection",
+      "file": "packages/shared/src/project-root.ts",
+      "lineHash": "2e0500aafda60076:1",
+      "count": 2,
+      "reason": "accepted-risk: existence probe of .git/.pi on a denied path and its ancestors; reads no content; the result only groups the operator's grant dialog (projectRootOf). GitHub #566, #567"
     },
     {
       "ruleId": "js/polynomial-redos",
@@ -790,6 +783,13 @@
       "lineHash": "d80baa5f8f0f4f1b:1",
       "count": 1,
       "reason": "false-positive: gate: TeamPaths.confine packages/team-plugin/src/server/records.ts:60; conversation id must match CONVERSATION_ID_RE (:59) and the record path is confined under TEAM_HOME"
+    },
+    {
+      "ruleId": "js/bad-code-sanitization",
+      "file": "packages/welcome/scripts/specimen-build.mjs",
+      "lineHash": "936a95142bd0d0ee:1",
+      "count": 1,
+      "reason": "false-positive: build-time stub module; the name is an import from repo source matched against FORBIDDEN_PACKAGES and JSON.stringify-quoted; no outside input. GitHub #573"
     }
   ]
 }

@@ -28,9 +28,13 @@ The nightly `budget` job (`nightly-tests.yml`, `ubuntu-latest`) has failed every
 - `scripts/check-budget-assertions.mjs` (`MEASUREMENT_GATES` gains `DECK3D_GPU_MEASURE`) and its test.
 - `packages/context-manager/src/__tests__/search.perf.budget.test.ts` (250 → 400).
 - Nightly `budget` job: two fewer deck3d files and ~4 min shorter. No production behaviour changes, except that `check` is faster on GPU-less hosts.
+- `deck3d-render` spec: the written bounds now match what the existing tests enforce (4.5 s per slide, 2,883,584 bytes for strategy-lab, 40 business slides instead of 23). No test threshold changes; user decision after PR review.
+- `docs/context-manager.md`: the stated warm `context_search` bound follows the spec (400 ms).
+- `codeql-baseline.json`: 18 alerts already present on `develop` are triaged at ship time by the user (17 entries accepted with typed reasons, 17 stale entries pruned). No code changes; the local ratchet blocked the ship until they were triaged.
 - Rollback: revert the commit. The specs return to their previous text.
 
 ## Discipline Skills
 
 - `performance-optimization`: the `check` latency fix on software GL (measured A/B in a Linux container; reports compared byte-for-byte).
+- `security-hardening`: each of the 18 CodeQL alerts was traced from source to sink before its reason was recorded.
 - `doubt-driven-review`: relaxing two spec-stated bounds is a deliberate policy step. Both decisions were taken by the user with runner measurements in hand (no GPU runner; recalibrate P3).
