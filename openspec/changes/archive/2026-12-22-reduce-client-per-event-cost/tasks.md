@@ -38,6 +38,6 @@
 ## 6. Integration verification
 
 - [x] 6.1 Run `npm test` and `npm run quality:changed`; verify both pass. Result: no failure from this change. Left over, all outside it: 2 Python suites (local Python install broken), 1 `pi-hermes-memory` version fixture, inherited Biome warnings, `team-app` type errors and z-layer findings that are also on `develop`
-- [x] 6.2 Repeat 1.1: verify 0 `SessionList` commits from a pure text stream, at most 1 store notification per session per frame, heap not above baseline; record in `measurements.md`
+- [x] 6.2 Repeat 1.1: verify 0 `SessionList` commits from a pure text stream, at most 1 store notification per session per frame, heap not above baseline; record in `measurements.md`. Result: met, with two exceptions. (1) `SessionList` commits are 7 in 30 s, all from the 5 s label clock, none from the text stream. (2) Heap is not above baseline for a normal turn end, but is 104 MB against 58 MB when `message_end` is the last event a session sends; accepted, see design.md Risks
 - [x] 6.3 Check in the browser: goal badge, flows section, subagent cards, pending questions, time labels, and chat identical after reload; verify each and note it in `measurements.md`
 - [x] 6.4 Run `review-code` before commit; verify findings are resolved
