@@ -2,7 +2,7 @@
 
 const ASCII = /^[\0-\x7f]*$/;
 /** Unicode's stream-safe format allows 30 marks in a row; normalising a longer run is quadratic in its length. */
-const LONG_MARK_RUN = /\p{M}{31}/u;
+const LONG_MARK_RUN = /(?<!\p{M})\p{M}{31}/u;
 
 /** NFC form. Text with an absurd run of combining marks is left as it is. */
 export const nfc = (s: string): string => (ASCII.test(s) || LONG_MARK_RUN.test(s) ? s : s.normalize("NFC"));
@@ -61,17 +61,14 @@ export const compareKeys = (a: string, b: string): number => comparePrefixed(a, 
 /** Comment and attachment ids: prefix, then digits numerically. */
 export const compareIds = (a: string, b: string): number => comparePrefixed(a, b);
 
-/** Without its combining marks when it has an absurd run of them; `slug` drops marks anyway. */
-function dropMarks(s: string): string {
-  if (!LONG_MARK_RUN.test(s)) return s;
-  const kept: string[] = [];
-  for (const char of s) if (!/\p{M}/u.test(char)) kept.push(char);
-  return kept.join("");
-}
-
-/** Lowercase kebab slug; an empty result means "drop it". */
+/**
+ * Lowercase kebab slug; an empty result means "drop it". Marks go before the normalisation, which sorts a long run of
+ * them in quadratic time; so do U+FF9E and U+FF9F, which NFKD turns into marks. (U+0E33 and U+0EB3 start with one too,
+ * but a base letter follows it, so they make no run.)
+ */
 export function slug(s: string): string {
-  return dropMarks(s)
+  return s
+    .replace(/[\p{M}\uFF9E\uFF9F]+/gu, "")
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()

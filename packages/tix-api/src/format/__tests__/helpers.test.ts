@@ -78,3 +78,12 @@ describe("state order", () => {
     expect([stateRank(cfg, "review"), stateRank(cfg, "in-review"), stateRank(cfg, "in-progress"), stateRank(cfg, "nope")]).toEqual([4, 4, 3, undefined]);
   });
 });
+
+it("knows every character that NFKD turns into nothing but marks", () => {
+  const found: string[] = [];
+  for (let code = 0; code < 0x110000; code++) {
+    const char = String.fromCodePoint(code);
+    if (!/^\p{M}/u.test(char) && /^\p{M}+$/u.test(char.normalize("NFKD"))) found.push(code.toString(16));
+  }
+  expect(found).toEqual(["ff9e", "ff9f"]);
+});

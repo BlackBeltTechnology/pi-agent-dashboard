@@ -150,6 +150,63 @@ describe("the adapter is asked for nothing outside", () => {
   });
 });
 
+describe("findings of the third security review", () => {
+  const compiled = (change: (s: Json) => void) => {
+    const s = schema("ticket");
+    change(s);
+    return compileRepoSchema("ticket", s).diagnostics?.map((d) => d.rule) ?? [];
+  };
+  it("refuses a reference into data, which the meta-schema never looked at", () => {
+    const hidden = { type: "string", pattern: "^(a+)+$" };
+    expect(compiled((s) => Object.assign(s.properties, { yy: { type: "string", examples: [hidden] }, zz: { $ref: "#/properties/yy/examples/0" } }))).toEqual(["meta-schema"]);
+    expect(compiled((s) => Object.assign(s.properties, { yy: { const: hidden }, zz: { $ref: "#/properties/yy/const" } }))).toEqual(["meta-schema"]);
+    expect(compiled((s) => Object.assign(s.properties, { yy: { enum: [hidden] }, zz: { $ref: "#/properties/yy/enum/0" } }))).toEqual(["meta-schema"]);
+    expect(compiled((s) => Object.assign(s.properties, { yy: { type: "string" }, zz: { $ref: "#/properties/yy" } }))).toEqual([]);
+  });
+  it("caps the branches one property can try", () => {
+    const branches = (n: number) => ({ anyOf: Array.from({ length: n }, () => ({ type: "integer" })) });
+    const nested = (outer: number, inner: number) => ({ type: "array", items: { anyOf: Array.from({ length: outer }, () => branches(inner)) } });
+    expect(compiled((s) => (s.properties.x = nested(30, 28)))).toEqual(["meta-schema"]);
+    expect(compiled((s) => (s.properties.x = nested(4, 15)))).toEqual([]);
+    expect(compiled((s) => (s.properties.x = nested(4, 16)))).toEqual(["meta-schema"]);
+    expect(compiled((s) => Object.assign(s, { $defs: { b: branches(40) } }, (s.properties.x = { anyOf: [{ $ref: "#/$defs/b" }, { $ref: "#/$defs/b" }] }) && {}))).toEqual(["meta-schema"]);
+    expect(compiled((s) => Object.assign(s.properties, Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`p${i}`, branches(2)]))))).toEqual([]);
+  });
+  it("slugs marks that only appear in the compatibility form", () => {
+    expect(slug(`a${`${"\u0301".repeat(30)}\uFF9E`.repeat(20_000)}b`)).toBe("ab");
+    expect(slug("Ünïcode ﬁle Ⅳ")).toBe("unicode-file-iv");
+  });
+  it("shows a core error however large the rest is", () => {
+    for (const items of [10, 30_000]) {
+      const files = tree();
+      edit(files, "tickets/T-1/ticket.md", /^status: .*$/m, "status: [1]");
+      edit(files, "tickets/T-1/ticket.md", /^labels: .*\n/m, "");
+      const big = text(files, "tickets/T-1/ticket.md").replace("\n---\n#", `\nzzz: 1\nlabels: [${"a,".repeat(items)}a]\n---\n#`);
+      const { state, diagnostics } = readFolderState({ "ticket.md": big }, config());
+      expect(rules(diagnostics)).toContain("schema-value");
+      expect(state).toBeUndefined();
+    }
+  });
+  it("reports an adapter that answers with no entry type", () => {
+    for (const answer of ["other", 42, true, {}, "FILE", null]) {
+      const files = tree();
+      const a = adapter(files);
+      a.type = () => answer as never;
+      expect(rules(checkTree(a, [...files.keys()])), String(answer)).toContain("read-failed");
+    }
+  });
+  it("survives an adapter that throws something unprintable", () => {
+    const trap = Object.defineProperty(new Error("x"), "message", { get: () => { throw new Error("trap"); } });
+    for (const thrown of [Object.create(null), trap]) {
+      const files = tree();
+      const a = adapter(files);
+      a.type = () => { throw thrown; };
+      expect(rules(checkTree(a, [...files.keys()]))).toContain("read-failed");
+      expect(rules(check(files, { base: { adapter: a, trackedFiles: [...files.keys()] } }))).toContain("read-failed");
+    }
+  });
+});
+
 describe("what looks valid must be valid", () => {
   it("wants a real title line", () => {
     for (const title of ["## A ticket", "#<img src=x>", "#A ticket"]) {

@@ -84,11 +84,23 @@ function valueCount(data: unknown): number {
   return Object.values(data).reduce((n: number, child) => n + valueCount(child), 1);
 }
 
+/** Drop every `additionalProperties: false`: callers ignore unknown keys of a core-only view, so none may come first. */
+function opened(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(opened);
+  if (!isObject(node)) return node;
+  return Object.fromEntries(
+    Object.entries(node).filter(([k, v]) => k !== "additionalProperties" || v !== false).map(([k, v]) => [k, opened(v)]),
+  );
+}
+
+/** Core-only: likewise for the relation names, which are repo-owned keys of the top level. */
+const coreOnly = ({ additionalProperties: _, ...schema }: JsonObject): JsonObject => opened(schema) as JsonObject;
+
 /** Every way the data breaks the schema, or only the first for data and schemas of hostile size. */
-export function issuesOf({ schema, validate }: SchemaView, data: JsonObject): SchemaIssue[] {
+export function issuesOf({ schema, trusted, validate }: SchemaView, data: JsonObject): SchemaIssue[] {
   let run = validate;
   if (expandedSize(schema) * valueCount(data) > MAX_ERROR_WORK) {
-    run = failFast.get(schema) ?? compile(schema, false);
+    run = failFast.get(schema) ?? compile(trusted ? schema : coreOnly(schema), false);
     failFast.set(schema, run);
   }
   return run(data) ? [] : schemaIssues(run.errors ?? []);

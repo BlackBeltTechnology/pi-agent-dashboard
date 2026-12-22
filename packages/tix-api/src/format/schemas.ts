@@ -160,6 +160,42 @@ export function expandedSize(root: JsonObject): number {
   return size(root);
 }
 
+/**
+ * Cap on the `anyOf` / `oneOf` branches one value of a top-level property can try, with every `$ref` written out: ajv
+ * records an error for each failed branch of each list item. The largest template property has 16.
+ */
+const MAX_BRANCHES = 64;
+
+/** The top-level property with too many branches. Needs a schema without circular `$ref`; counts each node once. */
+function overBranched(root: JsonObject): string | undefined {
+  const counts = new Map<unknown, number>();
+  const count = (node: unknown): number => {
+    if (typeof node !== "object" || node === null) return 0;
+    const known = counts.get(node);
+    if (known !== undefined) return known;
+    const { anyOf, oneOf, $ref } = node as JsonObject;
+    const own = [anyOf, oneOf].flatMap((list) => (Array.isArray(list) ? list : [])).length;
+    const target = typeof $ref === "string" ? count(resolveRef($ref, root)) : 0;
+    const total = Object.values(node).reduce((sum: number, child) => sum + count(child), own + target);
+    counts.set(node, total);
+    return total;
+  };
+  const values = [...Object.entries(propertiesOf(root)), ["additionalProperties", root.additionalProperties] as const];
+  return values.find(([, node]) => count(node) > MAX_BRANCHES)?.[0];
+}
+
+/**
+ * A `$ref` to something that is no subschema, such as a value in `examples` or `const`. ajv would compile it, though
+ * the meta-schema never looked at it. Needs a schema that passed the meta-schema.
+ */
+function refIntoData(root: JsonObject): string | undefined {
+  const subschemas = new Set<unknown>();
+  walkSubschemas(root, "", (node) => void subschemas.add(node));
+  return walkSubschemas(root, "", ({ $ref }) =>
+    typeof $ref === "string" && !subschemas.has(resolveRef($ref, root)) ? JSON.stringify($ref) : undefined,
+  );
+}
+
 /** The first reason a repo schema is refused, or `undefined`. `template` is a parameter for tests only. */
 export function repoSchemaProblem(kind: Kind, schema: unknown, template = bundledSchema(kind)): string | undefined {
   if (!isObject(schema)) return "the schema is no JSON object";
@@ -169,6 +205,10 @@ export function repoSchemaProblem(kind: Kind, schema: unknown, template = bundle
   if (expandedSize(schema) > MAX_NODES) return `the schema holds more than ${MAX_NODES} subschemas and enum values, or a circular \`$ref\``;
   metaValidator ??= compile(BUNDLED.get("meta") as JsonObject, false);
   if (!metaValidator(schema)) return describeMetaError(metaValidator.errors ?? []);
+  const dataRef = refIntoData(schema);
+  if (dataRef !== undefined) return `the \`$ref\` ${dataRef} leads to a value, not to a subschema`;
+  const branched = overBranched(schema);
+  if (branched !== undefined) return `\`${branched}\` holds more than ${MAX_BRANCHES} \`anyOf\` / \`oneOf\` branches`;
   if (schema.$id !== `urn:ticket-common:${kind}`) return `\`$id\` must be urn:ticket-common:${kind}`;
   return (
     walkSubschemas(schema, "", (node, path) => nodeProblem(node, path)) ??

@@ -680,6 +680,18 @@ class TreeCheck {
 
   // ── relations across folders ───────────────────────────────────────────────
 
+  /** `<relation>\0<target>` of every relation of a fold, built once per fold. */
+  private readonly links = new WeakMap<object, ReadonlySet<string>>();
+
+  private hasLink(fold: NonNullable<FolderResult["fold"]>, rel: string, key: string): boolean {
+    let links = this.links.get(fold);
+    if (!links) {
+      links = new Set(fold.relations.map((r) => `${r.rel}\0${r.key}`));
+      this.links.set(fold, links);
+    }
+    return links.has(`${rel}\0${key}`);
+  }
+
   private checkRelations({ key, fold }: FolderResult, all: ReadonlyMap<string, FolderResult>, model: ConfigModel): void {
     if (!fold) return;
     const file = `tickets/${key}/events.jsonl`;
@@ -701,7 +713,7 @@ class TreeCheck {
       }
       const inverse = model.directions.resolve(rel)?.entry.inverse;
       if (!other.fold || inverse === undefined) continue;
-      if (!other.fold.relations.some((r) => r.rel === inverse && r.key === key)) {
+      if (!this.hasLink(other.fold, inverse, key)) {
         report("relation-asymmetric", `${key} is linked to ${target} by \`${rel}\`, but ${target} has no \`${inverse}\` link to ${key}`);
       }
     }
@@ -711,14 +723,17 @@ class TreeCheck {
   }
 }
 
+/** No system can check out a longer path; every prefix of one costs its length. */
+const MAX_PATH = 4096;
+
 /** Every directory of a tracked file that looks like an openspec change. */
 function changeDirectories(tracked: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
   for (const path of tracked) {
-    for (let at = path.indexOf("openspec/changes/"); at >= 0; at = path.indexOf("openspec/changes/", at + 1)) {
-      const from = at + "openspec/changes/".length;
-      for (let i = path.indexOf("/", from); i >= 0; i = path.indexOf("/", i + 1)) out.add(path.slice(0, i));
-    }
+    const at = path.indexOf("openspec/changes/");
+    if (at < 0) continue;
+    const from = at + "openspec/changes/".length;
+    for (let i = path.indexOf("/", from); i >= 0 && i <= MAX_PATH; i = path.indexOf("/", i + 1)) out.add(path.slice(0, i));
   }
   return out;
 }

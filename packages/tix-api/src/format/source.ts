@@ -35,6 +35,17 @@ export const MAX_PARSED_BYTES = 64 * 1024;
 
 const isThenable = (v: unknown): v is PromiseLike<unknown> => typeof (v as { then?: unknown } | null)?.then === "function";
 
+const ENTRY_TYPES: ReadonlySet<unknown> = new Set<EntryType>(["file", "directory", "symlink"]);
+
+/** The message of whatever an adapter threw, even when it cannot be printed. */
+function reasonOf(error: unknown): string {
+  try {
+    return error instanceof Error ? String(error.message) : String(error);
+  } catch {
+    return "unknown reason";
+  }
+}
+
 export interface FolderEntry {
   /** Names of the tracked files directly in the folder. */
   files: Set<string>;
@@ -89,13 +100,20 @@ export class Source {
       value.then(undefined, () => {});
       return this.fail(path, "the read adapter returned a promise; it must be synchronous");
     } catch (error) {
-      return this.fail(path, `the read failed: ${error instanceof Error ? error.message : String(error)}`);
+      return this.fail(path, `the read failed: ${reasonOf(error)}`);
     }
   }
 
   /** The entry's own type, asked once. */
   private typeOf(path: string): EntryType | undefined {
-    if (!this.types.has(path)) this.types.set(path, this.attempt(path, () => this.ref.adapter.type(path)));
+    if (!this.types.has(path)) {
+      const ask = (): EntryType | undefined => {
+        const type = this.ref.adapter.type(path);
+        if (type === undefined || isThenable(type) || ENTRY_TYPES.has(type)) return type;
+        throw new Error("the adapter returned no entry type");
+      };
+      this.types.set(path, this.attempt(path, ask));
+    }
     return this.types.get(path);
   }
 

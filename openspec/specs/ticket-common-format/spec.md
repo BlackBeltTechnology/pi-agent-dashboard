@@ -2002,11 +2002,15 @@ Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file und
 
 ### Requirement: Bounded repo schemas
 
-A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted with every `$ref` written out, at most 50 `anyOf` branches, and no circular, percent-encoded or dangling `$ref`; `format` SHALL be a format of `ajv-formats` other than `url` (quadratic) and `regex` (compiles tree content); `uniqueItems` SHALL be used only on items with a scalar `type`. Anything else SHALL be `meta-schema`. A `.frontmatter.yaml` SHALL hold at most 100 rules, whose globs know `*` (within one path segment) and `**` only.
+A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted with every `$ref` written out, at most 50 branches in one `anyOf` and 64 `anyOf` and `oneOf` branches in one top-level property (again with every `$ref` written out), and no circular, percent-encoded or dangling `$ref`; a `$ref` SHALL lead to a subschema, never to a value such as one in `examples`, `const` or `enum`; `format` SHALL be a format of `ajv-formats` other than `url` (quadratic) and `regex` (compiles tree content); `uniqueItems` SHALL be used only on items with a scalar `type`. Anything else SHALL be `meta-schema`. A `.frontmatter.yaml` SHALL hold at most 100 rules, whose globs know `*` (within one path segment) and `**` only.
 
 #### Scenario: Schema that doubles at every level
 - **WHEN** a 2 KiB repo `ticket.json` holds 27 `$defs`, each an `anyOf` of two `$ref`s to the previous one
 - **THEN** validation SHALL report `meta-schema` within 1 s and SHALL NOT compile it
+
+#### Scenario: Pattern hidden in an annotation
+- **WHEN** a repo `ticket.json` keeps `{type: string, pattern: "^(a+)+$"}` in the `examples` of one property and another property points to it by `$ref`
+- **THEN** validation SHALL report `meta-schema` and SHALL NOT compile it
 
 ### Requirement: Bounded diagnostics
 
