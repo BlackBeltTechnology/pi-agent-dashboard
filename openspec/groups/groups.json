@@ -14,9 +14,9 @@
       "order": 1
     },
     {
-      "id": "performance-optimizations",
-      "name": "Performance Optimizations",
-      "color": "#06b6d4",
+      "id": "ticketing-two-way-sync",
+      "name": "Ticketing — two-way sync",
+      "color": "#14b8a6",
       "order": 2
     },
     {
@@ -44,102 +44,102 @@
       "order": 6
     },
     {
-      "id": "ticketing-two-way-sync",
-      "name": "Ticketing — two-way sync",
-      "color": "#14b8a6",
-      "order": 7
-    },
-    {
       "id": "ui",
       "name": "Current",
       "color": "#22c55e",
-      "order": 8
+      "order": 7
     },
     {
       "id": "future",
       "name": "Future",
       "color": "#f97316",
-      "order": 9
+      "order": 8
     },
     {
       "id": "artcraft-craft-apps",
       "name": "ArtCraft Craft Apps",
-      "order": 10
+      "order": 9
     },
     {
       "id": "project-workflows",
       "name": "Project Workflows",
       "color": "#14b8a6",
-      "order": 11
+      "order": 10
     },
     {
       "id": "vault",
       "name": "Vault",
       "color": "#f97316",
-      "order": 12
+      "order": 11
     },
     {
       "id": "copilot-assistant",
       "name": "Copilot / Assistant",
-      "order": 13
+      "order": 12
     },
     {
       "id": "customer-web-chat",
       "name": "Customer Web Chat",
-      "order": 14
+      "order": 13
     },
     {
       "id": "ui-extensions",
       "name": "UI Extensions",
       "color": "#eab308",
-      "order": 15
+      "order": 14
     },
     {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
-      "order": 16
+      "order": 15
     },
     {
       "id": "digital-singn",
       "name": "Digital Sign",
       "color": "#3b82f6",
-      "order": 17
+      "order": 16
     },
     {
       "id": "connectors-oauth",
       "name": "Connectors & OAuth",
       "color": "#f59e0b",
-      "order": 18
+      "order": 17
     },
     {
       "id": "session-insight",
       "name": "Session Insight & Time-travel",
       "color": "#8b5cf6",
-      "order": 19
+      "order": 18
     },
     {
       "id": "onboarding-docs",
       "name": "Onboarding & Docs",
       "color": "#10b981",
-      "order": 20
+      "order": 19
     },
     {
       "id": "media-video",
       "name": "Media / Video",
       "color": "#ec4899",
-      "order": 21
+      "order": 20
     },
     {
       "id": "runtime-shell",
       "name": "Runtime & Shell",
       "color": "#64748b",
-      "order": 22
+      "order": 21
     },
     {
       "id": "remote-workers",
       "name": "Remote Workers",
       "color": "#14b8a6",
+      "order": 22
+    },
+    {
+      "id": "kb",
+      "name": "KB",
+      "color": "#a855f7",
       "order": 23
     }
   ],
@@ -473,12 +473,6 @@
     "add-ticket-common-format": "ticketing",
     "add-ticket-boardui": "ticketing",
     "fix-electron-updater-packaging": "electrun-execution",
-    "fix-monaco-eager-preload": "performance-optimizations",
-    "lazy-load-route-views-and-previews": "performance-optimizations",
-    "async-git-operations-on-http-routes": "performance-optimizations",
-    "chunked-jsonl-header-scan": "performance-optimizations",
-    "speed-up-vitest-suite": "performance-optimizations",
-    "move-mock-load-record-to-cache": "performance-optimizations",
     "add-bag-mode-plugin": "next-phase",
     "add-platform-scoped-plugin-requirements": "queue",
     "add-gemini-connected-app": "next-phase",
@@ -506,51 +500,35 @@
     "add-nested-worker-delegation": "remote-workers",
     "add-worker-extension-provisioning": "remote-workers",
     "add-worker-session-broker": "remote-workers",
-    "add-worker-agent-home-sync": "remote-workers"
+    "add-worker-agent-home-sync": "remote-workers",
+    "add-ticket-api": "ticketing",
+    "add-kb-scope-registry": "kb",
+    "extract-kb-scope-plugins": "kb"
   },
   "changeOrder": {
-    "queue": [
-      "bound-client-session-memory",
-      "add-client-environment-detection",
-      "burn-down-knip-dead-code-debt",
-      "add-electron-local-agent-browser",
-      "add-google-drive-picker",
-      "batch-google-product-changes",
-      "ship-google-builtin-app"
-    ],
-    "next-phase": [
-      "desktop-tape-replayer",
-      "add-cua-driver-backend",
-      "add-desktop-intent-router",
-      "add-bag-mode-plugin",
-      "add-gemini-connected-app"
-    ],
     "__ungrouped__": [
+      "calm-sidebar-and-session-header",
       "copy-tool-state-on-write",
+      "declarative-plugin-card-lines",
+      "harden-log-retention-and-meta-writes",
+      "redesign-sim-page-and-agent-checks",
+      "reduce-live-stream-bandwidth",
       "retest-plain-language-hard-battery",
       "track-pi-anthropic-tool-removal-fix",
       "ab-test-rlm-delegation-claim",
+      "add-embedded-browser-cookie-import",
       "worktree-init-confirm-over-ws"
     ],
-    "ticketing-two-way-sync": [
-      "add-ticket-common-format-two-way-sync",
-      "add-ticket-handling-tool-two-way-sync",
-      "ticket-handler-cli-two-way-sync",
-      "add-ticket-boardui-two-way-sync"
+    "ticketing": [
+      "add-ticket-api",
+      "add-ticket-boardui",
+      "add-ticket-common-format",
+      "add-ticket-handling-tool",
+      "ticket-handler-cli"
     ],
-    "decouple": [
-      "decouple-kb-plugin-core-hooks",
-      "decouple-browser-plugin-protocol",
-      "decouple-roles-plugin-bridge-wiring",
-      "decouple-automation-plugin-core-hooks",
-      "plugin-declared-route-tiers"
-    ],
-    "remote-workers": [
-      "add-remote-worker-delegation",
-      "add-nested-worker-delegation",
-      "add-worker-extension-provisioning",
-      "add-worker-session-broker",
-      "add-worker-agent-home-sync"
+    "kb": [
+      "add-kb-scope-registry",
+      "extract-kb-scope-plugins"
     ]
   }
 }
