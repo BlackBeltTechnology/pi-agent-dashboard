@@ -203,14 +203,15 @@ export function createUiBridge(deps: UiBridgeDeps): UiBridge {
     for (const { sessionId } of team.members) {
       if (sessionId && applied.get(sessionId) !== lead && fold(sessionId, lead)) applied.set(sessionId, lead);
     }
-    // Closed and every bound teammate unfolded: nothing left to follow.
-    if (lead === null && team.members.every((m) => !m.sessionId || applied.get(m.sessionId) === null)) refolds.delete(team.id);
   }
 
   /** The spawn-time folds of `team` are out of date: rewrite them now and keep them in step. */
   function moveFolds(team: Team): void {
-    if (!refolds.has(team.id)) refolds.set(team.id, new Map());
+    const applied = refolds.get(team.id) ?? new Map<string, string | null>();
+    refolds.set(team.id, applied);
     refold(team);
+    // Closed and every bound teammate unfolded: nothing left to follow.
+    if (team.status === "closed" && team.members.every((m) => !m.sessionId || applied.get(m.sessionId) === null)) refolds.delete(team.id);
   }
 
   // ── listeners (each isolated) ───────────────────────────────────────────────
