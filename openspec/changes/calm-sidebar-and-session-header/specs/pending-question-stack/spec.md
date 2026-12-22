@@ -4,13 +4,19 @@
 
 ### Requirement: Failed sessions are listed after questions
 
-The section SHALL list each session this browser's session row shows as failed, when it is not hidden, not ended, not working (streaming, retrying, resuming, compacting, running a tool), not needing input and has no open question. The entry SHALL show the failure reason. Failures SHALL be ordered newest first, after questions and before review entries. An entry SHALL leave when the session's error clears.
+The section SHALL list each session this browser's session row shows as failed, when it is not hidden, not ended, not working (streaming, retrying, resuming, compacting, running a tool), not needing input and has no open question. A session folded into another session's row (`agent-teams-card-section`) SHALL be judged by the row it would have. The entry SHALL show the failure reason. Failures SHALL be ordered newest first, after questions and before review entries. An entry SHALL leave when the session's error clears.
 
 #### Scenario: Turn failed after retries
 
 - **GIVEN** an idle session whose last turn failed with "Provider returned 529 overloaded"
 - **WHEN** the section renders
 - **THEN** it SHALL list the session once, after every question, with that reason
+
+#### Scenario: A folded team member fails
+
+- **GIVEN** a team member folded into the row of its lead
+- **WHEN** its turn fails
+- **THEN** the section SHALL list the member by its own name, and activating the entry SHALL open the member and reveal the row of its lead
 
 #### Scenario: Retry in flight
 
@@ -81,7 +87,7 @@ Notify-shaped prompt requests (which never enter the pending-prompt registry) SH
 
 ### Requirement: Unread sessions are listed for review
 
-After questions and failures, the "Waiting on you" section SHALL list each session in the browser's loaded session list that is unread, not hidden, not ended, not working (streaming, retrying, resuming, compacting, running a tool), not needing input, not failed, and has no open question. Working, failed and needing input are judged as this browser's session row judges them. Review entries SHALL be ordered by latest unread time, newest first, and SHALL count toward the same 5-entry limit as every other entry.
+After questions and failures, the "Waiting on you" section SHALL list each session in the browser's loaded session list that is unread, not hidden, not ended, not working (streaming, retrying, resuming, compacting, running a tool), not needing input, not failed, and has no open question. Working, failed and needing input are judged as this browser's session row judges them, or would for a folded session. Review entries SHALL be ordered by latest unread time, newest first, and SHALL count toward the same 5-entry limit as every other entry.
 
 #### Scenario: Turn finished while nobody watched
 

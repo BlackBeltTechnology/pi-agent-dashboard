@@ -7,9 +7,9 @@ See proposal.md for the motivation and `mockups/2026-12-22-calm-sidebar/ui-plan.
 What shapes the approach:
 
 - One component renders both layouts: the phone branch returns early at `packages/client/src/components/session/SessionCard.tsx:1239`, the desktop card starts at `SessionCard.tsx:1385`. Desktop core sections use `SessionSubcard` (`SessionSubcard.tsx:23`).
-- Folders are drawn by `renderGroup`, a closure inside `SessionList` (`SessionList.tsx:2036`), not by a component of its own.
-- `SessionList` gets only the ids of failed sessions. `App.tsx:2212` builds `errorSessionIds` from `state.lastError` and drops the message.
-- Rows are not memoized today, and `SessionList` reads the time once per render (`SessionList.tsx:452`). `reduce-client-per-event-cost` adds a clock to the list and decided against a memo per card.
+- Folders are drawn by `renderGroup`, a closure inside `SessionList` (`SessionList.tsx:2043`), not by a component of its own.
+- `SessionList` gets only the ids of failed sessions. `App.tsx:2216` builds `errorSessionIds` from `state.lastError` and drops the message.
+- Rows are not memoized today, and `SessionList` reads the time once per render (`SessionList.tsx:453`). `reduce-client-per-event-cost` adds a clock to the list and decided against a memo per card.
 - `GroupGitInfo` seeds a folder's git status from any session in the group, worktree sessions included (`SessionCard.tsx:619`); today that is hidden for a folder with one session.
 - Settings › Session cards shows a live preview of the real `SessionList` (`settings/pages/SessionCardsPreview.tsx:104`) and outlines the part a setting controls through `data-card-part`.
 - A missing effect value counts as on: `resolveCardSectionVisible` ends in `return true` (`packages/shared/src/card-sections.ts:276`).

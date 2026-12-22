@@ -280,6 +280,12 @@ Double-clicking the name of a session that can be renamed SHALL start an inline 
 ### Requirement: Plugin sections keep their own look
 Until plugins contribute lines, plugin sections SHALL render inside the row as they do today. On desktop, every section a plugin declares for the card, the status badges and the memory section SHALL render on every row, below its lines. Phone rows SHALL render none of them, as today. Worktree tool sections SHALL render on the selected row only, after the tasks line. Existing visibility settings SHALL keep applying to them.
 
+#### Scenario: Team members stay in the row of their lead
+
+- **GIVEN** an unselected lead session with two folded team members
+- **WHEN** its row renders on desktop
+- **THEN** its TEAM section SHALL be visible and its members selectable from it
+
 #### Scenario: Running flow on an unselected row
 
 - **GIVEN** an unselected session with a running flow that waits for an answer
