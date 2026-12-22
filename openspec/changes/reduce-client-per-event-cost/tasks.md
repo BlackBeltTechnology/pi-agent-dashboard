@@ -40,4 +40,4 @@
 - [x] 6.1 Run `npm test` and `npm run quality:changed`; verify both pass. Result: no failure from this change. Left over, all outside it: 2 Python suites (local Python install broken), 1 `pi-hermes-memory` version fixture, inherited Biome warnings, `team-app` type errors and z-layer findings that are also on `develop`
 - [x] 6.2 Repeat 1.1: verify 0 `SessionList` commits from a pure text stream, at most 1 store notification per session per frame, heap not above baseline; record in `measurements.md`
 - [x] 6.3 Check in the browser: goal badge, flows section, subagent cards, pending questions, time labels, and chat identical after reload; verify each and note it in `measurements.md`
-- [ ] 6.4 Run `review-code` before commit; verify findings are resolved
+- [x] 6.4 Run `review-code` before commit; verify findings are resolved
