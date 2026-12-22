@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-project-workflows
+    reason: Adds a different automation-run-lifecycle requirement (inline runs).
+  - change: add-worker-session-broker
+    reason: Touches server-openspec-polling and session-diff-extraction, but different requirements.
+# Changes that are related but impose no order.
+related: []
