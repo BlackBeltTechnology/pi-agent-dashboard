@@ -26,9 +26,14 @@ import { type CachedEvent, type ReplayCache, replayCache } from "./replay-cache.
  *  therefore authoritative; `live` is an unsolicited broadcast fan-out. */
 type RecordOrigin = "live" | "replay";
 
+/** A received event. `coalescedFrom` (live only, never persisted): the lowest
+ *  `seq` the server left out on purpose before this one.
+ *  See change: reduce-live-stream-bandwidth (D3). */
+type RecordedEvent = CachedEvent & { coalescedFrom?: number };
+
 export interface ReplayPersister {
   /** Append events (dedup by seq) and schedule a debounced persist. */
-  record(sessionId: string, events: CachedEvent[], origin: RecordOrigin): void;
+  record(sessionId: string, events: RecordedEvent[], origin: RecordOrigin): void;
   /** Replace the buffer wholesale (rehydrate seeding / replay reset). */
   seed(sessionId: string, events: CachedEvent[]): void;
   /** Clear buffer + delete the persisted entry (invalidation). Awaitable so a
@@ -45,7 +50,7 @@ export interface ReplayPersister {
 
 /** Append the events of `events` newer than `max` to `buf` (dedup by seq).
  *  Returns true when a live frame was dropped (a live seq gap). */
-function appendNewEvents(buf: CachedEvent[], events: CachedEvent[], origin: RecordOrigin, max: number): boolean {
+function appendNewEvents(buf: CachedEvent[], events: RecordedEvent[], origin: RecordOrigin, max: number): boolean {
   let gap = false;
   for (const e of events) {
     // A live subagent end the gateway deferred under back-pressure is a
@@ -60,9 +65,10 @@ function appendNewEvents(buf: CachedEvent[], events: CachedEvent[], origin: Reco
     if (e.seq <= max) continue;
     // Live frames are contiguous by construction, so a jump means a frame
     // was dropped (gateway back-pressure) and the cursor would skip it
-    // permanently. Replay-path gaps are legitimate (compaction) — exempt.
-    if (origin === "live" && max > 0 && e.seq > max + 1) gap = true;
-    buf.push(e);
+    // permanently. Replay-path gaps are legitimate (compaction) — exempt, and
+    // so is a declared omission, but only the part it declares.
+    if (origin === "live" && max > 0 && (e.coalescedFrom ?? e.seq) > max + 1) gap = true;
+    buf.push({ seq: e.seq, event: e.event });
     max = e.seq;
   }
   return gap;
@@ -126,7 +132,7 @@ export function createReplayPersister(
     );
   }
 
-  function record(sessionId: string, events: CachedEvent[], origin: RecordOrigin): void {
+  function record(sessionId: string, events: RecordedEvent[], origin: RecordOrigin): void {
     if (events.length === 0) return;
     const buf = buffers.get(sessionId) ?? [];
     const appendedFrom = buf.length;

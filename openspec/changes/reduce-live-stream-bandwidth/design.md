@@ -27,7 +27,21 @@ See proposal.md - Why. Checked in code:
 | Replay, remote, 10 sessions | 7.8 MB at 2000; 5.8 MB at 500 |
 | Browser JS heap, 12 sessions | 88–147 MB |
 
-Not measured yet: the split of `message_update` by sub-type (task 1.2). The design covers all of them.
+Sub-type split, from `scripts/measure-live-bandwidth.mjs` (30 s, one undeclared socket, no compression):
+
+| Measure | Local, 12 sessions, 2 streaming | Remote, 5 sessions, none streaming |
+|---|---|---|
+| Decoded | 140.1 kB/s | 0.0 kB/s |
+| Wire | 140.3 kB/s | 0.0 kB/s |
+| `toolcall_delta` | 524 frames, 95.0 kB/s, avg 5.4 kB | - |
+| `thinking_delta` | 99 frames, 15.5 kB/s, avg 4.7 kB | - |
+| `toolcall_end` | 15 frames, 3.1 kB/s | - |
+| `toolcall_start` | 14 frames, 2.1 kB/s | - |
+| `thinking_end` | 6 frames, 1.1 kB/s | - |
+| `text_end` | 2 frames, 0.4 kB/s | - |
+| `thinking_start` | 5 frames, 0.2 kB/s | - |
+
+The remote server was idle, so it gives no split. The local window was light (avg 5 kB per update against 39 kB in the first baseline) and held almost no text streaming. Tool-call deltas dominate: the bridge forwards them per token, and holding covers them.
 
 ## Goals / Non-Goals
 

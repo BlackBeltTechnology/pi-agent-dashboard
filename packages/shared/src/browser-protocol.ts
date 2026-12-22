@@ -211,6 +211,12 @@ export interface EventMessage {
   sessionId: string;
   seq: number;
   event: DashboardEvent;
+  /**
+   * Set when this streaming snapshot stands for earlier ones the server left out
+   * on purpose: the lowest omitted `seq`. Absent = nothing was omitted, so a
+   * `seq` jump without it is frame loss. See change: reduce-live-stream-bandwidth (D3).
+   */
+  coalescedFrom?: number;
 }
 
 export interface EventReplayMessage {
@@ -2353,6 +2359,19 @@ export interface SessionUnviewBrowserMessage {
   sessionId: string;
 }
 
+/**
+ * Browser → server: the FULL set of sessions whose transcript this page shows now
+ * (empty while the page is hidden). Sent on every connect and change. It opts the
+ * connection in to reduced live delivery: snapshots of other sessions are held
+ * and `message_update` drops duplicated content. No reply; a connection that
+ * never sends it gets the full stream. Distinct from `session_view`, which
+ * drives unread state. See change: reduce-live-stream-bandwidth (D1).
+ */
+export interface VisibleTranscriptsBrowserMessage {
+  type: "visible_transcripts";
+  sessionIds: string[];
+}
+
 export interface UiManagementBrowserMessage {
   type: "ui_management";
   sessionId: string;
@@ -2433,6 +2452,7 @@ export type BrowserToServerMessage =
   | UiManagementBrowserMessage
   | SessionViewBrowserMessage
   | SessionUnviewBrowserMessage
+  | VisibleTranscriptsBrowserMessage
   | KillProcessBrowserMessage
   | PluginActionMessage
   | ClearFollowupEntriesFromBrowserMessage

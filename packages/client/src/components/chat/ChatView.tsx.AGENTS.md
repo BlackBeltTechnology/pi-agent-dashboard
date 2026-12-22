@@ -100,3 +100,5 @@ See change: fix-chat-transcript-layout (D6) — one `ResizeObserver` on `chat-sc
 
 Row gating passes `getClaimDisplayCategory(tool, slotRegistry)` to `toolCallPrefKey`; `isRowVisible` deps include `slotRegistry`, `claimsVersion`. See change: externalize-flows-and-subagents.
 - Tool-row visibility via `isToolCallKindVisible` (stored `toolCalls.<key>`, else declared category default). See change: externalize-flows-and-subagents (phase 7). Tour anchors: I-transcript (scroll container). Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.
+
+Registers `sessionId` in `lib/session/visible-transcripts.ts` while mounted (route view and `ui:chat-view`). See change: reduce-live-stream-bandwidth.

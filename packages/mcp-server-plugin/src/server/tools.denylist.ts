@@ -285,6 +285,7 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "unfavorite_model", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "unpin_directory", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "unsubscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
+  { pattern: "visible_transcripts", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "watch_files", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "worktree_init_subscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "worktree_init_unsubscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },

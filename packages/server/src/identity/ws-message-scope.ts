@@ -134,6 +134,7 @@ export const NON_SESSION_MESSAGES: ReadonlySet<string> = new Set([
   "ui_management",
   "unfavorite_model",
   "unpin_directory",
+  "visible_transcripts",
   "watch_files",
   "worktree_init_subscribe",
   "worktree_init_unsubscribe",

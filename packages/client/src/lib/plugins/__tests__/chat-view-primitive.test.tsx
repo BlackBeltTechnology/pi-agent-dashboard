@@ -14,6 +14,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
 import { createInitialState, reduceEvent } from "../../chat/event-reducer.js";
+import { visibleTranscriptIds } from "../../session/visible-transcripts.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
 beforeAll(() => {
@@ -58,6 +59,14 @@ function mount(readOnly?: boolean) {
 }
 
 describe("ui:chat-view", () => {
+  // See change: reduce-live-stream-bandwidth (D5).
+  it("registers its session as an on-screen transcript while mounted", () => {
+    const view = mount(true);
+    expect(visibleTranscriptIds()).toEqual(["s1"]);
+    view.unmount();
+    expect(visibleTranscriptIds()).toEqual([]);
+  });
+
   beforeEach(() => {
     __resetSessionEventsStoreForTests();
     publishSessionEvents("s1", [userMsg(1, "hello from s1"), userMsg(2, "second line")]);

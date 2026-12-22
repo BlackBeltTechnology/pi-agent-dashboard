@@ -23,14 +23,14 @@
 import type { DashboardEvent } from "./types.js";
 
 /** Same predicate as the server's replay compaction (`replay-compaction.ts`). */
-function isThinkingUpdate(event: DashboardEvent): boolean {
+export function isThinkingUpdate(event: DashboardEvent): boolean {
   if (event.eventType !== "message_update") return false;
   const ame = event.data?.assistantMessageEvent as { type?: unknown } | undefined;
   return typeof ame?.type === "string" && ame.type.startsWith("thinking");
 }
 
 /** A non-thinking update the reducer reads as a snapshot (overwrites `streamingText`). */
-function isTextSnapshot(event: DashboardEvent): boolean {
+export function isTextSnapshot(event: DashboardEvent): boolean {
   if (event.eventType !== "message_update" || isThinkingUpdate(event)) return false;
   return (event.data?.message as { role?: unknown } | null | undefined)?.role === "assistant";
 }

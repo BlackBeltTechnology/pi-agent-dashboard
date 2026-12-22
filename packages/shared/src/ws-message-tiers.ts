@@ -35,6 +35,7 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   sessions_page: "observe",
   subscribe: "observe",
   unsubscribe: "observe",
+  visible_transcripts: "observe",
   watch_files: "observe",
   worktree_init_subscribe: "observe",
   worktree_init_unsubscribe: "observe",

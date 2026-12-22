@@ -66,6 +66,8 @@ const WS_ROADS: Readonly<Record<string, readonly [HostAction, string]>> = {
   favorite_model: ["config.write", "config"],
   unfavorite_model: ["config.write", "config"],
   ui_management: ["config.write", "config"],
+  // this tab's on-screen transcripts: returns nothing, changes only the sender's delivery (a denied one keeps the full stream)
+  visible_transcripts: ["config.read", "config"],
   // providers / catalogues
   request_models: ["providers.read", "providers"],
   request_providers: ["providers.read", "providers"],
