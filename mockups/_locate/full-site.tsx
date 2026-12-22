@@ -74,7 +74,7 @@ export function FullSite({ main, pinned, openFolderMenu, relabel, folderAction, 
     const r = createSlotRegistry();
     if (plugins) {
       for (const e of PLUGIN_REGISTRY) {
-        r.registerPlugin({ id: e.manifest.id, displayName: e.manifest.displayName, eventTypes: e.manifest.eventTypes });
+        r.registerPlugin({ id: e.manifest.id, displayName: e.manifest.displayName, eventTypes: e.manifest.eventTypes, cardSections: e.manifest.cardSections });
         for (const c of e.claims) r.addClaim(c);
       }
     }

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { ActionRegistry } from "../server/action-registry.js";
 import { buildRunDispatch, buildRunPrompt, createEngine, effectiveVisibility } from "../server/engine.js";
 import { collectFolderScopeBases } from "../server/folder-scope-contributions.js";
@@ -23,7 +24,6 @@ import {
   startRun as storeStartRun,
 } from "../server/run-store.js";
 import type { DiscoveredAutomation, RunRecord } from "../shared/automation-types.js";
-import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 
 /** `@` provider double over a fixed alias map (since P4 `@` refs expand through `model.aliases`). */
 const mapAliases = (roles: Record<string, string>) => createMapServerAliasProvider(() => roles);
@@ -1485,5 +1485,63 @@ describe("engine orphan definition + live stop outcomes", () => {
     expect(outs).toEqual(["unconfirmed", "unconfirmed", "unconfirmed"]);
     expect((await children(repo, "dup", runId))[0]!.error).toContain("may still be running");
     engine.dispose();
+  });
+});
+
+// See change: reduce-server-main-thread-work (refresh summary logs only changes).
+describe("refresh logs only changes", () => {
+  function write(name: string): string {
+    const dir = path.join(repo, ".pi", "automation", name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "prompt.md"), "do the thing");
+    fs.writeFileSync(
+      path.join(dir, "automation.yaml"),
+      `on: { kind: schedule, cron: "* * * * *" }\naction: { kind: prompt, prompt: ./prompt.md }\nmodel: "@fast"\nmode: local\n`,
+    );
+    return dir;
+  }
+
+  it("logs the summary on add, remove and scope-count change only", () => {
+    const logs: string[] = [];
+    const extra = fs.mkdtempSync(path.join(os.tmpdir(), "auto-refresh-"));
+    const scopes = [{ base: repo, scope: "folder" as const }];
+    const engine = createEngine({
+      spawnSession: async () => ({ success: true, spawnToken: "tok" }),
+      listScopes: () => scopes,
+      config: () => ({
+        defaultVisibility: "hidden",
+        retention: 100,
+        scanFolder: true,
+        scanGlobal: false,
+        maxRunAgeMs: 30 * 60 * 1000,
+      }),
+      aliases: () => mapAliases({ fast: "m" }),
+      log: (m: string) => logs.push(m),
+      warn: () => {},
+    });
+    const summaries = () => logs.filter((l) => /\[engine\] armed \d+ automation/.test(l));
+    try {
+      const dir = write("one");
+      engine.refresh();
+      engine.refresh();
+      expect(summaries()).toHaveLength(1);
+
+      write("two");
+      engine.refresh();
+      expect(summaries()).toHaveLength(2);
+
+      fs.rmSync(dir, { recursive: true, force: true });
+      engine.refresh();
+      expect(summaries()).toHaveLength(3);
+
+      scopes.push({ base: extra, scope: "folder" as const });
+      engine.refresh();
+      expect(summaries()).toHaveLength(4);
+      engine.refresh();
+      expect(summaries()).toHaveLength(4);
+    } finally {
+      engine.dispose();
+      fs.rmSync(extra, { recursive: true, force: true });
+    }
   });
 });

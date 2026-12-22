@@ -37,3 +37,9 @@ export function teamRoleOf(session: unknown): TeamRole | null {
 export function isTeamSession(session: unknown): boolean {
   return teamRoleOf(session) !== null;
 }
+
+/** A member session's display name without the team snapshot: its team stamp, then its session name. */
+export function memberNameOf(session: { name?: string } | undefined): string | undefined {
+  const role = teamRoleOf(session);
+  return (role?.kind === "member" ? role.name : undefined) ?? session?.name;
+}

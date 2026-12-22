@@ -24,7 +24,7 @@ import { TeamHeader } from "./TeamHeader.js";
 import { TABS, type TeamTab, TeamTabs, tabId, tabPanelId } from "./TeamTabs.js";
 import { useTeamControls } from "./team-controls.js";
 import { TeamsFeeder } from "./teams-feeder.js";
-import { useSessionLookup, useTeamEntry } from "./teams-hooks.js";
+import { useSessionTeam } from "./teams-hooks.js";
 import { type TeamsStore, teamsStore } from "./teams-store.js";
 import { BTN, Empty, useViewT } from "./view-kit.js";
 
@@ -152,29 +152,26 @@ export function TeamViewClaim({ params, onBack, store = teamsStore }: TeamViewPr
   const t = useViewT();
   const sessionId = params.sessionId ?? "";
   const back = onBack ?? (() => undefined);
-  const lookup = useSessionLookup(sessionId, store);
-  const teamId = lookup?.teamId ?? undefined;
-  const entry = useTeamEntry(teamId, store);
-  const snapshot = entry?.snapshot;
+  const { phase, snapshot, stale, retry } = useSessionTeam(sessionId, store);
 
   let body: ReactElement;
   if (snapshot) {
-    body = <ReadyView snap={snapshot} stale={entry?.stale === true} sessionId={sessionId} store={store} onBack={back} />;
-  } else if (!lookup || lookup.phase === "loading" || (lookup.phase === "resolved" && lookup.teamId && (!entry || entry.phase === "loading"))) {
+    body = <ReadyView snap={snapshot} stale={stale} sessionId={sessionId} store={store} onBack={back} />;
+  } else if (phase === "loading") {
     body = (
       <StateFrame onBack={back}>
         <Skeleton />
       </StateFrame>
     );
-  } else if (lookup.phase === "error" || entry?.phase === "error") {
+  } else if (phase === "error") {
     body = (
       <StateFrame onBack={back}>
-        <SettingsNotice tone="error" testId="team-error" onRetry={() => (lookup.phase === "error" ? store.retrySession(sessionId) : teamId && store.retryTeam(teamId))} retryLabel={t("common.retry")}>
+        <SettingsNotice tone="error" testId="team-error" onRetry={retry} retryLabel={t("common.retry")}>
           <span className="font-semibold">{t("error.title")}</span> {t("error.hint")}
         </SettingsNotice>
       </StateFrame>
     );
-  } else if (entry?.phase === "not_found") {
+  } else if (phase === "not_found") {
     body = (
       <StateFrame onBack={back}>
         <Empty testId="team-not-found" title={t("notFound.title")} hint={t("notFound.hint")} />

@@ -13,8 +13,13 @@
 
 
 export {
+  // Browser alias registry (extract-roles-from-core D3): root mirrors `./host` (surface-split rule); import from `/host`.
+  // Plugin registration (`registerAliasProvider`, provider types) comes from `./public.js`.
+  type AliasResolution,
   /** @deprecated Import `AnchoredPopoverSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   AnchoredPopoverSlot,
+  aliasScope,
+  aliasTabVisible,
   /** @deprecated Import `applyPluginConfigUpdate` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   applyPluginConfigUpdate,
   /** @deprecated Import `buildGraph` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -81,10 +86,16 @@ export {
   FolderMenuProvider,
   /** @deprecated Import `FolderMenuStore` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type FolderMenuStore,
-  /** @deprecated Import `findEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  findEditorPaneTabClaim,
+  /** @deprecated Import `FolderSettingsPageBadgeSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageBadgeSlot,
+  /** @deprecated Import `FolderSettingsPageProvider` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageProvider,
+  /** @deprecated Import `FolderSettingsPageSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  FolderSettingsPageSlot,
   /** @deprecated Import `findCustomEntryProjector` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
   findCustomEntryProjector,
+  /** @deprecated Import `findEditorPaneTabClaim` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  findEditorPaneTabClaim,
   /** @deprecated Import `findFinalizerForEventType` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
   findFinalizerForEventType,
   /** @deprecated Import `findPluginSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
@@ -111,12 +122,17 @@ export {
   type Graph,
   /** @deprecated Import `GraphNode` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type GraphNode,
+  getAliasRegistryVersion,
+  // Home-verb handler registry (extract-roles-from-core D10): root mirrors `./host`; import from `/host`.
+  // Plugin registration (`registerHomeVerbHandler`, handler types) comes from `./public.js`.
+  getHomeVerbHandler,
   /** @deprecated Import `getPluginConfig` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   getPluginConfig,
   /** @deprecated Import `getPromptComponentInfo` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   getPromptComponentInfo,
   /** @deprecated Import `getSlotClaimsVersion` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   getSlotClaimsVersion,
+  hasAliasProvider,
   /** @deprecated Import `IntentActionSender` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type IntentActionSender,
   /** @deprecated Import `IntentKey` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -145,8 +161,10 @@ export {
   isWidgetBarPrompt,
   /** @deprecated Import `keyToString` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   keyToString,
+  listAliases,
   /** @deprecated Import `listToolRowFinalizers` from `@blackbelt-technology/dashboard-plugin-runtime/host`. Removed after one minor release. */
   listToolRowFinalizers,
+  markClientPluginsLoaded,
   /** @deprecated Import `PluginActivationSummary` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type PluginActivationSummary,
   /** @deprecated Import `PluginCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -171,22 +189,8 @@ export {
   type RegisteredFolderMenuItem,
   /** @deprecated Import `RegisteredSource` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type RegisteredSource,
-  /** @deprecated Import `FolderSettingsPageBadgeSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  FolderSettingsPageBadgeSlot,
-  /** @deprecated Import `FolderSettingsPageProvider` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  FolderSettingsPageProvider,
-  /** @deprecated Import `FolderSettingsPageSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  FolderSettingsPageSlot,
   /** @deprecated Import `ResolvedFolderMenuItem` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type ResolvedFolderMenuItem,
-  /** @deprecated Import `resolveFolderMenuHomePages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  resolveFolderMenuHomePages,
-  /** @deprecated Import `resolveSaveLabel` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  resolveSaveLabel,
-  /** @deprecated Import `useFolderSettingsPages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  useFolderSettingsPages,
-  /** @deprecated Import `useResolvedFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  useResolvedFolderMenuItems,
   /** @deprecated Import `ResourcePageSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ResourcePageSectionSlot,
   /** @deprecated Import `ReturnTarget` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -201,6 +205,11 @@ export {
   registerSessionEventReducer,
   /** @deprecated Import `registerToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   registerToolRowFinalizer,
+  resolveAlias,
+  /** @deprecated Import `resolveFolderMenuHomePages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  resolveFolderMenuHomePages,
+  /** @deprecated Import `resolveSaveLabel` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  resolveSaveLabel,
   /** @deprecated Import `returnPillLabel` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   returnPillLabel,
   /** @deprecated Import `SessionCardActionBarSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -239,10 +248,13 @@ export {
   type SlotRegistry,
   /** @deprecated Import `selectFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   selectFolderMenuItems,
+  setAliasProviderEnabledSet,
+  setHomeVerbEnabledSet,
   /** @deprecated Import `setSender` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   setSender,
   /** @deprecated Import `setSessionReducerEnabledSet` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   setSessionReducerEnabledSet,
+  subscribeAliasRegistry,
   /** @deprecated Import `subscribeSessionDataKey` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   subscribeSessionDataKey,
   /** @deprecated Import `subscribeSlotClaimsVersion` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -263,6 +275,12 @@ export {
   UnknownPrimitive,
   /** @deprecated Import `unregisterSessionReducers` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   unregisterSessionReducers,
+  useAliasList,
+  useAliasRegistryVersion,
+  useAliasResolution,
+  useAliasTabVisible,
+  /** @deprecated Import `useCardSectionHasContent` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useCardSectionHasContent,
   /** @deprecated Import `useDeclaredCardSections` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useDeclaredCardSections,
   /** @deprecated Import `useDeclaredToolCallCategories` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -275,10 +293,14 @@ export {
   useFolderMenuRefreshRunner,
   /** @deprecated Import `useFolderMenuStore` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useFolderMenuStore,
+  /** @deprecated Import `useFolderSettingsPages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useFolderSettingsPages,
   /** @deprecated Import `useHasWidgetBarPrompt` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useHasWidgetBarPrompt,
   /** @deprecated Import `usePluginSettingsPageId` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   usePluginSettingsPageId,
+  /** @deprecated Import `useResolvedFolderMenuItems` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  useResolvedFolderMenuItems,
   /** @deprecated Import `useShellOverlayRouteDepth` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   useShellOverlayRouteDepth,
   /** @deprecated Import `useShellOverlayRouteMatched` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -309,25 +331,5 @@ export {
   WorkspaceActionBarSlot,
   /** @deprecated Import `WorktreeCardSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   WorktreeCardSectionSlot,
-  // Browser alias registry (extract-roles-from-core D3): root mirrors `./host` (surface-split rule); import from `/host`.
-  // Plugin registration (`registerAliasProvider`, provider types) comes from `./public.js`.
-  type AliasResolution,
-  aliasScope,
-  aliasTabVisible,
-  getAliasRegistryVersion,
-  hasAliasProvider,
-  listAliases,
-  markClientPluginsLoaded,
-  resolveAlias,
-  setAliasProviderEnabledSet,
-  subscribeAliasRegistry,
-  useAliasList,
-  useAliasRegistryVersion,
-  useAliasResolution,
-  useAliasTabVisible,
-  // Home-verb handler registry (extract-roles-from-core D10): root mirrors `./host`; import from `/host`.
-  // Plugin registration (`registerHomeVerbHandler`, handler types) comes from `./public.js`.
-  getHomeVerbHandler,
-  setHomeVerbEnabledSet,
 } from "./host.js";
 export * from "./public.js";

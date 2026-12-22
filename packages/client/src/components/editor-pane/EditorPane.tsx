@@ -345,7 +345,12 @@ export function EditorPane() {
               path={activeTab.path}
               sessionId={sessionId}
               isActive
-              onClose={() => dispatch({ type: "closeTab", index: activeIdx })}
+              onClose={(opts) => {
+                dispatch({ type: "closeTab", index: activeIdx });
+                // The body's own Close ends the side-by-side view (its `collapse`); a tab-strip
+                // close keeps the pane on its empty state. See change: agent-teams-docked-panel.
+                if (opts?.collapse && stateRef.current.openFiles.length <= 1) updateSplit({ mode: "closed" });
+              }}
             />
           ) : PseudoTabViewerComponent ? (
             // A live-server tab keeps per-target state (framed target, token, policy): key it by tab path so

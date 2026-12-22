@@ -12,7 +12,12 @@ export const TEAM_VIEW_PARENT_ROUTE = "/session/:sessionId";
 /** REST prefix of this plugin (core's `API_PREFIX`). */
 export const TEAMS_API = "/api/plugins/agent-teams";
 
+/** URL of a session's own chat. */
+export function sessionPath(sessionId: string): string {
+  return `/session/${encodeURIComponent(sessionId)}`;
+}
+
 /** Team view URL of a session (lead or teammate): `/session/<encoded id>/team`. */
 export function teamViewPath(sessionId: string): string {
-  return `/session/${encodeURIComponent(sessionId)}/team`;
+  return `${sessionPath(sessionId)}/team`;
 }

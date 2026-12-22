@@ -22,7 +22,13 @@
 import { isMainThread, parentPort } from "node:worker_threads";
 import { replayEntriesAsEvents } from "@blackbelt-technology/pi-dashboard-shared/state-replay.js";
 import { projectDiffEvents } from "./session-diff-source.js";
-import { loadSessionEntries, parseSessionEntries, splitTranscriptLines } from "./session-file-reader.js";
+import {
+  findSessionCustomEntry,
+  findSessionToolCallPayload,
+  loadSessionEntries,
+  parseSessionEntries,
+  splitTranscriptLines,
+} from "./session-file-reader.js";
 
 export interface SessionLoadRequest {
   jobId: number;
@@ -54,6 +60,12 @@ export interface SessionLoadRequest {
    * transcript. See change: fix-session-diff-durable-source.
    */
   mode?: "diff-events";
+  /**
+   * Single-payload lookup instead of a replay: the matched payload comes back
+   * in `lookup` (`null` when not found) and `events` is empty. File arm only.
+   * See change: reduce-server-main-thread-work.
+   */
+  lookup?: { kind: "tool-call" | "custom-entry"; id: string };
   /** Per-field string cap for the projection's tool `args` (mirrors the
    *  store's `maxStringFieldSize`; `<= 0` disables truncation). */
   maxStringSize?: number;
@@ -75,6 +87,8 @@ export interface SessionLoadResult {
   success: boolean;
   events: LoadedEvent[];
   error?: string;
+  /** The thrown error's `code` (e.g. `EISDIR`), so a route can re-raise it. */
+  errorCode?: string;
   /** Parsed entry count — telemetry for the hydration sample. Omitted on the
    *  failure path. Additive; not part of the event-parity contract. */
   entryCount?: number;
@@ -85,6 +99,8 @@ export interface SessionLoadResult {
   /** Max timestamp over ALL transcript entries. Only set in `"diff-events"`
    *  mode; used to clamp an ended session's open Bash window. */
   lastEntryTs?: number;
+  /** Result of a `lookup` request: exactly what the matching `find*` returned. */
+  lookup?: ReturnType<typeof findSessionToolCallPayload> | ReturnType<typeof findSessionCustomEntry>;
   /** Declared plugin entries replayed (health counter). */
   pluginEntriesReplayed?: number;
 }
@@ -107,10 +123,14 @@ export function loadAndReplay(req: SessionLoadRequest): SessionLoadResult {
   // resolved to a transcript, and picking one would silently hydrate the wrong
   // one — so it is a refusal, not a guess. See change:
   // offload-retained-transcript-replay (D1).
-  if (hasFile === hasRaw) {
+  if (hasFile === hasRaw || (req.lookup && !hasFile)) {
     return { jobId, success: false, events: [], error: "invalid_request" };
   }
   try {
+    if (req.lookup) {
+      const find = req.lookup.kind === "tool-call" ? findSessionToolCallPayload : findSessionCustomEntry;
+      return { jobId, success: true, events: [], lookup: find(sessionFile as string, req.lookup.id) };
+    }
     const entries = hasRaw
       ? parseSessionEntries(splitTranscriptLines(raw as string))
       : loadSessionEntries(sessionFile as string);
@@ -134,7 +154,7 @@ export function loadAndReplay(req: SessionLoadRequest): SessionLoadResult {
     };
   } catch (err: any) {
     const error = err?.code === "ENOENT" ? "file_not_found" : (err?.message ?? "parse_error");
-    return { jobId, success: false, events: [], error };
+    return { jobId, success: false, events: [], error, ...(err?.code ? { errorCode: String(err.code) } : {}) };
   }
 }
 

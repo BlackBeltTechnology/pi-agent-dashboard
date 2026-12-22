@@ -120,6 +120,23 @@ export function useSlotHasVisibleClaimsForSession(
 }
 
 /**
+ * Does this session's card have content for a declared card section, i.e. the plugin that
+ * declares `sectionId` holds a claim in its slot that renders for the session? Same rule as
+ * the declared subcards; the user's section visibility is the caller's. Returned as a
+ * function so a list can ask for many sessions. See change: agent-teams-docked-panel.
+ */
+export function useCardSectionHasContent(): (sectionId: string, session: DashboardSession) => boolean {
+  const version = useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is the trigger, claims are read from the registry
+  return useCallback(
+    (sectionId, session) =>
+      registry?.getCardSections().some((s) => s.id === sectionId && forSessionRendered(registry.getClaims(s.slot as SlotId), session).some((c) => c.pluginId === s.pluginId)) ?? false,
+    [registry, version],
+  );
+}
+
+/**
  * Sorted, de-duplicated ids of plugins claiming `slotId` (session-agnostic).
  * Drives the generated per-plugin rows in the card-sections settings.
  * See change: add-focus-mode-and-card-block-toggles (design D3).

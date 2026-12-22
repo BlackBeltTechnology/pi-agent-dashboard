@@ -37,8 +37,10 @@ import { useMobile } from "@blackbelt-technology/pi-dashboard-client-utils/useMo
 import { ZoomControls } from "@blackbelt-technology/pi-dashboard-client-utils/ZoomControls";
 import type {
   UiActionListMenuState,
+  UiChatViewProps,
   UiConfirmDialogProps,
   UiOAuthFlowViewProps,
+  UiPathPickerDialogProps,
   UiThinkingBlockProps,
   UiToolCallStepProps,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
@@ -50,10 +52,8 @@ import { ThinkingBlock } from "../../components/chat/ThinkingBlock.js";
 import { ToolCallStep } from "../../components/chat/ToolCallStep.js";
 import { MarkdownContent } from "../../components/preview/MarkdownContent.js";
 import { LogBlock } from "../../components/primitives/LogBlock.js";
-import { PathPickerDialog } from "../../components/primitives/PathPickerDialog.js";
 import { ElapsedBadge } from "../../components/session/ElapsedBadge.js";
 import { makeToolContext } from "../../components/tool-renderers/make-tool-context.js";
-import { ChatViewPrimitive } from "./chat-view-primitive.js";
 import { ModelSelectorPrimitive, ThinkingLevelSelectorPrimitive } from "./shell-primitives.js";
 
 // `confirmDialog` primitive — re-skinned over the unified `Confirm`/`Dialog`
@@ -118,6 +118,25 @@ const OAuthFlowViewPrimitive = (props: UiOAuthFlowViewProps) => (
   </Suspense>
 );
 
+// `chatView` renders only inside plugin surfaces that show another session (e.g. a pane tab), never on the cold
+// landing: same on-demand load, same cap. See change: agent-teams-docked-panel.
+const LazyChatView = lazy(() => import("./chat-view-primitive.js").then((m) => ({ default: m.ChatViewPrimitive })));
+const ChatViewPrimitive = (props: UiChatViewProps) => (
+  <Suspense fallback={null}>
+    <LazyChatView {...props} />
+  </Suspense>
+);
+
+// `pathPicker` opens only from a click in a plugin settings page: same on-demand load, same cap.
+// See change: agent-teams-docked-panel.
+const LazyPathPickerDialog = lazy(() => import("../../components/primitives/PathPickerDialog.js").then((m) => ({ default: m.PathPickerDialog })));
+const PathPickerDialogPrimitive = (props: UiPathPickerDialogProps) =>
+  props.open ? (
+    <Suspense fallback={null}>
+      <LazyPathPickerDialog {...props} />
+    </Suspense>
+  ) : null;
+
 /** Build the registry with every `UI_PRIMITIVE_KEYS` entry registered. No parameters. */
 export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   const registry = createUiPrimitiveRegistry();
@@ -139,7 +158,7 @@ export function createHostPrimitiveRegistry(): UiPrimitiveRegistry {
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.oauthFlow, OAuthFlowViewPrimitive);
   // Folder picker for plugin settings (transient input; soft hook only).
   // See change: improve-kb-settings-sources-and-search.
-  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.pathPicker, PathPickerDialog);
+  registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.pathPicker, PathPickerDialogPrimitive);
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.toolCallStep, ToolCallStepPrimitive);
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.modelSelector, ModelSelectorPrimitive);
   registerUiPrimitive(registry, UI_PRIMITIVE_KEYS.thinkingLevelSelector, ThinkingLevelSelectorPrimitive);

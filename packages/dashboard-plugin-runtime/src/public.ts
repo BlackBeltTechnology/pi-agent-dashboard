@@ -87,6 +87,7 @@ export {
   usePluginRouter,
   usePluginSend,
   usePluginSocket,
+  useSelectedSessionId,
   useSessionData,
   useSessionEvents,
   useSessionInteractiveRequests,

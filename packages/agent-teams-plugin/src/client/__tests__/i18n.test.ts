@@ -64,8 +64,8 @@ describe("eager catalog is badge labels only (S101, D9)", () => {
 });
 
 describe("client entry barrel (S132)", () => {
-  it("exports the catalog, the badge component and its predicate — nothing else (lazy claims stay out)", () => {
-    expect(Object.keys(entry).sort()).toEqual(["TeamBadge", "catalog", "isTeamSession"]);
+  it("exports the catalog, the badge and chat-tab label components and the predicates — nothing else (lazy claims stay out)", () => {
+    expect(Object.keys(entry).sort()).toEqual(["TeamBadge", "TeamChatLabel", "catalog", "isMemberViewOpen", "isTeamSession"]);
     expect(entry.catalog).toBe(catalog);
   });
 
