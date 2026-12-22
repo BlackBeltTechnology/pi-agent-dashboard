@@ -1977,7 +1977,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 
 ### Requirement: Bounded untrusted input
 
-Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file under `tickets/` over 8 MiB SHALL be errors. Sizes SHALL count the UTF-8 bytes of content: frontmatter = the bytes between the `---` delimiter lines (exclusive), an event line = its bytes excluding the terminating `\n`; 1 KiB = 1024 bytes, 1 MiB = 1024 KiB. The number of events in a file SHALL NOT be capped.
+Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file under `tickets/` over 8 MiB SHALL be errors. Sizes SHALL count the UTF-8 bytes of content: frontmatter = the bytes between the `---` delimiter lines (exclusive), an event line = its bytes excluding the terminating `\n`; 1 KiB = 1024 bytes, 1 MiB = 1024 KiB. The number of events in a file SHALL NOT be capped. A file of a comparison base over its limit SHALL be a `size-limit` error too and SHALL NOT be compared, attachments excepted.
 
 #### Scenario: Size limits at the boundary
 - **WHEN** a frontmatter block holds 65 536 bytes and an event line 16 384 bytes, and in a variant 65 537 and 16 385 bytes

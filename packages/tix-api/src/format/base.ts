@@ -7,7 +7,7 @@ import { parseEvents, type TicketEvent } from "./events.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { keyPrefix } from "./shapes.js";
-import { decodeLines, decodeUtf8, type FolderEntry, MAX_PARSED_BYTES, Source, type TreeRef } from "./source.js";
+import { decodeLines, decodeUtf8, type FolderEntry, MAX_FILE_BYTES, MAX_PARSED_BYTES, Source, type TreeRef } from "./source.js";
 import { toLf } from "./text.js";
 import { parseYamlFile } from "./yaml-file.js";
 
@@ -52,8 +52,8 @@ export class BaseCheck {
   /** The base's `config.yaml`, when it has a readable one. */
   config(): ConfigModel | undefined {
     if (this.model === null) {
-      const bytes = this.source.tracked.has(CONFIG_FILE) ? this.source.bytes(CONFIG_FILE) : undefined;
-      const text = bytes && bytes.length <= MAX_PARSED_BYTES ? decodeUtf8(bytes) : undefined;
+      const bytes = this.source.tracked.has(CONFIG_FILE) ? this.source.boundedBytes(CONFIG_FILE, MAX_PARSED_BYTES) : undefined;
+      const text = bytes && decodeUtf8(bytes);
       const data = text === undefined ? undefined : parseYamlFile(text, CONFIG_FILE).data;
       this.model = data && configModel(data);
     }
@@ -61,7 +61,7 @@ export class BaseCheck {
   }
 
   private textOf(source: Source, path: string): string | undefined {
-    const bytes = source.tracked.has(path) ? source.bytes(path) : undefined;
+    const bytes = source.tracked.has(path) ? source.boundedBytes(path, MAX_FILE_BYTES) : undefined;
     return bytes && decodeUtf8(bytes);
   }
 
@@ -81,7 +81,7 @@ export class BaseCheck {
   private compareEvents({ key, events }: FolderSources): KnownFolder["isNew"] {
     const path = `tickets/${key}/events.jsonl`;
     const read = (source: Source) => {
-      const bytes = source.tracked.has(path) ? source.bytes(path) : undefined;
+      const bytes = source.tracked.has(path) ? source.boundedBytes(path, MAX_FILE_BYTES) : undefined;
       return bytes && toLf(decodeLines(bytes));
     };
     const baseText = read(this.source);

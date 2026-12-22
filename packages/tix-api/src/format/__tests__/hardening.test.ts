@@ -204,6 +204,20 @@ describe("findings of the third security review", () => {
     for (const size of [Object.create(null), Symbol("x"), "10", Number.NaN]) expect(run({ size: () => size })).toContain("read-failed");
     for (const chunk of ["text", new Uint16Array(4), null]) expect(run({ chunks: () => [chunk] })).toContain("read-failed");
   });
+  it("compares with no oversized file of a base, and says so", () => {
+    const files = tree();
+    for (const [name, size] of [["T-1/events.jsonl", 8 * 1024 * 1024 + 1], ["T-1/comments.md", 8 * 1024 * 1024 + 1], ["config.yaml", 65_537]] as const) {
+      const base = new Map(files).set(`tickets/${name}`, "a".repeat(size));
+      const sized = adapter(base);
+      const { size: _, ...unsized } = sized;
+      for (const a of [sized, unsized]) {
+        const found = check(files, { base: { adapter: a, trackedFiles: [...base.keys()] } });
+        expect(brief(found), name).toEqual([`size-limit ${name}`]);
+      }
+      const merged = check(files, { base: ref(files), mergeBase: ref(base) });
+      expect(rules(merged).filter((rule) => rule !== "size-limit"), name).toEqual([]);
+    }
+  });
   it("matches globs of any shape", () => {
     const bound = (glob: string) => {
       const files = tree();

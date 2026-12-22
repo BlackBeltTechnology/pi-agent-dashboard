@@ -54,8 +54,7 @@ function parseGlob(glob: string): Segment[] | undefined {
 }
 
 /** `**` spans any number of segments; paths have at most three, so trying again costs little. */
-function matchGlob(globs: readonly Segment[], path: string): boolean {
-  const parts = path.split("/");
+function matchGlob(globs: readonly Segment[], parts: readonly string[]): boolean {
   let g = 0;
   let p = 0;
   let star = -1;
@@ -117,12 +116,13 @@ export function checkBinding(binding: JsonObject, view: SchemaView, paths: reado
     if (view.trusted || rule !== "schema-unknown-key") out.push(diag(rule, BINDING_FILE, `\`${path.join(".")}\` ${message}`));
   }
   const probes = new Map<string, Kind>([...paths.map((path) => [path, kindOfPath(path) as Kind] as const), ...FIXED_PATHS]);
+  const split = [...probes].map(([path, kind]) => ({ path, kind, parts: path.split("/") }));
   const bound = new Set<string>();
   for (const rule of bindingRules(binding)) {
     const glob = parseGlob(rule.glob);
-    const matched = glob ? [...probes].filter(([path]) => matchGlob(glob, path)) : [];
-    for (const [path] of matched) bound.add(path);
-    const problem = ruleProblem(rule, new Set(matched.map(([, kind]) => kind)));
+    const matched = glob ? split.filter(({ parts }) => matchGlob(glob, parts)) : [];
+    for (const { path } of matched) bound.add(path);
+    const problem = ruleProblem(rule, new Set(matched.map(({ kind }) => kind)));
     if (problem) out.push(diag("schema-unbound", BINDING_FILE, problem));
   }
   if (binding.closed !== true) return out;

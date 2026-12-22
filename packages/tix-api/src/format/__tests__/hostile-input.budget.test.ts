@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
-import { evaluateCondition } from "../index.js";
-import { check, config, create, edit, eventId, events, type Files, type Json, random, ref, regenerateAll, rules, schema, shuffle, text, tree } from "./helpers/fixture.js";
+import { checkTree, evaluateCondition } from "../index.js";
+import { adapter, check, config, create, edit, eventId, events, type Files, type Json, random, ref, regenerateAll, rules, schema, shuffle, text, tree } from "./helpers/fixture.js";
 import { syntheticTree } from "./helpers/synthetic.js";
 
 /** "The check of any single file SHALL return within 1 s on the CI runner, whatever its content." */
@@ -114,10 +114,12 @@ it("resolves 1,000 former names over 10,000 events within 2 s (P10)", { timeout:
 });
 
 it("does not list every directory of long change paths", { timeout: 60_000 }, () => {
-  const long = Array.from({ length: 1000 }, (_, i): [string, string] => [`r${i}/openspec/changes/${"a/".repeat(2030)}f`, "x"]);
-  const { found, ms } = timed(new Map([...tree(), ...long]));
-  expect(found).toEqual([]);
-  expect(ms).toBeLessThanOrEqual(FILE_BUDGET_MS);
+  const long = Array.from({ length: 1000 }, (_, i) => `r${i}/openspec/changes/${"a/".repeat(2030)}f`);
+  const files = tree();
+  const a = adapter(files);
+  const start = performance.now();
+  expect(checkTree(a, [...files.keys(), ...long])).toEqual([]);
+  expect(performance.now() - start).toBeLessThanOrEqual(FILE_BUDGET_MS);
 });
 
 describe("6,320 tickets within 60 s", () => {

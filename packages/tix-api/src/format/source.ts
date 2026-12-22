@@ -85,8 +85,8 @@ export class Source {
     return this.failed.has(path);
   }
 
-  private fail(path: string, message: string): undefined {
-    if (!this.failed.has(path)) this.report(diag("read-failed", path, message));
+  private fail(path: string, message: string, rule: "read-failed" | "size-limit" = "read-failed"): undefined {
+    if (!this.failed.has(path)) this.report(diag(rule, path, message));
     this.failed.add(path);
     return undefined;
   }
@@ -165,6 +165,14 @@ export class Source {
       if (!(value instanceof Uint8Array)) throw new Error("the adapter returned no bytes");
       return value;
     });
+  }
+
+  /** As `bytes`, but a file of a base over the limit counts as a failed read, so nothing is concluded from it. */
+  boundedBytes(path: string, limit: number): Uint8Array | undefined {
+    const tooLarge = () => this.fail(path, `the file of the comparison base is over ${limit / 1024} KiB, so it is not compared`, "size-limit");
+    if ((this.size(path) ?? 0) > limit) return tooLarge();
+    const bytes = this.bytes(path);
+    return bytes && bytes.length > limit ? tooLarge() : bytes;
   }
 
   /** Feed the file's bytes to `each` until it returns `false`. Returns `false` when the file could not be read. */
