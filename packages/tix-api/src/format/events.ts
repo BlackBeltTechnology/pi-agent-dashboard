@@ -1,6 +1,6 @@
 /** `events.jsonl`: line parsing, the closed event shape, and the fold (spec "Event lines" … "Links fold as a set"). */
 import { type ConfigModel, configModel, type TicketConfig } from "./config.js";
-import { compareKeys, compareStrings, nfc } from "./helpers.js";
+import { compareCodeUnits, compareKeys, nfc } from "./helpers.js";
 import { type Diagnostic, diag, MAX_FILE_DIAGNOSTICS, type RuleId } from "./rules.js";
 import { isObject, type JsonObject } from "./schemas.js";
 import {
@@ -285,7 +285,7 @@ export function orderEvents(events: readonly TicketEvent[]): TicketEvent[] {
     (a, b) =>
       Number(b.op === "create") - Number(a.op === "create") ||
       a.instant - b.instant ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : compareStrings(contentOf(a), contentOf(b))),
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : compareCodeUnits(contentOf(a), contentOf(b))),
   );
 }
 
@@ -397,11 +397,11 @@ export function foldWith(events: readonly TicketEvent[], model: ConfigModel, onM
     latest,
     resolvedAt,
     relations: [...(parent ? [parent] : []), ...relations.values()].sort(
-      (a, b) => compareStrings(a.rel, b.rel) || compareKeys(a.key, b.key),
+      (a, b) => compareCodeUnits(a.rel, b.rel) || compareKeys(a.key, b.key),
     ),
-    changes: [...changes].map(([path, change]) => ({ path, change })).sort((a, b) => compareStrings(a.path, b.path)),
-    prs: [...prs].sort(compareStrings),
-    commits: [...commits].map(([commit, url]) => ({ commit, url })).sort((a, b) => compareStrings(a.commit, b.commit)),
+    changes: [...changes].map(([path, change]) => ({ path, change })).sort((a, b) => compareCodeUnits(a.path, b.path)),
+    prs: [...prs].sort(compareCodeUnits),
+    commits: [...commits].map(([commit, url]) => ({ commit, url })).sort((a, b) => compareCodeUnits(a.commit, b.commit)),
   };
 }
 

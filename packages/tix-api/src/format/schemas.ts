@@ -119,6 +119,26 @@ function tooDeep(value: unknown, depth = 0): boolean {
   return false;
 }
 
+/**
+ * A `$ref` the checks below could not follow. ajv decodes percent escapes, so one would hide a node from the size and
+ * cycle guard. Looks at every member named `$ref`, whatever its position.
+ */
+function findBadRef(schema: JsonObject): string | undefined {
+  const search = (node: unknown): string | undefined => {
+    if (typeof node !== "object" || node === null) return undefined;
+    if (isObject(node) && typeof node.$ref === "string") {
+      const target = /^#(?:$|\/)/.test(node.$ref) && !node.$ref.includes("%") ? resolveRef(node.$ref, schema) : undefined;
+      if (!isObject(target)) return JSON.stringify(node.$ref);
+    }
+    for (const child of Object.values(node)) {
+      const found = search(child);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  return search(schema);
+}
+
 /** Cap on subschemas and `enum` values with every `$ref` written out; the largest template has under 300. */
 const MAX_NODES = 2000;
 
@@ -144,6 +164,8 @@ export function expandedSize(root: JsonObject): number {
 export function repoSchemaProblem(kind: Kind, schema: unknown, template = bundledSchema(kind)): string | undefined {
   if (!isObject(schema)) return "the schema is no JSON object";
   if (tooDeep(schema)) return `the schema nests deeper than ${MAX_DEPTH} levels`;
+  const badRef = findBadRef(schema);
+  if (badRef !== undefined) return `the \`$ref\` ${badRef} is not local (\`#…\`), is percent-encoded or leads nowhere`;
   if (expandedSize(schema) > MAX_NODES) return `the schema holds more than ${MAX_NODES} subschemas and enum values, or a circular \`$ref\``;
   metaValidator ??= compile(BUNDLED.get("meta") as JsonObject, false);
   if (!metaValidator(schema)) return describeMetaError(metaValidator.errors ?? []);
@@ -199,7 +221,6 @@ const isObjectSchema = (node: JsonObject): boolean => node.type === "object" || 
 
 function nodeProblem(node: JsonObject, path: string): string | undefined {
   const at = path || "/";
-  if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) return `${at} has a \`$ref\` that is not local (\`#…\`)`;
   if (node.uniqueItems && !hasScalarType(node.items)) {
     return `${at} uses \`uniqueItems\` on items without a scalar \`type\``;
   }
@@ -236,7 +257,9 @@ function resolveRef(ref: string, root: JsonObject): unknown {
   if (ref === "#") return root;
   let node: unknown = root;
   for (const part of ref.slice(2).split("/")) {
-    node = isObject(node) || Array.isArray(node) ? (node as JsonObject)[part.replaceAll("~1", "/").replaceAll("~0", "~")] : undefined;
+    const name = part.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (typeof node !== "object" || node === null || !Object.hasOwn(node, name)) return undefined;
+    node = (node as JsonObject)[name];
   }
   return node;
 }

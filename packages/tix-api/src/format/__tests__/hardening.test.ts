@@ -1,10 +1,12 @@
 /** Regressions of the security review: small inputs that once crashed, hung or misled the core. */
 import { describe, expect, it } from "vitest";
-import { checkTree, compileRepoSchema, derive, matchThemes, parseEvents, readFolderState, regenerate, slug } from "../index.js";
-import { adapter, brief, check, config, create, edit, errors, events, type Files, folderSources, type Json, link, pointer, ref, rules, schema, text, tree } from "./helpers/fixture.js";
+import { checkTree, compileRepoSchema, derive, evaluateCondition, matchThemes, parseEvents, readFolderState, regenerate, searchWeight, slug } from "../index.js";
+import { adapter, brief, check, config, create, edit, errors, eventId, events, type Files, folderSources, type Json, link, pointer, ref, rules, schema, text, tree } from "./helpers/fixture.js";
 
 const EVENTS = "tickets/T-1/events.jsonl";
 const OID = "a".repeat(64);
+const parseEventsOf = (bytes: Uint8Array) =>
+  check(tree().set(EVENTS, bytes)).map((d) => d.line);
 
 describe("no input throws", () => {
   it("refuses a nested structure as a YAML key", () => {
@@ -26,6 +28,35 @@ describe("no input throws", () => {
     expect(derive({ ...folderSources("T-1", {}), "events.jsonl": blank }, config()).diagnostics).toHaveLength(1000);
     expect(check(tree().set(EVENTS, blank))).toHaveLength(1000);
   });
+  it("never lets warnings crowd out an error", () => {
+    const list = [create(), ...Array.from({ length: 1200 }, (_, i) => ({ op: "assign", assignee: "", actor: `Ghost ${i}` })), { op: "move", from: "todo", to: "wip" }];
+    const found = check(tree().set(EVENTS, events(...list)));
+    expect(found.filter((d) => d.severity === "warning")).toHaveLength(1000);
+    expect(rules(errors(found))).toEqual(["name-unknown"]);
+  });
+  it("reports each line of invalid UTF-8 by number", () => {
+    const bytes = new Uint8Array([...new TextEncoder().encode(events(create())), 0xff, 10, 0xff, 10]);
+    expect(parseEventsOf(bytes)).toEqual([2, 3]);
+  });
+  it("takes long lists and long texts in regenerate", () => {
+    const many = [create(), ...Array.from({ length: 70_000 }, (_, i) => ({ op: "link", pr: `https://x/${i}` }))];
+    const compact = many.map((e, i) => JSON.stringify({ id: eventId(i), ts: "2026-11-01T10:00:00Z", actor: "a", ...e })).join("\n");
+    const huge = regenerate(folderSources("T-1", { events: `${compact}\n` }), config());
+    expect(errors(huge.diagnostics)).toEqual([]);
+    expect(huge.files["relations.md"]).toContain("- https://x/69999\n");
+    expect(rules(regenerate({ ...folderSources("T-1", {}), "comments.md": "x".repeat(9_000_000) }, config()).diagnostics)).toEqual(["size-limit"]);
+  });
+  it("weighs with a config nobody checked", () => {
+    for (const weights of [[null], 5, undefined, [{ when: null, factor: 0.5 }]]) expect(searchWeight({ status: "todo" }, weights as never)).toBe(1);
+  });
+  it("compares long lists in one pass", () => {
+    const list = Array.from({ length: 13_000 }, (_, i) => `label-${i}`);
+    const start = performance.now();
+    expect(evaluateCondition({ labels: list }, { labels: { in: list.map((l) => `x${l}`) } })).toBe(false);
+    expect(evaluateCondition({ labels: list, rank: 5 }, { labels: { in: ["LABEL-12999"] }, rank: { in: ["4", 5] } })).toBe(true);
+    // Not a budget: the quadratic version took over 20 s.
+    expect(performance.now() - start).toBeLessThan(10_000);
+  });
   it("survives a path of any depth", () => {
     expect(errors(check(tree().set(`tickets/T-1/${"a/".repeat(10_000)}x`, "x"))).length).toBeGreaterThan(0);
   });
@@ -45,7 +76,10 @@ describe("repo schemas of hostile shape", () => {
   it("are refused before they are compiled", () => {
     const ref_ = (n: number) => ({ $ref: `#/$defs/d${n}` });
     expect(compiled((s) => (s.$defs = Object.fromEntries(Array.from({ length: 27 }, (_, i) => [`d${i}`, i ? { anyOf: [ref_(i - 1), ref_(i - 1)] } : { type: "string" }]))))).toEqual(["meta-schema"]);
-    expect(compiled((s) => (s.properties.x = { $ref: "#/properties/x" }))).toEqual(["meta-schema"]);
+    for (const $ref of ["#/properties/x", "#/%24defs/a", "#/$defs/nope", "#anchor", "#/properties/constructor"]) {
+      expect(compiled((s) => Object.assign(s, { $defs: { a: { anyOf: [{ $ref: "#/%24defs/a" }] } } }) && (s.properties.x = { $ref })), $ref).toEqual(["meta-schema"]);
+    }
+    expect(compiled((s) => (s.properties.x = { anyOf: Array.from({ length: 51 }, () => ({ type: "integer" })) }))).toEqual(["meta-schema"]);
     expect(compiled((s) => (s.properties.x = { type: "string", enum: Array.from({ length: 3000 }, (_, i) => `v${i}`) }))).toEqual(["meta-schema"]);
     expect(compiled((s) => (s.properties.x = { type: "string", format: "url" }))).toEqual(["meta-schema"]);
     const objects = { type: "object", additionalProperties: false, properties: { a: { type: "string" } } };
@@ -95,6 +129,17 @@ describe("the adapter is asked for nothing outside", () => {
       check(files, { base: { adapter: base, trackedFiles: tracked }, allowImport: true });
       expect(base.log.reads.filter((p) => p === linked || p.startsWith(`${linked}/`))).toEqual([]);
     }
+  });
+  it("nor below a directory it cannot ask about", () => {
+    const files = tree();
+    const a = adapter(files);
+    const type = a.type;
+    a.type = (path) => {
+      if (path === "tickets/T-1") throw new Error("EACCES");
+      return type(path);
+    };
+    expect(brief(checkTree(a, [...files.keys()]))).toEqual(["read-failed T-1"]);
+    expect(a.log.reads.filter((p) => p.startsWith("tickets/T-1/"))).toEqual([]);
   });
   it("and hashes a file once, however many rows name it", () => {
     const bytes = new Uint8Array(100_000);

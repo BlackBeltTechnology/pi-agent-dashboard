@@ -2,7 +2,7 @@
  * The `tickets/config.yaml` model: names with their former names and retirement flags, roles, state order.
  * Built leniently, so a config with errors still yields a usable view; `config-check.ts` reports the errors.
  */
-import { compareStrings, nfc } from "./helpers.js";
+import { compareCodeUnits, nfc } from "./helpers.js";
 import { isObject } from "./schemas.js";
 import { keyPrefix } from "./shapes.js";
 
@@ -176,5 +176,5 @@ export function stateRank(config: TicketConfig, state: string): number | undefin
   return states.entries.findIndex((e) => categoryOf(e.name) === "done");
 }
 
-export const sortedUnique = (values: Iterable<string>, compare = compareStrings): string[] =>
-  [...new Set(values)].sort(compare);
+/** Sorted by code unit without repeats, NFC-normalised once instead of at every comparison. */
+export const sortedUnique = (values: Iterable<string>): string[] => [...new Set([...values].map(nfc))].sort(compareCodeUnits);

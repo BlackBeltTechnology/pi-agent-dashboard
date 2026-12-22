@@ -54,6 +54,7 @@ export class Source {
   readonly malformedPaths: string[];
   private readonly failed = new Set<string>();
   private readonly types = new Map<string, EntryType | undefined>();
+  private byFolder?: Map<string, string[]>;
   private readonly ref: TreeRef;
   private readonly report: (d: Diagnostic) => void;
 
@@ -98,12 +99,13 @@ export class Source {
     return this.types.get(path);
   }
 
-  /** The topmost directory above the path that is a symlink or a file. Nothing below it is ever asked for. */
-  brokenDirectory(path: string): { path: string; type: "symlink" | "file" } | undefined {
+  /** The topmost directory above the path that is none, or cannot be asked. Nothing below it is ever asked for. */
+  brokenDirectory(path: string): { path: string; type: "symlink" | "file" | "unreadable" } | undefined {
     const segments = path.split("/");
     for (let i = 1; i < Math.min(segments.length, MAX_SEGMENTS); i++) {
       const parent = segments.slice(0, i).join("/");
       const type = this.typeOf(parent);
+      if (this.failed.has(parent)) return { path: parent, type: "unreadable" };
       if (type === "symlink" || type === "file") return { path: parent, type };
     }
     return undefined;
@@ -161,6 +163,20 @@ export class Source {
     return done === true;
   }
 
+  /** Tracked paths of one ticket folder, sorted. */
+  pathsOf(key: string): readonly string[] {
+    if (!this.byFolder) {
+      this.byFolder = new Map();
+      for (const path of this.ticketPaths) {
+        const name = path.split("/", 2)[1];
+        const paths = this.byFolder.get(name);
+        if (paths) paths.push(path);
+        else this.byFolder.set(name, [path]);
+      }
+    }
+    return this.byFolder.get(key) ?? [];
+  }
+
   /** The ticket folders, by name; names that are no ticket key included. */
   folders(paths = this.ticketPaths): Map<string, FolderEntry> {
     const folders = new Map<string, FolderEntry>();
@@ -203,14 +219,6 @@ export function decodeUtf8(bytes: Uint8Array): string | undefined {
 export function decodeLines(bytes: Uint8Array): string {
   const whole = decodeUtf8(bytes);
   if (whole !== undefined) return whole;
-  const lines: string[] = [];
-  let start = 0;
-  while (start <= bytes.length) {
-    const next = bytes.indexOf(10, start);
-    const end = next < 0 ? bytes.length : next;
-    const line = bytes.subarray(start, end);
-    lines.push(decodeUtf8(line) ?? `invalid UTF-8: ${looseDecoder.decode(line.subarray(0, 40))}`);
-    start = end + 1;
-  }
-  return lines.join("\n");
+  const lines = looseDecoder.decode(bytes).split("\n");
+  return lines.map((line) => (line.includes("\uFFFD") ? "invalid UTF-8" : line)).join("\n");
 }

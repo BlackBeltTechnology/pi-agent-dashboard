@@ -57,6 +57,6 @@
     "yaml": "2.9.0"
   },
   "devDependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "workspace:*"
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
   }
 }

@@ -830,7 +830,7 @@ In the `relations.md` body, `<link>` SHALL be `../<KEY>/ticket.md` if local, els
 
 ### Requirement: Relations body rows
 
-`## Links` rows SHALL be ordered by `compareStrings` of the direction, then `compareKeys` of the target, independent of `config.yaml` order. `## Changes` SHALL hold one row per active `path`; its change cell SHALL be the `change` name of that path's latest `link`, control characters as spaces and each of `` \ ` * [ ] < > | & `` escaped with `\`, and its proposal cell `[<path>/proposal.md](../../<path>/proposal.md)`.
+`## Links` rows SHALL be ordered by `compareStrings` of the direction, then `compareKeys` of the target, independent of `config.yaml` order. `## Changes` SHALL hold one row per active `path`; its change cell SHALL be the `change` name of that path's latest `link`, control characters as spaces and every ASCII punctuation character except `-`, `_`, `.` and `/` escaped with `\`, and its proposal cell `[<path>/proposal.md](../../<path>/proposal.md)`.
 
 #### Scenario: Links row order
 - **WHEN** a folder links `relates_to JNG-3`, `blocks JNG-10` and `blocks JNG-9`
@@ -1997,7 +1997,7 @@ Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file und
 
 ### Requirement: Bounded repo schemas
 
-A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted with every `$ref` written out, and no circular `$ref`; `format` SHALL be a format of `ajv-formats` other than `url` (quadratic) and `regex` (compiles tree content); `uniqueItems` SHALL be used only on items with a scalar `type`. Anything else SHALL be `meta-schema`. A `.frontmatter.yaml` SHALL hold at most 100 rules.
+A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted with every `$ref` written out, at most 50 `anyOf` branches, and no circular, percent-encoded or dangling `$ref`; `format` SHALL be a format of `ajv-formats` other than `url` (quadratic) and `regex` (compiles tree content); `uniqueItems` SHALL be used only on items with a scalar `type`. Anything else SHALL be `meta-schema`. A `.frontmatter.yaml` SHALL hold at most 100 rules, whose globs know `*` (within one path segment) and `**` only.
 
 #### Scenario: Schema that doubles at every level
 - **WHEN** a 2 KiB repo `ticket.json` holds 27 `$defs`, each an `anyOf` of two `$ref`s to the previous one
@@ -2005,7 +2005,7 @@ A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted wit
 
 ### Requirement: Bounded diagnostics
 
-`checkTree` SHALL return at most 1,000 diagnostics per file, and the parser of `events.jsonl` MAY stop at the thousandth bad line, since the folder is not folded any more.
+`checkTree` SHALL return at most 1,000 errors and 1,000 warnings per file, and the parser of `events.jsonl` MAY stop at the thousandth bad line, since the folder is not folded any more.
 
 #### Scenario: File of blank lines
 - **WHEN** `events.jsonl` holds 8 MiB of blank lines

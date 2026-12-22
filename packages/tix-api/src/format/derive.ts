@@ -20,6 +20,7 @@ import { compareKeys, nfc, slug } from "./helpers.js";
 import { type Diagnostic, diag } from "./rules.js";
 import { bundledSchema, coreKeys, type JsonObject, type Kind, propertiesOf } from "./schemas.js";
 import { formatDate, formatInstant, RELATION_NAME } from "./shapes.js";
+import { MAX_FILE_BYTES } from "./source.js";
 import { fencedLines, findConflict, toLf } from "./text.js";
 import { checkFrontmatter, schemaView } from "./validate.js";
 
@@ -127,7 +128,7 @@ function deriveRelations(key: string, fold: Fold, model: ConfigModel): Pick<Deri
     ["Commits", commits.map((c) => `- [${c.commit}](${c.url})`)],
   ];
   const body = [`# Relations of ${key}`];
-  for (const [title, lines] of sections) if (lines.length > 0) body.push("", `## ${title}`, ...lines);
+  for (const [title, lines] of sections) if (lines.length > 0) body.push("", `## ${title}`, lines.join("\n"));
   return {
     relations: {
       frontmatter: {
@@ -147,8 +148,9 @@ function deriveRelations(key: string, fold: Fold, model: ConfigModel): Pick<Deri
 
 const table = (header: string, rows: string[]): string[] => (rows.length > 0 ? [`| ${header} |`, "|---|---|", ...rows] : []);
 
-/** A change name is free text in an event; escape what Markdown or HTML would act on. */
-const cell = (s: string): string => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replace(/[\\`*[\]<>|&]/g, "\\$&");
+/** A change name is free text in an event. Escape all punctuation that Markdown, HTML or autolinking could act on. */
+const cell = (s: string): string =>
+  s.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replace(/[!-,:;<=>?@[\\\]^`{|}~]/g, "\\$&");
 
 function deriveComments(key: string, comments: ParsedComments["comments"]): Frontmatter {
   const themes = sortedUnique(items(comments.flatMap((c) => c.themes)));
@@ -191,6 +193,11 @@ export function conflictDiagnostic(text: string, file: string): Diagnostic | und
 }
 
 const DERIVED_TICKET_KEYS = "parent status status_category resolution assignee updated resolved".split(" ");
+/** `push(...items)` passes every item as an argument, which overflows the stack for long lists. */
+function append<T>(list: T[], items: readonly T[]): void {
+  for (const item of items) list.push(item);
+}
+
 const BLOCKING = new Set(["frontmatter-parse", "frontmatter-missing", "size-limit", "conflict-marker"]);
 
 interface LoadedFolder {
@@ -202,8 +209,11 @@ interface LoadedFolder {
 
 function loadAndDerive(files: FolderFiles, config: TicketConfig): LoadedFolder {
   const diagnostics: Diagnostic[] = [];
-  const texts = ["ticket.md", "events.jsonl", "comments.md", "attachments.md"].map((name) => files[name]);
+  const names = ["ticket.md", "events.jsonl", "comments.md", "attachments.md"];
+  const texts = names.map((name) => files[name]);
   const [ticketText, eventsText, commentsText, attachmentsText] = texts;
+  const tooLong = names.find((_, i) => (texts[i]?.length ?? 0) > MAX_FILE_BYTES);
+  if (tooLong) return { diagnostics: [diag("size-limit", tooLong, `the file is longer than ${MAX_FILE_BYTES} characters`)] };
   if (ticketText === undefined || eventsText === undefined) {
     const missing = ticketText === undefined ? "ticket.md" : "events.jsonl";
     return { diagnostics: [diag("layout-missing-entry", missing, `the folder has no ${missing}`)] };
@@ -215,12 +225,12 @@ function loadAndDerive(files: FolderFiles, config: TicketConfig): LoadedFolder {
     // A derived value that cannot be read is written anew. A static one would be lost, so it stops derivation.
     const bad = parsed.entries.filter((e) => e.bad);
     const replaceable = bad.length > 0 && bad.every((e) => derivedKeys.has(e.key));
-    diagnostics.push(...(conflict ? [conflict] : parsed.diagnostics.filter((d) => !replaceable || BLOCKING.has(d.rule))));
+    append(diagnostics, conflict ? [conflict] : parsed.diagnostics.filter((d) => !replaceable || BLOCKING.has(d.rule)));
     return parsed;
   };
   const ticket = load(ticketText, "ticket.md", new Set([...DERIVED_TICKET_KEYS, model.roles.tags]));
   const events = parseEvents(eventsText);
-  diagnostics.push(...events.diagnostics.filter((d) => !events.complete || d.rule === "event-id-collision"));
+  append(diagnostics, events.diagnostics.filter((d) => !events.complete || d.rule === "event-id-collision"));
   const folder: Folder = { key: String(ticket.data?.key ?? ""), ticket, events };
   if (folder.key === "") diagnostics.push(diag("schema-missing-key", "ticket.md", "`key` is required"));
   if (commentsText !== undefined) {
@@ -236,7 +246,7 @@ function loadAndDerive(files: FolderFiles, config: TicketConfig): LoadedFolder {
     const fm = load(attachmentsText, "attachments.md", new Set(coreKeys("attachments")));
     const body = parseAttachments(fm.body, fm.bodyLine);
     folder.attachments = { fm, body };
-    diagnostics.push(...body.diagnostics);
+    append(diagnostics, body.diagnostics);
     if (totalBytes(body.rows) > MAX_INTEGER) diagnostics.push(totalBytesDiagnostic(body.rows, "attachments.md"));
   }
   const stop = diagnostics.some((d) => d.severity === "error" && d.rule !== "event-id-collision");
@@ -375,7 +385,8 @@ export function readFolderState(
     const text = files[name];
     if (text === undefined) return {};
     const parsed = parseFrontmatter(text, name);
-    diagnostics.push(...parsed.diagnostics, ...checkFrontmatter(kind, parsed, name, { schema: options.schemas?.[kind] }));
+    append(diagnostics, parsed.diagnostics);
+    append(diagnostics, checkFrontmatter(kind, parsed, name, { schema: options.schemas?.[kind] }));
     return Object.fromEntries(Object.entries(parsed.data ?? {}).map(([k, v]) => [k, v === null ? "" : v]));
   };
   if (files["ticket.md"] === undefined) diagnostics.push(diag("layout-missing-entry", "ticket.md", "the folder has no ticket.md"));

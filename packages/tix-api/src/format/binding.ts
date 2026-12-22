@@ -17,31 +17,26 @@ export function kindOfPath(path: string): Kind | undefined {
     : undefined;
 }
 
-/** Match one path segment against a glob segment with `*` and `?`, in linear time (no regex from tree content). */
+/** Match one path segment against a segment with `*` wildcards: literal pieces in order, found by `indexOf`. */
 function matchSegment(glob: string, text: string): boolean {
-  let g = 0;
-  let t = 0;
-  let star = -1;
-  let mark = 0;
-  while (t < text.length) {
-    if (glob[g] === "*") {
-      star = g++;
-      mark = t;
-    } else if (g < glob.length && (glob[g] === "?" || glob[g] === text[t])) {
-      g++;
-      t++;
-    } else if (star >= 0) {
-      g = star + 1;
-      t = ++mark;
-    } else return false;
+  const pieces = glob.split("*");
+  if (pieces.length === 1) return glob === text;
+  const first = pieces[0];
+  const last = pieces[pieces.length - 1];
+  if (text.length < first.length + last.length || !text.startsWith(first) || !text.endsWith(last)) return false;
+  const end = text.length - last.length;
+  let at = first.length;
+  for (const piece of pieces.slice(1, -1)) {
+    const found = text.indexOf(piece, at);
+    if (found < 0 || found + piece.length > end) return false;
+    at = found + piece.length;
   }
-  while (glob[g] === "*") g++;
-  return g === glob.length;
+  return true;
 }
 
 const MAX_GLOB = 1024;
 
-/** `**` spans any number of segments; the same backtracking scheme one level up. */
+/** `**` spans any number of segments; paths have at most three, so trying again costs little. */
 export function matchGlob(glob: string, path: string): boolean {
   if (glob.length > MAX_GLOB) return false;
   const globs = glob.split("/").filter((s, i, all) => s !== "**" || all[i - 1] !== "**");

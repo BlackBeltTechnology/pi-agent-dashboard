@@ -26,6 +26,14 @@ function equals(actual: unknown, wanted: unknown): boolean {
   return text(actual) === text(wanted);
 }
 
+/** `equals` of any value with any wanted one, each side normalised once. */
+function anyEquals(values: readonly unknown[], wanted: readonly unknown[]): boolean {
+  const usable = wanted.filter((w) => !isEmpty(w) && typeof w !== "object");
+  const texts = new Set(usable.map(text));
+  const numbers = new Set([...texts].filter((t) => t !== "").map(Number));
+  return values.some((v) => !isEmpty(v) && (typeof v === "number" ? numbers.has(v) : texts.has(text(v))));
+}
+
 /** Order of two values of one kind, numbers or dates; `undefined` when they are not comparable. */
 function order(actual: unknown, bound: unknown): number | undefined {
   if (typeof actual === "number") {
@@ -45,7 +53,7 @@ function holds(actual: unknown, condition: unknown): boolean {
   const operand = condition[operator];
   switch (operator) {
     case "in":
-      return Array.isArray(operand) && operand.some((wanted) => values.some((v) => equals(v, wanted)));
+      return Array.isArray(operand) && anyEquals(values, operand);
     case "gte":
       return values.some((v) => (order(v, operand) ?? -1) >= 0);
     case "lte":
@@ -65,7 +73,8 @@ export function evaluateCondition(state: FolderState, condition: Condition): boo
   );
 }
 
-/** Factor of the first matching rule, else 1. */
+/** Factor of the first matching rule, else 1. A rule that is none matches nothing. */
 export function searchWeight(state: FolderState, rules: readonly SearchWeightRule[]): number {
-  return rules.find((rule) => evaluateCondition(state, rule.when))?.factor ?? 1;
+  const usable = Array.isArray(rules) ? rules.filter((r) => isObject(r) && typeof r.factor === "number") : [];
+  return usable.find((rule) => evaluateCondition(state, rule.when))?.factor ?? 1;
 }

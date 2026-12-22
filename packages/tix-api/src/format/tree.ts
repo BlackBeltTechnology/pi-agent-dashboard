@@ -88,14 +88,16 @@ class TreeCheck {
   private readonly options: CheckTreeOptions;
   private readonly push: (d: Diagnostic) => void;
   private readonly hashes = new Map<Source, Map<string, ContentHash>>();
-  /** Diagnostics so far, by file. */
+  /** Diagnostics so far, by severity and file. */
   private readonly counts = new Map<string, number>();
 
   constructor(ref: TreeRef, options: CheckTreeOptions, push: (d: Diagnostic) => void) {
     this.options = options;
     this.push = (d) => {
-      const count = (this.counts.get(d.file) ?? 0) + 1;
-      this.counts.set(d.file, count);
+      // Counted per severity, so warnings never crowd out an error.
+      const id = `${d.severity} ${d.file}`;
+      const count = (this.counts.get(id) ?? 0) + 1;
+      this.counts.set(id, count);
       if (count <= MAX_FILE_DIAGNOSTICS) push(d);
     };
     this.tree = new Source(ref, this.push);
@@ -142,7 +144,7 @@ class TreeCheck {
     for (const path of tree.ticketPaths) {
       const broken = tree.brokenDirectory(path);
       if (broken) {
-        brokenDirectories.set(broken.path, broken.type);
+        if (broken.type !== "unreadable") brokenDirectories.set(broken.path, broken.type);
         continue;
       }
       const place = this.placeOf(path);
@@ -291,7 +293,8 @@ class TreeCheck {
       }
     }
     const eventsBytes = this.read(at("events.jsonl"));
-    const events = eventsBytes && parseEvents(decodeLines(eventsBytes), at("events.jsonl"));
+    const eventsText = eventsBytes && decodeLines(eventsBytes);
+    const events = eventsText === undefined ? undefined : parseEvents(eventsText, at("events.jsonl"));
     for (const d of events?.diagnostics ?? []) this.push(d);
     if (parsed.ticket) this.checkStaticValues(at("ticket.md"), parsed.ticket);
 
@@ -302,7 +305,7 @@ class TreeCheck {
 
     const sources: FolderSources = {
       key,
-      events: eventsBytes && decodeLines(eventsBytes),
+      events: eventsText,
       comments: folder.comments?.body.comments,
       attachments: folder.attachments?.body.rows,
       hasFile: (name) => entry.files.has(name),

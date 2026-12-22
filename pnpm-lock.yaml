@@ -2298,7 +2298,7 @@ importers:
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: workspace:*
+        specifier: ^0.12.1
         version: link:../shared
 
   packages/untrusted-content-guard:

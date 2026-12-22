@@ -27,7 +27,7 @@ export interface AttachmentRow {
 const REPO_LOCATION = /^repo:[^\s@|]+@[0-9a-f]{7,40}$/;
 
 function cellsOf(row: string): string[] | undefined {
-  if (!row.startsWith("|") || !/(?:^|[^\\])\|$/.test(row) || row.length < 2) return undefined;
+  if (row.length < 2 || !row.startsWith("|") || !/(?:^|[^\\])\|$/.test(row)) return undefined;
   return row.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim().replaceAll("\\|", "|"));
 }
 

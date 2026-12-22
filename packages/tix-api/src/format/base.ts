@@ -181,8 +181,7 @@ export class BaseCheck {
   }
 
   private differs(other: Source, key: string): boolean {
-    const files = (source: Source) => source.ticketPaths.filter((p) => p.startsWith(`tickets/${key}/`));
-    const [ours, theirs] = [files(this.tree), files(other)];
+    const [ours, theirs] = [this.tree.pathsOf(key), other.pathsOf(key)];
     if (ours.join("\n") !== theirs.join("\n")) return true;
     return ours.some((path) => {
       const [a, b] = [this.tree.bytes(path), other.bytes(path)];

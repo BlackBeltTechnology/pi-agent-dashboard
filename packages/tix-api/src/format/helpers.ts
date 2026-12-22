@@ -18,18 +18,19 @@ export function trimWhere(s: string, isEdge: (char: string) => boolean): string 
 
 export const trimSpaces = (s: string): string => trimWhere(s, (c) => c === " ");
 
-const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+/** For strings that are NFC already. */
+export const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** UTF-16 code-unit order of the NFC forms. */
 export function compareStrings(a: string, b: string): number {
-  return cmp(nfc(a), nfc(b));
+  return compareCodeUnits(nfc(a), nfc(b));
 }
 
 /** Compare two runs of ASCII digits numerically at any length, without float precision loss. */
 function compareDigits(a: string, b: string): number {
   const x = a.replace(/^0+(?=\d)/, "");
   const y = b.replace(/^0+(?=\d)/, "");
-  return x.length - y.length || cmp(x, y) || cmp(a, b);
+  return x.length - y.length || compareCodeUnits(x, y) || compareCodeUnits(a, b);
 }
 
 const isDigits = (s: string): boolean => /^\d+$/.test(s);
@@ -46,12 +47,12 @@ function comparePrefixed(a: string, b: string): number {
   const y = nfc(b);
   const [ap, ar] = splitId(x);
   const [bp, br] = splitId(y);
-  if (ap !== bp) return cmp(ap, bp);
+  if (ap !== bp) return compareCodeUnits(ap, bp);
   const ad = isDigits(ar);
   const bd = isDigits(br);
   if (ad && bd) return compareDigits(ar, br);
   if (ad !== bd) return ad ? -1 : 1;
-  return cmp(ar, br);
+  return compareCodeUnits(ar, br);
 }
 
 /** Ticket keys: prefix, then number. */
@@ -60,10 +61,17 @@ export const compareKeys = (a: string, b: string): number => comparePrefixed(a, 
 /** Comment and attachment ids: prefix, then digits numerically. */
 export const compareIds = (a: string, b: string): number => comparePrefixed(a, b);
 
+/** Without its combining marks when it has an absurd run of them; `slug` drops marks anyway. */
+function dropMarks(s: string): string {
+  if (!LONG_MARK_RUN.test(s)) return s;
+  const kept: string[] = [];
+  for (const char of s) if (!/\p{M}/u.test(char)) kept.push(char);
+  return kept.join("");
+}
+
 /** Lowercase kebab slug; an empty result means "drop it". */
 export function slug(s: string): string {
-  return s
-    .replace(/\p{M}{31,}/gu, "")
+  return dropMarks(s)
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()

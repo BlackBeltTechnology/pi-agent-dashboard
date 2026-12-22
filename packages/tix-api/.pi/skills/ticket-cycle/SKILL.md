@@ -1,6 +1,6 @@
 ---
 name: ticket-cycle
-description: 'The git-native ticket format under tickets/: layout, events.jsonl, derived files, schemas, config.yaml, validity rules, attachments. Use when reading or reviewing files under tickets/, when a tickets/ validation diagnostic needs explaining, or when editing tickets/config.yaml or tickets/.schema/. Triggers: "ticket format", "tickets/ folder", "events.jsonl", "derived-mismatch", "rename a ticket state".'
+description: 'The git-native ticket format under tickets/: layout, events.jsonl, derived files, schemas, config.yaml, validity rules. Use when reading or editing files under tickets/ or explaining a validation diagnostic. Triggers: "ticket format", "events.jsonl", "derived-mismatch", "rename a ticket state".'
 ---
 
 # Ticket cycle: the format
