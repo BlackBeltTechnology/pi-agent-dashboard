@@ -15,7 +15,7 @@ Blocked by: 1
 
 - [x] 2.1 Add a lazy `content-header-sticky` claim gated by `isTeamSession` rendering the panel (header: name, lifecycle pill, counts, Open full view, Shut down under the route's gating; member rows with status and task), fed by `TeamsFeeder`; verify with a claim-level test (seam: `TeamPanel` via its claim + scripted frame store) for lead, teammate, plain session and plugin-absent.
 - [x] 2.2 Collapse control with `aria-expanded`/`aria-controls`, state persisted in `localStorage` keyed by session id; verify a test that collapse survives a remount and that collapsed shows one header line.
-- [ ] 2.3 Cap the member list height with internal scroll; verify a 10-member fixture scrolls inside the panel and the transcript keeps its minimum height.
+- [x] 2.3 Cap the member list height with internal scroll; verify a 10-member fixture scrolls inside the panel and the transcript keeps its minimum height.
 - [x] 2.4 Narrow viewport: panel claim returns `null` using the existing chat-pane/viewport hook; verify a test at a phone width renders no panel and no empty band.
 - [x] 2.5 Update the `agent-teams-plugin/src/client/AGENTS.md` rows and add a "Docked panel" section to `docs/agent-teams.md` (delegated to DocScribe, caveman style); verify `node scripts/check-conventions.mjs` passes.
 
@@ -26,14 +26,14 @@ Blocked by: 2
 - [x] 3.1 Add a `composer-context-group` claim `Team · n working` toggling the panel (`aria-expanded`, keyboard operable); verify a test for toggle and state sync with the panel (seam: chip claim + panel).
 - [x] 3.2 `TeamBadge` opens the panel when docked, otherwise links to `/session/<id>/team`; verify desktop and mobile cases in the badge test (seam: `isTeamSession` / badge claim).
 - [x] 3.3 Chip on narrow viewports navigates to the route; verify with a phone-width test that activating the chip lands on `/session/:id/team`.
-- [ ] 3.4 Keep the route unchanged apart from the "Open full view" link target; verify the existing `agent-teams-team-view` scenarios still pass.
+- [x] 3.4 Keep the route unchanged apart from the "Open full view" link target; verify the existing `agent-teams-team-view` scenarios still pass.
 
 ## 4. Sticky-row budget with the flows panel
 
 Blocked by: 2
 
-- [ ] 4.1 Layout test with the real chat pane, a flows claim and the team panel together at a small pane height; verify the composer is not clipped and the sticky row shrinks and scrolls (seam: chat-pane height budget, new). Record the observed stacking order for the design's open question.
-- [ ] 4.2 If the stacking order is unusable (team above flows with no control), adjust by claim priority only; verify the same test passes. No core change.
+- [x] 4.1 Layout test with the real chat pane, a flows claim and the team panel together at a small pane height; verify the composer is not clipped and the sticky row shrinks and scrolls (seam: chat-pane height budget, new). Record the observed stacking order for the design's open question.
+- [x] 4.2 If the stacking order is unusable (team above flows with no control), adjust by claim priority only; verify the same test passes. No core change.
 
 ## 5. TEAM card section (accepted mock C2)
 
@@ -67,16 +67,16 @@ Blocked by: 2
 Blocked by: 7
 
 - [x] 8.1 Run `doubt-driven-review` on adding a secondary chat pane kind to the split workspace (new persisted state); verify the review note is recorded in design.md before any code.
-- [ ] 8.2 Mount a member session as a `team-chat:<sessionId>` tab on the `editor-pane-tab` slot with `ui:chat-view` (no new persisted state, see design.md); make `ui:chat-view` work for a session that is not selected (prompts, Stop, draft); verify open, close (split collapses when empty) and restore tests.
-- [ ] 8.3 "Open as chat" offered only for session-backed members; narrow viewports navigate to the member's session; verify in-process members never show it.
-- [ ] 8.4 Composer inside a pane narrower than 420 px folds its controls as today; verify the existing split-pane composer scenario still passes.
+- [x] 8.2 Mount a member session as a `team-chat:<sessionId>` tab on the `editor-pane-tab` slot with `ui:chat-view` (no new persisted state, see design.md); make `ui:chat-view` work for a session that is not selected (prompts, Stop, draft); verify open, close (split collapses when empty) and restore tests.
+- [x] 8.3 "Open as chat" offered only for session-backed members; narrow viewports navigate to the member's session; verify in-process members never show it.
+- [x] 8.4 Composer inside a pane narrower than 420 px folds its controls as today; verify the existing split-pane composer scenario still passes.
 
 ## 9. Integration and promotion
 
 Blocked by: 2, 3, 4, 5, 6, 7
 
-- [ ] 9.1 Isolated verification (temp HOME, non-8000 ports, openspec poll disabled) of a real session-mode team: panel, chip, TEAM section, folding, drill-down in dark and light; verify `lsof -i:8000` shows the original live server PID unchanged.
-- [ ] 9.2 Run `mock-check` for both mocks and `npm run check:mockups -- --base origin/develop`; verify they report ok and `mock-decide list` shows the card-section mock accepted and the docked-panel mock decided.
+- [x] 9.1 Isolated verification (temp HOME, non-8000 ports, openspec poll disabled) of a real session-mode team: panel, chip, TEAM section, folding, drill-down in dark and light; verify `lsof -i:8000` shows the original live server PID unchanged.
+- [x] 9.2 Run `mock-check` for both mocks and `npm run check:mockups -- --base origin/develop`; verify they report ok and `mock-decide list` shows the card-section mock accepted and the docked-panel mock decided.
 - [ ] 9.3 Run `npm run quality:changed` and `npm test`; verify no new Biome ratchet violation and a green summary.
 
 ## Workflow follow-up
