@@ -42,7 +42,7 @@ Implement `size` and `chunks` when attachments may be downloaded, so that large 
 
 Nothing here throws on bad input. Problems come back as `Diagnostic` objects with a stable `rule` from `RULES`.
 
-When a repo has changed its `ticket.json`, pass its schemas to `regenerate` and `readFolderState` as `{ schemas: { ticket } }`. They place the derived keys among the repo's own.
+When a repo has changed its `ticket.json`, pass its schemas to `regenerate` and `readFolderState` as `{ schemas: { ticket } }`. They place the derived keys among the repo's own. Views of a config or schema object are cached per object: pass a new object after a change, do not edit one in place.
 
 Frontmatter needs a YAML 1.2 reader. PyYAML reads YAML 1.1 and turns `NO` into `false`.
 

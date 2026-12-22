@@ -60,6 +60,7 @@ describe("one hostile file (P2, P3, P14)", () => {
     ["8 MiB of blank attachment lines", () => tree().set("tickets/T-1/attachments.md", `---\nschema: attachments\nkey: T-1\n---\n${HEADER}${"\n".repeat(7.9 * MIB)}`), "schema-missing-key"],
     ["a theme of combining marks", () => tree().set("tickets/T-1/comments.md", commented(`themes: ${"\u0301".repeat(3.9 * MIB)}`)), "schema-missing-key"],
     ["a percent-encoded reference", () => withTicketSchema((s) => Object.assign(s, { $defs: { a: { anyOf: [{ $ref: "#/%24defs/a" }] } } })), "meta-schema"],
+    ["a fence run before a line separator", () => tree().set("tickets/T-1/comments.md", commented(`${"`".repeat(7 * MIB)}\u2028`)), "schema-missing-key"],
     ["quotes inside a theme", () => tree().set("tickets/T-1/comments.md", commented(`themes: a${"'".repeat(4 * MIB)}b`)), "schema-missing-key"],
     ["combining marks in an author", () => tree().set("tickets/T-1/comments.md", commented("x", "\u0301\u0316".repeat(200_000))), "schema-missing-key"],
     ["a digit run in an attachment row", () => tree().set("tickets/T-1/attachments.md", `---\nschema: attachments\nkey: T-1\n---\n\n${HEADER}| 1 | a | https://x.example | ${"1".repeat(7 * MIB)} | a | | a | 2026-01-01T10:00:00Z |\n`), "attachment-row"],

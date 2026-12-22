@@ -40,7 +40,7 @@ export function fencedLines(lines: readonly string[]): boolean[] {
   const fenced: boolean[] = new Array(lines.length).fill(false);
   let open: { char: string; size: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].length < 3 ? null : /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i]);
+    const m = lines[i].length < 3 ? null : /^ {0,3}(`{3,}|~{3,})([^]*)$/.exec(lines[i]);
     if (open) {
       fenced[i] = true;
       if (m && m[1][0] === open.char && m[1].length >= open.size && /^[ \t]*$/.test(m[2])) open = undefined;

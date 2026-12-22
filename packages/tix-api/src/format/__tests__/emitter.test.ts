@@ -31,6 +31,8 @@ it("normalises the frontmatter title and keeps the heading (E145)", () => {
   const original = 'Say "hi"';
   files.set("tickets/T-1/ticket.md", text(files, "tickets/T-1/ticket.md").replace("title: A ticket", "title: Say 'hi'").replace("# A ticket", `# ${original}`));
   expect(check(files)).toEqual([]);
+  files.set("tickets/T-1/ticket.md", text(files, "tickets/T-1/ticket.md").replace(`title: Say 'hi'`, "title: a b").replace(`# ${original}`, "# a\u2028b"));
+  expect(check(files)).toEqual([]);
   expect(folder("T-1", { static: { title: "x" } }, config())["ticket.md"]).toContain("\n# x\n");
 });
 

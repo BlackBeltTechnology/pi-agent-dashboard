@@ -142,6 +142,15 @@ describe("base events", () => {
     for (const next of [[L1, added, L2, L3], [L1, L2, L3, added], [L1, L2, L3, L2], [L1, `${L2}\r`, L3]]) expect(head(next)).toEqual([]);
   });
 
+  it("may hold an identical line twice", () => {
+    const twice = new Map(base).set(path, `${[L1, L2, L3, L2].join("\n")}\n`);
+    const after = (next: string[]) => checkLanding(twice, regenerateAll(new Map(base).set(path, `${next.join("\n")}\n`))).map((d) => d.rule);
+    expect(after([L1, L2, L3, L2, added])).toEqual([]);
+    // Two equal lines are one event, so one of them may go.
+    expect(after([L1, L2, L3])).toEqual([]);
+    expect(after([L1, L3, L2])).toEqual(["base-event-changed"]);
+  });
+
   it("is never rewritten for a rename (E335)", () => {
     const start = one("T-1", [create(), move("todo", "in-review", { id: "AAAAAA" })]);
     const cfg = config((c) => {

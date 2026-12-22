@@ -30,7 +30,8 @@ describe("exports", () => {
   it("exports the documented functions and no migrate (E6)", () => {
     for (const name of [
       "parseFrontmatter", "emitFrontmatter", "parseEvents", "fold", "derive", "regenerate", "readFolderState", "evaluateCondition", "searchWeight",
-      "compareKeys", "compareIds", "compareStrings", "slug", "sanitizeFileName", "matchThemes", "stateRank", "getSchema", "compileRepoSchema", "keyRoles", "checkTree",
+      "compareKeys", "compareIds", "compareStrings", "slug", "sanitizeFileName", "matchThemes", "stateRank", "getSchema", "compileRepoSchema", "keyRoles",
+      "demoteHeadings", "checkTree",
     ]) {
       expect(typeof (core as Record<string, unknown>)[name], name).toBe("function");
     }

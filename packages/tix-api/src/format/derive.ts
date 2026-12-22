@@ -28,7 +28,7 @@ import { checkFrontmatter, schemaView } from "./validate.js";
 export type FolderFiles = Partial<Record<string, string>>;
 
 export interface DeriveOptions {
-  /** The repo's own schemas; they place derived keys among repo-owned ones. Default: the bundled templates. */
+  /** The repo's own schemas, compiled once per object, so do not change one after passing it in; they place derived keys among repo-owned ones. Default: the bundled templates. */
   schemas?: Partial<Record<Kind, unknown>>;
 }
 
@@ -332,18 +332,27 @@ export function regenerate(
 
 const isStringList = (v: FmValue | undefined): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 
-const FACTS_LINE = /^Created \d{4}-\d{2}-\d{2}/;
+/** A whole facts line, so that prose starting with one of its words is not taken for one. */
+const FACTS_LINE =
+  /^(?:Created \d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}Z)?(?: · Updated \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?|Updated \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)(?: · Resolved \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$/;
 const PARENT_LINE = /^Parent: \[[^\]]*\]\([^)]*\)$/;
 
 /** `# <title>`, blank, facts, optional `Parent:` line, then the description as it was. */
 function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"]): string {
   const lines = ticket.body.split("\n");
-  const titled = lines[0].startsWith("# ") || lines[0] === "#";
-  const title = titled ? lines[0] : `# ${ticket.data?.title ?? ""}`;
-  let at = titled ? 1 : 0;
-  while (at < lines.length && lines[at].trim() === "") at++;
-  if (FACTS_LINE.test(lines[at] ?? "") || lines[at]?.startsWith("Updated ")) at++;
-  if (PARENT_LINE.test(lines[at] ?? "")) at++;
+  let at = 0;
+  const skipBlank = () => {
+    while (at < lines.length && lines[at].trim() === "") at++;
+  };
+  skipBlank();
+  const titled = lines[at]?.startsWith("# ") || lines[at] === "#";
+  const title = titled ? lines[at++] : `# ${ticket.data?.title ?? ""}`;
+  skipBlank();
+  // Only right below a facts line is a Parent line the derived one; elsewhere it is part of the description.
+  if (FACTS_LINE.test(lines[at] ?? "")) {
+    at++;
+    if (PARENT_LINE.test(lines[at] ?? "")) at++;
+  }
   const rest = lines.slice(at).join("\n");
   const head = [title, "", derived.facts, ...(derived.parentLine ? [derived.parentLine] : [])].join("\n");
   if (rest.trim() === "") return `${head}\n`;
@@ -354,7 +363,7 @@ function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"])
 export function ticketBodyProblems(body: string, title: unknown, derived: Derived["ticket"]): string[] {
   const lines = body.split("\n");
   const problems: string[] = [];
-  const heading = /^#(?: (.*))?$/.exec(lines[0]);
+  const heading = /^#(?: ([^]*))?$/.exec(lines[0]);
   const expectedTitle = typeof title === "string" ? title : "";
   const written = heading?.[1] ?? "";
   if (!heading || (written && expectedTitle && comparable(written) !== comparable(expectedTitle))) {

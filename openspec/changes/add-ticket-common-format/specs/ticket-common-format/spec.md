@@ -26,7 +26,7 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 
 ### Requirement: Format helper exports
 
-The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the eight kinds, or the meta-schema for `meta`; nothing else, so `getSchema('rules')` SHALL return `undefined`), `compileRepoSchema(kind, schema)` ("One repo-schema compile path"), `keyRoles(config)` ("Key roles"), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
+The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the eight kinds, or the meta-schema for `meta`; nothing else, so `getSchema('rules')` SHALL return `undefined`), `compileRepoSchema(kind, schema)` ("One repo-schema compile path"), `keyRoles(config)` ("Key roles"), `demoteHeadings(body)` ("Comment headings outside fences"), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
 
 #### Scenario: Helper exports present
 - **WHEN** the package root is imported
@@ -518,7 +518,7 @@ In an `events.jsonl` line, a JSON object with a duplicate member name SHALL be a
 
 ### Requirement: Base events are immutable
 
-With a comparison base, every line of the base's `events.jsonl` SHALL be present in the checked file byte for byte, after both files' `\r\n` are replaced with `\n`, and in the same relative order; a missing, changed or reordered base line SHALL be an error, and a base line re-serialised to the same parsed JSON SHALL count as changed. New lines MAY appear anywhere.
+With a comparison base, every line of the base's `events.jsonl` SHALL be present in the checked file byte for byte, after both files' `\r\n` are replaced with `\n`, and in the same relative order (equal lines are one event and count once, at their first place); a missing, changed or reordered base line SHALL be an error, and a base line re-serialised to the same parsed JSON SHALL count as changed. New lines MAY appear anywhere.
 
 #### Scenario: CRLF copy of a base line
 - **WHEN** the base line `AAAAAA` ends in `\n` and the checked file holds the same bytes ending in `\r\n`, while another base line is re-serialised with different key order

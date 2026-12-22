@@ -97,7 +97,8 @@ export class BaseCheck {
     const mergeText = this.merge && read(this.merge.source);
     const mergeLines = this.merge && new Set((mergeText ?? "").split("\n"));
     let last = -1;
-    for (const line of baseText.split("\n")) {
+    // Equal lines are one event, so each counts once, at its first place.
+    for (const line of new Set(baseText.split("\n"))) {
       // A line the merge base lacks arrived on the base later; the branch is merely behind.
       if (line === "" || (mergeLines && !mergeLines.has(line))) continue;
       const id = EVENT_LINE_ID.exec(line)?.[1];

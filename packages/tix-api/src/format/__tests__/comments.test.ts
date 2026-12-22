@@ -79,6 +79,9 @@ describe("code fences", () => {
     expect(parseComments(text(files, PATH).split("---\n")[2]).comments).toHaveLength(1);
     expect(demoteHeadings(body)).toBe(body);
   });
+  it("sees a fence whatever its info string holds", () => {
+    for (const info of ["\u2028", "\u2029x", "\r"]) expect(demoteHeadings(`\`\`\`${info}\n# x\n\`\`\``)).toContain("\n# x\n");
+  });
   it("demotes headings of level 1–3 outside fences only (E245)", () => {
     expect(demoteHeadings("# H1\n## H2\n### H3\n#### H4\n```\n## H2\n```\n#tag\n   ## x")).toBe("#### H1\n#### H2\n#### H3\n#### H4\n```\n## H2\n```\n#tag\n   #### x");
   });

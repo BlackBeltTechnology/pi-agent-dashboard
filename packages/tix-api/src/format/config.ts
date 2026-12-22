@@ -6,7 +6,7 @@ import { compareCodeUnits, nfc } from "./helpers.js";
 import { isObject } from "./schemas.js";
 import { keyPrefix } from "./shapes.js";
 
-/** `config.yaml` as parsed by a YAML 1.2 reader. */
+/** `config.yaml` as parsed by a YAML 1.2 reader. Its view is cached per object, so do not change one after passing it in. */
 export type TicketConfig = Record<string, unknown>;
 
 export interface Entry {

@@ -66,6 +66,27 @@ describe("folder input", () => {
     expect(relations([list[2], list[1]])?.body).toContain("[X-1](https://x.example/b)");
   });
 
+  it.each([
+    "Updated the login flow so that sessions survive.",
+    "Created 2024-01-01 by the old importer.",
+    "Parent: [the design](../../docs/design.md)",
+    "Updated 2026-11-23T14:22:18Z and later.",
+  ])("keeps a description that starts with %j", (line) => {
+    const sources = folderSources("JNG-10", {});
+    const ticket = (sources["ticket.md"] as string).replace("Created 2026-11-01\n\nText.", `${line}\n\nMore.`);
+    expect(ticket).toContain(line);
+    const out = regenerate({ ...sources, "ticket.md": ticket }, config()).files["ticket.md"] as string;
+    expect(out).toMatch(/\n# A ticket\n\nCreated 2026-11-01T10:00:00Z · Updated [^\n]+\n\n/);
+    expect(out.endsWith(`\n\n${line}\n\nMore.\n`)).toBe(true);
+    expect(regenerate({ ...sources, "ticket.md": out }, config()).files["ticket.md"]).toBe(out);
+  });
+
+  it("writes the title once when a blank line precedes it", () => {
+    const sources = folderSources("JNG-10", {});
+    const ticket = (sources["ticket.md"] as string).replace("---\n# A ticket", "---\n\n# A ticket");
+    expect(regenerate({ ...sources, "ticket.md": ticket }, config())).toEqual(regenerate(sources, config()));
+  });
+
   it("recovers, sorts and keeps comment blocks (E14)", () => {
     const late = comment("2026-11-24 08:00", "Jane Doe", "n-7K2M9P", undefined, "```\n### heading\n```");
     const early = comment("2021-03-02 10:11", "Jane Doe", "c-120901");
