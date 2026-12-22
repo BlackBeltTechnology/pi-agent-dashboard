@@ -278,16 +278,19 @@ function bumpSubscriptionGeneration(ws: WebSocket, sessionId: string): number {
 }
 
 /**
- * Subscribe replays in flight: socket → session → the replay that owns the
- * stream (and its live-event mute). A replay may wait for the shared send
- * buffer, so whoever takes the stream over must stop it first: sent late, an
- * older delta would make the client rebuild from that delta alone.
+ * Replays in flight: socket → session → the replay (subscribe, cold fan-out or
+ * bridge exit flush) that owns the stream and its live-event mute. A replay may
+ * wait for the shared send buffer, so whoever takes the stream over stops it:
+ * sent late, an older batch would make the client rebuild from that batch alone.
  * See change: reduce-live-stream-bandwidth.
  */
 const replayOwners = new WeakMap<WebSocket, Map<string, symbol>>();
 
-/** Take the stream over. `tookOver`: an older replay was still in flight. */
-function ownReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isStale: () => boolean; done: () => void } {
+/**
+ * Take the stream over. `tookOver`: an older replay was still in flight. It may
+ * have sent part of its batches, so only a full replay is safe after it.
+ */
+export function ownReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isStale: () => boolean; done: () => void } {
   const owners = replayOwners.get(ws) ?? new Map<string, symbol>();
   replayOwners.set(ws, owners);
   const tookOver = owners.has(sessionId);
@@ -304,8 +307,8 @@ function ownReplay(ws: WebSocket, sessionId: string): { tookOver: boolean; isSta
 }
 
 /**
- * Stop the replay in flight, if any: the store was wiped or another sender
- * replays it. Returns true when there was one; the caller now owns its mute.
+ * Stop the replay in flight, if any, because the store was wiped. Returns true
+ * when there was one; the caller now owns its mute.
  */
 export function cancelReplay(ws: WebSocket, sessionId: string): boolean {
   return replayOwners.get(ws)?.delete(sessionId) ?? false;
@@ -958,7 +961,8 @@ export function handleSubscribe(
       replay.done();
       onReplayFailed(err);
     };
-    const lastSeq = msg.lastSeq ?? 0;
+    // What the client holds is unknown after a takeover: replay everything.
+    const lastSeq = replay.tookOver ? 0 : (msg.lastSeq ?? 0);
     const maxSeq = eventStore.getMaxSeq(msg.sessionId);
 
     // Stale lastSeq: client has higher seq than server (e.g. server restarted)
@@ -1031,13 +1035,11 @@ export function handleSubscribe(
       // See change: fix-cold-subscribe-replay-interleave.
       if (events.length > 0) {
         markReplaying(ws, msg.sessionId);
-        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode, replay.isStale)
+        sendEventBatches(ws, msg.sessionId, events, sendTo, fullStreamLimit, replayWindowMode, replay.isStale, replay.tookOver)
           .then(finishReplay)
           .catch(failReplay);
       } else {
-        // Nothing to send, but a replay this subscribe stopped had muted live events.
         replay.done();
-        if (replay.tookOver) clearReplaying(ws, msg.sessionId, 0);
         sendEventBatches(ws, msg.sessionId, events, sendTo)
           .then(() => {
             replayPendingUiRequests(ws, msg.sessionId);

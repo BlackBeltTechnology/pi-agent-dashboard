@@ -109,7 +109,7 @@ describe("a replay superseded while it waits for the shared buffer", () => {
       gateway.broadcastEvent("s", seq, event);
       return client.framesOfType<{ seq: number }>("event").some((f) => f.seq === seq);
     };
-    return { gateway, store, subscribe, settle, replays, liveArrives };
+    return { client, gateway, store, subscribe, settle, replays, liveArrives };
   }
 
   it("sends only the newer full replay", async () => {
@@ -121,12 +121,12 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     expect(liveArrives()).toBe(true);
   });
 
-  it("does not leave the session muted when the newer subscribe has nothing to replay", async () => {
+  it("replays in full after a takeover, whatever the newer subscribe says it holds", async () => {
     const { subscribe, settle, replays, liveArrives } = setup();
     subscribe(100);
     subscribe(120);
     await settle();
-    expect(replays()).toEqual([]);
+    expect(replays()).toEqual(["1-120"]);
     expect(liveArrives()).toBe(true);
   });
 
@@ -156,6 +156,32 @@ describe("a replay superseded while it waits for the shared buffer", () => {
     await settle();
     await flushed;
     expect(replays()).toEqual(["1-120"]);
+    expect(liveArrives()).toBe(true);
+  });
+
+  it.each([0, 100])("a subscribe (lastSeq %i) during a backed-up exit flush leaves the client whole", async (lastSeq) => {
+    const { gateway, store, subscribe, settle, client, replays, liveArrives } = setup();
+    for (let n = 0; n < 400; n++) {
+      store.insertEvent("s", { eventType: "tool_execution_end", timestamp: n, data: { toolCallId: `more-${n}` } });
+    }
+    subscribe(0);
+    await settle();
+    client.frames.length = 0;
+    const flushed = gateway.replayStoreToSubscribers("s", () => false);
+    expect(replays()).toEqual(["1-200"]); // the first batch goes out at once
+    client.ws.bufferedAmount = 2 * 1024 * 1024;
+    subscribe(lastSeq);
+    await settle();
+    await flushed;
+    // The client's rule: a reset, or a batch that starts at or below what it holds, starts over.
+    let held: number[] = [];
+    for (const frame of client.parsedFrames() as Array<{ type?: string; events?: Array<{ seq: number }> }>) {
+      if (frame.type === "session_state_reset") held = [];
+      if (frame.type !== "event_replay" || !frame.events?.length) continue;
+      if (frame.events[0].seq <= (held.at(-1) ?? 0)) held = [];
+      held.push(...frame.events.map((e) => e.seq));
+    }
+    expect(held).toEqual(Array.from({ length: 520 }, (_, i) => i + 1));
     expect(liveArrives()).toBe(true);
   });
 

@@ -258,7 +258,7 @@ import { handleAddFolderToWorkspace, handleCreateWorkspace, handleDeleteWorkspac
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
 import { acpGuardCtx, handleAbort, handleBtwCommand, handleClearFollowupEntries, handleClearSteeringEntries, handleEditFollowupEntry, handleForceKill, handleKillProcess, handlePromoteFollowupEntry, handlePromptResyncRequest, handleRemoveFollowupEntry, handleRemoveSteeringEntry, handleResumeSession, handleRetrySession, handleSendPrompt, handleShutdown, handleSpawnSession, handleStopAfterTurn, shutdownSession as shutdownSessionImpl } from "../browser-handlers/session-action-handler.js";
 import { handleAcceptReplaceProposal, handleArchiveSession, handleAttachProposal, handleDetachProposal, handleDismissReplaceProposal, handleFetchContent, handleListSessions, handleRemoveTagGlobally, handleRenameSession, handleSessionsPage, handleSetSessionDisplayPrefs, handleSetSessionProcessDrawer, handleSetSessionTags, handleUnarchiveSession } from "../browser-handlers/session-meta-handler.js";
-import { cancelReplay, clearGapState, handleHistoryBackfill, handleSubscribe, sendEventBatches } from "../browser-handlers/subscription-handler.js";
+import { cancelReplay, clearGapState, handleHistoryBackfill, handleSubscribe, ownReplay, sendEventBatches } from "../browser-handlers/subscription-handler.js";
 import { handleCloseInlineTerminal, handleCreateTerminal, handleKillTerminal, handleOpenInlineTerminal, handleRenameTerminal } from "../browser-handlers/terminal-handler.js";
 import { listKnownFolderCwds } from "../lib/route-admission.js";
 import { createPendingResumeRegistry, type PendingResumeRegistry } from "../pending/pending-resume-registry.js";
@@ -893,11 +893,6 @@ export function createBrowserGateway(
   const inProcessSubscribers = new Map<string, Set<(msg: ServerToBrowserMessage) => void>>();
   // Track which sessions are mid-replay per WebSocket (suppress live events)
   const replayingSessions = new Map<WebSocket, Set<string>>();
-  // Owner of a socket's current bridge replay-exit flush mute, per session.
-  // A superseded flush may unmute only a socket it still owns, or it would drop
-  // the mute of the newer flush that took over.
-  const flushOwners = new WeakMap<WebSocket, Map<string, number>>();
-  let flushSeq = 0;
 
   function markReplayingWs(targetWs: WebSocket, sessionId: string): void {
     let set = replayingSessions.get(targetWs);
@@ -2983,40 +2978,34 @@ export function createBrowserGateway(
       }
       const limit = maxReplayEvents ?? DEFAULT_MEMORY_LIMITS.maxReplayEvents;
       const mode = replayWindowMode ?? DEFAULT_MEMORY_LIMITS.replayWindowMode;
-      const token = ++flushSeq;
-      const sockets = getSubscribers(sessionId);
       // Mute EVERY subscriber synchronously, before the first await, so no live
-      // event slips between the exit and the flush.
-      for (const sock of sockets) {
-        // This flush replaces a subscribe replay still waiting, and takes its mute over.
-        cancelReplay(sock, sessionId);
+      // event slips between the exit and the flush. Each flush owns its sockets'
+      // streams: it stops a replay still waiting, and a later one stops it.
+      const targets = getSubscribers(sessionId).map((sock) => {
+        const replay = ownReplay(sock, sessionId);
         markReplayingWs(sock, sessionId);
-        let owners = flushOwners.get(sock);
-        if (!owners) { owners = new Map(); flushOwners.set(sock, owners); }
-        owners.set(sessionId, token);
-      }
-      const unmute = (sock: WebSocket, lastSeq: number): void => {
-        const owners = flushOwners.get(sock);
-        if (owners?.get(sessionId) !== token) return; // a newer flush owns the mute
-        owners.delete(sessionId);
-        unmarkReplayingWs(sock, sessionId);
-        if (lastSeq > 0) {
+        return { sock, replay };
+      });
+      await Promise.all(targets.map(async ({ sock, replay }) => {
+        const unmute = (lastSeq: number): void => {
+          replay.done();
+          unmarkReplayingWs(sock, sessionId);
+          if (lastSeq <= 0) return;
           const catchUp = eventStore.getEvents(sessionId, lastSeq + 1);
-          if (catchUp.length > 0) {
-            sendTo(sock, {
-              type: "event_replay",
-              sessionId,
-              events: catchUp.map((e) => ({ seq: e.seq, event: e.event })),
-              isLast: true,
-            });
-          }
-        }
-      };
-      await Promise.all(sockets.map(async (sock) => {
+          if (catchUp.length === 0) return;
+          sendTo(sock, {
+            type: "event_replay",
+            sessionId,
+            events: catchUp.map((e) => ({ seq: e.seq, event: e.event })),
+            isLast: true,
+          });
+        };
         try {
-          const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, isStale, true);
+          const superseded = () => isStale() || replay.isStale();
+          const lastSent = await sendEventBatches(sock, sessionId, stored, sendTo, limit, mode, superseded, true);
+          if (replay.isStale()) return; // the new owner has the mute and sends everything
           // Stale: stop without a catch-up (the successor flush resends everything).
-          unmute(sock, isStale() ? 0 : lastSent);
+          unmute(isStale() ? 0 : lastSent);
           // Side thread: the cached state follows the replayed events.
           if (!isStale()) {
             btwRelay.replayTo(sessionId, (m) => sendTo(sock, m));
@@ -3024,7 +3013,7 @@ export function createBrowserGateway(
           }
         } catch (err) {
           console.error(`[replay] exit flush failed for ${sessionId}:`, err);
-          unmute(sock, 0);
+          if (!replay.isStale()) unmute(0);
         }
       }));
     },
