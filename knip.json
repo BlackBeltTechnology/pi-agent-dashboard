@@ -142,6 +142,16 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/tix-api": {
+      "entry": [
+        "src/format/index.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}"
+      ]
+    },
     "packages/bus-client": {
       "entry": [
         "src/index.ts",

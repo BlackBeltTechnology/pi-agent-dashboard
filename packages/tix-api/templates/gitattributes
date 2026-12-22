@@ -1,0 +1,2 @@
+tickets/*/events.jsonl merge=union
+tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text

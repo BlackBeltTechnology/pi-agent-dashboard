@@ -1,0 +1,69 @@
+/** Pinned, locale-independent comparison and naming helpers (spec "Pinned comparison helpers", "Pinned name helpers"). */
+
+export const nfc = (s: string): string => s.normalize("NFC");
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** UTF-16 code-unit order of the NFC forms. */
+export function compareStrings(a: string, b: string): number {
+  return cmp(nfc(a), nfc(b));
+}
+
+/** Compare two runs of ASCII digits numerically at any length, without float precision loss. */
+function compareDigits(a: string, b: string): number {
+  const x = a.replace(/^0+(?=\d)/, "");
+  const y = b.replace(/^0+(?=\d)/, "");
+  return x.length - y.length || cmp(x, y) || cmp(a, b);
+}
+
+const isDigits = (s: string): boolean => /^\d+$/.test(s);
+
+/** Split at the last `-`; no dash means an empty prefix. */
+function splitId(s: string): [prefix: string, rest: string] {
+  const i = s.lastIndexOf("-");
+  return i < 0 ? ["", s] : [s.slice(0, i + 1), s.slice(i + 1)];
+}
+
+/** Prefix by code unit, then the part after the last `-`: digits numerically and before anything else. */
+function comparePrefixed(a: string, b: string): number {
+  const x = nfc(a);
+  const y = nfc(b);
+  const [ap, ar] = splitId(x);
+  const [bp, br] = splitId(y);
+  if (ap !== bp) return cmp(ap, bp);
+  const ad = isDigits(ar);
+  const bd = isDigits(br);
+  if (ad && bd) return compareDigits(ar, br);
+  if (ad !== bd) return ad ? -1 : 1;
+  return cmp(ar, br);
+}
+
+/** Ticket keys: prefix, then number. */
+export const compareKeys = (a: string, b: string): number => comparePrefixed(a, b);
+
+/** Comment and attachment ids: prefix, then digits numerically. */
+export const compareIds = (a: string, b: string): number => comparePrefixed(a, b);
+
+/** Lowercase kebab slug; an empty result means "drop it". */
+export function slug(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+const MAX_FILE_NAME = 100;
+const MAX_EXTENSION = 16;
+
+/** File name safe on every platform's path syntax: `[A-Za-z0-9._-]`, at most 100 characters, extension kept. */
+export function sanitizeFileName(name: string): string {
+  const safe = nfc(name).replace(/[^A-Za-z0-9._-]/gu, "_");
+  if (safe === "" || safe === "." || safe === "..") return "_";
+  if (safe.length <= MAX_FILE_NAME) return safe;
+  const dot = safe.lastIndexOf(".");
+  const extension = dot > 0 ? safe.slice(dot) : "";
+  if (extension.length < 2 || extension.length > MAX_EXTENSION + 1) return safe.slice(0, MAX_FILE_NAME);
+  return safe.slice(0, MAX_FILE_NAME - extension.length) + extension;
+}

@@ -1,0 +1,62 @@
+{
+  "name": "@blackbelt-technology/tix-api",
+  "version": "0.12.1",
+  "description": "Git-native ticket format: JSON Schemas, repo templates and a pure format core that parses, folds, derives and checks a tickets/ tree.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/tix-api"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "tickets",
+    "issue-tracking",
+    "json-schema"
+  ],
+  "sideEffects": false,
+  "main": "./dist/format/index.js",
+  "types": "./dist/format/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/format/index.d.ts",
+      "default": "./dist/format/index.js"
+    },
+    "./schemas/*": "./schemas/*",
+    "./templates/*": "./templates/*",
+    "./package.json": "./package.json"
+  },
+  "pi": {
+    "skills": [
+      ".pi/skills/ticket-cycle"
+    ]
+  },
+  "files": [
+    "dist/",
+    "schemas/",
+    "templates/",
+    ".pi/skills/",
+    "README.md",
+    "!dist/**/__tests__",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/tsc7.mjs -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@blackbelt-technology/pi-dashboard-shared": "workspace:*"
+  }
+}

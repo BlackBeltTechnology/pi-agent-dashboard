@@ -116,6 +116,8 @@ export default defineConfig({
       // runs in the slower L2 project, never in the fast run.
       "packages/openspec-pipeline",
       "packages/openspec-pipeline/vitest.l2.config.ts",
+      // tix-api: git-native ticket format, schemas and format core (change: add-ticket-common-format).
+      "packages/tix-api",
       // deck3d: deterministic markdown → 3D deck engine. Browser-driving suites
       // self-skip without chromium, so the plain job stays green.
       "packages/deck3d",
