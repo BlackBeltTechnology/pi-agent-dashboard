@@ -6,7 +6,7 @@
 //     "log": "<path>",                 // append-only JSONL: one line per boot ("boot") and per request ("op"/"sent")
 //     "boots": [ { "delayMs": 0, "exitCode": 1, "stderr": "boom", "hang": false } ],   // indexed by boot number (0-based)
 //     "steps": [ { "delayMs": 0, "result": {}, "output": "", "outputTruncated": false,
-//                  "files": { "good.glb": "text" },          // string content; keys are returned verbatim
+//                  "files": { "good.glb": "text" },          // string content (or {"base64": "..."}); keys are returned verbatim
 //                  "error": { "code": "python-error", "message": "x" },
 //                  "exitCode": 1, "stderr": "text" } ]      // indexed by request number across all boots (0-based)
 //   }
@@ -66,7 +66,7 @@ process.on("message", async (req) => {
   if (step.error) {
     process.send({ ...base, ok: false, code: step.error.code, message: step.error.message });
   } else {
-    const files = Object.fromEntries(Object.entries(step.files ?? {}).map(([k, v]) => [k, new Uint8Array(Buffer.from(v))]));
+    const files = Object.fromEntries(Object.entries(step.files ?? {}).map(([k, v]) => [k, new Uint8Array(typeof v === "string" ? Buffer.from(v) : Buffer.from(v.base64, "base64"))]));
     process.send({ ...base, ok: true, result: step.result ?? {}, files });
   }
   record({ type: "sent", n, id: req.id });

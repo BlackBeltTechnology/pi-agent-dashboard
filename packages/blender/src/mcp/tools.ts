@@ -12,8 +12,15 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { ToolError } from "../errors.js";
 import { EXPORT_EXTENSIONS, IMPORT_EXTENSIONS } from "../host/jobs.js";
+import type { ProbeResult } from "../host/probe.js";
 import type { OpName, ToolErrorCode } from "../host/protocol.js";
 import type { Call, Cancelled, Outcome, OutcomeOk, Staged } from "../host/supervisor.js";
+import type { RenderDeps } from "../render/render.js";
+import { startRenderTool } from "../render/tool.js";
+import { RENDER_TOOL_DEF } from "../render/tool-def.js";
+import { startScultaTool } from "../sculta/dispatch.js";
+import type { ScultaSession } from "../sculta/session.js";
+import { isScultaTool, SCULTA_TOOL_DEFS } from "../sculta/tool-defs.js";
 import {
   commitOutputs,
   confineExisting,
@@ -25,9 +32,11 @@ import {
   readInputs,
 } from "./workspace.js";
 
+export type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+
 export interface ToolResult {
   isError?: true;
-  content: { type: "text"; text: string }[];
+  content: ContentBlock[];
 }
 
 export interface SupervisorLike {
@@ -37,14 +46,32 @@ export interface SupervisorLike {
     timeoutSec: number;
     outputLimit: number;
     stage?: () => Promise<Staged>;
+    requireLive?: boolean;
   }): Call;
   takeReset(): boolean;
+  /** JSPI probe, cached (the `render` hand-off pre-check, design D2); absent → treated as available. */
+  probeOnce?(): Promise<ProbeResult>;
+  /** Whether a Blender session is live now; absent → not live. */
+  isLive?(): boolean;
 }
 
 export interface ToolContext {
   root: string;
   supervisor: SupervisorLike;
   limits: Limits;
+  /** The Sculta session (design D1); absent in Blender-only unit contexts. See change: add-sculta-modelling. */
+  sculta?: ScultaSession;
+  /** Render module deps (spawn, env, Jolteon pin, companion deps, child registry); default: process env. */
+  render?: RenderDeps;
+}
+
+/**
+ * Per-session reset flags (design D1 "Reset routing"): a result consumes only its own session's flag —
+ * `sculta_*` the Sculta session's, every other tool (`blender_*`, `render`, unknown names) the Blender one.
+ */
+export function takeResetFor(name: string, ctx: ToolContext): boolean {
+  if (isScultaTool(name)) return ctx.sculta?.takeReset() ?? false;
+  return ctx.supervisor.takeReset();
 }
 
 export interface ToolRun {
@@ -68,7 +95,7 @@ export interface ToolDef {
   inputSchema: Record<string, unknown>;
 }
 
-export const TOOL_DEFS: ToolDef[] = [
+export const BLENDER_TOOL_DEFS: ToolDef[] = [
   {
     name: "blender_python",
     description: `Run Python (bpy) in the persistent headless Blender session. Files listed in \`inputs\` (root-relative) are available at /in/<same relative path>; every file the code writes under /out/ is saved below \`outputDir\` (default blender-out) inside the root, keeping its layout. Multi-file assets (OBJ+MTL, glTF with external buffers) are imported here, via inputs. ${BUILD_LIMITS}`,
@@ -130,6 +157,9 @@ export const TOOL_DEFS: ToolDef[] = [
     },
   },
 ];
+
+/** `tools/list` order (design one-line decisions): Blender tools, Sculta tools, `render`. */
+export const TOOL_DEFS: ToolDef[] = [...BLENDER_TOOL_DEFS, ...SCULTA_TOOL_DEFS, RENDER_TOOL_DEF];
 
 // ── result encoding ────────────────────────────────────────────────────────
 
@@ -345,12 +375,17 @@ function shape(prepared: Prepared, outcome: Outcome): ToolResult {
 
 /** Validate and start one tool call. Never throws: failures are tool results. */
 export function startTool(name: string, rawArgs: unknown, ctx: ToolContext): ToolRun {
+  if (isScultaTool(name)) {
+    if (ctx.sculta) return startScultaTool(name, rawArgs, { root: ctx.root, limits: ctx.limits, sculta: ctx.sculta });
+    return { promise: Promise.resolve(errorResult("provision-failed", "no Sculta session in this context", false)), cancel() {} };
+  }
+  if (name === RENDER_TOOL_DEF.name) return startRenderTool(rawArgs, ctx);
   let prepared: Prepared;
   try {
     prepared = prepare(name, rawArgs, ctx);
   } catch (e) {
     if (e instanceof ToolError) {
-      return { promise: Promise.resolve(errorResult(e.code, e.message, ctx.supervisor.takeReset())), cancel() {} };
+      return { promise: Promise.resolve(errorResult(e.code, e.message, takeResetFor(name, ctx))), cancel() {} };
     }
     throw e;
   }

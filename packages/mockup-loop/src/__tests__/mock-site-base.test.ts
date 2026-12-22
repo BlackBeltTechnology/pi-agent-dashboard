@@ -3,7 +3,7 @@
  * Probe / validation tests use a tiny fake launcher (no Vite); the plugin tests start the REAL launcher.
  * See change: serve-live-previews-on-capability-origin (D11; test-plan #E105, #E178-#E191 server halves, #X51-#X57).
  */
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as net from "node:net";
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import frontendMockupLoop from "../extension.js";
 import { joinUrl, validateBase } from "../mock-site/base.mjs";
 import { children, RESERVATION_WAIT_MS, resetMockSites } from "../mock-site-serve.js";
-import { driveFakeClock, makeFakeLauncherProject } from "./mock-site-fake-launcher";
+import { driveFakeClock, makeFakeLauncherProject, stopForeground } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
 
 // Records every launcher spawn with the (possibly faked) clock, passing through to the real `spawn`, so a case under a
@@ -58,8 +58,10 @@ const get = (port: number, p: string) =>
     req.on("error", () => resolve({ status: 0, body: "" }));
   });
 const roots: string[] = [];
+const foreground: ChildProcess[] = [];
 afterEach(async () => {
   vi.useRealTimers();
+  await Promise.all(foreground.splice(0).map((c) => stopForeground(c)));
   spawned.at.length = 0;
   for (const c of children.values()) c.kill("SIGKILL");
   resetMockSites();
@@ -276,15 +278,16 @@ describe("the plugin under a real Vite base (E186, E187, E190)", () => {
   async function start(root: string, port: number, extra: string[]): Promise<() => void> {
     const cli = path.resolve(__dirname, "../mock-site/serve-cli.mjs");
     const child = spawn(process.execPath, [cli, "--port", String(port), ...extra], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    foreground.push(child);
     let out = "";
     child.stdout?.on("data", (c) => (out += c));
     child.stderr?.on("data", (c) => (out += c));
     const probePath = `${extra[0] === "--base" ? extra[1] : "/"}__mock/decisions`;
     for (let i = 0; i < 240; i++) {
-      if ((await get(port, probePath)).body.includes("mockSite")) return () => void child.kill("SIGKILL");
+      if ((await get(port, probePath)).body.includes("mockSite")) return () => void stopForeground(child);
       await new Promise((r) => setTimeout(r, 500));
     }
-    child.kill("SIGKILL");
+    await stopForeground(child);
     throw new Error(`mock site did not start:\n${out.slice(-1500)}`);
   }
   it("serves its HTML entry and `__mock/*` only under the base; the app's own `base` never leaks in", async () => {

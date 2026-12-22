@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related:
+  - change: reduce-live-stream-bandwidth
+    reason: sibling; owns background-stream holding and WebSocket compression; unsubscribe/evict is in neither change
+  - change: copy-tool-state-on-write
+    reason: same per-event client path (event reducer); no shared files expected
+  - change: extract-openspec-as-plugin
+    reason: also touches SessionList; possible merge overlap
+  - change: extract-git-as-plugin
+    reason: also touches SessionList; possible merge overlap

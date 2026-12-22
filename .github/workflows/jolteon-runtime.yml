@@ -1,0 +1,154 @@
+name: Jolteon runtime release
+
+# Manual release of prebuilt Jolteon renderer archives for pi-blender.
+# Builds wrong-nebula/jolteon at the reviewed commit UPSTREAM_SHA on the five
+# RUNTIME_ASSET_TARGETS native runners (same runners as _runtime-asset.yml),
+# packs `jolteon-<version>-<platform>-<arch>.tar.gz` + `.sha512` with
+# scripts/pack-jolteon.mjs, then publishes GitHub Release
+# `jolteon-runtime-<version>` (version = <crate version>-g<sha7>) as a
+# prerelease that never becomes "latest". The `jolteon-runtime-*` tag does not
+# match publish.yml's `v*` trigger. After a run, `node scripts/pin-companion.mjs
+# jolteon <version>` regenerates packages/blender/src/jolteon/pin.ts.
+#
+# Hardening (contract: packages/shared/src/__tests__/jolteon-workflow-contract.test.ts):
+#   - no dispatch input: the upstream commit is a literal here, so third-party
+#     code only changes through a reviewed PR. Bump `env.UPSTREAM_SHA` AND the
+#     checkout `ref` together (literal, not an expression; the test compares them).
+#   - top-level `contents: read`; `publish` is the only `contents: write` job.
+#   - release-privileged (workflow-token-cache-contract.test.ts SHIPS_IN_RELEASE):
+#     no step restores a cache. No `shell:` key: Windows runs the default pwsh.
+# See change: add-sculta-modelling (design D6).
+
+on:
+  workflow_dispatch:
+
+env:
+  UPSTREAM_SHA: 211fdc43be42782a6597f5432a77b14f6e5b5b29
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest,     platform: darwin, arch: arm64, target: aarch64-apple-darwin }
+          - { os: macos-15-intel,   platform: darwin, arch: x64,   target: x86_64-apple-darwin }
+          - { os: ubuntu-latest,    platform: linux,  arch: x64,   target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, platform: linux,  arch: arm64, target: aarch64-unknown-linux-musl }
+          - { os: windows-latest,   platform: win32,  arch: x64,   target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          # No dependency cache: release-privileged (harden-ci-cache-poisoning D3)
+
+      - name: Validate UPSTREAM_SHA (full 40-hex commit)
+        run: node scripts/pack-jolteon.mjs check-sha
+
+      - name: Check out wrong-nebula/jolteon
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          repository: wrong-nebula/jolteon
+          ref: 211fdc43be42782a6597f5432a77b14f6e5b5b29
+          path: upstream
+          persist-credentials: false
+
+      # No built-in caching in this action.
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: '1.100.1'
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools (Linux)
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Install cargo-about
+        run: cargo install cargo-about --locked --version 0.9.3
+
+      - name: Build jolteon (${{ matrix.target }})
+        working-directory: upstream
+        env:
+          # No-op on non-darwin legs.
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+        run: cargo build --release --locked --bin jolteon --target ${{ matrix.target }}
+
+      - name: Generate third-party notices
+        working-directory: upstream
+        run: cargo about generate --config ../scripts/jolteon-runtime/about.toml --output-file THIRD-PARTY-LICENSES.html ../scripts/jolteon-runtime/about.hbs
+
+      - name: Pack archive (${{ matrix.platform }}-${{ matrix.arch }})
+        run: node scripts/pack-jolteon.mjs pack --src upstream --target ${{ matrix.target }} --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --notices upstream/THIRD-PARTY-LICENSES.html --out dist-jolteon
+
+      - name: Upload archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jolteon-runtime-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist-jolteon/*
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Two dispatches never race on the existence check below.
+    concurrency:
+      group: jolteon-runtime-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+
+      - name: Validate UPSTREAM_SHA (full 40-hex commit)
+        run: node scripts/pack-jolteon.mjs check-sha
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: jolteon-runtime-*
+          path: dist-jolteon
+          merge-multiple: true
+
+      # Re-hash each archive against its .sha512, one per RUNTIME_ASSET_TARGETS
+      # pair, one shared version matching VERSION_RE; outputs version + tag.
+      - name: Re-verify archives
+        id: verify
+        run: node scripts/pack-jolteon.mjs verify --dir dist-jolteon
+
+      - name: Refuse an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.verify.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists; refusing to overwrite it"
+            exit 1
+          fi
+
+      - name: Create prerelease (never latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.verify.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist-jolteon/jolteon-*.tar.gz dist-jolteon/jolteon-*.tar.gz.sha512 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes "Jolteon built from https://github.com/wrong-nebula/jolteon/commit/$UPSTREAM_SHA by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --prerelease --latest=false

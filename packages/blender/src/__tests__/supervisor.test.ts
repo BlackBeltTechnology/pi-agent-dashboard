@@ -310,7 +310,7 @@ describe("supervisor: JSPI gate", () => {
     const res = await run1.promise;
     if ("cancelled" in res) throw new Error("cancelled");
     expect(res.isError).toBe(true);
-    const data = JSON.parse(res.content[0].text) as { code: string; message: string };
+    const data = JSON.parse((res.content[0] as { text: string }).text) as { code: string; message: string };
     expect(data.code).toBe("jspi-unavailable");
     expect(data.message).toContain("v22.22.0");
     expect(data.message).toContain("Node 24 or newer");
@@ -350,6 +350,31 @@ describe("supervisor: idle shutdown", () => {
     await sleep(300);
     expect(await run(sup, { op: "python" })).toMatchObject({ ok: true, sessionReset: false });
     expect(h.boots()).toHaveLength(1);
+  });
+
+  it("a hold() (Blender call waiting in the server gate) keeps the session past idleMs; release() re-arms the idle clock (add-sculta-modelling D3)", async () => {
+    const h = makeHarness({}, { deps: { idleMs: 200 } });
+    const sup = h.supervisor();
+    await run(sup, { op: "python" });
+    sup.hold();
+    await sleep(500);
+    expect(sup.isLive()).toBe(true);
+    sup.release();
+    const pid = h.boots()[0].pid;
+    expect(await waitUntil(() => !isAlive(pid), 5000)).toBe(true);
+    expect(sup.isLive()).toBe(false);
+  });
+
+  it("requireLive fails invalid-arguments without probe/provision/boot when no session is live, and runs on a live one (add-sculta-modelling D2)", async () => {
+    const h = makeHarness();
+    const sup = h.supervisor();
+    expect(await run(sup, { op: "scene", requireLive: true })).toMatchObject({ ok: false, code: "invalid-arguments", sessionReset: false });
+    expect(h.spies.probe).not.toHaveBeenCalled();
+    expect(h.spies.spawnHost).not.toHaveBeenCalled();
+    await run(sup, { op: "python" });
+    expect(await run(sup, { op: "scene", requireLive: true })).toMatchObject({ ok: true });
+    expect((await sup.probeOnce()).mode).toBe("native");
+    expect(h.spies.probe).toHaveBeenCalledTimes(1);
   });
 
   it("defaultSupervisorDeps reads BLENDER_WASM_IDLE_SEC, ignoring garbage", () => {

@@ -128,10 +128,13 @@ export interface Stamp {
   files: Record<string, StampedFile>;
 }
 
-/** Read and shape-check the stamp of a committed runtime dir; `undefined` when absent or malformed. */
-export function readStamp(dir: string): Stamp | undefined {
+/**
+ * Read and shape-check the stamp of a committed runtime dir; `undefined` when absent or malformed.
+ * `name` selects the stamp file (companion runtimes use their own name, same format).
+ */
+export function readStamp(dir: string, name: string = STAMP_NAME): Stamp | undefined {
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, STAMP_NAME), "utf8"));
+    const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
     if (typeof raw !== "object" || raw === null) return undefined;
     const { version, integrity, files } = raw as Record<string, unknown>;
     if (typeof version !== "string" || typeof integrity !== "string") return undefined;

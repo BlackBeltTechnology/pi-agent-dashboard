@@ -73,6 +73,8 @@ const CWD_DEFAULT_TOOLS = ["grep", "find", "ls"] as const;
 /** String values are scanned only under these field names (any depth). */
 const SCANNED_FIELDS: ReadonlySet<string> = new Set([
   "command", "script", "code", "args", "url", "path", "file", "filePath", "cwd", "pattern", "glob",
+  // blender-wasm output/input targets (sculta_eval out[], sculta_export paths[], render input). See change: add-sculta-modelling.
+  "out", "paths", "input",
 ]);
 /** `write`/`edit` content fields: never scanned (their targets are covered by the path rule). */
 const CONTENT_FIELDS: ReadonlySet<string> = new Set(["content", "newText", "oldText", "edits"]);

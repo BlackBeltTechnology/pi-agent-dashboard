@@ -21,3 +21,11 @@ The repo-root `.gitignore` SHALL list `.worktrees/` so that git worktree clones 
 
 - **WHEN** a contributor runs `git add .` from the repo root with `.worktrees/<name>/` populated
 - **THEN** no files under `.worktrees/` are added to the git index
+
+### Requirement: A change MUST NOT be both open and archived
+
+The repository SHALL NOT contain `openspec/changes/<name>/` when `openspec/changes/archive/<date>-<name>/` exists. A repo test SHALL fail and list every such name.
+
+#### Scenario: Open and archived twin
+- **WHEN** a change folder exists both in `openspec/changes/` and, date-prefixed, in `openspec/changes/archive/`
+- **THEN** the repo-hygiene test fails and names the change
