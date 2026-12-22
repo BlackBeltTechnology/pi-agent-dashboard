@@ -21,9 +21,9 @@ import { countStatusCapsule, deriveStatusShape, type StatusShape, statusShapeIco
 import { type LaneId, LOCATION_LANE_ORDER, STATUS_LANE_ORDER } from "@blackbelt-technology/pi-dashboard-shared/session-group-by.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import {
-  mdiAccountGroupOutline, mdiAlertCircleOutline, mdiDeleteOutline, mdiLoading, mdiRestore, mdiSitemapOutline, mdiRemoteDesktop, mdiAlertOutline, mdiShieldAlertOutline, mdiTextBoxCheckOutline, mdiViewGridPlusOutline, mdiViewAgendaOutline, mdiArchiveOutline, mdiCheck, mdiCheckboxMarkedOutline, mdiClipboardTextOutline, mdiClockOutline, mdiConsoleLine, mdiFileCompare, mdiRadioboxMarked, mdiTagOutline, mdiWrenchOutline, mdiBookOpenVariant, mdiBroom, mdiChevronDown, mdiChevronRight, mdiClose, mdiCog,
+  mdiAccountGroupOutline, mdiAlertCircleOutline, mdiDeleteOutline, mdiLoading, mdiRestore, mdiSitemapOutline, mdiRemoteDesktop, mdiAlertOutline, mdiShieldAlertOutline, mdiTextBoxCheckOutline, mdiViewGridPlusOutline, mdiArchiveOutline, mdiCheck, mdiCheckboxMarkedOutline, mdiClipboardTextOutline, mdiClockOutline, mdiConsoleLine, mdiFileCompare, mdiRadioboxMarked, mdiTagOutline, mdiWrenchOutline, mdiBookOpenVariant, mdiBroom, mdiChevronDown, mdiChevronRight, mdiClose, mdiCog,
   mdiDotsVertical, mdiEyeOffOutline, mdiFilterVariant, mdiFolderPlusOutline, mdiGraphOutline, mdiMagnify,
-  mdiPinOffOutline, mdiPlus, mdiServerOutline, mdiSourceBranch, mdiSourceBranchPlus, mdiTarget, mdiTimerCogOutline, mdiTrashCanOutline,
+  mdiPin, mdiPlus, mdiServerOutline, mdiSourceBranch, mdiSourceBranchPlus, mdiTarget, mdiTimerCogOutline, mdiTrashCanOutline,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
@@ -440,8 +440,6 @@ function ArchivedRows() {
 
 const MENU: FolderMenuItem[] = [
   { id: "directory-settings", group: "directory", label: "Folder settings", icon: mdiCog, onSelect: noop },
-  { id: "group-by", group: "directory", label: "Group sessions by", badge: "Status", icon: mdiViewAgendaOutline, onSelect: noop },
-  { id: "unpin", group: "directory", label: "Unpin", icon: mdiPinOffOutline, onSelect: noop },
   { id: "cleanup-broken", group: "directory", label: "Clean up broken (2)", icon: mdiBroom, onSelect: noop },
   { id: "remove-from-sidebar", group: "directory", label: "Remove from sidebar", icon: mdiTrashCanOutline, tone: "danger", onSelect: noop },
 ];
@@ -466,8 +464,10 @@ export function Directory({ cwd, collapsed, onToggle, selected, onSelect, toolsO
           <Icon path={collapsed ? mdiChevronRight : mdiChevronDown} size={0.6} aria-hidden="true" />
         </button>
         <a href="#home" onClick={(e) => e.preventDefault()} title={cwd} data-testid={`folder-header-name-${cwd}`} className="focus-ring min-w-0 flex-1 truncate rounded text-[13px] font-semibold leading-6 text-[var(--text-primary)] hover:underline">{leaf(cwd)}</a>
+        <span title="Pinned" role="img" aria-label="Pinned" data-testid={`folder-pinned-indicator-${cwd}`} className="shrink-0 text-[var(--text-secondary)]"><Icon path={mdiPin} size={0.45} aria-hidden="true" /></span>
         {notice && collapsed && <button type="button" onClick={onToggle} title={notice.text} data-testid="folder-banner-chip" className={`focus-ring inline-flex min-h-6 shrink-0 items-center gap-1 rounded px-1 text-[12px] hover:underline ${TONE[notice.tone].fg}`}><Icon path={notice.icon} size={0.5} aria-hidden="true" />{notice.short}</button>}
-        <Counts cwd={cwd} sessions={all} withIdle={collapsed && !notice} onPick={onSelect} />
+        <Counts cwd={cwd} sessions={all} withIdle={false} onPick={onSelect} />
+        {collapsed && !notice && live.length > 0 && <button type="button" onClick={onToggle} title={`${live.length} sessions, show them`} aria-label={`${live.length} sessions, show them`} data-testid={`folder-compact-count-${cwd}`} className="focus-ring inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded text-[12px] tabular-nums text-[var(--text-secondary)] hover:underline max-md:min-h-11 max-md:min-w-11">{live.length}</button>}
         <FolderActionsMenu cwd={cwd} items={MENU} open={menu} onOpenChange={setMenu} />
       </div>
       {!collapsed && (
@@ -531,11 +531,12 @@ export function SidebarHeader({ filterOpen = false, addOpen = false, query, filt
     <div className="@container relative border-b border-[var(--border-primary)] px-2 py-1.5 max-md:[&_a]:size-11 max-md:[&_button:not([role=menuitem])]:min-h-11 max-md:[&_button:not([role=menuitem])]:min-w-11 max-md:[&_label]:h-11">
       <div data-testid="header-app-bar" className="mb-1.5 flex min-h-8 items-center gap-1">
         <Home />
-        <Server />
-        <span className="ml-auto" />
-        <FocusToggle />
-        <ThemePicker />
         <Discord />
+        <span aria-hidden="true" className="h-4 w-px bg-[var(--border-secondary)]" />
+        <ThemePicker />
+        <FocusToggle />
+        <span className="ml-auto" />
+        <Server />
         <Settings />
       </div>
       <div className="flex items-center gap-1" data-testid="header-filter-bar">
@@ -639,7 +640,7 @@ export const InitFolded = () => <Folders rows={false} notices given={INIT_NOTICE
 export const RowsOf = ({ sessions, selected = "" }: { sessions: DashboardSession[]; selected?: string }) => <ul className="m-0 flex list-none flex-col gap-0.5 p-1.5">{sessions.map((s) => <SessionRow key={s.id} s={s} selected={s.id === selected} onSelect={noop} />)}</ul>;
 export const EndedCloseUp = () => <Folders cwds={PINNED.slice(0, 1)} endedOpen brief />;
 
-/** Focus mode: which sessions run and what they need. Folder lines, tools, change, tags and buttons are off, per the profile. */
+/** The sparse view: a saved Focus profile that hides folder lines, tools, change, tags and buttons. */
 export const FocusSidebar = () => (
   <div className="flex h-full w-full flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]" data-testid="focus-sidebar">
     <SidebarHeader />

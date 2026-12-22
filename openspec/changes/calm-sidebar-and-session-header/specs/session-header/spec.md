@@ -24,11 +24,12 @@ The desktop `SessionHeader` SHALL render one row at least 48 px tall in three zo
 - **GIVEN** a session with an attached OpenSpec change
 - **WHEN** the desktop header renders
 - **THEN** the header shows the change name, with phase and task progress in its tooltip, and activating it opens the proposal
+- **AND** for an archived change it opens the archived proposal and the tooltip says when it was archived; for a change that is not found the name is plain text and the tooltip says so
 - **AND** the header shows no Attach button and no artifact letters
 
 ### Requirement: Header meta line SHALL label the session clock
 
-The meta line SHALL show, in order: the context ring, the session clock with its icon, the attached change name, or without one the change the session works on, or without one the bare phase, and a tags control with the number of tags that opens the tag editor. The pi version SHALL be in the tooltip of the clock; the pi-below-floor warning SHALL render in the meta line when it applies. The clock SHALL read `<duration>` for a live session, with "Running for <duration>" in its tooltip and accessible name, and `ended · ran <duration>` for an ended one, where the duration is `lastActivityAt − startedAt`, or `ended` when `lastActivityAt` is absent. The clock SHALL tick once per second inside its own component so the rest of the header does not re-render.
+The meta line SHALL show, in order: the context ring, the session clock with its icon, the attached change name, or without one the change the session works on, or without one the bare phase, and a tags control with the number of tags that opens the tag editor. The pi version SHALL be in the tooltip and accessible name of the clock (`session-clock`), at every width; the pi-below-floor warning SHALL render in the meta line when it applies. The clock SHALL read `<duration>` for a live session, with "Running for <duration>" in its tooltip and accessible name, and `ended · ran <duration>` for an ended one, where the duration is `lastActivityAt − startedAt`, or `ended` when `lastActivityAt` is absent. The clock SHALL tick once per second inside its own component so the rest of the header does not re-render.
 
 #### Scenario: Live clock is labelled
 

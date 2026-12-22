@@ -60,3 +60,9 @@ Adding the ramp SHALL NOT change any existing `--accent-<hue>` value, so no ship
 
 - **WHEN** the change that adds the ramp is diffed
 - **THEN** no `--accent-<hue>` value in any palette SHALL differ from its value before the change
+
+#### Scenario: Status shapes are visible in every palette
+
+- **GIVEN** all 18 palettes
+- **WHEN** each `--status-{needs-you,working,idle,error,notice,unread}` token is measured against `--bg-primary` and `--bg-secondary`
+- **THEN** every ratio SHALL be at least 3:1
