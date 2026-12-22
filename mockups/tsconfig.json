@@ -16,6 +16,7 @@
       "@app/*": ["../packages/client/src/*"],
       "@flows/*": ["../packages/flows-plugin/src/*"],
       "@atlas/*": ["../packages/skill-atlas-plugin/src/*"],
+      "@sim/*": ["../packages/sim-plugin/src/*"],
       "@teams/*": ["../packages/agent-teams-plugin/src/*"],
       "@rt/*": ["../packages/dashboard-plugin-runtime/src/*"],
       "@locate/*": ["./_locate/*"],

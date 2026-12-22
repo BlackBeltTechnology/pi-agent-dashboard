@@ -1,0 +1,306 @@
+[
+ {
+  "id": "p-d111ebc8ebd3",
+  "name": "archived-openspec-change-reappears-open-on-develop",
+  "description": "After ship-it/ship-change merged, the change stayed open in openspec/changes/ on develop next to its archived copy. The planning commit existed only on local develop, so the squash merge recorded no deletion and the next pull re-added it (3 cases on 2026-12-16).",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-21T22:34:53.501Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01madbwm5x87czfr3gvpg14x92",
+    "problemId": "p-d111ebc8ebd3",
+    "at": "2026-12-21T22:34:53.501Z",
+    "what": "Added plan-proposal step 4.1: push the planning commit to the remote base before isolation (not in-place; ask_user if unrelated commits would ship; STOP on rejected push; never force). Outside harness globs: repo-hygiene test for open+archived twins, a skill-text wiring test, removed the batch-google-product-changes duplicate.",
+    "rationale": "plan-proposal committed planning artifacts locally and never pushed. ship-change step 4.5 only guards OTHER changes' folders on a branch, not the change's own unpushed planning commit.",
+    "files": [
+     "packages/openspec-pipeline/.pi/skills/plan-proposal/SKILL.md"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-sonnet-5-6",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "npx vitest run scripts/__tests__/repo-hygiene.test.mjs packages/openspec-pipeline/src/__tests__/plan-push-rule.test.ts",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-379772753804",
+  "name": "model-catalog-lacks-hardware-speed-and-rent-price",
+  "description": "docs/models catalog has only presenter-claimed VRAM tiers; no per-GPU fit, tok/s or GPU rent price (vast/runpod/lambda) for catalog models.",
+  "withheld": true,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-18T22:57:05.356Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01ma5nz3tczz6tr139ahge66t3",
+    "problemId": "p-379772753804",
+    "at": "2026-12-18T22:57:05.356Z",
+    "what": "Added prototype stdlib script youtube-srt/scripts/enrich-hardware.py: matches local-runnable models.jsonl rows to HF localai4/localai-hardware-dataset (conservative suffix-only matching, alias override), pulls compatibility verdict + estimated/measured tok/s, joins skypilot-catalog v8 vms.csv cheapest on-demand $/GPU-h, multi-GPU Q4 sizing fallback; writes hardware-perf.jsonl/.md to a given out dir. curl transport with exponential backoff.",
+    "rationale": "No installed skill or catalog stage joins model→hardware→speed→price; public CC-BY datasets plus SkyPilot's price catalog cover LLMs without API keys. Python urllib SSL fails on this mac and HF datasets-server drops bursts (curl exit 56), hence curl + retry.",
+    "files": [
+     "packages/video-transcription/.pi/skills/youtube-srt/scripts/enrich-hardware.py"
+    ],
+    "trust": "web-derived",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": false,
+    "withheldReason": "unreviewed web-derived content",
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-opus-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "python3 packages/video-transcription/.pi/skills/youtube-srt/scripts/enrich-hardware.py docs/models/models.jsonl /tmp/hwp-oracle && test $(wc -l < /tmp/hwp-oracle/hardware-perf.jsonl) -ge 15",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-e5347e5b6943",
+  "name": "openspec-tasks-batch-ticked-not-per-task",
+  "description": "Agents tick tasks.md checkboxes in batches (whole groups via for-loops / multi-id perl -pi / bulk sed, often fused with git add/commit) instead of per task; 21-day scan: 238 tick events, 40% tick >=4 boxes, 70/234 bash ticks bundled with git, first tick at median 56% of session. User can't follow live progress.",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-18T21:44:50.900Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01ma5httymcqbj35st54yy0ww1",
+    "problemId": "p-e5347e5b6943",
+    "at": "2026-12-18T21:44:50.900Z",
+    "what": "Added a 'Checkbox cadence' rule to repo AGENTS.md OpenSpec Conventions and a 'Tick as you go — one task per tick' paragraph to ship-it SKILL.md step 3 (no group-id loops, no bulk replace, no tick inside git add/commit). openspec-apply-change SKILL.md left untouched (CLI-generated, would be overwritten; already says tick per task).",
+    "rationale": "The generated apply skill's per-task rule is a single soft guardrail line; ship-it framed ticking as something apply does, and agents optimise by batching ticks at commit time. Per-turn AGENTS.md + the orchestrator skill make the cadence explicit and name the exact anti-patterns observed.",
+    "files": [
+     "AGENTS.md",
+     "packages/openspec-pipeline/.pi/skills/ship-it/SKILL.md"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-opus-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "python3 -c \"import json,glob,os,re,sys;n=b=0\nfor f in glob.glob(os.path.expanduser('~/.pi/agent/sessions/*pi-agent-dashboard*/*.jsonl')):\n  if os.path.basename(f)<'2026-12-19':continue\n  for l in open(f):\n    try:d=json.loads(l)\n    except:continue\n    if d.get('type')!='message':continue\n    for c in d['message'].get('content',[]) if isinstance(d['message'].get('content'),list) else []:\n      cmd=(c.get('arguments') or {}).get('command','') if c.get('type')=='toolCall' else ''\n      if 'tasks.md' in cmd and re.search(r'sed -i|perl -p',cmd):n+=1;b+=bool(re.search(r'for \\\\w+ in|git commit',cmd))\nsys.exit(1 if n<10 or b/n>0.1 else 0)\"",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-fb4a77c53289",
+  "name": "plan-proposal-misses-frontend-mockup-and-docs-site-update",
+  "description": "plan-proposal did not detect frontend-affecting changes (no mockup start/question) and did not require end-user docs-site updates for new/changed features in pi-dashboard.",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-10T07:00:20.545Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01m9fc1ge1bbpbz5r1323x3txx",
+    "problemId": "p-fb4a77c53289",
+    "at": "2026-12-10T07:00:20.545Z",
+    "what": "Added Step 1c frontend-impact gate (detect UI change; ask_user: start mockup / adopt existing / skip with recorded reason), a project-rules gate before the boundary, and a guardrail in plan-proposal SKILL.md. Also (non-harness-glob) added two rules in openspec/config.yaml requiring a `Docs:` line in proposals and a User documentation task group for packages/docs-site.",
+    "rationale": "Skill only adopted pre-existing pending mockups and never judged UI impact; docs-site updates were encoded nowhere. Generic gate lives in the portable skill; dashboard-specific docs rule lives in repo OpenSpec rules.",
+    "files": [
+     "packages/openspec-pipeline/.pi/skills/plan-proposal/SKILL.md"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-sonnet-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "npx vitest run packages/openspec-pipeline",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-9602a938fdcc",
+  "name": "startup-context-bloat-and-duplication",
+  "description": "Initial pi context in pi-agent-dashboard was 217.5 KB (~58.6k tok); skills catalogue 126 KB/203 skills incl. globally-loaded domain packages, a duplicate nano-banana skill (project-settings -path filter silently no-op), and redundant kb-doctrine prose in repo AGENTS.md.",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-08T00:30:43.891Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01m99gynnktrnkrt1ry2g8n7a5",
+    "problemId": "p-9602a938fdcc",
+    "at": "2026-12-08T00:30:43.891Z",
+    "what": "Removed the dead nano-banana skill exclusion from project .pi/settings.json (moved to user settings where it resolves), dropped redundant doctrine sentence in AGENTS.md. Alongside (non-harness): 9 domain skill packages moved from user to per-project settings; dox-doctrine ctx_execute_file -> ctx_execute with file.",
+    "rationale": "Project-settings resource paths resolve from the project .pi dir, so `-skills/nano-banana-imagegen/SKILL.md` never matched the user-level skill; global package list made every project pay for domain skills.",
+    "files": [
+     ".pi/settings.json",
+     "AGENTS.md"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-opus-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "node packages/context-budget/bin/context-budget.mjs measure -o /tmp/cb.json && node -e \"const n=require('/tmp/cb.json').breakdown.skills.map(s=>s.name);process.exit(n.includes('Nano Banana Image Generation')||n.includes('craft-studio')||n.length>160?1:0)\"",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-1dee127b806b",
+  "name": "worktreeInit hook cannot find mvn",
+  "description": "Dashboard runs worktreeInit script via `bash -c` with the app's PATH; SDKMAN's mvn is only on PATH in interactive zsh (~/.zshrc), so the hook failed with 'bash: mvn: command not found' (script_nonzero_exit).",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": null,
+  "latestAt": "2026-12-07T17:41:28.603Z",
+  "latestOutcome": "pending",
+  "timeline": [
+   {
+    "id": "a-01m98sh9wvk8z84dxj4ebhvaeb",
+    "problemId": "p-1dee127b806b",
+    "at": "2026-12-07T17:41:28.603Z",
+    "what": "Changed .pi/settings.json worktreeInit.run.command from `mvn -q dependency:go-offline` to `./mvnw -q dependency:go-offline` (repo-committed Maven wrapper, executable 100755).",
+    "rationale": "Hook env doesn't load the user's interactive shell, and sourcing SDKMAN fails under macOS bash 3.2. The Maven wrapper needs only java, and java resolves through /usr/bin/java → zulu-21 under the dashboard PATH.",
+    "files": [
+     ".pi/settings.json"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-opus-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "env -i HOME=$HOME PATH=/usr/local/bin:/usr/bin:/bin bash -c './mvnw -v'",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "p-28b8c08d15ae",
+  "name": "discipline-skills-lack-red-loop-conformance-block-pr-body",
+  "description": "Debugging skill allowed theorising before a reproducible loop; reviewer reply had no separate spec-conformance block; ship-change PR body built with printf/backticks; skills lacked deciders (deletion test, durable gate, term drift).",
+  "withheld": false,
+  "attempts": 1,
+  "pending": 1,
+  "hitRate": 1,
+  "latestAt": "2026-12-06T04:03:17.272Z",
+  "latestOutcome": "fixed/pending",
+  "timeline": [
+   {
+    "id": "a-01m94rae4r0n44e6aqagb5ww39",
+    "problemId": "p-28b8c08d15ae",
+    "at": "2026-12-06T04:03:17.272Z",
+    "what": "Added loop ladder/flaky-rate/no-loop rules to systematic-debugging; ## Spec conformance block in buildReviewPrompt + hasConformanceBlock in parseReviewReply + CodeReviewer.md/ship-it step 7 prose; ship-change §5 PR body via --body-file with Summary/Evidence/Merge Danger; additive rules in review-code, code-simplification, interview-me, doubt-driven-review, scenario-design, code-discipline §4, skill-creator; NOTICE credits; new text-guard tests.",
+    "rationale": "Skill prose is the implementation; without text guards a rule can be silently deleted and the reviewer's conformance findings were mixed into one reply. Fix is additive rules plus tests pinning the prose, with the parser flag advisory so routing/fail-closed behaviour is unchanged.",
+    "files": [
+     "packages/eng-disciplines/.pi/skills/systematic-debugging/SKILL.md",
+     "packages/eng-disciplines/.pi/skills/review-code/SKILL.md",
+     ".pi/skills/ship-it/scripts/review-prompt.ts",
+     ".pi/skills/ship-it/scripts/review-gate.ts",
+     ".pi/agents/CodeReviewer.md",
+     ".pi/skills/ship-it/SKILL.md",
+     ".pi/skills/ship-change/SKILL.md",
+     "packages/authoring-toolkit/.pi/skills/skill-creator/SKILL.md"
+    ],
+    "trust": "agent",
+    "status": "pending",
+    "reviewed": false,
+    "deliverable": true,
+    "provenance": {
+     "projectName": "pi-agent-dashboard",
+     "model": "claude-sonnet-5-5",
+     "provider": "anthropic"
+    },
+    "predictions": [
+     {
+      "kind": "oracle",
+      "value": "npx vitest run packages/eng-disciplines .pi/skills/ship-it",
+      "result": "fixed",
+      "source": "manual",
+      "localEvidence": false
+     },
+     {
+      "kind": "oracle",
+      "value": "node scripts/check-conventions.mjs --base origin/develop",
+      "result": "pending",
+      "source": "none",
+      "localEvidence": false
+     }
+    ]
+   }
+  ]
+ }
+]
