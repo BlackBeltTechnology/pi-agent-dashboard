@@ -12,13 +12,14 @@ import type { IntentNode } from "@blackbelt-technology/pi-dashboard-shared/dashb
 import type { ProcessGroupSummary } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { useLocation, useRoute } from "wouter";
 import { IntentRenderer } from "./intent-renderer.js";
 import { useSlotIntents } from "./intent-store.js";
 import { sendPluginAction } from "./plugin-action-bridge.js";
 import { CurrentPluginLayer, useRuntimeT, useSlotRegistryOrNull } from "./plugin-context.js";
 import { decodeFolderPath } from "./sdk.js";
+import { subscribeSessionEvents } from "./session-events-store.js";
 import { useShellSessionOrNull } from "./shell-sessions-context.js";
 import { FolderSettingsPageProvider } from "./settings-draft-context.js";
 import { useSlotClaimsVersion } from "./slot-claims-invalidation.js";
@@ -36,6 +37,44 @@ import {
   type SlotRegistry,
 } from "./slot-registry.js";
 
+const noopUnsubscribe = (): void => {};
+
+/**
+ * Which claims of `slotId` render for `session`, as a string key (their positions
+ * in the slot's claim list; `""` = none). Re-evaluated on a claims-version bump
+ * and on every change of the session's events, because `shouldRender` predicates
+ * read those events without subscribing. The key is a primitive, so the caller
+ * re-renders only when the set of matching claims changes.
+ * See change: reduce-client-per-event-cost (D5).
+ */
+function useSessionClaimsKey(
+  slotId: SlotId,
+  session: DashboardSession,
+  isPluginVisible?: (pluginId: string) => boolean,
+): string {
+  // Subscribe to the slot-claims invalidation store too: a late
+  // `bumpSlotClaimsVersion()` must re-render this wrapper whether or not a
+  // registry is present, so gates on idle sessions that never broadcast again
+  // still re-evaluate. See change: add-blackhole-session-pipeline.
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  // The composer lane calls the gate with no session selected.
+  const sessionId = (session as DashboardSession | undefined)?.id;
+  const subscribe = useCallback(
+    (cb: () => void) => (sessionId ? subscribeSessionEvents(sessionId, cb) : noopUnsubscribe),
+    [sessionId],
+  );
+  const getKey = () => {
+    if (!registry) return "";
+    const claims = registry.getClaims(slotId);
+    return forSessionRendered(claims, session)
+      .filter((c) => !isPluginVisible || isPluginVisible(c.pluginId))
+      .map((c) => claims.indexOf(c))
+      .join(",");
+  };
+  return useSyncExternalStore(subscribe, getKey, getKey);
+}
+
 /**
  * Returns true when at least one plugin claim exists for `slotId` AND matches
  * the given `session` per the slot's session targeting rules AND would
@@ -50,15 +89,7 @@ import {
  * and parent wrappers hide cleanly.
  */
 export function useSlotHasClaimsForSession(slotId: SlotId, session: DashboardSession): boolean {
-  // Subscribe to the slot-claims invalidation store BEFORE the registry-null
-  // early return (rules of hooks): a late `bumpSlotClaimsVersion()` must
-  // re-render this wrapper whether or not a registry is present, so gates on
-  // idle sessions that never broadcast again still re-evaluate. See change:
-  // add-blackhole-session-pipeline.
-  useSlotClaimsVersion();
-  const registry = useSlotRegistryOrNull();
-  if (!registry) return false;
-  return forSessionRendered(registry.getClaims(slotId), session).length > 0;
+  return useSessionClaimsKey(slotId, session) !== "";
 }
 
 /**
@@ -85,12 +116,7 @@ export function useSlotHasVisibleClaimsForSession(
   session: DashboardSession,
   isPluginVisible?: (pluginId: string) => boolean,
 ): boolean {
-  useSlotClaimsVersion();
-  const registry = useSlotRegistryOrNull();
-  if (!registry) return false;
-  return forSessionRendered(registry.getClaims(slotId), session).some(
-    (c) => !isPluginVisible || isPluginVisible(c.pluginId),
-  );
+  return useSessionClaimsKey(slotId, session, isPluginVisible) !== "";
 }
 
 /**

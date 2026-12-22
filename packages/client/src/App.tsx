@@ -41,7 +41,7 @@ import { MissingRequiredBanner } from "./components/session/MissingRequiredBanne
 import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
 import { SessionHeader } from "./components/session/SessionHeader.js";
-import { SessionList } from "./components/session/SessionList.js";
+import { SidebarSessionList } from "./components/session/SidebarSessionList.js";
 import { SpawnErrorToastHost } from "./components/session/SpawnErrorToastHost.js";
 import { TokenStatsBar } from "./components/session/TokenStatsBar.js";
 // Settings panel: lazy boundary (own chunk, off the cold-landing entry).
@@ -293,11 +293,9 @@ import { selectViewedSessionId } from "./lib/session/selectViewedSessionId.js";
 import { clearLegacyCollapsedGroups, decideCollapsedFoldersMigration, readLegacyCollapsedGroups, writeLegacyCollapsedGroups } from "./lib/session/session-filter-storage.js";
 import { type CardSectionsContextValue, CardSectionsProvider } from "./lib/state/CardSectionsContext.js";
 import { DisplayPrefsProvider, resolveSessionOverride } from "./lib/state/DisplayPrefsContext.js";
+import { publishSessionStates, useMirroredInteractiveRequests, useMirroredPluginState } from "./lib/session/session-state-mirror.js";
 import { openArtifactForViewport } from "./lib/util/artifact-view-gate.js";
 
-// Stable empty references for plugin context's session-state primitives.
-// See change: route-flow-asks-to-upper-slot + add-flow-agent-popout.
-const EMPTY_INTERACTIVE_REQUESTS: readonly never[] = Object.freeze([]);
 
 import { claimsToRouteDescriptors } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/route-descriptor.js";
 import { PLUGIN_REGISTRY } from "./generated/plugin-registry.js";
@@ -790,6 +788,9 @@ export default function App() {
   const [sessionStates, setSessionStates] = useState<Map<string, SessionState>>(new Map());
   const sessionStatesRef = useRef(sessionStates);
   sessionStatesRef.current = sessionStates;
+  // Plugin hooks read session state from the mirror, so only consumers of a
+  // changed value re-render. See change: reduce-client-per-event-cost (D3).
+  useLayoutEffect(() => publishSessionStates(sessionStates), [sessionStates]);
   // Per-session dashboard-local `/view` preview rows. Lives separately from
   // event-reducer state so the reducer never sees them. Merged with
   // `state.messages` by timestamp when passing to ChatView.
@@ -2265,7 +2266,7 @@ export default function App() {
 
   // Connection-menu "Access" group: Remote access (opens Settings › Security & access › Remote access) + Install as app.
   // See change: declutter-sidebar-header; settings-hotfix (task 9.12: the dialog is retired).
-  const accessItems: AccessItem[] = [
+  const accessItems = useMemo<AccessItem[]>(() => [
     {
       id: "remote-access",
       label: i18nT("connection.remoteAccess", undefined, "Remote access"),
@@ -2291,11 +2292,37 @@ export default function App() {
           },
         ]
       : []),
-  ];
+  ], [language, remoteAccess.label, remoteAccess.tone, navigate, installPrompt.canInstall, installPrompt.isInstalled, installPrompt.prompt]);
+
+  // Memoized with stable inputs: a new element would re-render the whole sidebar.
+  // See change: reduce-client-per-event-cost (D4).
+  const connected = status === "connected";
+  const sidebarHeaderExtra = useMemo(() => (
+    <div className="flex items-center gap-1">
+      {launchSource !== null && launchSource !== "electron" && <PiUpdateBadge />}
+      {launchSource === "electron" && (
+        <Suspense fallback={null}>
+          <RuntimeUpdateBadge />
+        </Suspense>
+      )}
+      <ServerSelector
+        remoteAccess={{ tone: remoteAccess.tone, state: remoteAccess.state, pending: remoteAccess.pending }}
+        accessItems={accessItems}
+        servers={discoveredServers}
+        currentHost={currentServerHost}
+        currentPort={currentServerPort}
+        connected={connected}
+        onSwitch={handleServerSwitch}
+        inFlightSwitchKey={inFlightSwitchKey}
+        onManageServers={() => navigate("/settings/remote")}
+        onNotifyError={(msg) => showToast(msg, "error")}
+      />
+    </div>
+  ), [launchSource, remoteAccess.tone, remoteAccess.state, remoteAccess.pending, accessItems, discoveredServers, currentServerHost, currentServerPort, connected, handleServerSwitch, inFlightSwitchKey, navigate, showToast]);
 
   const sessionList = (
-    <SessionList
-      sessions={Array.from(sessions.values())}
+    <SidebarSessionList
+      sessions={archiveSessionList}
       selectedId={selectedId}
       onSelect={handleSelect}
       revealRequest={revealRequest}
@@ -2312,7 +2339,7 @@ export default function App() {
       lookupOnlyIds={lookupOnlyIds}
       pageReplyGen={pageReplyGen}
       pageExhausted={pageExhausted}
-      connected={status === "connected"}
+      connected={connected}
       onSessionsPage={(cwd, offset) => send({ type: "sessions_page", cwd, offset })}
       onReorderSessions={(cwd, sessionIds) => {
         setSessionOrderMap((prev) => {
@@ -2408,28 +2435,7 @@ export default function App() {
       onDismissSpawnError={(cwd) => setSpawnErrors((prev) => { const next = new Map(prev); next.delete(cwd); return next; })}
       resumeErrors={resumeErrors}
       onDismissResumeError={(id) => setResumeErrors((prev) => { const next = new Map(prev); next.delete(id); return next; })}
-      headerExtra={
-        <div className="flex items-center gap-1">
-          {launchSource !== null && launchSource !== "electron" && <PiUpdateBadge />}
-          {launchSource === "electron" && (
-            <Suspense fallback={null}>
-              <RuntimeUpdateBadge />
-            </Suspense>
-          )}
-          <ServerSelector
-            remoteAccess={{ tone: remoteAccess.tone, state: remoteAccess.state, pending: remoteAccess.pending }}
-            accessItems={accessItems}
-            servers={discoveredServers}
-            currentHost={currentServerHost}
-            currentPort={currentServerPort}
-            connected={status === "connected"}
-            onSwitch={handleServerSwitch}
-            inFlightSwitchKey={inFlightSwitchKey}
-            onManageServers={() => navigate("/settings/remote")}
-            onNotifyError={(msg) => showToast(msg, "error")}
-          />
-        </div>
-      }
+      headerExtra={sidebarHeaderExtra}
     />
   );
 
@@ -3350,10 +3356,8 @@ export default function App() {
         // messages pass through to the WebSocket. See change:
         // fix-plugin-config-write-persistence.
         send={pluginSend}
-        useSessionInteractiveRequests={(sid) =>
-          sessionStates.get(sid)?.interactiveRequests ?? EMPTY_INTERACTIVE_REQUESTS
-        }
-        useSessionPluginState={(pluginId, sid) => sessionStates.get(sid)?.pluginState.get(pluginId)}
+        useSessionInteractiveRequests={useMirroredInteractiveRequests}
+        useSessionPluginState={useMirroredPluginState}
         connectionStatus={
           status === "connected" || status === "connecting" ? status : "disconnected"
         }

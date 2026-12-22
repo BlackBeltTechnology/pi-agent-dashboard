@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { notificationStack } from "../../lib/state/notification-stack.js";
 
 /** Canonical toast severity vocabulary. Single source of truth: other
@@ -98,7 +98,8 @@ export function Toast({ messages, onDismiss }: {
 export function useToast() {
   const [messages, setMessages] = useState<ToastMessage[]>([]);
 
-  const showToast = (
+  // Stable identities: callers memoize on them. See change: reduce-client-per-event-cost (D4).
+  const showToast = useCallback((
     text: string,
     variant: ToastVariant = "neutral",
     opts?: { action?: ToastAction; noAutoDismiss?: boolean; key?: string },
@@ -113,16 +114,16 @@ export function useToast() {
       copy[at] = next;
       return copy;
     });
-  };
+  }, []);
 
-  const dismissToast = (id: number) => {
+  const dismissToast = useCallback((id: number) => {
     setMessages((prev) => prev.filter((m) => m.id !== id));
-  };
+  }, []);
 
   /** Withdraw a keyed toast (e.g. when the thing it announced has settled). */
-  const dismissToastByKey = (key: string) => {
+  const dismissToastByKey = useCallback((key: string) => {
     setMessages((prev) => (prev.some((m) => m.key === key) ? prev.filter((m) => m.key !== key) : prev));
-  };
+  }, []);
 
   return { messages, showToast, dismissToast, dismissToastByKey };
 }

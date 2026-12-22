@@ -447,3 +447,55 @@ describe("replay-persist — collapse at message end", () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("replay-persist — stored max seq (reduce-client-per-event-cost D1)", () => {
+  /** An event whose `seq` reads are counted. */
+  function counted(seq: number, onRead: () => void): CachedEvent {
+    const { event } = evt(seq);
+    return {
+      get seq() {
+        onRead();
+        return seq;
+      },
+      event,
+    };
+  }
+
+  it("recording one event reads no seq of already buffered events", () => {
+    const p = createReplayPersister(createReplayCache({ factory: new IDBFactory() }), 60_000, () => KEY);
+    let reads = 0;
+    const onRead = () => {
+      reads++;
+    };
+    p.record("s1", [1, 2, 3, 4, 5].map((n) => counted(n, onRead)), "replay");
+    reads = 0;
+    p.record("s1", [evt(6)], "live");
+    expect(reads).toBe(0);
+    p.resetBuffers();
+  });
+
+  it("an unordered seed keeps dedup and the persisted maxSeq correct", async () => {
+    const { cache, put } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    const p = createReplayPersister(cache, 60_000, () => KEY);
+    p.seed("s1", [evt(3), evt(7), evt(5)]);
+    await p.flush("s1");
+    expect(put.mock.calls[0][1].maxSeq).toBe(7);
+
+    p.record("s1", [evt(6), evt(7), evt(8)], "live");
+    await p.flush("s1");
+    expect(put.mock.calls[1][1].maxSeq).toBe(8);
+    expect(put.mock.calls[1][1].payload.map((e) => e.seq)).toEqual([3, 7, 5, 8]);
+  });
+
+  it.each(["drop", "resetBuffers"] as const)("%s clears the stored max, so a restarted sequence is recorded", async (clear) => {
+    const { cache, put } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    const p = createReplayPersister(cache, 60_000, () => KEY);
+    p.seed("s1", [evt(50)]);
+    if (clear === "drop") await p.drop("s1");
+    else p.resetBuffers();
+    p.record("s1", [evt(1), evt(2)], "replay");
+    await p.flush("s1");
+    expect(put.mock.calls[0][1].maxSeq).toBe(2);
+    expect(put.mock.calls[0][1].payload.map((e) => e.seq)).toEqual([1, 2]);
+  });
+});

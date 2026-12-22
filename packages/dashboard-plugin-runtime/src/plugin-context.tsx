@@ -25,6 +25,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -59,6 +60,8 @@ export interface InteractiveUiRequestSnapshot {
   result?: unknown;
 }
 
+/** Stable default, so an omitted `sessions` prop does not change the context value. */
+const EMPTY_SESSIONS: DashboardSession[] = [];
 const EMPTY_INTERACTIVE_REQUESTS: readonly InteractiveUiRequestSnapshot[] = Object.freeze([]);
 /**
  * Frozen empty config — the STABLE snapshot for a never-set plugin id.
@@ -91,6 +94,12 @@ export interface PluginRouter {
   open(viewId: string, params?: Record<string, unknown>): void;
   close(): void;
 }
+
+/** Stable stand-in for a host that wires no router. */
+const UNWIRED_ROUTER: PluginRouter = {
+  open: (viewId, _params) => console.warn(`[plugin-router] open(${viewId}) not wired`),
+  close: () => console.warn("[plugin-router] close() not wired"),
+};
 
 // ── Shell toast ──────────────────────────────────────────────────────────────
 
@@ -591,7 +600,9 @@ export interface PluginContextProviderProps {
   /**
    * Resolver returning the active interactive UI requests for a session.
    * Wired by the shell from its event-reducer state. When omitted, the
-   * provider returns the empty array for every session.
+   * provider returns the empty array for every session. Called during render,
+   * so it may be a real hook; it must keep its identity, or every context
+   * consumer re-renders.
    *
    * See change: route-flow-asks-to-upper-slot.
    */
@@ -607,7 +618,8 @@ export interface PluginContextProviderProps {
   /**
    * Resolver returning one plugin's per-session state slot. Wired by the shell
    * from its event-reducer state. When omitted, the provider returns
-   * `undefined` for every plugin and session.
+   * `undefined` for every plugin and session. Same rules as
+   * `useSessionInteractiveRequests`.
    *
    * See change: move-subagents-to-plugin (D8).
    */
@@ -700,7 +712,7 @@ export function initPluginConfigs(pluginsBlock: Record<string, Record<string, un
 export function PluginContextProvider({
   children,
   registry,
-  sessions = [],
+  sessions = EMPTY_SESSIONS,
   selectedSessionId,
   send: sendFn,
   pluginRouter: routerProp,
@@ -714,7 +726,7 @@ export function PluginContextProvider({
   requestSurface,
   useClientEnvironment: useClientEnvironmentProp,
 }: PluginContextProviderProps) {
-  const resolvedRegistry = registry ?? createSlotRegistry();
+  const resolvedRegistry = useMemo(() => registry ?? createSlotRegistry(), [registry]);
 
   const useAllSessionsFn = useCallback(() => sessions, [sessions]);
   const useSessionStateFn = useCallback(
@@ -746,10 +758,8 @@ export function PluginContextProvider({
     [sendFn],
   );
 
-  const pluginRouter = routerProp ?? {
-    open: (viewId, _params) => console.warn(`[plugin-router] open(${viewId}) not wired`),
-    close: () => console.warn("[plugin-router] close() not wired"),
-  };
+  const pluginRouter = routerProp ?? UNWIRED_ROUTER;
+  const useClientEnvironmentFn = useClientEnvironmentProp ?? unknownClientEnvironment;
 
   // Subscribe to plugin_config_update WebSocket messages
   useEffect(() => {
@@ -768,7 +778,9 @@ export function PluginContextProvider({
     return () => ws.removeEventListener("message", onMessage);
   }, [ws]);
 
-  const value: PluginContextValue = {
+  // One object while the inputs are unchanged: a new value re-renders every
+  // consumer, even below React.memo. See change: reduce-client-per-event-cost (D3).
+  const value = useMemo<PluginContextValue>(() => ({
     registry: resolvedRegistry,
     useAllSessions: useAllSessionsFn,
     useSessionState: useSessionStateFn,
@@ -786,8 +798,24 @@ export function PluginContextProvider({
     language: languageProp,
     showToast,
     requestSurface,
-    useClientEnvironment: useClientEnvironmentProp ?? unknownClientEnvironment,
-  };
+    useClientEnvironment: useClientEnvironmentFn,
+  }), [
+    resolvedRegistry,
+    useAllSessionsFn,
+    useSessionStateFn,
+    useSelectedSessionIdFn,
+    useSessionInteractiveRequestsFn,
+    useSessionPluginStateFn,
+    useShellConnectionStatusFn,
+    send,
+    pluginRouter,
+    ws,
+    tProp,
+    languageProp,
+    showToast,
+    requestSurface,
+    useClientEnvironmentFn,
+  ]);
 
   return <PluginReactContext.Provider value={value}>{children}</PluginReactContext.Provider>;
 }
@@ -806,8 +834,9 @@ export function CurrentPluginLayer({
   pluginId: string;
   children: ReactNode;
 }) {
+  const value = useMemo(() => ({ pluginId }), [pluginId]);
   return (
-    <CurrentPluginContext.Provider value={{ pluginId }}>
+    <CurrentPluginContext.Provider value={value}>
       {children}
     </CurrentPluginContext.Provider>
   );

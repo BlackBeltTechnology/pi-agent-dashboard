@@ -399,8 +399,10 @@ export function useMessageHandler(
   // batching does NOT merge their setSessionStates calls — N events cost N
   // ChatView renders. We queue the (cheap) per-event side effects aside and
   // coalesce the (expensive) state application into one fold per animation
-  // frame. Per-event side effects (seq tracking, durable replay buffer, plugin
-  // mirror) stay synchronous in `case "event"`, so their timing is unchanged.
+  // frame. Seq tracking and the durable replay buffer stay synchronous in
+  // `case "event"`. The plugin event mirror is published by the flush, one batch
+  // per session, so a subscribed plugin view renders once per frame instead of
+  // once per event. See change: reduce-client-per-event-cost (D2).
   const liveQueueRef = useRef<Map<string, QueuedLiveEvent[]>>(new Map());
   const flushRafRef = useRef<number | null>(null);
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -419,6 +421,10 @@ export function useMessageHandler(
     // Snapshot + clear so events arriving during the flush go to the next frame.
     const drained = new Map(queues);
     queues.clear();
+    // Outside the updater: updaters must stay pure under StrictMode.
+    for (const [sessionId, events] of drained) {
+      publishSessionEvents(sessionId, events.map((e) => e.event));
+    }
     setSessionStates((prev) => {
       let next: Map<string, SessionState> | null = null;
       for (const [sessionId, events] of drained) {
@@ -462,6 +468,17 @@ export function useMessageHandler(
     },
     [],
   );
+
+  // A frame requested just before the tab hides does not run, and its pending id
+  // blocks rescheduling, so the queue would grow until the tab is shown again.
+  // See change: reduce-client-per-event-cost (D2).
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) flushLiveEvents();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [flushLiveEvents]);
 
   /**
    * close-registry-frame-shed-gaps (D3): clear the paging "exhausted" mark for
@@ -945,15 +962,11 @@ export function useMessageHandler(
         // Origin `live`: broadcast fan-out reaches sessions this tab never
         // subscribed to, so it establishes no provenance on its own.
         replayPersister?.record(msg.sessionId, [{ seq: msg.seq, event: msg.event }], "live");
-        // Publish to the plugin-runtime per-session event store so
-        // plugin slot consumers calling `useSessionEvents(sessionId)`
-        // re-render with the extended event list. The shell's reducer
-        // and the plugin store consume the same `msg.event`. See
-        // change: pluginize-flows-via-registry.
-        publishSessionEvent(msg.sessionId, msg.event);
-        // Coalesce the expensive part — the ChatView re-render via
-        // setSessionStates — into one fold per frame. See change:
-        // reduce-chat-render-cpu-umbrella (Phase 3).
+        // Coalesce the expensive part into one flush per frame: the ChatView
+        // re-render via setSessionStates, and the plugin-runtime per-session
+        // event store read by `useSessionEvents(sessionId)`. Both consume the
+        // same `msg.event`. See change: reduce-chat-render-cpu-umbrella
+        // (Phase 3), pluginize-flows-via-registry, reduce-client-per-event-cost.
         const queued = liveQueueRef.current.get(msg.sessionId);
         if (queued) queued.push({ seq: msg.seq, event: msg.event });
         else liveQueueRef.current.set(msg.sessionId, [{ seq: msg.seq, event: msg.event }]);
