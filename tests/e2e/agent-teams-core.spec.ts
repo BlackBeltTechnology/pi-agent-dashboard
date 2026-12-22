@@ -157,6 +157,8 @@ test.describe("agent-teams core (L3)", () => {
     await expect(cardOf(page, aliceSessionId)).toHaveCount(0);
     const lead = await snapshot(page, teamId);
     expect(memberOf(lead, "alice")?.cwd, "the member snapshot carries her cwd").toBeTruthy();
+    // The UI's snapshot trails REST by up to one coalescing window; a member still starting has no session to open.
+    await expect(aliceChip).toHaveAccessibleName("alice, Idle", { timeout: 20_000 });
     await aliceChip.click();
     await expect(page).toHaveURL(new RegExp(`/session/${aliceSessionId}$`));
     await expect(aliceChip).toHaveAttribute("aria-current", "true");
