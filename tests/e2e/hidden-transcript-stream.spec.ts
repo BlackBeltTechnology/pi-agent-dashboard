@@ -42,11 +42,17 @@ test("a session that streamed while hidden shows its full transcript when opened
   expect(hiddenId).not.toBe("");
   // Spawning reloads the page, so open the hidden session only afterwards: this
   // page must be subscribed to it, and then navigate away without a reload.
-  // The helper can hand back the first card when the reloaded page has not
-  // listed it yet, hence the retry.
-  let shown = await spawnFreshGitSession(page);
-  if ((await shown.getAttribute("data-session-id")) === hiddenId) shown = await spawnFreshGitSession(page);
-  expect(await shown.getAttribute("data-session-id")).not.toBe(hiddenId);
+  // The helper may return a known card that the reloaded page lists late, so
+  // wait for an id not seen before.
+  const cardIds = () =>
+    page.getByTestId("session-card-desktop").evaluateAll((els) => els.map((el) => el.getAttribute("data-session-id") ?? ""));
+  const known = new Set([...(await cardIds()), hiddenId]);
+  await spawnFreshGitSession(page);
+  let shownId = "";
+  await expect
+    .poll(async () => (shownId = (await cardIds()).find((id) => id && !known.has(id)) ?? ""), { timeout: 60_000 })
+    .not.toBe("");
+  const shown = page.locator(`[data-testid="session-card-desktop"][data-session-id="${shownId}"]`);
   await hidden.click();
   await expect(page).toHaveURL(new RegExp(hiddenId));
   await shown.click();
