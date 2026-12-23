@@ -19,7 +19,7 @@ Facts from the `os/add-ticket-api` branch (read 2026-12-23):
 | 1 damaged ticket | 52 ms |
 | Same files, uncached, 32 at a time, without the API and without parsing | about 0.3 s |
 
-Limits of the measurement: only file contents were dropped from the cache, not directory entries and inodes, so a first load after a machine restart is slower; and the repo-schema check of D2 was not part of it. Both have to be measured (task 1.2).
+Limits of the measurement: only file contents were dropped from the cache, not directory entries and inodes, so a first load after a machine restart is slower. This has to be measured (task 1.2). `board` does no repo-schema check (D2), so nothing else is missing from the numbers.
 
 ## Goals / Non-Goals
 
@@ -55,14 +55,15 @@ interface BoardConfig {
 ```
 
 - Config and tickets come from the same rules, so a card never names a state its config lacks.
-- *Rejected:* options on `list`. The board needs current names, a repo-schema check and other rules for what counts as unreadable. As options they would give `list` two meanings; as defaults they would change `tix list`.
+- *Rejected:* options on `list`. The board needs the config and the tickets from one read, with counts, the reason for each unreadable ticket and the missing keys. As options they would give `list` two result shapes; as defaults they would change `tix list`.
 - *Rejected:* separate calls for config and tickets, because the config could change between them.
 - An unusable config fails with the base's `validation-failed` and `details.cause`, and no ticket is read.
 
 ### D2 — What a card record contains
 - Fields come from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. `events.jsonl` is never opened. Role fields follow `keyRoles`, as in `TicketSummary`.
-- `status`, `type` and `priority` are mapped from a `formerly` name to the current name. A retired type or priority stays as written.
-- A ticket yields no card when a file cannot be read or parsed, fails its repo schema, is a symlink or not a regular file, or when `status` names no state or a retired state. It is listed in `unreadable` with a plain-text reason that never quotes file content. A read or parse failure is retried once, as in the existing reader. A repo schema that itself fails the meta-schema makes no ticket unreadable: the format core then checks its core invariants only.
+- **A record says what `tix list` says** (decided 2026-12-23, user). Its summary fields equal the `list` entry of the same ticket: `status`, `type` and `priority` stay as written, also when they are a `formerly` or retired name, and no ticket is checked against its repo schema. `tix validate` finds such tickets and `tix validate --fix` renames former names. The caller uses `formerNames` to find the column of a former status.
+  - *Rejected:* current names and a schema check in `board` only. The board and `tix list` would then disagree about the same ticket.
+- A ticket has no record exactly when `list` skips it: a file cannot be read or parsed, or is a symlink or not a regular file. It is listed in `unreadable` with a plain-text reason that never quotes file content. A read or parse failure is retried once, as in the existing reader. A status without a column (unknown or retired) still gives a record; that the board has no place for it is the board's own rule.
 - `tones` is returned only when the validated config has it, limited to active states and the five known tones (`success`, `info`, `warning`, `error`, `neutral`).
 - The done window, the payload limits and the cap on reported tickets stay in the board: they are display rules.
 
@@ -78,7 +79,7 @@ interface BoardConfig {
 
 ## Risks / Trade-offs
 
-- [The schema check makes the read slower] → measured first (task 1.2). If the budget is missed, the board cannot ship on this change as designed; the result goes back to the user.
+- [A first load after a restart is slower than measured] → measured first (task 1.2). If the budget is missed, the board cannot ship on this change as designed; the result goes back to the user.
 - [32 parallel reads use many file handles] → a fixed limit, one tree at a time in the board.
 - [Operations shaped by one consumer] → accepted; both specs were written together, and nothing prevents a later caller.
 

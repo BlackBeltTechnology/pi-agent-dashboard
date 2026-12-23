@@ -2,15 +2,15 @@
 
 ## Why
 
-The ticket board reads every ticket through the ticket API, with no exception (decided 2026-12-23, user), so that the board, `tix` and `ticket_search` cannot disagree about a ticket. `add-ticket-api` gives the board `show` for the detail panel, but nothing for its cards: `list` has no relation or comment count, no board config and no way to refresh single tickets. It also returns `status`, `type` and `priority` as written, and it checks no ticket against the repo's schemas. Without this change the board would have to read the files itself, a second set of reading rules.
+The ticket board reads every ticket through the ticket API, with no exception (decided 2026-12-23, user), so that the board, `tix` and `ticket_search` cannot disagree about a ticket. `add-ticket-api` gives the board `show` for the detail panel, but nothing for its cards: `list` has no relation or comment count, no board config and no way to refresh single tickets. Without this change the board would have to read the files itself, a second set of reading rules.
 
-`add-ticket-api` is almost finished. This is a follow-up that only adds to it; none of its requirements changes.
+`add-ticket-api` is almost finished. This is a follow-up that only adds to it; none of its requirements changes. `board` and `preview` are read operations without a `tix` command of their own; "Ticket operations are callable in-process" lists the operations that have one.
 
 ## What Changes
 
 In `@blackbelt-technology/tix-api/api` only:
 
-- **New read operation `board({keys?})`**: the board config and one card record per ticket from one consistent read, with current names, counts, the tickets that yield no card and why, and requested keys that do not exist (D1, D2).
+- **New read operation `board({keys?})`**: the board config and one card record per ticket from one consistent read, with the same field values as `list`, plus counts, the unreadable tickets and why, and requested keys that do not exist (D1, D2).
 - **New read operation `preview(key)`**: a shortened ticket (description, relations, latest comments) for a ticket whose `show` result is too large, without reading `events.jsonl` (D3).
 - **Parallel file reads** for `board` over the whole tree, and for `list`, whose result does not change (D4).
 
@@ -24,7 +24,7 @@ None.
 
 ### Modified Capabilities
 
-- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read returns current names", "Board config", "Board config tones", "Board read with an unusable config", "Tickets without a card", "Board read by keys", "Ticket preview", "Ticket preview limits" and "Whole-tree reads run in parallel".
+- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read agrees with list", "Board config", "Board config tones", "Board read with an unusable config", "Unreadable tickets", "Board read by keys", "Ticket preview", "Ticket preview limits" and "Whole-tree reads run in parallel".
 
 ## Discipline Skills
 

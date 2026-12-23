@@ -82,12 +82,12 @@ The `/board` workflow SHALL carry the active states (no `retired: true`, format 
 - **WHEN** the template workflow lists a further state `blocked` with `retired: true` and category `todo`
 - **THEN** `/board` `workflow.states` and `stateRank` SHALL NOT contain `blocked`, and the other ranks SHALL be those of the format core's `stateRank`
 
-### Requirement: Board shows current names
-Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`, `type` or `priority` that is a `formerly` name SHALL be shown as the entry's current name and SHALL NOT be a diagnostic. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only. `/board` SHALL return `formerNames`: `{status, type, priority}`, each a map of every `formerly` name of an active `config.yaml` entry to that entry's current name (empty map when none), so the client maps former filter values.
+### Requirement: Cards show what tix list shows
+Cards SHALL carry `status`, `type` and `priority` as `tix list` returns them, that is as written in `ticket.md`; a `formerly` name SHALL NOT be a diagnostic. Where the plugin compares such a value with the config (column, filters, done window, state rank, tone), it SHALL first map a `formerly` name to the entry's current name. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only. `/board` SHALL return `formerNames`: `{status, type, priority}`, each a map of every `formerly` name of an active `config.yaml` entry to that entry's current name (empty map when none), so the client maps former filter values.
 
-#### Scenario: Former status shown under its current name
+#### Scenario: Former status in the current column
 - **WHEN** state `review` carries `formerly: [in-review]` and `T-1/ticket.md` still says `status: in-review`
-- **THEN** the card for `T-1` SHALL carry `status: "review"` and `diagnostics` SHALL NOT list `T-1`
+- **THEN** the card for `T-1` SHALL carry `status: "in-review"` as `tix list` does, the board SHALL show it in the `review` column, and `diagnostics` SHALL NOT list `T-1`
 
 #### Scenario: Former names returned
 - **WHEN** state `review` carries `formerly: [in-review]`, priority `minor` carries `formerly: [low]` and no type has `formerly`
@@ -138,7 +138,7 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 
 ### Requirement: Broken input is reported, not fatal
 
-A ticket that yields no card (unreadable file; frontmatter failing to parse or its repo schema; a skipped symlink or out-of-tree path; a `status` naming no state or a retired state) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
+A ticket that yields no card (unreadable file; frontmatter failing to parse; a skipped symlink or out-of-tree path; a `status` naming no state or a retired state) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. A ticket that parses but fails its repo schema SHALL keep its card, as in `tix list`. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
 
 #### Scenario: Unreadable ticket file
 - **WHEN** `T-4/ticket.md` exists but reading it fails with `EACCES`

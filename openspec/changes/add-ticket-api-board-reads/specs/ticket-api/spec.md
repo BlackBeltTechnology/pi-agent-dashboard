@@ -11,12 +11,16 @@ The handle SHALL offer the read operation `board({keys?})`, usable in tree mode 
 - **WHEN** `board()` runs on a tree with an `events.jsonl` in every ticket folder
 - **THEN** no `events.jsonl` SHALL be opened
 
-### Requirement: Board read returns current names
-In a `board` record, a `status`, `type` or `priority` that is a `formerly` name SHALL be the current name; a retired `type` or `priority` SHALL stay as written. `list` SHALL keep returning them as written.
+### Requirement: Board read agrees with list
+The ticket summary fields of a `board` record SHALL equal those of the entry `list` returns for the same ticket. `status`, `type` and `priority` SHALL be as written, also when they are a `formerly`, retired or unknown name. `board` SHALL NOT check tickets against the repo's ticket schemas.
 
 #### Scenario: Former status
 - **WHEN** state `review` carries `formerly: [in-review]` and `T-1/ticket.md` says `status: in-review`
-- **THEN** the record of `T-1` SHALL carry `status: "review"`, and `list` SHALL still return the status as written
+- **THEN** `board` and `list` SHALL both return `status: "in-review"` for `T-1`
+
+#### Scenario: Ticket that breaks its schema
+- **WHEN** `T-2/ticket.md` parses but carries a key the repo's `ticket.json` does not allow
+- **THEN** `T-2` SHALL have a record equal to its `list` entry plus the counts, and SHALL NOT be in `unreadable`
 
 ### Requirement: Board config
 `board` SHALL return the active states in configured order with their categories, `initial`, `start`, `ready`, `labels` when configured, `stateRank` per active state, the active `priorities` in configured order, and `formerNames` for status, type and priority (former name → current name of an active entry).
@@ -39,8 +43,8 @@ When `config.yaml` or its schema cannot be used, `board` SHALL reject with `vali
 - **WHEN** `config.yaml` carries a key its schema does not allow
 - **THEN** `board()` SHALL reject with `validation-failed` and `details.cause: "config-invalid"`
 
-### Requirement: Tickets without a card
-A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, fails its repo schema, is a symlink or no regular file, or when its `status` names no state or a retired state. The reason SHALL contain no file content. Other tickets SHALL be returned.
+### Requirement: Unreadable tickets
+A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, or is a symlink or no regular file. The reason SHALL contain no file content. Other tickets SHALL be returned.
 
 #### Scenario: One damaged ticket
 - **WHEN** the frontmatter of `T-4/ticket.md` does not parse
@@ -52,7 +56,7 @@ A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, a
 
 #### Scenario: Retired status
 - **WHEN** state `blocked` is retired and `T-2/ticket.md` says `status: blocked`
-- **THEN** `T-2` SHALL be in `unreadable` with a reason naming `blocked` and `tix validate`
+- **THEN** `T-2` SHALL have a record with `status: "blocked"` and SHALL NOT be in `unreadable`
 
 ### Requirement: Board read by keys
 With `keys`, `board` SHALL read only those tickets and the config. A requested key without a folder SHALL be listed in `missing`. A value that is no ticket key SHALL be rejected with `usage`.

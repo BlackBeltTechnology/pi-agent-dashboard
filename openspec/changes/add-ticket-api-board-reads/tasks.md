@@ -1,7 +1,7 @@
 ## 1. Preconditions
 
 - [ ] 1.1 Confirm `add-ticket-api` is merged on develop, and that `loadRules`, `readStates`, `summaryOf` and `readBytes` still behave as design "Context" says. Verify: differences are recorded in design.md before any code.
-- [ ] 1.2 Measure a sequential prototype of `board()` with the repo-schema check on 6,322 generated tickets: cached, and with file contents, directory entries and inodes dropped from the cache (needs root for `drop_caches`; else after a restart). Verify: numbers are in design.md; when the parallel reader cannot be expected to fit the board's 3 s, stop and ask the user.
+- [ ] 1.2 Measure a sequential prototype of `board()` on 6,322 generated tickets: cached, and with file contents, directory entries and inodes dropped from the cache (needs root for `drop_caches`; else after a restart). Verify: numbers are in design.md; when the parallel reader cannot be expected to fit the board's 3 s, stop and ask the user.
 
 ## 2. Reader
 

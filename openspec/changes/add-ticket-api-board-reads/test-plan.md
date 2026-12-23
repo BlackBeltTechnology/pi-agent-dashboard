@@ -5,14 +5,14 @@ All rows are L1 (vitest) in `packages/tix-api/src/api/__tests__/`, on the seeded
 | ID | Requirement | Technique | Input | Trigger | Observable |
 |---|---|---|---|---|---|
 | B1 | Board read | EP | `T-1` with 2 relations, 3 comments; `T-2` with neither file | `board()` | counts 2 and 3; 0 and 0; tickets in key order; no lock file; tree unchanged |
-| B2 | Board read returns current names | EP | `formerly` names for status, type, priority; a retired type and priority | `board()`, `list()` | current names in `board`; retired values as written; `list` as written |
+| B2 | Board read agrees with list | equivalence | `formerly` names for status, type, priority; a retired status, type and priority; an unknown status; a key the repo `ticket.json` does not allow | `board()`, `list()` | every record equals its `list` entry plus the counts; values as written; `unreadable` empty |
 | B3 | Board read | EP | tree with events in every folder | `board()` | no `events.jsonl` among the recorded reads |
 | B4 | Board read | EP | `priority` renamed to `severity` with `key_roles` | `board()` | `priority` read from `severity` |
 | B5 | Board config; Board config tones | decision table | template config; with a retired state; with labels; tones declared, undeclared, naming an inactive state or an unknown tone | `board()` | config as specified in each case |
 | B6 | Board read with an unusable config | decision table | YAML that does not parse; missing repo config schema; schema with a `pattern`; config failing its schema | `board()` | `validation-failed` with the cause of a search; no ticket file read |
-| B7 | Tickets without a card | decision table | broken frontmatter; schema failure in each of the 3 files; `EACCES`; symlinked file; symlinked folder; directory named `ticket.md`; unknown status; retired status | `board()` | each key in `unreadable`; no content in the reason; symlink targets never opened; the others returned |
-| B8 | Tickets without a card | state transition | file torn on the first read, whole on the second | `board()` | a record, nothing in `unreadable` |
-| B9 | Tickets without a card | EP | repo `ticket.json` fails the meta-schema, tickets valid | `board()` | every ticket has a record |
+| B7 | Unreadable tickets | decision table | broken frontmatter in each of the 3 files; `EACCES`; symlinked file; symlinked folder; directory named `ticket.md` | `board()` | each key in `unreadable`; the same keys that `list` skips; no content in the reason; symlink targets never opened; the others returned |
+| B8 | Unreadable tickets | state transition | file torn on the first read, whole on the second | `board()` | a record, nothing in `unreadable` |
+| B9 | Unreadable tickets | EP | repo `ticket.json` fails the meta-schema, tickets valid | `board()` | every ticket has a record |
 | B10 | Board read by keys | EP | existing, deleted, duplicate, empty list, malformed key | `board({keys})` | only those folders read; `missing`; one record per key; empty result; `usage` |
 | B11 | Ticket preview; Ticket preview limits | BVA | descriptions of 15,999 and 16,001 characters; no line break; cut inside a fence; 20 and 25 comments; a comment of 3,999 and of 9,000 characters | `preview(key)` | cuts, fence, `shortened` and `partial` as specified; `events.jsonl` never opened |
 | B12 | Ticket preview | EP | unknown key; symlinked `ticket.md` | `preview(key)` | `unknown-key`; `validation-failed`, target never opened |
