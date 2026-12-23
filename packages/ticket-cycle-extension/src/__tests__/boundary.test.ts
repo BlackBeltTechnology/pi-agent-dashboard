@@ -1,4 +1,7 @@
-// The package only wraps the API: no files, no git, no database, no kb of its own (test-plan E49).
+/**
+ * The package only wraps the API: no files, no git, no database, no kb of its own (test-plan E49).
+ * @structural-pin what the package imports is a property of its source, which no call can show.
+ */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
