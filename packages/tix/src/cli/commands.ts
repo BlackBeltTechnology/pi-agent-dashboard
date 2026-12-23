@@ -20,7 +20,7 @@ export interface Command<R = unknown> {
   text(result: R): string;
 }
 
-export interface Call {
+interface Call {
   ctx: Context;
   args: Args;
   json: boolean;

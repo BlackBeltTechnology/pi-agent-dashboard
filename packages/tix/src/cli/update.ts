@@ -42,14 +42,14 @@ export interface Known {
   checkedAt: number;
 }
 
-export function cacheFile({ env, home, platform }: Pick<Context, "env" | "home" | "platform">): string {
+function cacheFile({ env, home, platform }: Pick<Context, "env" | "home" | "platform">): string {
   const named = platform === "win32" ? env.LOCALAPPDATA : env.XDG_CACHE_HOME;
   const fallback = platform === "win32" ? join(home, "AppData", "Local") : join(home, ".cache");
   return join(named && isAbsolute(named) ? named : fallback, "tix", "latest.json");
 }
 
 /** An unreadable or odd file counts as missing. */
-export function readKnown(path: string): Known | undefined {
+function readKnown(path: string): Known | undefined {
   try {
     const { latest, checkedAt } = JSON.parse(readFileSync(path, "utf8")) as Partial<Known>;
     if (typeof checkedAt !== "number" || (latest !== undefined && !isVersion(latest))) return undefined;

@@ -20,7 +20,7 @@ export const schemaPath = (name: string): string => require.resolve(`@blackbelt-
 export const readSchema = (name: string): Json => structuredClone(require(schemaPath(name)));
 
 /** The schemas allow more fields than they name, so that they can grow. A test must notice an unnamed one. */
-export function strict(schema: Json): Json {
+function strict(schema: Json): Json {
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (typeof node !== "object" || node === null) return;
@@ -82,7 +82,7 @@ export interface RunOptions extends Partial<Omit<Context, "env">> {
 }
 
 /** No process is started unless the test says so. */
-export const noExec: Exec = {
+const noExec: Exec = {
   interactive: (file) => Promise.reject(new Error(`unexpected start of ${file}`)),
   background: (script) => {
     throw new Error(`unexpected start of ${script}`);

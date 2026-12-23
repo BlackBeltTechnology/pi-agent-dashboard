@@ -8,7 +8,7 @@ import { usage } from "./args.js";
 import type { Context } from "./context.js";
 import { plainLine } from "./output.js";
 
-export const FLAGS_INSTEAD = "change single fields with flags instead (`--title`, `--priority`, `--set <key>=<value>`, `--body-file`, …)";
+const FLAGS_INSTEAD = "change single fields with flags instead (`--title`, `--priority`, `--set <key>=<value>`, `--body-file`, …)";
 
 // Blanks, a double-quoted, a single-quoted and a bare piece.
 const POSIX = /(\s+)|"((?:[^"\\]|\\.)*)"|'([^']*)'|((?:[^\s"'\\]|\\.)+)/sy;

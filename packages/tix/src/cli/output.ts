@@ -19,14 +19,14 @@ import type {
 export const plainLine = (text: string): string => stripVTControlCharacters(text).replace(/[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
 
 /** As `plainLine` for each line of a longer text, indentation kept. */
-export const plainText = (text: string): string =>
+const plainText = (text: string): string =>
   stripVTControlCharacters(text)
     .replaceAll("\r\n", "\n")
     .replace(/[^\S\n\t ]|(?![\n\t])\p{Cc}|[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu, " ")
     .trimEnd();
 
 /** At most `length` code points, the last one `…` when something was cut. */
-export function cut(text: string, length: number): string {
+function cut(text: string, length: number): string {
   const points = [...text];
   return points.length <= length ? text : `${points.slice(0, length - 1).join("")}…`;
 }

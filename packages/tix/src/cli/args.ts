@@ -8,7 +8,7 @@ import type { Context } from "./context.js";
 
 export const usage = (message: string, details?: Record<string, unknown>): TicketError => new TicketError("usage", message, details);
 
-export interface Flag {
+interface Flag {
   /** Placeholder of the value in the help; without one the flag takes no value. */
   value?: string;
   /** May be given more than once. */
