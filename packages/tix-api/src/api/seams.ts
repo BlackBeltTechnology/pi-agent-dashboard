@@ -158,7 +158,7 @@ export const systemClock: Clock = {
 
 export function isProcessAlive(pid: number): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(pid, 0); // ban:process-kill-ok (signal 0 only asks whether the process lives; tix-api is self-contained, no pi-dashboard-shared dependency)
     return true;
   } catch (error) {
     // `EPERM`: it runs, under another user.

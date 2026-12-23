@@ -1,3 +1,7 @@
+/**
+ * @structural-pin the API's boundary (no environment, cwd, output, network or stray subprocess) is a property of its
+ * source: a forbidden use on a rare path would pass every behavioural test.
+ */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
