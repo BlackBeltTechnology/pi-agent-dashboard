@@ -53,10 +53,13 @@ export function checkUrl(url: unknown, what: string): string {
   return url as string;
 }
 
+/** The longest time a Node timer can wait; a longer one would fire at once. */
+const LONGEST_TIMER = 2 ** 31 - 1;
+
 export function checkTimeout(value: unknown, name: string, minimum: number): void {
   if (value === undefined) return;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum) {
-    throw usage(`${name} must be an integer of at least ${minimum}, not ${shown(value)}`);
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > LONGEST_TIMER) {
+    throw usage(`${name} must be an integer from ${minimum} to ${LONGEST_TIMER}, not ${shown(value)}`);
   }
 }
 

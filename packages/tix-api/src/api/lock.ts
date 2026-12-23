@@ -138,6 +138,11 @@ export class Lock {
       const stat = fs.stat(path);
       if (stat && stat.type !== "file") throw new TicketError("io", `${path} is no regular file`);
       const holder = stat && readRecord(seams, path);
+      // Replaced between the two looks: the age belongs to the old lock.
+      if (stat && fs.stat(path)?.signature !== stat.signature && clock.now() - start < timeout) {
+        await clock.sleep(1, op.abortSignal);
+        continue;
+      }
       if (stat && broken < MOST_BROKEN && isStale(seams, holder, stat.mtimeMs)) {
         broken++;
         await breakLock(seams, path, holder?.token, brokenDirectory);
@@ -161,6 +166,8 @@ async function breakLock(seams: Seams, path: string, token: string | undefined, 
   const suffix = randomBytes(6).toString("hex");
   const aside = join(dirname(path), `.${basename(path).replace(/^\./, "")}-${suffix}.tix-tmp`);
   const target = brokenDirectory === undefined ? aside : join(brokenDirectory, `broken-${suffix}`);
+  // As late as possible, so that a new lock is moved only when it appears within this one call.
+  if (readRecord(seams, path)?.token !== token) return;
   try {
     await retryBusy(seams, () => {
       try {

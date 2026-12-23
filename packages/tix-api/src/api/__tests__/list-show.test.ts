@@ -106,6 +106,15 @@ describe("damaged tickets", () => {
     expect(next.warnings).toEqual([expect.objectContaining({ code: "ticket-unreadable", key: "T-2" })]);
   });
 
+  it("count their comments file too, whatever the filter (list and next)", async () => {
+    const world = await World.create({ "T-1": { comments: "### 2026-12-02 10:00 · Anna Szabó · n-AAAAAA\n\nx\n" }, "T-2": {} });
+    world.replace("tickets/T-1/comments.md", "count: 1", 'count: "1');
+    const tickets = await world.open();
+    const { tickets: found, warnings } = await tickets.list();
+    expect([keys(found), warnings.map((w) => w.key)]).toEqual([["T-2"], ["T-1"]]);
+    expect((await tickets.next()).ticket?.key).toBe("T-2");
+  });
+
   /** Seams whose first read of a file returns half of it, and later reads all or still half. */
   const torn = (world: World, file: string, healed: boolean) => {
     const at: number[] = [];

@@ -366,6 +366,8 @@ Points the text above left open or stated in two ways, as the code does them:
 - **Deleted tickets in `resolve`.** A ticket that one side deleted and the other left alone stays deleted. When the other side changed it, it is kept, with the warning `ticket-restored`.
 - **Remedies come before renumbered links are repointed** (D8 order), so a dropped link gets no new target.
 - **Attachments an ignore rule covers (D12)** are staged with `git add -f`: the name is the caller's, the place is `tix`'s own.
+- **Remedies in a rebase (D8).** Every stop starts from the blobs of its own `REBASE_HEAD`, so a `--drop-event` or `--reid` given at an earlier stop is repeated at the later ones. A merge needs it once.
+- **Breaking a lock (D4).** The lock is judged again right before it is moved. A new lock that appears within that one rename is put back; if a third writer was faster, its owner stops at the next fencing check, as D3 accepts.
 - **Journal (D3 step 5).** Besides the event lines it holds the new text of the other source files (`ticket.md`, comments, attachment rows), because an interrupted `new --parent` could not be completed from events alone.
 - **Diagnostics of the API.** `event-future` and `key-collision` are rules next to the core's catalogue.
 - **A resolution with a target outside the `done` category** is `usage` in `move`; on the current status it stays the no-op.

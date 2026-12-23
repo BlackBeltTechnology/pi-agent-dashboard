@@ -16,7 +16,7 @@ import { invalid, usage } from "./errors.js";
 import { derivedKeys } from "./folder.js";
 import { checkItemId, checkKey, checkOptions } from "./guards.js";
 import { resolveWriter, type Writer } from "./identity.js";
-import { highest } from "./keys.js";
+import { highest, keyOf } from "./keys.js";
 import type { Lock } from "./lock.js";
 import { type MergeState, mergeConflict, mergeState } from "./merge-state.js";
 import { blockedKeys, renameKeys, renameValues } from "./normalize.js";
@@ -170,6 +170,10 @@ class Resolver {
   private readonly renumbered = new Map<string, string>();
   private readonly dropped: EventRef[] = [];
   private readonly reIded: ResolveResult["reIded"] = [];
+  /** `<key> <id>` of a branch event → the id `reid` gave it. */
+  private readonly newEventIds = new Map<string, string>();
+  /** Tickets one side deleted and the other changed. */
+  private readonly restored = new Set<string>();
 
   constructor(op: Operation, lock: Lock, state: MergeState, remedies: Resolver["remedies"]) {
     this.op = op;
@@ -233,6 +237,7 @@ class Resolver {
     const onDefault = this.defaultSide.keys.has(key);
     if (!this.base.keys.has(key) || onDefault === this.branch.keys.has(key)) return false;
     if (!(onDefault ? theirs : ours).has(key)) return true;
+    this.restored.add(key);
     const [deletes, changes] = onDefault ? ["branch", "default branch"] : ["default branch", "branch"];
     this.warnings.push({ code: "ticket-restored", message: `the ${deletes} deleted ${key} while the ${changes} changed it; it is kept, delete it again after the merge if that was meant`, key });
     return false;
@@ -322,7 +327,7 @@ class Resolver {
         if (newKey === undefined) {
           const number = (cursor.get(prefix) ?? highest(known, prefix)) + 1;
           cursor.set(prefix, number);
-          newKey = `${prefix}-${number}`;
+          newKey = keyOf(prefix, number);
           added.push({ key: newKey, mergeHead: state.defaultSide, createId });
         }
         this.renumbered.set(key, newKey);
@@ -392,6 +397,7 @@ class Resolver {
       });
     }
     this.reIded.push({ key, id, newId: newItemId });
+    if (kind === "event") this.newEventIds.set(`${key} ${id}`, newItemId);
   }
 
   /** Static fields and description, after former names were brought up to date on every version. */
@@ -481,7 +487,7 @@ class Resolver {
       const ours = foldWith(folder.branchVersion.lines.map((l) => l.event), model).relations;
       for (const { rel, key: target, url, eventId } of ours) {
         const newTarget = this.renumbered.get(target);
-        if (newTarget === undefined || !branchLinks.has(eventId)) continue;
+        if (newTarget === undefined || !branchLinks.has(this.newEventIds.get(`${folder.key} ${eventId}`) ?? eventId)) continue;
         // The default side's own link to that key means its own ticket, so it stays.
         if (!theirs.some((r) => r.rel === rel && r.key === target)) await this.addEvent(folder, { op: "unlink", rel, key: target });
         await this.addEvent(folder, { op: "link", rel, key: newTarget, ...(url === undefined ? {} : { url }) });
@@ -529,9 +535,12 @@ class Resolver {
     }
     for (const kind of ["comments", "attachments"] as const) {
       const name = `${kind}.md`;
-      // Keys a repo added to these files come from the side that has the file.
-      if (own[name] !== undefined || branchFiles[name] === undefined || sources[name] === undefined) continue;
-      const extra = parseFrontmatter(branchFiles[name]).data ?? {};
+      // Keys a repo added to these files come from the side that has the file, by their current names.
+      const from = own[name] ?? branchFiles[name];
+      if (from === undefined || sources[name] === undefined) continue;
+      const extra = parseFrontmatter(from).data ?? {};
+      const renamed = renameKeys(extra, this.rules.views[kind], new Set());
+      if (own[name] !== undefined && !renamed) continue;
       sources[name] = `${emitFrontmatter({ ...extra, schema: kind, key })}${sources[name].slice(sources[name].indexOf("\n---\n") + 5)}`;
     }
     const { files, diagnostics } = regenerate(sources, this.rules.config, { schemas: this.rules.schemas });
@@ -636,6 +645,11 @@ class Resolver {
       if (!done) change(to, left ? op.seams.fs.read(op.path(from)) : this.branch.content(from));
       if (!onDefault) change(from, null);
       else if (this.unmerged.has(from)) change(from, this.defaultSide.content(from));
+    }
+    // Git removed the files of a ticket it took for deleted.
+    if (this.restored.has(key)) {
+      const side = this.defaultSide.keys.has(key) ? this.defaultSide : this.branch;
+      for (const path of side.pathsOf(key)) if (path.includes("/attachments/") && !op.entry(path)) change(path, side.content(path));
     }
     // An earlier run that was interrupted may have left more in a folder that is ours alone.
     if (folder.branchKey !== key) {

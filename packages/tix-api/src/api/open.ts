@@ -1,9 +1,9 @@
 /** Finding the tree (spec "Opening finds the tickets tree") and the handle. */
-import { isAbsolute, normalize } from "node:path";
+import { isAbsolute, normalize, parse } from "node:path";
 import { attach, fetch } from "./attach.js";
 import { newTicket } from "./create.js";
 import { edit } from "./edit.js";
-import { cancelled, TicketError, usage } from "./errors.js";
+import { asIo, cancelled, TicketError, usage } from "./errors.js";
 import { checkOptions, checkRef } from "./guards.js";
 import { link, unlink } from "./links.js";
 import { note } from "./note.js";
@@ -19,29 +19,39 @@ import { claim, move, next, release } from "./workflow.js";
 function checkRoot(root: unknown): string {
   if (typeof root !== "string" || !isAbsolute(root) || root.includes("\0")) throw usage(`\`root\` must be an absolute path, not ${JSON.stringify(root)}`);
   const plain = normalize(root);
-  return plain.length > 1 ? plain.replace(/[\\/]$/, "") : plain;
+  // The separator of a file system root (`/`, `C:\\`) belongs to it.
+  return plain === parse(plain).root ? plain : plain.replace(/[\\/]$/, "");
+}
+
+function exists(seams: Seams, path: string): boolean {
+  try {
+    return seams.fs.stat(path) !== undefined;
+  } catch (error) {
+    throw asIo(error, `looking at ${path}`);
+  }
 }
 
 /** The superproject's working tree from inside a submodule, else the repository's top level. */
 export async function openRoot(options: OpenOptions, seams: Seams, signal?: AbortSignal): Promise<{ tree: Tree; superproject: boolean }> {
   let directory = checkRoot(options.root);
-  const git = async (...args: string[]): Promise<string[]> => {
+  /** One value per call: a path may hold a line break. */
+  const git = async (...args: string[]): Promise<string> => {
     const { code, stdout, stderr, missing, aborted } = await seams.exec(["-C", directory, "rev-parse", ...args], signal ? { signal } : {});
     if (aborted) throw cancelled();
     if (missing) throw new TicketError("external-tool", `git could not be started: ${stderr}`);
     if (code !== 0) throw new TicketError("not-a-ticket-repo", `${directory} is in no git working tree: ${stderr.trim()}`, { root: directory });
-    return stdout.toString("utf8").split(/\r?\n/).filter(Boolean);
+    return stdout.toString("utf8").replace(/\r?\n$/, "");
   };
   // Without this check git's message about a missing directory would be the only hint.
-  if (seams.fs.stat(directory) === undefined) throw new TicketError("not-a-ticket-repo", `there is no directory ${directory}`, { root: directory });
+  if (!exists(seams, directory)) throw new TicketError("not-a-ticket-repo", `there is no directory ${directory}`, { root: directory });
   let superproject = false;
   for (;;) {
-    const [outer] = await git("--show-superproject-working-tree");
+    const outer = await git("--show-superproject-working-tree");
     if (!outer) break;
     directory = outer;
     superproject = true;
   }
-  const [root, gitDir, commonDir] = await git("--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir");
+  const [root, gitDir, commonDir] = await Promise.all(["--show-toplevel", "--git-dir", "--git-common-dir"].map((what) => git("--path-format=absolute", what)));
   if (!commonDir) throw new TicketError("not-a-ticket-repo", `${directory} is in no git working tree`, { root: directory });
   return { tree: { root: normalize(root), mode: "git", gitDir: normalize(gitDir), commonDir: normalize(commonDir), options, seams }, superproject };
 }
@@ -55,7 +65,7 @@ export async function openTicketsWith(options: OpenOptions, call: CallOptions, s
   const tree: Tree = mode === "tree" ? { root: checkRoot(options.root), mode, options, seams } : (await openRoot(options, seams, call.signal)).tree;
   const op = new Operation(tree, call.signal);
   // An unreadable or symlinked one is reported by the operation that reads it.
-  if (!seams.fs.stat(op.path("tickets/config.yaml"))) throw new TicketError("not-a-ticket-repo", `${tree.root} has no tickets/config.yaml`, { root: tree.root });
+  if (!exists(seams, op.path("tickets/config.yaml"))) throw new TicketError("not-a-ticket-repo", `${tree.root} has no tickets/config.yaml`, { root: tree.root });
   return handle(tree);
 }
 

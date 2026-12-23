@@ -95,7 +95,8 @@ export async function claim(op: Operation, key: string, options: ClaimOptions = 
       const folder = tx.folder(key);
       refuseForeign(tx, folder, registry, options.force);
       refuseBackward(tx, folder, to, options.backward);
-      if (start(tx, folder, to)) await tx.commit(() => registry?.setClaim(key, tx.writer.person) ?? (() => {}));
+      const foreign = registry?.otherClaim(key) !== undefined;
+      if (start(tx, folder, to) || foreign) await tx.commit(() => registry?.setClaim(key, tx.writer.person) ?? (() => {}));
       return result(tx, key);
     }),
   );

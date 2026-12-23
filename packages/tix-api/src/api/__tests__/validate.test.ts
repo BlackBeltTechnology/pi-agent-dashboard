@@ -1,5 +1,5 @@
 import { utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOW } from "../../../test-support/fakes.js";
 import { event, fails, rulesOf, World } from "../../../test-support/world.js";
@@ -160,7 +160,7 @@ describe("what a branch may change (E50, E79, E80)", () => {
 
 describe("--fix-derived (E51, E52, E53)", () => {
   const TEMPORARY = "tickets/T-1/.ticket.md.tix-tmp";
-  const age = (world: World, path: string, ms: number) => utimesSync(path.startsWith("/") ? path : world.path(path), (NOW - ms) / 1000, (NOW - ms) / 1000);
+  const age = (world: World, path: string, ms: number) => utimesSync(isAbsolute(path) ? path : world.path(path), (NOW - ms) / 1000, (NOW - ms) / 1000);
 
   it("completes an interrupted write", async () => {
     const world = await World.create({ "T-1": { status: "in-progress" } });

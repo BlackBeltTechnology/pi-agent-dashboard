@@ -309,6 +309,16 @@ describe.skipIf(!lfs.run)("fetch (needs git-lfs)", () => {
     expect(copy.read(path)).toBe(pointer);
   });
 
+  it("leaves a pointer too when the file was missing altogether", async () => {
+    const { copy, cloned, one } = await clone();
+    const path = `tickets/T-1/${one.location}`;
+    const pointer = copy.read(path);
+    rmSync(copy.path(path));
+    copy.replace("tickets/T-1/attachments.md", one.sha256, "0".repeat(64));
+    await fails(cloned.fetch("T-1", one.id), "validation-failed");
+    expect(copy.read(path)).toBe(pointer);
+  });
+
   it("reports a server that is away or refuses (X10)", async () => {
     const refusing = await LfsServer.start(401);
     servers.push(refusing);

@@ -88,8 +88,12 @@ const lfsPatterns = (lines: readonly string[]): string[] =>
   lines.filter((l) => !l.trimStart().startsWith("#") && /\sfilter=lfs(?:\s|$)/.test(l) && !/^\/?tickets\//.test(l.trim())).map((l) => l.trim().split(/\s+/)[0]);
 
 /** Add the missing lines. A later line wins in git, so the attachment line must stay below the `eol` line. */
-function addAttributes(lines: readonly string[]): string[] {
+function addAttributes(given: readonly string[]): string[] {
   const [union, lfs] = packaged("templates/gitattributes").trim().split("\n");
+  const isLine = (wanted: string) => (line: string) => line.trim() === wanted;
+  const lines = [...given];
+  // An `eol` line below the attachment line would win over its `-text`.
+  while (lines.some(isLine(lfs)) && lines.findLastIndex(isLine(EOL_LINE)) > lines.findIndex(isLine(lfs))) lines.splice(lines.findLastIndex(isLine(EOL_LINE)), 1);
   const has = (line: string) => lines.some((l) => l.trim() === line);
   const missing = [EOL_LINE, union].filter((line) => !has(line));
   const at = lines.findIndex((l) => l.trim() === lfs);
@@ -136,7 +140,7 @@ class Setup {
     const eol = before?.includes("\r\n") ? "\r\n" : "\n";
     const lines = before === undefined || before === "" ? [] : before.replace(/\r?\n$/, "").split(/\r?\n/);
     const after = change(lines);
-    if (after.length !== lines.length) {
+    if (after.join("\n") !== lines.join("\n")) {
       this.run(path, () => this.op.seams.fs.write(this.op.path(path), after.map((l) => `${l}${eol}`).join("")));
       (before === undefined ? this.created : this.updated).push(path);
     }

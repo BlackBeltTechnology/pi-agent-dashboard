@@ -76,6 +76,8 @@ export class WorkingTree {
   private text(path: string): Uint8Array {
     let bytes = this.texts.get(path);
     if (!bytes) {
+      // The check names the symlink; nothing behind it is opened.
+      this.op.assertNoSymlink(path);
       this.stat(path);
       bytes = this.op.seams.fs.read(this.op.path(path));
       this.texts.set(path, bytes);

@@ -53,6 +53,8 @@ export async function withIndex<T>(op: Operation, run: (index: TicketIndex) => P
   for (const attempt of [0, 1]) {
     const index = await openIndex(op);
     try {
+      // One snapshot from ranking to snippets, whatever other searches write meanwhile.
+      index.database.exec("BEGIN");
       return await run(index);
     } catch (error) {
       if (attempt === 1 || error instanceof TicketError || !isDamaged(error)) throw error;

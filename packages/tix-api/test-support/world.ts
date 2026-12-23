@@ -7,6 +7,7 @@ import { dirname, join, relative } from "node:path";
 import { afterEach, expect } from "vitest";
 import { parse, stringify } from "yaml";
 import { TicketError } from "../src/api/errors.js";
+import { childEnvironment } from "../src/api/exec.js";
 import { initTicketsWith } from "../src/api/init.js";
 import { openTicketsWith } from "../src/api/open.js";
 import type { Identity, OpenOptions, TicketErrorCode, Tickets } from "../src/api/types.js";
@@ -101,7 +102,8 @@ export class World {
 
   env(): NodeJS.ProcessEnv {
     return {
-      ...process.env,
+      // Never the repository a git hook may name: `git add -A` would go to its index.
+      ...childEnvironment(process.env),
       PATH: this.searchPath,
       HOME: this.home,
       GIT_CONFIG_GLOBAL: join(this.home, ".gitconfig"),
@@ -256,9 +258,10 @@ export function snapshot(directory: string, prefix = ""): Record<string, string>
     for (const name of readdirSync(path).sort()) {
       const child = join(path, name);
       const stat = lstatSync(child, { throwIfNoEntry: false });
+      const key = `${prefix}/${relative(directory, child).replaceAll("\\", "/")}`;
       if (stat?.isDirectory()) visit(child);
-      else if (stat?.isFile()) out[`${prefix}/${relative(directory, child)}`] = sha(readFileSync(child));
-      else if (stat) out[`${prefix}/${relative(directory, child)}`] = "link";
+      else if (stat?.isFile()) out[key] = sha(readFileSync(child));
+      else if (stat) out[key] = "link";
     }
   };
   if (existsSync(directory)) visit(directory);

@@ -103,7 +103,10 @@ export function createExec({ platform = process.platform, spawn = nodeSpawn as S
       });
       // A killed git may leave a grandchild that holds the pipes open; do not wait for it.
       child.on("exit", (code) => {
-        if (timedOut || aborted) settle(result(code));
+        if (!timedOut && !aborted) return;
+        settle(result(code));
+        child.stdout?.destroy();
+        child.stderr?.destroy();
       });
       child.on("close", (code) => settle(result(code)));
       child.stdin?.on("error", () => {});

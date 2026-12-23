@@ -23,14 +23,15 @@ const tickets = await openTickets({
 
 const { key } = await tickets.new("Task", "Fix the login", { priority: "High" });
 await tickets.claim(key);
-const { ticket, warnings } = await tickets.move(key, "in-review", {}, { signal });
+const { ticket, warnings } = await tickets.move(key, "in-review", {}, { signal: AbortSignal.timeout(30_000) });
 const { hits } = await tickets.search("login timeout", { filters: [{ field: "status", op: "eq", value: "in-review" }] });
 ```
 
 - **Nothing is ambient.** Root, person, session, time limits and base ref are arguments. The API reads no environment variable, uses no current directory, prints nothing and makes no network request of its own. `git` and `git lfs` keep their own configuration and network access.
 - **The handle holds options only.** There is nothing to close. Several handles, repositories and identities work side by side in one process.
 - **`mode: "tree"`** works on a plain directory without git, for one writer. `init`, `resolve`, `fetch` and base refs need git.
-- **Writes take a lock** that other processes and worktrees respect, change the events and the derived files together, and restore everything when they fail. They never commit; only `attach` stages its own file.
+- **Writes take a lock** that other processes and worktrees respect, and change the events and the derived files together. A write that fails restores every file, with three exceptions that say in `details` what they left: `attach` keeps the file and its row when `git add` fails (`retry`), `resolve` writes the settled tickets when only a field needs a human (`paths`), and a repair keeps what it fixed when other errors remain (`paths`).
+- **Nothing is committed.** Only `attach` stages its own file.
 - **Failures are a `TicketError`** with a stable `code`, a `message` and `details`. Policy warnings are part of the result.
 - **`signal` cancels** an operation until its first write to a ticket. From then on it completes.
 - **`edit` with `expect`** (the `revision` of `show`) fails with `stale` when the ticket changed since. Comments and attachments do not count.

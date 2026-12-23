@@ -188,6 +188,26 @@ describe("stale locks (E12)", () => {
     expect(seams.clock.sleeps).toEqual([100, 100, 100]);
   });
 
+  it("does not judge a new lock by the age of the old one", async () => {
+    const world = await World.create({ "T-1": {} });
+    hold(world, { pid: 1, host: "other" }, 600_000);
+    let swapped = false;
+    const seams = world.seams({
+      fs: {
+        read: (path) => {
+          // Replaced between the look at its age and the look at its content.
+          if (path.endsWith("/.lock") && !swapped) {
+            swapped = true;
+            hold(world, { pid: 1, host: "other", token: "newer" }, 0);
+          }
+          return nodeFs.read(path);
+        },
+      },
+    });
+    await fails((await world.open({ lockTimeoutMs: 200 }, seams)).note("T-1", "x"), "lock-busy");
+    expect(JSON.parse(world.read(LOCK)).token).toBe("newer");
+  });
+
   it("a writer that moved away a newer lock puts it back", async () => {
     const world = await World.create({ "T-1": {} });
     hold(world, { pid: 4242, host: HERE }, 0);
@@ -349,7 +369,7 @@ describe("git under the lock (X14)", () => {
     expect(error.details.indexLock).toBe(leaveIndexLock ? indexLock : undefined);
   });
 
-  it.each(["abc", "", 0, -5])("a time limit of %j is refused", async (limit) => {
+  it.each(["abc", "", 0, -5, 2 ** 31])("a time limit of %j is refused", async (limit) => {
     const world = await World.create({ "T-1": {} });
     const before = world.snapshot();
     const error = await fails((await world.open({ lockedGitTimeoutMs: limit as number })).move("T-1", "in-progress"), "usage");

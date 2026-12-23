@@ -1,4 +1,5 @@
 /** Paths of the repository's submodules, nested ones included, and of the openspec changes in all of them. */
+import { isAbsolute } from "node:path";
 import type { Operation } from "./operation.js";
 
 const MAX_DEPTH = 5;
@@ -11,7 +12,7 @@ export function isOwn(op: Operation, path: string, type: "file" | "directory"): 
   return above && fs.stat(op.path(path))?.type === type;
 }
 
-const isPlain = (path: string): boolean => path !== "" && !path.startsWith("/") && !path.split("/").some((s) => s === "" || s === "." || s === "..");
+const isPlain = (path: string): boolean => path !== "" && !path.includes("\\") && !isAbsolute(path) && !path.split("/").some((s) => s === "" || s === "." || s === "..");
 
 /** Repo-relative paths. `.gitmodules` is repo content, so a path that leaves the repository is dropped. */
 export async function submodulePaths(op: Operation, prefix = "", depth = 0): Promise<string[]> {

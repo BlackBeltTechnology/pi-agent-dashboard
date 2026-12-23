@@ -27,7 +27,8 @@ export interface TicketState {
   problem?: string;
 }
 
-const STATE_FILES = ["ticket.md", "relations.md"];
+/** The comments file too: a damaged one makes the ticket damaged, whether a filter asks for comments or not. */
+const STATE_FILES = ["ticket.md", "relations.md", "comments.md"];
 
 /** Frontmatter values of a file as filters see them, or its first problem. */
 function frontmatterOf(files: FolderFiles, name: string): { data: Record<string, unknown>; problem?: Diagnostic } {
@@ -44,7 +45,7 @@ function frontmatterOf(files: FolderFiles, name: string): { data: Record<string,
 export function readState(op: Operation, rules: Rules, key: string, withComments: boolean): TicketState {
   let files: FolderFiles;
   try {
-    files = op.readFolder(key, withComments ? [...STATE_FILES, "comments.md"] : STATE_FILES);
+    files = op.readFolder(key, STATE_FILES);
   } catch (error) {
     if (!(error instanceof TicketError) || error.code !== "validation-failed") throw error;
     return { key, problem: error.message };

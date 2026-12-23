@@ -74,6 +74,14 @@ export interface SeamOverrides extends Partial<Omit<Seams, "fs" | "exec" | "cloc
 
 let instances = 0;
 
+/** Replacements see paths with `/` on every platform; Node takes them on Windows too. */
+function withPlainPaths(fs: Partial<FileSystem>, platform: NodeJS.Platform): Partial<FileSystem> {
+  if (platform !== "win32") return fs;
+  const plain = (value: unknown) => (typeof value === "string" && /^[A-Za-z]:\\/.test(value) ? value.replaceAll("\\", "/") : value);
+  const wrap = (run: (...args: unknown[]) => unknown) => (...args: unknown[]) => run(...args.map(plain));
+  return Object.fromEntries(Object.entries(fs).map(([name, run]) => [name, wrap(run as (...args: unknown[]) => unknown)]));
+}
+
 /** Real files and a real `git`, a fake clock, seeded ids, and single functions replaced. */
 export function fakeSeams({ fs, exec, env, clock = new FakeClock(), ...rest }: SeamOverrides = {}): FakeSeams {
   const calls: ExecCall[] = [];
@@ -81,7 +89,7 @@ export function fakeSeams({ fs, exec, env, clock = new FakeClock(), ...rest }: S
   // Another seed each time, or two clones would hand out the same ids.
   const next = random(++instances);
   const real = createExec(env ? { env } : {});
-  const files: FileSystem = { ...nodeFs, ...fs };
+  const files: FileSystem = { ...nodeFs, ...withPlainPaths(fs ?? {}, process.platform) };
   return {
     fs: {
       ...files,

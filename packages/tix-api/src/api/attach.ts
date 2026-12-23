@@ -217,8 +217,9 @@ export async function fetch(op: Operation, key: string, id: string): Promise<Fet
   if (!STORED_NAME.test(name)) throw invalid([diag("attachment-location", `tickets/${key}/attachments.md`, `attachment ${id}: the location ${row.location} is no plain file name`, { line: row.line })]);
   const path = `tickets/${key}/attachments/${name}`;
   await requireLfs(op);
-  const wasPointer = pointerAt(op, path) !== undefined;
-  if (wasPointer || !op.entry(path)) {
+  // What this call puts there it also takes back; a downloaded file that was there before is not ours.
+  const pulls = pointerAt(op, path) !== undefined || !op.entry(path);
+  if (pulls) {
     const args = ["lfs", "pull", "--include", path, "--exclude", ""];
     const pulled = await op.git(args);
     if (pulled.code !== 0) throw gitFailure(args, pulled);
@@ -227,7 +228,7 @@ export async function fetch(op: Operation, key: string, id: string): Promise<Fet
   }
   const { sha256, size } = hashOf(op, path);
   if (sha256 !== row.sha256) {
-    if (wasPointer) await restorePointer(op, path);
+    if (pulls) await restorePointer(op, path);
     const message = `${path} has the sha256 ${sha256}, but its row in attachments.md says ${row.sha256}; git-lfs checks the content, so the row is probably wrong`;
     throw invalid([diag("attachment-pointer-mismatch", `tickets/${key}/attachments.md`, message, { line: row.line })], message);
   }

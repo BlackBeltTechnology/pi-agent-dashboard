@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, branches, finish, merge } from "../../../test-support/merge.js";
-import { event, fails, type Seed, snapshot, World } from "../../../test-support/world.js";
+import { event, fails, type Seed, sha, snapshot, World } from "../../../test-support/world.js";
 import type { Json } from "../../format/__tests__/helpers/fixture.js";
 import type { ResolveOptions } from "../types.js";
 
@@ -160,6 +160,24 @@ describe("a ticket one side deleted", () => {
     expect(warnings).toEqual([expect.objectContaining({ code: "ticket-restored", key: "T-5" })]);
     expect((await (await world.open()).show("T-5")).comments.map((c) => c.body)).toEqual(["ours"]);
   });
+});
+
+it.each(["develop", "feature"] as const)("a kept ticket keeps its files when %s deleted it", async (side) => {
+  const file = "a-7HM2QX-x.png";
+  const row = `| a-7HM2QX | x.png | attachments/${file} | 1 | image/png | ${sha("x")} | ${ANNA} | 2026-12-02T09:00:00Z |\n`;
+  const world = await World.create({ "T-5": {} });
+  world.write("tickets/T-5/attachments.md", `| id | file | location | size | type | sha256 | author | created |\n|---|---|---|---|---|---|---|---|\n${row}`);
+  const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${sha("x")}\nsize 1\n`;
+  world.write(`tickets/T-5/attachments/${file}`, pointer);
+  await repair(world);
+  world.push("attachment");
+  const remove = () => void world.git("rm", "-rq", "tickets/T-5");
+  const note = async () => void (await (await at(world, "09:00")).note("T-5", "x"));
+  await branches(world, side === "develop" ? { develop: remove, feature: note } : { develop: note, feature: remove });
+  merge(world);
+  const { paths } = await resolve(world);
+  expect(world.read(`tickets/T-5/attachments/${file}`)).toBe(pointer);
+  expect(paths).toContain(`tickets/T-5/attachments/${file}`);
 });
 
 describe("static fields (E42)", () => {
@@ -521,6 +539,28 @@ describe("renames across the merge (E90, E94)", () => {
     expect([world.front("T-1").severity, world.front("T-1").sev]).toEqual(["S1", undefined]);
     untouched(world, "T-1");
     await valid(world);
+  });
+
+  it("former keys of the comments file are renamed too", async () => {
+    const world = await World.create({ "T-1": {} });
+    const optional = { type: "string" };
+    world.editSchema("comments", (s) => (s.properties.team = optional));
+    world.push("team");
+    await branches(world, {
+      develop: () => world.editSchema("comments", (s) => {
+        delete s.properties.team;
+        s.properties.group = { ...optional, formerly: ["team"] };
+      }),
+      feature: async () => {
+        world.schemas = {};
+        await (await at(world, "09:00")).note("T-1", "x");
+      },
+    });
+    world.write("tickets/T-1/comments.md", world.read("tickets/T-1/comments.md").replace(/^(last: .*)$/m, "$1\nteam: core"));
+    world.commit("team");
+    merge(world);
+    expect((await resolve(world)).conflicts).toEqual([]);
+    expect(world.front("T-1", "comments.md").group).toBe("core");
   });
 
   it("(b, c, d) values of new and changed branch tickets are renamed or handed on", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, branches, merge } from "../../../test-support/merge.js";
-import { fails, sha, World } from "../../../test-support/world.js";
+import { event, fails, sha, World } from "../../../test-support/world.js";
 import { nodeFs } from "../seams.js";
 
 const show = (world: World, ref: string, path: string) => world.git("show", `${ref}:${path}`);
@@ -152,6 +152,22 @@ it("a link to the renumbered ticket can be dropped from both sides", async () =>
   expect((await (await world.open()).resolve({ dropEvents })).conflicts).toEqual([]);
   expect((await (await world.open()).show("T-44")).relations).toEqual([]);
   expect(world.exists("tickets/T-2/relations.md")).toBe(false);
+  await valid(world);
+});
+
+it("a link that gets a new id still moves to the new key", async () => {
+  const world = await collision({
+    develop: async (w) => w.write("tickets/T-2/events.jsonl", w.read("tickets/T-2/events.jsonl") + event({ id: "A1B2C3", op: "edit", fields: ["rank"] })),
+    feature: async (w) => {
+      const own = w.events("T-2").at(-1).id;
+      w.replace("tickets/T-2/events.jsonl", own, "A1B2C3");
+      await (await w.open()).validate({ fixDerived: true });
+    },
+  });
+  merge(world);
+  const { reIded, conflicts } = await (await world.open()).resolve({ reid: [{ key: "T-2", id: "A1B2C3" }] });
+  expect([reIded.length, conflicts]).toEqual([1, []]);
+  expect(world.front("T-2", "relations.md").blocks).toEqual(["T-44"]);
   await valid(world);
 });
 

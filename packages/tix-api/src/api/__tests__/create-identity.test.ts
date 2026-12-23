@@ -34,6 +34,14 @@ describe("new (E15)", () => {
     expect(warnings).toEqual([expect.objectContaining({ code: "module-unknown", module: "nope" })]);
   });
 
+  it("keeps text of a hand-written body that looks like the derived Parent line", async () => {
+    const world = await World.create({ "T-1": {} });
+    world.write("tickets/T-1/ticket.md", `${world.read("tickets/T-1/ticket.md").split("\n---\n")[0]}\n---\n# A ticket\n\nParent: [Guide](guide.md)\n`);
+    const tickets = await world.open();
+    await tickets.note("T-1", "x");
+    expect((await tickets.show("T-1")).description).toBe("Parent: [Guide](guide.md)");
+  });
+
   it("keeps a description that looks like derived text", async () => {
     const world = await World.create();
     const tickets = await world.open();
@@ -73,6 +81,16 @@ describe("key allocation (E16)", () => {
     const { key, warnings } = await tickets.new("Task", "X");
     expect({ key, warnings }).toEqual({ key: expected, warnings: [] });
     expect(commandLines(seams).filter((c) => /^(fetch|pull|remote)/.test(c))).toEqual([]);
+  });
+
+  it("stops at the largest number a key may have", async () => {
+    const world = await repo("T-38");
+    world.writeRegistry("keys", [{ key: "T-999999999999998" }]);
+    const tickets = await world.open();
+    expect((await tickets.new("Task", "X")).key).toBe("T-999999999999999");
+    const before = world.snapshot();
+    expect((await fails(tickets.new("Task", "X"), "usage")).message).toContain("T-999999999999999");
+    expect(world.snapshot()).toEqual(before);
   });
 
   it("counts reserved numbers of the clone", async () => {

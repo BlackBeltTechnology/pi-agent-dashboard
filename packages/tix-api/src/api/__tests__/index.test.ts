@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"; // ban:child_process-ok (test: a wait that blocks)
 import { chmodSync, renameSync, rmSync, statSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -173,6 +174,26 @@ describe("others at the index (S6)", () => {
     } finally {
       release();
     }
+  });
+
+  it("another search may renew entries between ranking and snippets", async () => {
+    const world = await World.create({ "T-1": titled("zebra one"), "T-2": titled("zebra two") }, { origin: false });
+    await find(world, "zebra");
+    const seams = world.seams();
+    const { read } = seams.fs;
+    let other: Promise<unknown> | undefined;
+    seams.fs.read = (path) => {
+      // While the states of the matches are read, both tickets change and are indexed anew by someone else.
+      if (path.endsWith("T-1/ticket.md") && !other) {
+        for (const key of ["T-1", "T-2"]) world.write(`tickets/${key}/ticket.md`, `${world.read(`tickets/${key}/ticket.md`)}\nmore\n`);
+        other = runProcess(world, { call: ["search", "zebra"] }).outcome;
+        spawnSync(process.execPath, ["-e", "setTimeout(()=>{},1500)"]);
+      }
+      return read(path);
+    };
+    const { hits } = await (await world.open({}, seams)).search("zebra");
+    expect(hits.map((h) => h.snippet).toSorted()).toEqual(["zebra one", "zebra two"]);
+    expect(await other).toMatchObject({ ok: true });
   });
 
   it("three processes build it at once", async () => {

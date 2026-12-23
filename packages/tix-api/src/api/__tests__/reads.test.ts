@@ -50,6 +50,14 @@ describe("reads (A8)", () => {
     expect(snapshot(join(world.base, "outside"))).toEqual(before[1]);
   });
 
+  it("validate opens nothing behind a tracked folder that became a symlink", async () => {
+    const world = await World.create({ "T-1": {}, "T-2": {} });
+    link(world, "tickets/T-1");
+    const seams = world.seams();
+    await fails((await world.open({}, seams)).validate(), "validation-failed");
+    expect(seams.reads.filter((path) => path.includes("/T-1/"))).toEqual([]);
+  });
+
   it("nor at tickets/ or the lock", async () => {
     const world = await World.create({ "T-1": {} });
     world.write("tickets/.lock", "theirs");

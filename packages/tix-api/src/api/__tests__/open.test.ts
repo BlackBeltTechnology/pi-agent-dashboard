@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { commandLines } from "../../../test-support/fakes.js";
@@ -44,6 +44,16 @@ describe("opening (A1)", () => {
       const tickets = await openTicketsWith({ root: join(world.root, directory) }, {}, world.seams());
       expect(tickets.root).toBe(world.root);
     }
+  });
+
+  it("takes a path with a line break, and turns a refused look into `io`", async () => {
+    const world = await World.create({ "T-1": {} }, { origin: false });
+    const odd = join(world.base, "a\nb");
+    renameSync(world.root, odd);
+    expect((await openTicketsWith({ root: odd }, {}, world.seams())).root).toBe(odd);
+    const seams = world.seams({ fs: { stat: () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); } } });
+    await fails(openTicketsWith({ root: odd }, {}, seams), "io");
+    await fails(openTicketsWith({ root: odd, mode: "tree" }, {}, seams), "io");
   });
 
   it("starts no git in tree mode", async () => {

@@ -4,7 +4,7 @@ import type { Comment } from "../format/comments.js";
 import { splitTicketBody } from "../format/derive.js";
 import { emitFrontmatter, type Frontmatter } from "../format/frontmatter.js";
 import { nfc, trimWhere } from "../format/helpers.js";
-import { demoteHeadings, fencedLines } from "../format/text.js";
+import { demoteHeadings, missingFence } from "../format/text.js";
 import type { Seams } from "./seams.js";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -34,7 +34,9 @@ const FACTS = "Created 2000-01-01";
 
 /** `ticket.md` as a source for `regenerate`: static content right, derived content a placeholder. */
 export function ticketSource(data: Frontmatter, titleLine: string | undefined, description: string): string {
-  return `${emitFrontmatter(data)}${titleLine ?? `# ${data.title ?? ""}`}\n\n${FACTS}\n${description}`;
+  // Right below a facts line a `Parent:` line counts as derived; one of the description must not stand there.
+  const gap = description === "" || description.startsWith("\n") ? "" : "\n";
+  return `${emitFrontmatter(data)}${titleLine ?? `# ${data.title ?? ""}`}\n\n${FACTS}\n${gap}${description}`;
 }
 
 export const instantOf = (ms: number): string => new Date(ms).toISOString();
@@ -52,16 +54,8 @@ export interface NewComment {
 
 /** Close a fence the text leaves open: it would swallow the comments after it. */
 function closeFence(text: string): string {
-  const lines = text.split("\n");
-  // Whether a line after the text would still be fenced.
-  if (!fencedLines([...lines, "x"]).at(-1)) return text;
-  const fenced = fencedLines(lines);
-  let opener = 0;
-  for (let i = 0; i < lines.length; i++) if (fenced[i] && !fenced[i - 1]) opener = i;
-  const marker = /`{3,}|~{3,}/.exec(lines[opener])?.[0] ?? "```";
-  const char = marker[0];
-  const longest = Math.max(marker.length, ...lines.map((l) => l.length - l.trimStart().length < 4 && l.trim()[0] === char ? /^(.)\1*/.exec(l.trim())?.[0].length ?? 0 : 0));
-  return `${text}\n${char.repeat(longest)}`;
+  const closing = missingFence(text.split("\n"));
+  return closing === undefined ? text : `${text}\n${closing}`;
 }
 
 /** A comment block: heading, optional themes line, blank line, body with its headings demoted. */

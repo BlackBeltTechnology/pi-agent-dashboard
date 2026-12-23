@@ -17,7 +17,7 @@ seams.clock = { ...systemClock, now: () => now + (Date.now() - start) };
 if (stop) {
   const { fs } = seams;
   const halt = (path: string): void => {
-    if (!path.endsWith(stop.after)) return;
+    if (!path.replaceAll("\\", "/").endsWith(stop.after)) return;
     if (stop.how === "kill") process.kill(process.pid, "SIGKILL");
     parentPort?.postMessage("stopped");
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);

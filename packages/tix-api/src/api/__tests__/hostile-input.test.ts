@@ -91,10 +91,12 @@ describe("values of a caller (A6)", () => {
   it("submodules of the tree cannot multiply the work or lead outside", async () => {
     const world = await World.create({ "T-1": {} });
     const modules = (path: string) => Array.from({ length: 5 }, (_, i) => `[submodule "m${i}"]\n\tpath = ${path}\n`).join("");
-    world.write(".gitmodules", `${modules("a")}[submodule "out"]\n\tpath = out/x\n[submodule "up"]\n\tpath = ../x\n`);
+    world.write(".gitmodules", `${modules("a")}[submodule "out"]\n\tpath = out/x\n[submodule "up"]\n\tpath = ../x\n[submodule "win"]\n\tpath = "a\\\\b"\n`);
     world.write("a/.gitmodules", modules("b"));
     world.write("a/b/.gitmodules", modules("c"));
     world.write("a/b/c/openspec/changes/foo/proposal.md", "x");
+    // On Windows a backslash separates directories, so such a path is taken on no platform.
+    mkdirSync(world.path("a\\b/openspec/changes/foo"), { recursive: true });
     mkdirSync(join(world.base, "outside/x/openspec/changes/foo"), { recursive: true });
     symlinkSync(join(world.base, "outside"), world.path("out"));
     const seams = world.seams();

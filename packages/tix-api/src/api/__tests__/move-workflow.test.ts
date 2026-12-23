@@ -165,6 +165,15 @@ describe("claim and release (E24, E75)", () => {
     expect((await other.tickets.claim("T-1", { force: true })).ticket.assignee).toBe(LEVENTE);
   });
 
+  it("a forced claim takes over the registry entry of a ticket that is the writer's already", async () => {
+    const { world, tickets } = await claimed({ status: "in-progress", assignee: LEVENTE });
+    world.git("worktree", "add", "-q", WT2(world), "HEAD", "-b", "second");
+    world.writeRegistry("claims", [{ key: "T-1", worktree: WT2(world), person: LEVENTE, ts: "2026-12-03T09:00:00Z" }]);
+    await tickets.claim("T-1", { force: true });
+    expect(world.registry("claims").map((c) => c.worktree)).toEqual([world.root]);
+    await tickets.release("T-1");
+  });
+
   it("release goes back to the start of the workflow, but reopens nothing", async () => {
     const { world, tickets } = await claimed({ status: "in-review", assignee: LEVENTE });
     world.writeRegistry("claims", [{ key: "T-1", worktree: world.root, person: LEVENTE, ts: "2026-12-03T09:00:00Z" }]);

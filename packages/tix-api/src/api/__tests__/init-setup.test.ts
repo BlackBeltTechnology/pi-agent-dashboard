@@ -99,6 +99,13 @@ describe("root files (E57)", () => {
     expect(lines).toHaveLength(3);
   });
 
+  it("are put in order when both lines stand the wrong way round", async () => {
+    const { world, init } = empty({ ".gitattributes": `a.txt text\n${LFS_LINE}\n${EOL_LINE}\nb.txt text\n` });
+    await init();
+    expect(world.read(".gitattributes")).toBe(`a.txt text\ntickets/*/events.jsonl merge=union\n${EOL_LINE}\n${LFS_LINE}\nb.txt text\n`);
+    expect(world.git("check-attr", "text", "--", "tickets/T-1/attachments/x")).toMatch(/unset$/);
+  });
+
   it("need no git-lfs", async () => {
     const { pathWithoutLfs } = await import("../../../test-support/lfs.js");
     const { world, init, lfs } = empty();

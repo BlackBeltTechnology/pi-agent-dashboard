@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { parseFrontmatter } from "../format/frontmatter.js";
+import { LOCAL_KEY } from "../format/shapes.js";
 import { MAX_FILE_BYTES } from "../format/source.js";
 import { asIo, TicketError, usage } from "./errors.js";
 import { summaryOf, TicketFolder } from "./folder.js";
@@ -110,7 +111,11 @@ export async function writeFolders(op: Operation, lock: Lock, folders: readonly 
   } catch (error) {
     if (error instanceof TicketError && error.code === "lock-busy") throw error;
     let failures = 0;
-    for (const step of undo.reverse()) await step().catch(() => failures++);
+    for (const step of undo.reverse()) {
+      // The files are the new holder's now, and the journal completes this write.
+      if (!lock.isHeld()) throw lockLost(true);
+      await step().catch(() => failures++);
+    }
     const failure = asIo(error, "writing the ticket failed");
     if (failures === 0) throw failure;
     const message = `${failure.message}; the files could not all be restored, run \`tix validate --fix-derived\``;
@@ -153,6 +158,25 @@ export interface Journal {
 
 export const contentHash = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** It comes from a file, so its shape is checked before a path is built from it. */
+function isJournal(value: unknown): value is Journal {
+  if (!isRecord(value) || typeof value.checkout !== "string" || !Array.isArray(value.folders)) return false;
+  return value.folders.every(
+    (f) =>
+      isRecord(f) &&
+      typeof f.key === "string" &&
+      LOCAL_KEY.test(f.key) &&
+      Array.isArray(f.lines) &&
+      f.lines.every((line) => typeof line === "string") &&
+      isRecord(f.files) &&
+      Object.entries(f.files).every(([name, file]) => SOURCE_FILES.has(name) && isRecord(file) && typeof file.text === "string"),
+  );
+}
+
+const SOURCE_FILES = new Set(["ticket.md", "comments.md", "attachments.md"]);
+
 const checkoutOf = (op: Operation): string => op.tree.gitDir ?? op.tree.root;
 
 const journalPlace = (op: Operation): { directory: string; prefix: string } =>
@@ -169,7 +193,8 @@ export function leftJournals(op: Operation): { path: string; journal?: Journal }
     .map((name) => {
       const path = join(directory, name);
       try {
-        return { path, journal: JSON.parse(fs.read(path).toString("utf8")) as Journal };
+        const journal: unknown = JSON.parse(fs.read(path).toString("utf8"));
+        return isJournal(journal) ? { path, journal } : { path };
       } catch {
         // It is written by a rename, so this is damage. Nobody else would ever clear it.
         return { path };

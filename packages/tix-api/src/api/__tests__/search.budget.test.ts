@@ -54,7 +54,15 @@ describe("search on 6,324 tickets (S10)", () => {
       await fails(tickets.search("model", {}, { signal: controller.signal }), "cancelled");
       return performance.now() - aborted;
     };
+    // The delay of the timer itself counts too: a build that blocks would hide it from the time after the abort.
+    let [ticked, blocked] = [performance.now(), 0];
+    const ticks = setInterval(() => {
+      blocked = Math.max(blocked, performance.now() - ticked - 10);
+      ticked = performance.now();
+    }, 10);
     expect(await cancelAfter(100)).toBeLessThanOrEqual(500);
+    clearInterval(ticks);
+    expect(blocked).toBeLessThanOrEqual(500);
     expect((await tickets.search("model")).hits).toHaveLength(10);
 
     await tickets.note("JNG-1", "zebra");

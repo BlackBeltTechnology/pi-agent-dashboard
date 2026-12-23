@@ -1,5 +1,5 @@
 /** Key allocation: the highest number of the base ref, the working tree and the reservations, plus one (design D7). */
-import { keyPrefix } from "../format/shapes.js";
+import { keyPrefix, LOCAL_KEY } from "../format/shapes.js";
 import { usage } from "./errors.js";
 import { checkRef } from "./guards.js";
 import type { Operation } from "./operation.js";
@@ -34,7 +34,14 @@ export function highest(keys: Iterable<string>, prefix: string): number {
   return max;
 }
 
+/** `<prefix>-<number>`, as long as the format has a key for it. */
+export function keyOf(prefix: string, number: number): string {
+  const key = `${prefix}-${number}`;
+  if (!LOCAL_KEY.test(key)) throw usage(`there is no key left after ${prefix}-${number - 1}`, { prefix });
+  return key;
+}
+
 export function nextKey(op: Operation, prefix: string, base: readonly string[], registry: Registry | undefined): string {
   const reserved = registry?.reservations().map((r) => r.key) ?? [];
-  return `${prefix}-${highest([...base, ...op.ticketKeys(), ...reserved], prefix) + 1}`;
+  return keyOf(prefix, highest([...base, ...op.ticketKeys(), ...reserved], prefix) + 1);
 }

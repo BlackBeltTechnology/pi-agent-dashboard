@@ -8,7 +8,7 @@ import { parseEvents } from "../format/events.js";
 import { emitFrontmatter, parseFrontmatter } from "../format/frontmatter.js";
 import type { FolderFiles } from "../format/index.js";
 import type { Kind } from "../format/schemas.js";
-import { MAX_PARSED_BYTES } from "../format/source.js";
+import { decodeLines, MAX_PARSED_BYTES } from "../format/source.js";
 import { asIo, TicketError, usage } from "./errors.js";
 import type { Lock } from "./lock.js";
 import { blockedKeys, renameKeys, renameValues, unconfirmedKeys } from "./normalize.js";
@@ -60,28 +60,22 @@ export async function repair(op: Operation, lock: Lock, options: RepairOptions):
 async function replayJournals(op: Operation, paths: Set<string>): Promise<void> {
   const { fs } = op.seams;
   for (const { path, journal } of leftJournals(op)) {
-    if (isJournal(journal)) for (const folder of journal.folders) await replayFolder(op, folder, paths);
+    if (journal) for (const folder of journal.folders) await replayFolder(op, folder, paths);
     fs.unlink(path);
   }
 }
-
-/** It comes from a file, so its shape is checked before a path is built from it. */
-const isJournal = (journal: Journal | undefined): journal is Journal =>
-  Array.isArray(journal?.folders) &&
-  journal.folders.every(
-    (f) => /^[A-Z][A-Z0-9]*-[1-9][0-9]*$/.test(f.key) && Array.isArray(f.lines) && Object.keys(f.files ?? {}).every((n) => ["ticket.md", "comments.md", "attachments.md"].includes(n)),
-  );
 
 async function replayFolder(op: Operation, { key, lines, files }: Journal["folders"][number], paths: Set<string>): Promise<void> {
   const directory = `tickets/${key}`;
   try {
     if (!op.entry(directory)) op.seams.fs.makeDirectory(op.path(directory));
     const eventsPath = `${directory}/events.jsonl`;
-    const events = op.readText(eventsPath) ?? "";
-    // A torn copy of a line of ours is completed by replacing it.
-    const cut = events.lastIndexOf("\n") + 1;
-    const tail = events.slice(cut);
-    const kept = tail !== "" && lines.some((line) => line.startsWith(tail)) ? events.slice(0, cut) : events;
+    const bytes = op.readBytes(eventsPath) ?? Buffer.alloc(0);
+    // A torn copy of a line of ours is replaced. Compared as bytes: it may end inside a character.
+    const cut = bytes.lastIndexOf(10) + 1;
+    const tail = bytes.subarray(cut);
+    const isOurs = tail.length > 0 && lines.some((line) => Buffer.from(line).subarray(0, tail.length).equals(tail));
+    const kept = decodeLines(isOurs ? bytes.subarray(0, cut) : bytes);
     const known = new Set(parseEvents(kept).events.map((e) => e.id));
     const missing = lines.filter((line) => !known.has((JSON.parse(line) as { id: string }).id));
     if (missing.length > 0) {

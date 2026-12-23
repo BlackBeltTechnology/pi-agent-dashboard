@@ -51,7 +51,7 @@ describe("note", () => {
     expect((await tickets.validate()).diagnostics).toEqual([]);
   });
 
-  it.each([`${FENCE}js\nopen`, `${FENCE}${FENCE}\n${FENCE}\nopen`, `~~~\n${FENCE}\nopen`])("closes a fence the text leaves open: %j", async (body) => {
+  it.each([`${FENCE}js\nopen`, `${FENCE}${FENCE}\n${FENCE}\nopen`, `~~~\n${FENCE}\nopen`, `${FENCE}\na\n${FENCE}\n~~~\nb`, `${FENCE}\n${"x\n".repeat(150_000)}`])("closes a fence the text leaves open (%#)", async (body) => {
     const world = await World.create({ "T-1": {} });
     const tickets = await world.open();
     await tickets.note("T-1", body);

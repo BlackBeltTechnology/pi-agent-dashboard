@@ -161,6 +161,53 @@ describe("a failing write", () => {
     expect(world.exists("tickets/T-4")).toBe(false);
   });
 
+  it("restores nothing once another writer has the lock", async () => {
+    const world = await linked();
+    const seams = world.seams({
+      fs: {
+        rename: (from, to) => {
+          if (!from.endsWith("T-1/.relations.md.tix-tmp")) return nodeFs.rename(from, to);
+          // Taken over in the middle of the folder, and written to by the new holder.
+          nodeFs.write(world.path("tickets/.lock"), JSON.stringify({ pid: 1, host: "other", started: "x", token: "theirs" }));
+          nodeFs.append(world.path("tickets/T-1/events.jsonl"), event({ op: "edit", fields: ["rank"] }));
+          throw failing("EIO");
+        },
+      },
+    });
+    const before = world.lines("T-1").length;
+    await fails((await world.open({}, seams)).link("T-1", { rel: "blocks", key: "T-2" }), "lock-busy");
+    expect(world.lines("T-1")).toHaveLength(before + 2);
+    expect(readdirSync(world.sharedDirectory).filter((n) => n.startsWith("journal"))).toHaveLength(1);
+  });
+
+  it("a journal that is no journal is cleared by the repair", async () => {
+    for (const content of ["null", "7", '{"checkout":1}', "{", '{"folders":[null]}']) {
+      const world = await linked();
+      world.writeRegistry("claims", []);
+      writeFileSync(join(world.sharedDirectory, "journal-x"), content);
+      const tickets = await world.open();
+      await fails(tickets.note("T-1", "x"), "conflict");
+      await tickets.validate({ fixDerived: true });
+      await tickets.note("T-1", "x");
+    }
+  });
+
+  it("a line torn inside a character is completed from the journal", async () => {
+    const world = await linked();
+    await runProcess(world, { call: ["link", "T-1", { rel: "blocks", key: "T-2" }], stop: { after: "T-1/events.jsonl", how: "kill" } }).outcome;
+    const name = readdirSync(world.sharedDirectory).find((n) => n.startsWith("journal")) as string;
+    const path = join(world.sharedDirectory, name);
+    // As if a person with an accent had written it, and the crash came earlier.
+    writeFileSync(path, nodeFs.read(path).toString("utf8").replaceAll("Levente Kiss", "Anna Szabó"));
+    const [first] = JSON.parse(nodeFs.read(path).toString("utf8")).folders;
+    const own = Buffer.from(first.lines[0]);
+    const kept = Buffer.from(`${world.lines("T-1").slice(0, -1).join("\n")}\n`);
+    writeFileSync(world.path("tickets/T-1/events.jsonl"), Buffer.concat([kept, own.subarray(0, own.indexOf(Buffer.from("ó")) + 1)]));
+    const tickets = await world.open();
+    expect((await tickets.validate({ fixDerived: true })).diagnostics).toEqual([]);
+    expect(world.lines("T-1").at(-1)).toBe(first.lines[0]);
+  });
+
   it("on Windows waits up to a second for a reader to close the file (X5)", async () => {
     for (const [code, until, ok] of [["EPERM", 900, true], ["EBUSY", 1100, false]] as const) {
       const world = await World.create({ "T-1": {} });
