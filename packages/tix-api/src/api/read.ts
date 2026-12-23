@@ -16,9 +16,6 @@ import { commentText, descriptionOf, secondOf } from "./render.js";
 import { loadRules, type Rules } from "./repo.js";
 import type { ListOptions, ListResult, ShowResult, TicketAttachment, TicketEventRecord, TicketSummary, TicketWarning } from "./types.js";
 
-/** Covers the window between the append and the renames of a concurrent write. */
-export const REREAD_DELAY = 50;
-
 export interface TicketState {
   key: string;
   summary?: TicketSummary;
@@ -160,8 +157,7 @@ export async function readStates(op: Operation, rules: Rules, { keys = op.ticket
   const states = await inParallel(op, keys, read);
   const again = [...states.entries()].filter(([, s]) => s.problem !== undefined);
   if (again.length > 0) {
-    await op.seams.clock.sleep(REREAD_DELAY, op.abortSignal);
-    op.checkpoint();
+    await op.waitToReread();
     const second = await inParallel(op, again, ([, { key }]) => read(key));
     for (const [n, [i]] of again.entries()) states[i] = second[n];
   }
@@ -246,8 +242,7 @@ export async function show(op: Operation, key: string): Promise<ShowResult> {
   if (reading instanceof TicketError || reading.diagnostics.length > 0 || reading.stale.length > 0) {
     // It may be a write in progress.
     if (reading instanceof TicketError && !isTransient(reading)) throw reading;
-    await op.seams.clock.sleep(REREAD_DELAY, op.abortSignal);
-    op.checkpoint();
+    await op.waitToReread();
     reading = attempt(() => readTicket(op, rules, key));
   }
   if (reading instanceof TicketError) throw reading;

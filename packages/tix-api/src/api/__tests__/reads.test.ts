@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { fails, rulesOf, snapshot, World } from "../../../test-support/world.js";
+import { nodeFs } from "../seams.js";
 
 /** Move an entry out of the tree and leave a symlink to it. */
 function link(world: World, path: string): string {
@@ -48,6 +49,48 @@ describe("reads (A8)", () => {
     expect(seams.reads.some((read) => read.startsWith(outside.replaceAll("\\", "/")))).toBe(false);
     if (!inTicket) expect([world.snapshot(), snapshot(join(world.base, "outside"))]).toEqual(before);
     expect(snapshot(join(world.base, "outside"))).toEqual(before[1]);
+  });
+
+  // A folder checked before a wait may be another one after it.
+  it("list and board do not follow a folder that becomes a symlink between two of its files", async () => {
+    for (const method of ["list", "board"] as const) {
+      const world = await World.create({ "T-1": { links: { blocks: ["T-2"] } }, "T-2": {} });
+      let outside: string | undefined;
+      const seams = world.seams({
+        fs: {
+          readAsync: async (path) => {
+            const bytes = await nodeFs.readAsync(path);
+            if (path.endsWith("/T-1/ticket.md")) outside ??= link(world, "tickets/T-1");
+            return bytes;
+          },
+        },
+      });
+      const result = await (await world.open({}, seams))[method]();
+      expect(outside).toBeDefined();
+      expect(result.tickets.map((t) => t.key)).toEqual(["T-2"]);
+      expect(seams.reads.filter((path) => path.endsWith("/T-1/relations.md"))).toEqual([]);
+    }
+  });
+
+  it.each(["show", "preview", "list", "board", "search"] as const)("%s does not follow a folder that becomes a symlink before the second read", async (method) => {
+    const world = await World.create({ "T-1": {} });
+    const tickets = await world.open();
+    // Fills the index, so that the search itself reads the ticket.
+    await tickets.search("ticket");
+    let swapped = false;
+    const torn = (path: string, bytes: Buffer): Buffer => {
+      if (!path.endsWith("/T-1/ticket.md") || swapped) return bytes;
+      swapped = true;
+      link(world, "tickets/T-1");
+      return bytes.subarray(0, 30);
+    };
+    const seams = world.seams({ fs: { read: (path) => torn(path, nodeFs.read(path)), readAsync: async (path) => torn(path, await nodeFs.readAsync(path)) } });
+    const second = await world.open({}, seams);
+    if (method === "show" || method === "preview") expect(rulesOf(await fails(second[method]("T-1"), "validation-failed"))).toEqual(["symlink T-1"]);
+    else if (method === "search") expect((await second.search("ticket")).hits).toEqual([]);
+    else expect((await second[method]()).tickets).toEqual([]);
+    expect(swapped).toBe(true);
+    expect(seams.reads.filter((path) => path.endsWith("/T-1/ticket.md"))).toHaveLength(1);
   });
 
   it("validate opens nothing behind a tracked folder that became a symlink", async () => {

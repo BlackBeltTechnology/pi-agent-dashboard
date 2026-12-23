@@ -7,7 +7,7 @@ import { usage } from "./errors.js";
 import { type CompiledFilter, compileFilters, matches } from "./filters.js";
 import { checkOptions, checkText } from "./guards.js";
 import type { Operation } from "./operation.js";
-import { REREAD_DELAY, readState, type TicketState, unreadable } from "./read.js";
+import { readState, type TicketState, unreadable } from "./read.js";
 import { wholeCharacters } from "./render.js";
 import { type Rules, usableRules } from "./repo.js";
 import { foldTitle, withIndex } from "./search-index.js";
@@ -106,8 +106,7 @@ class Page {
     const read = () => readState(this.op, this.rules, key, withComments);
     let state = read();
     if (state.problem !== undefined) {
-      await this.op.seams.clock.sleep(REREAD_DELAY, this.op.abortSignal);
-      this.op.checkpoint();
+      await this.op.waitToReread();
       state = read();
     }
     if (state.problem !== undefined) this.op.warn(unreadable(key, state.problem));

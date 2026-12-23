@@ -29,7 +29,7 @@ Names carry test-plan ids (`E12`, `X3`, `S4`, `A7`). Real temporary repos, fake 
 | `open.test.ts` | Roots, modes, identity table. See change: add-ticket-api. |
 | `operations.budget.test.ts` | list / show / validate on 6,324 tickets (nightly). See change: add-ticket-api. |
 | `preview.test.ts` | Cuts, fences, comments, symlink, damage. See change: add-ticket-api-board-reads. |
-| `reads.test.ts` | No writes, no symlinks, lazy `node:sqlite`. See change: add-ticket-api. |
+| `reads.test.ts` | No writes, no symlinks (also one that appears between two reads), lazy `node:sqlite`. See change: add-ticket-api, add-ticket-api-board-reads. |
 | `renumbering.test.ts` | Key collisions, re-runs, follow-ups. See change: add-ticket-api. |
 | `require-git-lfs.test.ts` | The LFS gate itself. See change: add-ticket-api. |
 | `resolve.test.ts` | Union, flows, conflicts, follow-ups, remedies, renames. See change: add-ticket-api. |

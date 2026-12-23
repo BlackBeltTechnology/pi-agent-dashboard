@@ -27,6 +27,9 @@ const SYMLINK_MESSAGE = "a symlink at or below tickets/ is not followed";
 /** Let timers, signals and other callers run. */
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Covers the window between the append and the renames of a concurrent write. */
+const REREAD_DELAY = 50;
+
 const DEFAULT_LOCKED_GIT_TIMEOUT = 60_000;
 
 export class Operation {
@@ -65,6 +68,13 @@ export class Operation {
   async breathe(): Promise<void> {
     await tick();
     this.checkpoint();
+  }
+
+  /** Before a second read of a damaged file: a concurrent write may be done by then, and paths may have changed. */
+  async waitToReread(): Promise<void> {
+    await this.seams.clock.sleep(REREAD_DELAY, this.abortSignal);
+    this.checkpoint();
+    this.forgetCheckedPaths();
   }
 
   warn(warning: TicketWarning): void {
@@ -142,7 +152,7 @@ export class Operation {
     }
   }
 
-  /** What was checked before the lock may have changed since. */
+  /** What was checked before a wait may have changed since. */
   forgetCheckedPaths(): void {
     this.safeDirectories.clear();
   }
@@ -207,6 +217,7 @@ export class Operation {
     const files: FolderFiles = {};
     for (const name of names) {
       const relative = `tickets/${key}/${name}`;
+      this.forgetCheckedPaths();
       if (!this.isReadable(relative, MAX_FILE_BYTES)) continue;
       const bytes = await this.seams.fs.readAsync(this.path(relative)).catch((error: unknown) => this.failedRead(relative, error));
       if (bytes) files[name] = this.decode(relative, bytes);

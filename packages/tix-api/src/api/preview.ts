@@ -8,7 +8,7 @@ import { invalid, TicketError } from "./errors.js";
 import { commentsOf } from "./folder.js";
 import { checkKey } from "./guards.js";
 import { inFolder, type Operation } from "./operation.js";
-import { attempt, frontmatterOf, isTransient, REREAD_DELAY, relationsIn, STATE_FILES, withoutContent } from "./read.js";
+import { attempt, frontmatterOf, isTransient, relationsIn, STATE_FILES, withoutContent } from "./read.js";
 import { commentText, descriptionOf, secondOf, wholeCharacters } from "./render.js";
 import type { PreviewResult, TicketRelation } from "./types.js";
 
@@ -21,8 +21,7 @@ export async function preview(op: Operation, key: string): Promise<PreviewResult
   if (!op.hasTicket(key)) throw new TicketError("unknown-key", `there is no ticket ${key}`, { key });
   let found = attempt(() => previewOf(op, key));
   if (found instanceof TicketError && isTransient(found)) {
-    await op.seams.clock.sleep(REREAD_DELAY, op.abortSignal);
-    op.checkpoint();
+    await op.waitToReread();
     found = attempt(() => previewOf(op, key));
   }
   if (found instanceof TicketError) throw found;
