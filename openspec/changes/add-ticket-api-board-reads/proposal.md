@@ -36,7 +36,7 @@ None.
 
 ## Shipping
 
-Group **Ticketing**, after `add-ticket-api` and before `add-ticket-boardui` (declared in `dependencies.yaml`). `ticket-handler-cli` and `add-ticket-handling-tool` do not wait for it. Own pull request.
+Group **Ticketing**, after `add-ticket-api` and before `add-ticket-boardui` (declared in `dependencies.yaml`). `ticket-handler-cli` and `add-ticket-handling-tool` wait for it too, because they rely on the search excerpt (D5). Own pull request.
 
 ## Impact
 
