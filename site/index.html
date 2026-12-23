@@ -39,21 +39,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>PI Dashboard: Web &amp; Mobile UI for the pi Coding Agent</title>
+<title>pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent</title>
 <meta name="description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
 <link rel="canonical" href="https://pi-dashboard.dev/">
 <link rel="icon" type="image/png" href="favicon.png">
 
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pi-dashboard.dev/">
-<meta property="og:title" content="PI Dashboard: Web &amp; Mobile UI for the pi Coding Agent">
+<meta property="og:title" content="pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent">
 <meta property="og:description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
 <meta property="og:image" content="https://pi-dashboard.dev/og-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="PI Dashboard logo: the pi symbol above the words pi-dashboard, Your pi agents, in the browser.">
+<meta property="og:image:alt" content="pi-dashboard logo: the pi symbol above the words pi-dashboard, Your pi agents, in the browser.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="PI Dashboard: Web &amp; Mobile UI for the pi Coding Agent">
+<meta name="twitter:title" content="pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent">
 <meta name="twitter:description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
 <meta name="twitter:image" content="https://pi-dashboard.dev/og-card.jpg">
 <!-- Structured data. Deliberately NO release-specific values (softwareVersion,
@@ -64,7 +64,8 @@
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "PI Dashboard",
+  "name": "pi-dashboard",
+  "alternateName": "PI Dashboard",
   "description": "Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Windows, Linux",
@@ -224,13 +225,13 @@ nav{gap:clamp(14px,1.9vw,26px)}
 /* Discord and GitHub are icon-only at EVERY width: the wrap caps at 1280px, and
    with three labelled buttons the row does not fit even there. Docs is the one
    labelled button (it is the link a visitor cannot recognise from a glyph) and
-   sheds its label at 1080px like the others used to. */
+   sheds its label at 1120px like the others used to. */
 .btn.ic:not([aria-label]) .lbl{display:none}
 .btn.ic:not([aria-label]){padding-inline:12px}
-@media(max-width:1080px){.btn.ic .lbl{display:none}.btn.ic{padding-inline:12px}}
-@media(max-width:1180px){.nav a[href*="github.com"]{display:none}}  /* repeated in the footer */
+@media(max-width:1120px){.btn.ic .lbl{display:none}.btn.ic{padding-inline:12px}}
+@media(max-width:1240px){.nav a[href*="github.com"]{display:none}}  /* repeated in the footer */
 @media(max-width:480px){.nav a[href*="discord.gg"]{display:none}}
-@media(max-width:940px){.nav nav{display:none}}  /* in-page links: the sections are one scroll away */
+@media(max-width:1060px){.nav nav{display:none}}  /* in-page links: the sections are one scroll away */
 @media(max-width:600px){.nav{gap:10px}}
 @media(max-width:420px){.brand{font-size:15px}}
 @media(max-width:420px){.wm{display:none}}  /* logo alone; the wordmark is the last thing that fits */
@@ -588,10 +589,17 @@ footer{border-top:1px solid var(--border);padding-block:30px}
 
 .filters{position:absolute;width:0;height:0;overflow:hidden}
 
-.limited-use{padding-block:28px 8px}
-.limited-use p{margin:0;max-width:72ch;font-size:13px;line-height:1.6;color:var(--text-secondary)}
-.limited-use strong{color:var(--text-primary)}
-.limited-use a{color:var(--accent-text)}
+/* Google accounts: what each product is for (Google's OAuth homepage requirements). */
+.ga-lead{max-width:68ch;margin:0 0 28px;color:var(--text-secondary)}
+.ga-list{display:grid;grid-template-columns:repeat(2,1fr);gap:0 40px;margin:0 0 32px}
+.ga-list div{border-top:1px solid var(--border);padding:14px 0 18px}
+.ga-list dt{font-weight:500;color:var(--text-primary)}
+.ga-list dd{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:var(--text-secondary)}
+.ga-rules{max-width:72ch;margin:0 0 24px;padding-left:20px;color:var(--text-secondary);line-height:1.7}
+.ga-rules strong{color:var(--text-primary)}
+.ga-policy{max-width:72ch;margin:0 0 20px;font-size:14.5px;line-height:1.6;color:var(--text-secondary)}
+.ga-policy a{color:var(--accent-text)}
+@media(max-width:720px){.ga-list{grid-template-columns:1fr}}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -629,12 +637,13 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   <div class="wrap nav">
     <div class="brand">
       <img class="logo" src="media/app-icon.png" width="24" height="24" alt="" aria-hidden="true">
-      <span class="wm">PI Dashboard</span>
+      <span class="wm">pi-dashboard</span>
     </div>
     <nav>
       <a href="#live">Live</a>
       <a href="#control">Control</a>
       <a href="#features">Features</a>
+      <a href="#google-accounts">Google</a>
       <a href="#download">Download</a>
       <a href="#install">Install</a>
     </nav>
@@ -697,7 +706,7 @@ footer{border-top:1px solid var(--border);padding-block:30px}
     <figure class="film" id="live">
       <video id="film" poster="media/hero-dark-poster.jpg"
              autoplay muted loop playsinline preload="metadata"
-             aria-label="Screen recording of the PI Dashboard: session list, live transcript, commit review, OpenSpec board and the built-in editor">
+             aria-label="Screen recording of pi-dashboard: session list, live transcript, commit review, OpenSpec board and the built-in editor">
         <source src="media/hero-dark-web.webm" type="video/webm">
         <source src="media/hero-dark-web.mp4" type="video/mp4">
       </video>
@@ -727,7 +736,7 @@ footer{border-top:1px solid var(--border);padding-block:30px}
       <h2>Agents run for hours. You <em>should not</em> have to sit there.</h2>
       <p class="p">
         A long agent run is mostly waiting, punctuated by one question you need to answer.
-        PI Dashboard turns that into a glanceable list: which session is working, which one
+        pi-dashboard turns that into a glanceable list: which session is working, which one
         stopped, which one is blocked on you.
       </p>
       <p class="p">
@@ -918,6 +927,41 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   </div>
 </section>
 
+<!-- ====================== GOOGLE ACCOUNTS ======================
+     Google's OAuth reviewers read this page: it must say why the app requests
+     each kind of user data (support.google.com/cloud/answer/13807376). Keep it
+     in step with privacy.html and packages/google-plugin/src/shared/products.ts. -->
+<section class="band glass" id="google-accounts" data-field="features">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow mono">Google accounts</p>
+      <h2>Let your agent work with <em>your Google data</em>.</h2>
+    </div>
+    <p class="ga-lead">Connecting a Google account is optional. pi-dashboard uses it only so your AI agent can do
+      what you ask, such as “what is on my calendar tomorrow?” or “save the invoice from that email”.</p>
+    <dl class="ga-list">
+      <div><dt>Gmail</dt><dd>Find and read mail and save attachments you ask for. Draft replies, send mail, archive, label or trash messages, and manage filters if you turn that on.</dd></div>
+      <div><dt>Google Calendar</dt><dd>Read your events and free time to answer questions about your schedule. Create, change or delete events and answer invitations.</dd></div>
+      <div><dt>Google Drive</dt><dd>Upload files from your project and work with the files the agent created. The built-in sign-in never asks for access to your whole Drive.</dd></div>
+      <div><dt>Google Docs</dt><dd>Read a document you point to. Create documents, and add or replace text.</dd></div>
+      <div><dt>Google Sheets</dt><dd>Read the cells you point to. Create spreadsheets, and write or append rows.</dd></div>
+      <div><dt>Google Slides</dt><dd>Read slide text and speaker notes. Create presentations, add slides and replace text.</dd></div>
+      <div><dt>Google Tasks</dt><dd>List your tasks. Create, change, complete or delete them.</dd></div>
+      <div><dt>Google Contacts</dt><dd>Look up an email address or phone number when you want to write to or meet someone. Create and update contacts.</dd></div>
+    </dl>
+    <ul class="ga-rules">
+      <li><strong>You choose what to connect.</strong> Review the selected products before you sign in. Each one starts at its lowest permission level, and you can raise it or turn the product off later.</li>
+      <li><strong>You confirm every change.</strong> The agent cannot send, edit or delete anything in your Google account until you approve it.</li>
+      <li><strong>We never receive your tokens or data.</strong> Sign-in runs between your browser, Google and the pi-dashboard you run, and tokens are stored there.</li>
+      <li><strong>Your AI model provider sees what the agent reads.</strong> That content goes to the AI model provider you configured, only to answer your request.</li>
+      <li><strong>Disconnect at any time</strong> in Settings, and remove the app's access at Google in the same step.</li>
+    </ul>
+    <p class="ga-policy">pi-dashboard's use and transfer of information received from Google APIs to any other app will adhere to the
+      <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+    <a class="btn btn-ghost" href="/privacy.html">Read the privacy policy</a>
+  </div>
+</section>
+
 <!-- ============================ DOWNLOAD ============================
      Adapted from site/src/components/DownloadSection.astro. On the live site
      the release line is fetched from the GitHub API at build time; here it is
@@ -1090,7 +1134,7 @@ pi-dashboard start --dev</pre>
       <details class="faq-item">
         <!-- source: README.md "This dashboard only works with pi. Oh My Pi is not supported."; providers: #features "Every provider, one place" -->
         <summary>Does it work with Claude Code or other coding agents?</summary>
-        <p>No. PI Dashboard works only with the <a href="https://github.com/badlogic/pi-mono">pi coding agent</a>;
+        <p>No. pi-dashboard works only with the <a href="https://github.com/badlogic/pi-mono">pi coding agent</a>;
           Oh My Pi isn't supported either. Your models still work through pi: sign in to Anthropic,
           Codex, Copilot or Gemini and pick the model per session.</p>
       </details>
@@ -1134,10 +1178,6 @@ pi-dashboard start --dev</pre>
       </details>
     </div>
   </div>
-</section>
-
-<section class="wrap limited-use" id="google-limited-use" aria-label="Google account connection">
-  <p><strong>Google account connection.</strong> pi-dashboard can connect to your Google account so your AI agent can work with the Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts data you ask it to. Sign-in happens between your browser, Google and the pi-dashboard you run — pi-dashboard.dev never receives your tokens or data. pi-dashboard's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. <a href="/privacy.html">Privacy policy</a></p>
 </section>
 
 <footer>

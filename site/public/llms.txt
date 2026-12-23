@@ -1,8 +1,8 @@
-# PI Dashboard
+# pi-dashboard
 
 > Open-source, self-hosted web and mobile dashboard for the pi coding agent. It mirrors every pi session to the browser as it runs: read the transcript, answer the prompt, abort a runaway, run agents in parallel, and take over from your phone. MIT licensed.
 
-PI Dashboard works only with the pi coding agent (https://github.com/badlogic/pi-mono). It is not a front-end for other coding agents.
+pi-dashboard works only with the pi coding agent (https://github.com/badlogic/pi-mono). It is not a front-end for other coding agents.
 
 ## Links
 

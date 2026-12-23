@@ -299,7 +299,7 @@ product together with the pi coding agent, and SHALL embed one JSON-LD
 
 - **GIVEN** the `<head>` of `site/index.html`
 - **WHEN** it is inspected
-- **THEN** `<title>` is at most 60 characters and contains "PI Dashboard"
+- **THEN** `<title>` is at most 60 characters and contains "pi-dashboard"
   and "pi Coding Agent" (case-insensitive)
 - **AND** `meta[name=description]` is at most 155 characters and contains
   "pi coding agent" (case-insensitive)
@@ -353,7 +353,7 @@ and the Google sign-in return page under `/oauth/` SHALL be excluded from crawli
 
 - **GIVEN** `site/public/llms.txt`
 - **WHEN** it is read
-- **THEN** its first line is `# PI Dashboard`, it contains the phrase
+- **THEN** its first line is `# pi-dashboard`, it contains the phrase
   "pi coding agent", and it links `https://pi-dashboard.dev/`, the GitHub
   repository and `https://github.com/badlogic/pi-mono`
 
@@ -482,6 +482,28 @@ users and wherever WebGL is emulated on the CPU (`site/webgl.js`).
 - **THEN** each renderer composes a single still frame and schedules no
   animation loop, so the main thread stays free
 - **AND** a resize or theme change redraws that still frame
+
+### Requirement: Google accounts section
+
+The home page SHALL explain, without login, why the app requests Google user
+data, and SHALL show the app name used on Google's consent screen
+(`pi-dashboard`).
+
+#### Scenario: Visitor sees what each Google product is used for
+
+- **GIVEN** `site/index.html`
+- **WHEN** the `#google-accounts` section is inspected
+- **THEN** it is linked from the header nav, states the use of Gmail,
+  Calendar, Drive, Docs, Sheets, Slides, Tasks and Contacts, names the user's
+  AI model provider as recipient, and links `/privacy.html` and the Google API
+  Services User Data Policy with its Limited Use requirements
+
+#### Scenario: One product name
+
+- **GIVEN** the visible text and title of `site/index.html`
+- **WHEN** they are inspected
+- **THEN** the product is named `pi-dashboard`; "PI Dashboard" appears only as
+  the JSON-LD `alternateName`
 
 ### Requirement: Script-applied scroll reveal
 
