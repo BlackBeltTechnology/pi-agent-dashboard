@@ -37,7 +37,7 @@ When `config.yaml` or its schema cannot be used, `board` SHALL reject with `vali
 - **THEN** `board()` SHALL reject with `validation-failed` and `details.cause: "config-invalid"`
 
 ### Requirement: Unreadable tickets
-A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, or is a symlink or no regular file. The reason SHALL contain no file content. Other tickets SHALL be returned.
+A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, or is a symlink or no regular file. The reason SHALL contain no file content. Other tickets SHALL be returned. When the system is out of file handles or memory, no ticket is at fault and `board` SHALL reject with `io`.
 
 #### Scenario: One damaged ticket
 - **WHEN** the frontmatter of `T-4/ticket.md` does not parse
@@ -46,6 +46,10 @@ A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, a
 #### Scenario: Symlinked file
 - **WHEN** `T-1/ticket.md` is a symlink to a file outside the repository
 - **THEN** the target SHALL NOT be opened and `T-1` SHALL be in `unreadable`
+
+#### Scenario: Out of file handles
+- **WHEN** opening a ticket file fails with `EMFILE`
+- **THEN** `board()` SHALL reject with `io`, and SHALL NOT list the ticket in `unreadable`
 
 #### Scenario: Retired status
 - **WHEN** state `blocked` is retired and `T-2/ticket.md` says `status: blocked`
