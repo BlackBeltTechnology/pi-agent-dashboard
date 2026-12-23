@@ -8,27 +8,27 @@
       "order": 0
     },
     {
+      "id": "next-phase",
+      "name": "Next phase",
+      "color": "#3b82f6",
+      "order": 1
+    },
+    {
       "id": "kb",
       "name": "KB",
       "color": "#a855f7",
-      "order": 1
+      "order": 2
     },
     {
       "id": "ticketing",
       "name": "Ticketing",
       "color": "#22c55e",
-      "order": 2
+      "order": 3
     },
     {
       "id": "ticketing-two-way-sync",
       "name": "Ticketing — two-way sync",
       "color": "#14b8a6",
-      "order": 3
-    },
-    {
-      "id": "next-phase",
-      "name": "Next phase",
-      "color": "#3b82f6",
       "order": 4
     },
     {
@@ -477,10 +477,10 @@
     "ticket-handler-cli-two-way-sync": "ticketing-two-way-sync",
     "add-ticket-boardui-two-way-sync": "ticketing-two-way-sync",
     "batch-google-product-changes": "queue",
-    "ship-google-builtin-app": "queue",
+    "ship-google-builtin-app": "next-phase",
     "desktop-tape-replayer": "next-phase",
     "add-cua-driver-backend": "next-phase",
-    "add-google-drive-picker": "queue",
+    "add-google-drive-picker": "next-phase",
     "add-electron-local-agent-browser": "queue",
     "burn-down-knip-dead-code-debt": "queue",
     "add-client-environment-detection": "queue",
@@ -493,6 +493,57 @@
     "add-worker-agent-home-sync": "remote-workers",
     "add-ticket-api": "ticketing",
     "add-kb-scope-registry": "kb",
-    "extract-kb-scope-plugins": "kb"
+    "extract-kb-scope-plugins": "kb",
+    "ab-test-rlm-delegation-claim": "next-phase",
+    "add-embedded-browser-cookie-import": "next-phase",
+    "worktree-init-confirm-over-ws": "queue",
+    "add-answer-classification-eval": "next-phase",
+    "add-buzz-connector": "next-phase",
+    "calm-sidebar-and-session-header": "next-phase",
+    "centralize-notification-center": "queue",
+    "copy-tool-state-on-write": "queue",
+    "declarative-plugin-card-lines": "next-phase",
+    "fix-folder-banner-chip-lost-click": "queue",
+    "guard-task-ticks": "queue",
+    "harden-log-retention-and-meta-writes": "queue",
+    "port-skill-scripts-to-typescript": "queue",
+    "prevent-flaky-tests": "queue",
+    "redesign-sim-page-and-agent-checks": "queue",
+    "retest-plain-language-hard-battery": "next-phase",
+    "port-blender-craft-skills": "queue"
+  },
+  "changeOrder": {
+    "__ungrouped__": [
+      "add-speaker-names-from-video",
+      "bundle-agent-cli-tools"
+    ],
+    "next-phase": [
+      "retest-plain-language-hard-battery",
+      "calm-sidebar-and-session-header",
+      "declarative-plugin-card-lines",
+      "add-buzz-connector",
+      "add-answer-classification-eval",
+      "add-google-drive-picker",
+      "ship-google-builtin-app",
+      "add-embedded-browser-cookie-import",
+      "ab-test-rlm-delegation-claim",
+      "add-bag-mode-plugin",
+      "add-gemini-connected-app",
+      "desktop-tape-replayer",
+      "add-cua-driver-backend",
+      "add-desktop-intent-router"
+    ],
+    "queue": [
+      "port-blender-craft-skills",
+      "redesign-sim-page-and-agent-checks",
+      "prevent-flaky-tests",
+      "port-skill-scripts-to-typescript",
+      "harden-log-retention-and-meta-writes",
+      "guard-task-ticks",
+      "fix-folder-banner-chip-lost-click",
+      "copy-tool-state-on-write",
+      "centralize-notification-center",
+      "worktree-init-confirm-over-ws"
+    ]
   }
 }
