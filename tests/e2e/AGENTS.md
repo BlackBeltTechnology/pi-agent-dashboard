@@ -1,7 +1,5 @@
 # DOX — tests/e2e
 
-One row per file.
-
 | File | Purpose |
 |------|---------|
 | `acp-automation.spec.ts` | → `acp-automation.spec.ts.AGENTS.md` |
@@ -330,6 +328,7 @@ One row per file.
 | `terminal-reload-inprocess.spec.ts` | → `terminal-reload-inprocess.spec.ts.AGENTS.md` |
 | `terminal-tab.spec.ts` | → `terminal-tab.spec.ts.AGENTS.md` |
 | `terminal.spec.ts` | → `terminal.spec.ts.AGENTS.md` |
+| `ticket-boardui.spec.ts` | → `ticket-boardui.spec.ts.AGENTS.md` |
 | `tmux-session-shutdown.spec.ts` | → `tmux-session-shutdown.spec.ts.AGENTS.md` |
 | `tool-burst.spec.ts` | → `tool-burst.spec.ts.AGENTS.md` |
 | `tool-collapse-narration.spec.ts` | → `tool-collapse-narration.spec.ts.AGENTS.md` |

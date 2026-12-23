@@ -20,3 +20,4 @@ Runtime canary: copies `${HOST_CWD}/.pi-test-canary/plugins/*` into `~/.pi/dashb
 `PI_E2E_SEED` stages `qa/fixtures/spike-bloat.ext.ts` → `~/.pi/agent/extensions/spike-bloat/index.ts` (+ `node_modules` link, idempotent). See change: bound-bridge-event-payloads.
 
 `PI_E2E_SEED`: writes a fake pi package at `/tmp/pi-e2e-fixture/pi` (manifest `@earendil-works/pi-coding-agent` 9.9.9 + `dist/cli.js` + `dist/index.js`) for the runtime picker's "Add a pi" scenario (`tests/e2e/pi-runtime-picker.spec.ts` #F4). See change: pi-runtime-install-registry.
+Generates `/fixtures/ticket-board` (git repo, 1,000-ticket column, one uncommitted ticket) through `write-harness-folder.ts`. See change: add-ticket-boardui.

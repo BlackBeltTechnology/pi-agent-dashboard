@@ -1,97 +1,210 @@
-# Ticket boardUI — openspec change `add-ticket-boardui`
+# Ticket boardUI
 
-Status: **openspec change proposed**: [`openspec/changes/add-ticket-boardui`](../openspec/changes/add-ticket-boardui/proposal.md) (proposal, design, specs `ticket-board-api` + `ticket-board-ui`, tasks; doubt-reviewed in 3 cycles, scenario-design and commit pending). This is the change's extended design (mockups, rationale, decision history); where details differ (e.g. card relation chips, marker, delivery as a bundled plugin), the change's `design.md` wins.
+Status: **implemented, not merged, not released.** Openspec change [`openspec/changes/add-ticket-boardui`](../openspec/changes/add-ticket-boardui/proposal.md). `design.md` wins on conflict; its dated "Decided" entries override older text.
+- Pending: detail panel "Commands" block (specified, not built). Waits for mock approval.
 
-A **read-only** dashboard board over `tickets/`, so humans keep a board view after the JNG Jira project is frozen read-only. Tickets are written only through the `tix` CLI (open question 3). Ticket boardUI is a **separate proposal**: its own package and its own openspec change. It consumes the other ticket designs and adds nothing to them:
-- [Ticket common](ticket-common.md): reads the published format (`ticket.md` / `relations.md` frontmatter, `config.yaml`); no new keys.
-- [Local ticket cycle](local-ticket-cycle.md): calls only `tix show --json` for the detail view; no new commands or flags. Every change to a ticket stays a `tix` command in a terminal.
-- [Jira import](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md): none in the format; imported tickets are ordinary tickets. Timing only: boardUI ships before the cutover (open question 5).
+Read-only dashboard board over `tickets/`. Humans keep a board view after the JNG Jira project goes read-only. Tickets change only through the `tix` CLI.
+
+Separate proposal: own package, own openspec change. Consumes the other ticket designs, adds nothing to them:
+- [Ticket common](ticket-common.md): published format (`ticket.md`, `relations.md` frontmatter, `config.yaml`). No new keys.
+- [Local ticket cycle](local-ticket-cycle.md): board calls `show` of the `tix-api` library in-process. No new commands or flags.
+- [Jira import](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md): none in the format. Imported tickets are ordinary tickets. Timing only: board ships before cutover.
 
 ## Intent
-- **Replace the Jira board as a view:** see open tickets by status and backlog order, filter, open a ticket's detail, share a filtered board as a link.
-- **Read-only:** the board never changes a ticket. The person raising an issue drafts the ticket with `tix new`; moves, claims, comments, ordering and field edits are `tix` commands. The board shows the `tix` command for an action where it helps (copy button), but never runs it.
-- **No own data:** column = `status`, order = `rank`, everything else = frontmatter. boardUI stores nothing in `tickets/` or elsewhere.
+- **Replace the Jira board as a view:** see open tickets by status and rank, filter, open a ticket's detail, share a filtered board as a link.
+- **Read-only:** board never changes a ticket. Draft with `tix new`. Moves, claims, notes, ordering, field edits are `tix` commands run in a terminal.
+- **No own data:** column = `status`, order = `rank`, rest = frontmatter. Board stores nothing in `tickets/` or elsewhere.
 
 ## What exists (and what does not fit)
-Nothing in `pi-agent-dashboard` reads `tickets/` today. Two boards come close and are the pattern sources:
+Nothing in `pi-agent-dashboard` read `tickets/` before this change. Pattern sources (copied, not shared):
 
 | Existing | What it is | Reused for |
 |---|---|---|
-| OpenSpec board (`packages/client/src/components/openspec/OpenSpecBoardView.tsx`, route `/folder/:encodedCwd/openspec`) | Full-page kanban: columns, draggable cards (`@dnd-kit`), persisted manual order merged with a default sort (`openspec-board-order.ts`), status pill, responsive (≤900 px wrap, ≤540 px stack) | Column layout, responsive rules (not drag and drop) |
-| Agent-teams `TaskBoard.tsx` (`packages/agent-teams-plugin/src/client/`) | Read-only task board: owner chip, `blocked` flag, dependency chips ("waits for #9"), owner filter, details mounted on open | Read-only model, card content: assignee, `is_blocked_by` chips, filter by person |
+| OpenSpec board (`packages/client/src/components/openspec/OpenSpecBoardView.tsx`, `/folder/:encodedCwd/openspec`) | Full-page kanban, columns, status pill, responsive rules | Column layout, responsive rules (not drag and drop) |
+| Agent-teams `TaskBoard.tsx` (`packages/agent-teams-plugin/src/client/`) | Read-only task board, owner filter, dependency chips | Read-only model, card content, filter by person |
 
-Both live inside core or another plugin and are not exported, so v1 copies the patterns; extracting a shared board primitive is a follow-up (see [Later](#later-not-v1)).
-
-Not a fit: the **ArtCraft web apps** (`craft-web-plugin`: WordCraft, GridCraft, …). They are editors; the board edits nothing. The **team-plugin Kanban** is only planned (Phase 3) and is about personas, not tickets.
+Not a fit: ArtCraft web apps (editors). Team-plugin Kanban (planned, about personas).
 
 ## Packaging
 | Piece | Where | Notes |
 |---|---|---|
-| Package | `packages/ticket-boardui-plugin` → `@blackbelt-technology/pi-dashboard-ticket-boardui-plugin` (dashboard naming rule 1: plugins end in `-plugin`) | Own package, own openspec change (`add-ticket-boardui`), own release |
-| Server half | Plugin server entry | Reads frontmatter itself (format is public); detail via `tix show --json` |
-| Client half | Runtime-loaded plugin client, lazy route chunk | Off the dashboard entry bundle |
-| Requires | `tix` on the server host's `PATH` (manifest `requires.binaries: ["tix"]`) | Missing `tix` → board still shows the cards from frontmatter; the detail panel shows an install hint |
-| Opt-in per folder | Manifest `projectTypes` marker `tickets/config.yaml` | Folders without tickets see nothing |
+| Package | `packages/ticket-boardui-plugin` → `@blackbelt-technology/pi-dashboard-ticket-boardui-plugin` | Plugin id `ticket-boardui`, display name "Tickets" |
+| Bundled | `piDashboard.bundledPlugins` of `packages/server/package.json` | Client in core bundle. No operator trust step. Enabled by default, inert in folders without tickets |
+| Server | `src/server/index.ts`, routes in `src/server/routes.ts` | Index worker `index-worker.mjs`; detail worker `detail-worker.mjs` |
+| Client | `src/client/` (`BoardRoute.tsx`, `Columns.tsx`, `Detail.tsx`, `FilterBar.tsx`) | Lazy route chunk |
+| Library | dependency `@blackbelt-technology/tix-api`, imported as `…/api` | `openTickets`, `board`, `show`, `preview` |
+| No `tix` | none | No `tix` from PATH, no bundled `tix`, no `requires.binaries`. Users without `tix` see no "Needs setup" pill. Detail works without a CLI |
+| Opt-in | `projectTypes`: type `tix-tickets`, marker `tickets` (one segment, root-anchored) | Confirmed by server check of `tickets/config.yaml`. Folders without tickets see nothing |
 
 ## Dashboard surface
-- **Folder entry:** `sidebar-folder-section` claim, a "Tickets" pill with the open count, linking to the board. Rendered only when the folder has the marker.
-- **Board route:** `shell-overlay-route` at `/folder/:encodedCwd/tickets/*?`, full page like the OpenSpec board (a kanban needs horizontal width). `/tickets/JNG-6440` deep-links to a ticket's detail.
-- **Columns:** based on the Jira statuses (open question 1), one column per Jira status in the Jira order, through the importer's [status map](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md#mapping-jira-to-the-lifecycle): To Do (`todo`), In Progress (`in-progress`), Ready For Test (`in-review`), Blocked (`blocked`), Done (`done`); Wont fix (`cancelled`) behind a toggle. To Be Revised has no state of its own (`todo` + label `to-be-revised`), so it shows as a label chip and filter in To Do, not as a column. `done` shows tickets resolved in the last 14 days; older ones are reached through search.
-- **Card:** key, title, type and priority badges, assignee chip (a pi session id links to its session), `is_blocked_by` chips, `referenced_modules` chips (first 3 + count), comment count. Cards are not draggable.
-- **Filter bar:** text (title/key), assignee, component, module, type, priority, label; "Mine" shortcut. Filter state in the URL query, so a filtered board is a shareable link.
-- **Detail panel:** the `tix show --json` view: description (rendered through the `ui:markdown-content` primitive), history, comments, relations, linked openspec changes (open the change on the OpenSpec board), attachments as links (relative `attachments/<id>-<name>` links to the Git LFS files, no inline embeds: a clone holds pointer files). A "Commands" block lists the `tix` commands for this ticket (`tix move KEY …`, `tix claim KEY`, `tix note KEY …`, `tix edit KEY`) with copy buttons.
+- **Folder entry:** `sidebar-folder-section` claim, "Tickets" pill with `openCount`, links to board. Shown only when `isTicketRepo` is true.
+- **Board route:** `shell-overlay-route` at `/folder/:encodedCwd/tickets/*?`, full page.
+- **Deep link:** `/folder/:encodedCwd/tickets/<KEY>` opens that ticket's detail.
+- **Folder menu:** "Open ticket board" item.
+- **Off per folder:** Directory Settings › Session cards › "Tickets pill" (Global / Show / Hide). Hide removes pill and menu item. Board route shows notice "The ticket board is off for this folder" with link to Session cards. Route does not fetch `/board`. No new setting.
+- **No ticket folder:** board shows "No tickets in this folder" with `tix init` hint.
+
+### Columns
+- One column per active entry of `workflow.states`, configured order. Retired states get no column.
+- First `done`-category state = done column.
+- Header text: `workflow.labels.<state>` when set, else state key. Optional key, accepted by format.
+- Header tone fixed by state category: `todo` neutral, `in-progress` info, `done` success. Repo cannot choose tones. `workflow.tones` ignored.
+- Header = `SettingsStatusPill` (category glyph + text). Column top rule 3 px, `--severity-<tone>-border`.
+- States of one category share a tone (template `in-progress`, `in-review`), differ by header text.
+- Done window: default payload = open tickets + done tickets with `resolved` UTC date on or after today − 14 days. Empty `resolved` = older.
+- "Show closed" toggle → `closed=1`: older done tickets and later `done`-category states.
+- No project names in code. Judo-ng columns come from judo-ng `config.yaml`.
+
+### Template workflow (free, no transition graph)
+- States: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`.
+- `blocked` is not a state: it is the `blocks` / `is_blocked_by` relation.
+- To Be Revised is not a state: it is label `to-be-revised` on `todo`. Shown as label chip and filter.
+- Any move between two active states valid. Backward move (by `stateRank`) is a warning only.
+
+### Cards
+- Shows: key, title, type and priority badges, assignee chip, parent key (built-in `parent` relation), relation count, up to 3 `referenced_modules` chips + count, up to 3 label chips + count, comment count.
+- Not draggable. Keyboard focusable. Enter opens detail.
+- Priority badge toned by rank, not name: active `priorities` (highest first) split into 4 bands (`error`, `warning`, `info`, `neutral`; band = floor(index × 4 / count)). Chevron glyph + word (WCAG 1.4.1). Priority missing from list = untoned.
+- Priority does not change card order.
+
+### Filter bar
+- Filters: text (case-insensitive substring of key or title), assignee, component, module, type, priority, label, status.
+- Status options = active `workflow.states` in order, as header pills. Picking a `done`-category state after the first turns `closed=1` on, visibly.
+- Different filters AND. Repeated key in URL (`label=a&label=b`) = OR.
+- Filter state in URL query → shareable link.
+- URL value matching nothing = active filter, zero results. Link never silently changed.
+- Former-name value (`status`/`type`/`priority`) rewritten to current name, with notice naming both.
+- No "Mine" in v1. Assignee filter covers it. Host user is not used as identity.
 
 ### Order and `rank`
-- **Within a column the board sorts by `rank` only** (lower first), unranked tickets last by `created`. Priority is a badge, not a sort key.
-- Ordering is changed with `tix edit KEY` setting `rank`, in a terminal; the board only displays the result.
+- Column order: ascending `rank`, then `created`, then key (numeric suffix). Unranked after ranked.
+- Priority never sorts.
+- Ordering changed only by `tix edit KEY` (sets `rank`) in a terminal. Board shows the result.
+
+### Detail panel
+- Source: `show` result of `tix-api`. Same object as `tix show --json` `result`.
+- Renders recognised sections: description (`ui:markdown-content`), history, comments, relations (every configured direction), linked openspec changes (opens OpenSpec board), PRs, commits, attachments.
+- Unknown sections ignored.
+- Attachments: relative `attachments/<id>-<name>` text, not inline. Git LFS: clone may hold only a pointer. `tix fetch` pulls file.
+- Links clickable only for `http:` / `https:`. Other ticket strings escaped. Markdown only via `ui:markdown-content`.
+- **Too large** (result > 16 MiB JSON, measured in detail worker): `preview` instead.
+  - Description cut at last line break before 16,000 chars (open code fence closed).
+  - Relations kept. Latest 20 comments, each cut at 4,000 chars.
+  - Partial object: shown/total counts, plus sections only `show` gives (history, openspec changes, PRs, commits, attachments).
+  - Banner names what is shown and not shown, plus `tix show <KEY>`. Each cut marked in place.
+- **Commands block (not built, waits for mock approval):** copy-only `tix` commands for the ticket's status.
+  - `tix move <KEY> <state>` for every other state; backward targets marked `↩`; `--reason "<reason>"` after first `done`-category target; `--of <KEY>` for `duplicate`.
+  - Above 4 targets: one line + copy chip per state.
+  - `tix claim <KEY>` for unassigned tickets; `tix claim <KEY> --backward` (`↩`) when status ranks after `workflow.start`.
+  - `tix note <KEY> "<text>"`, `tix edit <KEY>`.
+  - Placeholders (`<text>`, `<reason>`, `--of` value) replaced by user. Never run by board.
+- Failure hints: `tix show <KEY>` command to run in terminal. Busy (503) → card fields + "busy, retry" with retry button.
+
+### Git header
+- Shows folder working tree, branch checked out there.
+- Current branch: `git symbolic-ref --short -q HEAD`; detached `HEAD` → short commit id.
+- "N tickets changed, not committed": keys from `git status --porcelain=v1 -z -uall -- tickets/`.
+- "default branch has newer ticket changes": `git rev-list --count HEAD..origin/HEAD -- tickets/` > 0.
+- Local refs only. Never fetches. `origin/HEAD` unset → flag omitted.
+- Git missing, failing or timed out → 200, git fields omitted. Not a git repo → branch, keys, flag omitted.
+- Recipes in `packages/shared/src/platform/git.ts`, all with `--no-optional-locks`, `GIT_TIMEOUT`.
 
 ## Server
-- **Read only:** `GET /api/plugins/ticket-boardui/board?cwd=…&<filters>` returns the state of the matching tickets from `ticket.md` and `relations.md` frontmatter only (no `events.jsonl` parsing for the list). `GET …/ticket/:key` returns `tix show KEY --json`. No write routes.
-- **Cache + watch:** one in-memory index per folder, built on first request, kept fresh by an `fs.watch` on `tickets/` (same approach as `packages/server/src/openspec/openspec-change-watcher.ts`). A change pushes `tickets_changed {keys}` to subscribed clients over the plugin WS route; clients refetch the affected cards. A `tix` command in a terminal or a `git pull` that brings 50 tickets is one debounced update.
-- **Access:** tier `observe`; the folder must pass the usual cwd admission. Nothing needs `control` or `operate`, because the board changes nothing.
-- **Budget (to measure in the change):** board list for 6,322 tickets, warm, under 300 ms; first build of the folder index under 3 s; a `tix` change visible on the board within 1 s.
 
-## Git: what the board shows
-The board shows the **folder's working tree**, i.e. the branch currently checked out there, exactly like `tix list` in a terminal. This is the main difference from Jira, where every change was global and instant.
+### Routes
+All `GET`. Tier `observe` (manifest `routeTiers`). Every `cwd` admitted via `admitRouteCwdParam`. `ctx.networkGuard` mounted. No write routes.
 
-- **Header:** current branch, and "N tickets changed, not committed" (changes made with `tix` in this folder) with the list.
-- **Staleness:** other people's ticket changes arrive with `git pull`. The header shows "develop has newer ticket changes" when `origin/develop` touches `tickets/` beyond the local branch (checked on fetch, not on every render).
+| Route | Returns |
+|---|---|
+| `/api/plugins/ticket-boardui/summary?cwd=` | `isTicketRepo`, `openCount`, `root` |
+| `/api/plugins/ticket-boardui/board?cwd=` | cards, `workflow` (states, labels, `stateRank`, `initial`, `start`, `ready`), `formerNames`, `diagnostics`, `diagnosticsTotal`, `configError`, `removedKeys`, `priorities`, `root` (canonical folder path) |
+| `/api/plugins/ticket-boardui/board` params | `closed=1`, `keys=K1,K2` (at most 200 keys; refetch; returns cards regardless of done window). No filter params: filters run in client |
+| `/api/plugins/ticket-boardui/ticket?cwd=&key=` | `show` result, or `preview` partial, or card fields + `detailError` |
+| `/api/plugins/ticket-boardui/header?cwd=` | branch, uncommitted keys, `liveUpdates`, newer-changes flag |
+
+- Key check: `^[A-Z][A-Z0-9]*-[1-9][0-9]{0,14}$`. Else 400 `invalid_key`.
+- Not a ticket repo: 404 `not_a_ticket_repo`. `/board`, `/ticket`, `/header`.
+- `/ticket` unknown key: 404 `unknown-key`. Key in `diagnostics`: 404 `unreadable_ticket` with message. `show` never runs for skipped keys.
+- `configError` (not HTTP error): 200, no cards. Names file + first error + `tix validate`.
+
+### Index
+- One index per folder, keyed by canonical real path. Built lazily on first `/board` or `/ticket` request only. `/header` and `/summary` never build one. Not by sidebar.
+- Build and re-scan: index worker calls `board()` in a worker thread. At most one build or re-scan server-wide; others queue.
+- Index worker reads only. Cards and change sequence numbers live in main thread. Watch lives in index worker: attaching ~6,300 folders blocks its thread 160–210 ms (measured 2026-12-23).
+- Worker crash during build → 503 `index_unavailable`; next request starts new build. Failed re-scan keeps existing index.
+- Watch: recursive `fs.watch` on `tickets/`. Touched keys marked dirty.
+- Debounce: 250 ms trailing, flushed at latest 750 ms after first event.
+- Dirty re-parse (≤ 200 keys) does not wait in build queue.
+- Stale parse discarded: per-key sequence number; older result never overwrites newer card.
+- Changes to `config.yaml`, other files, events without filename, or > 200 changed keys → full rebuild, broadcast `keys: "*"`.
+- Ignored: `.lock`, `*.tix-tmp`.
+- Broadcast: `ticket_board_changed` `{cwd, keys}` over plugin WS. `cwd` = canonical root path. Client refetches `/board?keys=`, drops `removedKeys`. No ticket content in message.
+- Backstop: while in use, re-scan every 5 min (lstat, changed mtime/size → `board({keys})`).
+- Watch attach fails or errors → re-scan every 60 s; `/header` reports `liveUpdates: false`.
+- At most 3 watched folders. Further folders run in 60 s re-scan mode.
+- "In use" = `/board`, `/ticket` or `/header` request within 10 min. Idle index dropped, watcher closed. All watchers close on `ctx.onShutdown`.
+- Budgets (checked by `speed.budget.test`): warm board list < 300 ms; first build < 3 s; `tix` change visible < 1 s.
+- Payload budgets: default ~1,000 open tickets < 1 MiB; `closed=1` ~6,300 cards < 5 MiB.
+
+### Detail worker
+- `detail-worker.mjs`: plain `.mjs`, `execArgv: []`, imports compiled `./api`.
+- Per request: `openTickets({root: <canonical real path>, mode: "tree"})`, then `show(<KEY>, {signal})`. Handle holds options only. No identity. Starts no `git`. No `tix` process.
+- One call at a time. Up to 16 queued requests. More → 503 `busy`.
+- 10 s timer in main thread per call. Timeout → card fields + `detail_timeout`, worker terminated, new one started for next request.
+- Worker exit or throw outside call → card fields + `detail_failed`; next request starts new worker. Start failure fails one request per attempt, never loops.
+- Queued > 10 s → 503 `busy`.
+- Error mapping: `TicketError` `unknown-key` → 404. `not-a-ticket-repo` → 404 `not_a_ticket_repo`. Other codes or errors → 200, card fields, `detailError: "detail_failed"`, `detailCode` when `TicketError`.
+- Worker sends plain data: result, or `{code, message}`.
+- Detail restart does not affect index, live updates or running build.
+
+### Security
+- Read-only by construction: only read operations of `tix-api` (`board`, `show`, `preview`) and read-only git. No file under folder written. No `tickets/.lock`.
+- Symlinks never followed: `lstat` on `tickets/` and config. API refuses symlinked ticket folder or file → plain-text diagnostic.
+- API opened with explicit root and no identity. Reads no env var, uses no cwd, runs no committed code.
+- Ticket markdown only via `ui:markdown-content`. Other strings escaped.
 
 ## Responsive and accessibility
-- Desktop: horizontal columns. ≤900 px: columns wrap. ≤540 px: stacked columns (same rules as the OpenSpec board).
-- Long columns are virtualized (an imported backlog can hold hundreds of `todo` cards).
-- Cards are keyboard-focusable and open the detail panel with Enter; copy buttons are labelled with the full command.
+- Desktop: horizontal columns. ≤ 900 px: columns wrap. ≤ 540 px: stacked (OpenSpec board rules).
+- Long columns virtualized (`@tanstack/react-virtual`).
+- Cards keyboard focusable, Enter opens detail. Copy buttons labelled with full command.
 
-## Design process: mockup loop
-The board UI is designed with the **`frontend-mockup-loop`** skill before any React code is written. Its loop is ground → contract → mockup → test → fix → promote → learn.
-
-| Step | For boardUI |
-|---|---|
-| Ground | The running dashboard and the source of the OpenSpec board (`OpenSpecBoardView.tsx`) and agent-teams `TaskBoard.tsx`: their exact tokens, spacing, dark + light. Public rules for a read-only kanban: Hick's Law for the filter bar, WCAG 2.2 AA |
-| Contract | The dashboard's existing `ui-contract.md` (tokens in `packages/client/src/index.css`). No new contract file: a token the board needs is added to the theme layer first, then cited there |
-| Mockup | Standalone HTML mockups in the change folder `openspec/changes/add-ticket-boardui/mockups/` (made during planning, before the worktree boundary), served with `serve_mockup` and reviewed live (also on a phone): board with the 5 columns, card, filter bar, detail panel with the "Commands" block, header with branch / uncommitted changes / "develop has newer ticket changes", `tix` missing (install hint). Data: a realistic sample from the dry-run `tickets/` (real keys, titles, people), not placeholder data |
-| Test + fix | `score_mockup` at 375 / 768 / 1440 px in dark and light, then the skill's rubric (accessibility gate first) and `validate_mockup`; one failing item fixed per round until every line passes |
-| Promote | The approved mockup becomes the `add-ticket-boardui` change's UI reference. The React components map its tokens 1:1 |
-| Learn | Board-specific decisions go into `ui-contract.md`, so the board and the OpenSpec board stay consistent |
-
-The approved mockups are an input to the openspec change, next to this document.
+## Design process: mockups
+- Designed with `frontend-mockup-loop-dashboard` skill before React code. Mocks in `openspec/changes/add-ticket-boardui/mockups/`.
+- Accepted 2026-12-08: `ticket-tag-colours`, `ticket-status-filter`, `ticket-board-off`, `ticket-too-large-partial`.
+- Commands block: offered-commands mock must be re-made (all states, `↩`, state chips, `claim --backward`) and approved before build.
+- Dropped since 2026-12-22 (not built): missing-`tix` state, footer `tix` version line, hints that say `tix` was slow or failed. Mock error names `tix_timeout`, `tix_failed`, `tixCode` now `detail_timeout`, `detail_failed`, `detailCode`.
 
 ## Later (not v1)
-- Shared board primitive extracted from the OpenSpec board, used by both boards.
+- Shared board primitive extracted from OpenSpec board, used by both.
 - Swimlanes by parent epic or assignee.
-- "Start session on ticket" on a card (spawn a pi session primed with `tix show KEY`, like the OpenSpec card's `+ Session`). Starts a session; does not change the ticket.
-- Read-only board of `origin/develop` without switching branches (read the tree with `git cat-file --batch`).
+- "Mine" shortcut (needs dashboard principal → `people` mapping).
+- "Start session on ticket" on a card. Starts session, does not change ticket.
+- Read-only board of `origin/<default>` without switching branches.
 
-## Open questions
-1. ~~Columns~~ — decided: **based on the Jira statuses**. One column per Jira status, in the Jira order, so the board reads like the Jira board people know (see [Dashboard surface](#dashboard-surface)). Open detail: the column headers show the Jira names ("Ready For Test", not `in-review`). That needs a display name per state in `config.yaml` (a ticket-common format addition, seeded by the importer for judo-ng), because boardUI stores no data of its own and hard-codes no judo names (open question 6). Card order within a column is `rank` only (see [Order and rank](#order-and-rank)).
-2. ~~Triage commits~~ — no longer applies: the board makes no changes, so there are no board changes to commit. Ticket-only changes made with `tix` on develop (reordering the backlog, assigning, cancelling stale tickets) reach develop like any other `tix` change; how that works is a [local ticket cycle](local-ticket-cycle.md) concern, not a boardUI one.
-3. ~~Who may write~~ — decided: **nobody writes through the board**. The person raising an issue drafts the ticket with `tix new`; every later change is a `tix` command too. Tickets cannot be modified through the UI, so the board needs only tier `observe`.
-4. ~~Field edits~~ — decided: **fields are set from the CLI, not from boardUI**, and with open question 3 that covers everything, including `rank` (ordering) and new tickets. `tix edit` setting fields without an editor is a CLI matter, not a board prerequisite.
-5. ~~Timing~~ — decided: **ship before the Jira cutover**, so humans never lose a board view. boardUI v1 is a cutover prerequisite: the cutover readiness check (import change task 7.2a, spec `jira-cutover`) gets a boardUI line, and a missing board moves the date like any other gap. Nothing in this document blocks the cutover date except the column-header detail of open question 1.
-6. ~~Board in judo-ng only, or every `tix` project~~ — decided: **every `tix` project**. Any folder with the `tickets/config.yaml` marker gets the board. Everything project-specific comes from that project's `config.yaml` (states, their order and display names, types, priorities, `people:`); boardUI contains no judo-specific columns, fields or names. The Jira-based columns of open question 1 are judo-ng's `config.yaml`, not boardUI code.
+## Decided questions
+All questions closed. How each was decided:
+1. **Columns:** config-driven. One column per active state, headers from optional `workflow.labels`, else state key. No judo names in code. Judo-ng Jira names come from its `config.yaml`.
+2. **Triage commits:** not applicable. Board makes no changes. Ticket-only changes via `tix` reach default branch like any `tix` change.
+3. **Who writes:** nobody through the board. Board needs only tier `observe`.
+4. **Field edits:** CLI only (`tix edit`, including `rank` and new tickets).
+5. **Timing:** ship before Jira cutover. Cutover readiness check gets a boardUI line.
+6. **Which projects:** every `tix` project with `tickets/config.yaml`. Project specifics from its `config.yaml`.
+- 2026-12-16 (free workflow): no transition graph. Backward move = warning `move-backward`.
+- 2026-12-17 (retired / former names): retired states get no column; tickets in them are diagnostics; `formerly` names shown as written on card, filtered as current name.
+- 2026-12-18 (claim): `tix claim` offered for every unassigned ticket, incl. one in `workflow.start`.
+- 2026-12-22 (library): board uses `tix-api` in-process. No `tix` binary, no `requires.binaries`.
+- 2026-12-23 (reads and tones): all reads through `board` and `show`. Tones fixed by category; `workflow.tones` dropped.
 
-## Next steps
-1. ~~Write the `add-ticket-boardui` openspec change~~ — drafted in `pi-agent-dashboard` (proposal, design, specs, tasks, `dependencies.yaml`).
-2. Settle the column-header detail of open question 1: an optional `workflow.labels` map in `config@1`, proposed to `add-ticket-common-format` (until then the board shows state keys).
-3. Run the [mockup loop](#design-process-mockup-loop) until the mockups are approved.
-4. Finish `plan-proposal` for the change: ~~doubt-driven-review~~ (done, 3 cycles) → scenario-design → test fold → commit on develop.
+## Risks
+- Board is not full Jira replacement. No triage on board.
+- No named blocker chips. Relation chips and `blocked` label carry blocking info.
+- Derived state trusted: inconsistent tree can differ from `tix list` until `tix validate --fix-derived`.
+- Watch gaps: 5 min backstop while in use; 60 s when watch down or 3-folder cap hit.
+- inotify budget: ~6,300 watches per judo-ng folder, shared with other watchers. Partial attach degrades to 60 s re-scan.
+- Submodule or subdirectory: copied `tix` command without `--root` may target another tree.
+- One detail call at a time: stuck ticket delays other details ≤ 10 s.
+- Symlinks inside ticket folder: `show` refuses symlinked file (`validation-failed`). Panel shows `detail_failed`.
+- Cold load: parallel read implemented. First build of 6,322 tickets measured 2.1 s (2026-12-23, 8 cores), budget 3 s.
+
+## Migration
+New bundled plugin. Folders gain board when `tix init` creates `tickets/config.yaml`. Rollback: disable plugin or ship release without it.

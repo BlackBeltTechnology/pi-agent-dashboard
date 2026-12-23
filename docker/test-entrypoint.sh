@@ -154,6 +154,21 @@ if [ -d /fixtures-src ] && [ -d /fixtures ]; then
     done
     echo "[test-entrypoint] board fixture ready: 64 changes in ${BOARD_FX}"
   fi
+
+  # Ticket folder of tests/e2e/ticket-boardui.spec.ts: every state and priority plus a 1,000-ticket column, one
+  # ticket changed but not committed. Best effort: a failure costs that spec only. See change: add-ticket-boardui.
+  TICKET_FX=/fixtures/ticket-board
+  if ! [ -d "${TICKET_FX}/.git" ]; then
+    rm -rf "${TICKET_FX}"
+    ( cd /app \
+      && node_modules/.bin/tsx packages/ticket-boardui-plugin/src/__tests__/fixtures/write-harness-folder.ts "${TICKET_FX}" \
+      && cd "${TICKET_FX}" \
+      && git init -q -b main && git add -A \
+      && git -c user.email=t@example.com -c user.name=t commit -qm "tickets" \
+      && printf 'edited\n' >> tickets/T-2/ticket.md \
+      && echo "[test-entrypoint] ticket fixture ready: ${TICKET_FX}" ) \
+      || echo "[test-entrypoint] WARN: ticket fixture failed" >&2
+  fi
 fi
 
 # --- 1c. E2E credential + network seed (gated; BEFORE base entrypoint) ------
