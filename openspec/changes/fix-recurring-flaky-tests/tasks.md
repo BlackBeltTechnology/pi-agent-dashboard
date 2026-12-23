@@ -42,7 +42,8 @@ Read "Running the tests" in `design.md` first: some files are skipped silently w
   - Result: with an injected failure the message shows `lastError` and the job log.
 - [x] 3.2 `packages/kb-plugin/src/server/__tests__/helpers/kb-perf-harness.ts`: return the job log, and show it in `kb-search-perf.test.ts` when `spawnedWorker` is false. Input: job fails on its worker. Trigger: result check. Observable: "job failed" can be told from "no worker" (test-plan #X10)
   - Result: with an injected failure the message shows `mode=worker … outcome=error` and the reason.
-- [ ] 3.3 Run S60 and `kb-search-perf` 30 times under CPU load. If either fails, fix the test, or open a change for the product bug and link it here. If neither fails, tasks 3.1 and 3.2 stand as the result: record that the cause is still open, so the next CI failure names it
+- [x] 3.3 Run S60 and `kb-search-perf` 30 times under CPU load. If either fails, fix the test, or open a change for the product bug and link it here. If neither fails, tasks 3.1 and 3.2 stand as the result: record that the cause is still open, so the next CI failure names it
+  - Result: 30 of 30 runs pass for both tests under CPU load. The cause is still open; the next CI failure prints `lastError` and the job log.
 - [x] 3.4 `packages/client/src/lib/state/__tests__/CardSectionsContext.focus.test.tsx` F7: find which check fails, then fix it. If 30 runs under CPU load do not fail, give each check a message that names it and record the cause as open. Input: Focus on, then off. Trigger: CPU load. Observable: chip present and banner absent, 10 of 10 (test-plan #F2)
   - Result: cause found: a product bug. A click that lands between the chip's appearance and its mount effect is lost (3 of 3 runs when forced; the three CI failures stop at the same line). Own change: `openspec/changes/fix-folder-banner-chip-lost-click`. F7 now waits for that effect before it clicks and names each check; 10 of 10 under CPU load.
 
@@ -54,7 +55,10 @@ Read "Running the tests" in `design.md` first: some files are skipped silently w
 
 ## 5. Verify
 
-- [ ] 5.1 Run every touched file 10 times under CPU load on `develop` and on the branch; add both failure rates to `design.md`
-- [ ] 5.2 Confirm that the diff has no production code, no new `retry` or `skip`, and no removed assertion
-- [ ] 5.3 Run `npm test`, `npm run test:slow` and `npm run test:ci-scenarios`; update the `AGENTS.md` rows of changed helpers
+- [x] 5.1 Run every touched file 10 times under CPU load on `develop` and on the branch; add both failure rates to `design.md`
+  - Result: see `design.md`, "Measured".
+- [x] 5.2 Confirm that the diff has no production code, no new `retry` or `skip`, and no removed assertion
+  - Result: only test files, test helpers, `vitest.config.ts`, `AGENTS.md` rows and OpenSpec files. No new `retry` or `skip`; one `retry` removed. Every removed assertion line comes back with a wait or a message.
+- [x] 5.3 Run `npm test`, `npm run test:slow` and `npm run test:ci-scenarios`; update the `AGENTS.md` rows of changed helpers
+  - Result: `npm run test:slow` passes. `npm test`: 4 failures, none in a touched file: the two Python wrappers and the version check that always fail on this Mac, and `role-bindings-watcher` X8, which passes 5 of 5 alone (load; not in the flake list). `test:ci-scenarios`: 6 time-limit failures while another worktree's tests ran; alone, 5 pass, and `shared-heavy-files` (a 10 s file limit) fails on `develop` too.
 - [ ] 5.4 Start the CI workflow three times on the final commit (`gh workflow run ci.yml --ref <branch>`, always a full run); all three pass without rerunning a job. A failure of S60 or `kb-search-perf` with its new message goes back to 3.3; any other failure is checked against `design.md` and recorded
