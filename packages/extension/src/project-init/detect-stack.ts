@@ -60,10 +60,13 @@ export const STACKS: Record<string, Stack> = {
     install: "cargo fetch", test: "cargo test", build: "cargo build",
     initGate: "test ! -d target", initCommand: "cargo fetch",
   },
+  // Gate asks Go itself, offline: succeeds (exit 0, negated) iff every module is
+  // already in the cache. `go.sum` proves nothing: absent for a module without
+  // dependencies, committed before anything is downloaded.
   go: {
     id: "go", label: "Go modules",
     install: "go mod download", test: "go test ./...", build: "go build ./...",
-    initGate: "test ! -f go.sum", initCommand: "go mod download",
+    initGate: "! GOPROXY=off GONOPROXY=none go mod download", initCommand: "go mod download",
   },
   poetry: {
     id: "poetry", label: "Python — Poetry",
