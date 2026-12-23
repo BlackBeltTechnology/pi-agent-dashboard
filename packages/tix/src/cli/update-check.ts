@@ -5,7 +5,7 @@ const LARGEST_ANSWER = 64 * 1024;
 
 const [registry, path] = process.argv.slice(2);
 try {
-  const url = `${registry.replace(/\/+$/, "")}/-/package/${PACKAGE.replace("/", "%2f")}/dist-tags`;
+  const url = `${registry.replace(/\/+$/, "")}/-/package/${PACKAGE.replaceAll("/", "%2f")}/dist-tags`;
   const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
   let text = "";
   const decoder = new TextDecoder();
