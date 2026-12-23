@@ -43,6 +43,7 @@
      f?.set('layout', 'board');
    ========================================================================== */
 import * as THREE from './vendor/three.module.min.js';
+import { isSoftwareRenderer } from './webgl.js';
 
 export function initLifeField(canvas, opts = {}) {
   if (!canvas) return null;
@@ -676,6 +677,10 @@ export function initLifeField(canvas, opts = {}) {
 
   /* ------------------------------------------------------------- frame loop */
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const software = isSoftwareRenderer(renderer.getContext());
+  const isStill = () => software || still.matches;
+  /* Nothing is animating in still mode, so a resize or theme change must redraw. */
+  const redrawStill = () => { if (isStill()) renderer.render(scene, camera); };
   let raf = 0, last = performance.now(), acc_t = 0;
   let frames = 0, fpsT = 0, fps = 0;
 
@@ -809,16 +814,16 @@ export function initLifeField(canvas, opts = {}) {
     if (narrow() !== wasNarrow) { wasNarrow = narrow(); build(); applyTheme(); }
     else applyCamera();
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => { resize(); redrawStill(); });
 
   seed(); pickAccent();
   build(); applyTheme(); applyFog(); resize(); watchSections();
-  new MutationObserver(applyTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { applyTheme(); redrawStill(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  if (still.matches) composeStill(); else raf = requestAnimationFrame(frame);
+  if (isStill()) composeStill(); else raf = requestAnimationFrame(frame);
   still.addEventListener('change', () => {
     cancelAnimationFrame(raf);
-    if (still.matches) composeStill();
+    if (isStill()) composeStill();
     else { last = performance.now(); raf = requestAnimationFrame(frame); }
   });
 
@@ -842,7 +847,7 @@ export function initLifeField(canvas, opts = {}) {
          visible — including sway 0 — until the mouse next moved. Re-aim at the
          last known pointer instead of waiting for one. */
       if (k === 'sway') aimPointer(lastPx, lastPy);
-      if (state.paused || still.matches) { renderer.render(scene, camera); }
+      if (state.paused || isStill()) { renderer.render(scene, camera); }
     },
     get(k) { return state[k]; },
     reseed() { seed(); pickAccent(); build(); applyTheme(); },

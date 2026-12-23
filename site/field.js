@@ -41,6 +41,7 @@
      field?.set('speed', 0.8);      // lab controls only; the page needs none
    ========================================================================== */
 import * as THREE from './vendor/three.module.min.js';
+import { isSoftwareRenderer } from './webgl.js';
 
 export function initField(canvas, opts = {}){
   if (!canvas) return null;
@@ -393,13 +394,15 @@ export function initField(canvas, opts = {}){
     /* Keep the vertical framing constant and let width reveal more of the
        fleet, so a narrow window crops the field rather than squashing it. */
     camera.fov = narrow() ? 40 : 30;
+    /* step() also does this, but a still frame has no next step. */
+    camera.position.z = CAM_Z();
     camera.updateProjectionMatrix();
     /* Crossing the aspect breakpoint changes the LAYOUT, not just the framing,
        so the fleet is rebuilt — but only on the crossing, never on every resize
        tick (a rebuild per pixel of drag would stutter). */
     if (narrow() !== wasNarrow) { wasNarrow = narrow(); build(); applyTheme(); }
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => { resize(); redrawStill(); });
 
   /* -------------------------------------------------------- pointer parallax */
   /* Both are eased toward a target rather than applied directly — an
@@ -500,6 +503,10 @@ export function initField(canvas, opts = {}){
 
   /* --------------------------------------------------------------- run / idle */
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const software = isSoftwareRenderer(renderer.getContext());
+  const isStill = () => software || still.matches;
+  /* Nothing is animating in still mode, so a resize or theme change must redraw. */
+  const redrawStill = () => { if (isStill()) renderer.render(scene, camera); };
   let raf = 0, last = performance.now(), t = 0;
   let frames = 0, fpsT = 0, fps = 0;
   const WRAP_Y = Y_SPAN + 3;      /* a slab is fully out of frame by here */
@@ -612,12 +619,12 @@ export function initField(canvas, opts = {}){
 
   /* Theme is OBSERVED, not called: this module must not care whether the page's
      own theme script or this one evaluates first. */
-  new MutationObserver(applyTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(() => { applyTheme(); redrawStill(); }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  if (still.matches) composeStill(); else raf = requestAnimationFrame(frame);
+  if (isStill()) composeStill(); else raf = requestAnimationFrame(frame);
   still.addEventListener('change', () => {
     cancelAnimationFrame(raf);
-    if (still.matches) composeStill();
+    if (isStill()) composeStill();
     else { last = performance.now(); raf = requestAnimationFrame(frame); }
   });
 
@@ -630,7 +637,7 @@ export function initField(canvas, opts = {}){
       if (k === 'fog')    applyFog();
       /* Paused or reduced-motion: nothing is stepping, so a control change has
          to be drawn explicitly or the panel appears dead. */
-      if (state.paused || still.matches) { step(0); renderer.render(scene, camera); }
+      if (state.paused || isStill()) { step(0); renderer.render(scene, camera); }
     },
     get(k){ return state[k]; },
     /* `heading` is the flow angle in degrees (90 = straight up, the rest state)
