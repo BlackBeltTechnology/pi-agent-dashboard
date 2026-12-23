@@ -1,7 +1,7 @@
 /**
  * Task 9.3: Bridge auto-register extended tests.
  * Verifies: write on boot, remove on disable, preserve user entries,
- * surface path-mismatch conflicts.
+ * path mismatch → running server takes over.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
@@ -68,17 +68,14 @@ describe("bridge auto-register boot + disable lifecycle", () => {
     ]);
   });
 
-  it("surfaces path-mismatch conflict without overwriting", () => {
-    // On-disk path must exist for a real conflict (self-heal would otherwise
-    // silently replace — see add-plugin-activation-ui).
+  it("replaces a path-mismatched entry even when the old path is on disk", () => {
     const oldPath = path.join(tmpDir, "old-bridge.js");
     const newPath = path.join(tmpDir, "new-bridge.js");
     fs.writeFileSync(oldPath, "// existing bridge");
     registerPluginBridge("openspec", oldPath, { homedir });
     const result = registerPluginBridge("openspec", newPath, { homedir });
-    expect(result.type).toBe("conflict");
-    // Original path preserved
+    expect(result.type).toBe("ok");
     const managed = listManagedBridges({ homedir });
-    expect(managed["dashboard-openspec"]).toBe(oldPath);
+    expect(managed["dashboard-openspec"]).toBe(newPath);
   });
 });

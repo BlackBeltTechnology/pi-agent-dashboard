@@ -19,7 +19,7 @@
  * - NEVER modifies user-owned `packages[]` entries (those without an entry
  *   in `_dashboardManagedPackages`).
  * - Uses atomic write (tmp + rename) for all updates.
- * - Detects path conflicts (existing entry with mismatched path).
+ * - A mismatched `dashboard-<id>` path is taken over by the running server.
  *
  * Escape hatch: setting `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`
  * skips the `packages[]` write (rollback parity with pre-change behavior).
@@ -165,9 +165,9 @@ export function removePackageEntry(
  *  - `dashboardPluginBridges["dashboard-<pluginId>"]` (forward-compat)
  *  - `packages[]` + ownership record (so pi-coding-agent loads the bridge)
  *
- * Returns { type: "conflict", existingPath, newPath } if a
- * `dashboard-<pluginId>` key already exists but points to a different path.
- * In that case the settings.json is NOT modified.
+ * A `dashboard-<pluginId>` key pointing to a different path is replaced
+ * (the running server owns its bridges). The `conflict` result variant is
+ * kept for API compatibility but no longer returned.
  *
  * Returns { type: "ok" } on success (including when the entry already matches).
  */
@@ -186,26 +186,13 @@ export function registerPluginBridge(
 
   const existing = managed[key];
   if (existing && existing !== bridgePath) {
-    // Self-heal: if the existing path no longer resolves on disk (typical
-    // after a dev-monorepo → deployed-bundle path change), silently replace.
-    // This avoids cosmetic "Bridge path conflict" errors on every restart
-    // when the user switches between dev and production launch sources.
-    // See change: add-plugin-activation-ui (deployment-fix follow-up).
-    let existingStillOnDisk = true;
-    try {
-      existingStillOnDisk = fs.existsSync(existing);
-    } catch {
-      existingStillOnDisk = false;
-    }
-    if (existingStillOnDisk) {
-      return { type: "conflict", existingPath: existing, newPath: bridgePath };
-    }
-    // Strip the stale entry and matching ownership/packages mirrors so the
-    // subsequent register block below installs the new path cleanly.
+    // Take over: only one dashboard server runs per HOME, so the server
+    // booting now owns the `dashboard-<id>` key — even when the previous path
+    // still exists (dev checkout ↔ installed app switch).
+    console.info(
+      `[plugin-bridge] Taking over bridge for plugin "${pluginId}": ${existing} → ${bridgePath}`,
+    );
     delete managed[key];
-    if (ownership[existing] === ownerMarker) delete ownership[existing];
-    const idx = packages.indexOf(existing);
-    if (idx >= 0) packages.splice(idx, 1);
   }
 
   let mutated = false;
@@ -216,6 +203,11 @@ export function registerPluginBridge(
   }
 
   if (!shouldSkipPackagesWrite(opts)) {
+    // Drop entries this plugin owns under a previous path. Kept inside the guard:
+    // the escape hatch must leave packages[] untouched.
+    const hasStale = Object.entries(ownership).some(([p, o]) => o === ownerMarker && p !== bridgePath);
+    if (hasStale) removePackageEntry(packages, ownership, ownerMarker);
+
     const ownershipBefore = ownership[bridgePath];
     const added = ensurePackageEntry(packages, ownership, bridgePath, ownerMarker);
     if (added || ownershipBefore !== ownerMarker) {
@@ -273,7 +265,7 @@ export function deregisterPluginBridge(
 /**
  * Register all plugins with bridge entries from the discovery list.
  * Returns a map of pluginId → conflict/ok result.
- * Plugins with conflicts are NOT registered; caller should surface via /api/health.
+ * A path mismatch is taken over, see `registerPluginBridge`.
  */
 export function registerAllPluginBridges(
   plugins: Array<{ pluginId: string; bridgePath: string }>,
