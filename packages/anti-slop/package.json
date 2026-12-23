@@ -1,7 +1,7 @@
 {
   "name": "@blackbelt-technology/anti-slop-frontend",
   "version": "0.12.1",
-  "description": "Pi skills — a mechanical, countable anti-slop suite for AI-generated frontend: AI-tell checklist with surface profiles and theme parity, a redesign protocol, and opt-in image direction and brand-kit skills. Advisory; pairs with frontend-mockup-loop. Works in any React/Tailwind/HTML project.",
+  "description": "Pi skills — a mechanical, countable anti-slop suite for AI-generated frontend: AI-tell checklist with surface profiles and theme parity, a redesign protocol, opt-in image direction and brand-kit skills, and a logo, font and brand identity skill. Advisory; pairs with frontend-mockup-loop. Works in any React/Tailwind/HTML project.",
   "type": "module",
   "repository": {
     "type": "git",
@@ -25,21 +25,37 @@
     "redesign",
     "theme-parity",
     "image-direction",
-    "brand-kit"
+    "brand-kit",
+    "logo-design",
+    "brand-identity",
+    "typography"
   ],
   "pi": {
     "skills": [
       ".pi/skills/anti-slop-frontend",
       ".pi/skills/anti-slop-redesign",
       ".pi/skills/anti-slop-image-direction",
-      ".pi/skills/anti-slop-brandkit"
+      ".pi/skills/anti-slop-brandkit",
+      ".pi/skills/anti-slop-logo-identity"
     ]
   },
   "files": [
     ".pi/skills/",
+    "dist/",
     "README.md",
     "UPSTREAM.md",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md"
-  ]
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "prepack": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.28.2",
+    "fontkit": "^3.1.1",
+    "pngjs": "^7.0.0",
+    "saxes": "^6.0.0"
+  }
 }

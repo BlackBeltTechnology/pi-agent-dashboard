@@ -20,6 +20,9 @@ const PKG = join(REPO_ROOT, 'packages/anti-slop');
 const SKILLS_DIR = join(PKG, '.pi/skills');
 const SUITE = ['anti-slop-frontend', 'anti-slop-redesign', 'anti-slop-image-direction', 'anti-slop-brandkit'];
 const NEW_SKILLS = SUITE.slice(1);
+/** Shipped by the package but not adapted from taste-skill, so it carries no pin. */
+const LOGO_SKILL = 'anti-slop-logo-identity';
+const SHIPPED = [...SUITE, LOGO_SKILL];
 const UPSTREAM_SKILLS = ['taste-skill', 'redesign-skill', 'image-to-code-skill', 'imagegen-frontend-web', 'brandkit'];
 
 const read = (p) => readFileSync(p, 'utf8');
@@ -148,19 +151,22 @@ describe('Pinned upstream provenance (E1-E3)', () => {
 describe('Package declares every shipped skill (E4-E7)', () => {
   const pkg = JSON.parse(read(join(PKG, 'package.json')));
 
-  it('E4: pi.skills == skill dirs == the four suite skills', () => {
+  it('E4: pi.skills == skill dirs == the shipped skills', () => {
     const declared = pkg.pi.skills.map((p) => p.replace(/^\.pi\/skills\//, '').replace(/\/$/, '')).sort();
     const dirs = readdirSync(SKILLS_DIR).filter((d) => statSync(join(SKILLS_DIR, d)).isDirectory()).sort();
-    expect(declared).toEqual([...SUITE].sort());
-    expect(dirs).toEqual([...SUITE].sort());
+    expect(declared).toEqual([...SHIPPED].sort());
+    expect(dirs).toEqual([...SHIPPED].sort());
   });
 
   it('E5: files ships UPSTREAM.md and .pi/skills/', () => {
     expect(pkg.files).toContain('UPSTREAM.md');
     expect(pkg.files).toContain('.pi/skills/');
+    // The logo launcher falls back to the bundle, which only prepack builds.
+    expect(pkg.files).toContain('dist/');
+    expect(pkg.scripts.prepack).toBe('node scripts/build.mjs');
   });
 
-  it.each(NEW_SKILLS)('E6: %s description ≤ 400 chars and not budget-exempt', (name) => {
+  it.each([...NEW_SKILLS, LOGO_SKILL])('E6: %s description ≤ 400 chars and not budget-exempt', (name) => {
     const fm = frontmatter(skillText(name));
     expect(fm.name).toBe(name);
     expect(fm.description.length).toBeLessThanOrEqual(400);
@@ -276,6 +282,24 @@ describe('anti-slop-brandkit (E14)', () => {
   });
 });
 
+describe('anti-slop-logo-identity', () => {
+  const dir = join(SKILLS_DIR, LOGO_SKILL);
+  it('gates on legibility, reports unrun checks, and stops for a decision before colour', () => {
+    const t = flat(skillText(LOGO_SKILL));
+    expect(t).toMatch(/control/i);
+    expect(t).toMatch(/not assessed/i);
+    expect(t).toMatch(/never claim legal clearance/i);
+    expect(t).toMatch(/stop here/i);
+    expect(t).toMatch(/colour[^.]*only after/i);
+  });
+
+  it('every referenced bundled file exists', () => {
+    const refs = [...new Set(skillText(LOGO_SKILL).match(/\b(?:scripts|references)\/[\w.-]+\.\w+/g))].sort();
+    expect(refs).toEqual(['references/brand-guide.md', 'references/fonts.md', 'scripts/blind_read.swift', 'scripts/logo.mjs']);
+    for (const f of refs) expect(statSync(join(dir, f)).isFile(), f).toBe(true);
+  });
+});
+
 describe('image skills: fallback + headless (X1, X2)', () => {
   it.each(['anti-slop-image-direction', 'anti-slop-brandkit'])('%s states fallback and headless rules', (name) => {
     const t = flat(skillText(name));
@@ -289,7 +313,7 @@ describe('image skills: fallback + headless (X1, X2)', () => {
 });
 
 describe('Advisory authority under the mockup loop (E15)', () => {
-  it.each(SUITE)('%s states advisory status, FIX step, never overrides WCAG-AA/severity', (name) => {
+  it.each(SHIPPED)('%s states advisory status, FIX step, never overrides WCAG-AA/severity', (name) => {
     const t = flat(skillText(name));
     expect(t).toMatch(/advisory/i);
     expect(t).toMatch(/FIX step/);
