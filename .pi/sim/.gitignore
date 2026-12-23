@@ -1,2 +1,0 @@
-# SIM atomic-write temp files (a crash can leave one behind)
-.*.tmp-*
