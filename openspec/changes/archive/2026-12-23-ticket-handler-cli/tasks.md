@@ -81,4 +81,4 @@ The operation tests moved to `add-ticket-api` with their numbers, so gaps are ex
 
 ## 9. Manual verification (post-merge)
 
-- [ ] 9.1 Lifecycle skill dry run: input scratch repo set up by `tix init --prefix T` · trigger an agent follows only `.pi/skills/ticket-cycle/` through propose → claim → PR link → archive, one triage-only change, and one merge with a collision · observable [judgment: whether the agent "stumbled" on the skill is a human call] — the automatable part (`tix validate` exit 0 on the scratch tree at the end) is recorded with the review; run as task 6.2. (test-plan: manual-only, #E71)
+- [x] 9.1 Lifecycle skill dry run: input scratch repo set up by `tix init --prefix T` · trigger an agent follows only `.pi/skills/ticket-cycle/` through propose → claim → PR link → archive, one triage-only change, and one merge with a collision · observable [judgment: whether the agent "stumbled" on the skill is a human call] — the automatable part (`tix validate` exit 0 on the scratch tree at the end) is recorded with the review; run as task 6.2. (test-plan: manual-only, #E71)
