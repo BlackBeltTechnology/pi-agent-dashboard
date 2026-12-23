@@ -148,6 +148,25 @@ Credentials needed by synced config SHALL reach a worker task only as vault envi
 - **WHEN** synced `mcp.json` references `${GITHUB_TOKEN}` and the worker has no vault delivery
 - **THEN** no value SHALL be delivered, and the agent-home report SHALL show `GITHUB_TOKEN` as unbound with the remedy to enable delivery or bind the variable
 
+### Requirement: Model subscriptions work without a token in the container
+The server SHALL send a model provider's short-lived access token only to a worker that an operator opted in, that has a live task, and whose connection the server observes as TLS. It SHALL never send a refresh token. The worker SHALL keep the token in memory only and add it to that provider's requests in its relay.
+
+#### Scenario: Agent cannot read the token
+- **WHEN** a task runs a model turn on a subscription
+- **THEN** the turn SHALL succeed and the token SHALL be absent from the container's environment, files and relay responses
+
+#### Scenario: Session outlives one token
+- **WHEN** the current token nears expiry while a task is live
+- **THEN** the server SHALL send a fresh one and later turns SHALL succeed without restarting pi
+
+#### Scenario: Worker not opted in
+- **WHEN** a worker without the opt-in runs a task
+- **THEN** no token SHALL be sent and the task SHALL report the subscription as unavailable
+
+#### Scenario: Plain connection
+- **WHEN** the server does not observe TLS on the worker connection
+- **THEN** no token SHALL be sent
+
 ### Requirement: Text state ships as delta bundles of a host mirror
 The server SHALL keep the text scope in a host mirror repository, committing a new snapshot only when the tree changes. It SHALL ship a task the mirror commit as a bundle that excludes every commit the worker advertises and the server verifies it has. A worker that advertises no usable head SHALL receive a full bundle.
 

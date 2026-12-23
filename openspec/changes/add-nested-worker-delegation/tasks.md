@@ -56,7 +56,7 @@ Blocked by: 3
 
 - [ ] 6.1 Write failing tests (seam: task tree store + `/ws/worker` stop frames). Cover: stopping a root stops its grandchild, then child, then root, each one's final return arriving before its `worker_stop`; a parent's unexpected terminal transition cascades; `onParentExit: "detach"` promotes children instead. Verify they fail.
 - [ ] 6.2 Implement the cascade in `packages/server/src/worker/` using the core stop path, logging affected task ids. Verify 6.1 passes.
-- [ ] 6.3 Write failing tests for `POST /api/worker/tasks/:taskId/detach` and browser message `worker_task_detach` (tier `control` in `ws-message-tiers.ts`). Cover: detached child survives its parent's stop; budgets split per spec; detaching a root is a no-op; observe tier refused. Verify they fail. Then implement and verify they pass.
+- [ ] 6.3 Write failing tests for `POST /api/worker-tasks/:taskId/detach` and browser message `worker_task_detach` (tier `control` in `ws-message-tiers.ts`). Cover: detached child survives its parent's stop; budgets split per spec; detaching a root is a no-op; observe tier refused. Verify they fail. Then implement and verify they pass.
 
 ## 7. Child reports to the parent session
 

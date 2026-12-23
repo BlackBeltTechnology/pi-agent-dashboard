@@ -289,7 +289,7 @@ After change 3 generates the per-task agent dir, the worker adds `AGENTS.md` (wi
   - Reuse change 4 D12 unchanged. Agent-home sync contributes `requiredEnv` (from D9) to the task card and Settings → Workers, as "bound / unbound for this worker". The remedy links to the existing vault import (`vault-import.ts`) and binding UI.
   - No credential file is ever read for sync or synthesized in the container.
   - API keys stored in `auth.json` reach the container only after the operator imports them into the vault as bindings.
-  - OAuth and subscription tokens are a non-goal. A worker refresh would rotate the refresh token and log the host out.
+  - Refresh tokens and MCP OAuth tokens are never delivered: a worker refresh would rotate the token and log the host out. Model subscriptions work through D24 without entering the container.
   - `plugin-credentials.json` is server-side plugin state that bridges never need, so it is never delivered.
 - Rejected:
   - Shipping the files as 0600 mounts: the YOLO agent can read and exfiltrate them, and there is no revocation.
@@ -407,6 +407,19 @@ These are additive, with `v` per change 1 D1:
 
 ### D23 Relation to change 4 and local continuation (one line)
 The worker's `<workerHome>/sessions/<taskId>` stays the resume source for the task (change 4 D6/D7); the host copy exists for history, search and audit. A finished worker session can already be forked locally with plain `pi --fork <hostFile>` (header cwd is the host path); a dashboard "continue locally" action that first checks out `refs/worker/<taskId>` is a follow-up. A local append to a merged file makes later merges of that id land as a conflict copy (D21), never as an overwrite.
+
+### D24 Model subscriptions: the worker adds a short-lived token, the container never sees it (durable)
+- Context: the operator uses a subscription login, not an API key. S6 proved that the access token alone (`ANTHROPIC_OAUTH_TOKEN`) runs a real model turn on another machine. It also put the token where a YOLO agent can read it, and pi resolves its credential once per process, so an env value cannot be renewed in a long session.
+- Choice:
+  - The server resolves the access token through its existing provider-auth storage, which refreshes under the `auth.json` lock. Only the host refreshes.
+  - It sends `{provider, accessToken, expiresAt}` in a `worker_model_token` frame to a worker that has `modelSubscription: true` and a live task, and only when the server itself observes TLS on that worker connection. It sends a new one before expiry.
+  - The worker holds the token in memory only. Its relay gains `/model/<provider>/*`, which forwards to that provider's fixed origin and replaces the authorization header.
+  - The container gets a placeholder credential and a generated `models.json` entry that sets only the provider's `baseUrl` to the relay route.
+  - Setting `modelSubscription` needs an operator confirm: tasks on this worker spend the subscription, and whoever controls the worker machine can use the token until it expires.
+  - Turning it off, stopping the last task or revoking the worker drops the token from worker memory and stops new ones. A token already sent stays valid at the provider until it expires.
+- Unproven: that pi accepts a placeholder of the subscription token's shape through a proxied `baseUrl`. Task 13.1 proves this first. Fallback: the S6 method, with the session limited to one token lifetime and a confirm that says the agent can read it.
+- Scope: Anthropic first, the only provider tried. The operator must check that the provider's terms allow this use.
+- Rejected: copying `auth.json` (two machines rotate one refresh token); env delivery as the default (readable by the agent, not renewable); sending every model request through the dashboard host (adds latency and ties model turns to its uptime).
 
 ## Failure modes
 

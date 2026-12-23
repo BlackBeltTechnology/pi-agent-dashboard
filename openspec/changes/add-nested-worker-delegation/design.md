@@ -10,7 +10,7 @@ See proposal.md (Why). Builds on `add-remote-worker-delegation` (core), which pr
 - the persisted task store `packages/server/src/worker/worker-task-store.ts` (JSON under `~/.pi/dashboard/workers/`)
 - the scheduler `worker-scheduler.ts`
 - the `remote-worker` spawn mechanism, correlated by `PI_DASHBOARD_SPAWN_TOKEN`
-- the per-task relay (core D6): per-task network `pi-task-<taskId>` with the relay on its gateway IP on Linux, loopback TCP on Docker Desktop. The relay forwards bridge WS and allows only `POST /api/ws-ticket` under `/api/*`.
+- the per-task relay (core D6): per-task network `pi-task-<taskId>` where a `pi-relay` forwarder sidecar pipes to the daemon. The relay forwards bridge WS and allows only `POST /api/ws-ticket` under `/api/*`.
 - host refs `refs/worker-snap/<taskId>` and `refs/worker/<taskId>`, worker branch `pi/<taskId>`, and a worker cache per repoKey `<workerHome>/cache/<repoKey>.git`, whose worktrees all share that one cache.
 
 What spike S5 proved and what it left open: `docs/research/remote-worker-delegation.md` § Spike S5. Spike code is a reference only: `pi-agent-dashboard-s4/packages/worker-spike-plugin/`.
@@ -80,7 +80,7 @@ Rejected: a `parentSessionId` field on the bridge message. That would be redunda
 
 Context: S5 left children running after their parent stopped. In cloudroom, children are torn down with their parent unless they are detached (`POST /v1/sessions/{id}/detach`).
 
-Choice: stopping, or a terminal transition of a task or host session, stops its descendants in post-order (deepest first). Each descendant goes through the core stop path, which makes a final return before `docker rm`, so no committed work is lost. Policy key `worker.nested.onParentExit: "stop" | "detach"`, default `"stop"`; `"detach"` promotes children to roots instead. Detach is operator-only (REST `POST /api/worker/tasks/:taskId/detach`, plus a browser message `worker_task_detach` at tier `control`). Detach re-bases the subtree: the detached node gets depth 0 and `rootId` = its own id, and each descendant gets `depth -= oldDepth` and `rootId` = the detached node. Budgets are recomputed from live tasks, never stored as counters.
+Choice: stopping, or a terminal transition of a task or host session, stops its descendants in post-order (deepest first). Each descendant goes through the core stop path, which makes a final return before `docker rm`, so no committed work is lost. Policy key `worker.nested.onParentExit: "stop" | "detach"`, default `"stop"`; `"detach"` promotes children to roots instead. Detach is operator-only (REST `POST /api/worker-tasks/:taskId/detach`, plus a browser message `worker_task_detach` at tier `control`). Detach re-bases the subtree: the detached node gets depth 0 and `rootId` = its own id, and each descendant gets `depth -= oldDepth` and `rootId` = the detached node. Budgets are recomputed from live tasks, never stored as counters.
 
 Rejected:
 - Orphaning children (S5 behaviour): leaks slots and budget with nobody listening.

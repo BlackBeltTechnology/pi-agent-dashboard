@@ -143,7 +143,7 @@ Blocked by: 8 (runtime integration with add-worker-session-broker D12 when prese
 
 - [ ] 9.1 Tests first: `requiredEnv` is resolved per worker against the vault bindings and change 4's `vaultDelivery` → `bound`/`unbound`, with no value ever read into the agent-home path (vault read spy). Expose it in `worker_task_status` and the policy GET. Verify on the route seam.
 - [ ] 9.2 Security test across groups 1–8: run a full sync over a fixture agent dir with `auth.json`, `mcp-auth.json`, `plugin-credentials.json` containing sentinel values, and assert that no sentinel appears in the mirror objects, bundles, chunk packs, task home, exports or logs.
-- [ ] 9.3 Run the `security-hardening` review on D10 (OAuth non-goal, no file synthesis) and record the findings.
+- [ ] 9.3 Run the `security-hardening` review on D10 (refresh tokens never delivered, no file synthesis) and record the findings.
 
 ## 10. UI: sync status, conflicts, provenance review, rollback
 
@@ -183,6 +183,16 @@ Blocked by: 1, 2 (the protocol codec, flag/policy route and per-task mount seam)
 - [ ] 12.9 Budget gate (`performance-optimization`): on a 4 GB+ synthetic history, measure the cold ship once, then a day of synthetic appends: warm sync transfers only appended bytes (plus framing) and completes ≤ 2 s p95 on LAN; manifest refresh reads no unchanged file. Record the results in this change. Log one `worker.agentHome` line per history sync and merge (files, bytes, ranges, ms, outcome; no content).
 - [ ] 12.10 Run the `security-hardening` review on history (default `none`, filter applied host-side, untrusted JSONL handling, no overwrite, audit log, the no-redaction statement in the confirm) and record the findings.
 - [ ] 12.11 Update AGENTS.md rows for `packages/server/src/worker/agent-home/history/`, `packages/worker/src/agent-home/`, `packages/shared/src/` and `packages/server/src/session/` (scanner/discovery sidecars); verify `kb dox lint` is clean.
+
+## 13. Model subscriptions through the worker relay
+
+Blocked by: none
+
+- [ ] 13.1 Spike first: pi with a placeholder credential and a proxied `baseUrl`, a relay that swaps the authorization header, one real turn, then a second turn after the relay's token is replaced without restarting pi. If it fails, use the D24 fallback and revise the spec before 13.2.
+- [ ] 13.2 Tests first (seam: worker-ws-handler with a fake socket): `worker_model_token` is sent only with opt-in + live task + observed TLS, renewed before expiry, never contains a refresh token, and stops on opt-out or revoke. Then implement on top of the existing provider-auth refresh.
+- [ ] 13.3 Tests first (seam: relay HTTP): `/model/<provider>/*` reaches only that provider's fixed origin, replaces the authorization header, streams responses, and answers 503 `model_token_unavailable` without a token. Verify that no token appears in logs, `docker inspect`, container files or worker state on disk.
+- [ ] 13.4 Opt-in with confirm in Settings › Workers (`modelSubscription`, tier `operate`) and task-card state; verify route and component tests.
+- [ ] 13.5 Run `security-hardening` and `doubt-driven-review` on D24 and record the findings.
 
 ## Workflow follow-up
 

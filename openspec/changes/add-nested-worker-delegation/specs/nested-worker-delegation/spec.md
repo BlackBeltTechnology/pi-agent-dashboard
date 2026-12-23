@@ -145,7 +145,7 @@ Stopping a task or host session that has live child tasks SHALL stop all of its 
 - **THEN** its live children are stopped
 
 ### Requirement: Operator can detach a child into a root
-The server SHALL provide a detach operation (`POST /api/worker/tasks/:taskId/detach`, and a browser action at tier `control`). It SHALL make the task a root: `parentId` null, `rootId` = own id, depth 0, with its descendants re-based. It SHALL count the detached subtree against its own tree budget and stop reports to the old parent. Detaching a root SHALL be a no-op.
+The server SHALL provide a detach operation (`POST /api/worker-tasks/:taskId/detach`, and a browser action at tier `control`). It SHALL make the task a root: `parentId` null, `rootId` = own id, depth 0, with its descendants re-based. It SHALL count the detached subtree against its own tree budget and stop reports to the old parent. Detaching a root SHALL be a no-op.
 
 #### Scenario: Detached child survives parent stop
 - **WHEN** an operator detaches a child and then stops its former parent
