@@ -63,12 +63,15 @@ function previewOf(op: Operation, key: string): PreviewResult {
   };
 }
 
-/** Only a ticket of another repository has an address, and only the body of `relations.md` holds it. */
+/** `[key](url)` as `relations.md` writes it: a table row for a named direction, a list item for a child, alone for the parent. */
+const ADDRESS = /^(?:\| (\S+) \| |(- ))?\[([^\]\n]+)\]\((https:[^()\s]+)\)/gim;
+
+/** Only a ticket of another repository has an address, and only the body of the file holds it. */
 function relationsOf(files: FolderFiles): TicketRelation[] {
   const { data } = frontmatterOf(files, "relations.md");
-  const urls = new Map([...(files["relations.md"] ?? "").matchAll(/\[([A-Z][A-Z0-9]*-\d+)\]\((https?:[^()\s]+)\)/g)].map(([, key, url]) => [key, url]));
+  const urls = new Map([...(files["relations.md"] ?? "").matchAll(ADDRESS)].map(([, rel, item, key, url]) => [`${rel ?? (item ? "child" : "parent")} ${key}`, url]));
   return relationsIn(data).map(({ rel, key }) => {
-    const url = urls.get(key);
+    const url = urls.get(`${rel} ${key}`);
     return { rel, key, ...(url === undefined ? {} : { url }) };
   });
 }

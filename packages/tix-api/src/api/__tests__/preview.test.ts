@@ -40,6 +40,17 @@ describe("preview (B11)", () => {
     expect(partial).toEqual({ comments: { shown: 2, total: 2 }, omitted: ["history", "changes", "prs", "commits", "attachments"] });
   });
 
+  it("gives every relation its own address, as show does", async () => {
+    const at = (key: string, path: string) => ({ key, url: `https://example.com/${path}/${key}` });
+    const { show, full } = await previewed({
+      links: { parent: [at("MY_PROJ-7", "a")], child: [at("MY_PROJ-8", "b"), "T-3"], blocks: [at("ABC-1", "c"), "T-2"], relates_to: [at("ABC-1", "d")] },
+      events: [{ op: "link", commit: "judo@3f2c1d0", url: "https://github.com/o/judo/commit/3f2c1d0" }],
+    });
+    const sorted = (list: typeof show.relations) => list.toSorted((a, b) => `${a.rel} ${a.key}`.localeCompare(`${b.rel} ${b.key}`));
+    expect(sorted(show.relations)).toEqual(sorted(full.relations));
+    expect(show.relations.filter((r) => r.url)).toHaveLength(4);
+  });
+
   it("cuts a description at a line break before 16,000 characters", async () => {
     const lines = LINE.repeat(159);
     const fits = `${lines}${"y".repeat(99)}`;

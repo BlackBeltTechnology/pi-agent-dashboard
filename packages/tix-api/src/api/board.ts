@@ -27,7 +27,7 @@ export async function board(op: Operation, options: BoardOptions = {}): Promise<
 
 function requested(keys: unknown): string[] {
   if (!Array.isArray(keys)) throw usage("`keys` must be a list of ticket keys");
-  return [...new Set(keys.map(checkKey))].sort(compareKeys);
+  return [...new Set(Array.from(keys, checkKey))].sort(compareKeys);
 }
 
 /** A folder that may not be looked at is there: its reader says what is wrong with it. */

@@ -192,6 +192,13 @@ describe("unreadable tickets", () => {
     await fails(tickets.list(), "io");
   });
 
+  it("do not hide that the system is out of files", async () => {
+    const world = await World.create({ "T-1": {}, "T-2": {} }, { origin: false });
+    const readAsync = () => Promise.reject(Object.assign(new Error("too many open files"), { code: "EMFILE" }));
+    const error = await fails((await world.open({}, world.seams({ fs: { readAsync } }))).board(), "io");
+    expect(error.details.errno).toBe("EMFILE");
+  });
+
   it("do not include one that was read during a write (B8)", async () => {
     const world = await World.create({ "T-1": {}, "T-2": {} }, { origin: false });
     let reads = 0;
@@ -235,7 +242,7 @@ describe("by keys (B10)", () => {
   it("refuses what is no list of keys", async () => {
     const world = await World.create({ "T-1": {} }, { origin: false });
     const tickets = await world.open();
-    for (const keys of [["../x"], ["t-1"], [1], "T-1", null]) await fails(tickets.board({ keys } as object), "usage");
+    for (const keys of [["../x"], ["t-1"], [1], new Array(1), "T-1", null]) await fails(tickets.board({ keys } as object), "usage");
     await fails(tickets.board({ key: ["T-1"] } as object), "usage");
   });
 });

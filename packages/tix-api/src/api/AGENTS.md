@@ -25,7 +25,7 @@ Ticket operations, export `./api`. No ambient input: no `process.env` (only `exe
 | `open.ts` | `openRoot` (superproject from submodule, tree mode), handle = one `Operation` per call. See change: add-ticket-api. |
 | `operation.ts` | `Operation`: signal until first write, `git` with limit only under lock, symlink-refusing reads; `readFolderAsync` = same checks, async read. See change: add-ticket-api, add-ticket-api-board-reads. |
 | `preview.ts` | `preview(key)`: description ≤ 16,000, latest 20 comments ≤ 4,000 each, cut at line break, fence closed; `partial`. Never reads events or config. See change: add-ticket-api-board-reads. |
-| `read.ts` | `list`, `show`, `revisionOf`. `readStates`: ≤ `PARALLEL_READS` (32) tickets at once, results + error as one by one, key order; damaged file re-read once after 50 ms; `problem` may quote file, `reason` never. See change: add-ticket-api, add-ticket-api-board-reads. |
+| `read.ts` | `list`, `show`, `revisionOf`. `readStates`: for `list`, `next`, `board`: ≤ `PARALLEL_READS` (32) tickets at once, results + error as one by one, key order; damaged file re-read once after 50 ms; `problem` may quote file, `reason` never. See change: add-ticket-api, add-ticket-api-board-reads. |
 | `registry.ts` | `<git-common-dir>/tix/`: `keys`, `claims` (JSON lines) under `keys.lock`. None in tree mode. See change: add-ticket-api. |
 | `render.ts` | Ids, event/comment/row text; closes open code fences; `ticketSource` for `regenerate`; `wholeCharacters` = cut that splits no grapheme. See change: add-ticket-api, add-ticket-api-board-reads. |
 | `repair.ts` | `validate --fix-derived` / `--fix`: journal replay, temp cleanup, re-derive, former names, `key_roles` edit that keeps other bytes. See change: add-ticket-api. |

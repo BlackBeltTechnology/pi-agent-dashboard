@@ -50,7 +50,7 @@ const { show, partial } = await tickets.preview("JNG-7");                // when
 - **`board`** returns the workflow a board needs (`config`: active states with their categories, labels, ranks, active priorities, former names) and one record per ticket, from one read. A record is the ticket's `list` entry plus `relationCount` and `commentCount`. `status`, `type` and `priority` are as written: look a former name up in `config.formerNames`.
 - **Tickets without a record** are in `unreadable`. The reason never quotes the ticket. With `keys`, only those tickets are read, and a key without a folder is in `missing`.
 - **A config that cannot be used** rejects with `validation-failed` and the same `details.cause` as a search.
-- **`preview`** returns the description cut before 16,000 characters, the relations and the latest 20 comments, each cut before 4,000 characters and then marked `shortened`. `partial` says what is missing. It checks nothing against the events.
+- **`preview`** returns the description cut before 16,000 characters, the relations and the latest 20 comments, each cut before 4,000 characters and then marked `shortened`. `partial` says what is missing. A relation has its `url` only when its key is of another repository. It checks nothing against the events.
 
 ### In a server
 

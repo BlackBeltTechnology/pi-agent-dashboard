@@ -106,6 +106,9 @@ export function readState(op: Operation, rules: Rules, key: string, withComments
   return stateIn(files, rules, key, withComments);
 }
 
+/** The system is short of something: no fault of the ticket that happened to be read. */
+const SHORTAGE: ReadonlySet<unknown> = new Set(["EMFILE", "ENFILE", "ENOMEM"]);
+
 const BATCH = 200;
 /** Tickets read at once. Each has one file open at a time. */
 export const PARALLEL_READS = 32;
@@ -149,7 +152,7 @@ export async function readStates(op: Operation, rules: Rules, { keys = op.ticket
     try {
       files = await op.readFolderAsync(key, STATE_FILES);
     } catch (error) {
-      if (tolerant && error instanceof TicketError && error.code === "io") return damaged(key, `tickets/${key} cannot be read (${error.details.errno ?? "unknown error"})`);
+      if (tolerant && error instanceof TicketError && error.code === "io" && !SHORTAGE.has(error.details.errno)) return damaged(key, `tickets/${key} cannot be read (${error.details.errno ?? "unknown error"})`);
       return unreadFolder(key, error);
     }
     return stateIn(files, rules, key, withComments);

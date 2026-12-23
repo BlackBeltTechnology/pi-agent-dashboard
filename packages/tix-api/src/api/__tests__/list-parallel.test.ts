@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { jngTree, writeTree } from "../../../test-support/generator.js";
@@ -45,7 +45,8 @@ describe("the whole-tree reader", () => {
     const { tickets, warnings } = await (await world.open({}, world.seams({ fs: { readAsync } }))).list();
     expect(warnings).toHaveLength(10);
     const lines = [...tickets, ...warnings].map((entry) => JSON.stringify(entry));
-    await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot("fixtures/list-one-by-one.jsonl");
+    // No snapshot: `vitest -u` must not rewrite it.
+    expect(`${lines.join("\n")}\n`).toBe(readFileSync(new URL("./fixtures/list-one-by-one.jsonl", import.meta.url), "utf8"));
   });
 
   it("fails with the error of the first ticket in key order, as one-by-one reading does", async () => {
