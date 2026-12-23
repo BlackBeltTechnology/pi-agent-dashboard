@@ -4,7 +4,7 @@ import { decodeFolderPath, encodeFolderPath } from "@blackbelt-technology/dashbo
 import { __resetFolderProjectsForTests, withUiPrimitiveProvider } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { type CardSectionPrefs, cardSectionFolderKey } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { render } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -78,7 +78,11 @@ export interface DashboardOptions extends Routes {
   loaded?: boolean;
   /** Folders of the sidebar; none without them. */
   sidebar?: string[];
+  /** `ui:markdown-content`; a stand-in shows the source. */
+  Markdown?: ComponentType<{ content: string }>;
 }
+
+const PlainMarkdown = ({ content }: { content: string }) => <div data-testid="markdown">{content}</div>;
 
 function Folder({ cwd }: { cwd: string }) {
   const visible = usePluginSectionFilter("pill", cardSectionFolderKey(cwd));
@@ -89,7 +93,7 @@ function Folder({ cwd }: { cwd: string }) {
   );
 }
 
-export function dashboard({ path, prefs = {}, loaded, sidebar = [], ...routes }: DashboardOptions) {
+export function dashboard({ path, prefs = {}, loaded, sidebar = [], Markdown = PlainMarkdown, ...routes }: DashboardOptions) {
   const requests: string[] = [];
   const methods = new Set<string>();
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -120,7 +124,6 @@ export function dashboard({ path, prefs = {}, loaded, sidebar = [], ...routes }:
   registry.addClaim({ ...claim, slot: "shell-overlay-route", path: "/folder/:encodedCwd/tickets/*?", Component: BoardRoute as never });
   const memory = memoryLocation({ path, record: true });
   const shell = { fetch: fetcher as typeof fetch, wsUrl: async () => "", encodeFolder: encodeFolderPath, decodeFolder: decodeFolderPath, returnTarget: createReturnTargetStore() };
-  const Markdown = ({ content }: { content: string }) => <div data-testid="markdown">{content}</div>;
   const tree = (children: ReactNode, connection: "connected" | "disconnected" = "connected") => (
     <Router hook={memory.hook} searchHook={memory.searchHook}>
       <CardSectionsProvider value={{ prefs, ...(loaded === undefined ? {} : { loaded }) }}>

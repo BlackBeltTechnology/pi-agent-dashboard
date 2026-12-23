@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, wr
 import { join } from "node:path";
 import { openTickets } from "@blackbelt-technology/tix-api/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveFolderProject } from "../../../../server/src/lib/folder-project.js";
 import { boardResult, editFile, fakeApi, type Json, move, rawTicket, removeTempDirs, tempDir, ticketFile, ticketFolder, writeTicket } from "../../__tests__/fixtures/tickets.js";
 import { API } from "../routes.js";
 import { boardServer, closeBoards } from "./harness.js";
@@ -47,6 +48,15 @@ describe("detection", () => {
     for (let i = 0; i < 2; i++) expect((await server.get("summary", { cwd })).body).toEqual({ isTicketRepo: true, root: cwd });
     expect(server.index.size).toBe(0);
     expect(server.workers.index).toBe(0);
+  });
+
+  it("E5: the marker is found beside 6,322 ticket folders", async () => {
+    const cwd = ticketFolder({ tickets: {} });
+    for (let i = 1; i <= 6_322; i++) mkdirSync(join(cwd, `tickets/T-${i}`));
+    const { "pi-dashboard-plugin": manifest } = JSON.parse(readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8"));
+    const sources = [{ pluginId: manifest.id, priority: manifest.priority, projectTypes: manifest.projectTypes }];
+    expect((await resolveFolderProject(cwd, sources)).types).toEqual(["tix-tickets"]);
+    expect((await boardServer({ known: [cwd] }).get("summary", { cwd })).body.isTicketRepo).toBe(true);
   });
 
   it("the summary counts open tickets once the board was built", async () => {

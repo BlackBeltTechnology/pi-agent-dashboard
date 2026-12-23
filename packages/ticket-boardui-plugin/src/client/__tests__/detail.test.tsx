@@ -2,6 +2,8 @@
 /** The ticket panel (test-plan E36–E38, F23). */
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MarkdownContent } from "../../../../client/src/components/preview/MarkdownContent.js";
+import { ThemeProvider } from "../../../../client/src/components/settings/ThemeProvider.js";
 import type { TicketResponse } from "../../shared/types.js";
 import { sectionsOf } from "../detail-sections.js";
 import { boardOf, boardPath, card, dashboard, layOut } from "./harness.js";
@@ -12,6 +14,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const HostMarkdown = ({ content }: { content: string }) => (
+  <ThemeProvider>
+    <MarkdownContent content={content} />
+  </ThemeProvider>
+);
 
 const CARD = card("T-1", { commentCount: 4, parent: "T-9", status: "in-review" });
 const SHOW = {
@@ -68,6 +76,22 @@ describe("sections", () => {
     expect(within(rows[2]).getByRole("button", { name: "Copy path attachments/58123-screenshot.png" })).toBeTruthy();
     for (const row of [rows[0], rows[3]]) expect(within(row).queryByRole("button")).toBeNull();
     expect(panel.querySelector("img, script")).toBeNull();
+  });
+
+  it("E36: ticket markdown goes through the host's sanitizing renderer", async () => {
+    const description = "Fine\n\n<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n[a](javascript:alert(1))";
+    dashboard({ path: boardPath("/T-1"), Markdown: HostMarkdown, board: () => boardOf([CARD]), ticket: () => ({ card: CARD, show: { description, comments: [{ ...SHOW.comments[0], body: description }] } }) });
+    const section = await screen.findByTestId("ticket-description");
+    await waitFor(() => expect(section.textContent).toContain("Fine"));
+    for (const part of [section, screen.getByTestId("ticket-comments")]) {
+      expect(part.querySelector("script")).toBeNull();
+      for (const element of part.querySelectorAll("*")) {
+        for (const { name, value } of element.attributes) {
+          expect(name).not.toMatch(/^on/);
+          expect(value).not.toMatch(/^javascript:/i);
+        }
+      }
+    }
   });
 
   it("E37: a missing or unknown section leaves the others", async () => {
