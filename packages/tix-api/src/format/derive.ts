@@ -192,7 +192,7 @@ export function conflictDiagnostic(text: string, file: string): Diagnostic | und
   return at && diag("conflict-marker", file, "git conflict markers", { line: at[0] + 1 });
 }
 
-const DERIVED_TICKET_KEYS = "parent status status_category resolution assignee updated resolved".split(" ");
+export const DERIVED_TICKET_KEYS = "parent status status_category resolution assignee updated resolved".split(" ");
 /** `push(...items)` passes every item as an argument, which overflows the stack for long lists. */
 function append<T>(list: T[], items: readonly T[]): void {
   for (const item of items) list.push(item);
@@ -341,23 +341,29 @@ const FACTS_LINE =
   /^(?:Created \d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}Z)?(?: · Updated \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?|Updated \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)(?: · Resolved \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?$/;
 const PARENT_LINE = /^Parent: \[[^\]]*\]\([^)]*\)$/;
 
-/** `# <title>`, blank, facts, optional `Parent:` line, then the description as it was. */
-function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"]): string {
-  const lines = ticket.body.split("\n");
+/** The title line of a `ticket.md` body, if it has one, and the description below the derived lines. */
+export function splitTicketBody(body: string): { titleLine?: string; description: string } {
+  const lines = body.split("\n");
   let at = 0;
   const skipBlank = () => {
     while (at < lines.length && lines[at].trim() === "") at++;
   };
   skipBlank();
   const titled = lines[at]?.startsWith("# ") || lines[at] === "#";
-  const title = titled ? lines[at++] : `# ${ticket.data?.title ?? ""}`;
+  const titleLine = titled ? lines[at++] : undefined;
   skipBlank();
   // Only right below a facts line is a Parent line the derived one; elsewhere it is part of the description.
   if (FACTS_LINE.test((lines[at] ?? "").trimEnd())) {
     at++;
     if (PARENT_LINE.test((lines[at] ?? "").trimEnd())) at++;
   }
-  const rest = lines.slice(at).join("\n");
+  return { titleLine, description: lines.slice(at).join("\n") };
+}
+
+/** `# <title>`, blank, facts, optional `Parent:` line, then the description as it was. */
+function renderTicketBody(ticket: ParsedFrontmatter, derived: Derived["ticket"]): string {
+  const { titleLine, description: rest } = splitTicketBody(ticket.body);
+  const title = titleLine ?? `# ${ticket.data?.title ?? ""}`;
   const head = [title, "", derived.facts, ...(derived.parentLine ? [derived.parentLine] : [])].join("\n");
   if (rest.trim() === "") return `${head}\n`;
   return `${head}\n${rest.startsWith("\n") ? "" : "\n"}${rest}${rest.endsWith("\n") ? "" : "\n"}`;

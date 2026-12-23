@@ -1,0 +1,86 @@
+import { spawnSync } from "node:child_process"; // ban:child_process-ok (test: which modules a fresh process loads)
+import { mkdirSync, renameSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { fails, rulesOf, snapshot, World } from "../../../test-support/world.js";
+
+/** Move an entry out of the tree and leave a symlink to it. */
+function link(world: World, path: string): string {
+  const outside = join(world.base, "outside", path.replaceAll("/", "_"));
+  mkdirSync(join(outside, ".."), { recursive: true });
+  renameSync(world.path(path), outside);
+  symlinkSync(outside, world.path(path));
+  return outside;
+}
+
+describe("reads (A8)", () => {
+  it("change nothing below the root", async () => {
+    const world = await World.create({ "T-1": {}, "T-2": {} });
+    const tickets = await world.open();
+    const before = snapshot(world.root);
+    await tickets.show("T-1");
+    await tickets.list();
+    await tickets.validate();
+    expect(snapshot(world.root)).toEqual(before);
+  });
+
+  it.each(["tickets/T-1/events.jsonl", "tickets/T-1", "tickets/config.yaml", "tickets/T-1/ticket.md"])("do not follow a symlink at %s, and neither do writes", async (path) => {
+    const world = await World.create({ "T-1": {}, "T-2": {} });
+    const outside = link(world, path);
+    const seams = world.seams();
+    const tickets = await world.open({}, seams);
+    const before = [world.snapshot(), snapshot(join(world.base, "outside"))];
+    const inTicket = path.includes("T-1");
+    for (const run of [() => tickets.show("T-1"), () => tickets.move("T-1", "done"), () => tickets.validate(), () => tickets.note("T-1", "x")]) {
+      const error = await fails(run(), "validation-failed");
+      expect(rulesOf(error)).toContain(`symlink ${path.replace("tickets/", "")}`);
+    }
+    if (inTicket) {
+      const { tickets: found, warnings } = await tickets.list();
+      // The list does not read events.
+      const skipped = !path.endsWith("events.jsonl");
+      expect(found.map((t) => t.key)).toEqual(skipped ? ["T-2"] : ["T-1", "T-2"]);
+      expect(warnings.map((w) => [w.code, w.key])).toEqual(skipped ? [["ticket-unreadable", "T-1"]] : []);
+      expect((await tickets.search("ticket")).hits.map((h) => h.key)).toEqual(skipped ? ["T-2"] : ["T-2", "T-1"]);
+      await tickets.move("T-2", "done");
+    } else await fails(tickets.list(), "validation-failed");
+    expect(seams.reads.some((read) => read.startsWith(outside))).toBe(false);
+    if (!inTicket) expect([world.snapshot(), snapshot(join(world.base, "outside"))]).toEqual(before);
+    expect(snapshot(join(world.base, "outside"))).toEqual(before[1]);
+  });
+
+  it("nor at tickets/ or the lock", async () => {
+    const world = await World.create({ "T-1": {} });
+    world.write("tickets/.lock", "theirs");
+    const outside = link(world, "tickets/.lock");
+    const tickets = await world.open();
+    expect((await tickets.show("T-1")).key).toBe("T-1");
+    expect(rulesOf(await fails(tickets.move("T-1", "done"), "validation-failed"))).toEqual(["symlink .lock"]);
+    expect(snapshot(join(outside, ".."))).toEqual({ "/tickets_.lock": expect.any(String) });
+
+    const whole = await World.create({ "T-1": {} });
+    link(whole, "tickets");
+    const handle = await whole.open();
+    for (const run of [() => handle.show("T-1"), () => handle.list(), () => handle.validate(), () => handle.note("T-1", "x"), () => handle.search("x")]) {
+      expect((await fails(run(), "validation-failed")).message).toContain("tickets");
+    }
+  });
+
+  it("load the database module with the first search only", async () => {
+    const world = await World.create({ "T-1": {} });
+    const script = `
+      const loaded = () => process.moduleLoadList.some((m) => m === "NativeModule sqlite");
+      const { openTickets } = await import(${JSON.stringify(fileURLToPath(new URL("../index.ts", import.meta.url)))});
+      const tickets = await openTickets({ root: ${JSON.stringify(world.root)}, identity: { login: "levente" } });
+      const seen = [loaded()];
+      await tickets.move("T-1", "done");
+      await tickets.list();
+      seen.push(loaded());
+      await tickets.search("ticket");
+      seen.push(loaded());
+      console.log(JSON.stringify(seen));`;
+    const { stdout, stderr } = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], { env: { ...world.env(), NODE_OPTIONS: "" }, encoding: "utf8", cwd: import.meta.dirname });
+    expect(JSON.parse(stdout || JSON.stringify(stderr))).toEqual([false, false, true]);
+  });
+});
