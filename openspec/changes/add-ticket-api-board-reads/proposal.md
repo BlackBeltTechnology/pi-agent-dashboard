@@ -24,7 +24,7 @@ None.
 
 ### Modified Capabilities
 
-- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read agrees with list", "Board config", "Board config tones", "Board read with an unusable config", "Unreadable tickets", "Board read by keys", "Ticket preview", "Ticket preview limits" and "Whole-tree reads run in parallel".
+- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read agrees with list", "Board config", "Board read with an unusable config", "Unreadable tickets", "Board read by keys", "Ticket preview", "Ticket preview limits" and "Whole-tree reads run in parallel".
 
 ## Discipline Skills
 

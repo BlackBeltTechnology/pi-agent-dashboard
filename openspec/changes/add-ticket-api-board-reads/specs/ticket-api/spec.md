@@ -29,13 +29,6 @@ The ticket summary fields of a `board` record SHALL equal those of the entry `li
 - **WHEN** the workflow lists `blocked` with `retired: true`
 - **THEN** neither `states` nor `stateRank` SHALL contain `blocked`
 
-### Requirement: Board config tones
-`tones` SHALL be returned only when the validated config carries it, limited to active states and the tones `success`, `info`, `warning`, `error` and `neutral`.
-
-#### Scenario: Unknown tone dropped
-- **WHEN** the repo schema admits `workflow.tones` and the config sets `{in-review: warning, gone: error}` with `gone` not an active state
-- **THEN** `tones` SHALL be `{in-review: "warning"}`
-
 ### Requirement: Board read with an unusable config
 When `config.yaml` or its schema cannot be used, `board` SHALL reject with `validation-failed`, the format's diagnostics and the `details.cause` that a search gives, and SHALL read no ticket.
 

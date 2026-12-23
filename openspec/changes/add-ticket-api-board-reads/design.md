@@ -47,7 +47,6 @@ interface BoardConfig {
   states: { name: string; category: string }[];  // active, in configured order
   initial: string; start: string; ready: string;
   labels?: Record<string, string>;
-  tones?: Record<string, string>;
   stateRank: Record<string, number>;
   priorities: string[];                         // active, highest first
   formerNames: Record<"status" | "type" | "priority", Record<string, string>>;
@@ -64,7 +63,6 @@ interface BoardConfig {
 - **A record says what `tix list` says** (decided 2026-12-23, user). Its summary fields equal the `list` entry of the same ticket: `status`, `type` and `priority` stay as written, also when they are a `formerly` or retired name, and no ticket is checked against its repo schema. `tix validate` finds such tickets and `tix validate --fix` renames former names. The caller uses `formerNames` to find the column of a former status.
   - *Rejected:* current names and a schema check in `board` only. The board and `tix list` would then disagree about the same ticket.
 - A ticket has no record exactly when `list` skips it: a file cannot be read or parsed, or is a symlink or not a regular file. It is listed in `unreadable` with a plain-text reason that never quotes file content. A read or parse failure is retried once, as in the existing reader. A status without a column (unknown or retired) still gives a record; that the board has no place for it is the board's own rule.
-- `tones` is returned only when the validated config has it, limited to active states and the five known tones (`success`, `info`, `warning`, `error`, `neutral`).
 - The done window, the payload limits and the cap on reported tickets stay in the board: they are display rules.
 
 ### D3 — `preview` for a ticket that is too large
