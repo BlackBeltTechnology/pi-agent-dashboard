@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: calm-sidebar-and-session-header
+    reason: provides the FactLine component, the session row and the folder section this change fills
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related:
+  - change: agent-teams-docked-panel
+    reason: also changes agent-teams client surfaces
