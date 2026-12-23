@@ -172,6 +172,22 @@ describe("stale locks (E12)", () => {
     }
   });
 
+  it("on Windows a directory that refuses the lock ends in an error, not in a loop", async () => {
+    const world = await World.create({ "T-1": {} });
+    const seams = world.seams({
+      platform: "win32",
+      fs: {
+        create: (path, data) => {
+          if (path.endsWith("/.lock")) throw Object.assign(new Error("EPERM: denied"), { code: "EPERM" });
+          nodeFs.create(path, data);
+        },
+      },
+    });
+    const error = await fails((await world.open({ lockTimeoutMs: 300 }, seams)).note("T-1", "x"), "io");
+    expect(error.message).toContain("denied");
+    expect(seams.clock.sleeps).toEqual([100, 100, 100]);
+  });
+
   it("a writer that moved away a newer lock puts it back", async () => {
     const world = await World.create({ "T-1": {} });
     hold(world, { pid: 4242, host: HERE }, 0);

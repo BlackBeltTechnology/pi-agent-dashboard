@@ -67,6 +67,7 @@ const LIST_FIELDS: Record<Exclude<keyof ListOptions, "filters">, FilterField> = 
 /** The short options of `list` as filters, before the given ones. */
 export function listFilters(options: ListOptions): TicketFilter[] {
   checkOptions(options, [...Object.keys(LIST_FIELDS), "filters"], "list");
+  if (options.filters !== undefined && !Array.isArray(options.filters)) throw usage("`filters` must be a list");
   const short = Object.entries(LIST_FIELDS).flatMap(([option, field]): TicketFilter[] => {
     const value = options[option as keyof typeof LIST_FIELDS];
     return value === undefined ? [] : [{ field, op: "eq", value }];

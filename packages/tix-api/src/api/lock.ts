@@ -13,6 +13,8 @@ const IDLE = 2 * 60_000;
 const IDLE_ALIVE = 10 * 60_000;
 const DEFAULT_TIMEOUT = 10_000;
 const WINDOWS_RETRY = 1_000;
+/** Stale locks broken without waiting in between; more in a row mean that breaking does not work here. */
+const MOST_BROKEN = 5;
 
 interface LockRecord {
   pid: number;
@@ -90,8 +92,8 @@ export class Lock {
     }
   }
 
-  /** One attempt; `undefined` when somebody has the lock. Any other failure leaves no file that would block others. */
-  private static create(seams: Seams, path: string): Lock | undefined {
+  /** One attempt. Returns why it was refused when somebody has the lock. Any other failure throws, and leaves no file. */
+  private static create(seams: Seams, path: string): Lock | { refused: unknown } {
     const { fs, clock } = seams;
     const token = randomBytes(12).toString("hex");
     const record: LockRecord = {
@@ -108,8 +110,8 @@ export class Lock {
       fs.touch(path, clock.now());
       return new Lock(seams, path, token);
     } catch (error) {
-      // On Windows a lock that is being deleted answers `EPERM`.
-      if (!created && (codeOf(error) === "EEXIST" || (seams.platform === "win32" && codeOf(error) === "EPERM"))) return undefined;
+      // On Windows a lock that is being deleted answers `EPERM`, and so does a directory that may not be written.
+      if (!created && (codeOf(error) === "EEXIST" || (seams.platform === "win32" && codeOf(error) === "EPERM"))) return { refused: error };
       try {
         // Ours, or cut short by the same failure.
         if (created || !readRecord(seams, path)) fs.unlink(path);
@@ -129,20 +131,22 @@ export class Lock {
     const { fs, clock } = seams;
     const timeout = op.tree.options.lockTimeoutMs ?? DEFAULT_TIMEOUT;
     const start = clock.now();
-    for (;;) {
+    for (let broken = 0; ; ) {
       op.checkpoint();
       const own = Lock.create(seams, path);
-      if (own) return own;
+      if (own instanceof Lock) return own;
       const stat = fs.stat(path);
-      if (!stat) continue;
-      if (stat.type !== "file") throw new TicketError("io", `${path} is no regular file`);
-      const holder = readRecord(seams, path);
-      if (isStale(seams, holder, stat.mtimeMs)) {
+      if (stat && stat.type !== "file") throw new TicketError("io", `${path} is no regular file`);
+      const holder = stat && readRecord(seams, path);
+      if (stat && broken < MOST_BROKEN && isStale(seams, holder, stat.mtimeMs)) {
+        broken++;
         await breakLock(seams, path, holder?.token, brokenDirectory);
         continue;
       }
       const waited = clock.now() - start;
       if (waited >= timeout) {
+        // Nobody holds it, so this is no matter of waiting.
+        if (!stat && codeOf(own.refused) !== "EEXIST") throw asIo(own.refused, `creating ${path}`);
         const who = holder ? `process ${holder.pid} on ${holder.host} since ${holder.started}` : "an unknown process";
         throw new TicketError("lock-busy", `${basename(path)} is held by ${who}`, { path, ...(holder ? { pid: holder.pid, host: holder.host, started: holder.started } : {}) });
       }

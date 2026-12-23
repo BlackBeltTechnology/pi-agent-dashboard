@@ -51,6 +51,22 @@ describe.skipIf(!lfs.run)("attach (needs git-lfs)", () => {
     expect(world.snapshot()).toEqual(before);
   });
 
+  it("stages a file whose name the repository ignores", async () => {
+    const { world, file } = await withFile("server.log");
+    world.write(".gitignore", `${world.read(".gitignore")}*.log\n`);
+    const { attachment } = await (await world.open()).attach("T-1", file);
+    const path = `tickets/T-1/${attachment.location}`;
+    expect(world.git("diff", "--cached", "--name-only")).toBe(path);
+    expect((await (await world.open()).validate()).diagnostics).toEqual([]);
+
+    const failed = { code: 128, stdout: Buffer.alloc(0), stderr: "fatal", timedOut: false, aborted: false, missing: false };
+    const seams = world.seams({ exec: (args) => (args[0] === "add" ? Promise.resolve(failed) : undefined) });
+    const { details } = await fails((await world.open({}, seams)).attach("T-1", file), "external-tool");
+    expect(details.retry).toBe(`git add -f -- ${details.location}`);
+    world.git(...(details.retry as string).split(" ").slice(1));
+    expect((await (await world.open()).validate()).diagnostics).toEqual([]);
+  });
+
   it("uses no shell for a hostile name, and stages outside the lock without a limit (E36)", async () => {
     const { world, file } = await withFile("docs/a b;$(id).png");
     const lockHeld: Record<string, boolean> = {};

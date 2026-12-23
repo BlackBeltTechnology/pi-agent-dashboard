@@ -37,6 +37,8 @@ export async function edit(op: Operation, key: string, changes: EditChanges, opt
   checkOptions(changes, CHANGES, "edit");
   checkOptions(options, ["expect"], "edit");
   if (Object.values(changes).every((v) => v === undefined)) throw usage("edit needs at least one change");
+  // Any key name may be given here; which ones the repo has is checked against its schema.
+  if (changes.set !== undefined) checkOptions(changes.set, Object.keys(changes.set ?? {}), "`set`");
   const { expect } = options;
   if (expect !== undefined && !/^[0-9a-f]{64}$/.test(String(expect))) throw usage("`expect` must be the `revision` of a `show` result");
   const parent = changes.parent === undefined ? undefined : changes.parent === null || changes.parent === "" ? "" : checkKey(changes.parent);

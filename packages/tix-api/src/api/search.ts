@@ -48,7 +48,7 @@ export async function search(op: Operation, query: string, options: SearchOption
   const terms = termsOf(text);
   if (terms.length === 0) throw usage("the query holds no word; list tickets without a query with `list`");
   const rules = usableRules(op);
-  const filters = compileFilters(op, rules, options.filters ?? []);
+  const filters = compileFilters(op, rules, options.filters === undefined ? [] : options.filters);
   const aboutFilters = [...op.warnings];
   return withIndex(op, async (index) => {
     op.warnings.splice(0, op.warnings.length, ...aboutFilters);

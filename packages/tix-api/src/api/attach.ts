@@ -168,9 +168,13 @@ async function requireLfs(op: Operation): Promise<void> {
 
 /** Stage the file, and make sure git holds its pointer and not its bytes. Runs without the lock and without a time limit. */
 async function stage(op: Operation, path: string, sha256: string): Promise<void> {
-  const retry = `git add -- ${path}`;
+  // The name comes from the caller's file, so a rule such as `*.log` may cover it. The place is ours, so it is no reason
+  // to leave the file out.
+  const ignored = (await op.git(["check-ignore", "--quiet", "--", path])).code === 0;
+  const args = ["add", ...(ignored ? ["-f"] : []), "--", path];
+  const retry = `git ${args.join(" ")}`;
   const details: Record<string, unknown> = { location: path, retry };
-  const added = await op.git(["add", "--", path]);
+  const added = await op.git(args);
   if (added.code !== 0) {
     throw new TicketError("external-tool", `${path} is stored and recorded, but \`${retry}\` failed: ${added.stderr.trim()}`, details);
   }

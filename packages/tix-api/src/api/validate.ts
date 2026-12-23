@@ -25,7 +25,7 @@ export async function validate(op: Operation, options: ValidateOptions = {}): Pr
   const dropTornLine = (options.dropTornLine ?? []).map(checkKey);
   const repairs = fix || fixDerived;
   if (base !== undefined && !op.isGit) throw usage("a base ref needs git; the tree was opened in tree mode");
-  if (options.renameKey !== undefined) checkOptions(options.renameKey, Object.keys(options.renameKey), "renameKey");
+  if (options.renameKey !== undefined) checkRenames(options.renameKey);
   if (options.renameKey !== undefined && !fix) throw usage("`renameKey` needs `fix`");
   if (dropTornLine.length > 0 && !repairs) throw usage("`dropTornLine` needs `fixDerived` or `fix`");
   if (key !== undefined && !op.hasTicket(key)) throw new TicketError("unknown-key", `there is no ticket ${key}`, { key });
@@ -55,6 +55,11 @@ export async function validate(op: Operation, options: ValidateOptions = {}): Pr
   const extra = { warnings: op.warnings, ...(paths ? { paths } : {}) };
   if (relevant.some((d) => d.severity === "error")) throw invalid(relevant, undefined, extra);
   return { diagnostics: relevant, ...extra };
+}
+
+function checkRenames(renames: unknown): void {
+  const isMap = typeof renames === "object" && renames !== null && !Array.isArray(renames);
+  if (!isMap || !Object.values(renames).every((key) => typeof key === "string")) throw usage("`renameKey` must map roles to key names");
 }
 
 /**

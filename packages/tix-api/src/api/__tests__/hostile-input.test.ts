@@ -65,6 +65,17 @@ describe("values of a caller (A6)", () => {
       () => tickets.link("T-1", { change: "x", path: "../openspec/changes/x" }),
       () => tickets.link("T-1", { commit: "--x", url: "https://h/x" }),
       () => tickets.resolve({ reid: [{ key: "T-1", id: "../x" }] }),
+      // Wrong types, as they come out of JSON.
+      () => tickets.list({ filters: 5 } as never),
+      () => tickets.list({ filters: "status" } as never),
+      () => tickets.search("x", { filters: null } as never),
+      () => tickets.validate({ fix: true, renameKey: null } as never),
+      () => tickets.validate({ fix: true, renameKey: { priority: 5 } } as never),
+      () => tickets.new("Task", "x", { labels: "a" } as never),
+      () => tickets.edit("T-1", { set: null } as never),
+      () => tickets.edit("T-1", { unset: "a" } as never),
+      () => tickets.link("T-1", null as never),
+      () => tickets.resolve({ dropEvents: [null] } as never),
       // A name nobody defined is a mistake, not a hint.
       () => tickets.move("T-1", "done", { reasons: "x" } as object),
       () => tickets.list({ assigned: "x" } as object),
