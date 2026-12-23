@@ -121,6 +121,18 @@ describe("results (S3)", () => {
     expect([field, snippet]).toEqual(["description", `…${match} end`]);
   });
 
+  it("start at a whole character too", async () => {
+    // The match stands inside the character `क्ष`.
+    const marks = `क्ष${"\u0301".repeat(150)}`;
+    const unbroken = "-".repeat(80);
+    const { tickets } = await searching({
+      "T-1": titled("Marks", { description: `${"x ".repeat(30)}${marks} end\n` }),
+      "T-2": titled("No space before", { description: `${unbroken}क्ष end\n` }),
+    });
+    const snippets = Object.fromEntries((await tickets.search("ष")).hits.map((h) => [h.key, h.snippet]));
+    expect(snippets).toEqual({ "T-1": `…${marks} end`, "T-2": "…क्ष end" });
+  });
+
   it("fill the page past everything a filter removes", async () => {
     const seeds = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`T-${i + 1}`, titled("same words", { status: i < 100 ? "in-review" : "todo" })]));
     const { search } = await searching(seeds);

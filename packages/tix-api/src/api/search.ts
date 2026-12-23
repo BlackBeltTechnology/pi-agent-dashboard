@@ -207,12 +207,13 @@ function hitOf(database: DatabaseSync, id: number, { summary, key }: TicketState
 
 function snippetOf(text: string, at: number): string {
   let from = Math.max(0, at - SNIPPET_BEFORE);
-  // Start at a word.
+  // Start at a word, and never inside a character.
   while (from > 0 && from < at && !/\s/.test(text[from - 1])) from++;
+  from = wholeCharacters(text, from);
   let to = wholeCharacters(text, from + SNIPPET_LENGTH);
   // One long character from the match to the cut: only without the text before it does it fit.
   if (to <= at && at < text.length) {
-    from = at;
+    from = wholeCharacters(text, at);
     to = wholeCharacters(text, from + SNIPPET_LENGTH);
   }
   const part = text.slice(from, to).replace(/\s+/g, " ").trim();
