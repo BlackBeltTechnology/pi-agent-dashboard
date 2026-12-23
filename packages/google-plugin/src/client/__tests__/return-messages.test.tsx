@@ -32,6 +32,7 @@ describe("#B33 return `message` events (no channel exists by design D12b/#B25)",
     renderSettings();
     fireEvent.click(await screen.findByTestId("google-connect"));
     await screen.findByRole("dialog");
+    fireEvent.click(screen.getByTestId("google-product-check-calendar"));
     fireEvent.click(screen.getByTestId("google-continue"));
     await screen.findByTestId("google-waiting", {}, { timeout: 4000 });
 

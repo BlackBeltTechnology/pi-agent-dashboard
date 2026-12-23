@@ -29,13 +29,6 @@ The ticket summary fields of a `board` record SHALL equal those of the entry `li
 - **WHEN** the workflow lists `blocked` with `retired: true`
 - **THEN** neither `states` nor `stateRank` SHALL contain `blocked`
 
-### Requirement: Board config tones
-`tones` SHALL be returned only when the validated config carries it, limited to active states and the tones `success`, `info`, `warning`, `error` and `neutral`.
-
-#### Scenario: Unknown tone dropped
-- **WHEN** the repo schema admits `workflow.tones` and the config sets `{in-review: warning, gone: error}` with `gone` not an active state
-- **THEN** `tones` SHALL be `{in-review: "warning"}`
-
 ### Requirement: Board read with an unusable config
 When `config.yaml` or its schema cannot be used, `board` SHALL reject with `validation-failed`, the format's diagnostics and the `details.cause` that a search gives, and SHALL read no ticket.
 
@@ -44,7 +37,7 @@ When `config.yaml` or its schema cannot be used, `board` SHALL reject with `vali
 - **THEN** `board()` SHALL reject with `validation-failed` and `details.cause: "config-invalid"`
 
 ### Requirement: Unreadable tickets
-A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, or is a symlink or no regular file. The reason SHALL contain no file content. Other tickets SHALL be returned.
+A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, and SHALL have no record, when one of the three files cannot be read or parsed, or is a symlink or no regular file. The reason SHALL contain no file content. Other tickets SHALL be returned. When the system is out of file handles or memory, no ticket is at fault and `board` SHALL reject with `io`.
 
 #### Scenario: One damaged ticket
 - **WHEN** the frontmatter of `T-4/ticket.md` does not parse
@@ -53,6 +46,10 @@ A ticket SHALL be listed in `unreadable` with its key and a plain-text reason, a
 #### Scenario: Symlinked file
 - **WHEN** `T-1/ticket.md` is a symlink to a file outside the repository
 - **THEN** the target SHALL NOT be opened and `T-1` SHALL be in `unreadable`
+
+#### Scenario: Out of file handles
+- **WHEN** opening a ticket file fails with `EMFILE`
+- **THEN** `board()` SHALL reject with `io`, and SHALL NOT list the ticket in `unreadable`
 
 #### Scenario: Retired status
 - **WHEN** state `blocked` is retired and `T-2/ticket.md` says `status: blocked`
@@ -97,3 +94,22 @@ A preview description SHALL be cut at the last line break before 16,000 characte
 #### Scenario: Cancelled read
 - **WHEN** the signal is aborted during `board()`
 - **THEN** the call SHALL reject with `cancelled`
+
+### Requirement: Search result excerpt
+The `snippet` of a search hit SHALL be a one-line excerpt of the field named in `field`: at most 200 characters, each run of whitespace shown as one space, plus `…` at each end where text was left out. A cut SHALL NOT split a character. It SHALL include the place of the first query word located in that field; when none is located, it SHALL be the start of the title. Escape sequences and invisible characters SHALL be left for the caller to remove.
+
+#### Scenario: Match deep in a long description
+- **WHEN** the only match of `zebra` is after the first 500 characters of a long description
+- **THEN** `field` SHALL be `description`, and `snippet` SHALL contain the matched word and start and end with `…`
+
+#### Scenario: Match across line breaks
+- **WHEN** the text around the match holds line breaks and tabs
+- **THEN** `snippet` SHALL be one line
+
+#### Scenario: Short text
+- **WHEN** the matching comment text is `zebra`
+- **THEN** `snippet` SHALL be `zebra`, without `…`
+
+#### Scenario: Emoji at the cut
+- **WHEN** the 200-character limit falls inside an emoji
+- **THEN** `snippet` SHALL hold the whole emoji or none of it

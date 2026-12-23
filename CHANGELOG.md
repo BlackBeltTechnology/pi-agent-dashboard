@@ -13,6 +13,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 ### Added
 
 - **Git-native ticket format** (add-ticket-common-format): new package `@blackbelt-technology/tix-api` with the JSON Schemas, repo templates and a pure format core (`checkTree`, `regenerate`, `readFolderState`, …) for a `tickets/` folder committed next to the code. Published by hand, not by CI.
+- **Board reads in `tix-api`** (add-ticket-api-board-reads): `board({ keys? })` returns the workflow config and one record per ticket from one read, `preview(key)` a shortened ticket for one too large to show. Whole-tree reads run 32 at a time. A search snippet no longer cuts an emoji in half.
 - Package **job queue** (rework-addons-browse-tab): installs, removes, updates, moves and resets queue FIFO on the server, with dedupe, cancel of queued jobs (`GET /api/packages/queue`, `DELETE /api/packages/queue/:id`; MCP `list_package_queue`, `cancel_package_job`), and WS `package_queue_state` / `package_queue_drained` / `package_reload_settled`. One session reload per drained queue; busy sessions reload silently after their turn.
 - The pi row updates through pi's own `pi update` with an npm fallback; its latest version comes from `https://pi.dev/api/latest-version` (npm fallback).
 
@@ -23,6 +24,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Google accounts: nothing is preselected when you connect an account.** Gmail, Calendar and Drive used to be ticked; now you tick the products the agent may use, and **Continue with Google** stays disabled until you do.
 - **BREAKING (REST):** package routes no longer answer the busy `409`. `/api/packages/{install,remove,update}` answer `202 { operationId, position, deduped? }`; `move` / `reset-to-npm` add `operationId` and `position`. `/api/pi-core/update`, `/api/packages/cleanup`, `/api/addons/:id/toggle` and `/api/runtime/update` wait in the queue instead of failing busy. (rework-addons-browse-tab)
 - **BREAKING (WS):** `package_operation_complete` no longer carries `sessionsReloaded` (the drain reload reports through `package_queue_drained`) and gains `cancelled?`. `pi_core_update_complete` is unchanged. (rework-addons-browse-tab)
 - npm permission hint for pi core updates is now `sudo npm install -g <pkg>@latest`.

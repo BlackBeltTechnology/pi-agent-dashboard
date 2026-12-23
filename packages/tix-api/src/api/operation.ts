@@ -27,6 +27,9 @@ const SYMLINK_MESSAGE = "a symlink at or below tickets/ is not followed";
 /** Let timers, signals and other callers run. */
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
+/** Covers the window between the append and the renames of a concurrent write. */
+const REREAD_DELAY = 50;
+
 const DEFAULT_LOCKED_GIT_TIMEOUT = 60_000;
 
 export class Operation {
@@ -65,6 +68,13 @@ export class Operation {
   async breathe(): Promise<void> {
     await tick();
     this.checkpoint();
+  }
+
+  /** Before a second read of a damaged file: a concurrent write may be done by then, and paths may have changed. */
+  async waitToReread(): Promise<void> {
+    await this.seams.clock.sleep(REREAD_DELAY, this.abortSignal);
+    this.checkpoint();
+    this.forgetCheckedPaths();
   }
 
   warn(warning: TicketWarning): void {
@@ -142,7 +152,7 @@ export class Operation {
     }
   }
 
-  /** What was checked before the lock may have changed since. */
+  /** What was checked before a wait may have changed since. */
   forgetCheckedPaths(): void {
     this.safeDirectories.clear();
   }
@@ -153,25 +163,39 @@ export class Operation {
     return this.statOf(relative);
   }
 
-  /** Bytes of a file, `undefined` when there is none. */
-  readBytes(relative: string, limit = MAX_FILE_BYTES): Buffer | undefined {
+  /** Is there a file to read? Anything but a regular file of an acceptable size is refused. */
+  private isReadable(relative: string, limit: number): boolean {
     const stat = this.entry(relative);
-    if (!stat) return undefined;
+    if (!stat) return false;
     if (stat.type !== "file") throw invalid([diag("read-failed", relative, "the entry is no regular file")]);
     if (stat.size > limit) throw invalid([diag("size-limit", relative, `the file holds ${stat.size} bytes, more than ${limit}`)]);
+    return true;
+  }
+
+  /** A failed read: `undefined` when the file is gone by now. */
+  private failedRead(relative: string, error: unknown): undefined {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return undefined;
+    if (code === "ELOOP") throw invalid([diag("symlink", relative, SYMLINK_MESSAGE)]);
+    throw asIo(error, `reading ${relative}`);
+  }
+
+  /** Bytes of a file, `undefined` when there is none. */
+  readBytes(relative: string, limit = MAX_FILE_BYTES): Buffer | undefined {
+    if (!this.isReadable(relative, limit)) return undefined;
     try {
       return this.seams.fs.read(this.path(relative));
     } catch (error) {
-      const { code } = error as NodeJS.ErrnoException;
-      if (code === "ENOENT") return undefined;
-      if (code === "ELOOP") throw invalid([diag("symlink", relative, SYMLINK_MESSAGE)]);
-      throw asIo(error, `reading ${relative}`);
+      return this.failedRead(relative, error);
     }
   }
 
   readText(relative: string, limit = MAX_FILE_BYTES): string | undefined {
     const bytes = this.readBytes(relative, limit);
-    if (!bytes) return undefined;
+    return bytes && this.decode(relative, bytes);
+  }
+
+  private decode(relative: string, bytes: Buffer): string {
     if (relative.endsWith("/events.jsonl")) return decodeLines(bytes);
     const text = decodeUtf8(bytes);
     if (text === undefined) throw invalid([diag("frontmatter-parse", relative, "the file is no valid UTF-8")]);
@@ -184,6 +208,22 @@ export class Operation {
     for (const name of names) {
       const text = this.readText(`tickets/${key}/${name}`);
       if (text !== undefined) files[name] = text;
+    }
+    return files;
+  }
+
+  /** As `readFolder`, without holding up other reads. */
+  async readFolderAsync(key: string, names: readonly string[]): Promise<FolderFiles> {
+    const files: FolderFiles = {};
+    for (const name of names) {
+      const relative = `tickets/${key}/${name}`;
+      this.forgetCheckedPaths();
+      if (!this.isReadable(relative, MAX_FILE_BYTES)) continue;
+      const bytes = await this.seams.fs
+        .readAsync(this.path(relative))
+        .finally(() => this.forgetCheckedPaths())
+        .catch((error: unknown) => this.failedRead(relative, error));
+      if (bytes) files[name] = this.decode(relative, bytes);
     }
     return files;
   }

@@ -15,6 +15,7 @@ import {
   resetGoogle,
   routeReturnPageSignIn,
   routeTunnel,
+  tickProducts,
 } from "./helpers/google-connect.js";
 import { harnessProject } from "./lifecycle.js";
 
@@ -235,6 +236,7 @@ test.describe("google connect dialog (L3)", () => {
     await page.getByTestId("google-connect").click();
     let dialog = page.getByTestId("google-connect-dialog");
     await dialog.getByTestId("google-signin-with").selectOption(client);
+    await tickProducts(dialog);
     await dialog.getByTestId("google-continue").click();
     await dialog.getByTestId("google-fallback-toggle").click();
     const input = dialog.getByTestId("dialog-input-field");
@@ -250,6 +252,7 @@ test.describe("google connect dialog (L3)", () => {
     await page.getByTestId("google-connect").click();
     dialog = page.getByTestId("google-connect-dialog");
     await dialog.getByTestId("google-signin-with").selectOption("builtin-remote");
+    await tickProducts(dialog);
     await dialog.getByTestId("google-continue").click();
     await dialog.getByTestId("google-fallback-toggle").click();
     await expect(dialog.getByTestId("dialog-input-field")).toBeVisible({ timeout: 20_000 });
@@ -335,6 +338,7 @@ test.describe("google connect dialog (L3)", () => {
     await expect(reason).toContainText(/own computer/i);
     await expect(reason).toContainText(/organisation sign-in/i);
 
+    await tickProducts(dialog);
     const popupPromise = page.context().waitForEvent("page");
     await dialog.getByTestId("google-continue").click();
     const popup = await popupPromise;

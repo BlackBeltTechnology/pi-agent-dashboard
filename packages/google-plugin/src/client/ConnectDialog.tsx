@@ -22,7 +22,6 @@ import type { AccountSummary, ClientRef, ClientSummary, GoogleState } from "./ty
 import { api, btn, muted, primaryBtn, selectCls } from "./ui.js";
 
 const PRIVACY_URL = "https://pi-dashboard.dev/privacy.html";
-const DEFAULT_PICKED: Product[] = ["gmail", "calendar", "drive"];
 const REPORT_CODES = ["org_internal", "access_denied", "admin_policy_enforced", "other"] as const;
 /** Report option for built-in sign-ins only: Google refuses a rejected client on its own page (ship-google-builtin-app D6). */
 const CLIENT_REJECTED = "client_rejected";
@@ -124,7 +123,7 @@ export function ConnectDialog({ intent, state, audience = null, onClose, onRefre
   const showSignInWith = intent.kind === "new" && state.clients.length > 0;
   const builtinRef = state.builtin.available ? state.builtin.ref : undefined;
 
-  const [picked, setPicked] = useState<Product[]>(DEFAULT_PICKED);
+  const [picked, setPicked] = useState<Product[]>([]);
   const [clientChoice, setClientChoice] = useState<string>(builtinRef ?? "");
   const [workEmail, setWorkEmail] = useState("");
   const [serverChoices, setServerChoices] = useState<ClientSummary[] | null>(null);
