@@ -93,6 +93,7 @@ describe("args", () => {
     [null, 10],
     ["x", 10],
     ["7", 7],
+    [[7], 7],
     // What `Number` cannot convert.
     [{ toString: null }, 10],
   ])("E7: the limit %j reaches the API as %i", async (limit, expected) => {
