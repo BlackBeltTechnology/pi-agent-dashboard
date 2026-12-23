@@ -10,7 +10,7 @@ Once a repository carries `tickets/` (format: `add-ticket-common-format`), agent
   - the explicit inputs of the API: an absolute root and a mode, from `TIX_ROOT` or the session cwd (a submodule cwd works too), and the abort signal;
   - the `limit` default of 10 and its clamp to 1–50; query required (listing stays with `tix list`);
   - the result: one entry per ticket (key, title, status, status category, assignee, rank, matching field, snippet) as condensed text or JSON, with notices, warnings and `details`;
-  - ticket text marked untrusted (description, data footer, `details.untrusted`);
+  - ticket text marked untrusted (description, data footer, `details.untrusted`), and cleaned for output: no escape sequences or invisible characters, one line per field, title and snippet cut;
   - helpful results instead of thrown errors, for example "not a ticket repository" or "tickets config invalid … run `tix validate`".
 - **The API owns the search itself**: root resolution, folder listing, `tickets/config.yaml`, filter validation, ticket state, damaged tickets, `search_weights`, one result per ticket, the order, and its own ticket index. The tool gets the same tickets in the same order as `tix search`.
 - **Filters**: the tool's schema offers the fields and operators of `ticket-api` "Search filters" and passes them on unchanged.
