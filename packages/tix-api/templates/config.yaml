@@ -1,0 +1,60 @@
+schema: config
+
+# Keys of this repo's tickets: T-1, T-2, … Prefixes in local_prefixes also name folders here.
+prefix: T
+local_prefixes: []
+
+# States in board order. Any active state may follow any other.
+# Rename: keep the entry, {name: new, formerly: [old]}. Retire: {name: old, retired: true}.
+workflow:
+  states: [backlog, todo, in-progress, in-review, done, not-planned, duplicate]
+  initial: backlog
+  start: in-progress
+  ready: todo
+  category:
+    backlog: todo
+    todo: todo
+    in-progress: in-progress
+    in-review: in-progress
+    done: done
+    not-planned: done
+    duplicate: done
+  labels:
+    backlog: Backlog
+    todo: Todo
+    in-progress: In progress
+    in-review: In review
+    done: Done
+    not-planned: Not planned
+    duplicate: Duplicate
+
+resolutions: [Done, Fixed, Cannot reproduce]
+types: [Epic, Story, Task, Bug, Sub-task]
+# Highest first.
+priorities: [Highest, High, Medium, Low, Lowest]
+
+# Each side of a link names its own direction.
+relations:
+  - {name: blocks, inverse: is_blocked_by}
+  - {name: duplicates, inverse: is_duplicated_by}
+  - {name: relates_to, inverse: relates_to}
+
+# Literal phrases separated by |, matched as whole words in any case.
+comment_themes:
+  - {theme: decision, pattern: "decided|decision"}
+  - {theme: resolution, pattern: "resolved|resolution|fixed in"}
+  - {theme: evidence, pattern: "stack trace|log excerpt|reproduced"}
+  - {theme: question, pattern: "question|unclear"}
+
+# Allowed values of referenced_modules.
+modules: []
+# Display name -> aliases (logins, git author names). Never an email address.
+people: {}
+bots: [pi-agent]
+
+# Ticket search: the first matching rule's factor multiplies the score.
+search_weights:
+  - when: {status_category: done, changes: {exists: true}}
+    factor: 0.6
+  - when: {status_category: done}
+    factor: 0.8

@@ -1,7 +1,7 @@
 # Ticket common — openspec changes `add-ticket-common-format`, `add-ticket-api`, `ticket-handler-cli`, `add-ticket-handling-tool`, `add-ticket-boardui`
 
-Status: **openspec changes proposed, not implemented** —
-[`add-ticket-common-format`](../openspec/changes/add-ticket-common-format/proposal.md) (format, schemas, templates, format core),
+Status: **`add-ticket-common-format` implemented in `packages/tix-api`; other four changes still proposals** —
+[`add-ticket-common-format`](../openspec/changes/archive/2026-12-22-add-ticket-common-format/proposal.md) (format, schemas, templates, format core),
 [`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) (operations + search, `@blackbelt-technology/tix-api`),
 [`ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI),
 [`add-ticket-handling-tool`](../openspec/changes/add-ticket-handling-tool/proposal.md) (`ticket_handling` agent tool),
@@ -9,7 +9,7 @@ Status: **openspec changes proposed, not implemented** —
 This document is the extended design: format rationale, measurements and decision history. Where details differ, the changes' `design.md` and specs win.
 
 Packages:
-- `@blackbelt-technology/tix-api` (`packages/tix-api`): format core at root export (from `add-ticket-common-format`), operations + search at `./api` (from `add-ticket-api`). No kb dependency. Manual npm publish.
+- `@blackbelt-technology/tix-api` (`packages/tix-api`): format core at root export (from `add-ticket-common-format`), operations + search at `./api` (from `add-ticket-api`). No kb dependency, no pi extension. Runtime deps `yaml`, `ajv`, `ajv-formats`. Manual npm publish.
 - `@blackbelt-technology/tix` (`packages/tix`): CLI only, depends on the exact same version of `tix-api`.
 - `@blackbelt-technology/pi-dashboard-ticket-cycle-extension` (`packages/ticket-cycle-extension`): `ticket_handling` tool, thin caller of `tickets.search`.
 - `@blackbelt-technology/pi-dashboard-ticket-boardui-plugin` (`packages/ticket-boardui-plugin`): read-only board, thin caller of the API.
@@ -20,6 +20,14 @@ The data format of `tickets/`: the files, frontmatter, events, schemas and valid
 - the [local ticket cycle](local-ticket-cycle.md) skill (`tix`), which runs the lifecycle afterwards.
 
 Neither producer owns the format; both conform to it, and `tix validate` checks the result.
+
+Importer expectations:
+- emit `create` (status only) at Jira `created` when possible, plus `assign` at same instant for initial assignee;
+- synthesize history so fold matches Jira end state;
+- write both relation events (one per folder), `from` on every `move`;
+- emit kb-safe frontmatter.
+
+DOX follow-up: [issue #1379](https://github.com/BlackBeltTechnology/pi-agent-dashboard/issues/1379).
 
 ## Layout
 
@@ -42,7 +50,7 @@ tickets/
 
 Outside `tickets/`, `tix init` writes (merges) root files: `.gitignore` lines `tickets/.lock`, `tickets/**/.*.tix-tmp`, `tickets/**/.DS_Store`, `tickets/**/Thumbs.db`; `.gitattributes` lines `tickets/** text eol=lf`, `tickets/*/events.jsonl merge=union`, `tickets/*/attachments/** filter=lfs diff=lfs merge=lfs -text`; `.lfsconfig` `[lfs] fetchexclude = tickets/**` plus `url = <url>` when `tix init --lfs-url <url>` names a separate LFS server; see [Attachments](#attachments-git-lfs).
 
-- **Events are the source of truth** for dynamic state (status, assignee, links). One JSON object per line: `{id, ts, actor, op, …}` (`id` = 6 Crockford base32, unique per file, so merges can deduplicate by id), where `op` ∈ `create | move | assign | link | unlink | edit`. Event lines carry no version key. Current state = fold over events sorted by parsed instant, then `id`, `create` first. `create` carries only `status`; `move` carries `from`, `to`, optional `resolution`; `link` targets: relation + key (+ optional `url`), `change` + `path`, `pr`, `commit` + `url`. Imported events additionally carry `"src": "jira"` or `"src": "github"`. See [`add-ticket-common-format` spec](../openspec/changes/add-ticket-common-format/specs/ticket-common-format/spec.md).
+- **Events are the source of truth** for dynamic state (status, assignee, links). One JSON object per line: `{id, ts, actor, op, …}` (`id` = 6 Crockford base32, unique per file, so merges can deduplicate by id), where `op` ∈ `create | move | assign | link | unlink | edit`. Event lines carry no version key. Current state = fold over events sorted by parsed instant, then `id`, `create` first. `create` carries only `status`; `move` carries `from`, `to`, optional `resolution`; `link` targets: relation + key (+ optional `url`), `change` + `path`, `pr`, `commit` + `url`. Imported events additionally carry `"src": "jira"` or `"src": "github"`. See [`add-ticket-common-format` spec](../openspec/specs/ticket-common-format/spec.md).
 - **Static fields** (title, type, priority, components, referenced modules, labels, description) live in `ticket.md`; a change records an `edit` event. `parent` is derived from the folded `parent` link, never static.
 - **Root repo only:** `tickets/` lives in the root repo, never in submodules. One folder per key, one place to look, state current on root develop (no wait for a submodule pointer bump), no private ticket text in public submodules. The submodules a ticket touches are listed in `referenced_modules` (see [Referenced modules](#referenced-modules)).
 - **Derived state:** the `ticket.md` frontmatter keys `status`, `status_category`, `resolution`, `assignee`, `parent`, `updated`, `resolved` and the whole of `relations.md` are the fold of the events. Derivation reads only the ticket's own folder and `config.yaml`; `relations.md` renders no neighbour title or status. Every producer writes derived state together with the events. A tree whose derived values disagree with its events is invalid.
@@ -68,6 +76,7 @@ Rules (normative in the format spec):
 - `status` is a workflow state from `config.yaml`; `status_category` (`todo | in-progress | done`) maps it for cross-project filtering. Type, priority, resolution are values from `config.yaml`.
 - One `children:` key for sub-tasks and epic children alike; the kind follows from the ticket's `type`.
 - No generation timestamps, no tool version, no generation tool name.
+- Static lists of `ticket.md` (`components`, `referenced_modules`, `labels`, `fix_versions`, `aliases`): sorted by code unit, no duplicates; else `schema-value`.
 
 | File | Frontmatter keys (in order) |
 |---|---|
@@ -122,8 +131,8 @@ key: JNG-6450
 parent: JNG-6440
 children: []
 changes: []
-prs: []
-commits: []
+prs: [https://github.com/BlackBeltTechnology/judo-ng/pull/123]
+commits: [judo-ng@3f2a9c1]
 contains: [JNG-6451]
 ---
 # Relations of JNG-6450
@@ -138,10 +147,6 @@ contains: [JNG-6451]
 | relation | key |
 |---|---|
 | contains | [JNG-6451](../JNG-6451/ticket.md) |
-
-## Changes
-| change | proposal |
-|---|---|
 
 ## Pull requests
 - https://github.com/BlackBeltTechnology/judo-ng/pull/123
@@ -216,6 +221,7 @@ New tickets carry the problem; the openspec change carries the design. The ticke
 - **Link to the change:** a ticket worked through openspec gets a `link` event with `change: <name>` and `path: <repo-relative change dir>` (`tix link KEY --change <name>`, set by the skill's propose step). The change's `proposal.md` carries `ticket: KEY` back. One ticket may link several changes (one per module of a feature); a change belongs to one ticket. Change links are keyed by `path`, so per-module changes sharing a name stay distinct.
 - **`relations.md` lists the changes:** frontmatter `changes: [<path>, …]` (filter field) and a `## Changes` table in the body with a Markdown link to each change's `<path>/proposal.md` (a kb graph edge). The change may live in the root repo or a submodule (`<module path>/openspec/changes/<name>/proposal.md`).
 - **Archiving moves the link target:** `tix link KEY --change <name> --archived` writes `unlink` of the old path plus `link` of `openspec/changes/archive/<date>-<name>`, then regenerates `relations.md`; the archive step adds a one-line `resolution` note and closes the ticket (see the [local ticket cycle](local-ticket-cycle.md)). The full summary stays in the archived change. A recorded path that does not exist is a warning (e.g. uninitialised submodule).
+- **Archived changes dangle in kb:** kb default `exclude` skips `openspec/changes/archive/**`, so `## Changes` links to archived changes resolve to no node. Weakens `0.6` rationale for closed tickets with archived changes. Repo may override `exclude`. Not changed.
 - **Tickets without a change** (small fixes, closed tickets, ideas) keep their content in the ticket. The rule targets tickets that go through openspec.
 
 ### Comments
@@ -255,7 +261,9 @@ Archived openspec change `jsl-fix-x`; see `openspec/changes/archive/…`.
 ```
 
 ### Validation
-- **Format core `checkTree`** checks a tree given a read adapter and a tracked-file list, returns `Diagnostic[]` without throwing (`{severity: error | warning, file, line?, eventId?, rule, message}`), and publishes its rule ids as `RULES` and `schemas/rules.json`. `tix validate` wraps it. The earlier separate generic dashboard frontmatter skill and the `.frontmatter.yaml` `checks:` block are dropped; those checks are format-core rules.
+- **Format core `checkTree`** checks a tree given a read adapter and a tracked-file list, returns `Diagnostic[]` without throwing. Synchronous. Adapter = `read`, `type`, optional `size`, `chunks`. Diagnostic = `{severity: error | warning, file, line?, eventId?, rule, message}`. Core publishes rule ids as `RULES` and `schemas/rules.json`. `tix validate` wraps it. The earlier separate generic dashboard frontmatter skill and the `.frontmatter.yaml` `checks:` block are dropped; those checks are format-core rules.
+- **Templates in package:** guide ships as `templates/tickets-guide.md`, binding as `templates/frontmatter-binding.yaml`.
+- **Reserved relation names:** every kind's frontmatter keys, kb default keys, `kb` (`reserved-relation`).
 - **Repo-owned schemas:** `tickets/.schema/<kind>.json` for `guide`, `ticket`, `relations`, `comments`, `attachments`, `event`, `config`, `binding` — one current schema per kind, **no version**. The `tix-api` package ships initial schemas as `tix init` templates; after `init` the repo owns them (re-run never refreshes them) and may edit them. Each repo schema is checked against the bundled meta-schema (closed objects, scalar or array-of-scalar values, no remote `$ref`, no regex keywords, strict-ajv compilable) and compiled through the one path `compileRepoSchema`; core invariants are enforced in code whatever a repo schema says.
 - **Binding is double:** `.frontmatter.yaml` binds `.md` globs, `*/events.jsonl` (per line) and `config.yaml` to one `.schema/<kind>.json` per rule; the file's `schema:` key must equal its kind's name (kind fixed by path). The `binding` schema is closed.
 
@@ -279,7 +287,7 @@ rules:
 - YAML pitfalls: dates unquoted `YYYY-MM-DD`; keys, tags and strings with special characters quoted; no `null` (empty value instead). Validator parses YAML 1.2.
 
 ### Validity rules
-A conforming `tickets/` tree satisfies all of the following; `tix validate` checks them (full catalogue: [`add-ticket-common-format` spec, "Diagnostic rule catalogue"](../openspec/changes/add-ticket-common-format/specs/ticket-common-format/spec.md)):
+A conforming `tickets/` tree satisfies all of the following; `tix validate` checks them (full catalogue: [`add-ticket-common-format` spec, "Diagnostic rule catalogue"](../openspec/specs/ticket-common-format/spec.md)):
 - frontmatter valid against the repo schema bound by `.frontmatter.yaml`, `schema:` agrees with the kind, keys in canonical order, kb-safe profile; core invariants enforced in code;
 - every `events.jsonl` line parses, ends in `\n`, has a unique id per file, carries no version key; base event lines are byte-identical and in order; a new `move` starts from the folded status (with a comparison base); `move` events name configured states (no transition graph); `src` moves only in imported folders; a `create` without `src` starts at `workflow.initial` and is never `done`-category;
 - derived values (`ticket.md` derived keys, facts/`Parent:` lines, `relations.md`, `comments.md` / `attachments.md` frontmatter) match their folder's fold; comments and attachments append-only; base folders never moved or deleted;
@@ -289,12 +297,13 @@ A conforming `tickets/` tree satisfies all of the following; `tix validate` chec
 - people resolve through `config.yaml` `people:`/`bots:` (warning), values with `@` error; `referenced_modules` resolve through `modules:` (warning); comment `themes:` within `comment_themes` (warning);
 - every `attachments/` row's `location` confined to `attachments/<id>-<sanitized name>` and tracked, file exists, `sha256`/`size` equal the LFS pointer's oid/size (smudged file hashed up to 64 MiB, above → "not verified" warning); no orphan attachment files; no overwritten base attachments;
 - config edits history depends on (state category, prefix/local_prefixes, relation inverse, `workflow.initial` under imported folders) reported with a comparison base; retired/former names not used in current files;
-- no symlinks under `tickets/`; frontmatter ≤ 64 KiB, event line ≤ 16 KiB, non-attachment file ≤ 8 MiB; events more than one day ahead of now are errors; a full check of ~6,320 tickets stays ≤ 60 s on a CI runner.
+- no symlinks under `tickets/`; frontmatter ≤ 64 KiB, event line ≤ 16 KiB, non-attachment file ≤ 8 MiB; `config.yaml` and `.frontmatter.yaml` ≤ 64 KiB; a full check of ~6,320 tickets stays ≤ 60 s on a CI runner.
 
 ### Determinism (clean diffs)
 - No generation timestamps or tool versions anywhere.
 - Stable ordering independent of `config.yaml` order: events by `(instant, id)` with `create` first; relation keys by `compareStrings`, values by `compareKeys`; comments and attachments by `(created, compareIds)`; other set-valued lists by `compareStrings`.
 - UTC timestamps (date-only in frontmatter, full `YYYY-MM-DDTHH:MM:SSZ` in bodies/attachment cells; comment heading instant = minute with `:00`); display names only for people (never emails).
+- Merge: `events.jsonl` uses git `merge=union`; `comments.md` conflict → producer unions blocks by id; derived files regenerated, never hand-merged.
 - Derived rendering is fixed by the format core package version; a rendering change is applied by `regenerate` over every folder, never by a migration.
 
 ## Workflow data (default `config.yaml`)

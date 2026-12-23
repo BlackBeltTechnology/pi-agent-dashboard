@@ -10337,6 +10337,13 @@ flowchart LR
 
 See change: add-electron-local-agent-browser.
 
+## Library Package: tix-api
+
+`packages/tix-api` (`@blackbelt-technology/tix-api`). Format core of `tickets/` data: parse, derive, validate, `tix init` templates, JSON Schemas.
+No kb dependency. No pi extension.
+Published by hand; not in `publish.yml` `PACKAGES`.
+Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-format.
+
 ## Bundled Package: deck3d
 
 `packages/deck3d` (`@blackbelt-technology/pi-dashboard-deck3d`) — deterministic Markdown → one self-contained offline 3D `deck.html`. Independent CLI + pi skill; not part of dashboard runtime.

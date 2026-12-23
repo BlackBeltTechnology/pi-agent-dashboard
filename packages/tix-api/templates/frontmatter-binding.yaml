@@ -1,0 +1,11 @@
+# Which schema each file under tickets/ follows. The kind of a file is fixed by its path.
+root: tickets
+closed: true
+rules:
+  - {glob: "AGENTS.md", schema: .schema/guide.json}
+  - {glob: "*/ticket.md", schema: .schema/ticket.json}
+  - {glob: "*/relations.md", schema: .schema/relations.json}
+  - {glob: "*/comments.md", schema: .schema/comments.json}
+  - {glob: "*/attachments.md", schema: .schema/attachments.json}
+  - {glob: "*/events.jsonl", schema: .schema/event.json}
+  - {glob: "config.yaml", schema: .schema/config.json}

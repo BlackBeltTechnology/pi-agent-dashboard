@@ -1,0 +1,512 @@
+{
+  "$id": "urn:ticket-common:rules",
+  "title": "Diagnostic rule catalogue",
+  "rules": [
+    {
+      "id": "read-failed",
+      "severity": [
+        "error"
+      ],
+      "when": "the read adapter (tree or base) throws, rejects, reports a tracked path missing, or its stream fails mid-read"
+    },
+    {
+      "id": "symlink",
+      "severity": [
+        "error"
+      ],
+      "when": "a symlink entry under `tickets/`"
+    },
+    {
+      "id": "size-limit",
+      "severity": [
+        "error"
+      ],
+      "when": "frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml`, `.frontmatter.yaml` or a repo schema over 64 KiB, or another non-attachment file over 8 MiB"
+    },
+    {
+      "id": "conflict-marker",
+      "severity": [
+        "error"
+      ],
+      "when": "a full conflict-marker sequence in `events.jsonl`, frontmatter, or outside fenced code"
+    },
+    {
+      "id": "layout-missing-entry",
+      "severity": [
+        "error"
+      ],
+      "when": "`tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists, or a ticket folder without `ticket.md` or `events.jsonl`"
+    },
+    {
+      "id": "layout-unexpected-file",
+      "severity": [
+        "error"
+      ],
+      "when": "an entry outside the closed layout or folder contents (case-sensitive names, incl. a `.schema/` file other than the eight `<kind>.json`), or an unbound file"
+    },
+    {
+      "id": "schema-file-missing",
+      "severity": [
+        "error"
+      ],
+      "when": "a kind's `tickets/.schema/<kind>.json` is absent (no fallback to the bundled template)"
+    },
+    {
+      "id": "meta-schema",
+      "severity": [
+        "error"
+      ],
+      "when": "a repo schema that is not JSON, fails the bundled meta-schema, \"Bounded repo schemas\" or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator (\"Core key subschemas\")"
+    },
+    {
+      "id": "schema-unbound",
+      "severity": [
+        "error"
+      ],
+      "when": "a binding rule names no `.schema/<kind>.json` (exact string) of the kind its path fixes, or a file's `schema:` is not that kind's name"
+    },
+    {
+      "id": "schema-unknown-key",
+      "severity": [
+        "error"
+      ],
+      "when": "a key outside the closed schema (any kind, incl. `config.yaml`)"
+    },
+    {
+      "id": "schema-missing-key",
+      "severity": [
+        "error"
+      ],
+      "when": "a required key is absent"
+    },
+    {
+      "id": "schema-value",
+      "severity": [
+        "error"
+      ],
+      "when": "a value fails its type, pattern, range, emptiness, canonical-integer or calendar rule (incl. a malformed `formerly` / `inverse_formerly` list in `config.yaml`, or a self-inverse pair whose lists differ or are not both present)"
+    },
+    {
+      "id": "key-order",
+      "severity": [
+        "error"
+      ],
+      "when": "frontmatter keys or relation directions out of canonical order"
+    },
+    {
+      "id": "frontmatter-missing",
+      "severity": [
+        "error"
+      ],
+      "when": "a `.md` file under `tickets/` (outside `*/attachments/`) without frontmatter"
+    },
+    {
+      "id": "frontmatter-parse",
+      "severity": [
+        "error"
+      ],
+      "when": "an unparseable frontmatter block, or a repeated key"
+    },
+    {
+      "id": "yaml-profile",
+      "severity": [
+        "error"
+      ],
+      "when": "a kb-safe profile violation: tab, lone `\\r`, line shape, anchor or alias, edge whitespace, flow character"
+    },
+    {
+      "id": "key-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "a folder name that is no valid ticket key"
+    },
+    {
+      "id": "key-mismatch",
+      "severity": [
+        "error"
+      ],
+      "when": "a file's `key:` differs from its folder"
+    },
+    {
+      "id": "id-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "an attachment id (or other non-heading id) fails its pattern"
+    },
+    {
+      "id": "id-duplicate",
+      "severity": [
+        "error"
+      ],
+      "when": "a comment or attachment id used twice in one folder"
+    },
+    {
+      "id": "import-not-allowed",
+      "severity": [
+        "error"
+      ],
+      "when": "a new imported folder while `allowImport` is not passed, or a changed base folder while it is (\"Import runs alone\")"
+    },
+    {
+      "id": "src-move-not-imported",
+      "severity": [
+        "error"
+      ],
+      "when": "a `move` with `src` in a folder that is not imported"
+    },
+    {
+      "id": "create-in-base-folder",
+      "severity": [
+        "error"
+      ],
+      "when": "a new `create` appended to a folder on the base"
+    },
+    {
+      "id": "src-in-base-folder",
+      "severity": [
+        "error"
+      ],
+      "when": "a new `src` event appended to a folder on the base"
+    },
+    {
+      "id": "base-folder-removed",
+      "severity": [
+        "error"
+      ],
+      "when": "a base folder renamed or deleted"
+    },
+    {
+      "id": "event-parse",
+      "severity": [
+        "error"
+      ],
+      "when": "an event line that is not a JSON object"
+    },
+    {
+      "id": "event-line-end",
+      "severity": [
+        "error"
+      ],
+      "when": "a lone `\\r` in `events.jsonl`, or a missing final `\\n`"
+    },
+    {
+      "id": "event-schema",
+      "severity": [
+        "error"
+      ],
+      "when": "an event fails `event.json` or the core event shape: fields, `op` fields, edit fields, `ts`, actor shape, an unknown `op`, or any `v` key"
+    },
+    {
+      "id": "event-before-create",
+      "severity": [
+        "error"
+      ],
+      "when": "an event ordered before the folder's `create`"
+    },
+    {
+      "id": "create-duplicate",
+      "severity": [
+        "error"
+      ],
+      "when": "more than one `create` in a folder"
+    },
+    {
+      "id": "create-status",
+      "severity": [
+        "error",
+        "warning"
+      ],
+      "when": "a `create` without `src` whose status ≠ `workflow.initial`, error when new, else warning; a `create` without `src` whose status is `done`-category, always an error (a `src` `create` MAY be `done`-category)"
+    },
+    {
+      "id": "event-id-collision",
+      "severity": [
+        "error"
+      ],
+      "when": "two different lines share an event id"
+    },
+    {
+      "id": "base-event-changed",
+      "severity": [
+        "error"
+      ],
+      "when": "a base line's bytes or position changed"
+    },
+    {
+      "id": "base-event-missing",
+      "severity": [
+        "error"
+      ],
+      "when": "a base line deleted"
+    },
+    {
+      "id": "move-from-stale",
+      "severity": [
+        "error"
+      ],
+      "when": "a new `move` whose `from` ≠ the folded status"
+    },
+    {
+      "id": "name-retired",
+      "severity": [
+        "error"
+      ],
+      "when": "a folded value (status, relation direction, resolution), a current-file value or a `config.yaml` reference naming a retired entry"
+    },
+    {
+      "id": "name-former",
+      "severity": [
+        "error"
+      ],
+      "when": "a current-file key or value, or a `config.yaml` reference, using a `formerly` name of an active entry instead of its current name (of a retired entry: `name-retired`; beside its current key: `name-former-duplicate`)"
+    },
+    {
+      "id": "name-former-duplicate",
+      "severity": [
+        "error"
+      ],
+      "when": "a frontmatter block holding a repo schema property's key and one of its `formerly` names; message names both keys and the remedy `tix edit <KEY> --unset <former key>`; never fixed by a fixer (`tix resolve` applies the `--unset` itself during a merge)"
+    },
+    {
+      "id": "key-role-unbound",
+      "severity": [
+        "error"
+      ],
+      "when": "a repo `ticket.json` property renames a role's bound key (`formerly`) without a matching `key_roles` entry; message names role, keys, the remedy `tix validate --fix --rename-key <role>=<key>` (after asking the user) and revert"
+    },
+    {
+      "id": "key-role-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "a `key_roles` value that is no repo `ticket.json` property and in no property's `formerly`, or two roles bound to one key"
+    },
+    {
+      "id": "name-unknown",
+      "severity": [
+        "error"
+      ],
+      "when": "an event name, a current-file value (state, type, priority, relation, resolution) or a `config.yaml` reference naming no entry name or `formerly` name; for an event not when `config-name-removed` applies (a current file gets both)"
+    },
+    {
+      "id": "derived-mismatch",
+      "severity": [
+        "error"
+      ],
+      "when": "a derived value or body differs from the fold of its folder (incl. the `tags` mirror)"
+    },
+    {
+      "id": "relation-asymmetric",
+      "severity": [
+        "error"
+      ],
+      "when": "a symmetric relation present on one side only"
+    },
+    {
+      "id": "relation-self",
+      "severity": [
+        "error"
+      ],
+      "when": "a relation (incl. `parent`) whose target is its own folder"
+    },
+    {
+      "id": "relation-target-missing",
+      "severity": [
+        "error",
+        "warning"
+      ],
+      "when": "a local relation target folder is absent; warning when the `link` carries `url`, else error; also an external target without `url` (error)"
+    },
+    {
+      "id": "url-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "a URL breaks \"Untrusted URLs and paths\" (an attachment `location` may also be `http://`)"
+    },
+    {
+      "id": "change-path-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "a change path fails its pattern, holds an all-dots segment, or has a non-calendar archive date"
+    },
+    {
+      "id": "change-path-missing",
+      "severity": [
+        "warning"
+      ],
+      "when": "no tracked file under a change path"
+    },
+    {
+      "id": "config-reserved-relation",
+      "severity": [
+        "error"
+      ],
+      "when": "a relation name or inverse that is reserved or a schema/kb key"
+    },
+    {
+      "id": "name-reused",
+      "severity": [
+        "error"
+      ],
+      "when": "a `formerly` name equal to an entry's name in the same name space, or, with a comparison base, an event's name resolving to another entry than on the base; also two base entries resolving to one tree entry (a merge through `formerly`); a repo schema reporting it is checked like a `meta-schema` failure"
+    },
+    {
+      "id": "name-former-claimed",
+      "severity": [
+        "error"
+      ],
+      "when": "one name in the `formerly` lists of two entries of the same name space"
+    },
+    {
+      "id": "config-name-removed",
+      "severity": [
+        "error"
+      ],
+      "when": "with a comparison base whose `config.yaml` had it, an entry name or `formerly` name an event or a current file uses removed from `config.yaml` (without such a base: `name-unknown`)"
+    },
+    {
+      "id": "config-edit-dependent",
+      "severity": [
+        "error"
+      ],
+      "when": "a `config.yaml` edit that history depends on"
+    },
+    {
+      "id": "workflow-ref",
+      "severity": [
+        "error"
+      ],
+      "when": "`workflow.initial` in the `done` category, `workflow.start` outside `in-progress` or `workflow.ready` outside `todo` (retired: `name-retired`, former: `name-former`, unknown: `name-unknown`)"
+    },
+    {
+      "id": "workflow-label",
+      "severity": [
+        "error"
+      ],
+      "when": "a `workflow.labels` key that names no state (retired: `name-retired`, former: `name-former`), or an unsafe label"
+    },
+    {
+      "id": "theme-pattern",
+      "severity": [
+        "error"
+      ],
+      "when": "a theme pattern over its bounds or with an empty phrase"
+    },
+    {
+      "id": "condition-shape",
+      "severity": [
+        "error"
+      ],
+      "when": "a `when` condition outside the grammar or ill-typed"
+    },
+    {
+      "id": "search-weight-factor",
+      "severity": [
+        "error"
+      ],
+      "when": "a search weight factor out of range"
+    },
+    {
+      "id": "person-email",
+      "severity": [
+        "error"
+      ],
+      "when": "a people value or person actor containing `@`"
+    },
+    {
+      "id": "person-unknown",
+      "severity": [
+        "warning"
+      ],
+      "when": "a display name resolvable neither via `people` nor `bots`"
+    },
+    {
+      "id": "module-unknown",
+      "severity": [
+        "warning"
+      ],
+      "when": "a `referenced_modules` value not in `modules`"
+    },
+    {
+      "id": "theme-unconfigured",
+      "severity": [
+        "warning"
+      ],
+      "when": "a comment theme that is no `comment_themes` theme"
+    },
+    {
+      "id": "comment-heading-invalid",
+      "severity": [
+        "error"
+      ],
+      "when": "an ATX heading of level ≤ 3 outside fences that fails the comment-heading pattern"
+    },
+    {
+      "id": "comment-order",
+      "severity": [
+        "error"
+      ],
+      "when": "comments out of `(created, id)` order"
+    },
+    {
+      "id": "comment-changed",
+      "severity": [
+        "error"
+      ],
+      "when": "a base comment removed or changed"
+    },
+    {
+      "id": "attachment-row",
+      "severity": [
+        "error"
+      ],
+      "when": "a malformed `attachments.md` row or cell"
+    },
+    {
+      "id": "attachment-location",
+      "severity": [
+        "error"
+      ],
+      "when": "a relative `location` that does not match its row, or is untracked"
+    },
+    {
+      "id": "attachment-file-missing",
+      "severity": [
+        "error"
+      ],
+      "when": "a row whose file is absent"
+    },
+    {
+      "id": "attachment-orphan",
+      "severity": [
+        "error"
+      ],
+      "when": "a file under `attachments/` that no row references"
+    },
+    {
+      "id": "attachment-pointer-mismatch",
+      "severity": [
+        "error"
+      ],
+      "when": "a row's `sha256` or `size` differs from the pointer or the hashed content"
+    },
+    {
+      "id": "attachment-not-verified",
+      "severity": [
+        "warning"
+      ],
+      "when": "a smudged file above the hash budget, not hashed"
+    },
+    {
+      "id": "attachment-overwritten",
+      "severity": [
+        "error"
+      ],
+      "when": "a base attachment path's blob, or a base row, changed or removed"
+    }
+  ]
+}
