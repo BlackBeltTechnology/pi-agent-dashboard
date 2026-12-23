@@ -394,6 +394,8 @@ export function initField(canvas, opts = {}){
     /* Keep the vertical framing constant and let width reveal more of the
        fleet, so a narrow window crops the field rather than squashing it. */
     camera.fov = narrow() ? 40 : 30;
+    /* step() also does this, but a still frame has no next step. */
+    camera.position.z = CAM_Z();
     camera.updateProjectionMatrix();
     /* Crossing the aspect breakpoint changes the LAYOUT, not just the framing,
        so the fleet is rebuilt — but only on the crossing, never on every resize

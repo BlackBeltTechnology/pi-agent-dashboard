@@ -367,9 +367,29 @@ describe("E20 — ambient WebGL background (source pins)", () => {
     it(`${f} observes data-theme and composes a still frame`, () => {
       const src = read(f);
       expect(src).toMatch(/new MutationObserver\([\s\S]*?attributeFilter:\s*\['data-theme'\]/);
-      expect(src).toContain("if (still.matches) composeStill()");
+      expect(src).toContain("const isStill = () => software || still.matches;");
+      expect(src).toContain("if (isStill()) composeStill()");
     });
   }
+
+  // Software WebGL gets the still frame, so the main thread stays free (crawlers, no GPU).
+  const gl = (renderer: string | null, masked = false) => ({
+    RENDERER: 1,
+    getExtension: () => (masked ? null : { UNMASKED_RENDERER_WEBGL: 2 }),
+    getParameter: (p: number) => (p === (masked ? 1 : 2) ? renderer : null),
+  });
+  it.each([
+    ["ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0)))", true],
+    ["llvmpipe (LLVM 15.0.7, 256 bits)", true],
+    ["ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)", true],
+    ["ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)", false],
+    ["ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)", false],
+    [null, false],
+  ])("renderer %s → software=%s", async (name, software) => {
+    const { isSoftwareRenderer } = await import(url.pathToFileURL(path.join(REPO_ROOT, "site/webgl.js")).href);
+    expect(isSoftwareRenderer(gl(name))).toBe(software);
+    expect(isSoftwareRenderer(gl(name, true))).toBe(software);
+  });
 });
 
 describe("E21 — script-applied reveal (source pins)", () => {
