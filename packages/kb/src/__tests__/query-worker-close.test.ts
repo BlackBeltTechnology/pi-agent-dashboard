@@ -52,9 +52,8 @@ afterEach(async () => {
 
 const release = (name: string) => writeFileSync(join(tmp, name), "");
 /** Waits until the blocking worker reports (`<name>.entered`) that it is inside its blocking wait. */
-const entered = async (name: string) => {
-  for (let i = 0; i < 600 && !existsSync(join(tmp, `${name}.entered`)); i++) await sleep(25);
-};
+const entered = (name: string) =>
+  vi.waitFor(() => expect(existsSync(join(tmp, `${name}.entered`)), `the worker never entered its blocking wait on ${name}`).toBe(true), { timeout: 20_000, interval: 25 });
 async function makeDb(name: string, word: string): Promise<string> {
   const dir = join(tmp, `${name}-src`);
   mkdirSync(dir, { recursive: true });
@@ -157,7 +156,7 @@ describe("X7: acknowledged close", () => {
     await closing;
     await exitOf(0);
     expect(done).toBe(true);
-  }, 15_000);
+  }, 30_000);
   it("B1: a live worker is closed through the barrier even when KB_QUERY_WORKER=0 was set after its handle opened", async () => {
     const A = await makeDb("a", "alpha");
     const h = createQueryWorkerHost({ workerUrl: BLOCKING }); // env-driven: useWorker is read per call
@@ -182,8 +181,8 @@ describe("X7: acknowledged close", () => {
       else process.env.KB_QUERY_WORKER = prev;
       h.shutdown();
     }
-  }, 15_000);
-  it("B1: queued requests with no live worker (two abandoned workers at the cap) stay ahead of the close, even with KB_QUERY_WORKER=0", { timeout: 30_000, retry: 2 }, async () => {
+  }, 30_000);
+  it("B1: queued requests with no live worker (two abandoned workers at the cap) stay ahead of the close, even with KB_QUERY_WORKER=0", { timeout: 30_000 }, async () => {
     const A = await makeDb("a", "alpha");
     const h = createQueryWorkerHost({ workerUrl: BLOCKING }); // env-driven: useWorker is read per call
     const prev = process.env.KB_QUERY_WORKER;
@@ -224,8 +223,8 @@ describe("X7: acknowledged close", () => {
     try {
       for (const rel of ["rel1", "rel2"]) {
         const ac = new AbortController();
-        const stuck = h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, rel) }, { inProcess: noInProcess, signal: ac.signal });
-        await entered(rel); // the worker is inside its blocking wait before the abort
+        const stuck = h.run({ op: "search", dbPath: A, query: "alpha", opts: { limit: 5 }, blockUntilFile: join(tmp, rel) }, { inProcess: noInProcess, signal: ac.signal, timeoutMs: 25_000 });
+        await entered(rel); // inside its blocking wait before the abort; the request must not hit the host's 600 ms deadline first
         ac.abort();
         expect((await stuck).kind).toBe("cancelled");
       }

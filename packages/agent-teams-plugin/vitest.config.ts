@@ -10,6 +10,10 @@ export default defineConfig({
     // `// @vitest-environment jsdom` docblock.
     environment: "node",
     pool: "forks",
+    // These tests start processes or do heavy file I/O; the 5 s default is too short under
+    // fork contention. Contention headroom, not a hang budget.
+    // See change: fix-recurring-flaky-tests.
+    testTimeout: 30_000,
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     maxWorkers: PARALLEL_MAX_WORKERS,
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],

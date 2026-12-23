@@ -6,7 +6,7 @@
  * See change: add-agent-teams-in-process.
  */
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeClock } from "../../__tests__/harness/fake-clock.js";
 import { spawnCommand } from "../../__tests__/harness/inproc-host-env.js";
 import { createDoubleBus, installSubagentsDouble } from "../../__tests__/harness/subagents-double.js";
@@ -47,6 +47,9 @@ function harness(opts: Partial<BridgeOptions> = {}, env: Record<string, string |
   return { bus, bridge, fire, probes, requests };
 }
 
+/** Liveness ceiling for polled outcomes (below the 30 s test timeout), not a budget. */
+const POLL = { timeout: 20_000, interval: 10 };
+
 const hellos = (requests: Array<Record<string, unknown>>) => requests.filter((r) => r.op === "hello");
 
 describe("bridge wiring of the in-process host (task 3.5)", () => {
@@ -85,10 +88,8 @@ describe("bridge wiring of the in-process host (task 3.5)", () => {
     await h.fire("session_start");
     expect(hellos(h.requests)).toHaveLength(1);
     reconnect.up = true; // the host re-installs the lane global after a socket drop
-    await new Promise((r) => setTimeout(r, 30));
-    for (let i = 0; i < 12; i++) await Promise.resolve();
+    await vi.waitFor(() => expect(hellos(h.requests).length).toBeGreaterThanOrEqual(2), POLL);
     const all = hellos(h.requests);
-    expect(all.length).toBeGreaterThanOrEqual(2);
     expect(new Set(all.map((r) => r.incarnation)).size).toBe(1);
     expect(typeof all[0]?.commandSecret).toBe("string");
     await h.fire("session_shutdown", { reason: "quit" });
@@ -122,7 +123,8 @@ describe("bridge wiring of the in-process host (task 3.5)", () => {
     await h.fire("session_start");
     const base = spawnCommand("bob");
     h.bus.emit(AGENT_TEAMS_EVENT_INPROC, { ...base, cmdId: "w1", secret: h.bridge.inProcHost?.commandSecret, spec: { ...(base.spec as object), cwd: process.cwd(), promptFiles: [fileURLToPath(import.meta.url)] } });
-    for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r));
+    // The spawn path does real file reads: wait for its outcome, not for a number of event-loop turns.
+    await vi.waitFor(() => expect(double.spawnRequests).toHaveLength(1), POLL);
     const factories = double.spawnRequests[0]?.loader?.extensionFactories as Array<{ (pi: unknown): void; refreshHello?: unknown }> | undefined;
     expect(factories).toHaveLength(1);
     expect(typeof factories?.[0]).toBe("function");

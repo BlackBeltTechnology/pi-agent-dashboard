@@ -226,11 +226,15 @@ describe("mutation order (S79)", () => {
       }),
     });
     const team = env.store.createTeam({ name: "t", leadSessionId: "L", leadCwd: "/w", mode: "session", maxTeammates: 5 });
+    // Rounds of three write triggers. The writes inside a round may overlap (what the store must serialise);
+    // the `idle()` that ends it guarantees at least one write per round, however slow the disk is.
+    let triggers = 0;
     for (let i = 0; i < 1000; i++) {
       env.store.addTask(team.id, { title: `t${i}`, description: "d", createdBy: "lead" });
       if (i % 25 === 0) {
         clock.advance(100);
         await new Promise((r) => setTimeout(r, 1));
+        if (++triggers % 3 === 0) await env.persistence.idle();
       }
     }
     await env.persistence.flush();

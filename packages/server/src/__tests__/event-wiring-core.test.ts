@@ -24,13 +24,15 @@ import { createSessionArchive } from "../session/session-archive.js";
 import { proofFetch } from "../test-support/local-credential-stamp.js";
 import { makeFakeDirectoryService } from "./helpers/load-fixtures.js";
 
+/** Liveness ceiling for polled outcomes (below the test timeout), not a budget. */
+const POLL = { timeout: 20_000, interval: 10 };
+
 describe("event-wiring-agent-yolo", () => {
 /**
  * Event wiring for the agent path gate × YOLO frames.
  * See change: yolo-covers-agent-path-gate — test-plan #E26, #E27.
  */
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const baseConfig: ServerConfig = {
   port: 0, piPort: 0, host: "127.0.0.1", gatewayTcp: true, dev: true, autoShutdown: false, shutdownIdleSeconds: 999, tunnel: false,
 };
@@ -71,8 +73,11 @@ describe("agent path gate × YOLO wiring", () => {
   it("#E26 dashboard_identity always carries features:[path-yolo]", async () => {
     const { ws, frames } = await bridge();
     send(ws, { type: "session_register", sessionId: "s1", cwd: "/tmp", source: "cli" });
-    await wait(150);
-    const id = frames.find((f) => f.type === "dashboard_identity");
+    const id = await vi.waitFor(() => {
+      const f = frames.find((m) => m.type === "dashboard_identity");
+      expect(f, "dashboard_identity must arrive").toBeDefined();
+      return f;
+    }, POLL);
     // `vault-delivery` rides the same capability list (change: add-credential-vault).
     expect(id?.features).toEqual(expect.arrayContaining(["path-yolo"]));
     if (id && "grantStoreId" in id) expect(typeof id.grantStoreId).toBe("string");
@@ -82,25 +87,31 @@ describe("agent path gate × YOLO wiring", () => {
     const { ws, frames } = await bridge();
     send(ws, { type: "session_register", sessionId: "s1", cwd: "/tmp", source: "cli" });
     send(ws, { type: "replay_complete", sessionId: "s1" });
-    await wait(100);
     const dir = path.join(tmp, "denied");
+    const yoloRequest = (requestId: string) =>
+      send(ws, { type: "path_yolo_request", requestId, sessionId: "s1", path: path.join(dir, "b.txt"), access: "w", tool: "write" });
+    const yoloResult = (requestId: string) =>
+      vi.waitFor(() => {
+        const f = frames.find((m) => m.type === "path_yolo_result" && m.requestId === requestId);
+        expect(f, `path_yolo_result for ${requestId} must arrive`).toBeDefined();
+        return f;
+      }, POLL);
     send(ws, {
       type: "prompt_request", sessionId: "s1", promptId: "p1",
       prompt: { question: "q", type: "select", options: ["Allow once", "Deny"], metadata: { kind: "agent-path-gate", path: path.join(dir, "a.txt"), subject: dir } },
       component: { type: "generic-dialog", props: {} }, placement: "inline",
     });
-    await wait(100);
-    // an unobserved prompt id records nothing
+    // An unobserved prompt id records nothing. An absence cannot be polled for: messages on one socket are
+    // handled in order, so once the request sent after the report is answered, the report has been handled.
     send(ws, { type: "path_gate_refusal", sessionId: "s1", promptId: "nope", path: path.join(dir, "a.txt"), subject: dir });
-    await wait(80);
+    yoloRequest("after-unknown-report");
+    await yoloResult("after-unknown-report");
     expect(isRefused("agent-path", dir)).toBe(false);
     send(ws, { type: "path_gate_refusal", sessionId: "s1", promptId: "p1", path: path.join(dir, "a.txt"), subject: dir });
-    await wait(100);
-    expect(isRefused("agent-path", dir)).toBe(true);
+    await vi.waitFor(() => expect(isRefused("agent-path", dir)).toBe(true), POLL);
     // no YOLO session → a request declines
-    send(ws, { type: "path_yolo_request", requestId: "r1", sessionId: "s1", path: path.join(dir, "b.txt"), access: "w", tool: "write" });
-    await wait(100);
-    expect(frames.find((f) => f.type === "path_yolo_result")).toMatchObject({ requestId: "r1", verdict: expect.stringMatching(/decline|refused/) });
+    yoloRequest("r1");
+    expect(await yoloResult("r1")).toMatchObject({ requestId: "r1", verdict: expect.stringMatching(/decline|refused/) });
   });
 });
 });
@@ -761,8 +772,6 @@ describe("event-wiring-preferences-before-initial-prompt", () => {
  * See change: retire-anthropic-messages-bridge (design D3, test-plan #E10).
  */
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 describe("preferences snapshot precedes the initial prompt (E10)", () => {
   let server: DashboardServer;
   let piPort: number;
@@ -801,11 +810,13 @@ describe("preferences snapshot precedes the initial prompt (E10)", () => {
     await new Promise<void>((resolve) => ws.on("open", () => resolve()));
     ws.send(JSON.stringify({ type: "session_register", sessionId: "e10", cwd, source: "cli" }));
     ws.send(JSON.stringify({ type: "replay_complete", sessionId: "e10" }));
-    await wait(150);
+    const promptIdx = await vi.waitFor(() => {
+      const idx = inbound.findIndex((m) => m.type === "send_prompt");
+      expect(idx, "initial prompt must be dispatched").toBeGreaterThan(-1);
+      return idx;
+    }, POLL);
     ws.close();
 
-    const promptIdx = inbound.findIndex((m) => m.type === "send_prompt");
-    expect(promptIdx, "initial prompt must be dispatched").toBeGreaterThan(-1);
     const prefsIdx = inbound.findIndex(
       (m) => m.type === "preferences_update" && m.claudeSubscriptionCompat === true,
     );

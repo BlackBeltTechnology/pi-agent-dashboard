@@ -44,7 +44,7 @@ export async function closeServer(c: McpClient): Promise<void> {
 afterAll(async () => {
   await Promise.all(servers.splice(0).map(closeServer));
   for (const d of tmpDirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
-});
+}, 30_000); // `closeServer` alone may wait 15 s before it kills
 
 export const scene = (s: Session, args: Record<string, unknown> = {}): Promise<ToolResultJson> => s.c.call("blender_scene", args);
 export const reset = (s: Session, mode: "factory" | "empty" = "factory"): Promise<ToolResultJson> => s.c.call("blender_reset", { mode });
