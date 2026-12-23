@@ -1064,3 +1064,17 @@ warning, the full `tried[]` trail (which already carries the offending path), an
 - **WHEN** a tool fails to resolve and no override entry exists for it
 - **THEN** the badge SHALL render the ordinary not-found state
 - **AND** SHALL NOT suggest an override was involved
+
+### Requirement: Spawn PATH covers Homebrew on Apple Silicon
+
+`ToolResolver.buildSpawnEnv` SHALL add `/opt/homebrew/bin` ahead of the inherited PATH when that directory exists and is not already on PATH. It SHALL NOT move the entry when it is already present.
+
+#### Scenario: GUI-launched server
+- **GIVEN** the inherited PATH is `/usr/bin:/bin:/usr/sbin:/sbin` and `/opt/homebrew/bin` exists
+- **WHEN** the spawn env is built
+- **THEN** PATH SHALL contain `/opt/homebrew/bin` before `/usr/bin`
+
+#### Scenario: Directory absent
+- **GIVEN** `/opt/homebrew/bin` does not exist
+- **WHEN** the spawn env is built
+- **THEN** PATH SHALL NOT contain it
