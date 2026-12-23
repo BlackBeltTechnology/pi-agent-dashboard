@@ -212,6 +212,8 @@ export function commitRuntime(dir: string, runtimeId: string, priorId: string): 
       current: runtimeId,
       previous: priorId !== runtimeId ? priorId : s.previous,
       attempts,
+      // A runtime that just committed healthy is no longer the last failure.
+      ...(s.lastFailure?.id === runtimeId ? { lastFailure: undefined } : {}),
     };
   });
 }
@@ -223,14 +225,14 @@ function markBad(dir: string, runtimeId: string, reason: string): void {
   }));
 }
 
-/** Explicit user action on an id clears its bad entry and attempts (D2). */
+/** Explicit user action on an id clears its bad entry, attempts and lastFailure (D2). */
 export function clearBad(dir: string, runtimeId: string): void {
   patchRuntimeState(dir, (s) => {
     const bad = { ...s.bad };
     const attempts = { ...s.attempts };
     delete bad[runtimeId];
     delete attempts[runtimeId];
-    return { bad, attempts };
+    return { bad, attempts, ...(s.lastFailure?.id === runtimeId ? { lastFailure: undefined } : {}) };
   });
 }
 
