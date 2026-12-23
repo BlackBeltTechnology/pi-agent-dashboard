@@ -3,7 +3,7 @@
 Status: **openspec changes proposed, not implemented** —
 [`ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
 [`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) (operations + search in `@blackbelt-technology/tix-api`),
-[`add-ticket-common-format`](../openspec/changes/add-ticket-common-format/proposal.md) (format core + schema templates in `packages/tix-api`).
+[`add-ticket-common-format`](../openspec/changes/archive/2026-12-22-add-ticket-common-format/proposal.md) (format core + schema templates in `packages/tix-api`).
 This is the extended design: lifecycle, CLI surface and decision history. Where details differ, the changes' `design.md` and specs win.
 
 The skill that runs the ticket lifecycle in git. Agents and humans create, claim, move, link, comment on, attach to and close tickets through the `tix` CLI; tickets live in `tickets/` and arrive with `git pull`, the same model as `openspec/`. The data format is specified separately in [Ticket common](ticket-common.md); `tix` is one of its producers. Existing Jira tickets are imported once ([Jira ticket import and cutover](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md)); after cutover the JNG Jira project is frozen read-only and `tickets/` is the only place where tickets change.

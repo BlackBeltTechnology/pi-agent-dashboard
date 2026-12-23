@@ -26,7 +26,7 @@ The package root SHALL export: `parseFrontmatter`, `emitFrontmatter`, `parseEven
 
 ### Requirement: Format helper exports
 
-The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the eight kinds, or the meta-schema for `meta`; nothing else, so `getSchema('rules')` SHALL return `undefined`), `compileRepoSchema(kind, schema)` ("One repo-schema compile path"), `keyRoles(config)` ("Key roles"), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
+The package root SHALL also export `compareKeys`, `compareIds`, `compareStrings`, `slug`, `sanitizeFileName`, `matchThemes(text, comment_themes)`, `stateRank(config, state)` ("State order and backward moves"), `getSchema(kind)` for the bundled schemas (the template schema of one of the eight kinds, or the meta-schema for `meta`; nothing else, so `getSchema('rules')` SHALL return `undefined`), `compileRepoSchema(kind, schema)` ("One repo-schema compile path"), `keyRoles(config)` ("Key roles"), `demoteHeadings(body)` ("Comment headings outside fences"), and the `RULES` constant (the diagnostic rule catalogue, holding exactly the ids of `schemas/rules.json`).
 
 #### Scenario: Helper exports present
 - **WHEN** the package root is imported
@@ -162,7 +162,7 @@ A wrong repo schema SHALL fail loudly: no fallback to the bundled template, no a
 
 ### Requirement: One repo-schema compile path
 
-The package root SHALL export `compileRepoSchema(kind, schema)`: it checks `schema` against the bundled meta-schema ("Bundled meta-schema"), then compiles it under strict ajv 2020-12 with `ajv-formats` and the annotation keyword `formerly`, returning `{validate}` or `{diagnostics}` holding `meta-schema`, without throwing. `checkTree`, `tix`, the board API and `ticket_handling` SHALL compile repo schemas only through it.
+The package root SHALL export `compileRepoSchema(kind, schema)`: it checks `schema` against the bundled meta-schema ("Bundled meta-schema"), then compiles it under strict ajv 2020-12 with `ajv-formats` and the annotation keyword `formerly`, returning `{validate}` or `{diagnostics}` holding `meta-schema` or `name-reused` ("Repo schema with a reused name"), without throwing. `checkTree`, `tix`, the board API and `ticket_handling` SHALL compile repo schemas only through it.
 
 #### Scenario: One compile path
 - **WHEN** `compileRepoSchema('config', s)` is called with an `s` holding a `pattern` keyword, and, separately, with the bundled template `config.json`
@@ -170,7 +170,7 @@ The package root SHALL export `compileRepoSchema(kind, schema)`: it checks `sche
 
 ### Requirement: Core invariants in code
 
-The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`: every key of "Other file keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; the actor, URL and change-path rules; and the value shapes no schema may express as a regex: relation key names ("Relation key names"), ticket keys and event, comment and attachment ids. Core keys also exist for `event`: the envelope (`id`, `ts`, `actor`, `op`, `src`), the closed set of ops and every branch's fields ("Event op fields"); for `config`: `schema`, `prefix`, `local_prefixes`, `workflow` with `states`, `initial`, `start`, `ready`, `category` and `labels`, `resolutions`, `types`, `priorities`, `relations`, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, `key_roles`, and the entry keys `name`, `formerly`, `retired`, `inverse`, `inverse_formerly`, `theme`, `pattern`, `when`, `factor`; for `binding`: `root`, `closed` and each rule's glob and `schema`. A repo schema that drops, renames, retypes or re-orders a core key, or drops, renames or adds an op or an op field, SHALL be a `meta-schema` error; a repo MAY add keys to `config` and `binding`. A core key the template requires SHALL stay required: a repo schema that removes it from `required` (for `event`, from a branch's `required`) or makes it optional by an object-level combinator ("Core key subschemas") SHALL be `meta-schema`. Core keys and ops are compared with the running package's set, so an additive core change (a new op, op field or core key, design "Risks") SHALL be adopted by moving to the newer `tix` package version and updating the affected `tickets/.schema/` files in one commit (`ticket-handler-cli`): a newer core meeting the older repo schema, or an older core meeting the newer one, SHALL report `meta-schema`. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply to the repo key bound to it ("Key roles"); a rename SHALL NOT drop them silently ("Unconfirmed key rename fails loudly").
+The format core SHALL enforce in code, independent of the repo schemas: the core keys of each kind — `ticket`: `schema`, `key`, `title`, `created`, `parent`, `status`, `status_category`, `resolution`, `assignee`, `updated`, `resolved` and the optional `imported_from`; `relations`, `comments`, `attachments`: every key of "Other file keys"; `guide`: `schema`, `title` — present when required, in this relative order and with the types of "Frontmatter key types"; the kb-safe profile; derived agreement; the event envelope and op fields ("Event op fields"); append-only events and comments; the closed layout; the actor, URL and change-path rules; and the value shapes no schema may express as a regex: relation key names ("Relation key names"), ticket keys and event, comment and attachment ids. Core keys also exist for `event`: the envelope (`id`, `ts`, `actor`, `op`, `src`), the closed set of ops and every branch's fields ("Event op fields"); for `config`: `schema`, `prefix`, `local_prefixes`, `workflow` with `states`, `initial`, `start`, `ready`, `category` and `labels`, `resolutions`, `types`, `priorities`, `relations`, `comment_themes`, `modules`, `people`, `bots`, `search_weights`, `key_roles`, and the entry keys `name`, `formerly`, `retired`, `inverse`, `inverse_formerly`, `theme`, `pattern`, `when`, `factor`; for `binding`: `root`, `closed` and each rule's glob and `schema`. A repo schema that drops, renames or retypes a core key, re-orders the core keys of a frontmatter kind, or drops, renames or adds an op or an op field, SHALL be a `meta-schema` error; a repo MAY add keys to `config` and `binding`. A core key the template requires SHALL stay required: a repo schema that removes it from `required` (for `event`, from a branch's `required`) or makes it optional by an object-level combinator ("Core key subschemas") SHALL be `meta-schema`. Core keys and ops are compared with the running package's set, so an additive core change (a new op, op field or core key, design "Risks") SHALL be adopted by moving to the newer `tix` package version and updating the affected `tickets/.schema/` files in one commit (`ticket-handler-cli`): a newer core meeting the older repo schema, or an older core meeting the newer one, SHALL report `meta-schema`. Every other template key (`type`, `priority`, `components`, `referenced_modules`, `labels`, `tags`, `fix_versions`, `rank`, `reporter`, `aliases`) SHALL be repo-owned: a repo schema MAY rename, retype or drop it, and the rules naming it SHALL apply to the repo key bound to it ("Key roles"); a rename SHALL NOT drop them silently ("Unconfirmed key rename fails loudly").
 
 #### Scenario: Schema drops a core key
 - **WHEN** the repo's `ticket.json` removes `status` from `properties` and `required`
@@ -518,7 +518,7 @@ In an `events.jsonl` line, a JSON object with a duplicate member name SHALL be a
 
 ### Requirement: Base events are immutable
 
-With a comparison base, every line of the base's `events.jsonl` SHALL be present in the checked file byte for byte, after both files' `\r\n` are replaced with `\n`, and in the same relative order; a missing, changed or reordered base line SHALL be an error, and a base line re-serialised to the same parsed JSON SHALL count as changed. New lines MAY appear anywhere.
+With a comparison base, every line of the base's `events.jsonl` SHALL be present in the checked file byte for byte, after both files' `\r\n` are replaced with `\n`, and in the same relative order (equal lines are one event and count once, at their first place); a missing, changed or reordered base line SHALL be an error, and a base line re-serialised to the same parsed JSON SHALL count as changed. New lines MAY appear anywhere.
 
 #### Scenario: CRLF copy of a base line
 - **WHEN** the base line `AAAAAA` ends in `\n` and the checked file holds the same bytes ending in `\r\n`, while another base line is re-serialised with different key order
@@ -830,7 +830,7 @@ In the `relations.md` body, `<link>` SHALL be `../<KEY>/ticket.md` if local, els
 
 ### Requirement: Relations body rows
 
-`## Links` rows SHALL be ordered by `compareStrings` of the direction, then `compareKeys` of the target, independent of `config.yaml` order. `## Changes` SHALL hold one row per active `path`; its change cell SHALL be the `change` name of that path's latest `link` and its proposal cell `[<path>/proposal.md](../../<path>/proposal.md)`.
+`## Links` rows SHALL be ordered by `compareStrings` of the direction, then `compareKeys` of the target, independent of `config.yaml` order. `## Changes` SHALL hold one row per active `path`; its change cell SHALL be the `change` name of that path's latest `link`, control characters as spaces and every ASCII punctuation character except `-`, `_`, `.` and `/` escaped with `\`, and its proposal cell `[<path>/proposal.md](../../<path>/proposal.md)`.
 
 #### Scenario: Links row order
 - **WHEN** a folder links `relates_to JNG-3`, `blocks JNG-10` and `blocks JNG-9`
@@ -994,7 +994,7 @@ A hand-written plain YAML 1.1 boolean word (e.g. `yes`, `Off`, `NO`) SHALL be va
 
 ### Requirement: NFC string comparison
 
-Strings SHALL be NFC-normalised before any comparison (people names, keys, themes, condition values).
+Strings SHALL be NFC-normalised before any comparison (people names, keys, themes, condition values). A string with more than 30 combining marks in a row SHALL be compared as it is, because normalising it takes quadratic time.
 
 #### Scenario: NFC-equal names match
 - **WHEN** `assignee` is `Róbert` in decomposed form and `people` lists `Róbert` in composed form
@@ -1098,7 +1098,7 @@ Every frontmatter string SHALL be normalised before emission: `"` → `'`, `\` �
 
 #### Scenario: Backslash in a label
 - **WHEN** a producer emits the label `C:\temp "x"`
-- **THEN** the frontmatter SHALL carry `C:/temp 'x'` and validate
+- **THEN** the frontmatter SHALL carry the item `C:/temp 'x` (a list item ends in no quote) and validate, while the same string as a scalar SHALL be `C:/temp 'x'`
 
 #### Scenario: Item reduced to a quote is dropped
 - **WHEN** a producer emits the labels `ok` and `"`
@@ -1754,7 +1754,7 @@ The LFS policy SHALL be documented as a recommendation only: tracking pattern, `
 
 ### Requirement: Attachment pointer agreement
 
-For every `attachments/` row the file SHALL exist at the row's path (as LFS pointer or content), and the row's `sha256` and `size` SHALL equal the pointer's oid and size. A file SHALL be an LFS pointer when, after replacing each `\r\n` with `\n`, it is at most 1024 bytes and follows the git-lfs pointer specification (`version` line first); any other file SHALL be treated as content.
+For every `attachments/` row the file SHALL exist at the row's path (as LFS pointer or content), and the row's `sha256` and `size` SHALL equal the pointer's oid and size. A file SHALL be an LFS pointer when, after replacing each `\r\n` with `\n`, it is at most 1024 bytes and holds exactly the lines of the git-lfs pointer specification v1 (`version https://git-lfs.github.com/spec/v1`, optional `ext-` lines, `oid`, `size`); any other file SHALL be treated as content.
 
 #### Scenario: Pointer oid differs from the row
 - **WHEN** an `attachments/` row's `sha256` differs from the `oid sha256:` of the LFS pointer at its path
@@ -1795,6 +1795,14 @@ No file under `tickets/` SHALL contain a generation timestamp or tool version. A
 #### Scenario: Numeric key order
 - **WHEN** a ticket links `JNG-10` and `JNG-9`
 - **THEN** `JNG-9` SHALL be listed first
+
+### Requirement: Static lists are sets
+
+The static lists of `ticket.md` (`components`, `referenced_modules`, `labels`, `fix_versions`, `aliases`, or the keys bound to them) SHALL be ordered by `compareStrings` without duplicates. `regenerate` SHALL write them so, and a list out of this form SHALL be `schema-value`.
+
+#### Scenario: Unsorted labels
+- **WHEN** a hand-written `ticket.md` holds `labels: [b, a]`
+- **THEN** validation SHALL report `schema-value` naming `labels`, and `regenerate` SHALL write `labels: [a, b]`
 
 ### Requirement: Pinned comparison helpers
 
@@ -1888,12 +1896,12 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 |---|---|---|
 | `read-failed` | error | the read adapter (tree or base) throws, rejects, reports a tracked path missing, or its stream fails mid-read |
 | `symlink` | error | a symlink entry under `tickets/` |
-| `size-limit` | error | frontmatter over 64 KiB, an event line over 16 KiB, or a non-attachment file over 8 MiB |
+| `size-limit` | error | frontmatter over 64 KiB, an event line over 16 KiB, `config.yaml`, `.frontmatter.yaml` or a repo schema over 64 KiB, or another non-attachment file over 8 MiB |
 | `conflict-marker` | error | a full conflict-marker sequence in `events.jsonl`, frontmatter, or outside fenced code |
-| `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists |
+| `layout-missing-entry` | error | `tickets/AGENTS.md`, `config.yaml` or `.frontmatter.yaml` absent while `tickets/` exists, or a ticket folder without `ticket.md` or `events.jsonl` |
 | `layout-unexpected-file` | error | an entry outside the closed layout or folder contents (case-sensitive names, incl. a `.schema/` file other than the eight `<kind>.json`), or an unbound file |
 | `schema-file-missing` | error | a kind's `tickets/.schema/<kind>.json` is absent (no fallback to the bundled template) |
-| `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator ("Core key subschemas") |
+| `meta-schema` | error | a repo schema that is not JSON, fails the bundled meta-schema, "Bounded repo schemas" or strict-ajv compilation (incl. a malformed `formerly` annotation), holds a regex keyword (`pattern`, `patternProperties`, `propertyNames` with `pattern`), drops, renames, retypes or re-orders a core key, makes a required core key optional, or drops, renames or adds an op or op field; also a core key subschema not deep-equal to the template's, or an object-level combinator ("Core key subschemas") |
 | `schema-unbound` | error | a binding rule names no `.schema/<kind>.json` (exact string) of the kind its path fixes, or a file's `schema:` is not that kind's name |
 | `schema-unknown-key` | error | a key outside the closed schema (any kind, incl. `config.yaml`) |
 | `schema-missing-key` | error | a required key is absent |
@@ -1906,7 +1914,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `key-mismatch` | error | a file's `key:` differs from its folder |
 | `id-invalid` | error | an attachment id (or other non-heading id) fails its pattern |
 | `id-duplicate` | error | a comment or attachment id used twice in one folder |
-| `import-not-allowed` | error | a new folder without `create` while `allowImport` is not passed |
+| `import-not-allowed` | error | a new imported folder while `allowImport` is not passed, or a changed base folder while it is ("Import runs alone") |
 | `src-move-not-imported` | error | a `move` with `src` in a folder that is not imported |
 | `create-in-base-folder` | error | a new `create` appended to a folder on the base |
 | `src-in-base-folder` | error | a new `src` event appended to a folder on the base |
@@ -1930,7 +1938,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 | `derived-mismatch` | error | a derived value or body differs from the fold of its folder (incl. the `tags` mirror) |
 | `relation-asymmetric` | error | a symmetric relation present on one side only |
 | `relation-self` | error | a relation (incl. `parent`) whose target is its own folder |
-| `relation-target-missing` | error / warning | a local relation target folder is absent; warning when the `link` carries `url`, else error |
+| `relation-target-missing` | error / warning | a local relation target folder is absent; warning when the `link` carries `url`, else error; also an external target without `url` (error) |
 | `url-invalid` | error | a URL breaks "Untrusted URLs and paths" (an attachment `location` may also be `http://`) |
 | `change-path-invalid` | error | a change path fails its pattern, holds an all-dots segment, or has a non-calendar archive date |
 | `change-path-missing` | warning | no tracked file under a change path |
@@ -1969,7 +1977,7 @@ A diagnostic's `rule` SHALL be a stable identifier from the catalogue, which the
 
 ### Requirement: Bounded untrusted input
 
-Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file under `tickets/` over 8 MiB SHALL be errors. Sizes SHALL count the UTF-8 bytes of content: frontmatter = the bytes between the `---` delimiter lines (exclusive), an event line = its bytes excluding the terminating `\n`; 1 KiB = 1024 bytes, 1 MiB = 1024 KiB. The number of events in a file SHALL NOT be capped.
+Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file under `tickets/` over 8 MiB SHALL be errors. Sizes SHALL count the UTF-8 bytes of content: frontmatter = the bytes between the `---` delimiter lines (exclusive), an event line = its bytes excluding the terminating `\n`; 1 KiB = 1024 bytes, 1 MiB = 1024 KiB. The number of events in a file SHALL NOT be capped. A file of a comparison base over its limit SHALL be a `size-limit` error too and SHALL NOT be compared, attachments excepted.
 
 #### Scenario: Size limits at the boundary
 - **WHEN** a frontmatter block holds 65 536 bytes and an event line 16 384 bytes, and in a variant 65 537 and 16 385 bytes
@@ -1978,6 +1986,42 @@ Frontmatter over 64 KiB, event lines over 16 KiB and any non-attachment file und
 #### Scenario: Oversized ticket file
 - **WHEN** a `comments.md` is 9 MiB
 - **THEN** validation SHALL report an error without parsing it
+
+### Requirement: Config and schema file size
+
+`config.yaml`, `.frontmatter.yaml` and each `tickets/.schema/<kind>.json` over 64 KiB SHALL be a `size-limit` error and SHALL NOT be parsed: their parsers are too slow for more within the 1 s of "Read adapter isolation".
+
+#### Scenario: Oversized config
+- **WHEN** `tickets/config.yaml` holds 65 537 bytes
+- **THEN** validation SHALL report `size-limit` for it without parsing it, while a valid one of 65 536 bytes SHALL get no size error
+
+### Requirement: Bounded repo schemas
+
+A repo schema SHALL hold at most 2,000 subschemas and `enum` values, counted with every `$ref` written out, at most 50 branches in one `anyOf` and 64 `anyOf` and `oneOf` branches in one top-level property (again with every `$ref` written out), and no circular, percent-encoded or dangling `$ref`; a `$ref` SHALL lead to a subschema, never to a value such as one in `examples`, `const` or `enum`; `format` SHALL be a format of `ajv-formats` other than `url` (quadratic) and `regex` (compiles tree content); `uniqueItems` SHALL be used only on items with a scalar `type`. Anything else SHALL be `meta-schema`. A `.frontmatter.yaml` SHALL hold at most 100 rules, whose globs know `*` (within one path segment) and `**` only.
+
+#### Scenario: Schema that doubles at every level
+- **WHEN** a 2 KiB repo `ticket.json` holds 27 `$defs`, each an `anyOf` of two `$ref`s to the previous one
+- **THEN** validation SHALL report `meta-schema` within 1 s and SHALL NOT compile it
+
+#### Scenario: Pattern hidden in an annotation
+- **WHEN** a repo `ticket.json` keeps `{type: string, pattern: "^(a+)+$"}` in the `examples` of one property and another property points to it by `$ref`
+- **THEN** validation SHALL report `meta-schema` and SHALL NOT compile it
+
+### Requirement: Bounded diagnostics
+
+`checkTree` SHALL return at most 1,000 errors and 1,000 warnings per file, and the parser of `events.jsonl` MAY stop at the thousandth bad line, since the folder is not folded any more.
+
+#### Scenario: File of blank lines
+- **WHEN** `events.jsonl` holds 8 MiB of blank lines
+- **THEN** validation SHALL return 1,000 `event-parse` errors for it within 1 s
+
+### Requirement: Paths handed to the adapter
+
+A tracked path under `tickets/` with an empty, `.` or `..` segment, after reading `\` as `/`, SHALL be `layout-unexpected-file` and SHALL NOT reach the read adapter. No path at or below a symlink SHALL be read, in the checked tree or in a base.
+
+#### Scenario: Backslashes in a file name
+- **WHEN** a tracked file is named `tickets/T-1/attachments/..\..\..\etc\passwd`
+- **THEN** validation SHALL report `layout-unexpected-file` and SHALL ask the adapter for no path holding `..`
 
 ### Requirement: Read adapter isolation
 

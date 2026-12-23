@@ -30,6 +30,13 @@ const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 const PACKAGES_DIR = path.join(REPO_ROOT, "packages");
 const WORKFLOW_PATH = path.join(REPO_ROOT, ".github", "workflows", "publish.yml");
 
+/**
+ * Public packages a maintainer publishes by hand (`npm publish` from the
+ * package directory); CI never publishes them, so they must NOT be in PACKAGES.
+ * See change: add-ticket-common-format (design D1).
+ */
+const MANUAL_PUBLISH = ["@blackbelt-technology/tix-api"];
+
 interface WorkspacePkg {
   dir: string;
   name: string;
@@ -92,7 +99,7 @@ describe("publish.yml — PACKAGES allowlist completeness", () => {
 
   it("every non-private workspace package is in PACKAGES", () => {
     const missing = publishable
-      .filter((p) => !allowlistSet.has(p.name))
+      .filter((p) => !allowlistSet.has(p.name) && !MANUAL_PUBLISH.includes(p.name))
       .map((p) => `${p.name} (packages/${p.dir})`);
     if (missing.length > 0) {
       throw new Error(
@@ -128,6 +135,12 @@ describe("publish.yml — PACKAGES allowlist completeness", () => {
           bogus.map((b) => `  - ${b}`).join("\n"),
       );
     }
+  });
+
+  it("every MANUAL_PUBLISH name is a public workspace package that CI does not publish", () => {
+    const publishableNames = publishable.map((p) => p.name);
+    expect(MANUAL_PUBLISH.filter((name) => allowlistSet.has(name))).toEqual([]);
+    expect(MANUAL_PUBLISH.filter((name) => !publishableNames.includes(name))).toEqual([]);
   });
 
   // NOTE: intra-list dep ordering is intentionally NOT enforced.

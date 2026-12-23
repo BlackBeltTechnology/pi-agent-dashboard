@@ -1,14 +1,16 @@
 # A reason longer than 500 characters makes this whole file invalid, and its blockers are then ignored.
 blocked_by:
   - change: add-ticket-common-format
-    reason: board list is parsed with its format core (root export of @blackbelt-technology/tix-api); uses its workflow config, `stateRank` (D1), template states and optional `workflow.labels` for the columns (D5)
+    reason: defines the workflow config, `stateRank` (D1), template states and optional `workflow.labels` the columns show (D5); its format core sits under the ticket API
   - change: add-ticket-api
     reason: detail panel calls `show` of `openTickets` from @blackbelt-technology/tix-api/api in tree mode inside a worker thread (D2, D10); errors are its TicketError codes (D11); tests use its fixture generator
+  - change: add-ticket-api-board-reads
+    reason: the card list, board config and too-large fallback come from its read operations `board` and `preview`; the board opens no ticket file itself (D2)
 not_blocked_by: []
 related:
   - change: ticket-handler-cli
     reason: the copy-only Commands block mirrors the syntax of `tix move` and `tix claim` (D1); the board never runs or bundles the command
   - change: add-ticket-handling-tool
-    reason: same handling of former and retired names, both from the ticket API and format core (D5)
+    reason: same handling of former and retired names, both from the ticket API (D5)
   - change: add-ticket-boardui-two-way-sync
-    reason: companion layer on this board; overrides only "Config errors" and owns any template-level `workflow.tones` request
+    reason: companion layer on this board; adds sync data on top and owns any template-level `workflow.tones` request

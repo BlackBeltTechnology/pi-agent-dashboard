@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ticket-common:binding",
+  "title": "tickets/.frontmatter.yaml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "root",
+    "closed",
+    "rules"
+  ],
+  "properties": {
+    "root": {
+      "type": "string",
+      "const": "tickets"
+    },
+    "closed": {
+      "type": "boolean"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "glob",
+          "schema"
+        ],
+        "properties": {
+          "glob": {
+            "type": "string",
+            "minLength": 1
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "maxItems": 100
+    }
+  }
+}

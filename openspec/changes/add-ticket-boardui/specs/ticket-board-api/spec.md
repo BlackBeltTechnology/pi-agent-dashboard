@@ -20,7 +20,7 @@ The plugin SHALL declare the one-segment `projectTypes` marker `tickets` (type `
 - **THEN** the response SHALL be 403 (or 503 while admission is unavailable) and no file SHALL be read
 
 ### Requirement: The server never changes tickets
-The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename or delete any file under the folder, SHALL NOT take `tickets/.lock`, SHALL call no ticket API operation other than `show`, opened in tree mode without an identity, SHALL run no `tix` command, and SHALL run git only read-only with `--no-optional-locks`.
+The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename or delete any file under the folder, SHALL NOT take `tickets/.lock`, SHALL call no ticket API operation other than the read operations `board`, `show` and `preview`, opened in tree mode without an identity, SHALL run no `tix` command, and SHALL run git only read-only with `--no-optional-locks`.
 
 #### Scenario: Write method refused
 - **WHEN** a client sends `POST`, `PUT`, `PATCH` or `DELETE` to any `/api/plugins/ticket-boardui/` path
@@ -28,14 +28,25 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 
 #### Scenario: Only read operations
 - **WHEN** the full server test suite runs with the ticket API and the subprocess helper spied
-- **THEN** the only operation called SHALL be `show`, every opening SHALL use tree mode without an identity, and every process started SHALL be `git` with `--no-optional-locks`
+- **THEN** the only operations called SHALL be `board`, `show` and `preview`, every opening SHALL use tree mode without an identity, and every process started SHALL be `git` with `--no-optional-locks`
 
 #### Scenario: Git index untouched
 - **WHEN** `/header` runs in a repository with a stale index stat cache
 - **THEN** `.git/index` SHALL keep its modification time
 
+### Requirement: Every ticket is read through the ticket API
+Everything the plugin shows from ticket files, `config.yaml` and the repo schemas SHALL come from `@blackbelt-technology/tix-api/api`. The plugin SHALL NOT open a file under `tickets/` itself. It MAY read metadata only (`lstat`, real path) to detect a ticket folder and to find changed files, and MAY watch the directory.
+
+#### Scenario: Cards come from the API
+- **WHEN** the ticket API is replaced by a fake whose `board` returns one ticket `T-9` for a folder that has no `tickets/T-9/`
+- **THEN** `/board` SHALL return the card of `T-9`
+
+#### Scenario: Plugin opens no ticket file
+- **WHEN** the full server test suite runs with the fake ticket API and the plugin's file access recorded
+- **THEN** no file under `tickets/` SHALL be opened
+
 ### Requirement: Board list from frontmatter
-`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built with the format core from the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
+`GET /api/plugins/ticket-boardui/board?cwd=` SHALL return the workflow (see "Board returns the state order") and cards built from the API's `board` operation, which reads the frontmatter of `ticket.md`, `relations.md` and `comments.md`. It SHALL also return the configured `priorities` in configured order (highest first). The list SHALL NOT fold `events.jsonl`.
 
 #### Scenario: Events are not read
 - **WHEN** the board list is built
@@ -61,7 +72,7 @@ The plugin server SHALL register only `GET` routes. It SHALL NOT write, rename o
 - **THEN** `/board` SHALL return `configError` and no cards
 
 ### Requirement: Board returns the state order
-The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` when configured, `tones` per "Tones are a repo opt-in", and a `stateRank` map (active state → format core `stateRank`), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
+The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` when configured, `tones` per "Tones are a repo opt-in", and a `stateRank` map (active state → rank, from the API's board config), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
 
 #### Scenario: State order returned
 - **WHEN** `config.yaml` has the template workflow (`backlog, todo, in-progress, in-review, done, not-planned, duplicate`; `start: in-progress`; `ready: todo`)
@@ -71,12 +82,12 @@ The `/board` workflow SHALL carry the active states (no `retired: true`, format 
 - **WHEN** the template workflow lists a further state `blocked` with `retired: true` and category `todo`
 - **THEN** `/board` `workflow.states` and `stateRank` SHALL NOT contain `blocked`, and the other ranks SHALL be those of the format core's `stateRank`
 
-### Requirement: Board shows current names
-Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`, `type` or `priority` that is a `formerly` name SHALL be shown as the entry's current name and SHALL NOT be a diagnostic. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only. `/board` SHALL return `formerNames`: `{status, type, priority}`, each a map of every `formerly` name of an active `config.yaml` entry to that entry's current name (empty map when none), so the client maps former filter values.
+### Requirement: Cards show what tix list shows
+Cards SHALL carry `status`, `type` and `priority` as `tix list` returns them, that is as written in `ticket.md`; a `formerly` name SHALL NOT be a diagnostic. Where the plugin compares such a value with the config (column, filters, done window, state rank, tone), it SHALL first map a `formerly` name to the entry's current name. A ticket whose `status` is a retired state SHALL yield no card and SHALL be in `diagnostics` with a message naming the state and `tix validate` (format "Retired values are not folded"). A retired `type` or `priority` SHALL stay on the card; `priorities` SHALL list active entries only. `/board` SHALL return `formerNames`: `{status, type, priority}`, each a map of every `formerly` name of an active `config.yaml` entry to that entry's current name (empty map when none), so the client maps former filter values.
 
-#### Scenario: Former status shown under its current name
+#### Scenario: Former status in the current column
 - **WHEN** state `review` carries `formerly: [in-review]` and `T-1/ticket.md` still says `status: in-review`
-- **THEN** the card for `T-1` SHALL carry `status: "review"` and `diagnostics` SHALL NOT list `T-1`
+- **THEN** the card for `T-1` SHALL carry `status: "in-review"` as `tix list` does, the board SHALL show it in the `review` column, and `diagnostics` SHALL NOT list `T-1`
 
 #### Scenario: Former names returned
 - **WHEN** state `review` carries `formerly: [in-review]`, priority `minor` carries `formerly: [low]` and no type has `formerly`
@@ -87,7 +98,7 @@ Cards SHALL carry current names (format "Former names"): a `ticket.md` `status`,
 - **THEN** `/board` SHALL hold no card for `T-2`, and `diagnostics` SHALL list `T-2` with a message naming `blocked` and `tix validate`
 
 ### Requirement: Card fields
-A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count. Role fields (type, priority, `rank`, components, labels, `referenced_modules`) SHALL be read from the keys the format core's `keyRoles(config)` binds (format "Key roles"), never from hard-coded names.
+A card SHALL carry key, title, status, type, priority, assignee, `rank`, `created`, `resolved`, components, labels, `referenced_modules`, parent key, relation count and comment count. Role fields (type, priority, `rank`, components, labels, `referenced_modules`) SHALL be those of the API's record, which follows the repo's `key_roles` (format "Key roles"), never from hard-coded names.
 
 #### Scenario: Card fields
 - **WHEN** `T-1/ticket.md` has `status: in-progress` and `rank: 2000`, and `T-1/comments.md` records 3 comments
@@ -127,7 +138,7 @@ By default `/board` SHALL return tickets not in a `done`-category state plus tic
 
 ### Requirement: Broken input is reported, not fatal
 
-A ticket that yields no card (unreadable file; frontmatter failing to parse or its repo schema; a skipped symlink or out-of-tree path; a `status` naming no state or a retired state) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
+A ticket that yields no card (unreadable file; frontmatter failing to parse; a skipped symlink or out-of-tree path; a `status` naming no state or a retired state) SHALL appear in `diagnostics` with its key and a plain-text message, never file content. A ticket that parses but fails its repo schema SHALL keep its card, as in `tix list`. Warnings that still yield a card, and `tickets/` entries not named as ticket keys (`.schema/`, `config.yaml`), SHALL NOT be listed. At most 200 diagnostics SHALL be returned, with the full count in `diagnosticsTotal`.
 
 #### Scenario: Unreadable ticket file
 - **WHEN** `T-4/ticket.md` exists but reading it fails with `EACCES`
@@ -147,7 +158,7 @@ A ticket that yields no card (unreadable file; frontmatter failing to parse or i
 
 ### Requirement: Config errors
 
-`/board` SHALL validate `tickets/config.yaml` (YAML 1.2) against the repo's unversioned `tickets/.schema/config.json` (format "Repo schemas") compiling that schema only through `compileRepoSchema` (format "One repo-schema compile path"). An unparseable or invalid config, or a missing, non-JSON, meta-schema-failing or non-compiling repo config schema, SHALL answer 200 with `configError` naming the file, its first error and `tix validate`, and no cards.
+`/board` SHALL rely on the API for reading and checking `tickets/config.yaml` and its repo schema. When `board` rejects with `validation-failed` because of them (an unparseable or invalid config, or a missing, non-JSON, meta-schema-failing or non-compiling repo config schema), `/board` SHALL answer 200 with `configError` naming the file, its first error and `tix validate`, and no cards.
 
 #### Scenario: Config failing its schema
 - **WHEN** `tickets/config.yaml` parses but carries a top-level key `foo` that `tickets/.schema/config.json` does not allow
@@ -166,7 +177,7 @@ A ticket that yields no card (unreadable file; frontmatter failing to parse or i
 - **THEN** `/board` SHALL answer 200 with `configError` naming `tickets/.schema/config.json` and `tix validate`, and an empty card list, because repo schemas carry no regex and the bundled meta-schema rejects one
 
 ### Requirement: No symlinks are followed
-The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads, and SHALL skip any symlink or path whose real path lies outside `<cwd>/tickets`, reporting it as a diagnostic.
+The plugin SHALL check with `lstat` that `tickets/` is a real directory and SHALL NOT follow a symlink when it looks for changed files. A ticket folder or file that is a symlink is refused by the API and SHALL be reported as a diagnostic.
 
 #### Scenario: Symlinked ticket file
 - **WHEN** `tickets/T-1/ticket.md` is a symlink to a file outside the repository
@@ -174,7 +185,7 @@ The index SHALL `lstat` `tickets/`, every ticket folder and every file it reads,
 
 #### Scenario: Skipped key has no detail
 - **WHEN** `T-1` was skipped as a symlink and `/ticket?key=T-1` is requested
-- **THEN** the response SHALL be 404 `unreadable_ticket` and the ticket API SHALL NOT be called
+- **THEN** the response SHALL be 404 `unreadable_ticket` and `show` SHALL NOT be called
 
 ### Requirement: Ticket detail through the ticket API
 
@@ -247,14 +258,14 @@ When a detail call reaches the time limit, its result is over the size limit, or
 - **THEN** the `T-1` response SHALL carry `detailError: "detail_failed"` and the card fields, and the next `/ticket` request SHALL be answered from a new worker
 
 ### Requirement: Too-large detail is partial
-With `detail_too_large` the response SHALL also carry `show` with the description, relations and comments read by the format core from `ticket.md`, `relations.md` and `comments.md`, never `events.jsonl`, and a `partial` object reporting the description's shown and total characters when cut, the comments shown and total, and the omitted sections (`history`, `changes`, `prs`, `commits`, `attachments`). When those files cannot be read, `show` and `partial` SHALL be absent.
+With `detail_too_large` the response SHALL also carry the result of the API's `preview` for that key: `show` with the description, relations and comments, and a `partial` object reporting the description's shown and total characters when cut, the comments shown and total, and the omitted sections (`history`, `changes`, `prs`, `commits`, `attachments`). When `preview` fails, `show` and `partial` SHALL be absent.
 
 #### Scenario: Too-large ticket still shows its description
 - **WHEN** the `show` result for `T-1` exceeds the size limit and `T-1/ticket.md` holds a 29,116-character description and `comments.md` 25 comments
 - **THEN** the response SHALL carry `detailError: "detail_too_large"`, a description of at most 16,000 characters, the latest 20 comments, and `partial` with `description.total: 29116`, `comments: {shown: 20, total: 25}` and the five omitted sections
 
 ### Requirement: Partial detail is capped
-A partial description SHALL be cut at the last line break before 16,000 characters (at 16,000 when it has none), closing an open code fence. Only the latest 20 comments SHALL be included, each cut at the last line break before 4,000 characters (at 4,000 when none) and marked `shortened`.
+`preview` applies these limits (`ticket-api` "Ticket preview limits"), and the plugin SHALL pass its result on unchanged. A partial description SHALL be cut at the last line break before 16,000 characters (at 16,000 when it has none), closing an open code fence. Only the latest 20 comments SHALL be included, each cut at the last line break before 4,000 characters (at 4,000 when none) and marked `shortened`.
 
 #### Scenario: Caps and an open code fence
 - **WHEN** the partial description would end inside a ``` block and `comments.md` holds a 9,000-character comment among 25
@@ -262,7 +273,7 @@ A partial description SHALL be cut at the last line break before 16,000 characte
 
 ### Requirement: Live updates
 
-The server SHALL watch `<cwd>/tickets/` recursively for every folder with an index that holds a watch slot (see "Watch count is capped"), re-parse only the tickets whose files changed after a trailing 250 ms debounce (restarted by each event, flushed at the latest 750 ms after the window's first event), ignore `.lock` and temp files, and broadcast one `{type: "ticket_board_changed", cwd, keys}` message per debounce window carrying no ticket content.
+The server SHALL watch `<cwd>/tickets/` recursively for every folder with an index that holds a watch slot (see "Watch count is capped"), re-read only the tickets whose files changed (`board` with `keys`) after a trailing 250 ms debounce (restarted by each event, flushed at the latest 750 ms after the window's first event), ignore `.lock` and temp files, and broadcast one `{type: "ticket_board_changed", cwd, keys}` message per debounce window carrying no ticket content.
 
 #### Scenario: CLI change reaches the board
 - **WHEN** `tix move T-1 in-review` runs in a watched folder
@@ -316,7 +327,7 @@ While a folder's index is in use (a `/board`, `/ticket` or `/header` request wit
 
 ### Requirement: Index work stays off the request path
 
-Index builds and re-scans SHALL parse in a worker thread, and at most one build or re-scan SHALL run server-wide at a time. The debounced re-parse of changed keys SHALL NOT wait for that queue.
+Index builds and re-scans SHALL call the API in a worker thread, and at most one build or re-scan SHALL run server-wide at a time. The debounced re-parse of changed keys SHALL NOT wait for that queue.
 
 #### Scenario: Change during another folder's build
 - **WHEN** a single ticket changes in a watched folder while another folder's first index build runs

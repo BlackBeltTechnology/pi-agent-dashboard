@@ -466,6 +466,7 @@
     "ticket-handler-cli": "ticketing",
     "add-ticket-common-format": "ticketing",
     "add-ticket-boardui": "ticketing",
+    "add-ticket-api-board-reads": "ticketing",
     "fix-electron-updater-packaging": "electrun-execution",
     "add-bag-mode-plugin": "next-phase",
     "add-platform-scoped-plugin-requirements": "queue",

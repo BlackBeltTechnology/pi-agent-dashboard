@@ -12,6 +12,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **Git-native ticket format** (add-ticket-common-format): new package `@blackbelt-technology/tix-api` with the JSON Schemas, repo templates and a pure format core (`checkTree`, `regenerate`, `readFolderState`, …) for a `tickets/` folder committed next to the code. Published by hand, not by CI.
 - Package **job queue** (rework-addons-browse-tab): installs, removes, updates, moves and resets queue FIFO on the server, with dedupe, cancel of queued jobs (`GET /api/packages/queue`, `DELETE /api/packages/queue/:id`; MCP `list_package_queue`, `cancel_package_job`), and WS `package_queue_state` / `package_queue_drained` / `package_reload_settled`. One session reload per drained queue; busy sessions reload silently after their turn.
 - The pi row updates through pi's own `pi update` with an npm fallback; its latest version comes from `https://pi.dev/api/latest-version` (npm fallback).
 
