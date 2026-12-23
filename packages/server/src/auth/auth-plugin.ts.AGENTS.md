@@ -25,3 +25,7 @@ onRequest skips GET requests whose target (raw AND dot-resolved) is in `PUBLIC_P
 ## capability-routes (add-plugin-capability-routes)
 
 onRequest skips a request carrying the capability stamp (`capabilityStampOf`), alongside the `serveApp` mount skip. The verifier is never called here.
+
+## mcp-endpoints (fix-mcp-oauth-gate)
+
+onRequest skips `POST` on exactly `/mcp`, `/mcp/observe`, `/mcp/control` for a genuinely-local caller (loopback, no forwarding header); the mcp-server plugin verifies the bearer itself. Request stays unauthenticated. Relayed + off-box callers, other methods and other paths stay gated.

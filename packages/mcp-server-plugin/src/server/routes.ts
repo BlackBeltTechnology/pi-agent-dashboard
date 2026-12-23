@@ -199,8 +199,8 @@ function mountMcpRoutesInScope(fastify: FastifyInstance, deps: McpRouteDeps): vo
 
   /**
    * Rate limiter for the `/mcp` surface, named so static analysis recognizes
-   * it as such (`js/missing-rate-limiting`): every POST runs this before the
-   * credential comparison. Only FAILED attempts count, so real traffic is
+   * it as such (`js/missing-rate-limiting`): every POST runs this. The verdict
+   * applies only to a request without a valid credential, so real traffic is
    * never throttled.
    */
   function rateLimit(source: string, fingerprint: string) {
@@ -225,8 +225,14 @@ function mountMcpRoutesInScope(fastify: FastifyInstance, deps: McpRouteDeps): vo
   const postHandler =
     (cap?: Tier) =>
     async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
-      // Throttle BEFORE the comparison, so a locked-out source cannot keep
-      // spending server CPU on `timingSafeEqual` scans. Keyed on
+      // Auth from the header alone, BEFORE the throttle verdict is applied: a
+      // valid credential is never throttled, so a local process that trips the
+      // per-ip ceiling cannot lock out the sessions sharing its address.
+      // `request.isAuthenticated` is deliberately never consulted here (A4).
+      // See change: fix-mcp-oauth-gate.
+      const caller = authenticate(request.headers.authorization, deps);
+
+      // Throttle failed attempts. Keyed on
       // `(ip, credential fingerprint)` — every local session shares `request.ip`,
       // so an ip-only key let one session's stale token deny all the others
       // (design.md D7). The fingerprint is a SHA-256 digest of the presented
@@ -234,7 +240,7 @@ function mountMcpRoutesInScope(fastify: FastifyInstance, deps: McpRouteDeps): vo
       const source = request.ip;
       const fingerprint = credentialFingerprint(request.headers.authorization);
       const verdict = rateLimit(source, fingerprint);
-      if (!verdict.allowed) {
+      if (!caller && !verdict.allowed) {
         deps.log.warn(`mcp: throttled ${source} after repeated authentication failures`);
         reply
           .code(429)
@@ -244,9 +250,6 @@ function mountMcpRoutesInScope(fastify: FastifyInstance, deps: McpRouteDeps): vo
         return;
       }
 
-      // Auth FIRST, and from the header alone. `request.isAuthenticated` is
-      // deliberately never consulted here (A4).
-      const caller = authenticate(request.headers.authorization, deps);
       if (!caller) {
         throttle.recordFailure(source, fingerprint);
         deps.log.warn("mcp: refused an unauthenticated request");
