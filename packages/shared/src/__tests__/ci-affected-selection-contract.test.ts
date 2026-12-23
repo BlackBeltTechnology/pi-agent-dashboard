@@ -116,6 +116,18 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
     }
   });
 
+  // change: add-ticket-api (test-plan E68)
+  it("each unit shard has git-lfs before its tests run", () => {
+    const list = steps("unit");
+    const vitest = list.findIndex((s) => s.name === "vitest (assigned files)");
+    const lfs = list.findIndex((s) => /git lfs version/.test(s.run ?? ""));
+    expect(lfs, "a unit step checks git-lfs").toBeGreaterThan(-1);
+    expect(lfs).toBeLessThan(vitest);
+    expect(list[lfs].run).toMatch(/git lfs version \|\| .*apt-get install .*git-lfs/);
+    expect(list[lfs].if).toBe("steps.shard.outputs.empty != 'true'");
+    expect(list[lfs].if).toBe(list[vitest].if);
+  });
+
   it("real-process and ci-scenarios run only when the selection expects them", () => {
     expect(CI.jobs["real-process"].if).toMatch(/needs\.select\.outputs\.has_real_process == 'true'/);
     expect(CI.jobs["ci-scenarios"].if).toMatch(/needs\.select\.outputs\.ci_scenarios == 'true'/);

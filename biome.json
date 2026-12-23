@@ -127,6 +127,7 @@
     {
       "includes": [
         "**/__tests__/**",
+        "packages/tix-api/test-support/**",
         "**/*.test.ts",
         "**/*.test.tsx"
       ],

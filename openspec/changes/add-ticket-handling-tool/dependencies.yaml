@@ -3,6 +3,8 @@ blocked_by:
     reason: "defines the ticket format, the tickets/config.yaml search_weights schema and the guide template with the ticket_handling routing row; creates packages/tix-api"
   - change: add-ticket-api
     reason: "ticket_search is a thin wrapper over tickets.search of @blackbelt-technology/tix-api/api"
+  - change: add-ticket-api-board-reads
+    reason: specifies the search excerpt that the 300-character cut of the snippet relies on
 not_blocked_by: []
 related:
   # tix search returns the same results, through the same API

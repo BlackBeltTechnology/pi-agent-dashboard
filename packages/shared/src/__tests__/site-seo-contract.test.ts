@@ -96,10 +96,10 @@ function jsonLdBlocks(): string[] {
 }
 
 describe("E1 — title, description, canonical, og/twitter titles", () => {
-  it("title ≤60 names PI Dashboard + pi Coding Agent", () => {
+  it("title ≤60 names pi-dashboard + pi Coding Agent", () => {
     const t = titleText();
     expect(t.length).toBeLessThanOrEqual(60);
-    expect(t.toLowerCase()).toContain("pi dashboard");
+    expect(t.toLowerCase()).toContain("pi-dashboard");
     expect(t.toLowerCase()).toContain("pi coding agent");
   });
   it("description ≤155 names the pi coding agent", () => {
@@ -219,7 +219,7 @@ describe("E9 — sitemap.xml lists only the apex", () => {
 describe("E10 — llms.txt", () => {
   it("heading, entity phrase, links", () => {
     const txt = read("site/public/llms.txt");
-    expect(txt.split(/\r?\n/)[0]).toBe("# PI Dashboard");
+    expect(txt.split(/\r?\n/)[0]).toBe("# pi-dashboard");
     expect(txt.toLowerCase()).toContain("pi coding agent");
     for (const u of [ORIGIN, GH_REPO, PI_MONO]) expect(txt).toContain(u);
   });
@@ -355,6 +355,24 @@ describe("E19 — hero film attributes", () => {
     expect(attrs).toMatch(/aria-label="[^"]+"/);
     expect(m![2]).toContain('type="video/webm"');
     expect(m![2]).toContain('type="video/mp4"');
+  });
+});
+
+describe("Google accounts section (OAuth homepage requirements)", () => {
+  const section = html.match(/<section[^>]*id="google-accounts"[\s\S]*?<\/section>/)?.[0] ?? "";
+  it("is linked from the header nav and explains every product", () => {
+    expect(html.match(/<nav>[\s\S]*?<\/nav>/)?.[0]).toContain('href="#google-accounts"');
+    for (const p of ["Gmail", "Calendar", "Drive", "Docs", "Sheets", "Slides", "Tasks", "Contacts"]) expect(section).toContain(p);
+  });
+  it("states the data handling and links the privacy policy and Limited Use", () => {
+    expect(section).toContain('href="/privacy.html"');
+    expect(section).toContain("https://developers.google.com/terms/api-services-user-data-policy");
+    expect(section).toContain("Limited Use");
+    expect(section).toContain("AI model provider");
+  });
+  it("shows the same app name as Google's consent screen", () => {
+    expect(html).toContain('<span class="wm">pi-dashboard</span>');
+    expect(html.replace(/"alternateName": "PI Dashboard"/, "")).not.toContain("PI Dashboard");
   });
 });
 

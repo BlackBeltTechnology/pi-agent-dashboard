@@ -35,6 +35,8 @@ Levels: L1 = vitest in `packages/ticket-cycle-extension/src/__tests__/` (unless 
 | E49 | Thin wrapper over the API | content (imports) | L1 | automated | the package's source files and `package.json` | scan the imports | only `@blackbelt-technology/tix-api` and its `./api`, pi, typebox and `node:path`; no `node:fs`, `node:child_process` or `node:sqlite`; no kb package in `dependencies` |
 | E50 | Thin wrapper over the API | equivalence | L1 | automated | synthetic tree with 30 matching tickets, open and closed | one query with a filter and `limit` 10 through the tool and through `tickets.search` | same tickets, same order, same values in every field (`statusCategory` shown as `status_category`) |
 | E51 | Thin wrapper over the API | decision table (field, operator) | L1 | automated | stub | one filter per schema field (17); one per operator: `eq` text, `in` list, `gte` and `lte` number and date, `exists` true and false | the stub gets the same list, order and values; the schema fields and operators equal the exported type of the API |
+| E52 | Ticket text cleaned for output | EP (character class) | L1 | automated | stub: snippet with `\r\n`, tab and a fake result line; snippet with ANSI colour, OSC 8 and OSC 52; title and assignee with U+202E, U+2066, U+200B, U+FEFF | `ticket_search`, `format` condensed and json | text, JSON and `details.hits`: one-line values, no Cc, Cf, Zl or Zp character inside a field, surrounding words kept, no line starting with the fake result |
+| E53 | Ticket text cleaned for output | BVA | L1 | automated | stub: titles of 200, 201 and 10,000 characters, snippets of 300, 301 and 10,000, one all emoji | `ticket_search` | 200 and 300 unchanged; longer ones exactly 200 and 300 code points ending in `…`; no split surrogate pair |
 
 ### Performance
 
@@ -57,10 +59,10 @@ None — the change has no UI.
 
 ## Coverage summary
 
-- Requirements covered: 12/12
-- Scenarios by class: edge 21 · perf 0 · frontend 0 · error 4
-- Scenarios by level: L1 25 · L2 0 · L3 0
-- Scenarios by disposition: automated 25 · manual-only 0
+- Requirements covered: 13/13
+- Scenarios by class: edge 23 · perf 0 · frontend 0 · error 4
+- Scenarios by level: L1 27 · L2 0 · L3 0
+- Scenarios by disposition: automated 27 · manual-only 0
 
 ## New infra needed
 

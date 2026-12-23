@@ -84,15 +84,15 @@ Each card SHALL show key, title, type and priority badges, the assignee name, th
 - **THEN** its card SHALL show 3 label chips and "+1"
 
 ### Requirement: Status tones
-Each column header SHALL be a status pill holding the category glyph and the header text, toned by `workflow.tones.<state>` when `/board` returns it (ticket-board-api "Tones are a repo opt-in"), else by the state's category (`todo` neutral, `in-progress` info, `done` success). The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
+Each column header SHALL be a status pill holding the category glyph and the header text, toned by the state's category: `todo` neutral, `in-progress` info, `done` success. The tones SHALL be fixed in the board; no `config.yaml` key SHALL change them. The column SHALL carry a top rule in that tone, and the detail panel's status pill SHALL use the same tone.
 
-#### Scenario: Tones configured
-- **WHEN** `workflow.tones` maps `in-review` to `warning`
-- **THEN** the `in-review` column header pill and top rule SHALL use the warning tone
+#### Scenario: States of one category
+- **WHEN** `in-progress` and `in-review` are both in the `in-progress` category
+- **THEN** both column headers and top rules SHALL use the info tone
 
-#### Scenario: No tones
-- **WHEN** `workflow.tones` is absent and `in-review` is in the `in-progress` category
-- **THEN** the `in-review` column header SHALL use the info tone
+#### Scenario: Tones key in the config is ignored
+- **WHEN** a repo's own schema admits `workflow.tones` and `config.yaml` sets `{in-review: warning}`
+- **THEN** the `in-review` column header SHALL still use the info tone
 
 ### Requirement: Priority tones
 The priority badge on cards and in the detail panel's Priority field SHALL be toned by the priority's position in `priorities`, split into four equal bands from highest: error, warning, info, neutral. Each band SHALL show its own chevron glyph next to the priority word, so colour is never the only signal. A priority missing from `priorities` SHALL stay untoned.

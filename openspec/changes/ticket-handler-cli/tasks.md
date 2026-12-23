@@ -21,7 +21,7 @@ A Verify that names a test-plan row, or a command another task builds, is comple
 
 - [ ] 3.0 One wrapper per operation: `init`, `new`, `list`, `show`, `next`, `claim`, `release`, `move`, `link`, `unlink`, `note`, `attach`, `fetch`, `edit`, `resolve`, `validate`, with the flags named in `ticket-operations` and `ticket-repo-setup` and text output for people. Verify: test-plan E107.
 - [ ] 3.9 `tix edit` with `$EDITOR`: revision read before, `edit` with `expect` after; shell-word rules without a shell; a Windows `.cmd`/`.bat` editor → `external-tool` naming the field flags (spec "Edit from the command line"). Verify: test-plan E32, E109.
-- [ ] 3.10 `tix search` (spec "Search command") with `--filter`, also for `tix list`, its `search@1` schema and its place in `--help`. Verify: test-plan E108.
+- [ ] 3.10 `tix search` (spec "Search command") with `--filter`, also for `tix list`, its `search@1` schema and its place in `--help`; text output cleaned and cut (spec "Search text cleaned for output"). Verify: test-plan E108, E110.
 - [ ] 3.17 Outdated warning (spec "Outdated tix warning"; design D13, Open Question 37): cache read + semver compare + one stderr line; detached background refresh of the npm `latest` dist-tag when the cache is missing or older than 24 h; skipped for `--version`, in root mode, under `CI` and with `TIX_NO_UPDATE_CHECK=1`. Verify: 8.124.
 
 ## 5. Budgets and platforms
@@ -76,6 +76,7 @@ The operation tests moved to `add-ticket-api` with their numbers, so gaps are ex
 - [ ] 8.125 L1 `packages/tix/src/cli/__tests__/skill.test.ts` — Outdated tix reported to the user: input `SKILL.md` + references · trigger text assertions · observable the instruction to tell the user once with both versions, to continue, and not to update unasked. (test-plan #E106)
 - [ ] 8.126 L1 `packages/tix/src/cli/__tests__/wrapper.test.ts` — Commands wrap the ticket API: every command once successfully and once failing, against the API on an identical copy (test-plan #E107)
 - [ ] 8.127 L1 `packages/tix/src/cli/__tests__/search.test.ts` — Search command: text and JSON output, filters, root mode, no match, empty query, `index-stale` on stderr (test-plan #E108)
+- [ ] 8.129 L1 `packages/tix/src/cli/__tests__/search.test.ts` — Search text cleaned for output: line breaks, escape sequences, invisible characters, cut at 200 / 300, `--json` unchanged (test-plan #E110)
 - [ ] 8.128 L1 `packages/tix/src/cli/__tests__/edit-command.test.ts` — Edit from the command line: field flags without editor, no TTY, change while editing (test-plan #E109)
 
 ## 9. Manual verification (post-merge)

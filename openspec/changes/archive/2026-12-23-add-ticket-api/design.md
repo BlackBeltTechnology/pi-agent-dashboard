@@ -358,6 +358,24 @@ Decided 2026-12-17 (Open Question 27): `tix` has no `config rename-*` / `retire-
 - **Retire:** set `retired: true`; the entry keeps its attributes (a state its `category`, a pair both directions); `workflow.initial`, `start` and `ready` must stay active (format "Retirement flag", "Start and ready states"). Tickets left on retired values are listed by `tix validate` and fixed by ordinary writes (D10, D15).
 - **Delete:** only when no event names the entry; otherwise `config-name-removed` / `name-unknown` (format "Configuration changes").
 
+## Settled during implementation
+
+Points the text above left open or stated in two ways, as the code does them:
+
+- **Static conflicts in `resolve` (D8).** Step 8 writes only without conflicts; the bullet on static fields and test row E42 let the other folders be written. Both hold: a conflict from the ids or the core checks writes nothing, a static field that both sides changed keeps git's `ticket.md` and everything else is written. When a human has staged that `ticket.md`, a re-run takes the disputed field from it, as it does for `config.yaml`.
+- **Deleted tickets in `resolve`.** A ticket that one side deleted and the other left alone stays deleted. When the other side changed it, it is kept, with the warning `ticket-restored`.
+- **Remedies come before renumbered links are repointed** (D8 order), so a dropped link gets no new target.
+- **Attachments an ignore rule covers (D12)** are staged with `git add -f`: the name is the caller's, the place is `tix`'s own.
+- **Remedies in a rebase (D8).** Every stop starts from the blobs of its own `REBASE_HEAD`, so a `--drop-event` or `--reid` given at an earlier stop is repeated at the later ones. A merge needs it once.
+- **Breaking a lock (D4).** The lock is judged again right before it is moved. A new lock that appears within that one rename is put back; if a third writer was faster, its owner stops at the next fencing check, as D3 accepts.
+- **Journal (D3 step 5).** Besides the event lines it holds the new text of the other source files (`ticket.md`, comments, attachment rows), because an interrupted `new --parent` could not be completed from events alone.
+- **Diagnostics of the API.** `event-future` and `key-collision` are rules next to the core's catalogue.
+- **A resolution with a target outside the `done` category** is `usage` in `move`; on the current status it stays the no-op.
+- **Damage while reading state (D3).** `list`, `next` and `search` skip a ticket whose frontmatter does not parse. One that parses but breaks the repo schema is listed; `validate` reports it.
+- **Search groups (A5).** Between "word beginnings" and "some words" stands a group for tickets that hold every word partly in another form and partly as a beginning, since neither FTS table alone finds them.
+- **`validate --base` during a merge** compares with the tip as soon as `MERGE_HEAD` is that tip, not only after the merge commit.
+- **Measurement (task 6.4), 2026-12-23**, on all 6,343 public JNG tickets with the finished code: within 5 points of the evidence table for every kind of query; first search 1.0 s, then 0.13 s at p95, with and without filters. `list` 0.3 s, `show` of the largest ticket 0.02 s, `validate` 2.3 s.
+
 ## Split with sibling changes
 
 Applied to the drafts together with this change (decided by the user on 2026-12-22):
