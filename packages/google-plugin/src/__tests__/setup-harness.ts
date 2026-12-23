@@ -17,6 +17,7 @@ import type { Timing } from "../server/setup/steps.js";
 import type { SetupRunView } from "../shared/auto-setup.js";
 import { type FakeBrowserOptions, fakeBrowserService } from "./fake-browser-service.js";
 import { FakeConsole } from "./fake-console.js";
+import { fsInFlight } from "./fs-in-flight.js";
 import { clientKey } from "../server/store.js";
 import { makeHarness as makeGoogleHarness, OWN_BB, ownClient } from "./fakes.js";
 
@@ -179,18 +180,38 @@ export async function startExisting(h: Harness): Promise<string> {
   return (r.json() as { runId: string }).runId;
 }
 
-/** Fake-timer helpers (`vi.useFakeTimers` must be active with real `setImmediate`). */
-export async function advanceUntil(pred: () => boolean, maxMs: number, stepMs = 250): Promise<void> {
+/** Longest single jump of the fake clock: file I/O can start in the middle of a long one. */
+const MAX_JUMP_MS = 250;
+
+/**
+ * Yield until no real `node:fs/promises` call is in flight. More than one quiet turn is needed: between two chained calls the
+ * count is zero for a moment. Counts only when the test file mocks the module with `trackFs`.
+ */
+async function settleIo(): Promise<void> {
+  for (let quiet = 0; quiet < 3; ) {
+    await new Promise<void>((r) => setImmediate(r));
+    quiet = fsInFlight.count > 0 ? 0 : quiet + 1;
+  }
+}
+
+/** Fake-timer helpers (`vi.useFakeTimers` must be active with real `setImmediate`). The clock stands still while file I/O is pending. */
+export async function advanceUntil(pred: () => boolean, maxMs: number, stepMs = MAX_JUMP_MS): Promise<void> {
   const { vi } = await import("vitest");
-  // Yield to libuv's I/O poll phase between fake-timer ticks so async fs/promises
-  // calls (e.g. captureClient's readdir) settle instead of being starved until
-  // stepLimitMs fires.
-  const yieldIo = () => new Promise<void>((r) => setImmediate(r));
-  await yieldIo();
+  await settleIo();
   await vi.advanceTimersByTimeAsync(0);
-  await yieldIo();
+  await settleIo();
   for (let t = 0; t < maxMs && !pred(); t += stepMs) {
     await vi.advanceTimersByTimeAsync(stepMs);
-    await yieldIo();
+    await settleIo();
+  }
+}
+
+/** Advance the fake clock by exactly `ms`, in jumps of at most `MAX_JUMP_MS`. */
+export async function advanceBy(ms: number): Promise<void> {
+  const { vi } = await import("vitest");
+  await settleIo();
+  for (let left = ms; left > 0; left -= MAX_JUMP_MS) {
+    await vi.advanceTimersByTimeAsync(Math.min(left, MAX_JUMP_MS));
+    await settleIo();
   }
 }

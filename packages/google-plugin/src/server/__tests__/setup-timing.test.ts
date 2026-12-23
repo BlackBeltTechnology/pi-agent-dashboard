@@ -5,9 +5,13 @@
  * (no HTTP under fake timers). See change: add-gmail-auto-setup.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { advanceUntil, EXISTING, makeHarness, preset } from "../../__tests__/setup-harness.js";
+import { fsInFlight } from "../../__tests__/fs-in-flight.js";
+import { advanceBy, advanceUntil, EXISTING, makeHarness, preset } from "../../__tests__/setup-harness.js";
 import { SetupRun } from "../setup/run.js";
 import { DEFAULT_TIMING, PATHS } from "../setup/steps.js";
+
+// `captureClient` does real file I/O; the helpers hold the fake clock while a call is in flight.
+vi.mock("node:fs/promises", async (orig) => (await import("../../__tests__/fs-in-flight.js")).trackFs(await orig<object>()));
 
 beforeEach(() => {
   // setImmediate stays real so microtask-driven fakes and fastify still run.
@@ -15,6 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  fsInFlight.delayMs = 0;
 });
 
 async function startRun(h: Awaited<ReturnType<typeof makeHarness>>) {
@@ -31,10 +36,10 @@ describe("R2 step limit: a step that hangs 61 s", () => {
     // Every AX query on the client-create page hangs (a stuck console).
     h.console.hang = (method, u) => method === "Accessibility.queryAXTree" && u.pathname === PATHS.clientCreate;
     const run = await startRun(h);
-    await vi.advanceTimersByTimeAsync(59_000);
+    await advanceBy(59_000);
     expect(run.view().state).toBe("running");
     expect(run.view().step).toBe("client");
-    await vi.advanceTimersByTimeAsync(2_000);
+    await advanceBy(2_000);
     expect(run.view()).toMatchObject({ state: "handoff", handoff: { step: "client", wizardStep: 4, reason: "timeout" } });
     await run.settled;
     expect(h.browser.calls.disconnect).toEqual(["inst-1"]);
@@ -47,7 +52,7 @@ describe("R2 step limit: a step that hangs 61 s", () => {
     h.console.userType = null;
     const run = await startRun(h);
     await advanceUntil(() => run.view().state === "waiting_decision", 5_000);
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await advanceBy(10 * 60_000);
     expect(run.view().state).toBe("waiting_decision");
     expect(run.continue({ audience: "external" })).toEqual({ ok: true });
     await advanceUntil(() => run.view().state === "waiting_user", 10_000);
@@ -75,14 +80,14 @@ describe("R3 policy checkpoint", () => {
     expect(run.view().checkpoint).toEqual({ kind: "policy" });
     const shown = Date.now();
 
-    await vi.advanceTimersByTimeAsync(29_000);
+    await advanceBy(29_000);
     expect(run.view()).toMatchObject({ state: "waiting_user", checkpoint: { kind: "policy" } });
     expect(h.console.policyChecked).toBe(false);
     expect(h.console.commands("Page.bringToFront").length).toBeGreaterThan(0); // the window is raised for the user
 
     await advanceUntil(() => ticked > 0, 5_000, 100);
     expect(ticked - shown).toBeGreaterThanOrEqual(30_000);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await advanceBy(2_000);
     expect(run.view().checkpoint).toBeUndefined();
     expect(run.view().state).not.toBe("waiting_user");
     // The click that follows is on "Continue", never on the checkbox.
@@ -100,9 +105,9 @@ describe("R5a checkpoint timeout", () => {
     const run = await startRun(h);
     await advanceUntil(() => run.view().state === "waiting_user", 5_000);
     expect(run.view().checkpoint).toEqual({ kind: "console_terms" });
-    await vi.advanceTimersByTimeAsync(14 * 60_000);
+    await advanceBy(14 * 60_000);
     expect(run.view().state).toBe("waiting_user"); // the 60 s step limit does not apply to a human wait
-    await vi.advanceTimersByTimeAsync(61_000);
+    await advanceBy(61_000);
     expect(run.view()).toMatchObject({ state: "handoff", handoff: { step: "project", wizardStep: 1, reason: "timeout" } });
     await run.settled;
     expect(h.browser.calls.disconnect).toEqual(["inst-1"]);
@@ -114,7 +119,7 @@ describe("R5a checkpoint timeout", () => {
     h.console.termsPending = true;
     const run = await startRun(h);
     await advanceUntil(() => run.view().state === "waiting_user", 5_000);
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await advanceBy(5 * 60_000);
     h.console.termsPending = false;
     await advanceUntil(() => run.view().state === "done", 30_000);
     expect(run.view().state).toBe("done");
@@ -129,7 +134,7 @@ describe("R6 keep-alive", () => {
     const run = await startRun(h);
     await advanceUntil(() => run.view().state === "waiting_decision", 5_000);
     const before = h.console.keepAlives.length;
-    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    await advanceBy(20 * 60_000);
     expect(run.view().state).toBe("waiting_decision");
     expect(h.console.socketClosed).toBe(false);
     const pings = h.console.keepAlives.slice(before);
@@ -148,11 +153,11 @@ describe("R6 keep-alive", () => {
     const run = await startRun(h);
     await advanceUntil(() => run.view().state === "waiting_user", 5_000);
     const before = h.console.keepAlives.length;
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await advanceBy(5 * 60_000);
     expect(h.console.keepAlives.length - before).toBe(10);
     await run.cancel();
     const after = h.console.keepAlives.length;
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await advanceBy(5 * 60_000);
     expect(h.console.keepAlives.length).toBe(after);
   });
 });
@@ -201,6 +206,11 @@ describe("B169 the 60 s step limit with a slow console page", () => {
     expect((await slowClientStep(59)()).state).toBe("done");
     expect((await slowClientStep(59.999)()).state).toBe("done");
   });
+  it("real file I/O time does not count: with 200 ms per fs call, 59.999 s still passes and 61 s still times out", async () => {
+    fsInFlight.delayMs = 200;
+    expect((await slowClientStep(59.999)()).state).toBe("done");
+    expect(await slowClientStep(61)()).toMatchObject({ state: "handoff", handoff: { step: "client", reason: "timeout" } });
+  });
   it("61 s → handoff `timeout` at the client step (wizard step 4)", async () => {
     expect(await slowClientStep(61)()).toMatchObject({ state: "handoff", handoff: { step: "client", wizardStep: 4, reason: "timeout" } });
   });
@@ -213,16 +223,16 @@ describe("B176 the browser connection is kept alive in every non-terminal state 
     h.console.hang = (method, u) => method === "Accessibility.queryAXTree" && u.pathname === PATHS.clientCreate;
     const run = await startRun(h);
     const before = h.console.keepAlives.length;
-    await vi.advanceTimersByTimeAsync(45_000);
+    await advanceBy(45_000);
     expect(run.view().state).toBe("running");
     expect(h.console.keepAlives.length - before).toBe(1);
     expect(h.console.socketClosed).toBe(false);
-    await vi.advanceTimersByTimeAsync(20_000);
+    await advanceBy(20_000);
     expect(run.view().state).toBe("handoff");
     await run.settled;
     expect(h.console.socketClosed).toBe(true);
     const after = h.console.keepAlives.length;
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await advanceBy(5 * 60_000);
     expect(h.console.keepAlives.length).toBe(after);
   });
 

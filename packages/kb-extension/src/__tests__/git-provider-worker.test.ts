@@ -22,10 +22,15 @@ const calls: { msg: Record<string, any>; opts: Record<string, any> }[] = [];
 /** The real `git` probe (the stubs below delegate to it). */
 const realGit: GitScopeDeps["git"] = (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } });
 
+/** No forge sync: it runs in the background, so its state would differ between two searches (and it could start a real `gh`). */
+const NO_FORGE = { forge: { enabled: false } };
+/** Default `git` config: both searches of a comparison wait for commit indexing instead of answering from a partial index. */
+const SETTLED_GIT = { ...NO_FORGE, searchWaitMs: 20_000 };
+
 async function setup(gitScope: NonNullable<Parameters<typeof kbExtension>[1]>["gitScope"] = {}, extraConfig: Record<string, unknown> = {}) {
   const dir = fx.repo({ remote: "https://github.com/a/r.git" });
   mkdirSync(join(dir, ".pi", "dashboard", "kb"), { recursive: true });
-  writeFileSync(join(dir, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", ...extraConfig }));
+  writeFileSync(join(dir, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", git: SETTLED_GIT, ...extraConfig }));
   fx.commit(dir, "fix alpha parser");
   const sm = {};
   const slot: { providers?: Record<string, Providers> } = {};
@@ -78,7 +83,7 @@ describe("git search provider", () => {
 
   it("p1: its probes carry floor(git.searchWaitMs / 4) (500 by default, 250 for searchWaitMs 1000); kb_search's carry none", async () => {
     const probes: Array<{ args: string[]; timeoutMs?: number }> = [];
-    const { dir, providers, tool } = await setup({ git: (args, cwd, o) => (probes.push({ args, timeoutMs: o?.timeoutMs }), realGit(args, cwd)) });
+    const { dir, providers, tool } = await setup({ git: (args, cwd, o) => (probes.push({ args, timeoutMs: o?.timeoutMs }), realGit(args, cwd)) }, { git: NO_FORGE });
     await tool.execute("id", { query: "alpha", scope: "git" }, undefined, undefined, { cwd: dir });
     expect(probes.length).toBeGreaterThan(0);
     expect(probes.every((p) => p.timeoutMs === undefined)).toBe(true);
@@ -86,7 +91,7 @@ describe("git search provider", () => {
     await providers.gitSearch({ query: "alpha" }, { cwd: dir });
     expect(probes.length).toBeGreaterThan(0);
     expect(probes.every((p) => p.timeoutMs === 500)).toBe(true);
-    writeFileSync(join(dir, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", git: { searchWaitMs: 1000 } }));
+    writeFileSync(join(dir, ".pi", "dashboard", "knowledge_base.json"), JSON.stringify({ sources: [{ ref: "docs" }], dbPath: ".pi/dashboard/kb/index.db", git: { ...NO_FORGE, searchWaitMs: 1000 } }));
     probes.length = 0;
     await providers.gitSearch({ query: "alpha" }, { cwd: dir });
     expect(probes.every((p) => p.timeoutMs === 250)).toBe(true);

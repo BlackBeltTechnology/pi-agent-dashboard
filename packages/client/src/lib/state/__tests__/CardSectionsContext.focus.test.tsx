@@ -1,6 +1,6 @@
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
@@ -102,21 +102,25 @@ describe("focus × folder chip (SessionList integration)", () => {
   const OFF: CardSectionPrefs = { global: { "folder-banner": false }, focus: { enabled: false } };
   const ON: CardSectionPrefs = { global: { "folder-banner": false }, focus: { enabled: true } };
 
+  /** Liveness ceiling, below the test timeout; the 1 s default is too short on a loaded runner. */
+  const SETTLE = { timeout: 10_000 };
+
   it("F7: Focus on/off converges — no chip or revealed banner leaks in Focus; chip (not banner) returns after", async () => {
     const r = render(tree(OFF));
-    await waitFor(() => expect(chip()).not.toBeNull());
+    await waitFor(() => expect(chip()).not.toBeNull(), SETTLE);
+    // Run the chip's mount effect first: it collapses the banner, so a click that lands before it is lost for good
+    // (a product bug with its own change: fix-folder-banner-chip-lost-click). This test is about Focus, not that window.
+    await act(async () => {});
     fireEvent.click(chip()!); // reveal the full banner
-    // The reveal re-renders asynchronously; asserting synchronously saw null
-    // on a loaded release runner.
-    await waitFor(() => expect(banner()).not.toBeNull());
+    await waitFor(() => expect(banner(), "the click must reveal the banner").not.toBeNull(), SETTLE);
 
     r.rerender(tree(ON));
-    await waitFor(() => expect(chip()).toBeNull());
-    expect(banner()).toBeNull();
+    await waitFor(() => expect(chip(), "no chip in Focus").toBeNull(), SETTLE);
+    expect(banner(), "no banner in Focus").toBeNull();
 
     r.rerender(tree(OFF));
-    await waitFor(() => expect(chip()).not.toBeNull());
-    expect(banner()).toBeNull();
+    await waitFor(() => expect(chip(), "the chip returns after Focus").not.toBeNull(), SETTLE);
+    expect(banner(), "the banner stays collapsed after Focus").toBeNull();
   });
 
   it("X8: without a CardSectionsContext provider Focus defaults off and the chip behaviour is unchanged", async () => {

@@ -13,15 +13,17 @@
 //   - `workerData.closeErrorInstances = [n, …]` (with `closeError`): only the handles whose FIRST close attempt was the n-th (1-based, in
 //     time) fail; every other handle closes for real. `workerData.closeLogFile = "<path>"`: one line `<n>:<fail|ok>` appended per close
 //     attempt, so a test can assert which handle was closed how often (review r3 non-blocking).
-// A blocked request first writes `<releaseFile>.entered`, so tests wait on the file, not on a sleep.
+// The blocking child process writes `<releaseFile>.entered`, so tests wait on the file, not on a sleep. The CHILD writes it: once the
+// file exists the worker is inside the synchronous wait and `terminate()` cannot interrupt it. A file written by the worker itself
+// would leave a gap in which an aborted worker still exits early.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 
 const block = workerData?.block;
 let seen = 0;
 const waitFor = (file) =>
-  execFileSync(process.execPath, ["-e", `const fs=require("fs");const f=${JSON.stringify(file)};const t=setInterval(()=>{if(fs.existsSync(f))clearInterval(t)},10)`]);
+  execFileSync(process.execPath, ["-e", `const fs=require("fs");const f=${JSON.stringify(file)};fs.writeFileSync(f+".entered","");const t=setInterval(()=>{if(fs.existsSync(f))clearInterval(t)},10)`]);
 const fileFor = (m) => {
   if (m.blockUntilFile) return m.blockUntilFile;
   if (!block || m.op !== block.op || (block.dbPath && m.dbPath !== block.dbPath)) return null;
@@ -32,10 +34,7 @@ parentPort.on = (ev, fn) =>
   ev === "message"
     ? on(ev, (m) => {
         const f = fileFor(m);
-        if (f) {
-          writeFileSync(`${f}.entered`, ""); // tells the test the worker is inside its blocking wait (no timing guess)
-          waitFor(f);
-        }
+        if (f) waitFor(f);
         fn(m);
       })
     : on(ev, fn);

@@ -18,7 +18,7 @@ describe("kb read isolation while a worker writes (S61, R4 invariant)", () => {
     const cwd = seededFolder();
     try {
       const r = await readWhileWorkerWrites(cwd, 600);
-      expect(r.spawnedWorker).toBe(true);
+      expect(r.spawnedWorker, r.jobLog).toBe(true);
       expect(r.errors).toEqual([]);
       expect(r.calls).toBeGreaterThanOrEqual(8); // the loop really ran against the live writer
       for (let i = 1; i < r.files.length; i++) {
@@ -42,7 +42,7 @@ describe.skipIf(!process.env.KB_MEASURE)("KB_MEASURE: no BUSY and fast search du
       console.log(line);
       if (process.env.KB_MEASURE_OUT) appendFileSync(process.env.KB_MEASURE_OUT, `${line}\n`);
       expect(r.errors).toEqual([]);
-      expect(r.spawnedWorker).toBe(true);
+      expect(r.spawnedWorker, r.jobLog).toBe(true);
       // Target < 50 ms; relaxed to 2× the same search with no writer when the index itself is slower than that
       // (index-size cost and CPU contention with the worker thread are not writer lock contention — both
       // numbers are in the recorded line; the hard invariant is the 0 failed calls above).
