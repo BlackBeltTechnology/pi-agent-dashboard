@@ -3,6 +3,29 @@
 Watch-only change. No code in this repo changes. It records an upstream bug, the
 local workaround, and the steps to remove the workaround once pi ships a fix.
 
+## Correction (2026-12-23)
+
+The diagnosis under "Why" is wrong: this is most likely not a pi-ai bug.
+Anthropic accepts `tool_removal` for tools in the top-level `tools` list.
+
+- Root cause (most likely): `@blackbelt-technology/pi-anthropic-messages`
+  renamed top-level tools (`gmail_accounts` → `mcp__pi__gmail_accounts`) but not
+  the names inside `tool_removal`. Mismatch reproduced offline with 0.3.4.
+- The package was retired on 2026-10-28 (change `retire-anthropic-messages-bridge`,
+  `f59e34aa3`).
+- The #11376 repro passes on pi 1.10.0 with native tool changes on.
+- Not confirmed: replay of the original session was refused for billing ("out of
+  extra usage"). Not explained: in that session only requests following a tool
+  result failed.
+- Workaround removed on 2026-12-23. It had grown to 9 models; `claude-opus-5-6`
+  and `claude-sonnet-5-6` (custom `models` entries) are now set to `true`.
+- Rollback: restore only the `supportsMidConvoToolChanges: false` flags, from
+  `~/.pi/agent/models.json.bak-toolchanges-20261223234413`. The October backup
+  is too old to restore whole.
+- Not recorded as done at archive: one normal session where a plugin reload drops tools.
+
+The sections below are the original text, kept for history.
+
 ## Why
 
 pi-ai 1.4.0 (`anthropic-messages`, models with
