@@ -44,23 +44,38 @@ describe("registerPluginBridge", () => {
     expect(result.type).toBe("ok");
   });
 
-  it("returns conflict when entry exists with different path", () => {
-    // The on-disk path must exist for a real conflict (otherwise the
-    // self-heal path silently replaces — see add-plugin-activation-ui).
+  it("takes over when entry exists with a different (still on-disk) path", () => {
+    // Dev checkout ↔ installed app switch: the running server owns the bridge.
     const oldPath = path.join(tmpDir, "old-bridge.js");
     const newPath = path.join(tmpDir, "new-bridge.js");
     fs.writeFileSync(oldPath, "// existing bridge");
     registerPluginBridge("demo", oldPath, { homedir });
     const result = registerPluginBridge("demo", newPath, { homedir });
-    expect(result.type).toBe("conflict");
-    if (result.type === "conflict") {
-      expect(result.existingPath).toBe(oldPath);
-      expect(result.newPath).toBe(newPath);
-    }
-    // Should not overwrite
+    expect(result.type).toBe("ok");
     const s = readSettings();
     const managed = s.dashboardPluginBridges as Record<string, string>;
-    expect(managed["dashboard-demo"]).toBe(oldPath);
+    expect(managed["dashboard-demo"]).toBe(newPath);
+    expect(s.packages).toEqual([newPath]);
+    const ownership = s._dashboardManagedPackages as Record<string, string>;
+    expect(ownership[oldPath]).toBeUndefined();
+    expect(ownership[newPath]).toBe("dashboard-demo");
+  });
+
+  it("escape hatch: takeover leaves packages[] untouched; the next normal boot swaps the entry", () => {
+    const oldPath = path.join(tmpDir, "old-bridge.js");
+    const newPath = path.join(tmpDir, "new-bridge.js");
+    registerPluginBridge("demo", oldPath, { homedir, skipPackagesWrite: false });
+
+    registerPluginBridge("demo", newPath, { homedir, skipPackagesWrite: true });
+    let s = readSettings();
+    expect((s.dashboardPluginBridges as Record<string, string>)["dashboard-demo"]).toBe(newPath);
+    expect(s.packages).toEqual([oldPath]);
+    expect(s._dashboardManagedPackages).toEqual({ [oldPath]: "dashboard-demo" });
+
+    registerPluginBridge("demo", newPath, { homedir, skipPackagesWrite: false });
+    s = readSettings();
+    expect(s.packages).toEqual([newPath]);
+    expect(s._dashboardManagedPackages).toEqual({ [newPath]: "dashboard-demo" });
   });
 
   it("appends managed bridge to packages[] while preserving user-owned entries", () => {

@@ -5914,21 +5914,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           ),
         }));
       if (pluginsWithBridges.length) {
-        const results = syncPluginBridges(pluginsWithBridges);
-        for (const [id, result] of Object.entries(results)) {
-          if (result.type === 'conflict') {
-            const store = getPluginStatusStore();
-            const existing = store.getStatus(id);
-            store.setStatus({
-              id,
-              displayName: existing?.displayName ?? id,
-              enabled: existing?.enabled ?? true,
-              loaded: existing?.loaded ?? false,
-              error: `Bridge path conflict: existing=${result.existingPath}, new=${result.newPath}`,
-              claims: existing?.claims ?? 0,
-            });
-          }
-        }
+        syncPluginBridges(pluginsWithBridges);
       }
 
       // One-shot reconciliation: heal pre-existing installs where the bridge
