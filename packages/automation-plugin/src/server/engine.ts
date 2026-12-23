@@ -160,6 +160,14 @@ export function effectiveVisibility(
   return automation.config!.visibility ?? settingsDefault;
 }
 
+/** Session name of a run: automation name + local start time (`nightly 2026-01-05 07:03`). */
+export function runSessionName(automationName: string, startedAt: number): string {
+  const d = new Date(startedAt);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${automationName} ${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** Scope base + scope tag the engine scans + arms. */
 export interface ScopeTarget {
   base: string;
@@ -979,7 +987,7 @@ export function createEngine(deps: EngineDeps): Engine {
         mode: childAutomation.config!.mode,
         sandbox: childAutomation.config!.sandbox,
         // `name` → `--name` (core-reserved ref key, travels as a top-level opt).
-        name: parent.name,
+        name: runSessionName(parent.name, c.startedAt),
         // Automation identity lives only inside its own ref now; the host merges
         // `kind`/`automationRun`/`lifecyclePolicy` onto the session verbatim.
         // `lifecyclePolicy:"ephemeral"` keeps the reaper/caps producers real

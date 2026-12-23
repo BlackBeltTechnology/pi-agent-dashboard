@@ -93,6 +93,15 @@ A fired trigger SHALL spawn a pi session stamped `kind="automation"` carrying `a
 - **WHEN** a run with effective visibility `shown` ends and the host archives it on end
 - **THEN** it SHALL no longer render as a top-level board card AND its run SHALL still appear in the Automation view with its terminal status.
 
+### Requirement: Run sessions are named after the automation and start time
+
+A run SHALL spawn its session with the name `<automation name> YYYY-MM-DD HH:MM`, where the timestamp is the child run's start time in the server's local time zone, zero-padded. The `automationRun.name` stamp SHALL stay the bare automation name, so run grouping and badges do not depend on the session name.
+
+#### Scenario: Session name carries the start time
+
+- **WHEN** the automation `nightly` starts a run on 5 January 2026 at 07:03 server-local time
+- **THEN** its session SHALL be spawned with the name `nightly 2026-01-05 07:03` AND `automationRun.name` SHALL be `nightly`.
+
 ### Requirement: Action prompt delivered to the correlated run session
 
 The engine SHALL deliver a run's action prompt to the exact session it spawned for that run, correlated by the host-applied `automationRun.runId` stamp. Correlation SHALL NOT rely on the run session's working directory: when other sessions share the run's `cwd`, the prompt SHALL still reach only the spawned run session. A session that does not carry a matching `automationRun.runId` stamp SHALL NOT receive the prompt, and the run SHALL remain `running` until its own stamped session registers.

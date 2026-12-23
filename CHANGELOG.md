@@ -25,6 +25,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Automation run sessions are named after the automation and its start time** (`nightly 2026-01-05 07:03`, server-local time), so runs of the same automation can be told apart.
 - **Google accounts: nothing is preselected when you connect an account.** Gmail, Calendar and Drive used to be ticked; now you tick the products the agent may use, and **Continue with Google** stays disabled until you do.
 - **BREAKING (REST):** package routes no longer answer the busy `409`. `/api/packages/{install,remove,update}` answer `202 { operationId, position, deduped? }`; `move` / `reset-to-npm` add `operationId` and `position`. `/api/pi-core/update`, `/api/packages/cleanup`, `/api/addons/:id/toggle` and `/api/runtime/update` wait in the queue instead of failing busy. (rework-addons-browse-tab)
 - **BREAKING (WS):** `package_operation_complete` no longer carries `sessionsReloaded` (the drain reload reports through `package_queue_drained`) and gains `cancelled?`. `pi_core_update_complete` is unchanged. (rework-addons-browse-tab)
