@@ -49,6 +49,7 @@ Requirement refs: `cli ›` = `specs/ticket-cli/spec.md`, `skill ›` = `specs/t
 | E107 | cli › Commands wrap the ticket API: all scenarios | decision-table (command × success / failure) | L1 | automated | two identical copies of R per command, same injected clock and ids | each command with `--json` and without; the API operation on the other copy | trees equal; `result` equals the returned object; error code and exit code per design D2; warnings on stderr with and without `--json`; a fixture for each forbidden access fails the boundary test; the packed `package.json` pins the API at its own version |
 | E108 | cli › Search command: "Search with a filter", "No match", "Empty query" | EP | L1 | automated | R with `todo` and `done` tickets that contain "login timeout"; `/tmp/out` scratch tree; an API stub that returns notice `index-stale` | `tix search "login timeout" --status todo --json`; `--filter updated:gte:2026-11-01` on `search` and `list`; `--filter status:gte:todo`; `tix search zebra`; `tix search ""`; `tix search login --root /tmp/out`; a search with the stub | only `todo` hits in API order, valid against `search@1`; only later tickets; exit 2 naming `status`; exit 0 with a "no ticket found" line; exit 2 naming `tix list`; hits; notice on stderr |
 | E109 | cli › Edit from the command line: all scenarios | decision-table (flags × TTY) | L1 | automated | `T-1`; an editor script that moves the ticket through another `tix` before it saves | `tix edit T-1 --rank 1500 --json` with stdin closed; `tix edit T-1 --json`; `tix edit T-1` on a TTY with that editor | exit 0, no editor; exit 2, no editor; `error.code: "stale"`, only the move was written |
+| E110 | cli › Search text cleaned for output: all scenarios | EP (character class) + BVA | L1 | automated | an API stub whose hits hold `\r\n`, a tab and a fake result line; ANSI colour, OSC 8 and OSC 52; U+202E, U+2066, U+200B, U+FEFF in title and assignee; titles of 200, 201 and 10,000 characters; matching texts of 300, 301 and 10,000, one all emoji | `tix search x` with stdout a pipe and a TTY; `tix search x --json` | one line per hit; no Cc, Cf, Zl or Zp character except the line ends; surrounding words kept; 200 and 300 unchanged, longer ones exactly 200 and 300 code points ending in `…`, no split surrogate pair; parsed `result.hits` equals the stub's hits |
 
 ### Performance
 
@@ -76,7 +77,7 @@ None. `tix` has no rendered UI; the board's detail view belongs to `add-ticket-b
 
 ## Coverage summary
 
-- 30 rows: 22 edge (one manual), 7 performance, 1 error handling. The operation rows are counted in `add-ticket-api`.
+- 31 rows: 23 edge (one manual), 7 performance, 1 error handling. The operation rows are counted in `add-ticket-api`.
 - Blocked: none.
 
 ## New infra needed

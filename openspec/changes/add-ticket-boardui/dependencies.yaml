@@ -13,4 +13,4 @@ related:
   - change: add-ticket-handling-tool
     reason: same handling of former and retired names, both from the ticket API (D5)
   - change: add-ticket-boardui-two-way-sync
-    reason: companion layer on this board; adds sync data on top and owns any template-level `workflow.tones` request
+    reason: companion layer on this board; adds sync data on top

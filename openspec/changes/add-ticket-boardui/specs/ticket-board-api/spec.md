@@ -56,23 +56,8 @@ Everything the plugin shows from ticket files, `config.yaml` and the repo schema
 - **WHEN** `config.yaml` lists `priorities: [blocker, critical, major, moderate, minor, trivial]`
 - **THEN** `/board` SHALL return `priorities` in that order
 
-### Requirement: Tones are a repo opt-in
-`/board` SHALL return `workflow.tones` (state → `success | info | warning | error | neutral`) only when the repo's `tickets/.schema/config.json` declares it and `config.yaml` validates against that schema; the template schema does not declare it. Only entries naming an active state with one of the five tones SHALL be returned. An undeclared `workflow.tones` key SHALL be a `configError` ("Config errors").
-
-#### Scenario: Tones declared by the repo schema
-- **WHEN** `tickets/.schema/config.json` declares `workflow.tones` and `config.yaml` sets `workflow.tones: {in-review: warning, gone: error}` with `gone` not an active state
-- **THEN** `/board` SHALL return `workflow.tones` as `{in-review: "warning"}`
-
-#### Scenario: Tones not declared
-- **WHEN** the repo schema is the template (no `workflow.tones`) and `config.yaml` has no `workflow.tones`
-- **THEN** `/board` SHALL return no `workflow.tones` and the client SHALL use category tones
-
-#### Scenario: Undeclared tones key
-- **WHEN** the repo schema is the template and `config.yaml` sets `workflow.tones: {in-review: warning}`
-- **THEN** `/board` SHALL return `configError` and no cards
-
 ### Requirement: Board returns the state order
-The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` when configured, `tones` per "Tones are a repo opt-in", and a `stateRank` map (active state → rank, from the API's board config), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
+The `/board` workflow SHALL carry the active states (no `retired: true`, format "Retirement flag") by current name in configured order, their categories, `initial`, `start`, `ready`, `labels` when configured, and a `stateRank` map (active state → rank, from the API's board config), so the client marks backward moves without its own ordering rule. It SHALL carry no transition graph.
 
 #### Scenario: State order returned
 - **WHEN** `config.yaml` has the template workflow (`backlog, todo, in-progress, in-review, done, not-planned, duplicate`; `start: in-progress`; `ready: todo`)

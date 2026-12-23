@@ -12,7 +12,7 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - **Surface:** a `sidebar-folder-section` entry ("Tickets", open count once the board was opened) and a full-page `shell-overlay-route` `/folder/:encodedCwd/tickets/*?` mounted in `<EmbeddedApp>` (board-style top bar), with deep links `/tickets/<KEY>`.
   - Columns = `config.yaml` active workflow states in configured order (`retired: true` states get no column; a ticket still in one is listed as a read error; a ticket with a `formerly` status stands in the current state's column) (template: `backlog`, `todo`, `in-progress`, `in-review`, `done`, `not-planned`, `duplicate`, headed Backlog … Duplicate via `workflow.labels`; `not-planned`, `duplicate` and done tickets older than 14 days behind "Show closed").
   - Column headers use the optional `workflow.labels` map of `config.yaml` (accepted in `add-ticket-common-format`; Jira names for judo-ng). Without it headers show state keys.
-  - Colour by meaning: headers are status pills toned by the repo-opt-in `workflow.tones` map (else the state's category), and priority badges are toned by rank in the configured `priorities` (four bands, highest first). No state or priority names in code (design D5, D6), except `duplicate`, the move target `tix` itself reserves for `--of`.
+  - Colour by meaning: headers are status pills toned by the state's category (fixed in the board), and priority badges are toned by rank in the configured `priorities` (four bands, highest first). No state or priority names in code (design D5, D6), except `duplicate`, the move target `tix` itself reserves for `--of`.
   - Cards sorted by `rank`, then `created`, then key; unranked last. Parent key, relation count, up to 3 module and 3 label chips; no project-named relation chips.
   - Off per folder: Directory Settings › Session cards "Tickets pill" (the row every plugin pill already gets) set to Hide removes the sidebar entry and the folder-menu item; a deep link says the board is off there and links back to the switch (design D7).
   - Filter bar (text, status, assignee, component, module, type, priority, label; status narrows the board to the chosen columns) with state in the URL query. No "Mine" shortcut in v1 (design D9).
@@ -35,7 +35,7 @@ Nothing in the dashboard reads `tickets/` today. This change adds a **read-only*
 - `session-card-section-visibility`: plugins can read, read-only, whether their own section (pill, badge, action bar) is visible in a folder, so the ticket board can say it is off (design D7).
 
 Cross-change request (the draft is unarchived and unimplemented):
-- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in the config schema for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation. No `workflow.tones` request: tones are a repo opt-in (a repo declares a closed `workflow.tones` object in its `tickets/.schema/config.json`); otherwise headers use category tones (design D5). A template-level `tones` is the sync companion's request to `add-ticket-common-format-two-way-sync`.
+- `add-ticket-common-format`: optional `workflow.labels` map (state → text) in the config schema for Jira-named column headers (design D5) — already accepted in that change's spec; needs only its implementation. Tones need nothing from the format: they are fixed in the board (design D5).
 - `add-ticket-api-board-reads` (new, 2026-12-23): the read operations `board` and `preview` and parallel whole-tree reads (design D2).
 - `add-ticket-api`: no change to the `show` result requested; the detail panel renders the sections `show` returns, best-effort (design D2).
 
@@ -48,7 +48,7 @@ Cross-change request (the draft is unarchived and unimplemented):
 
 ## Shipping
 
-Shipped as one batch with the `ship-batch` skill over the board group **Ticketing** (`ticketing`), which holds six ticket changes. Order comes from the `dependencies.yaml` `blocked_by` edges, not the group's column order: wave 1 `add-ticket-common-format` → wave 2 `add-ticket-api` → wave 3 `add-ticket-api-board-reads` + `ticket-handler-cli` + `add-ticket-handling-tool` → wave 4 `add-ticket-boardui`. This change: wave 4, after `add-ticket-common-format`, `add-ticket-api` and `add-ticket-api-board-reads` (declared `blocked_by`). A blocker that ends unshipped makes the runner skip its dependents.
+Shipped as one batch with the `ship-batch` skill over the board group **Ticketing** (`ticketing`), which holds six ticket changes. Order comes from the `dependencies.yaml` `blocked_by` edges, not the group's column order: wave 1 `add-ticket-common-format` → wave 2 `add-ticket-api` → wave 3 `add-ticket-api-board-reads` → wave 4 `ticket-handler-cli` + `add-ticket-handling-tool` + `add-ticket-boardui`. This change: wave 4, after `add-ticket-common-format`, `add-ticket-api` and `add-ticket-api-board-reads` (declared `blocked_by`). A blocker that ends unshipped makes the runner skip its dependents.
 
 ```bash
 npx tsx .pi/skills/ship-batch/scripts/ship-batch.ts --group ticketing --dry-run   # must list the waits above
