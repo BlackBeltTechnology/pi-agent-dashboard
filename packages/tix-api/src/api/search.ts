@@ -209,7 +209,12 @@ function snippetOf(text: string, at: number): string {
   let from = Math.max(0, at - SNIPPET_BEFORE);
   // Start at a word.
   while (from > 0 && from < at && !/\s/.test(text[from - 1])) from++;
-  const to = wholeCharacters(text, from + SNIPPET_LENGTH);
+  let to = wholeCharacters(text, from + SNIPPET_LENGTH);
+  // One long character from the match to the cut: only without the text before it does it fit.
+  if (to <= at && at < text.length) {
+    from = at;
+    to = wholeCharacters(text, from + SNIPPET_LENGTH);
+  }
   const part = text.slice(from, to).replace(/\s+/g, " ").trim();
   return `${from > 0 ? "…" : ""}${part}${to < text.length ? "…" : ""}`;
 }

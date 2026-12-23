@@ -114,6 +114,13 @@ describe("results (S3)", () => {
     expect((await tickets.search("T-4")).hits[0]).toMatchObject({ key: "T-4", field: "title", snippet: "One more" });
   });
 
+  it("keep the match when the character at the cut starts with it", async () => {
+    const match = `a${"\u0301".repeat(150)}`;
+    const { tickets } = await searching({ "T-1": titled("Marks", { description: `${"x ".repeat(30)}${match} end\n` }) });
+    const [{ field, snippet }] = (await tickets.search("a")).hits;
+    expect([field, snippet]).toEqual(["description", `…${match} end`]);
+  });
+
   it("fill the page past everything a filter removes", async () => {
     const seeds = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`T-${i + 1}`, titled("same words", { status: i < 100 ? "in-review" : "todo" })]));
     const { search } = await searching(seeds);

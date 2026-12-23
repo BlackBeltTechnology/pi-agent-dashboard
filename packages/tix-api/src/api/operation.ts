@@ -219,7 +219,10 @@ export class Operation {
       const relative = `tickets/${key}/${name}`;
       this.forgetCheckedPaths();
       if (!this.isReadable(relative, MAX_FILE_BYTES)) continue;
-      const bytes = await this.seams.fs.readAsync(this.path(relative)).catch((error: unknown) => this.failedRead(relative, error));
+      const bytes = await this.seams.fs
+        .readAsync(this.path(relative))
+        .finally(() => this.forgetCheckedPaths())
+        .catch((error: unknown) => this.failedRead(relative, error));
       if (bytes) files[name] = this.decode(relative, bytes);
     }
     return files;

@@ -72,6 +72,30 @@ describe("reads (A8)", () => {
     }
   });
 
+  it("next does not follow tickets/ that becomes a symlink during the last read of the states", async () => {
+    const world = await World.create({ "T-1": { links: { blocks: ["T-9"] }, comments: "### 2026-12-02 10:00 · Anna Szabó · n-AAAAAA\n\nx\n" } });
+    let swapped = false;
+    const seams = world.seams({
+      fs: {
+        readAsync: async (path) => {
+          const bytes = await nodeFs.readAsync(path);
+          // Its last file.
+          if (path.endsWith("/comments.md")) {
+            link(world, "tickets");
+            swapped = true;
+          }
+          return bytes;
+        },
+      },
+    });
+    const events = world.read("tickets/T-1/events.jsonl");
+    const { ticket, warnings } = await (await world.open({}, seams)).next();
+    expect([ticket, warnings.map((w) => w.reason)]).toEqual([null, [expect.stringContaining("symlink")]]);
+    expect(swapped).toBe(true);
+    expect(seams.reads.filter((path) => path.endsWith("events.jsonl"))).toEqual([]);
+    expect(world.read("tickets/T-1/events.jsonl")).toBe(events);
+  });
+
   it.each(["show", "preview", "list", "board", "search"] as const)("%s does not follow a folder that becomes a symlink before the second read", async (method) => {
     const world = await World.create({ "T-1": {} });
     const tickets = await world.open();
