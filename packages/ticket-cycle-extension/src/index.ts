@@ -50,7 +50,7 @@ export default function ticketCycleExtension(pi: ExtensionAPI): void {
       submodule: Type.String({ description: Object.keys(SUBMODULES).join(" | ") }),
       args: Type.Object({}, { additionalProperties: true, description: "The args of the submodule, as the tool description gives them." }),
     }),
-    async execute(_id, params, signal, _onUpdate, ctx): Promise<ToolResult> {
+    async execute(_id: string, params: { submodule: string; args: unknown }, signal: AbortSignal | undefined, _onUpdate: unknown, ctx: { cwd: string }): Promise<ToolResult> {
       const name = params.submodule;
       const submodule = Object.hasOwn(SUBMODULES, name) ? SUBMODULES[name] : undefined;
       if (!submodule) return errorResult(`unknown submodule ${JSON.stringify(name)}; known: ${Object.keys(SUBMODULES).join(", ")}`);
