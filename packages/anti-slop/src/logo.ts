@@ -1,5 +1,5 @@
 /** Tools for the anti-slop-logo-identity skill. Entry: `src/bin/logo.ts`. */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, join, resolve } from "node:path";
@@ -95,18 +95,6 @@ function findChrome(): string {
   return found;
 }
 
-function killTree(pid: number): void {
-  if (process.platform === "win32") {
-    spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
-    return;
-  }
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-    // The group is already gone, or (macOS, EPERM) already exiting.
-  }
-}
-
 /** HTML -> PNG with headless Chrome. The process does not always exit by itself, so watch the file. */
 async function shoot(html: string, out: string, width: number, height: number): Promise<void> {
   const chrome = findChrome();
@@ -128,7 +116,7 @@ async function shoot(html: string, out: string, width: number, height: number): 
         `--screenshot=${png}`,
         pathToFileURL(page).href,
       ],
-      { stdio: "ignore", detached: process.platform !== "win32" },
+      { stdio: "ignore" },
     );
     let startError: Error | undefined;
     const closed = new Promise<void>((done) => {
@@ -147,7 +135,7 @@ async function shoot(html: string, out: string, width: number, height: number): 
         last = size;
       }
     } finally {
-      if (proc.pid !== undefined) killTree(proc.pid);
+      proc.kill("SIGKILL"); // Chrome's helper processes exit with their parent.
       await closed;
     }
     if (startError) throw new CliError(`Chrome did not start: ${startError.message}`);
