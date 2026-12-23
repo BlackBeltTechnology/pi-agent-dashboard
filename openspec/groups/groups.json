@@ -2,27 +2,27 @@
   "schemaVersion": 1,
   "groups": [
     {
+      "id": "queue",
+      "name": "Queue",
+      "color": "#ef4444",
+      "order": 0
+    },
+    {
       "id": "kb",
       "name": "KB",
       "color": "#a855f7",
-      "order": 0
+      "order": 1
     },
     {
       "id": "ticketing",
       "name": "Ticketing",
       "color": "#22c55e",
-      "order": 1
+      "order": 2
     },
     {
       "id": "ticketing-two-way-sync",
       "name": "Ticketing — two-way sync",
       "color": "#14b8a6",
-      "order": 2
-    },
-    {
-      "id": "queue",
-      "name": "Queue",
-      "color": "#ef4444",
       "order": 3
     },
     {
