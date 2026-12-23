@@ -304,8 +304,9 @@ export class ToolResolver {
     }
 
     // Common user bin directories (desktop launchers miss these)
+    const currentEntries = currentPath.split(delimiter);
     for (const dir of getUserBinDirs()) {
-      if (!currentPath.includes(dir)) {
+      if (!currentEntries.includes(dir)) {
         parts.push(dir);
       }
     }

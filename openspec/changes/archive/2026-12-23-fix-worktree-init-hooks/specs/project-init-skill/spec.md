@@ -2,7 +2,7 @@
 
 ### Requirement: Seeded Go gate reflects the module cache
 
-The `worktreeInit` gate seeded for a Go module SHALL report init as needed if and only if `go mod download` cannot complete offline. It SHALL NOT infer the state from the presence of `go.sum`.
+The `worktreeInit` gate seeded for a Go module SHALL report init as needed if and only if `go mod download` cannot complete offline. It SHALL NOT infer the state from the presence of `go.sum`, and it SHALL NOT create or change any project file.
 
 #### Scenario: Module without dependencies
 - **GIVEN** a Go module with no dependencies and no `go.sum`

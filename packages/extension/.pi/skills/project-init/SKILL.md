@@ -64,7 +64,7 @@ may be Node, Rust, Go, Python, Java, etc.
    | `bun.lockb` / `bun.lock` | bun | `bun install` / `bun test` / `bun run build` | `test ! -d node_modules` / `bun install` |
    | `package-lock.json` / `package.json` | npm | `npm ci` / `npm test` / `npm run build` | `test ! -d node_modules` / `npm ci` |
    | `Cargo.toml` | cargo | `cargo fetch` / `cargo test` / `cargo build` | `test ! -d target` / `cargo fetch` |
-   | `go.mod` | go | `go mod download` / `go test ./...` / `go build ./...` | `! GOPROXY=off GONOPROXY=none go mod download` / `go mod download` |
+   | `go.mod` | go | `go mod download` / `go test ./...` / `go build ./...` | `d=$(mktemp -d) && cp go.[ms]* "$d" && ! GOWORK=off GOPROXY=off GONOPROXY=none go mod download -modfile="$d/go.mod"; s=$?; rm -rf "$d"; exit $s` / `go mod download` |
    | `poetry.lock` or `pyproject.toml`+`[tool.poetry]` | poetry | `poetry install` / `poetry run pytest` / `poetry build` | `test ! -d .venv` / `poetry install` |
    | `requirements.txt` / `pyproject.toml` | pip | venv+pip install / `.venv/bin/pytest` / `python -m build` | `test ! -d .venv` / venv+pip install |
    | `pom.xml` + `mvnw` | mavenw | `./mvnw -q -DskipTests package` / `./mvnw test` / `./mvnw -q -DskipTests package` | `test ! -d target` / `./mvnw -q -DskipTests package && mkdir -p target` |

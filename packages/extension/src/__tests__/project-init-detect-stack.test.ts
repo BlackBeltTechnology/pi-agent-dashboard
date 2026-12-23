@@ -72,13 +72,14 @@ describe("project-init detect-stack", () => {
   // before anything is downloaded. The gate asks Go, offline, instead.
   // See change: fix-worktree-init-hooks (#1366).
   describe.skipIf(process.platform === "win32")("go init gate", () => {
-    // Stub `go`: logs its proxy env + args, exits with GO_STUB_EXIT.
+    // Stub `go`: logs its proxy env + args, writes the modfile's `go.sum` as real Go
+    // may, exits with GO_STUB_EXIT.
     const runGate = (goExit: number) => {
       const bin = path.join(dir, "bin");
       fs.mkdirSync(bin);
       fs.writeFileSync(
         path.join(bin, "go"),
-        '#!/bin/sh\necho "$GOPROXY $GONOPROXY $*" > "$GO_STUB_LOG"\nexit "$GO_STUB_EXIT"\n',
+        '#!/bin/sh\necho "$GOWORK $GOPROXY $GONOPROXY $1 $2" > "$GO_STUB_LOG"\nmod=go.mod\nfor a in "$@"; do case "$a" in -modfile=*) mod="${a#-modfile=}";; esac; done\necho sum > "${mod%.mod}.sum"\nexit "$GO_STUB_EXIT"\n',
         { mode: 0o755 },
       );
       const log = path.join(dir, "go.log");
@@ -91,7 +92,13 @@ describe("project-init detect-stack", () => {
 
     it("is clear without a go.sum when every module resolves offline", () => {
       touch("go.mod", "module example\n\ngo 1.25\n");
-      expect(runGate(0)).toEqual({ needsInit: false, call: "off none mod download" });
+      expect(runGate(0)).toEqual({ needsInit: false, call: "off off none mod download" });
+    });
+
+    it("never writes to the project", () => {
+      touch("go.mod", "module example\n");
+      runGate(0);
+      expect(fs.readdirSync(dir).filter((f) => f.startsWith("go.")).sort()).toEqual(["go.log", "go.mod"]);
     });
 
     it("needs init with a committed go.sum when modules are not downloaded", () => {

@@ -62,11 +62,14 @@ export const STACKS: Record<string, Stack> = {
   },
   // Gate asks Go itself, offline: succeeds (exit 0, negated) iff every module is
   // already in the cache. `go.sum` proves nothing: absent for a module without
-  // dependencies, committed before anything is downloaded.
+  // dependencies, committed before anything is downloaded. Runs on a temp copy of
+  // go.mod/go.sum: Go may rewrite both, and a status probe must not touch the project.
   go: {
     id: "go", label: "Go modules",
     install: "go mod download", test: "go test ./...", build: "go build ./...",
-    initGate: "! GOPROXY=off GONOPROXY=none go mod download", initCommand: "go mod download",
+    initGate:
+      'd=$(mktemp -d) && cp go.[ms]* "$d" && ! GOWORK=off GOPROXY=off GONOPROXY=none go mod download -modfile="$d/go.mod"; s=$?; rm -rf "$d"; exit $s',
+    initCommand: "go mod download",
   },
   poetry: {
     id: "poetry", label: "Python — Poetry",

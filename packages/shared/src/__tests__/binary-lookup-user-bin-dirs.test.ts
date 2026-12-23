@@ -30,6 +30,11 @@ describe.skipIf(process.platform === "win32")("ToolResolver.buildSpawnEnv user b
     expect(pathOf(GUI_PATH)).not.toContain(BREW);
   });
 
+  it("is not fooled by a PATH entry that only starts with the same text", () => {
+    existing.add(BREW);
+    expect(pathOf(`${BREW}-backup:${GUI_PATH}`)).toContain(BREW);
+  });
+
   it("keeps the inherited position when already on PATH", () => {
     existing.add(BREW);
     const dirs = pathOf(`/custom/bin:${BREW}:${GUI_PATH}`);
