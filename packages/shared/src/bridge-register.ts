@@ -125,7 +125,7 @@ export interface BridgeRegisterOptions {
  * Register an extension path in pi's settings.json packages array.
  *
  * Non-destructive cleanup: only removes dashboard-related paths
- * that point to non-existent directories or directories without package.json.
+ * that point to nothing, or to a directory without package.json.
  * Existing valid registrations (dev, global, other bundled) are preserved.
  *
  * No-op when the resulting list is unchanged (already registered, no other
@@ -180,11 +180,13 @@ export function registerBridgeExtension(
     // Normalize: lowercase + collapse spaces/hyphens so "PI Dashboard" matches "pi-dashboard"
     const normalized = p.toLowerCase().replace(/[\s_-]/g, "");
     if (!normalized.includes("pidashboard") && !normalized.includes("piagentdashboard")) return true;
-    // Keep paths that point to existing directories with a package.json
+    // Keep existing files (plugin bridges are registered as `…/bridge/index.ts`)
+    // and existing directories with a package.json.
+    // See change: fix-plugin-bridge-entry-loss.
     try {
-      return fs.existsSync(p) && fs.existsSync(path.join(p, "package.json"));
+      return fs.statSync(p).isFile() || fs.existsSync(path.join(p, "package.json"));
     } catch {
-      return false; // Can't check — treat as stale
+      return false; // Missing or can't check — treat as stale
     }
   });
 

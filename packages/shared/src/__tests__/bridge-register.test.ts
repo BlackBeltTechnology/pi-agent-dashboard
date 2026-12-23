@@ -124,6 +124,21 @@ describe("shared bridge-register", () => {
       expect(packages).toContain(newPath); // added
     });
 
+    // Plugin bridges are registered as FILES, not package dirs (#1362).
+    // See change: fix-plugin-bridge-entry-loss.
+    it("keeps existing plugin bridge files and drops missing ones", () => {
+      const pkgs = path.join(tmpDir, "pi-agent-dashboard", "packages");
+      const bridge = path.join(pkgs, "flows-plugin", "src", "bridge", "index.ts");
+      const gone = path.join(pkgs, "retired-plugin", "src", "bridge", "index.ts");
+      fs.mkdirSync(path.dirname(bridge), { recursive: true });
+      fs.writeFileSync(bridge, "");
+      writeSettings({ packages: ["npm:user-pkg", bridge, gone] });
+
+      registerBridgeExtension("/app/new/extension");
+
+      expect(readSettings().packages).toEqual(["npm:user-pkg", bridge, "/app/new/extension"]);
+    });
+
     it("removes stale (non-existent) dashboard paths", () => {
       const stalePath = "/old/nonexistent/pi-dashboard/ext";
       writeSettings({ packages: [stalePath] });
