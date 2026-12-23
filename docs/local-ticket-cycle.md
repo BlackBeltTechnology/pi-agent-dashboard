@@ -1,7 +1,7 @@
 # Local ticket cycle — openspec changes `ticket-handler-cli`, `add-ticket-api`, `add-ticket-common-format`
 
 Status: **`add-ticket-common-format` and `tix` CLI built; `add-ticket-api` proposed** —
-[`ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
+[`ticket-handler-cli`](../openspec/changes/archive/2026-12-23-ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
 [`add-ticket-api`](../openspec/changes/archive/2026-12-23-add-ticket-api/proposal.md) (operations + search in `@blackbelt-technology/tix-api`),
 [`add-ticket-common-format`](../openspec/changes/archive/2026-12-22-add-ticket-common-format/proposal.md) (format core + schema templates in `packages/tix-api`).
 This is the extended design: lifecycle, CLI surface and decision history. Where details differ, the changes' `design.md` and specs win.
