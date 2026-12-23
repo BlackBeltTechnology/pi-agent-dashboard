@@ -92,6 +92,9 @@ describe("args", () => {
     [undefined, 10],
     [null, 10],
     ["x", 10],
+    ["7", 7],
+    // What `Number` cannot convert.
+    [{ toString: null }, 10],
   ])("E7: the limit %j reaches the API as %i", async (limit, expected) => {
     const stub = stubSearch();
     expect((await search({ query: "a", ...(limit === undefined ? {} : { limit }) })).isError).toBeUndefined();

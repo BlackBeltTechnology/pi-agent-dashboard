@@ -68,7 +68,7 @@ export const TICKET_SEARCH_DESCRIPTION = [
 
 /** `limit` is clamped, never rejected (the `kb_search` convention). */
 export function coerceLimit(limit: unknown): number {
-  const number = Number(limit ?? DEFAULT_LIMIT);
+  const number = typeof limit === "number" || typeof limit === "string" ? Number(limit) : Number.NaN;
   return Number.isFinite(number) ? Math.min(MAX_LIMIT, Math.max(1, Math.trunc(number))) : DEFAULT_LIMIT;
 }
 
