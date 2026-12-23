@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import registerPlugin from "../index.js";
+import { drainRunStore } from "../run-store.js";
 
 const YAML = `on: { kind: schedule, cron: "* * * * *" }
 action: { kind: prompt, prompt: ./prompt.md }
@@ -30,8 +31,9 @@ beforeEach(() => {
   writeAuto(H, "nightly");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  await drainRunStore(); // run records are written behind: a late write would refill the folder while it is deleted
   process.env.HOME = realHome;
   fs.rmSync(H, { recursive: true, force: true });
 });

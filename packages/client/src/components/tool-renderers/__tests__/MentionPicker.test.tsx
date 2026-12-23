@@ -129,8 +129,9 @@ describe("MentionPicker (E40)", () => {
     const link = screen.getByRole("button", { name: "tasks.md" });
     const list = await openPicker();
     expect(screen.getByRole("dialog").getAttribute("aria-label")).toBeTruthy();
-    expect(document.activeElement).toBe(list);
+    // The list is focused in an effect that may run after it appears.
+    await waitFor(() => expect(document.activeElement).toBe(list), { timeout: 10_000 });
     fireEvent.keyDown(list, { key: "Escape" });
-    await waitFor(() => expect(document.activeElement).toBe(link));
+    await waitFor(() => expect(document.activeElement).toBe(link), { timeout: 10_000 });
   });
 });

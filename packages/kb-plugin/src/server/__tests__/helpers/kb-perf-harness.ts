@@ -55,7 +55,7 @@ async function sampleReaders(app: FastifyInstance, cwd: string, running: () => b
   return out;
 }
 
-export async function readWhileWorkerWrites(cwd: string, newFiles: number): Promise<ReaderSamples & { idleSearchTimes: number[]; spawnedWorker: boolean }> {
+export async function readWhileWorkerWrites(cwd: string, newFiles: number): Promise<ReaderSamples & { idleSearchTimes: number[]; spawnedWorker: boolean; jobLog: string }> {
   const app = Fastify();
   const registry = new KbJobRegistry();
   const logs: string[] = [];
@@ -82,7 +82,8 @@ export async function readWhileWorkerWrites(cwd: string, newFiles: number): Prom
     }
     // the measured pass ended on the worker (a pre-`ready` failure logs "worker started" and then falls back in-process)
     const spawnedWorker = /reindex mode=worker .* outcome=ok /.test(logs.filter((l) => /\] reindex mode=/.test(l)).at(-1) ?? "");
-    return { ...samples, idleSearchTimes, spawnedWorker };
+    // `spawnedWorker` is also false when the job failed ON its worker; the log tells the two apart.
+    return { ...samples, idleSearchTimes, spawnedWorker, jobLog: `job log of the measured pass:\n${logs.join("\n")}` };
   } finally {
     await app.close();
   }

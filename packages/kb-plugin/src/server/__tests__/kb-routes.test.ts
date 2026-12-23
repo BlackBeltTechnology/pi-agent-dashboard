@@ -635,13 +635,8 @@ describe("PUT /api/kb/config", () => {
       url: `/api/kb/config?cwd=${encodeURIComponent(cwd)}`,
       payload: { sources: [{ kind: "filesystem", ref: "docs" }], reindex: true },
     });
-    // The reindex kick is fire-and-forget; poll stats until it settles.
-    let chunks = 0;
-    for (let i = 0; i < 20 && chunks === 0; i++) {
-      const s = await app.inject({ method: "GET", url: `/api/kb/stats?cwd=${encodeURIComponent(cwd)}` });
-      chunks = s.json().chunks;
-      if (chunks === 0) await new Promise((r) => setTimeout(r, 25));
-    }
+    // The reindex kick is fire-and-forget; poll stats until the new sources are counted.
+    const { chunks } = await pollStats(app, cwd, (b) => b.chunks > 0);
     expect(chunks).toBeGreaterThan(0);
     await app.close();
   });
@@ -2000,7 +1995,8 @@ describe("no main-thread writer to index.db while a worker job runs (S60, R4 inv
     const pragmas = issued.filter((sql) => /busy_timeout/i.test(sql));
     expect(pragmas.length).toBeGreaterThan(0);
     for (const p of pragmas) expect(p.replace(/\s/g, "")).toMatch(/busy_timeout=5000$/i);
-    expect((await settle(app, cwd)).jobStatus).toBe("idle");
+    const done = await settle(app, cwd);
+    expect(done.jobStatus, `the measured reindex must succeed; lastError: ${done.lastError}; job log:\n${jobLines.join("\n")}`).toBe("idle");
     // the measured job ran on the worker end to end (no in-process fallback)
     expect(jobLines.filter((l) => /\] reindex mode=/.test(l)).at(-1)).toMatch(/reindex mode=worker .* outcome=ok /);
   }, 60_000);
