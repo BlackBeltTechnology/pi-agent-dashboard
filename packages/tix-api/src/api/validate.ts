@@ -8,7 +8,6 @@ import { invalid, TicketError, usage } from "./errors.js";
 import { checkKey, checkOptions } from "./guards.js";
 import { commitOf } from "./keys.js";
 import type { Operation } from "./operation.js";
-import { REREAD_DELAY } from "./read.js";
 import { repair } from "./repair.js";
 import type { TicketDiagnostic, ValidateOptions, ValidateResult } from "./types.js";
 import { commitTree, listCommit, readBlobs, WorkingTree } from "./worktree.js";
@@ -68,8 +67,7 @@ function checkRenames(renames: unknown): void {
  */
 async function confirm(op: Operation, tree: WorkingTree, before: TicketDiagnostic[], check: () => TicketDiagnostic[]): Promise<TicketDiagnostic[]> {
   const folders = new Set(before.filter((d) => d.severity === "error").map((d) => d.file.split("/")[1]));
-  await op.seams.clock.sleep(REREAD_DELAY, op.abortSignal);
-  op.checkpoint();
+  await op.waitToReread();
   try {
     await withLock(op, () => tree.refresh(folders));
   } catch (error) {

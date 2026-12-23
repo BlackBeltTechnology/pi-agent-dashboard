@@ -168,6 +168,63 @@ export interface ShowResult extends TicketSummary {
   warnings?: TicketWarning[];
 }
 
+// ── board, preview ───────────────────────────────────────────────────────────
+
+export interface BoardOptions {
+  /** Read these tickets only. Default: all. */
+  keys?: readonly string[];
+}
+
+/** What `list` says about the ticket, plus counts. */
+export interface BoardTicket extends TicketSummary {
+  relationCount: number;
+  commentCount: number;
+}
+
+/** The part of `config.yaml` a board shows. Retired names are left out. */
+export interface BoardConfig {
+  /** In configured order. */
+  states: { name: string; category: string }[];
+  initial: string;
+  start: string;
+  ready: string;
+  labels?: Record<string, string>;
+  /** A move to a state of a lower rank is backward. */
+  stateRank: Record<string, number>;
+  /** Highest first. */
+  priorities: string[];
+  /** Former name → current name. Tickets may still carry a former one. */
+  formerNames: Record<"status" | "type" | "priority", Record<string, string>>;
+}
+
+export interface BoardResult {
+  config: BoardConfig;
+  /** In key order. */
+  tickets: BoardTicket[];
+  /** Tickets without a record. The reason holds nothing the ticket says. */
+  unreadable: { key: string; reason: string }[];
+  /** Requested keys without a folder. */
+  missing: string[];
+}
+
+/** Characters are UTF-16 units, as `length` counts them. */
+export interface PreviewResult {
+  show: {
+    description: string;
+    /** The parent, the children, then the others by direction. */
+    relations: TicketRelation[];
+    /** The latest ones, oldest first. */
+    comments: (TicketComment & { shortened?: true })[];
+  };
+  partial: {
+    /** Only when the description is cut. */
+    description?: { shown: number; total: number };
+    comments: { shown: number; total: number };
+    /** Sections only `show` gives. */
+    omitted: string[];
+  };
+}
+
 export interface TicketResult {
   ticket: TicketSummary;
   warnings: TicketWarning[];
@@ -501,6 +558,10 @@ export interface Tickets {
   list(options?: ListOptions, call?: CallOptions): Promise<ListResult>;
   search(query: string, options?: SearchOptions, call?: CallOptions): Promise<SearchResult>;
   show(key: string, call?: CallOptions): Promise<ShowResult>;
+  /** Everything a board shows, from one read. */
+  board(options?: BoardOptions, call?: CallOptions): Promise<BoardResult>;
+  /** A shortened ticket, for one whose `show` result is too large. */
+  preview(key: string, call?: CallOptions): Promise<PreviewResult>;
   "new"(type: string, title: string, options?: NewOptions, call?: CallOptions): Promise<NewResult>;
   claim(key: string, options?: ClaimOptions, call?: CallOptions): Promise<TicketResult>;
   next(options?: NextOptions, call?: CallOptions): Promise<NextResult>;

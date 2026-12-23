@@ -26,6 +26,12 @@ export const trimBlankLines = (text: string): string => {
   return text.slice(text.lastIndexOf("\n", start) + 1, start + end.length);
 };
 
+const CHARACTERS = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+/** The last place at or before `end` where a cut splits no character, an emoji of several code points included. */
+export const wholeCharacters = (text: string, end: number): number =>
+  end < text.length ? (CHARACTERS.segment(text).containing(end)?.index ?? end) : text.length;
+
 /** The description of a `ticket.md` body, as callers see it. */
 export const descriptionOf = (body: string): string => trimBlankLines(splitTicketBody(body).description);
 

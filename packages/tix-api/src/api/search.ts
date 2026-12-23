@@ -1,15 +1,15 @@
 /** `search`: terms, ranking, filters and snippets on top of the ticket index (design A5). */
 import type { DatabaseSync } from "node:sqlite";
 import { type SearchWeightRule, searchWeight } from "../format/conditions.js";
-import { CONFIG_FILE } from "../format/config-check.js";
 import { compareKeys } from "../format/helpers.js";
 import { LOCAL_KEY } from "../format/shapes.js";
-import { invalid, usage } from "./errors.js";
+import { usage } from "./errors.js";
 import { type CompiledFilter, compileFilters, matches } from "./filters.js";
 import { checkOptions, checkText } from "./guards.js";
 import type { Operation } from "./operation.js";
-import { REREAD_DELAY, readState, type TicketState, unreadable } from "./read.js";
-import { loadRules, type Rules } from "./repo.js";
+import { readState, type TicketState, unreadable } from "./read.js";
+import { wholeCharacters } from "./render.js";
+import { type Rules, usableRules } from "./repo.js";
 import { foldTitle, withIndex } from "./search-index.js";
 import type { SearchHit, SearchOptions, SearchResult, TicketWarning } from "./types.js";
 
@@ -28,17 +28,6 @@ function termsOf(query: string): string[] {
 }
 
 const quoted = (term: string): string => `"${term.replaceAll('"', '""')}"`;
-
-/** Refuse a config that cannot give states and weights their meaning (spec "Invalid tickets config stops a search"). */
-function usableRules(op: Operation): Rules {
-  const rules = loadRules(op);
-  const errors = rules.diagnostics.filter((d) => d.severity === "error");
-  const schema = errors.filter((d) => d.file === "tickets/.schema/config.json");
-  if (schema.length > 0) throw invalid(schema, undefined, { cause: "config-schema-unusable" });
-  const config = errors.filter((d) => d.file === CONFIG_FILE);
-  if (config.length > 0) throw invalid(config, undefined, { cause: "config-invalid" });
-  return rules;
-}
 
 export async function search(op: Operation, query: string, options: SearchOptions = {}): Promise<SearchResult> {
   checkOptions(options, ["filters", "limit"], "search");
@@ -117,8 +106,7 @@ class Page {
     const read = () => readState(this.op, this.rules, key, withComments);
     let state = read();
     if (state.problem !== undefined) {
-      await this.op.seams.clock.sleep(REREAD_DELAY, this.op.abortSignal);
-      this.op.checkpoint();
+      await this.op.waitToReread();
       state = read();
     }
     if (state.problem !== undefined) this.op.warn(unreadable(key, state.problem));
@@ -219,8 +207,15 @@ function hitOf(database: DatabaseSync, id: number, { summary, key }: TicketState
 
 function snippetOf(text: string, at: number): string {
   let from = Math.max(0, at - SNIPPET_BEFORE);
-  // Start at a word.
+  // Start at a word, and never inside a character.
   while (from > 0 && from < at && !/\s/.test(text[from - 1])) from++;
-  const part = [...text.slice(from, from + SNIPPET_LENGTH)].join("").replace(/\s+/g, " ").trim();
-  return `${from > 0 ? "…" : ""}${part}${from + SNIPPET_LENGTH < text.length ? "…" : ""}`;
+  from = wholeCharacters(text, from);
+  let to = wholeCharacters(text, from + SNIPPET_LENGTH);
+  // One long character from the match to the cut: only without the text before it does it fit.
+  if (to <= at && at < text.length) {
+    from = wholeCharacters(text, at);
+    to = wholeCharacters(text, from + SNIPPET_LENGTH);
+  }
+  const part = text.slice(from, to).replace(/\s+/g, " ").trim();
+  return `${from > 0 ? "…" : ""}${part}${to < text.length ? "…" : ""}`;
 }
