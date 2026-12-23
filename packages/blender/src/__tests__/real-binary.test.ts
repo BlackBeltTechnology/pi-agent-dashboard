@@ -145,8 +145,9 @@ describeReal("blender-wasm real: tools on a live session", () => {
 
   beforeEach(async () => {
     // Every test starts from Blender's factory scene (E34 asserts exactly that).
+    // The first reset includes Blender's start, so the default 10 s hook limit is too short.
     ok(await reset(s, "factory"));
-  });
+  }, REAL_TIMEOUT_MS);
 
   it("E26: a Probe object added by python persists and is listed by blender_scene", async () => {
     ok(await py(s, "bpy.context.collection.objects.link(bpy.data.objects.new('Probe', None))"));
