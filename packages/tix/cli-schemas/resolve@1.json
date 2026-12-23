@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resolve@1.json",
+  "title": "Result of tix resolve",
+  "type": "object",
+  "required": [
+    "paths",
+    "conflicts",
+    "warnings",
+    "followUps",
+    "renumbered",
+    "dropped",
+    "reIded"
+  ],
+  "properties": {
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Stage exactly these."
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/conflict"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warningOrDiagnostic"
+      }
+    },
+    "followUps": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/followUp"
+      }
+    },
+    "renumbered": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/eventRef"
+      }
+    },
+    "reIded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "id",
+          "newId"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "newId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -85,6 +85,8 @@ Files in this directory. One row per file. Non-source area. See change: migrate-
 | `76-default-model-restart-no-write.sh` | → `76-default-model-restart-no-write.sh.AGENTS.md` |
 | `77-roles-write-api-sessionless.sh` | → `77-roles-write-api-sessionless.sh.AGENTS.md` |
 | `78-alias-default-env-escape-hatch.sh` | → `78-alias-default-env-escape-hatch.sh.AGENTS.md` |
+| `79-tix-smoke.ps1` | → `79-tix-smoke.ps1.AGENTS.md` |
+| `79-tix-smoke.sh` | → `79-tix-smoke.sh.AGENTS.md` |
 | `agent-teams-inproc-lib.sh` | Sourced by 60-/61-: `ati_upstream_reason` (name, >= 0.9.0, handles `subagents:capabilities`), `ati_register_upstream`, `ati_stage_faux`. See change: add-agent-teams-in-process. |
 | `dist-only-lib.sh` | Sourced helper for 47–51: `do_init/install/boot/restart/stop`, `api`/`api_code`, `jx`, `plugin_row`/`row_has`/`wait_until`, `do_pack_fixtures`, `do_stage_canary`, `dist_digest`. Env `QA_PREFIX`, `QA_BIN_DIR` (skip install; checkout dry-run), `QA_CANARY_DIR`, `QA_PORT`. Prefix under `/tmp` (sun_path). Contract test: `scripts/__tests__/qa-dist-only-scripts.test.mjs`. See change: decouple-plugins-from-core. |
 | `lib/agent-teams-inproc-{drive,persistence,perf}.cjs` | Node drivers of 60-/61-: shared `createDrive` (pi-dashboard api, `launchPi` + opt-in fake `-e`, `startInprocTeam`, `restartServer`), persistence sections (#S103-#S106), perf sections (#S97 #S98 #S100 #S101). See change: add-agent-teams-in-process. |

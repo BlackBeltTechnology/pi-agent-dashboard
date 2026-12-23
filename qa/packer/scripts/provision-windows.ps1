@@ -38,6 +38,8 @@ Write-Host "Chocolatey: $(choco --version)"
 
 Write-Host "=== Installing Git ==="
 choco install git -y --no-progress
+# 79-tix-smoke.ps1. See change: ticket-handler-cli.
+choco install git-lfs -y --no-progress
 Update-Environment
 Write-Host "Git: $(git --version)"
 

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-lock-busy@1.json",
+  "title": "Details of the error lock-busy",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "pid": {
+      "type": "integer"
+    },
+    "host": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string"
+    }
+  }
+}

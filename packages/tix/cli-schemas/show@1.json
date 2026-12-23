@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "show@1.json",
+  "title": "Result of tix show",
+  "type": "object",
+  "required": [
+    "key",
+    "title",
+    "type",
+    "priority",
+    "status",
+    "statusCategory",
+    "resolution",
+    "assignee",
+    "reporter",
+    "parent",
+    "rank",
+    "components",
+    "modules",
+    "labels",
+    "fixVersions",
+    "created",
+    "updated",
+    "resolved",
+    "description",
+    "fields",
+    "events",
+    "relations",
+    "changes",
+    "prs",
+    "commits",
+    "comments",
+    "attachments",
+    "revision"
+  ],
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string",
+      "description": "Empty when none."
+    },
+    "status": {
+      "type": "string"
+    },
+    "statusCategory": {
+      "enum": [
+        "todo",
+        "in-progress",
+        "done",
+        ""
+      ]
+    },
+    "resolution": {
+      "type": "string"
+    },
+    "assignee": {
+      "type": "string"
+    },
+    "reporter": {
+      "type": "string"
+    },
+    "parent": {
+      "type": "string"
+    },
+    "rank": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fixVersions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "created": {
+      "type": "string"
+    },
+    "updated": {
+      "type": "string"
+    },
+    "resolved": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "fields": {
+      "type": "object",
+      "description": "Every static key of ticket.md, by its own name.",
+      "additionalProperties": true
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "ts",
+          "actor",
+          "op"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ts": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "create",
+              "move",
+              "assign",
+              "edit",
+              "link",
+              "unlink"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rel",
+          "key"
+        ],
+        "properties": {
+          "rel": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "change",
+          "path"
+        ],
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "prs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "commits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "commit",
+          "url"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "comments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "created",
+          "themes",
+          "body"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/attachment"
+      }
+    },
+    "revision": {
+      "type": "string"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    }
+  }
+}

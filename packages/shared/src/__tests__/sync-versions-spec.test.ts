@@ -13,7 +13,7 @@
  */
 import { describe, it, expect } from "vitest";
 // @ts-expect-error — pure JS helper one level above the package; no .d.ts
-import { isRewritableSemverSpec } from "../../../../scripts/sync-versions-spec.js";
+import { bumpedSpec, isRewritableSemverSpec } from "../../../../scripts/sync-versions-spec.js";
 
 describe("isRewritableSemverSpec", () => {
   describe("rewritable forms (returns true)", () => {
@@ -72,5 +72,12 @@ describe("isRewritableSemverSpec", () => {
     it("returns false for object", () => {
       expect(isRewritableSemverSpec({ version: "1.0.0" })).toBe(false);
     });
+  });
+});
+
+// See change: ticket-handler-cli (D1). `tix` runs with exactly its own version of `tix-api`.
+describe("bumpedSpec", () => {
+  it("keeps an exact pin exact and turns every other range into a caret range", () => {
+    expect(["0.5.0", "^0.5.0", "~0.5.0", "0.5.0-rc.1"].map((spec) => bumpedSpec(spec, "0.6.0"))).toEqual(["0.6.0", "^0.6.0", "^0.6.0", "0.6.0"]);
   });
 });

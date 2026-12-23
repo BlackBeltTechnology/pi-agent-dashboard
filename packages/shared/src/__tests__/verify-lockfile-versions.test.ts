@@ -87,6 +87,12 @@ describe("verify-lockfile-versions.mjs", () => {
 		expect(run(dir).code).toBe(0);
 	});
 
+	// `tix` depends on exactly its own version of `tix-api`. See change: ticket-handler-cli (D1).
+	it("accepts an exact pin of the current version, and fails on an older one", () => {
+		const check = (spec: string) => run(scaffold({ version: "0.9.0", workspaces: ["@blackbelt-technology/ws"], deps: { '"@blackbelt-technology/ws"': spec } })).code;
+		expect([check("0.9.0"), check("0.8.0")]).toEqual([0, 1]);
+	});
+
 	it("FAILS when a workspace cross-ref drifted (the gate keeps its teeth)", () => {
 		const dir = scaffold({
 			version: "9.9.9",

@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-conflict@1.json",
+  "title": "Details of the error conflict",
+  "type": "object",
+  "required": [
+    "cause"
+  ],
+  "properties": {
+    "cause": {
+      "enum": [
+        "merge",
+        "journal",
+        "lfs-url"
+      ]
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/conflict"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warningOrDiagnostic"
+      }
+    },
+    "followUps": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/followUp"
+      }
+    },
+    "renumbered": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/eventRef"
+      }
+    },
+    "reIded": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "id",
+          "newId"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "newId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "journal": {
+      "type": "string"
+    },
+    "existing": {
+      "type": "string"
+    },
+    "given": {
+      "type": "string"
+    }
+  },
+  "if": {
+    "properties": {
+      "cause": {
+        "const": "merge"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "paths",
+      "conflicts",
+      "warnings",
+      "followUps"
+    ]
+  }
+}

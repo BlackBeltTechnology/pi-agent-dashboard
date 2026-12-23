@@ -129,6 +129,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `runtime-release.test.mjs` | Runtime release tests. → see `runtime-release.test.mjs.AGENTS.md` |
 | `refresh-vendor.test.mjs` | Tests for `refresh-vendor.mjs` (X3: an unfaithful stubbed… → see `refresh-vendor.test.mjs.AGENTS.md` |
 | `tix-api-format-packaging.test.mjs` | ci-level (RUN_CI_SCENARIOS=1). Real pack + install of `@blackbelt-technology/tix-api` into scratch dir: schema paths, plain-node import, tarball content, no kb dep, templates. See change: add-ticket-common-format. |
+| `tix-packaging.test.mjs` | ci-level (RUN_CI_SCENARIOS=1). Packs + installs `tix-api` and `tix`: tarball content, one shared API copy of the same version, schema path, `.bin/tix` run. See change: ticket-handler-cli. |
 | `vendor-specifiers.test.mjs` | Tests for `check-vendor-specifiers.mjs` (E1/E2/X4: the patched tree passes non-vacuously;… → see `vendor-specifiers.test.mjs.AGENTS.md` |
 | `verify-plugin-install-load.test.mjs` | Tests for `verify-plugin-install-load.mjs` (E8 scope filter always; |
 | `verify-docker-plugin-load.test.mjs` | Tests for `verify-docker-plugin-load.mjs` (X12): harness-s… → see `verify-docker-plugin-load.test.mjs.AGENTS.md` |

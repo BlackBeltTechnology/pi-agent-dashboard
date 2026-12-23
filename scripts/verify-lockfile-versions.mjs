@@ -4,8 +4,8 @@
  *
  * Walks pnpm-lock.yaml's `importers:` map and asserts every recorded
  * cross-ref dep specifier on a @blackbelt-technology/* workspace package
- * is exactly "^<current-root-version>". Exits non-zero with a per-mismatch
- * report if any specifier drifted.
+ * is "^<current-root-version>", or that exact version for a deliberate pin.
+ * Exits non-zero with a per-mismatch report if any specifier drifted.
  *
  * Runs immediately after `pnpm install --lockfile-only` in
  * `.github/workflows/publish.yml` (tag-and-push) and `_electron-build.yml`.
@@ -98,7 +98,7 @@ for (const line of lines) {
 	if (ind === 8 && pendingName && trimmed.startsWith("specifier:")) {
 		const spec = unquote(trimmed.slice("specifier:".length).trim());
 		checkedCount++;
-		if (spec !== expected) {
+		if (spec !== expected && spec !== root.version) {
 			failures.push(`  ${importer} → ${pendingName}: ${spec} (expected ${expected})`);
 		}
 	}

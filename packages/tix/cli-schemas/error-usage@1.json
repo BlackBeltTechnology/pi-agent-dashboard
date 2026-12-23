@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-usage@1.json",
+  "title": "Details of the error usage",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "field": {
+      "type": "string",
+      "description": "The field or filter concerned."
+    },
+    "key": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "ref": {
+      "type": "string"
+    },
+    "prefix": {
+      "type": "string"
+    },
+    "pending": {
+      "type": "object",
+      "description": "Key renames that wait for `--rename-key`, by role.",
+      "additionalProperties": true
+    }
+  }
+}

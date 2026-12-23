@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-external-tool@1.json",
+  "title": "Details of the error external-tool",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "command": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "retry": {
+      "type": "string",
+      "description": "Run this to finish `attach`."
+    },
+    "unstage": {
+      "type": "string"
+    },
+    "indexLock": {
+      "type": "string"
+    }
+  }
+}

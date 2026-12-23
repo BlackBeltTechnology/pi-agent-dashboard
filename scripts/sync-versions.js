@@ -4,7 +4,8 @@
  *
  * After `npm version <ver> --workspaces --include-workspace-root` bumps every
  * package.json's `version` field, this script rewrites every inter-package
- * dependency specifier in the monorepo to `^<bumped-version>`. Without this
+ * dependency specifier in the monorepo to `^<bumped-version>` (an exact pin to
+ * `<bumped-version>`). Without this
  * step, the published tarball's `dependencies` would remain pinned to the
  * previous version's range.
  *
@@ -38,7 +39,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isRewritableSemverSpec } from "./sync-versions-spec.js";
+import { bumpedSpec, isRewritableSemverSpec } from "./sync-versions-spec.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const packagesDir = join(repoRoot, "packages");
@@ -109,9 +110,6 @@ for (const { path, data } of manifests) {
 		for (const [depName, currentSpec] of Object.entries(block)) {
 			if (!(depName in versionMap)) continue;
 
-			const desired = `^${versionMap[depName]}`;
-			if (currentSpec === desired) continue;
-
 			if (!isRewritableSemverSpec(currentSpec)) {
 				console.warn(
 					`  ⚠️  preserving ${data.name} · ${field}.${depName}: ${currentSpec} ` +
@@ -120,6 +118,8 @@ for (const { path, data } of manifests) {
 				totalPreserved += 1;
 				continue;
 			}
+			const desired = bumpedSpec(currentSpec, versionMap[depName]);
+			if (currentSpec === desired) continue;
 
 			console.log(
 				`  ${data.name} · ${field}.${depName}: ${currentSpec} → ${desired}`,
