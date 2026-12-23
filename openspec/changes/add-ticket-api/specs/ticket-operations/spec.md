@@ -560,6 +560,10 @@ In git, `tix attach KEY <file>` SHALL write the file and row under the lock, rel
 - **WHEN** `git add` of the stored file fails after the row was written
 - **THEN** `attach` SHALL fail with `external-tool`, keep the file unstaged and the row, put the exact `git add -- <path>` command in `error.details`, and `tix validate` SHALL pass
 
+#### Scenario: Name covered by an ignore rule
+- **WHEN** `.gitignore` holds `*.log` and `tix attach T-1 server.log` runs
+- **THEN** the file SHALL be staged all the same (`git add -f -- <path>`), and when that staging fails `error.details` SHALL hold this command and `tix validate` MAY report the file as not tracked until it was run
+
 ### Requirement: Staged attachment is an LFS pointer
 
 Before taking the lock, `tix attach` SHALL fail with `external-tool` naming `git lfs install`, writing nothing, when `filter.lfs` is not configured. After staging, it SHALL verify that the staged blob is an LFS pointer whose oid equals the computed `sha256`, else unstage and fail with `external-tool`, keeping file and row and naming the retry command, so raw bytes are never staged.

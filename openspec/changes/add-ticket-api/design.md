@@ -365,6 +365,7 @@ Points the text above left open or stated in two ways, as the code does them:
 - **Static conflicts in `resolve` (D8).** Step 8 writes only without conflicts; the bullet on static fields and test row E42 let the other folders be written. Both hold: a conflict from the ids or the core checks writes nothing, a static field that both sides changed keeps git's `ticket.md` and everything else is written. When a human has staged that `ticket.md`, a re-run takes the disputed field from it, as it does for `config.yaml`.
 - **Deleted tickets in `resolve`.** A ticket that one side deleted and the other left alone stays deleted. When the other side changed it, it is kept, with the warning `ticket-restored`.
 - **Remedies come before renumbered links are repointed** (D8 order), so a dropped link gets no new target.
+- **Attachments an ignore rule covers (D12)** are staged with `git add -f`: the name is the caller's, the place is `tix`'s own.
 - **Journal (D3 step 5).** Besides the event lines it holds the new text of the other source files (`ticket.md`, comments, attachment rows), because an interrupted `new --parent` could not be completed from events alone.
 - **Diagnostics of the API.** `event-future` and `key-collision` are rules next to the core's catalogue.
 - **A resolution with a target outside the `done` category** is `usage` in `move`; on the current status it stays the no-op.
