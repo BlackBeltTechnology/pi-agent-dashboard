@@ -1,0 +1,7 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: fix-recurring-flaky-tests
+    reason: "repairs the known flaky tests; best shipped first, but this change does not need it"
+  - change: add-microservice-pattern-selection-skill
+    reason: "also edits packages/eng-disciplines; expect small merge conflicts"
