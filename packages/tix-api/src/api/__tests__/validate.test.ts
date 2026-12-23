@@ -126,6 +126,19 @@ describe("what a branch may change (E50, E79, E80)", () => {
     expect((await tickets.validate({ base: BASE })).diagnostics).toEqual([]);
   });
 
+  it("compares with the tip while it is being merged", async () => {
+    const world = await World.create({ "T-1": {} }, { config: (c) => (c.local_prefixes = ["JNG"]) });
+    world.git("switch", "-qc", "feature");
+    world.write("x", "x");
+    world.commit("ours");
+    world.git("switch", "-q", "develop");
+    world.seed({ "JNG-10": { create: { src: "jira" } } });
+    world.push("an import on develop");
+    world.git("switch", "-q", "feature");
+    world.git("merge", "-q", "--no-commit", BASE);
+    expect((await (await world.open()).validate({ base: BASE })).diagnostics).toEqual([]);
+  });
+
   it("blames a branch that merged the base for its own stale move only", async () => {
     const world = await World.create({ "T-1": {} });
     world.git("switch", "-qc", "feature");

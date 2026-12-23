@@ -48,6 +48,11 @@ describe("by words (S2)", () => {
     for (const query of ["---", "", "  ", '" ( &']) expect((await fails(tickets.search(query), "usage")).message).toContain("list");
   });
 
+  it("common words do not count beside others", async () => {
+    const { search } = await searching({ "T-1": titled("login"), "T-2": titled("the login page of something else") });
+    expect(await search("the login")).toEqual(["T-1", "T-2"]);
+  });
+
   it("a key in a query is one word", async () => {
     const { search } = await searching({ "T-1": titled("about JNG-50"), "T-2": titled("JNG and 50 apart") });
     expect(await search("see JNG-50")).toEqual(["T-1"]);
@@ -59,15 +64,16 @@ describe("results (S3)", () => {
     const { search, tickets } = await searching({
       "T-1": titled("Closed", { status: "done", comments: comment("zebra") }),
       "T-2": titled("Three times", { description: "giraffe\n", comments: `${comment("giraffe")}\n${comment("giraffe").replace("n-AAAAAA", "n-BBBBBB")}` }),
-      "T-3": titled("Equal text", { status: "done" }),
-      "T-4": titled("Equal text"),
+      // Without weights the newer key would come first.
+      "T-3": titled("Equal text"),
+      "T-4": titled("Equal text", { status: "done" }),
     });
     const todo: TicketFilter = { field: "status", op: "eq", value: "todo" };
     expect(await search("zebra")).toEqual(["T-1"]);
     expect(await search("zebra", { filters: [todo] })).toEqual([]);
     expect(await search("giraffe")).toEqual(["T-2"]);
-    expect(await search("equal")).toEqual(["T-4", "T-3"]);
-    expect(await search("equal", { limit: 1 })).toEqual(["T-4"]);
+    expect(await search("equal")).toEqual(["T-3", "T-4"]);
+    expect(await search("equal", { limit: 1 })).toEqual(["T-3"]);
     for (const limit of [0, -1, 1.5, Number.NaN, "3" as unknown as number]) await fails(tickets.search("equal", { limit }), "usage");
     expect((await tickets.search("zebra")).hits).toEqual([
       { key: "T-1", title: "Closed", status: "done", statusCategory: "done", assignee: "", rank: null, field: "comments", snippet: "zebra" },

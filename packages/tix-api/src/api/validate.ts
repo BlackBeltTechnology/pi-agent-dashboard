@@ -77,7 +77,7 @@ async function confirm(op: Operation, tree: WorkingTree, before: TicketDiagnosti
 function checkWorkingTree(tree: WorkingTree, comparison: Comparison | undefined, options: ValidateOptions, limit: number): TicketDiagnostic[] {
   const { adapter, trackedFiles } = tree.ref();
   const diagnostics: TicketDiagnostic[] = checkTree(adapter, trackedFiles, {
-    ...(comparison ? { base: comparison.base, ...(comparison.mergeBase ? { mergeBase: comparison.mergeBase } : {}) } : {}),
+    ...(comparison ? { base: comparison.base } : {}),
     allowImport: options.allowImport === true,
   });
   const tracked = new Set(trackedFiles);
@@ -133,22 +133,20 @@ const createIdOf = (text: string | undefined): string | undefined =>
 
 interface Comparison {
   base: TreeRef;
-  mergeBase?: TreeRef;
   /** `create` id of every ticket on the tip of the base ref. */
   creates: Map<string, string>;
 }
 
 /**
- * The tree this one would land on (`ticket-handler-cli` D13): the tip of the ref when it is merged in already, or is
- * just being merged, else the point where the branch left it.
+ * The tree this one would land on (`ticket-handler-cli` D13): the point where the branch left the ref, which is its tip
+ * once that was merged in; the tip also while it is being merged.
  */
 async function comparisonBase(op: Operation, ref: string): Promise<Comparison> {
   const tip = await commitOf(op, ref);
   const mergeBase = await op.gitValue(["merge-base", "HEAD", tip]);
   if (!mergeBase) throw usage(`the base ref \`${ref}\` has no common history with HEAD; is the clone shallow?`, { ref });
-  const merged = await op.gitValue(["rev-parse", "--verify", "--quiet", "HEAD^2"]);
   const merging = await op.gitValue(["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]);
-  const commit = tip === merged || tip === merging ? tip : mergeBase;
+  const commit = tip === merging ? tip : mergeBase;
   await warnLfsChanges(op, commit);
   return { base: await commitTree(op, commit), creates: await createsOf(op, tip) };
 }
