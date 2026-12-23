@@ -40,6 +40,22 @@ Every ticket command SHALL call one operation of `@blackbelt-technology/tix-api`
 - **WHEN** `tix search ""` runs
 - **THEN** it SHALL fail with `usage` naming `tix list`
 
+### Requirement: Search text cleaned for output
+
+Without `--json`, `tix search` SHALL remove ANSI escape sequences from every ticket text field it prints, then replace each run of whitespace and Unicode Cc, Cf, Zl and Zp characters with one space and trim the ends. After that, a title longer than 200 characters SHALL be cut to 200 and the matching text longer than 300 to 300, counted in code points and including a final `…`. This SHALL apply whether or not stdout is a terminal. With `--json` the hits SHALL be the API's, unchanged.
+
+#### Scenario: Match with a line break
+- **WHEN** the matching text of one hit holds a line break and `tix search` runs without `--json`
+- **THEN** stdout SHALL hold exactly one line for that ticket
+
+#### Scenario: Escape sequence in a comment
+- **WHEN** the matching text holds an ANSI escape sequence that writes to the clipboard
+- **THEN** the text output SHALL NOT hold any part of the sequence, and the words around it SHALL remain
+
+#### Scenario: JSON keeps the text
+- **WHEN** the same search runs with `--json`
+- **THEN** the parsed `result.hits` SHALL equal the hits the API returned
+
 ### Requirement: Tickets root resolution
 
 `tix` SHALL operate on `tickets/` in the root repository: the superproject's working tree from inside a submodule, else the current repository's top level. `--root <dir>` / `TIX_ROOT` SHALL select `<dir>/tickets/` without git; every command except those listed under "Root mode limits" SHALL work there. Commands other than `init`, `--version` and `--help` SHALL fail with `not-a-ticket-repo` when the root has no `tickets/config.yaml`.

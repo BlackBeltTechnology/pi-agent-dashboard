@@ -1,12 +1,11 @@
-# Spec Delta
+# ticket-operations Specification
 
 ## Purpose
-
 Define what each ticket operation does to a `tickets/` tree: writes, lock, workflow rules, keys, links, comments, attachments, merge resolution and validation.
 
 An operation is written here as its `tix` command. `tix <command> --flag` stands for the API operation with that option, and an environment variable for the argument the caller passes. "Exit code" stands for the error code behind it, and a warning on stderr for an entry in the result's warnings. The command itself is specified in `ticket-cli`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Changing static fields
 
@@ -559,6 +558,10 @@ In git, `tix attach KEY <file>` SHALL write the file and row under the lock, rel
 #### Scenario: Staging failure keeps the attachment
 - **WHEN** `git add` of the stored file fails after the row was written
 - **THEN** `attach` SHALL fail with `external-tool`, keep the file unstaged and the row, put the exact `git add -- <path>` command in `error.details`, and `tix validate` SHALL pass
+
+#### Scenario: Name covered by an ignore rule
+- **WHEN** `.gitignore` holds `*.log` and `tix attach T-1 server.log` runs
+- **THEN** the file SHALL be staged all the same (`git add -f -- <path>`), and when that staging fails `error.details` SHALL hold this command and `tix validate` MAY report the file as not tracked until it was run
 
 ### Requirement: Staged attachment is an LFS pointer
 

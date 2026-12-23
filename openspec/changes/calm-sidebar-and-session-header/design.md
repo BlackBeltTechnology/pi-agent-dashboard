@@ -59,7 +59,7 @@ Rejected: lifting every dialog above both designs, because plugin dialogs live i
 
 **D9. The built-in profile turns off only the two effects.** `DEFAULT_FOCUS_PROFILE.sections` keeps `fx-status-animation` and `fx-selected-glow`; the other ids and both plugin rules go, so they resolve as in normal mode and a part hidden for one folder stays hidden. A stored profile is not migrated: anyone who once edited it stored every hidden id and keeps the sparse view until "Reset to default". The Focus mode tab says so when a stored profile hides parts.
 
-**D10. First header row is shared.** The first mock moved Discord and the connection chip. In a mode switch that would move the Focus button away from the pointer, so the row keeps its order in both designs and only loses the open-questions control.
+**D10. First header row is shared.** The first mock moved Discord and the connection chip. In a mode switch that would move the Focus button away from the pointer, so the row keeps its order in both designs and only loses the question and review counts of the notification control (`centralize-notification-center`).
 
 **D11. Tag palette gains a light value per entry.** Same order and names, so the name-to-colour hash is unchanged; the chip picks the value from the theme mode through CSS variables, not JavaScript.
 

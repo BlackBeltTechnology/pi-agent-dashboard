@@ -17,7 +17,7 @@ const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 const SITE = path.join(REPO_ROOT, "site");
 /** What build.mjs reads (ENTRIES + public/ + csp.mjs). design-scratch/ is skipped: 236 MB. */
-const COPY = ["build.mjs", "csp.mjs", "index.html", "404.html", "privacy.html", "terms.html", "oauth", "field.js", "gol.js", "media", "vendor", "public"];
+const COPY = ["build.mjs", "csp.mjs", "index.html", "404.html", "privacy.html", "terms.html", "oauth", "field.js", "webgl.js", "gol.js", "media", "vendor", "public"];
 
 const temps: string[] = [];
 afterEach(() => {

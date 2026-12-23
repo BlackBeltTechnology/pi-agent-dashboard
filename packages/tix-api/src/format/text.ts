@@ -36,7 +36,15 @@ function countNewlines(s: string): number {
 }
 
 /** CommonMark fenced code in LF lines: `true` for every line inside a fence, its delimiter lines included. */
-export function fencedLines(lines: readonly string[]): boolean[] {
+export const fencedLines = (lines: readonly string[]): boolean[] => scanFences(lines).fenced;
+
+/** The delimiter that closes a fence the lines leave open. */
+export function missingFence(lines: readonly string[]): string | undefined {
+  const { open } = scanFences(lines);
+  return open && open.char.repeat(open.size);
+}
+
+function scanFences(lines: readonly string[]): { fenced: boolean[]; open?: { char: string; size: number } } {
   const fenced: boolean[] = new Array(lines.length).fill(false);
   let open: { char: string; size: number } | undefined;
   for (let i = 0; i < lines.length; i++) {
@@ -49,7 +57,7 @@ export function fencedLines(lines: readonly string[]): boolean[] {
       open = { char: m[1][0], size: m[1].length };
     }
   }
-  return fenced;
+  return { fenced, open };
 }
 
 /** Indexes of the three marker lines of a full git conflict sequence, or `undefined`. */

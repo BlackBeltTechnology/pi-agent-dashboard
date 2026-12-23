@@ -96,10 +96,10 @@ function jsonLdBlocks(): string[] {
 }
 
 describe("E1 — title, description, canonical, og/twitter titles", () => {
-  it("title ≤60 names PI Dashboard + pi Coding Agent", () => {
+  it("title ≤60 names pi-dashboard + pi Coding Agent", () => {
     const t = titleText();
     expect(t.length).toBeLessThanOrEqual(60);
-    expect(t.toLowerCase()).toContain("pi dashboard");
+    expect(t.toLowerCase()).toContain("pi-dashboard");
     expect(t.toLowerCase()).toContain("pi coding agent");
   });
   it("description ≤155 names the pi coding agent", () => {
@@ -219,7 +219,7 @@ describe("E9 — sitemap.xml lists only the apex", () => {
 describe("E10 — llms.txt", () => {
   it("heading, entity phrase, links", () => {
     const txt = read("site/public/llms.txt");
-    expect(txt.split(/\r?\n/)[0]).toBe("# PI Dashboard");
+    expect(txt.split(/\r?\n/)[0]).toBe("# pi-dashboard");
     expect(txt.toLowerCase()).toContain("pi coding agent");
     for (const u of [ORIGIN, GH_REPO, PI_MONO]) expect(txt).toContain(u);
   });
@@ -358,6 +358,24 @@ describe("E19 — hero film attributes", () => {
   });
 });
 
+describe("Google accounts section (OAuth homepage requirements)", () => {
+  const section = html.match(/<section[^>]*id="google-accounts"[\s\S]*?<\/section>/)?.[0] ?? "";
+  it("is linked from the header nav and explains every product", () => {
+    expect(html.match(/<nav>[\s\S]*?<\/nav>/)?.[0]).toContain('href="#google-accounts"');
+    for (const p of ["Gmail", "Calendar", "Drive", "Docs", "Sheets", "Slides", "Tasks", "Contacts"]) expect(section).toContain(p);
+  });
+  it("states the data handling and links the privacy policy and Limited Use", () => {
+    expect(section).toContain('href="/privacy.html"');
+    expect(section).toContain("https://developers.google.com/terms/api-services-user-data-policy");
+    expect(section).toContain("Limited Use");
+    expect(section).toContain("AI model provider");
+  });
+  it("shows the same app name as Google's consent screen", () => {
+    expect(html).toContain('<span class="wm">pi-dashboard</span>');
+    expect(html.replace(/"alternateName": "PI Dashboard"/, "")).not.toContain("PI Dashboard");
+  });
+});
+
 describe("E20 — ambient WebGL background (source pins)", () => {
   it("both canvases are decorative", () => {
     expect(html).toMatch(/<canvas id="field" aria-hidden="true">/);
@@ -367,9 +385,29 @@ describe("E20 — ambient WebGL background (source pins)", () => {
     it(`${f} observes data-theme and composes a still frame`, () => {
       const src = read(f);
       expect(src).toMatch(/new MutationObserver\([\s\S]*?attributeFilter:\s*\['data-theme'\]/);
-      expect(src).toContain("if (still.matches) composeStill()");
+      expect(src).toContain("const isStill = () => software || still.matches;");
+      expect(src).toContain("if (isStill()) composeStill()");
     });
   }
+
+  // Software WebGL gets the still frame, so the main thread stays free (crawlers, no GPU).
+  const gl = (renderer: string | null, masked = false) => ({
+    RENDERER: 1,
+    getExtension: () => (masked ? null : { UNMASKED_RENDERER_WEBGL: 2 }),
+    getParameter: (p: number) => (p === (masked ? 1 : 2) ? renderer : null),
+  });
+  it.each([
+    ["ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0)))", true],
+    ["llvmpipe (LLVM 15.0.7, 256 bits)", true],
+    ["ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)", true],
+    ["ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)", false],
+    ["ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)", false],
+    [null, false],
+  ])("renderer %s → software=%s", async (name, software) => {
+    const { isSoftwareRenderer } = await import(url.pathToFileURL(path.join(REPO_ROOT, "site/webgl.js")).href);
+    expect(isSoftwareRenderer(gl(name))).toBe(software);
+    expect(isSoftwareRenderer(gl(name, true))).toBe(software);
+  });
 });
 
 describe("E21 — script-applied reveal (source pins)", () => {

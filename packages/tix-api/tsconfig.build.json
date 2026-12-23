@@ -8,5 +8,8 @@
   },
   "exclude": [
     "src/**/__tests__/**"
+  ],
+  "include": [
+    "src"
   ]
 }

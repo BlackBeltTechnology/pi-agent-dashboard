@@ -12,7 +12,7 @@ Mockup: mockups/2026-12-22-calm-sidebar (in this change). "Proposed" is Focus on
 
 - **Session rows.** Flat rows that always read title, what is happening (one sentence), then quiet facts. The selected row opens details, one icon-led line per kind: branch, OpenSpec change, documents, tasks, process, tags. A session with an attached change always names it.
 - **Warnings and origin in words.** Unresponsive host, old pi, missing folder and failed resume are one line each. How the session was started is in the status tooltip, and in words when it is not a plain terminal session.
-- **"Waiting on you".** A list on top holds open questions, failures and unread results from every folder. It replaces the open-questions control while Focus is on.
+- **"Waiting on you".** A list on top holds open questions, failures and unread results from every folder. While Focus is on it replaces the question and review counts of the notification control and their two sections; the control stays for the rest (`centralize-notification-center`).
 - **Folders.** Flat sections: name, status counts and menu on one line, then branch, OpenSpec, plugin tiles and start buttons. A blocked folder says why in one notice. Only the active folder is open; the others are one line with counts. Unlike today's Focus mode they do not list their working or waiting sessions: the counts and "Waiting on you" do.
 - **Filter row.** One search box, one filter panel (scope, archived, hidden, tags, phase) and one add menu. The first header row keeps its controls and order, so the Focus button does not move.
 - **Phone** uses the same rows, closed, with 44 px targets.

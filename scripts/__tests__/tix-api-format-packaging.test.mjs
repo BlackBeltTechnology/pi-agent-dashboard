@@ -61,13 +61,41 @@ describe.skipIf(!CI_SCENARIOS)("tix-api package", () => {
     expect(found).toEqual([]);
   });
 
+  // add-ticket-api: the operations, with plain `node` and with the Node binary the Electron app bundles, where it was
+  // fetched (`packages/electron/resources/node`).
+  it("lists, moves and searches a tree without a loader (A7)", () => {
+    const script = `
+      import { initTickets, openTickets, TicketError } from "${NAME}/api";
+      import { execFileSync } from "node:child_process";
+      import { mkdtempSync, rmSync } from "node:fs";
+      import { tmpdir } from "node:os";
+      import { join } from "node:path";
+      const root = mkdtempSync(join(tmpdir(), "tix-api-use-"));
+      try {
+        execFileSync("git", ["init", "-q", root]);
+        await initTickets({ root, prefix: "T" });
+        const tickets = await openTickets({ root, identity: { login: "ada" } });
+        const { key } = await tickets.new("Task", "Fix the login");
+        await tickets.move(key, "in-review");
+        const { tickets: listed } = await tickets.list({ status: "in-review" });
+        const { hits } = await tickets.search("logins");
+        const code = await tickets.show("T-9").catch((e) => e instanceof TicketError && e.code);
+        console.log(JSON.stringify([listed.map((t) => t.key), hits.map((h) => h.key), code]));
+      } finally { rmSync(root, { recursive: true, force: true }); }`;
+    const bundled = join(ROOT, "packages", "electron", "resources", "node", "bin", "node");
+    for (const binary of ["node", ...(existsSync(bundled) ? [bundled] : [])]) {
+      const out = execFileSync(binary, ["--input-type=module", "-e", script], { cwd: scratch, env, encoding: "utf8" });
+      expect(JSON.parse(out)).toEqual([["T-1"], ["T-1"], "unknown-key"]);
+    }
+  });
+
   it("ships every schema, template and skill file, and no source, test or AGENTS.md (E3)", () => {
     const tracked = execFileSync("git", ["ls-files", "schemas", "templates", ".pi/skills"], { cwd: PKG, encoding: "utf8" })
       .split("\n")
       .filter((p) => p && !p.endsWith("AGENTS.md"));
     expect(tracked).toEqual(expect.arrayContaining(["templates/config.yaml", "templates/frontmatter-binding.yaml", "templates/tickets-guide.md", "templates/gitattributes", "templates/lfsconfig", ".pi/skills/ticket-cycle/SKILL.md"]));
-    expect(files).toEqual(expect.arrayContaining([...tracked, "dist/format/index.js", "dist/format/index.d.ts"]));
-    expect(files.filter((f) => /AGENTS\.md$|__tests__|^src\//.test(f))).toEqual([]);
+    expect(files).toEqual(expect.arrayContaining([...tracked, "dist/format/index.js", "dist/format/index.d.ts", "dist/api/index.js", "dist/api/index.d.ts"]));
+    expect(files.filter((f) => /AGENTS\.md$|__tests__|^src\/|test-support/.test(f))).toEqual([]);
   });
 
   it("is a library: no kb, no extension, three dependencies (E4)", () => {
