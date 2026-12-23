@@ -45,7 +45,7 @@ describe("reads (A8)", () => {
       expect((await tickets.search("ticket")).hits.map((h) => h.key)).toEqual(skipped ? ["T-2"] : ["T-2", "T-1"]);
       await tickets.move("T-2", "done");
     } else await fails(tickets.list(), "validation-failed");
-    expect(seams.reads.some((read) => read.startsWith(outside))).toBe(false);
+    expect(seams.reads.some((read) => read.startsWith(outside.replaceAll("\\", "/")))).toBe(false);
     if (!inTicket) expect([world.snapshot(), snapshot(join(world.base, "outside"))]).toEqual(before);
     expect(snapshot(join(world.base, "outside"))).toEqual(before[1]);
   });

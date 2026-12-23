@@ -311,7 +311,12 @@ export class Transaction {
       // Without the lock, or with files that could not be restored, the journal is what completes the write.
       if (!(error instanceof TicketError && "incomplete" in error)) {
         if (journal) op.seams.fs.unlink(journal);
-        undo?.();
+        try {
+          undo?.();
+        } catch {
+          // The registry is another process's by now. What stays is a claim that expires within a day; the caller needs
+          // to know why the write failed.
+        }
       }
       throw error;
     }

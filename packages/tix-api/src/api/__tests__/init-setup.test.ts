@@ -131,6 +131,12 @@ describe("the LFS server (E59, E60, E61)", () => {
     expect(extended.lfs("fetchexclude")).toEqual(["big/**,tickets/**"]);
   });
 
+  it("a file git cannot read stops init before it writes", async () => {
+    const { world, init } = empty({ ".lfsconfig": "[lfs\nurl" });
+    await fails(init(), "external-tool");
+    expect([world.exists("tickets"), world.exists(".gitignore"), world.exists(".gitattributes")]).toEqual([false, false, false]);
+  });
+
   it("is kept, and never replaced by another one", async () => {
     const text = (url: string) => `[lfs]\n\turl = ${url}\n\tfetchexclude = tickets/**\n`;
     for (const [existing, options] of [["https://lfs.example.com/r.git/info/lfs", {}], [URL_U, { lfsUrl: URL_U }]] as const) {

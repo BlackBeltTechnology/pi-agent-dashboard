@@ -84,7 +84,7 @@ describe("values of a caller (A6)", () => {
     for (const [i, run] of calls.entries()) await fails(run(), "usage").catch((e) => { throw new Error(`call ${i} (${run}): ${e.message}`); });
     // `resolve` and `new` look the base up after their own checks, so only values git may see reach it.
     expect(commandLines(seams)).toEqual([]);
-    expect(seams.reads.filter((path) => !path.startsWith(`${world.root}/tickets/`))).toEqual([]);
+    expect(seams.reads.filter((path) => !path.startsWith(`${world.root.replaceAll("\\", "/")}/tickets/`))).toEqual([]);
     expect(world.snapshot({ locks: true })).toEqual(before);
   });
 

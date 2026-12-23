@@ -49,6 +49,8 @@ export async function initTicketsWith(options: InitOptions, call: CallOptions, s
   const op = new Operation(tree, call.signal);
   const setup = new Setup(op);
 
+  // A file git cannot read must fail here, not halfway through.
+  if (op.entry(".lfsconfig")) await op.gitOutput(["config", "-f", op.path(".lfsconfig"), "--list"]);
   const existingUrl = await op.gitValue(["config", "-f", op.path(".lfsconfig"), "--get", "lfs.url"]);
   if (lfsUrl !== undefined && existingUrl !== undefined && existingUrl !== lfsUrl) {
     throw new TicketError("conflict", `.lfsconfig already names the LFS server ${existingUrl}, not ${lfsUrl}; changing it is a deliberate edit by hand`, {

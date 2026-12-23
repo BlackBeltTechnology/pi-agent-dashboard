@@ -180,6 +180,22 @@ describe("a failing write", () => {
     expect(readdirSync(world.sharedDirectory).filter((n) => n.startsWith("journal"))).toHaveLength(1);
   });
 
+  it("reports why it failed, also when the claim can no longer be taken back", async () => {
+    const world = await linked();
+    const seams = world.seams({
+      fs: {
+        rename: (from, to) => {
+          if (!from.endsWith("T-1/.ticket.md.tix-tmp")) return nodeFs.rename(from, to);
+          nodeFs.write(join(world.sharedDirectory, "keys.lock"), '{"pid":1,"host":"other","started":"x","token":"theirs"}');
+          throw failing("EIO");
+        },
+      },
+    });
+    const before = world.read("tickets/T-1/events.jsonl");
+    await fails((await world.open({}, seams)).claim("T-1"), "io");
+    expect(world.read("tickets/T-1/events.jsonl")).toBe(before);
+  });
+
   it("a journal that is no journal is cleared by the repair", async () => {
     for (const content of ["null", "7", '{"checkout":1}', "{", '{"folders":[null]}']) {
       const world = await linked();
