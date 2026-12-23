@@ -13,6 +13,7 @@
 - [ ] 3.1 `board({keys?})`: config, records, `unreadable`, `missing` (design D1, D2). Verify: B1–B10.
 - [ ] 3.2 `preview(key)` (design D3). Verify: B11, B12.
 - [ ] 3.3 Types in `types.ts`, both methods on the handle, exported from `./api`. Verify: the package builds, and a plain `.mjs` file opens a tree and calls both.
+- [ ] 3.4 Search excerpt (design D5): add the missing cases to `search.test.ts` and make `snippetOf` in `search.ts` keep whole characters at the cut. Verify: B17.
 
 ## 4. Performance and documentation
 

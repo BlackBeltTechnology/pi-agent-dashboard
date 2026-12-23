@@ -21,6 +21,19 @@ Facts from the `os/add-ticket-api` branch (read 2026-12-23):
 
 Limits of the measurement: only file contents were dropped from the cache, not directory entries and inodes, so a first load after a machine restart is slower. This has to be measured (task 1.2). `board` does no repo-schema check (D2), so nothing else is missing from the numbers.
 
+**Second measurement 2026-12-23**, input for task 1.2, not a replacement: `list()` as a stand-in for `board()` (it reads the same three files, without the counts), 6,322 generated tickets, fresh process each time, i7-1165G7, NVMe, Node 26, other work running. Median (slowest):
+
+| Case | One by one | 32 at a time, prototype |
+|---|---|---|
+| Cached | 0.69 s (0.88) | 0.91 s (1.16) |
+| File contents dropped from the cache | 1.16 s (1.92) | 1.01 s (1.50) |
+| 2 cores, cached | 0.88 s (1.09) | 1.22 s (1.95) |
+| 2 cores, contents dropped | 1.41 s (1.88) | 1.27 s (2.49) |
+
+- The uncached numbers are far below the 2.7–2.9 s above. That the cache was empty could not be checked, so the difference is unexplained.
+- The prototype reads every file before it parses. It gained little, so task 1.2 should show that D4 is worth it before it is built.
+- One ticket in a fresh process took about 0.2 s, nearly all of it the first `loadRules`; later calls took 2 to 14 ms. The 100 ms limit in B16 is therefore for a later call.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -74,6 +87,9 @@ interface BoardConfig {
 - `list` uses the same reader; its result and warnings do not change. Reads of up to 200 keys may stay sequential, since they take milliseconds.
 - Cancelling is checked between tickets, and the reader yields to the event loop as today. A caller that must not block still runs it in a worker (`add-ticket-api` A7).
 - *Rejected:* a cache in the package. It keeps no process-wide state (`add-ticket-api` A7), and the board already holds its cards.
+
+### D5 — Search excerpt written down, one cut fixed
+`add-ticket-api` promises only "the best matching text", but its `search` already returns an excerpt: up to 200 characters, starting at most 60 before the first located query word, whitespace collapsed. `ticket_search` and `tix search` cut the snippet at 300 characters, so they depend on this. It is a requirement of its own here, because `add-ticket-api` is finished. The 60 characters stay an implementation detail. One defect is fixed: `snippetOf` in `src/api/search.ts` cuts by UTF-16 unit, so an emoji at the limit becomes half a surrogate pair, which is shown as `�`. Removing escape sequences and invisible characters stays with the callers (user decision).
 
 ## Risks / Trade-offs
 

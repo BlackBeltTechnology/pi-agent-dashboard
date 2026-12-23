@@ -19,4 +19,5 @@ All rows are L1 (vitest) in `packages/tix-api/src/api/__tests__/`, on the seeded
 | B13 | Whole-tree reads run in parallel | equivalence | generated tree with damaged and symlinked entries; reads finishing in random order | `list()` | deep-equal to a stored result of the one-by-one reader |
 | B14 | Whole-tree reads run in parallel | invariant | 500 tickets, recorded reads | `board()` | more than 1 and never more than the limit open at once |
 | B15 | Whole-tree reads run in parallel | cancel | abort after 100 tickets | `board()` | `cancelled`; no further reads start |
-| B16 | Whole-tree reads run in parallel | performance | 6,322 generated tickets, fresh process | `board()` | under 2 s on the CI runner; 1 key under 100 ms |
+| B16 | Whole-tree reads run in parallel | performance | 6,322 generated tickets, fresh process | `board()` | under 2 s on the CI runner; 1 key under 100 ms in a later call of the same process |
+| B17 | Search result excerpt | EP + BVA | a match after 500 characters of a description; line breaks and tabs around a match; a comment that is only `zebra`; fields of 200 and 201 characters; an emoji across the 200-character limit; a hit by key only | `search` | the matched word is in the excerpt; one line; at most 200 characters plus `…`; `…` only where text was left out; no split surrogate pair; start of the title for the key hit |

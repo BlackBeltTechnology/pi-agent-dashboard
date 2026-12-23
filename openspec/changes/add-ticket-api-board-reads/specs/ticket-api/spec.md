@@ -90,3 +90,22 @@ A preview description SHALL be cut at the last line break before 16,000 characte
 #### Scenario: Cancelled read
 - **WHEN** the signal is aborted during `board()`
 - **THEN** the call SHALL reject with `cancelled`
+
+### Requirement: Search result excerpt
+The `snippet` of a search hit SHALL be a one-line excerpt of the field named in `field`: at most 200 characters, each run of whitespace shown as one space, plus `…` at each end where text was left out. A cut SHALL NOT split a character. It SHALL include the place of the first query word located in that field; when none is located, it SHALL be the start of the title. Escape sequences and invisible characters SHALL be left for the caller to remove.
+
+#### Scenario: Match deep in a long description
+- **WHEN** the only match of `zebra` is after the first 500 characters of a long description
+- **THEN** `field` SHALL be `description`, and `snippet` SHALL contain the matched word and start and end with `…`
+
+#### Scenario: Match across line breaks
+- **WHEN** the text around the match holds line breaks and tabs
+- **THEN** `snippet` SHALL be one line
+
+#### Scenario: Short text
+- **WHEN** the matching comment text is `zebra`
+- **THEN** `snippet` SHALL be `zebra`, without `…`
+
+#### Scenario: Emoji at the cut
+- **WHEN** the 200-character limit falls inside an emoji
+- **THEN** `snippet` SHALL hold the whole emoji or none of it
