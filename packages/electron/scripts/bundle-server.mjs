@@ -160,6 +160,7 @@ const BUNDLED_WORKSPACE_PKGS = [
   "system-one", // system-one-plugin
   "craft-apps", // craft-web-plugin (provisionWeb)
   "nano-banana", // craft-apps
+  "tix-api", // ticket-boardui-plugin (ticket operations library)
   "openspec-pipeline", // server (ship-it/plan-proposal skills + CLI); its `prepare` is stripped below
 ];
 for (const pkg of BUNDLED_WORKSPACE_PKGS) {

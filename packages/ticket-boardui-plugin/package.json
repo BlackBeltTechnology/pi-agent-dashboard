@@ -1,0 +1,116 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-ticket-boardui-plugin",
+  "version": "0.12.1",
+  "description": "Read-only board of a folder's git-native tickets (tickets/) for pi-dashboard: columns from the ticket workflow, filters, ticket details and copyable tix commands.",
+  "keywords": [
+    "pi-dashboard-plugin"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/ticket-boardui-plugin"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./client": {
+      "types": "./src/client/index.tsx",
+      "default": "./src/client/index.tsx"
+    },
+    "./server": {
+      "types": "./src/server/index.ts",
+      "default": "./src/server/index.ts"
+    }
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md",
+    "!**/__tests__",
+    "!**/*.test.ts",
+    "!**/*.test.tsx"
+  ],
+  "pi-dashboard-plugin": {
+    "id": "ticket-boardui",
+    "displayName": "Tickets",
+    "i18nCatalog": "catalog",
+    "priority": 100,
+    "client": "./src/client/index.tsx",
+    "server": "./src/server/index.ts",
+    "claims": [
+      {
+        "slot": "sidebar-folder-section",
+        "component": "TicketsFolderEntry",
+        "predicate": "isTicketFolder"
+      },
+      {
+        "slot": "shell-overlay-route",
+        "component": "TicketBoardRoute",
+        "path": "/folder/:encodedCwd/tickets/*?",
+        "depth": 2,
+        "parentPath": "/folder/:encodedCwd",
+        "presentation": "content"
+      }
+    ],
+    "projectTypes": [
+      {
+        "type": "tix-tickets",
+        "markers": [
+          "tickets"
+        ]
+      }
+    ],
+    "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/ticket-boardui/board",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/ticket-boardui/header",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/ticket-boardui/summary",
+        "tier": "observe"
+      },
+      {
+        "method": "GET",
+        "path": "/api/plugins/ticket-boardui/ticket",
+        "tier": "observe"
+      }
+    ]
+  },
+  "peerDependencies": {
+    "fastify": "^5.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0",
+    "wouter": ">=3.0.0"
+  },
+  "dependencies": {
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-app-kit": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/tix-api": "^0.12.1",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
+    "@tanstack/react-virtual": "3.14.10"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "wouter": "^3.9.0"
+  }
+}

@@ -2,7 +2,7 @@
 // critical / moderate, or in-review / blocked / to-do"). Real <EmbeddedApp> + the proposed board app;
 // Current = the 2026-12-03 grey look (BoardLook off), Proposed = severity tones from config:
 //   priority: band by position in config.yaml `priorities` (highest first) -> error / warning / info / neutral
-//   status:   PROPOSED optional config.yaml `workflow.tones[state]`, else the state's category tone.
+//   status:   the state's category tone, fixed in the board (no `workflow.tones` since 2026-12-23).
 // No project-specific names in code (design D5/D6). Word + glyph stay, so colour is never the only
 // signal (WCAG 1.4.1). Rules: Von Restorff (lawsofux.com/von-restorff-effect) for the top bands,
 // similarity (lawsofux.com/law-of-similarity) for same-tone columns, Nielsen #4 for one vocabulary. See change: add-ticket-boardui (specs ticket-board-ui: cards, columns, detail).
@@ -47,7 +47,7 @@ const mock: Mock = {
     {
       title: "Status columns by tone",
       width: 1440,
-      why: "Header = status pill, 3 px top rule in its tone: Blocked and Ready For Test stand apart (law of similarity).",
+      why: "Header = status pill, 3 px top rule in its tone: columns of one category share a tone (law of similarity).",
       current: (
         <Issue n={1} tip="Grey headers: Blocked looks like To Do" block>
           <BoardFrame look={PLAIN} />
@@ -64,13 +64,6 @@ const mock: Mock = {
       ],
     },
     {
-      title: "Status fallback - config without workflow.tones",
-      width: 1440,
-      fixtures: ticketFixtures({ openCount: 1014, noTones: true }),
-      why: "No workflow.tones in config: category tones only (todo neutral, in-progress info, done success).",
-      proposed: <BoardFrame />,
-    },
-    {
       title: "Detail panel - blocked ticket",
       width: 1440,
       why: "Status pill uses its column's tone; Priority field uses the card chip (Nielsen #4 consistency).",
@@ -80,7 +73,7 @@ const mock: Mock = {
         </Issue>
       ),
       proposed: (
-        <Fix n={1} tip="Blocked = error pill; priority chip" block>
+        <Fix n={1} tip="Status pill in the category tone; priority chip" block>
           <BoardFrame path={boardPath(undefined, `/${BLOCKED_KEY}`)} />
         </Fix>
       ),

@@ -263,6 +263,57 @@ export const GIT_STATUS_V2: Recipe<WithCwd, GitStatus> = {
   timeout: GIT_TIMEOUT,
 };
 
+// Reads for a polled header (ticket board). Every one passes `--no-optional-locks`, so `.git/index` stays
+// untouched, and none fetches. See change: add-ticket-boardui (design D8).
+
+/** Current branch, an unborn one included. `undefined` when `HEAD` is detached (exit 1). */
+export const GIT_READONLY_BRANCH: Recipe<WithCwd, string | undefined> = {
+  argv: () => ["git", "--no-optional-locks", "symbolic-ref", "--short", "-q", "HEAD"],
+  parse: (out) => out.trim() || undefined,
+  timeout: GIT_TIMEOUT,
+  tolerate: [1],
+};
+
+/** Short commit id of `HEAD`. */
+export const GIT_READONLY_SHORT_HEAD: Recipe<WithCwd, string | undefined> = {
+  argv: () => ["git", "--no-optional-locks", "rev-parse", "--short", "HEAD"],
+  parse: (out) => out.trim() || undefined,
+  timeout: GIT_TIMEOUT,
+};
+
+/** Path of `cwd` below the top level, with a trailing `/`; empty at the top level. */
+export const GIT_READONLY_PREFIX: Recipe<WithCwd, string> = {
+  argv: () => ["git", "--no-optional-locks", "rev-parse", "--show-prefix"],
+  parse: (out) => out.replace(/\r?\n$/, ""),
+  timeout: GIT_TIMEOUT,
+};
+
+/**
+ * Paths with uncommitted changes under `path` (relative to `cwd`), relative to the repository's top level.
+ * `-z` keeps unusual names unquoted, `-uall` lists the files of an untracked folder. A rename gives both names.
+ */
+export const GIT_READONLY_CHANGED_PATHS: Recipe<WithCwd & { path: string }, string[]> = {
+  argv: ({ path }) => ["git", "--no-optional-locks", "status", "--porcelain=v1", "-z", "-uall", "--", path],
+  parse: (out) => {
+    const entries = out.split("\0").filter(Boolean);
+    const paths: string[] = [];
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      paths.push(entry.slice(3));
+      if (/^(?:[RC].|.[RC])/.test(entry) && i + 1 < entries.length) paths.push(entries[++i]);
+    }
+    return paths;
+  },
+  timeout: GIT_TIMEOUT,
+};
+
+/** Number of commits on `ref` that `HEAD` lacks and that touch `path`. Fails when `ref` does not resolve. */
+export const GIT_READONLY_NEWER_COMMITS: Recipe<WithCwd & { ref: string; path: string }, number> = {
+  argv: ({ ref, path }) => ["git", "--no-optional-locks", "rev-list", "--count", `HEAD..${ref}`, "--", path],
+  parse: (out) => Number(out.trim()) || 0,
+  timeout: GIT_TIMEOUT,
+};
+
 /**
  * `gh pr view --json number -q .number` — requires the `gh` CLI.
  * Returns undefined when there is no PR for the current branch (gh exits 1).
@@ -373,6 +424,11 @@ export const GIT_RECIPES = {
   GIT_STATUS_PORCELAIN,
   GIT_STATUS_V2,
   GH_PR_STATUS,
+  GIT_READONLY_BRANCH,
+  GIT_READONLY_SHORT_HEAD,
+  GIT_READONLY_PREFIX,
+  GIT_READONLY_CHANGED_PATHS,
+  GIT_READONLY_NEWER_COMMITS,
 } as const;
 
 // ── Public API — typed functions (use Result for explicit control) ──────────

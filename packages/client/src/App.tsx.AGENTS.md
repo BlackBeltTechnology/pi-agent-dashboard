@@ -6,3 +6,4 @@ Mounts `NotificationStackHost` + `PackageRunBannerHost` once, outside both shell
 Passes `useClientEnvironment` to `PluginContextProvider` (plugin host API 3.3.0). See change: add-electron-local-agent-browser.
 
 Renders `SidebarSessionList` (not `SessionList`) with `archiveSessionList` + memoized `sidebarHeaderExtra`. Publishes `sessionStates` to `session-state-mirror` in a layout effect; passes its two hooks to `PluginContextProvider`. See change: reduce-client-per-event-cost (D3, D4).
+Passes `usePluginSectionVisibility={useHostPluginSectionVisibility}`; `NO_CARD_SECTIONS` marks settings not yet received. See change: add-ticket-boardui.

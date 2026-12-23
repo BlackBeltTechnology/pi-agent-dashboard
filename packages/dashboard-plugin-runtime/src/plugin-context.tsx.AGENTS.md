@@ -9,3 +9,4 @@
 `useClientEnvironment()` / `ClientEnvironment` + provider prop `useClientEnvironment` (stable host hook; default browser/unknown). Host API 3.3.0. See change: add-electron-local-agent-browser.
 
 Context `value` memoized; default registry, router (`UNWIRED_ROUTER`), sessions (`EMPTY_SESSIONS`) stable; `CurrentPluginLayer` value memoized. `useSessionPluginState` / `useSessionInteractiveRequests` props may be real hooks: stable identity required, callers follow rules of hooks. See change: reduce-client-per-event-cost (D3).
+`usePluginSectionVisibility(kind, cwd)` / `PluginSectionVisibility` `{visible, reason?: "focus", ready}`: calling plugin's own section, read-only; provider prop of same name = stable host hook. Host API 3.5.0. See change: add-ticket-boardui.

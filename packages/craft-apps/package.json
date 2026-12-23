@@ -92,7 +92,7 @@
     "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
     "@types/yauzl": "^3.4.0",
     "fflate": "^0.8.3",
-    "yaml": "^2.9.0",
+    "yaml": "2.9.0",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {

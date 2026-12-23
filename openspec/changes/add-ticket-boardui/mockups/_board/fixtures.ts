@@ -44,8 +44,6 @@ export interface TicketFixtureOptions {
   header?: HeaderResponse;
   /** `/board` never answers (loading state). */
   boardPending?: boolean;
-  /** Config without the proposed `workflow.tones` (columns fall back to category tones). */
-  noTones?: boolean;
   /** `/ticket` outcome: a detail error, 503 busy, 404 unreadable, or a show result without comments. */
   detail?: { error?: DetailError; tixCode?: string; busy?: boolean; unreadable?: string; noComments?: boolean; partial?: boolean };
 }
@@ -76,8 +74,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 export function ticketFixtures(o: TicketFixtureOptions = {}): () => Fixtures {
   return () => {
-    const base = o.workflow ?? WORKFLOW;
-    const wf = o.noTones ? { ...base, tones: undefined } : base;
+    const wf = o.workflow ?? WORKFLOW;
     const all = (o.cards ?? jngCards)();
     let busyOnce = o.detail?.busy ?? false;
     const repo = o.isTicketRepo ?? true;

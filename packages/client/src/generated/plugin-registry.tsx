@@ -14,6 +14,7 @@ import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim
 import { catalog as skill_search_settings_catalog } from "@blackbelt-technology/pi-dashboard-skill-search-settings-plugin";
 import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
+import { TicketsFolderEntry, isTicketFolder, TicketBoardRoute, catalog as ticket_boardui_catalog } from "@blackbelt-technology/pi-dashboard-ticket-boardui-plugin";
 import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
 import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
@@ -24,6 +25,7 @@ import { ObsSettings, ObsAppClaim, catalog as obs_studio_catalog } from "@blackb
 import { catalog as craft_web_catalog } from "@blackbelt-technology/pi-dashboard-craft-web-plugin";
 import { BrowserRelayBadge, hasRelayTabsForBadge, BrowserRelayFeed, BrowserTabLabel, catalog as browser_catalog } from "@blackbelt-technology/pi-dashboard-browser-plugin";
 import { QuotaWidget, catalog as quota_catalog } from "@blackbelt-technology/pi-dashboard-quota-plugin";
+import { DemoSettings, DemoToolRenderer, DemoAppRoute, DemoScopedAppRoute, DemoScopedFolderEntry, isDemoScopedFolder, DemoDocxHandler } from "@blackbelt-technology/demo-plugin";
 import { WebSearchEntryCard, catalog as web_access_catalog } from "@blackbelt-technology/pi-dashboard-web-access-plugin";
 import { lazyClaim } from "@blackbelt-technology/dashboard-plugin-runtime";
 
@@ -1143,6 +1145,44 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "ticket-boardui",
+        "displayName": "Tickets",
+        "priority": 100,
+        "claims": [
+            {
+                "slot": "sidebar-folder-section",
+                "component": "TicketsFolderEntry",
+                "predicate": "isTicketFolder"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "TicketBoardRoute",
+                "path": "/folder/:encodedCwd/tickets/*?",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd",
+                "presentation": "content"
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog",
+        "projectTypes": [
+            {
+                "type": "tix-tickets",
+                "markers": [
+                    "tickets"
+                ]
+            }
+        ]
+    },
+    claims: [
+      { pluginId: "ticket-boardui", priority: 100, slot: "sidebar-folder-section", Component: TicketsFolderEntry, predicate: isTicketFolder },
+      { pluginId: "ticket-boardui", priority: 100, slot: "shell-overlay-route", path: "/folder/:encodedCwd/tickets/*?", depth: 2, parentPath: "/folder/:encodedCwd", presentation: "content", Component: TicketBoardRoute },
+    ],
+    catalog: ticket_boardui_catalog,
+  },
+  {
+    manifest: {
         "id": "codegraph",
         "displayName": "Code Graph",
         "priority": 110,
@@ -1795,6 +1835,84 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "demo",
+        "displayName": "Demo Plugin (fixture)",
+        "priority": 1000,
+        "claims": [
+            {
+                "slot": "settings-section",
+                "component": "DemoSettings",
+                "tab": "general"
+            },
+            {
+                "slot": "tool-renderer",
+                "component": "DemoToolRenderer",
+                "toolName": "DashboardDemo"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "DemoAppRoute",
+                "path": "/folder/:encodedCwd/demo-app/*?",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd",
+                "presentation": "content"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "DemoScopedAppRoute",
+                "path": "/folder/:encodedCwd/demo-scoped/*?",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd",
+                "presentation": "content"
+            },
+            {
+                "slot": "sidebar-folder-section",
+                "component": "DemoScopedFolderEntry",
+                "predicate": "isDemoScopedFolder"
+            },
+            {
+                "slot": "editor-pane-file-handler",
+                "component": "DemoDocxHandler",
+                "id": "docx",
+                "extensions": [
+                    ".docx"
+                ],
+                "mode": "edit",
+                "label": "Edit (demo)",
+                "keepAlive": {
+                    "max": 2
+                },
+                "copySuffix": "demo",
+                "validator": true
+            }
+        ],
+        "client": "./src/client.tsx",
+        "server": "./src/server/index.ts",
+        "bridge": "./src/bridge/index.ts",
+        "fixture": true,
+        "vaultBindings": [
+            "POLY_PIZZA_KEY"
+        ],
+        "projectTypes": [
+            {
+                "type": "demo-scoped",
+                "markers": [
+                    ".pi/dashboard/demo-scoped"
+                ]
+            }
+        ]
+    },
+    claims: [
+      { pluginId: "demo", priority: 1000, slot: "settings-section", tab: "general", Component: DemoSettings },
+      { pluginId: "demo", priority: 1000, slot: "tool-renderer", toolName: "DashboardDemo", Component: DemoToolRenderer },
+      { pluginId: "demo", priority: 1000, slot: "shell-overlay-route", path: "/folder/:encodedCwd/demo-app/*?", depth: 2, parentPath: "/folder/:encodedCwd", presentation: "content", Component: DemoAppRoute },
+      { pluginId: "demo", priority: 1000, slot: "shell-overlay-route", path: "/folder/:encodedCwd/demo-scoped/*?", depth: 2, parentPath: "/folder/:encodedCwd", presentation: "content", Component: DemoScopedAppRoute },
+      { pluginId: "demo", priority: 1000, slot: "sidebar-folder-section", Component: DemoScopedFolderEntry, predicate: isDemoScopedFolder },
+      { pluginId: "demo", priority: 1000, slot: "editor-pane-file-handler", fileHandler: {"id":"docx","extensions":[".docx"],"mode":"edit","label":"Edit (demo)","keepAlive":{"max":2},"copySuffix":"demo","validator":true}, Component: DemoDocxHandler },
+    ],
+  },
+  {
+    manifest: {
         "id": "web-access",
         "displayName": "Web access",
         "priority": 1000,
@@ -1820,4 +1938,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "28e0af38791faaf0f64a4c3a54f552398eeab372982f4bbce640ba0878ba96b0";
+export const PLUGIN_REGISTRY_HASH = "c83147b3a90eb24214985f25cd055152a465f8340b19c4c543b2e8c0f421ce77";

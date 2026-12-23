@@ -12,9 +12,11 @@ export interface Workflow {
   states: string[];
   categories: Record<string, Category>;
   initial: string;
+  start: string;
+  ready: string;
+  /** State -> rank; a move to a lower rank is backward. Every done-category state ranks alike. */
+  stateRank: Record<string, number>;
   labels?: Record<string, string>;
-  /** PROPOSED optional `workflow.tones` in config.yaml (state -> tone); absent state = its category's tone. */
-  tones?: Record<string, Tone>;
 }
 
 export interface Card {
@@ -117,9 +119,28 @@ export const WORKFLOW: Workflow = {
   states: ["todo", "in-progress", "in-review", "blocked", "done", "cancelled"],
   categories: { todo: "todo", "in-progress": "in-progress", "in-review": "in-progress", blocked: "in-progress", done: "done", cancelled: "done" },
   initial: "todo",
+  start: "in-progress",
+  ready: "todo",
+  stateRank: { todo: 0, "in-progress": 1, "in-review": 2, blocked: 3, done: 4, cancelled: 4 },
   labels: { todo: "To Do", "in-progress": "In Progress", "in-review": "Ready For Test", blocked: "Blocked", done: "Done", cancelled: "Wont fix" },
-  tones: { todo: "neutral", "in-progress": "info", "in-review": "warning", blocked: "error", done: "success", cancelled: "neutral" },
 };
+
+/** The workflow of the ticket format's template `config.yaml`. */
+export const TEMPLATE_WORKFLOW: Workflow = {
+  states: ["backlog", "todo", "in-progress", "in-review", "done", "not-planned", "duplicate"],
+  categories: { backlog: "todo", todo: "todo", "in-progress": "in-progress", "in-review": "in-progress", done: "done", "not-planned": "done", duplicate: "done" },
+  initial: "backlog",
+  start: "in-progress",
+  ready: "todo",
+  stateRank: { backlog: 0, todo: 1, "in-progress": 2, "in-review": 3, done: 4, "not-planned": 4, duplicate: 4 },
+  labels: { backlog: "Backlog", todo: "Todo", "in-progress": "In progress", "in-review": "In review", done: "Done", "not-planned": "Not planned", duplicate: "Duplicate" },
+};
+
+/** One unassigned ticket per template state (`JNG-9001` backlog … `JNG-9007` duplicate) and one assigned (`JNG-9008` todo). */
+export function templateCards(): Card[] {
+  const base = (i: number, status: string): Card => ({ ...card(i, 9001 + i, pick(TITLES, i)[1], status), assignee: "", resolved: TEMPLATE_WORKFLOW.categories[status] === "done" ? NOW : "" });
+  return [...TEMPLATE_WORKFLOW.states.map((s, i) => base(i, s)), { ...base(7, "todo"), assignee: "Dóra Horváth" }];
+}
 
 export const CWD = "/home/dev/work/judo-ng";
 /** Snapshot day of the JNG data = the mocks' "today". */

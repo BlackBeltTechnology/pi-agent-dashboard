@@ -138,9 +138,9 @@ const CATEGORY_ICON: Record<Category, string> = { todo: mdiCircleOutline, "in-pr
 /** Which parts are coloured. A mock's Current pane passes `false`s to show the earlier grey look. */
 export const BoardLook = createContext<{ priority: boolean; status: boolean; /** false = ignore a `partial` detail (today's too-large state). */ partial?: boolean; /** false = no Status facet (the 2026-12-03 bar). */ statusFilter?: boolean }>({ priority: true, status: true });
 const CATEGORY_TONE: Record<Category, Tone> = { todo: "neutral", "in-progress": "info", done: "success" };
-/** State tone: config `workflow.tones[state]`, else its category's tone. No state name in code (D5). */
+/** State tone = its category's tone, fixed in the board (decided 2026-12-23). No state name in code (D5). */
 function stateTone(wf: Workflow, s: string): Tone {
-  return wf.tones?.[s] ?? CATEGORY_TONE[wf.categories[s] ?? "todo"];
+  return CATEGORY_TONE[wf.categories[s] ?? "todo"];
 }
 /** Priority bands by position in config `priorities` (highest first): 4 equal bands, no priority name in code (D6). */
 const BAND_TONE: Tone[] = ["error", "warning", "info", "neutral"];
@@ -207,14 +207,15 @@ function ChipList({ values, icon, max = 3, label }: { values: string[]; icon: st
   );
 }
 
-export function CopyCommand({ command, testId }: { command: string; testId?: string }) {
+export function CopyCommand({ command, backward = false, testId }: { command: string; backward?: boolean; testId?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const parts = command.split(/(<[a-z]+>)/g);
+  const parts = command.split(/(<[a-zA-Z]+>)/g);
   return (
     <li className="flex items-center gap-2 min-w-0" data-testid={testId}>
-      <code className="min-w-0 flex-1 truncate rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] px-2 py-1 font-mono text-[12px] text-[var(--text-primary)]" title={command}>
+      <code className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] px-2 py-1 font-mono text-[12px] text-[var(--text-primary)]" title={command}>
+        {backward ? <span className="text-[var(--text-secondary)]" aria-hidden="true">↩ </span> : null}
         {parts.map((p, i) =>
-          /^<[a-z]+>$/.test(p) ? (
+          /^<[a-zA-Z]+>$/.test(p) ? (
             <span key={i} className="italic text-[var(--text-secondary)]">
               {p}
             </span>
@@ -226,7 +227,7 @@ export function CopyCommand({ command, testId }: { command: string; testId?: str
       <button
         type="button"
         className={`${SMALL_BTN} shrink-0`}
-        aria-label={`Copy command: ${command}`}
+        aria-label={`Copy command: ${backward ? "↩ backward move, " : ""}${command}`}
         onClick={() =>
           copyText(command).then(
             (ok) => setState(ok ? "copied" : "failed"),
@@ -244,21 +245,93 @@ export function CopyCommand({ command, testId }: { command: string; testId?: str
   );
 }
 
-/** Commands `tix` accepts for this ticket's status (spec "Read-only interaction"). */
-export function commandsFor(card: Card, wf: Workflow): string[] {
-  const out: string[] = [];
-  const starts = wf.states.filter((s) => s === wf.initial);
-  if (card.status === wf.initial && !card.assignee && starts.length === 1) out.push(`tix claim ${card.key}`);
-  // Free workflow: any other state is a valid target; a done-category state other than the first one
-  // gets a reason placeholder (tix warns `reason-missing` without one).
+export interface OfferedCommand {
+  command: string;
+  /** Move target; absent for claim / note / edit. */
+  state?: string;
+  /** `tix` treats it as a move to an earlier state (marked `↩`). */
+  backward: boolean;
+}
+
+/** Free workflow (design D1, 2026-12-16): every other state is a target, backward ones by `stateRank` marked `↩`. */
+export function commandsFor(card: Card, wf: Workflow): { claim?: OfferedCommand; moves: OfferedCommand[]; other: OfferedCommand[] } {
+  const rank = (s: string) => wf.stateRank[s] ?? 0;
   const firstDone = wf.states.find((s) => wf.categories[s] === "done");
-  for (const to of wf.states) {
-    if (to === card.status || !SAFE_STATE.test(to)) continue;
-    const needsReason = wf.categories[to] === "done" && to !== firstDone;
-    out.push(`tix move ${card.key} ${to}${needsReason ? ' --reason "<reason>"' : ""}`);
-  }
-  out.push(`tix note ${card.key} "<text>"`, `tix edit ${card.key}`);
-  return out;
+  const moves = wf.states
+    .filter((to) => to !== card.status && SAFE_STATE.test(to))
+    .map((to) => {
+      const of = to === "duplicate" ? " --of <KEY>" : "";
+      const reason = wf.categories[to] === "done" && to !== firstDone ? ' --reason "<reason>"' : "";
+      return { state: to, command: `tix move ${card.key} ${to}${of}${reason}`, backward: rank(to) < rank(card.status) };
+    });
+  const claimBack = rank(card.status) > rank(wf.start);
+  return {
+    ...(card.assignee ? {} : { claim: { command: `tix claim ${card.key}${claimBack ? " --backward" : ""}`, backward: claimBack } }),
+    moves,
+    other: [
+      { command: `tix note ${card.key} "<text>"`, backward: false },
+      { command: `tix edit ${card.key}`, backward: false },
+    ],
+  };
+}
+
+/** Above this many targets the moves collapse to one line plus a chip per state. */
+const MAX_MOVE_LINES = 4;
+
+function StateChip({ cmd }: { cmd: OfferedCommand }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  return (
+    <li>
+      <button
+        type="button"
+        data-testid={`ticket-move-${cmd.state}`}
+        title={cmd.command}
+        aria-label={`Copy command: ${cmd.backward ? "↩ backward move, " : ""}${cmd.command}`}
+        onClick={() =>
+          copyText(cmd.command).then(
+            (ok) => setState(ok ? "copied" : "failed"),
+            () => setState("failed"),
+          )
+        }
+        className={`${SMALL_BTN} font-mono`}
+      >
+        {cmd.backward ? <span aria-hidden="true">↩</span> : null}
+        <span>{cmd.state}</span>
+        <Icon path={state === "copied" ? mdiCheck : mdiContentCopy} size={0.5} aria-hidden="true" />
+      </button>
+      <span role="status" className="sr-only">
+        {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}
+      </span>
+    </li>
+  );
+}
+
+function CommandsBlock({ card, wf }: { card: Card; wf: Workflow }) {
+  const { claim, moves, other } = commandsFor(card, wf);
+  const chips = moves.length > MAX_MOVE_LINES;
+  const hasBackward = claim?.backward || moves.some((m) => m.backward);
+  const row = (c: OfferedCommand) => <CopyCommand key={c.command} command={c.command} backward={c.backward} />;
+  return (
+    <Section title="Commands" testId="ticket-commands">
+      <p className="m-0 text-[12px] text-[var(--text-secondary)]">The board is read-only. Run these in a terminal in this folder; replace the parts in angle brackets.</p>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {claim ? row(claim) : null}
+        {chips ? <CopyCommand command={`tix move ${card.key} <state>`} /> : moves.map(row)}
+        {chips ? (
+          <li>
+            <p className="m-0 mb-1 text-[12px] text-[var(--text-secondary)]">Copy the move to:</p>
+            <ul aria-label="Move targets" data-testid="ticket-move-chips" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+              {moves.map((m) => (
+                <StateChip key={m.state} cmd={m} />
+              ))}
+            </ul>
+          </li>
+        ) : null}
+        {other.map(row)}
+      </ul>
+      {hasBackward ? <p className="m-0 text-[12px] text-[var(--text-secondary)]">↩ moves the ticket back to an earlier state.</p> : null}
+    </Section>
+  );
 }
 
 // ── Card ──────────────────────────────────────────────────────────────────────
@@ -723,14 +796,7 @@ function DetailPanel({ ticketKey, wf, card, search }: { ticketKey: string; wf: W
           </SettingsNotice>
         ) : null}
         {c ? (
-          <Section title="Commands" testId="ticket-commands">
-            <p className="m-0 text-[12px] text-[var(--text-secondary)]">The board is read-only. Run these in a terminal in this folder; replace the parts in angle brackets.</p>
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {commandsFor(c, wf).map((cmd) => (
-                <CopyCommand key={cmd} command={cmd} />
-              ))}
-            </ul>
-          </Section>
+          <CommandsBlock card={c} wf={wf} />
         ) : null}
         {show?.description ? (
           <Section title="Description" testId="ticket-description">

@@ -234,6 +234,12 @@ function focusValue(prefs: CardSectionPrefs | undefined, id: string): boolean | 
   return defaultFocusValue(id);
 }
 
+/** Does Focus mode decide this plugin section's visibility (not the folder or global setting)? */
+export function isPluginSectionFocusDecided(prefs: CardSectionPrefs | undefined, kind: PluginSectionKind, pluginId: string): boolean {
+  const id = pluginSectionId(kind, pluginId);
+  return id !== null && focusValue(prefs, id) !== undefined;
+}
+
 /** Explicit copy of the built-in profile over `offeredIds` (copy-on-first-edit). */
 export function builtinProfileFor(offeredIds: readonly string[]): FocusProfile {
   const sections: Record<string, boolean> = {};

@@ -127,7 +127,7 @@ importers:
         specifier: ^5.0.0
         version: 5.12.1
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/pi-dashboard-subagents':
@@ -233,7 +233,7 @@ importers:
         specifier: ^5.0.0
         version: 5.12.1
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
     devDependencies:
       '@types/react':
@@ -481,6 +481,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-team-plugin':
         specifier: ^0.12.1
         version: link:../team-plugin
+      '@blackbelt-technology/pi-dashboard-ticket-boardui-plugin':
+        specifier: ^0.12.1
+        version: link:../ticket-boardui-plugin
       '@blackbelt-technology/pi-dashboard-web-access-plugin':
         specifier: ^0.12.1
         version: link:../web-access-plugin
@@ -826,7 +829,7 @@ importers:
         specifier: ^0.8.3
         version: 0.8.3
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
       yauzl:
         specifier: ^3.4.0
@@ -888,7 +891,7 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1
       ajv:
-        specifier: ^8.17.1
+        specifier: ^8.20.0
         version: 8.20.0
       fastify:
         specifier: ^5.0.0
@@ -1147,7 +1150,7 @@ importers:
         specifier: ^7.0.14
         version: 7.0.14
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
     devDependencies:
       '@types/react':
@@ -1448,7 +1451,7 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1
       ajv:
-        specifier: ^8.17.1
+        specifier: ^8.20.0
         version: 8.20.0
     devDependencies:
       '@testing-library/react':
@@ -1482,7 +1485,7 @@ importers:
         specifier: ^0.12.1
         version: link:../shared
       ajv:
-        specifier: ^8.17.1
+        specifier: ^8.20.0
         version: 8.20.0
     devDependencies:
       vitest:
@@ -1646,7 +1649,7 @@ importers:
   packages/openspec-pipeline:
     dependencies:
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
 
   packages/openspec-workflow: {}
@@ -1852,7 +1855,7 @@ importers:
         specifier: ^8.18.0
         version: 8.21.3
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/pi-dashboard-mcp-server-plugin':
@@ -1917,7 +1920,7 @@ importers:
         specifier: ^7.7.1
         version: 7.8.5
       yaml:
-        specifier: ^2.9.0
+        specifier: 2.9.0
         version: 2.9.0
     devDependencies:
       '@types/proper-lockfile':
@@ -2284,6 +2287,49 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/ticket-boardui-plugin:
+    dependencies:
+      '@blackbelt-technology/dashboard-plugin-runtime':
+        specifier: ^0.12.1
+        version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-app-kit':
+        specifier: ^0.12.1
+        version: link:../app-kit
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      '@blackbelt-technology/tix-api':
+        specifier: ^0.12.1
+        version: link:../tix-api
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
+      '@tanstack/react-virtual':
+        specifier: 3.14.10
+        version: 3.14.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      fastify:
+        specifier: ^5.0.0
+        version: 5.12.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.2.5(@types/react@19.2.18)
+      react:
+        specifier: ^19.0.0
+        version: 19.2.8
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.2.8(react@19.2.8)
+      wouter:
+        specifier: ^3.9.0
+        version: 3.10.0(react@19.2.8)
 
   packages/tix-api:
     dependencies:

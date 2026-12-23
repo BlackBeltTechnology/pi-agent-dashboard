@@ -7,14 +7,17 @@
  * Absent provider / empty snapshot → every section visible (today's cards).
  * See change: configurable-session-card-sections (design D5, D8).
  */
+import type { PluginSectionVisibility } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import {
   type CardSectionPrefs,
+  cardSectionFolderKey,
   type FocusProfile,
   type FolderListMode,
   folderKeyForSession,
   getFolderOverride,
   getGlobalValue,
+  isPluginSectionFocusDecided,
   isPluginSectionVisible,
   type PluginSectionKind,
   resolveCardSectionVisible,
@@ -27,6 +30,8 @@ import { t as i18nT } from "../i18n/i18n.js";
 
 export interface CardSectionsContextValue {
   prefs: CardSectionPrefs;
+  /** `false` until the server's first snapshot arrived; absent = loaded. */
+  loaded?: boolean;
   send?: (msg: BrowserToServerMessage) => void;
   /** Live socket present. `false` during a reconnect gap disables writes; absent = assume connected. */
   connected?: boolean;
@@ -140,6 +145,22 @@ export function usePluginSectionFilter(kind: PluginSectionKind, folderKey: strin
   return useMemo(
     () => (pluginId: string) => isPluginSectionVisible(prefs, folderKey, kind, pluginId),
     [prefs, kind, folderKey],
+  );
+}
+
+/**
+ * Host side of the runtime's read-only `usePluginSectionVisibility` (the runtime binds the plugin id).
+ * See change: add-ticket-boardui (design D7).
+ */
+export function useHostPluginSectionVisibility(pluginId: string, kind: PluginSectionKind, cwd: string): PluginSectionVisibility {
+  const { prefs, loaded } = useContext(CardSectionsContext);
+  return useMemo(
+    () => ({
+      visible: isPluginSectionVisible(prefs, cardSectionFolderKey(cwd), kind, pluginId),
+      ...(isPluginSectionFocusDecided(prefs, kind, pluginId) ? { reason: "focus" as const } : {}),
+      ready: loaded !== false,
+    }),
+    [prefs, loaded, cwd, kind, pluginId],
   );
 }
 

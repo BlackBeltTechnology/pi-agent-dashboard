@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isValidHostApiRange, PLUGIN_HOST_API_VERSION, satisfiesHostApi, satisfiesHostApiRange } from "../host-api.js";
 
 describe("PLUGIN_HOST_API_VERSION", () => {
-  it("is the current 3.4.0 contract", () => {
+  it("is the current 3.5.0 contract", () => {
     // 1.4.0: tool-renderer claim gains rowStatus / stop / stopLabel (change: subagent-queue-visibility).
     // 1.5.0: manifest field `replayEntryTypes` (change: update-flows-plugin).
     // 2.0.0: `useSessionSubagents` / `SubagentStateSnapshot` removed, `useSessionPluginState` and
@@ -41,7 +41,8 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     // 3.3.0: runtime `useClientEnvironment` + `ClientEnvironment`, provider prop `useClientEnvironment`
     //        (change: add-electron-local-agent-browser, task 4.00).
     // 3.4.0: runtime `useSelectedSessionId`, core slot `session-card-team`, `editor-pane-tab` body `onClose({collapse})` (change: agent-teams-docked-panel).
-    expect(PLUGIN_HOST_API_VERSION).toBe("3.4.0");
+    // 3.5.0: runtime `usePluginSectionVisibility` + `PluginSectionVisibility` (change: add-ticket-boardui).
+    expect(PLUGIN_HOST_API_VERSION).toBe("3.5.0");
   });
 });
 
@@ -95,12 +96,13 @@ describe("satisfiesHostApi", () => {
     // Host 3.0.0 is a major break: every ^2.x plugin range is refused.
     for (const old of ["^2.0.0", "^2.9.0", "^2.11.0", "^2.14.0", "^2.15.0"]) expect(satisfiesHostApi(old)).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(true);
-    // Host 3.4.0 (session-card-team slot) satisfies ^3.1.0 .. ^3.4.0; the next minor is refused.
+    // Host 3.5.0 satisfies ^3.1.0 .. ^3.5.0; the next minor is refused.
     expect(satisfiesHostApi("^3.1.0")).toBe(true);
     expect(satisfiesHostApi("^3.2.0")).toBe(true);
     expect(satisfiesHostApi("^3.3.0")).toBe(true);
     expect(satisfiesHostApi("^3.4.0")).toBe(true);
-    expect(satisfiesHostApi("^3.5.0")).toBe(false);
+    expect(satisfiesHostApi("^3.5.0")).toBe(true);
+    expect(satisfiesHostApi("^3.6.0")).toBe(false);
     expect(satisfiesHostApi("^4.0.0")).toBe(false);
   });
 });

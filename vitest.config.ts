@@ -180,6 +180,8 @@ export default defineConfig({
       "packages/team-plugin",
       // agent-teams-plugin (change: add-agent-teams-core): team store, lane handlers, faux-pi-rpc harness.
       "packages/agent-teams-plugin",
+      // ticket-boardui-plugin (change: add-ticket-boardui): board index, watch, detail worker, routes, board client.
+      "packages/ticket-boardui-plugin",
       // team-app (change: add-team-plugin): the Csapat SPA — grid, selector, editor, conversations.
       "packages/team-app",
       // Owns the pi-mcp-adapter config surface + version floor. See change:

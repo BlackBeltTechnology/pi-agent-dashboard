@@ -17,6 +17,7 @@
  */
 
 import type { PluginConfigUpdateMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { PluginSectionKind } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import type { DashboardEvent, DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import React, {
@@ -134,6 +135,24 @@ export interface ClientEnvironment {
 const UNKNOWN_CLIENT_ENVIRONMENT: ClientEnvironment = { shell: "browser", serverLocality: "unknown", localityBasis: "none" };
 const unknownClientEnvironment = (): ClientEnvironment => UNKNOWN_CLIENT_ENVIRONMENT;
 
+/**
+ * Whether one section of the calling plugin is shown in a folder, as the host resolves it. Read-only.
+ * See change: add-ticket-boardui (design D7).
+ */
+export interface PluginSectionVisibility {
+  visible: boolean;
+  /** `focus` when Focus mode decided `visible`, not the folder or global setting. */
+  reason?: "focus";
+  /** `false` until the host has received the stored settings; `visible` is a default until then. */
+  ready: boolean;
+}
+
+/** Host hook behind {@link usePluginSectionVisibility}; the runtime binds the plugin id. */
+export type HostPluginSectionVisibilityHook = (pluginId: string, kind: PluginSectionKind, cwd: string) => PluginSectionVisibility;
+
+const SECTION_VISIBLE: PluginSectionVisibility = { visible: true, ready: true };
+const unwiredSectionVisibility: HostPluginSectionVisibilityHook = () => SECTION_VISIBLE;
+
 // ── Plugin context (outer) ───────────────────────────────────────────────────
 
 export interface PluginContextValue {
@@ -226,6 +245,8 @@ export interface PluginContextValue {
   requestSurface?: HostRequestDockSurface;
   /** Host environment-detection hook. Exposed via {@link useClientEnvironment}. */
   useClientEnvironment: () => ClientEnvironment;
+  /** Host section-visibility hook. Exposed via {@link usePluginSectionVisibility}, bound to the calling plugin. */
+  usePluginSectionVisibility: HostPluginSectionVisibilityHook;
 }
 
 const PluginReactContext = createContext<PluginContextValue | null>(null);
@@ -313,6 +334,20 @@ export function useShellToast(): ShellToast {
 export function useClientEnvironment(): ClientEnvironment {
   const hook = useContext(PluginReactContext)?.useClientEnvironment ?? unknownClientEnvironment;
   return hook();
+}
+
+/**
+ * @public — reactive, read-only: is the CALLING plugin's own section of `kind` (folder `pill`, session-card
+ * `badge` or `actionbar`) shown in the folder `cwd`? Resolved by the host's `isPluginSectionVisible`
+ * (Focus profile, folder, global, legacy parent). The plugin id is bound here, so another plugin's section
+ * cannot be read, and there is no write. Visible without a host hook or outside a contribution.
+ * See change: add-ticket-boardui (design D7).
+ */
+export function usePluginSectionVisibility(kind: PluginSectionKind, cwd: string): PluginSectionVisibility {
+  const hook = useContext(PluginReactContext)?.usePluginSectionVisibility ?? unwiredSectionVisibility;
+  const pluginId = useCurrentPluginId();
+  const answer = hook(pluginId ?? "", kind, cwd);
+  return pluginId === null ? SECTION_VISIBLE : answer;
 }
 
 /**
@@ -650,6 +685,11 @@ export interface PluginContextProviderProps {
    * {@link useClientEnvironment}. See change: add-electron-local-agent-browser (task 4.00).
    */
   useClientEnvironment?: () => ClientEnvironment;
+  /**
+   * Host section-visibility HOOK (called during render; must be stable). Exposed via
+   * {@link usePluginSectionVisibility}. See change: add-ticket-boardui.
+   */
+  usePluginSectionVisibility?: HostPluginSectionVisibilityHook;
 }
 
 // Per-plugin config store (in-memory, keyed by plugin id)
@@ -725,6 +765,7 @@ export function PluginContextProvider({
   showToast,
   requestSurface,
   useClientEnvironment: useClientEnvironmentProp,
+  usePluginSectionVisibility: usePluginSectionVisibilityProp,
 }: PluginContextProviderProps) {
   const resolvedRegistry = useMemo(() => registry ?? createSlotRegistry(), [registry]);
 
@@ -760,6 +801,7 @@ export function PluginContextProvider({
 
   const pluginRouter = routerProp ?? UNWIRED_ROUTER;
   const useClientEnvironmentFn = useClientEnvironmentProp ?? unknownClientEnvironment;
+  const usePluginSectionVisibilityFn = usePluginSectionVisibilityProp ?? unwiredSectionVisibility;
 
   // Subscribe to plugin_config_update WebSocket messages
   useEffect(() => {
@@ -799,6 +841,7 @@ export function PluginContextProvider({
     showToast,
     requestSurface,
     useClientEnvironment: useClientEnvironmentFn,
+    usePluginSectionVisibility: usePluginSectionVisibilityFn,
   }), [
     resolvedRegistry,
     useAllSessionsFn,
@@ -815,6 +858,7 @@ export function PluginContextProvider({
     showToast,
     requestSurface,
     useClientEnvironmentFn,
+    usePluginSectionVisibilityFn,
   ]);
 
   return <PluginReactContext.Provider value={value}>{children}</PluginReactContext.Provider>;

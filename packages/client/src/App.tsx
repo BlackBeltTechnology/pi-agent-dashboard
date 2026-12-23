@@ -307,7 +307,7 @@ import { deriveSelectedSessionId } from "./lib/session/selectedSessionId.js";
 import { selectViewedSessionId } from "./lib/session/selectViewedSessionId.js";
 import { clearLegacyCollapsedGroups, decideCollapsedFoldersMigration, readLegacyCollapsedGroups, writeLegacyCollapsedGroups } from "./lib/session/session-filter-storage.js";
 import { publishSessionStates, useMirroredInteractiveRequests, useMirroredPluginState } from "./lib/session/session-state-mirror.js";
-import { type CardSectionsContextValue, CardSectionsProvider } from "./lib/state/CardSectionsContext.js";
+import { type CardSectionsContextValue, CardSectionsProvider, useHostPluginSectionVisibility } from "./lib/state/CardSectionsContext.js";
 import { DisplayPrefsProvider, resolveSessionOverride } from "./lib/state/DisplayPrefsContext.js";
 import { openArtifactForViewport } from "./lib/util/artifact-view-gate.js";
 import { randomUuid } from "./lib/util/random-uuid.js";
@@ -362,6 +362,9 @@ const _buildTimePluginIds: ReadonlySet<string> = new Set(PLUGIN_REGISTRY.map((en
 const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 // Stable empty-array reference for sessions with no pending images.
 // Frozen so accidental mutation throws in strict mode.
+/** Before the first `card_sections_updated` snapshot; compared by identity. */
+const NO_CARD_SECTIONS: CardSectionPrefs = Object.freeze({});
+
 const EMPTY_IMAGES: readonly ImageContent[] = Object.freeze([]);
 /** Stable empty command list — a fresh `[]` per render would re-render the composer. */
 const EMPTY_COMMANDS: CommandInfo[] = Object.freeze([]) as unknown as CommandInfo[];
@@ -986,7 +989,7 @@ export default function App() {
   const [groupByPrefs, setGroupByPrefs] = useState<GroupByPrefs | undefined>(undefined);
   // configurable-session-card-sections: session-card section visibility
   // snapshot, synced via `card_sections_updated`. Server-authoritative.
-  const [cardSections, setCardSections] = useState<CardSectionPrefs>({});
+  const [cardSections, setCardSections] = useState<CardSectionPrefs>(NO_CARD_SECTIONS);
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [terminals, setTerminals] = useState<Map<string, TerminalSession>>(new Map());
   const pendingTerminalCwdRef = useRef<string | null>(null);
@@ -3281,7 +3284,7 @@ export default function App() {
     [runtimePluginNames],
   );
   const cardSectionsContextValue = useMemo<CardSectionsContextValue>(
-    () => ({ prefs: cardSections, send, connected: ws !== null, showToast: stableShowToast, folderListMode: configFolderListMode, pluginNames }),
+    () => ({ prefs: cardSections, loaded: cardSections !== NO_CARD_SECTIONS, send, connected: ws !== null, showToast: stableShowToast, folderListMode: configFolderListMode, pluginNames }),
     [cardSections, send, ws, stableShowToast, configFolderListMode, pluginNames],
   );
   useCardFxAttributes(cardSections);
@@ -3374,6 +3377,8 @@ export default function App() {
         // Plugins read the shell's environment detection (stable module hook).
         // See change: add-electron-local-agent-browser (task 4.00).
         useClientEnvironment={useClientEnvironment}
+        // Plugins read their own section visibility (stable module hook). See change: add-ticket-boardui.
+        usePluginSectionVisibility={useHostPluginSectionVisibility}
       >
       <EmbeddedAppShellProvider shell={embeddedAppShell}>
       <FolderMenuProvider>

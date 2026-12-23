@@ -217,7 +217,7 @@
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1",
     "dagre-d3-es": "^7.0.14",
-    "yaml": "^2.9.0"
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "publicExports": [
     "AliasEntry",
     "AutomationActionEditorSlot",
@@ -31,6 +31,7 @@
     "PillState",
     "PluginLogger",
     "PluginRouter",
+    "PluginSectionVisibility",
     "ProviderAliasAnswer",
     "RequestDockSurface",
     "RoleRef",
@@ -120,6 +121,7 @@
     "usePluginLogger",
     "usePluginMessage",
     "usePluginRouter",
+    "usePluginSectionVisibility",
     "usePluginSend",
     "usePluginSocket",
     "useSafeNavigation",

@@ -438,6 +438,7 @@ jobs:
             "@blackbelt-technology/pi-dashboard-mcp-client-plugin"
             "@blackbelt-technology/pi-dashboard-team-plugin"
             "@blackbelt-technology/pi-dashboard-agent-teams-plugin"
+            "@blackbelt-technology/pi-dashboard-ticket-boardui-plugin"
             "@blackbelt-technology/pi-dashboard-document-converter"
             "@blackbelt-technology/pi-dashboard-deck3d"
             "@blackbelt-technology/anti-slop-frontend"
