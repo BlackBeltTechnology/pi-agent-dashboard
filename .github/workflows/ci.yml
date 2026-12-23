@@ -380,6 +380,11 @@ jobs:
         with:
           path: ${{ steps.blender-cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
+      # The attach / fetch tests of packages/tix-api fail in CI without git-lfs (change: add-ticket-api). The runner
+      # image ships it; install it only when that ever changes.
+      - name: Ensure git-lfs
+        if: steps.shard.outputs.empty != 'true'
+        run: git lfs version || { sudo apt-get update && sudo apt-get install -y --no-install-recommends git-lfs; }
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned

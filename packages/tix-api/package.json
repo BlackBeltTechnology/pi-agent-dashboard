@@ -1,7 +1,7 @@
 {
   "name": "@blackbelt-technology/tix-api",
   "version": "0.12.1",
-  "description": "Git-native ticket format: JSON Schemas, repo templates and a pure format core that parses, folds, derives and checks a tickets/ tree.",
+  "description": "Git-native ticket format: JSON Schemas, repo templates, a pure format core, and every ticket operation as a library.",
   "type": "module",
   "repository": {
     "type": "git",
@@ -18,6 +18,9 @@
     "issue-tracking",
     "json-schema"
   ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "sideEffects": false,
   "main": "./dist/format/index.js",
   "types": "./dist/format/index.d.ts",
@@ -25,6 +28,10 @@
     ".": {
       "types": "./dist/format/index.d.ts",
       "default": "./dist/format/index.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "default": "./dist/api/index.js"
     },
     "./schemas/*": "./schemas/*",
     "./templates/*": "./templates/*",

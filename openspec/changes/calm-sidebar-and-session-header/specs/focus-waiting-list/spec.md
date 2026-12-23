@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the "Waiting on you" list that Focus mode shows above the folders: open questions, failed sessions and results nobody has viewed, in place of the open-questions control and its panel.
+Defines the "Waiting on you" list that Focus mode shows above the folders: open questions, failed sessions and results nobody has viewed, in place of the counts and the first two sections of the notification center.
 
 ## ADDED Requirements
 
 ### Requirement: Waiting on you lists what needs the user
 
-While Focus mode is on, a "Waiting on you" list SHALL render under the sidebar header and above every folder. It SHALL list every open question, then every failed session, then every review entry, each session once, under the first of these that applies. Which questions and review entries exist, what each entry shows, how each group is ordered and when an entry leaves SHALL follow `pending-question-stack`; the list replaces only its control and panel. A question entry SHALL have an Answer control that opens the question dialog. Activating an entry SHALL route as in `pending-question-stack`: a session that is listed opens and its row is revealed through filters and folded folders; a question of a hidden session opens the question dialog.
+While Focus mode is on, a "Waiting on you" list SHALL render under the sidebar header and above every folder. It SHALL list every open question, then every failed session, then every review entry, each session once, under the first of these that applies. Which questions and review entries exist, what each entry shows, how each group is ordered and when an entry leaves SHALL follow `pending-question-stack`; the list replaces only its counts on the notification control and its two sections in the panel. A question entry SHALL have an Answer control that opens the question dialog. Activating an entry SHALL route as in `pending-question-stack`: a session that is listed opens and its row is revealed through filters and folded folders; a question of a hidden session opens the question dialog.
 
 The heading SHALL show the total number of entries. The list SHALL NOT render without entries. It SHALL show the first 5 entries and a "Show all N" control when there are more.
 
@@ -94,7 +94,7 @@ On desktop the list SHALL stay in place while the folders scroll, and SHALL scro
 
 ### Requirement: Open questions survive a switch of Focus
 
-Turning Focus mode on or off SHALL NOT drop, repeat or announce a question that was already open. With Focus off, the open-questions control SHALL show the same questions and review entries.
+Turning Focus mode on or off SHALL NOT drop, repeat or announce a question that was already open. With Focus off, the notification control SHALL show the same questions and review entries.
 
 #### Scenario: Switch with open questions
 

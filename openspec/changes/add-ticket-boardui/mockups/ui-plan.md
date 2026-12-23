@@ -63,8 +63,8 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   - Priority: band = position in the active `config.yaml` `priorities` (highest first) split into 4 → `--severity-{error,warning,info,neutral}-*`
     triple + chevron (double-up, up, equal, down) + word. Needs `/board` to return `priorities` (ticket-board-api delta).
   - Status: column header = `SettingsStatusPill` (tone + category glyph + label) + 3 px top rule `--severity-<tone>-border`;
-    detail status pill same tone. Tone = `workflow.tones[state]` when the repo opts in (declares it in `tickets/.schema/config.json`;
-    decided 2026-12-18, no cross-change request), else category tone (todo neutral, in-progress info, done success).
+    detail status pill same tone. Tone = category tone (todo neutral, in-progress info, done success), fixed in the board
+    (decided 2026-12-23, user; replaces the repo opt-in `workflow.tones`).
 - ACCEPTED 2026-12-08 (`#2026-12-08-ticket-too-large-partial`): `detail_too_large` shows what it can. Server falls back to
   the format-core files (ticket.md body, relations.md, comments.md; never events.jsonl), capped: description 16,000 characters
   cut at a line break (open ``` fence closed), latest 20 comments of 4,000 characters each; response adds `partial`
@@ -94,7 +94,7 @@ Not mocked: folder-menu item "Open ticket board" (host `useFolderMenuItem` row, 
   The numbered frames are still under review, so all three mocks stay `open` (`mock-decide` records whole mocks only).
 - 2026-12-08, user: **colour for priority and status accepted** (`#2026-12-08-ticket-tag-colours`, as proposed: 4 priority bands, moderate
   stays info). The board app now renders it by default, so the 2026-12-03 mocks show it too. Follow-ups for the change artifacts:
-  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` as a repo opt-in (superseded 2026-12-18: no request to `add-ticket-common-format`).
+  `/board` returns `priorities` (ticket-board-api); optional `workflow.tones` as a repo opt-in (dropped 2026-12-23: tones are fixed in the board).
 - 2026-12-08, user: **too-large partial accepted** (`#2026-12-08-ticket-too-large-partial`, as proposed: caps 16,000 / 20 / 4,000).
 - 2026-12-08, user: **`2026-12-03-ticket-detail` accepted** (sections, commands, errors; all 12 frames + Locate).
 - 2026-12-08, user: **`2026-12-03-ticket-board-states` accepted** (entry, gates, errors, header states; all 12 frames + Locate).
