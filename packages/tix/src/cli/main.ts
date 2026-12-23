@@ -1,6 +1,6 @@
 /** `tix`: parse, open the tree, call the command, print, exit code (design D2). */
 import { TicketError, type TicketErrorCode, type TicketWarning } from "@blackbelt-technology/tix-api/api";
-import { type Args, absolute, type Flags, GLOBAL_FLAGS, given, parseLine, usage } from "./args.js";
+import { type Args, absolute, BASE_FLAG, type Flags, GLOBAL_FLAGS, given, parseLine, usage } from "./args.js";
 import { COMMANDS, type Command } from "./commands.js";
 import { type Context, systemContext } from "./context.js";
 import { errorLines, warningLine } from "./output.js";
@@ -92,7 +92,7 @@ function checkPositionals(name: string, command: Command, { positionals }: Args)
 
 async function runCommand(ctx: Context, name: string, line: readonly string[], json: boolean): Promise<Outcome> {
   const command = COMMANDS[name];
-  const args = parseLine(line, command.flags);
+  const args = parseLine(line, { ...BASE_FLAG, ...command.flags });
   if (args.on("version")) return versionOf(ctx);
   if (args.on("help")) return { result: { help: helpText(name) }, text: helpText(name) };
   checkPositionals(name, command, args);
@@ -102,6 +102,7 @@ async function runCommand(ctx: Context, name: string, line: readonly string[], j
     if (refused !== undefined) throw usage(`${refused} needs git, so it does not work with ${root.source}`);
     if (ctx.env.TIX_BASE) ctx.stderr(`warning: TIX_BASE is ignored with ${root.source}\n`);
   }
+  if (args.text("base") !== undefined && !command.flags.base) throw usage(`${name} does not take --base`);
   const result = await command.run({ ctx, args, json, tickets: () => ctx.openTickets(openOptions(ctx, command, args, root)) });
   return { result, text: command.text(result) };
 }

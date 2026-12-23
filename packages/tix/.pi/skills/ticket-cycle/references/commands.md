@@ -87,7 +87,8 @@ Schemas: `@blackbelt-technology/tix/cli-schemas/<name>@1.json`. Within version 1
 
 | Variable | Meaning |
 |---|---|
-| `TIX_PERSON`, `TIX_ROOT`, `TIX_BASE` | as `--as`, `--root`, `--base`; the flag wins |
+| `TIX_PERSON`, `TIX_ROOT` | as `--as`, `--root`; the flag wins |
+| `TIX_BASE` | as `--base` of `new` and `resolve`; the flag wins. `validate` compares only with an explicit `--base` |
 | `PI_SESSION_ID` | recorded as the actor of a write, unless a person is named |
 | `TIX_LOCK_TIMEOUT_MS` | how long a write waits for the lock (default 10000; 0 tries once) |
 | `TIX_LOCKED_GIT_TIMEOUT_MS` | limit of each `git` call made under the lock (default 60000) |

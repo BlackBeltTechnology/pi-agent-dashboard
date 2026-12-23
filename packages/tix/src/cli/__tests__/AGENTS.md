@@ -11,8 +11,10 @@ Names carry test-plan ids. In-process `run` checks every `--json` answer against
 | `create-identity.test.ts` | Who writes (E14). See change: ticket-handler-cli. |
 | `edit-command.test.ts` | Field flags, no TTY, `stale` (E109); numbers as text. See change: ticket-handler-cli. |
 | `edit.test.ts` | Editor mode (E32). See change: ticket-handler-cli. |
+| `exec.test.ts` | Editor process: exit code, missing program, Ctrl-C. See change: ticket-handler-cli. |
 | `json-contract.test.ts` | Envelope, exit codes, schemas, baseline, missing build (E3–E5, X1). See change: ticket-handler-cli. |
 | `main.test.ts` | Time limits, base, identity, crash, flag order. See change: ticket-handler-cli. |
+| `output.test.ts` | Control strings with an old `stripVTControlCharacters`. See change: ticket-handler-cli. |
 | `outdated-warning.test.ts` | Cache cases in-process; loopback registry with real processes (E105). See change: ticket-handler-cli. |
 | `root-mode.test.ts` | Root resolution, `--root` limits (E1, E2). See change: ticket-handler-cli. |
 | `search.test.ts` | Filters, notices, cleaning, cuts (E108, E110). See change: ticket-handler-cli. |

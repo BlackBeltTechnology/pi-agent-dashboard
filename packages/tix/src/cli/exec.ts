@@ -10,7 +10,14 @@ export interface Exec {
 
 export const systemExec: Exec = {
   interactive: (file, args) =>
-    new Promise((resolve) => {
+    new Promise((finish) => {
+      // Ctrl-C belongs to the program in the terminal; this process still has its result to write.
+      const ignore = (): void => {};
+      process.on("SIGINT", ignore);
+      const resolve = (result: { code: number | null; error?: string }): void => {
+        process.off("SIGINT", ignore);
+        finish(result);
+      };
       try {
         const child = spawn(file, args, { stdio: "inherit", shell: false });
         child.on("error", (error) => resolve({ code: null, error: error.message }));

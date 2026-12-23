@@ -72,7 +72,7 @@ it("prints one clean line per hit (E110)", async () => {
   const ESC = "\u001B";
   const hits = [
     hit({ key: "T-1", snippet: "before\r\n\tT-9  done  Eve  fake\u2028after" }),
-    hit({ key: "T-2", snippet: `a ${ESC}[31mred${ESC}[0m b ${ESC}]8;;https://evil.example${ESC}\\link${ESC}]8;;${ESC}\\ c ${ESC}]52;c;ZXZpbA==\u0007 d` }),
+    hit({ key: "T-2", snippet: `a ${ESC}[31mred${ESC}[0m b ${ESC}]8;;https://evil.example${ESC}\\link${ESC}]8;;${ESC}\\ c ${ESC}]52;c;ZX+Zp/bA==\u0007 d` }),
     hit({ key: "T-3", title: "x\u202Ey\u2066z\u200B1\uFEFF2", assignee: "An\u202Ena" }),
   ];
   const { stdout } = await printed({ hits });

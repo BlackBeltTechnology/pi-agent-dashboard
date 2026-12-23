@@ -15,14 +15,22 @@ import type {
   TicketWarningOrDiagnostic,
 } from "@blackbelt-technology/tix-api/api";
 
-/** One line without escape sequences, control characters and invisible characters. */
-export const plainLine = (text: string): string => stripVTControlCharacters(text).replace(/[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
+/**
+ * Strings a terminal acts on (title, hyperlink, clipboard, …), from their introducer to their end. Node 22's
+ * `stripVTControlCharacters` leaves parts of them behind.
+ */
+const CONTROL_STRING = /(?:\u001B[\]PX^_]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u0080-\u009F]*(?:\u0007|\u001B\\|\u009C)/g;
 
-/** As `plainLine` for each line of a longer text, indentation kept. */
+const withoutSequences = (text: string): string => stripVTControlCharacters(text.replace(CONTROL_STRING, ""));
+
+/** One line without escape sequences, control characters and invisible characters. */
+export const plainLine = (text: string): string => withoutSequences(text).replace(/[\s\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim();
+
+/** As `plainLine` for each line of a longer text; indentation and the joiners of emoji and scripts are kept. */
 const plainText = (text: string): string =>
-  stripVTControlCharacters(text)
+  withoutSequences(text)
     .replaceAll("\r\n", "\n")
-    .replace(/[^\S\n\t ]|(?![\n\t])\p{Cc}|[\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/gu, " ")
+    .replace(/[^\S\n\t ]|(?![\n\t])\p{Cc}|(?![\u200C\u200D])\p{Cf}/gu, " ")
     .trimEnd();
 
 /** At most `length` code points, the last one `…` when something was cut. */

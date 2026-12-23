@@ -24,6 +24,7 @@ it("takes `1.20` as a name where the key takes text, and as a number elsewhere",
     s.properties.team = { type: "string" };
   });
   expect((await run(world, words("edit T-1 --set fix_versions=[1.20,2.0] --set points=1.5 --set team=007"))).code).toBe(0);
+  expect((await run(world, ["edit", "T-1", "--set", "fix_versions= [1.20, 2.0] "])).stderr).toBe("");
   expect(world.front("T-1")).toMatchObject({ fix_versions: ["1.20", "2.0"], points: 1.5, team: "007" });
   const { code, json } = await run(world, words("edit T-1 --set rank=1.5 --json"));
   expect([code, json.error.details.field]).toEqual([2, "rank"]);

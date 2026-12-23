@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"; // ban:child_process-ok (test: a repository with a submodule)
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { snapshot, World } from "../../../../tix-api/test-support/world.js";
@@ -33,7 +33,7 @@ it("works on a scratch tree without git, by flag and by variable (E1 b)", async 
 it("answers --version and --help anywhere (E1 c)", async () => {
   const world = await World.createTree();
   const nowhere = { cwd: world.home, version: packageVersion() };
-  const { version } = JSON.parse(execFileSync("cat", [join(import.meta.dirname, "../../../package.json")], { encoding: "utf8" }));
+  const { version } = JSON.parse(readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8"));
   expect((await run(world, words("--version --json"), nowhere)).json.result).toEqual({ version });
   expect((await run(world, words("move --version"), nowhere)).stdout).toBe(`${version}\n`);
   const help = await run(world, ["--help"], nowhere);
@@ -57,7 +57,7 @@ it("refuses the commands that need git, naming where root mode came from (E2)", 
   const world = await World.createTree({ "T-1": {} });
   const before = snapshot(world.base);
   const { root } = world;
-  for (const line of [["fetch", "T-1", "a-7HM2QX"], words("resolve"), words("init --prefix T"), words("validate --base origin/develop"), ["new", "Task", "X", "--base", "origin/develop"]]) {
+  for (const line of [["fetch", "T-1", "a-7HM2QX"], words("resolve"), words("init --prefix T"), words("validate --base origin/develop"), words("list --base origin/develop"), ["new", "Task", "X", "--base", "origin/develop"]]) {
     const flag = await run(world, [...line, "--root", root, "--json"]);
     expect([line, flag.code, flag.json.error.code]).toEqual([line, 2, "usage"]);
     expect(flag.json.error.message).toContain("--root");
@@ -65,6 +65,7 @@ it("refuses the commands that need git, naming where root mode came from (E2)", 
     expect([line, variable.code]).toEqual([line, 2]);
     expect(variable.json.error.message).toContain("TIX_ROOT");
   }
+  expect((await run(await World.create(), words("list --base origin/develop --json"))).json.error.message).toContain("does not take --base");
   expect((await run(world, words("list --root= --json"))).json.error.code).toBe("usage");
   expect(snapshot(world.base)).toEqual(before);
 });

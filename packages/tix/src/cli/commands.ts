@@ -1,6 +1,6 @@
 /** Every command: its arguments, the one operation of the API it calls, and its text for people. No ticket logic here. */
 import { type AttachResult, type EditChanges, type FetchResult, type InitResult, type LinkTarget, type ListResult, type NewResult, type NextResult, type NoteResult, type ResolveResult, type SearchResult, type ShowResult, TicketError, type TicketResult, type Tickets, type UnlinkTarget, type ValidateResult } from "@blackbelt-technology/tix-api/api";
-import { type Args, absolute, assignment, bodyFile, FILTER_FLAGS, type Flags, fieldText, fieldValue, filters, given, usage, wholeNumber } from "./args.js";
+import { type Args, absolute, assignment, BASE_FLAG, bodyFile, FILTER_FLAGS, type Flags, fieldText, fieldValue, filters, given, usage, wholeNumber } from "./args.js";
 import type { Context } from "./context.js";
 import { editInEditor } from "./editor.js";
 import { diagnosticLines, followUpLines, hitLines, plainLine, ticketLine, ticketPage, ticketTable } from "./output.js";
@@ -31,7 +31,6 @@ interface Call {
 /** Ties the result of `run` to the argument of `text`. */
 const define = <R>(command: Command<R>): Command => command as Command;
 
-const BASE: Flags = { base: { value: "ref", help: "the default branch to compare with (also TIX_BASE)" } };
 const URL_FLAG: Flags = { url: { value: "url", help: "https URL of the commit, or of a ticket of another repository" } };
 const TARGETS: Flags = {
   pr: { value: "url", help: "a pull request" },
@@ -133,7 +132,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
       status: { value: "state", help: "create in a `done`-category state; needs --confirm-done" },
       resolution: { value: "name", help: "resolution, with --status" },
       "confirm-done": { help: "the user has confirmed the creation in a done state" },
-      ...BASE,
+      ...BASE_FLAG,
     },
     locks: true,
     base: true,
@@ -322,7 +321,7 @@ export const COMMANDS: Readonly<Record<string, Command>> = {
     summary: "settle the ticket files of a merge",
     takes: [],
     flags: {
-      ...BASE,
+      ...BASE_FLAG,
       "drop-event": { value: "KEY", pair: true, many: true, help: "remove an event only this branch has: KEY and event id" },
       reid: { value: "KEY", pair: true, many: true, help: "give a new id to an event, comment or attachment of this branch: KEY and id" },
     },

@@ -109,7 +109,8 @@ export function assignment(text: string, flag: string): [string, string] {
 }
 
 /** One scalar or flow list of scalars, written as in the frontmatter of `ticket.md`. */
-export function fieldValue(name: string, text: string): FieldValue {
+export function fieldValue(name: string, given: string): FieldValue {
+  const text = given.trim();
   const { data, diagnostics } = parseFrontmatter(`---\nvalue: ${text}\n---\n`);
   if (diagnostics.length > 0 || /[\r\n]/.test(text)) throw usage(`--set ${name}: ${diagnostics[0]?.message ?? "the value must be one line"}`, { field: name });
   return (data?.value ?? "") as FieldValue;
@@ -120,7 +121,7 @@ export function fieldText(name: string, text: string): FieldValue | undefined {
   const value = fieldValue(name, text);
   if ([value].flat().every((item) => typeof item === "string")) return undefined;
   const plain = (item: string): string => item.trim().replace(/^"(.*)"$/, "$1");
-  return Array.isArray(value) ? text.slice(1, -1).split(",").map(plain) : plain(text);
+  return Array.isArray(value) ? text.trim().slice(1, -1).split(",").map(plain) : plain(text);
 }
 
 // ── filters of `list` and `search` ───────────────────────────────────────────
@@ -134,6 +135,9 @@ const SHORT: Record<string, FilterField> = {
   assignee: "assignee",
   theme: "theme",
 };
+
+/** Declared here for `new`, `resolve` and `validate`; known everywhere, so that a refusal can say why. */
+export const BASE_FLAG: Flags = { base: { value: "ref", help: "the default branch to compare with (also TIX_BASE)" } };
 
 export const FILTER_FLAGS: Flags = {
   status: { value: "state", help: "in this state" },

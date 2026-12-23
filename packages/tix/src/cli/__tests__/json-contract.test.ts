@@ -82,6 +82,12 @@ it("only gains optional properties within version 1 (E5)", () => {
   expect(changed((s) => (s.properties.id.maxLength = 3))).toEqual(["/properties/id/maxLength"]);
 });
 
+it("prints a ticket without what a terminal obeys or hides", async () => {
+  const world = await World.create({ "T-1": { description: "a\u001B[31mred\u001B[0m\u00ADb \u{E0041}c\n\n  - 👩\u200D💻 \u202Eend\n" } });
+  const { stdout } = await run(world, words("show T-1"));
+  expect(stdout).toContain("\n\nared b  c\n\n  - 👩\u200D💻  end\n");
+});
+
 it("answers in JSON without a build, and hides no broken one (X1)", async () => {
   const world = await World.createTree();
   const bin = world.path("install/bin/tix.mjs");
