@@ -57,7 +57,7 @@ export interface FakeSeams extends Seams {
   clock: FakeClock;
   /** Every `git` call, without its leading `-C <root>`. */
   calls: ExecCall[];
-  /** Paths handed to `fs.read` and `fs.chunks`. */
+  /** Paths handed to `fs.read`, `fs.readAsync` and `fs.chunks`. */
   reads: string[];
 }
 
@@ -90,12 +90,18 @@ export function fakeSeams({ fs, exec, env, clock = new FakeClock(), ...rest }: S
   const next = random(++instances);
   const real = createExec(env ? { env } : {});
   const files: FileSystem = { ...nodeFs, ...withPlainPaths(fs ?? {}, process.platform) };
+  // A test that replaces `read` means every read.
+  if (fs?.read && !fs.readAsync) files.readAsync = async (path) => files.read(path);
   return {
     fs: {
       ...files,
       read: (path) => {
         reads.push(path.replaceAll("\\", "/"));
         return files.read(path);
+      },
+      readAsync: (path) => {
+        reads.push(path.replaceAll("\\", "/"));
+        return files.readAsync(path);
       },
       chunks: (path) => {
         reads.push(path.replaceAll("\\", "/"));

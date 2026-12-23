@@ -69,6 +69,17 @@ export function assertUsable(rules: Rules, also: readonly string[] = []): void {
   if (bad.length > 0) throw invalid(bad, undefined, { cause: "config-invalid" });
 }
 
+/** Refuse a config that cannot give states and weights their meaning (spec "Invalid tickets config stops a search"). */
+export function usableRules(op: Operation): Rules {
+  const rules = loadRules(op);
+  const errors = rules.diagnostics.filter((d) => d.severity === "error");
+  const schema = errors.filter((d) => d.file === "tickets/.schema/config.json");
+  if (schema.length > 0) throw invalid(schema, undefined, { cause: "config-schema-unusable" });
+  const config = errors.filter((d) => d.file === CONFIG_FILE);
+  if (config.length > 0) throw invalid(config, undefined, { cause: "config-invalid" });
+  return rules;
+}
+
 /** The entry of a name given by a caller: active and by its current name (spec "Writes use active names"). */
 export function activeEntry<E extends Entry>(names: Names<E>, name: string, what: string, allowRetired = false): E {
   const found: Resolved<E> | undefined = names.resolve(name);

@@ -34,6 +34,36 @@ Limits of the measurement: only file contents were dropped from the cache, not d
 - The prototype reads every file before it parses. It gained little, so task 1.2 should show that D4 is worth it before it is built.
 - One ticket in a fresh process took about 0.2 s, nearly all of it the first `loadRules`; later calls took 2 to 14 ms. The 100 ms limit in B16 is therefore for a later call.
 
+**Checked against the merged `add-ticket-api` (1cff55efa), task 1.1.** `loadRules`, `summaryOf` and `readBytes` behave as described above. Differences:
+- `list` reads `comments.md` of every ticket, not only when a filter needs it: a damaged one makes the ticket damaged. `board` therefore reads no more files than `list`.
+- A file that cannot be read for another reason than its content (`EACCES`) is no skipped ticket for `list`: the whole call rejects with `io`. `list` keeps that. `board` lists the ticket in `unreadable`, as its spec says, so B7's "the same keys that `list` skips" leaves `EACCES` out.
+- Messages of the frontmatter parser quote keys and values of the file. `board` and `preview` therefore word their reasons by rule and line.
+
+**Third measurement (task 1.2)**, 6,322 generated tickets, i7-1165G7, NVMe (ext4), Node 26, fresh process for each run, 5 runs. The cache was emptied without root: tree and runs lived in one cgroup, and `memory.reclaim` drops its file contents, directory entries and inodes. Checked: reclaimable kernel memory fell from 38 MB to 1 MB, and an uncached run read 58 MB from the disk, 9 MB of it for metadata.
+
+| Case | Median (slowest) |
+|---|---|
+| One by one, cached | 0.82 s (0.90) |
+| One by one, everything dropped | 1.57 s (2.03) |
+| 32 at a time, asynchronous read, cached | 0.78 s (1.31) |
+| 32 at a time, asynchronous read, everything dropped | 0.90 s (0.96) |
+| 32 at a time, asynchronous `lstat` too, everything dropped | 0.90 s (0.94) |
+
+- The board's 3 s are in reach with either reader.
+- An asynchronous `lstat` gains nothing measurable. The checks before a read stay the existing synchronous ones, shared by both readers.
+
+**The finished reader (task 4.1)**, same machine and method, both readers of the built package in turn, 7 runs each, load average 2–3 from other work. Whole tree, median (slowest):
+
+| Case | One by one | 32 at a time (as built) |
+|---|---|---|
+| Everything dropped from the cache | 1.15 s (1.70) | 0.89 s (1.02) |
+| Cached | 0.71 s (1.34) | 0.78 s (1.30) |
+| 2 cores, cached | 0.69 s (0.87) | 0.74 s (1.03) |
+
+- The prototype above promised more than the reader gives: a first load is about a fifth faster, a cached one about a tenth slower. The gain is in the case the budget is about, and grows with the latency of the disk. Opening, reading and closing the files by hand instead of with `readFile` gained nothing.
+- With more work on the machine (load average 10) `board()` took 1.5–2.5 s uncached and 1.6–1.9 s cached: still under the board's 3 s, but B16's 2 s need a quiet runner. B16 is a budget test and runs in the nightly lane.
+- `board({keys})` with one key took 5–17 ms in a later call.
+
 ## Goals / Non-Goals
 
 **Goals:**

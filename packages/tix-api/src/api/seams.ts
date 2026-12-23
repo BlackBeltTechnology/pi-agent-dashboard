@@ -1,7 +1,7 @@
 /** What the operations take from the outside world. Tests replace single functions; callers cannot. */
 import { createHash, randomInt } from "node:crypto";
 import * as fs from "node:fs";
-import { open, rm } from "node:fs/promises";
+import { open, readFile, rm } from "node:fs/promises";
 import { hostname } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { isMainThread } from "node:worker_threads";
@@ -15,13 +15,15 @@ export interface EntryStat {
   signature: string;
 }
 
-/** Synchronous file access. Every path is absolute. */
+/** File access, synchronous but for `readAsync` and `copy`. Every path is absolute. */
 export interface FileSystem {
   /** The entry itself, a symlink not followed; `undefined` when it does not exist. */
   stat(path: string): EntryStat | undefined;
   list(path: string): string[];
   /** Fails with `ELOOP` on a symlink where the platform can. */
   read(path: string): Buffer;
+  /** As `read`, off the main thread, so that several files are read at once. */
+  readAsync(path: string): Promise<Buffer>;
   /** The bytes of a file that may be large. */
   chunks(path: string): Iterable<Uint8Array>;
   /** Create a file that must not exist. */
@@ -93,6 +95,7 @@ export const nodeFs: FileSystem = {
       fs.closeSync(fd);
     }
   },
+  readAsync: (path) => readFile(path, { flag: fs.constants.O_RDONLY | NO_FOLLOW }),
   *chunks(path) {
     const fd = fs.openSync(path, fs.constants.O_RDONLY | NO_FOLLOW);
     try {
