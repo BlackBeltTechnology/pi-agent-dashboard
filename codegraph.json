@@ -1,0 +1,13 @@
+{
+  "exclude": [
+    "openspec/changes/",
+    "mockups/",
+    "spike/"
+  ],
+  "deprioritize": [
+    "scripts/",
+    "qa/",
+    "tests/e2e/",
+    "docker/"
+  ]
+}
