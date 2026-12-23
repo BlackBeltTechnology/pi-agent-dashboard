@@ -1,7 +1,7 @@
 /** `new` (spec "Ticket creation", "Creating a ticket into a done state", "Key allocation"). */
 import type { Role } from "../format/config.js";
 import { strings } from "../format/config.js";
-import type { Frontmatter, FmValue } from "../format/frontmatter.js";
+import type { FmValue, Frontmatter } from "../format/frontmatter.js";
 import { formatDate } from "../format/shapes.js";
 import { TicketError, usage } from "./errors.js";
 import { TicketFolder } from "./folder.js";
@@ -24,7 +24,7 @@ export function warnUnknownModules(op: Operation, rules: Rules, modules: readonl
 }
 
 /** Is the role's key a property of the repo's `ticket.json`? */
-export function hasRole({ views: { ticket }, model }: Rules, role: Role): boolean {
+function hasRole({ views: { ticket }, model }: Rules, role: Role): boolean {
   return !ticket.trusted || Object.hasOwn(ticket.properties, model.roles[role]);
 }
 

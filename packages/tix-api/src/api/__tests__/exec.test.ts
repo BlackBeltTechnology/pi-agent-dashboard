@@ -1,8 +1,8 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { childEnvironment, createExec, REMOVED_VARIABLES } from "../exec.js";
 import { World } from "../../../test-support/world.js";
+import { childEnvironment, createExec, REMOVED_VARIABLES } from "../exec.js";
 
 interface Spawned {
   file: string;

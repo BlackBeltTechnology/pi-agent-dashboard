@@ -2,6 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process"; // ban:child_process-ok (test fixture: writers in other processes)
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import type { Json } from "../src/format/__tests__/helpers/fixture.js";
 import type { World } from "./world.js";
 
 const RUNNER = fileURLToPath(new URL("./runner.ts", import.meta.url));
@@ -18,7 +19,7 @@ export interface RunSpec {
   stop?: { after: string; how: "kill" | "hang" };
 }
 
-export type Outcome = { ok: true; result: any } | { ok: false; code: string; message: string; details: any } | { ok: false; code: "killed"; message: string; details: undefined };
+export type Outcome = { ok: true; result: Json } | { ok: false; code: string; message: string; details: Json } | { ok: false; code: "killed"; message: string; details: undefined };
 
 /** Run one operation in a process of its own. */
 export function runProcess(world: World, spec: Omit<RunSpec, "root"> & { root?: string }): { child: ChildProcess; outcome: Promise<Outcome> } {

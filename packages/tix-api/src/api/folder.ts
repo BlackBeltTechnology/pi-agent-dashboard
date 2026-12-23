@@ -1,10 +1,10 @@
 /** One ticket folder: read, judged, changed in memory, and rendered through the format core. */
-import { parseAttachments, type AttachmentRow } from "../format/attachments.js";
+import { type AttachmentRow, parseAttachments } from "../format/attachments.js";
 import { type Comment, parseComments } from "../format/comments.js";
 import { DERIVED_TICKET_KEYS, regenerate, splitTicketBody } from "../format/derive.js";
 import { type Fold, foldWith, parseEvents, type TicketEvent } from "../format/events.js";
-import { type Frontmatter, type FmValue, type ParsedFrontmatter, parseFrontmatter } from "../format/frontmatter.js";
-import { type FolderFiles } from "../format/index.js";
+import { type FmValue, type Frontmatter, type ParsedFrontmatter, parseFrontmatter } from "../format/frontmatter.js";
+import type { FolderFiles } from "../format/index.js";
 import { type Diagnostic, diag } from "../format/rules.js";
 import { matchThemes } from "../format/themes.js";
 import { invalid, TicketError, usage } from "./errors.js";

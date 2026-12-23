@@ -1,14 +1,52 @@
 # @blackbelt-technology/tix-api
 
-The format of git-native tickets: a `tickets/` folder committed next to the code.
+Git-native tickets: a `tickets/` folder committed next to the code, its format, and every operation on it.
 
 The package holds:
 
 - `schemas/`: the initial JSON Schemas (2020-12), one per kind, plus the meta-schema a repo's own schemas must pass (`meta.json`) and the diagnostic catalogue (`rules.json`). A repo copies the eight kinds to `tickets/.schema/` and owns them from then on.
 - `templates/`: `config.yaml`, the schema binding, the guide, and the lines for the root `.gitattributes` and `.lfsconfig`.
+- the ticket operations (`./api`): list, show, search, new, claim, move, link, note, attach, edit, resolve, validate and the rest, as functions.
 - the format core: a pure library that parses, folds, derives and checks a tree. It opens no file and no connection.
 
-## Use
+## Operations
+
+```js
+import { initTickets, openTickets, TicketError } from "@blackbelt-technology/tix-api/api";
+
+await initTickets({ root: "/abs/repo", prefix: "JNG" }); // once per repository
+
+const tickets = await openTickets({
+  root: "/abs/repo",                  // any directory of the repository or of its submodules
+  identity: { login: "ada" },         // writes only; or { person: "Ada Lovelace" }
+});
+
+const { key } = await tickets.new("Task", "Fix the login", { priority: "High" });
+await tickets.claim(key);
+const { ticket, warnings } = await tickets.move(key, "in-review", {}, { signal });
+const { hits } = await tickets.search("login timeout", { filters: [{ field: "status", op: "eq", value: "in-review" }] });
+```
+
+- **Nothing is ambient.** Root, person, session, time limits and base ref are arguments. The API reads no environment variable, uses no current directory, prints nothing and makes no network request of its own. `git` and `git lfs` keep their own configuration and network access.
+- **The handle holds options only.** There is nothing to close. Several handles, repositories and identities work side by side in one process.
+- **`mode: "tree"`** works on a plain directory without git, for one writer. `init`, `resolve`, `fetch` and base refs need git.
+- **Writes take a lock** that other processes and worktrees respect, change the events and the derived files together, and restore everything when they fail. They never commit; only `attach` stages its own file.
+- **Failures are a `TicketError`** with a stable `code`, a `message` and `details`. Policy warnings are part of the result.
+- **`signal` cancels** an operation until its first write to a ticket. From then on it completes.
+- **`edit` with `expect`** (the `revision` of `show`) fails with `stale` when the ticket changed since. Comments and attachments do not count.
+- **`search` needs no setup.** It keeps an index in the git directory of the checkout and brings it up to date itself.
+
+### In a server
+
+- **Authorisation is yours.** The API checks the form of every value (keys, ids, paths, URLs, refs), never whether a user may do something.
+- **Ticket text is untrusted.** Titles, comments and search snippets come from whoever could write to the repository. Escape them for a page, and mark them as data for a model.
+- **Run `validate` and `resolve` on large trees in a worker thread.** The check of a tree is synchronous and takes seconds for some thousand tickets. `list` reads every ticket and blocks for a few hundred milliseconds there. `show` and the other operations are short. `search` yields while it builds its index.
+- **Terminate only workers that read.** A worker that is stopped while it writes keeps the lock for two minutes, and a write to several tickets then needs `validate({ fixDerived: true })`. Cancel writes with their `signal`.
+- **Keep `tickets/` out of other text indexes**, such as a project knowledge base, so that tickets are found in one place.
+
+Attachments need [git-lfs](https://git-lfs.com). Credentials come from the git credential helper of the LFS server.
+
+## Format core
 
 ```js
 import { checkTree, evaluateCondition, readFolderState, regenerate } from "@blackbelt-technology/tix-api";

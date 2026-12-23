@@ -18,6 +18,9 @@
     "issue-tracking",
     "json-schema"
   ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "sideEffects": false,
   "main": "./dist/format/index.js",
   "types": "./dist/format/index.d.ts",

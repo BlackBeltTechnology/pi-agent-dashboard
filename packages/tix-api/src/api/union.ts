@@ -62,7 +62,7 @@ export function parseVersion(key: string, files: FolderFiles | undefined): { ver
 const canonicalLine = ({ line: _line, instant: _instant, ...fields }: TicketEvent): string =>
   JSON.stringify(Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-export interface Clash {
+interface Clash {
   id: string;
   kind: "event" | "comment" | "attachment";
 }

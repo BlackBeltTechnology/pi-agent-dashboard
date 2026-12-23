@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openTicketsWith } from "../open.js";
 import { commandLines, realClock } from "../../../test-support/fakes.js";
 import { runProcess } from "../../../test-support/processes.js";
 import { fails, World } from "../../../test-support/world.js";
+import { openTicketsWith } from "../open.js";
 
 describe("new (E15)", () => {
   it("creates a ticket below its parent", async () => {

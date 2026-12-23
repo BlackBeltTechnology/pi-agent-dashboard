@@ -1,24 +1,23 @@
 /** `edit`: static fields, repo-defined fields and the parent (design D11, A4). */
 import type { Role } from "../format/config.js";
-import { normalizeItem, normalizeString, type FmValue, type Frontmatter } from "../format/frontmatter.js";
-import { compareCodeUnits, nfc } from "../format/helpers.js";
-import { SET_ROLES } from "../format/derive.js";
 import { sortedUnique } from "../format/config.js";
-import { bundledSchema, coreKeys } from "../format/schemas.js";
+import { SET_ROLES } from "../format/derive.js";
 import { foldWith, parseEvents } from "../format/events.js";
+import { type FmValue, type Frontmatter, normalizeItem, normalizeString, parseFrontmatter } from "../format/frontmatter.js";
+import { compareCodeUnits, nfc } from "../format/helpers.js";
+import { bundledSchema, coreKeys } from "../format/schemas.js";
 import { issuesOf } from "../format/validate.js";
+import { warnUnknownModules } from "./create.js";
 import { TicketError, usage } from "./errors.js";
 import type { TicketFolder } from "./folder.js";
 import { derivedKeys } from "./folder.js";
 import { checkBody, checkKey, checkName, checkNames, checkOptions, checkText } from "./guards.js";
-import { warnUnknownModules } from "./create.js";
 import type { Operation } from "./operation.js";
 import { revisionOf } from "./read.js";
 import { descriptionOf, trimBlankLines } from "./render.js";
 import { activeEntry, type Rules } from "./repo.js";
 import type { EditChanges, EditOptions, FieldValue, TicketResult } from "./types.js";
 import { type Transaction, write } from "./write.js";
-import { parseFrontmatter } from "../format/frontmatter.js";
 
 const LISTS = {
   components: ["components", "Components"],

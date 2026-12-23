@@ -1,8 +1,9 @@
 /** `validate`: the core's tree check over the checkout, its comparison base, and the repairs (specs "Validation entry point" …). */
-import { checkTree } from "../format/tree.js";
+
 import { parseEvents } from "../format/events.js";
-import { toLf } from "../format/text.js";
 import type { TreeRef } from "../format/source.js";
+import { toLf } from "../format/text.js";
+import { checkTree } from "../format/tree.js";
 import { invalid, TicketError, usage } from "./errors.js";
 import { checkKey, checkOptions } from "./guards.js";
 import { commitOf } from "./keys.js";
@@ -10,8 +11,8 @@ import type { Operation } from "./operation.js";
 import { REREAD_DELAY } from "./read.js";
 import { repair } from "./repair.js";
 import type { TicketDiagnostic, ValidateOptions, ValidateResult } from "./types.js";
-import { withLock } from "./write.js";
 import { commitTree, listCommit, readBlobs, WorkingTree } from "./worktree.js";
+import { withLock } from "./write.js";
 
 const OPTIONS = ["key", "base", "allowImport", "fixDerived", "dropTornLine", "fix", "renameKey"];
 const DAY = 86_400_000;

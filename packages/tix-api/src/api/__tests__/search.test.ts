@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TicketFilter } from "../types.js";
 import { fails, type Seed, World } from "../../../test-support/world.js";
+import type { TicketFilter } from "../types.js";
 
 const titled = (title: string, more: Seed = {}): Seed => ({ ...more, static: { title: `"${title}"`, ...more.static } });
 const comment = (text: string) => `### 2026-12-02 10:00 · Anna Szabó · n-AAAAAA\n\n${text}\n`;

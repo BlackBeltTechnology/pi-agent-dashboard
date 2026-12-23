@@ -1,16 +1,15 @@
 /** `list`, `show`, and the folder states every reader shares (spec "Querying tickets", "Damaged tickets on read"). */
 import { createHash } from "node:crypto";
-import { derive, type Derived, regenerate } from "../format/derive.js";
+import { conflictDiagnostic, type Derived, derive, regenerate } from "../format/derive.js";
 import { foldWith, parseEvents } from "../format/events.js";
 import { comparable, normalizeItem, parseFrontmatter } from "../format/frontmatter.js";
 import { nfc } from "../format/helpers.js";
-import { conflictDiagnostic } from "../format/derive.js";
 import type { FolderFiles, FolderState } from "../format/index.js";
 import type { Diagnostic } from "../format/rules.js";
 import { invalid, TicketError } from "./errors.js";
-import { compileFilters, type CompiledFilter, listFilters, matches } from "./filters.js";
+import { type CompiledFilter, compileFilters, listFilters, matches } from "./filters.js";
 import { commentsOf, derivedKeys, rowsOf, summaryOf } from "./folder.js";
-import { checkKey, checkOptions } from "./guards.js";
+import { checkKey } from "./guards.js";
 import { inFolder, type Operation } from "./operation.js";
 import { commentText, descriptionOf, secondOf } from "./render.js";
 import { loadRules, type Rules } from "./repo.js";
@@ -222,8 +221,4 @@ function shown(files: FolderFiles, stale: readonly string[], rules: Rules, key: 
     revision: revisionOf(files, rules),
     ...(warnings.length > 0 ? { warnings } : {}),
   };
-}
-
-export function checkShowOptions(options: unknown): void {
-  checkOptions(options, ["signal"], "the call");
 }

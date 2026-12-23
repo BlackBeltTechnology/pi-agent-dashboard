@@ -1,14 +1,14 @@
 /** `search`: terms, ranking, filters and snippets on top of the ticket index (design A5). */
 import type { DatabaseSync } from "node:sqlite";
 import { type SearchWeightRule, searchWeight } from "../format/conditions.js";
-import { compareKeys } from "../format/helpers.js";
 import { CONFIG_FILE } from "../format/config-check.js";
+import { compareKeys } from "../format/helpers.js";
 import { LOCAL_KEY } from "../format/shapes.js";
 import { invalid, usage } from "./errors.js";
-import { compileFilters, type CompiledFilter, matches } from "./filters.js";
+import { type CompiledFilter, compileFilters, matches } from "./filters.js";
 import { checkOptions, checkText } from "./guards.js";
 import type { Operation } from "./operation.js";
-import { readState, REREAD_DELAY, type TicketState, unreadable } from "./read.js";
+import { REREAD_DELAY, readState, type TicketState, unreadable } from "./read.js";
 import { loadRules, type Rules } from "./repo.js";
 import { foldTitle, withIndex } from "./search-index.js";
 import type { SearchHit, SearchOptions, SearchResult, TicketWarning } from "./types.js";

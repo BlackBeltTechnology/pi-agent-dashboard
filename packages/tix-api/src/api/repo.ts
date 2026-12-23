@@ -1,7 +1,6 @@
 /** The repo's own rules as every operation reads them: `config.yaml` and `.schema/`. */
 import { type ConfigModel, configModel, type Entry, type Names, type Resolved, type TicketConfig } from "../format/config.js";
 import { CONFIG_FILE, checkConfig, roleProblems } from "../format/config-check.js";
-import { nfc } from "../format/helpers.js";
 import { type Diagnostic, diag } from "../format/rules.js";
 import { type JsonObject, KINDS, type Kind } from "../format/schemas.js";
 import { MAX_PARSED_BYTES } from "../format/source.js";
@@ -92,5 +91,3 @@ export function workflowState({ config, model }: Rules, key: "initial" | "start"
   }
   return found.entry.name;
 }
-
-export const sameName = (a: string, b: string): boolean => nfc(a) === nfc(b);

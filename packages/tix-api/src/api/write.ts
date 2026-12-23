@@ -1,6 +1,7 @@
 /** The single write path: lock, checks, journal, fenced writes, restore on failure (design D3). */
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
+import { parseFrontmatter } from "../format/frontmatter.js";
 import { MAX_FILE_BYTES } from "../format/source.js";
 import { asIo, TicketError, usage } from "./errors.js";
 import { summaryOf, TicketFolder } from "./folder.js";
@@ -10,10 +11,9 @@ import { Lock, retryBusy } from "./lock.js";
 import type { Operation } from "./operation.js";
 import { sharedDirectory } from "./registry.js";
 import { assertUsable, loadRules, type Rules } from "./repo.js";
-import { parseFrontmatter } from "../format/frontmatter.js";
 import type { TicketSummary } from "./types.js";
 
-export const LOCK_FILE = "tickets/.lock";
+const LOCK_FILE = "tickets/.lock";
 
 /** Run while holding `tickets/.lock`. */
 export async function withLock<T>(op: Operation, run: (lock: Lock) => Promise<T>): Promise<T> {

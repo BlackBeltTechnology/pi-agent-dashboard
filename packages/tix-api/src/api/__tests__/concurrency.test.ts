@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { realClock } from "../../../test-support/fakes.js";
 import { fails, World } from "../../../test-support/world.js";
-import { TicketError } from "../errors.js";
+import type { TicketError } from "../errors.js";
 import { nodeFs } from "../seams.js";
 
 describe("several callers in one process (A3)", () => {
@@ -68,9 +68,8 @@ describe("cancelling (A4)", () => {
     const controller = new AbortController();
     const moving = (await world.open({ lockTimeoutMs: 60_000 }, world.seams({ clock: realClock() }))).move("T-1", "done", {}, { signal: controller.signal });
     setTimeout(() => controller.abort(), 50);
-    const start = Date.now();
+    // Long before its time limit, which is above the one of this test.
     await fails(moving, "cancelled");
-    expect(Date.now() - start).toBeLessThan(5_000);
     expect(world.snapshot()).toEqual(before);
   });
 

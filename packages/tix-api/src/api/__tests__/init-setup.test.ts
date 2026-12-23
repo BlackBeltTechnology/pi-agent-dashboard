@@ -2,8 +2,8 @@ import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { getSchema } from "../../format/index.js";
 import { fails, snapshot, World } from "../../../test-support/world.js";
+import { getSchema } from "../../format/index.js";
 import { initTicketsWith } from "../init.js";
 import type { InitOptions } from "../types.js";
 

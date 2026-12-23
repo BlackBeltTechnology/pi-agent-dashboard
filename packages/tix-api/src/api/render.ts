@@ -1,9 +1,9 @@
 /** What the producer writes itself: ids, event lines, the sources of `ticket.md`, comments and attachment rows (design D5, D9). */
 import type { AttachmentRow } from "../format/attachments.js";
 import type { Comment } from "../format/comments.js";
+import { splitTicketBody } from "../format/derive.js";
 import { emitFrontmatter, type Frontmatter } from "../format/frontmatter.js";
 import { nfc, trimWhere } from "../format/helpers.js";
-import { splitTicketBody } from "../format/derive.js";
 import { demoteHeadings, fencedLines } from "../format/text.js";
 import type { Seams } from "./seams.js";
 

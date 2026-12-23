@@ -1,7 +1,7 @@
 /** `initTickets`: bring a repository under tickets (design D14, spec `ticket-repo-setup`). */
 import { readFileSync } from "node:fs";
-import { KEY_PREFIX } from "../format/shapes.js";
 import { KINDS } from "../format/schemas.js";
+import { KEY_PREFIX } from "../format/shapes.js";
 import { asIo, TicketError, usage } from "./errors.js";
 import { checkOptions } from "./guards.js";
 import { openRoot } from "./open.js";

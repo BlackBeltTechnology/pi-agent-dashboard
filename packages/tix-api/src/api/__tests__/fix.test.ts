@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Json } from "../../format/__tests__/helpers/fixture.js";
 import { fails, rulesOf, World } from "../../../test-support/world.js";
+import type { Json } from "../../format/__tests__/helpers/fixture.js";
 
 const rename = (from: string, to: string) => (s: Json) => {
   s.properties = Object.fromEntries(Object.entries(s.properties).map(([k, v]) => (k === from ? [to, { ...(v as object), formerly: [from] }] : [k, v])));

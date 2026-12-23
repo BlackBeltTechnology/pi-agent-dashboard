@@ -21,14 +21,14 @@ import type { Lock } from "./lock.js";
 import { type MergeState, mergeConflict, mergeState } from "./merge-state.js";
 import { blockedKeys, renameKeys, renameValues } from "./normalize.js";
 import { FOLDER_FILE_NAMES, type Operation } from "./operation.js";
-import { appendBlock, appendRow, emptyAttachments, emptyComments, instantOf, newId, ticketSource } from "./render.js";
 import { Registry, type Reservation } from "./registry.js";
+import { appendBlock, appendRow, emptyAttachments, emptyComments, instantOf, newId, ticketSource } from "./render.js";
 import { type Rules, rulesFrom } from "./repo.js";
 import { classify, type MergedFolder } from "./resolve-check.js";
-import { changeFiles, type Blob, blobTree, listCommit, readBlobs } from "./worktree.js";
 import { changeDirectories } from "./submodules.js";
 import type { EventRef, FollowUp, ResolveConflict, ResolveOptions, ResolveResult, TicketWarningOrDiagnostic } from "./types.js";
 import { branchOnly, mergeStatic, parseVersion, type UnionResult, type Version } from "./union.js";
+import { type Blob, blobTree, changeFiles, listCommit, readBlobs } from "./worktree.js";
 import { assertNoJournal, type FileChange, withLock, writeFolders } from "./write.js";
 
 export async function resolve(op: Operation, options: ResolveOptions = {}): Promise<ResolveResult> {

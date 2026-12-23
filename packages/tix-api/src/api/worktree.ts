@@ -27,7 +27,7 @@ function walk(op: Operation, directory: string): string[] {
  * Files under `tickets/` that would be committed: tracked or new, not ignored, and still there (design D3). Tree mode:
  * every file but the tool's own.
  */
-export async function trackedTicketFiles(op: Operation): Promise<string[]> {
+async function trackedTicketFiles(op: Operation): Promise<string[]> {
   if (!op.isGit) {
     try {
       return walk(op, "tickets").filter((path) => !isToolFile(path));

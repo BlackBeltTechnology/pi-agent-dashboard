@@ -139,7 +139,7 @@ function relinkArchived(tx: Transaction, folder: TicketFolder, change: string): 
   if (linked.length === 0) throw new TicketError("not-found", `${folder.key} is not linked to the change ${change}`, { change });
   const active = linked.filter((c) => !/(?:^|\/)openspec\/changes\/archive\//.test(c.path) && !isDirectory(op, c.path));
   for (const { path } of active) {
-    const archive = path.slice(0, -change.length) + "archive";
+    const archive = `${path.slice(0, -change.length)}archive`;
     const names = isDirectory(op, archive) ? op.seams.fs.list(op.path(archive)) : [];
     const newest = names.filter((name) => /^\d{4}-\d{2}-\d{2}-/.test(name) && name.slice(11) === change).sort().at(-1);
     if (newest === undefined) throw new TicketError("not-found", `${archive} holds no archived ${change}`, { change });

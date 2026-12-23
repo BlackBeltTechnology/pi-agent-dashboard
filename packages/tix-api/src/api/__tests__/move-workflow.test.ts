@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { stateRank } from "../../format/index.js";
 import { fails, rulesOf, type Seed, World } from "../../../test-support/world.js";
+import { stateRank } from "../../format/index.js";
 
 const STATES = ["backlog", "todo", "in-progress", "in-review", "done", "not-planned", "duplicate"];
 const LEVENTE = "Levente Kiss";

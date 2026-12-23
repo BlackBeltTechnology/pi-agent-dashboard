@@ -12,25 +12,8 @@ import { openTicketsWith } from "../src/api/open.js";
 import type { Identity, OpenOptions, TicketErrorCode, Tickets } from "../src/api/types.js";
 import { type Event, eventId, folder, type Json, type TicketSpec } from "../src/format/__tests__/helpers/fixture.js";
 import { getSchema } from "../src/format/index.js";
+import { testConfig } from "./config.js";
 import { type FakeSeams, fakeSeams, type SeamOverrides } from "./fakes.js";
-
-/** The test-owned `config.yaml`, so that no case depends on the wording of the template. */
-export function testConfig(edit: (config: Json) => void = () => {}): Json {
-  const config = parse(readFileSync(new URL("../templates/config.yaml", import.meta.url), "utf8")) as Json;
-  Object.assign(config, {
-    types: ["Task", "Bug", "Epic"],
-    priorities: ["High", "Medium", "Low"],
-    resolutions: ["Fixed", "Obsolete"],
-    people: { "Levente Kiss": ["levente"], "Anna Szabó": ["anna"] },
-    modules: ["judo-tatami", "judo-core"],
-    comment_themes: [
-      { theme: "decision", pattern: "decided" },
-      { theme: "resolution", pattern: "resolved" },
-    ],
-  });
-  edit(config);
-  return config;
-}
 
 export interface Seed extends Omit<TicketSpec, "events" | "static"> {
   status?: string;
@@ -51,7 +34,7 @@ const SEEDED = Date.parse("2026-12-01T09:00:00Z");
 let serial = 1000;
 
 /** Events that bring a ticket to a state, one minute apart. */
-export function seedEvents({ status = "todo", resolution, assignee, links = {}, initial = "backlog", create = {}, events = [] }: Seed): Event[] {
+function seedEvents({ status = "todo", resolution, assignee, links = {}, initial = "backlog", create = {}, events = [] }: Seed): Event[] {
   const all: Event[] = [
     { op: "create", status: initial, ...create },
     ...(assignee ? [{ op: "assign", assignee }] : []),

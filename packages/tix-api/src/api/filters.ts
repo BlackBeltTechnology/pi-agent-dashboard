@@ -1,7 +1,8 @@
 /** The ticket filters of `list` and `search` (spec "Search filters", "Filter operators fit the field", "Filter names …"). */
-import { strings } from "../format/config.js";
+
 import { evaluateCondition, type FolderState } from "../format/conditions.js";
 import type { Entry, Names, Role } from "../format/config.js";
+import { strings } from "../format/config.js";
 import { nfc } from "../format/helpers.js";
 import { isObject } from "../format/schemas.js";
 import { isCalendarDate } from "../format/shapes.js";

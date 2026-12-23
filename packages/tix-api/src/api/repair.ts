@@ -13,8 +13,8 @@ import { asIo, TicketError, usage } from "./errors.js";
 import type { Lock } from "./lock.js";
 import { blockedKeys, renameKeys, renameValues, unconfirmedKeys } from "./normalize.js";
 import type { Operation } from "./operation.js";
-import { ticketSource } from "./render.js";
 import { sharedDirectory } from "./registry.js";
+import { ticketSource } from "./render.js";
 import { loadRules, type Rules, rulesFrom } from "./repo.js";
 import { contentHash, type FileChange, type Journal, leftJournals, replaceFile, writeFolders } from "./write.js";
 

@@ -1,6 +1,6 @@
 /** One running operation: its tree, its options, cancellation, and every file read and `git` call it makes. */
 import { join } from "node:path";
-import { type Diagnostic, compareKeys, type FolderFiles } from "../format/index.js";
+import { compareKeys, type Diagnostic, type FolderFiles } from "../format/index.js";
 import { diag } from "../format/rules.js";
 import { LOCAL_KEY } from "../format/shapes.js";
 import { decodeLines, decodeUtf8, MAX_FILE_BYTES } from "../format/source.js";

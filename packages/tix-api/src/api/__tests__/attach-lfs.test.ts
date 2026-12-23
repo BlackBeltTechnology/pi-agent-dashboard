@@ -1,11 +1,11 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { sanitizeFileName } from "../../format/index.js";
 import { commandLines, fixedIds, realClock } from "../../../test-support/fakes.js";
 import { installGitShim } from "../../../test-support/git-shim.js";
 import { enableLfs, LfsServer, pathWithoutLfs, requireGitLfs } from "../../../test-support/lfs.js";
 import { changedPaths, fails, type Seed, sha, snapshot, World } from "../../../test-support/world.js";
+import { sanitizeFileName } from "../../format/index.js";
 import { openTicketsWith } from "../open.js";
 
 const lfs = requireGitLfs();
@@ -315,7 +315,7 @@ describe.skipIf(!lfs.run)("fetch (needs git-lfs)", () => {
     expect(shim()).toBeDefined();
     rmSync(join(copy.base, "shim.json"));
     copy.git("checkout", "--", `tickets/T-1/${one.location}`);
-    copy.write(`tickets/T-1/${one.location}`, copy.git("cat-file", "-p", `HEAD:tickets/T-1/${one.location}`) + "\n");
+    copy.write(`tickets/T-1/${one.location}`, `${copy.git("cat-file", "-p", `HEAD:tickets/T-1/${one.location}`)}\n`);
     const controller = new AbortController();
     const fetching = (await open()).fetch("T-1", one.id, { signal: controller.signal });
     while (!shim()) await new Promise((resolve) => setTimeout(resolve, 10));

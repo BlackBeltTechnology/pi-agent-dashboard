@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { event, fails, rulesOf, World } from "../../../test-support/world.js";
 import { NOW, realClock } from "../../../test-support/fakes.js";
-import { nodeFs } from "../seams.js";
 import { runProcess } from "../../../test-support/processes.js";
+import { event, fails, rulesOf, World } from "../../../test-support/world.js";
+import { nodeFs } from "../seams.js";
 import type { FilterField, TicketFilter } from "../types.js";
 
 const keys = (list: { key: string }[]): string[] => list.map((t) => t.key);
@@ -158,7 +158,7 @@ describe("damaged tickets", () => {
     const tickets = await world.open({}, world.seams({ clock: realClock() }));
     const writer = runProcess(world, { call: ["move", "T-1", "in-review"] });
     let done = false;
-    writer.outcome.finally(() => (done = true));
+    void writer.outcome.finally(() => (done = true));
     while (!done) expect(["todo", "in-review"]).toContain((await tickets.show("T-1")).status);
     expect(await writer.outcome).toMatchObject({ ok: true });
   });

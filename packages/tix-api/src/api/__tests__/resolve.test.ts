@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Json } from "../../format/__tests__/helpers/fixture.js";
 import { at, branches, finish, merge } from "../../../test-support/merge.js";
 import { event, fails, type Seed, snapshot, World } from "../../../test-support/world.js";
+import type { Json } from "../../format/__tests__/helpers/fixture.js";
 import type { ResolveOptions } from "../types.js";
 
 const LEVENTE = "Levente Kiss";

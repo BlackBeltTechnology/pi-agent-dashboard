@@ -1,10 +1,10 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { commandLines } from "../../../test-support/fakes.js";
+import { fails, World } from "../../../test-support/world.js";
 import { openTicketsWith } from "../open.js";
 import type { Identity } from "../types.js";
-import { fails, World } from "../../../test-support/world.js";
-import { commandLines } from "../../../test-support/fakes.js";
 
 const SESSION = "0a1b2c3d-1111-4222-8333-abcdefabcdef";
 

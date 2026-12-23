@@ -1,10 +1,11 @@
 /** Two branches of a `World`, and the merge or rebase that `resolve` settles. */
+
+import type { Tickets } from "../src/api/types.js";
 import { FakeClock } from "./fakes.js";
 import type { World } from "./world.js";
-import type { Tickets } from "../src/api/types.js";
 
-export const DEVELOP = "develop";
-export const FEATURE = "feature";
+const DEVELOP = "develop";
+const FEATURE = "feature";
 
 /** Handle whose operations are dated `HH:MM` of the test's day. */
 export const at = (world: World, time: string): Promise<Tickets> => world.open({}, world.seams({ clock: new FakeClock(Date.parse(`2026-12-03T${time}:00Z`)) }));

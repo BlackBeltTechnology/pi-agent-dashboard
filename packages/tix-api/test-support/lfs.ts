@@ -1,10 +1,10 @@
 /** Git LFS for tests: the gate, a loopback server, and repositories set up to use it. */
 import { spawnSync } from "node:child_process"; // ban:child_process-ok (test fixture: looks for git-lfs)
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { delimiter, join } from "node:path";
-import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import type { World } from "./world.js";
 
 /**

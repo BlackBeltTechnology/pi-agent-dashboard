@@ -1,9 +1,9 @@
 import { utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { create } from "../../format/__tests__/helpers/fixture.js";
 import { NOW } from "../../../test-support/fakes.js";
 import { event, fails, rulesOf, World } from "../../../test-support/world.js";
+import { create } from "../../format/__tests__/helpers/fixture.js";
 
 const BASE = "origin/develop";
 
