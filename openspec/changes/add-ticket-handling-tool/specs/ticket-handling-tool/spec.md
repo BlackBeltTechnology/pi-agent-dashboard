@@ -9,8 +9,8 @@
 - **THEN** the result SHALL be an error naming `ticket_merge` and listing `ticket_search`
 
 #### Scenario: Args shape visible to the model
-- **WHEN** the tool's parameter schema is inspected
-- **THEN** it SHALL describe `query`, `filters`, `limit` and `format` for `ticket_search`
+- **WHEN** the tool's registered parameter schema and description are inspected
+- **THEN** the parameter schema or the tool description SHALL describe `query`, `filters`, `limit` and `format` for `ticket_search`
 
 #### Scenario: Invalid args
 - **WHEN** `ticket_search` is called with a filter on the field `title`
