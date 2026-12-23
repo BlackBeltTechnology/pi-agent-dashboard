@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Defines the sidebar header while Focus mode is on: the first row unchanged except for the open-questions control, and a second row with one search box, one filter panel and one add menu.
+Defines the sidebar header while Focus mode is on: the first row unchanged except that the notification control shows no question and review counts, and a second row with one search box, one filter panel and one add menu.
 
 ## ADDED Requirements
 
-### Requirement: First row stays, without the open-questions control
+### Requirement: First row stays, without question and review counts
 
-The first header row SHALL have the same controls in the same order as in the standard design, except the open-questions control, which the "Waiting on you" list replaces (`focus-waiting-list`). The rules of `sidebar-header` for its width, its icon buttons and the YOLO indicator SHALL hold.
+The first header row SHALL have the same controls in the same order as in the standard design, except that the notification control SHALL NOT show the question and review counts, which the "Waiting on you" list replaces (`focus-waiting-list`, `notification-center`). The rules of `sidebar-header` for its width, its icon buttons and the YOLO indicator SHALL hold.
 
 #### Scenario: Focus control does not move
 
 - **WHEN** Focus mode is turned on with two questions open
-- **THEN** the Focus control SHALL be at the same position as before, and no open-questions control SHALL render
+- **THEN** the Focus control SHALL be at the same position as before, and the notification control SHALL show no question count
 
 ### Requirement: Second row holds search, filter and add
 
