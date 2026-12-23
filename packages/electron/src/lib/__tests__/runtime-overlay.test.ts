@@ -23,6 +23,8 @@ import {
   activationTarget,
   beginAttempt,
   type ColdSpawnDeps,
+  clearBad,
+  commitRuntime,
   createSwitchQueue,
   pickLocalFolder,
   planColdLaunch,
@@ -58,6 +60,31 @@ function coldLaunchFailing(): string | null {
   recordColdFailure(dir, first.runtimeId, "health timeout");
   return first.runtimeId;
 }
+
+describe("lastFailure clearing", () => {
+  const id = "local:/repo";
+  const failure = { id, reason: "node_engines >=26.0.0 <27", at: "2026-12-02T08:55:10.062Z" };
+
+  it("commitRuntime clears a lastFailure for the committed runtime", () => {
+    patchRuntimeState(dir, { lastFailure: failure });
+    commitRuntime(dir, id, "bundled");
+    expect(readRuntimeState(dir).lastFailure).toBeUndefined();
+  });
+
+  it("commitRuntime keeps a lastFailure of another runtime", () => {
+    patchRuntimeState(dir, { lastFailure: failure });
+    commitRuntime(dir, "bundled", "bundled");
+    expect(readRuntimeState(dir).lastFailure).toEqual(failure);
+  });
+
+  it("clearBad (explicit retry) clears that runtime's lastFailure only", () => {
+    patchRuntimeState(dir, { lastFailure: failure });
+    clearBad(dir, "overlay:9.9.9");
+    expect(readRuntimeState(dir).lastFailure).toEqual(failure);
+    clearBad(dir, id);
+    expect(readRuntimeState(dir).lastFailure).toBeUndefined();
+  });
+});
 
 describe("planColdLaunch (E11, E12, E13a)", () => {
   it("E11: a committed pending X runs as current without counting an attempt", () => {
