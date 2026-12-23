@@ -1,0 +1,10 @@
+# A reason longer than 500 characters makes this whole file invalid, and its blockers are then ignored.
+blocked_by:
+  - change: add-ticket-api
+    reason: adds two read operations to its handle and reads files in parallel in its reader (packages/tix-api/src/api)
+not_blocked_by:
+  - change: add-ticket-boardui
+    reason: the reverse holds; the board is the consumer of these reads and declares the blocked_by edge
+related:
+  - change: add-ticket-api-two-way-sync
+    reason: adds the local sync info for the board on top of these reads
