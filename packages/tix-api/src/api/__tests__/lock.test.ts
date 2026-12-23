@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOW, realClock } from "../../../test-support/fakes.js";
 import { installGitShim } from "../../../test-support/git-shim.js";
+import { at, branches, merge } from "../../../test-support/merge.js";
 import { runProcess } from "../../../test-support/processes.js";
 import { event, fails, World } from "../../../test-support/world.js";
 import { nodeFs } from "../seams.js";
@@ -151,6 +152,26 @@ describe("stale locks (E12)", () => {
     expect(readdirSync(world.root).filter((n) => /broken|journal/.test(n))).toEqual([]);
   });
 
+  it("a lock that could not be completed does not stay", async () => {
+    for (const broken of ["touch", "create"] as const) {
+      const world = await World.create({ "T-1": {} });
+      const seams = world.seams();
+      const { [broken]: real } = seams.fs;
+      let failed = false;
+      seams.fs[broken] = ((path: string, value: never) => {
+        const fails = path.endsWith("/.lock") && !failed;
+        if (broken === "create" || !fails) real(path, fails ? ("" as never) : value);
+        if (!fails) return;
+        failed = true;
+        throw Object.assign(new Error("EIO"), { code: "EIO" });
+      }) as never;
+      const tickets = await world.open({ lockTimeoutMs: 0 }, seams);
+      await fails(tickets.note("T-1", "x"), "io");
+      expect(world.exists(LOCK)).toBe(false);
+      await tickets.note("T-1", "x");
+    }
+  });
+
   it("a writer that moved away a newer lock puts it back", async () => {
     const world = await World.create({ "T-1": {} });
     hold(world, { pid: 4242, host: HERE }, 0);
@@ -203,6 +224,33 @@ describe("while the lock is held", () => {
     // Refreshed every 30 s, on the holder's clock.
     expect([...new Set(samples)].slice(0, 3)).toEqual([0, 30_000, 60_000]);
     expect(brokenFiles(world)).toEqual([]);
+  });
+
+  it("so does a long resolve (E13)", async () => {
+    const world = await World.create({ "T-1": {}, "T-9": {} });
+    await branches(world, { develop: async () => void (await (await at(world, "09:00")).note("T-1", "x")), feature: async () => void (await (await at(world, "09:30")).move("T-1", "done")) });
+    merge(world);
+    const others = world.seams();
+    const other = await world.open({ lockTimeoutMs: 0 }, others);
+    const samples: number[] = [];
+    let intruder: Promise<unknown> | undefined;
+    const seams = world.seams({
+      // Each `git` call takes ten seconds.
+      exec: () => {
+        if (!existsSync(world.path(LOCK))) return undefined;
+        seams.clock.advance(10_000);
+        samples.push(statSync(world.path(LOCK)).mtimeMs - NOW);
+        if (samples.length === 5) {
+          others.clock.time = seams.clock.now();
+          intruder = fails(other.note("T-9", "x"), "lock-busy");
+        }
+        return undefined;
+      },
+    });
+    expect((await (await world.open({}, seams)).resolve()).conflicts).toEqual([]);
+    expect(intruder).toBeDefined();
+    await intruder;
+    expect(samples).toEqual(expect.arrayContaining([0, 30_000, 60_000]));
   });
 
   it("a writer that lost it stops before the next folder (X2)", async () => {

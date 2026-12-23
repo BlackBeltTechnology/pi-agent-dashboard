@@ -1,3 +1,5 @@
+import { mkdirSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { commandLines } from "../../../test-support/fakes.js";
 import { fails, World } from "../../../test-support/world.js";
@@ -73,6 +75,24 @@ describe("values of a caller (A6)", () => {
     expect(commandLines(seams)).toEqual([]);
     expect(seams.reads.filter((path) => !path.startsWith(`${world.root}/tickets/`))).toEqual([]);
     expect(world.snapshot({ locks: true })).toEqual(before);
+  });
+
+  it("submodules of the tree cannot multiply the work or lead outside", async () => {
+    const world = await World.create({ "T-1": {} });
+    const modules = (path: string) => Array.from({ length: 5 }, (_, i) => `[submodule "m${i}"]\n\tpath = ${path}\n`).join("");
+    world.write(".gitmodules", `${modules("a")}[submodule "out"]\n\tpath = out/x\n[submodule "up"]\n\tpath = ../x\n`);
+    world.write("a/.gitmodules", modules("b"));
+    world.write("a/b/.gitmodules", modules("c"));
+    world.write("a/b/c/openspec/changes/foo/proposal.md", "x");
+    mkdirSync(join(world.base, "outside/x/openspec/changes/foo"), { recursive: true });
+    symlinkSync(join(world.base, "outside"), world.path("out"));
+    const seams = world.seams();
+    const tickets = await world.open({}, seams);
+    await tickets.link("T-1", { change: "foo" });
+    expect(commandLines(seams).filter((c) => c.includes("--get-regexp"))).toHaveLength(3);
+    expect((await tickets.show("T-1")).changes.map((c) => c.path)).toEqual(["a/b/c/openspec/changes/foo"]);
+    await fails(tickets.link("T-1", { change: "foo", path: "out/x/openspec/changes/foo" }), "not-found");
+    await fails(tickets.validate({ fixDerived: true, dropTornLine: "T-1" as unknown as string[] }), "usage");
   });
 
   it("a hostile title or name stays text in every file", async () => {

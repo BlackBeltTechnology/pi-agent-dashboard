@@ -141,6 +141,20 @@ describe("a key both sides gave away (E45)", () => {
   });
 });
 
+it("a link to the renumbered ticket can be dropped from both sides", async () => {
+  const world = await collision();
+  merge(world);
+  const idOf = (key: string) => JSON.parse(lines(show(world, "HEAD", `tickets/${key}/events.jsonl`)).findLast((l) => l.includes('"link"')) as string).id;
+  const dropEvents = [
+    { key: "T-2", id: idOf("T-2") },
+    { key: "T-43", id: idOf("T-43") },
+  ];
+  expect((await (await world.open()).resolve({ dropEvents })).conflicts).toEqual([]);
+  expect((await (await world.open()).show("T-44")).relations).toEqual([]);
+  expect(world.exists("tickets/T-2/relations.md")).toBe(false);
+  await valid(world);
+});
+
 describe("what still names the old key (E46)", () => {
   it("files move along, everything outside tickets/ is reported", async () => {
     const file = "a-7HM2QX-shot.png";
@@ -171,5 +185,10 @@ describe("what still names the old key (E46)", () => {
     expect(world.git("branch", "--show-current")).toBe("feature/T-43-login");
     expect(world.read("openspec/changes/x/proposal.md")).toContain("ticket: T-43");
     await valid(world);
+
+    // A second run leaves a file alone that was downloaded meanwhile.
+    world.write(`tickets/T-44/attachments/${file}`, "x");
+    expect((await (await world.open()).resolve()).paths.filter((p) => p.includes("attachments/"))).toEqual([]);
+    expect(world.read(`tickets/T-44/attachments/${file}`)).toBe("x");
   });
 });

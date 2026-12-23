@@ -28,7 +28,7 @@ import { classify, type MergedFolder } from "./resolve-check.js";
 import { changeDirectories } from "./submodules.js";
 import type { EventRef, FollowUp, ResolveConflict, ResolveOptions, ResolveResult, TicketWarningOrDiagnostic } from "./types.js";
 import { branchOnly, mergeStatic, parseVersion, type UnionResult, type Version } from "./union.js";
-import { type Blob, blobTree, changeFiles, listCommit, readBlobs } from "./worktree.js";
+import { type Blob, blobTree, changeFiles, LARGEST_HASHED, listCommit, readBlobs } from "./worktree.js";
 import { assertNoJournal, type FileChange, withLock, writeFolders } from "./write.js";
 
 export async function resolve(op: Operation, options: ResolveOptions = {}): Promise<ResolveResult> {
@@ -76,13 +76,20 @@ class Side {
   async load(keys: ReadonlySet<string>): Promise<void> {
     const wanted = [...this.blobs].filter(([path, { sha, size }]) => {
       const [, first, second] = path.split("/");
-      return !this.contents.has(sha) && size <= MAX_FILE_BYTES && (second === undefined || first === ".schema" || keys.has(first));
+      return !this.contents.has(sha) && size <= (path.includes("/attachments/") ? LARGEST_HASHED : MAX_FILE_BYTES) && (second === undefined || first === ".schema" || keys.has(first));
     });
     for (const [sha, content] of await readBlobs(this.op, wanted.map(([, { sha }]) => sha))) this.contents.set(sha, content);
   }
 
   bytes(path: string): Buffer | undefined {
     return this.contents.get(this.blobs.get(path)?.sha ?? "");
+  }
+
+  /** Bytes of a file that must be written somewhere else. */
+  content(path: string): Buffer {
+    const bytes = this.bytes(path);
+    if (!bytes) throw invalid([diag("size-limit", path, "the file is too large to be moved; track attachments with Git LFS")]);
+    return bytes;
   }
 
   text(path: string): string | undefined {
@@ -183,13 +190,16 @@ class Resolver {
       await Side.read(op, state.defaultSide),
       await Side.read(op, state.branchSide),
     ];
-    const scope = new Set([...this.changedByDefault, ...this.changedByBranch].map((p) => p.split("/")).filter((s) => s.length > 2 && LOCAL_KEY.test(s[1])).map((s) => s[1]));
+    const keysOf = (paths: Iterable<string>) => new Set([...paths].map((p) => p.split("/")).filter((s) => s.length > 2 && LOCAL_KEY.test(s[1])).map((s) => s[1]));
+    const [theirs, ours] = [keysOf(this.changedByDefault), keysOf(this.changedByBranch)];
+    const scope = new Set([...new Set([...theirs, ...ours])].filter((key) => !this.isDeletion(key, theirs, ours)));
     for (const side of [this.base, this.defaultSide, this.branch]) await side.load(scope);
     await this.loadRules();
 
     const folders = await this.mergeFolders([...scope].sort(compareKeys));
-    await this.repointLinks(folders);
+    // Before the links are repointed: a dropped link needs no new target.
     this.dropEvents(folders, scope);
+    await this.repointLinks(folders);
     for (const folder of folders.values()) this.compose(folder);
 
     const changes = await changeFiles(op);
@@ -216,6 +226,16 @@ class Resolver {
       throw mergeConflict(`${conflicts[0].message}${more}`, { ...rest, conflicts });
     }
     return { ...rest, conflicts: [] };
+  }
+
+  /** One side deleted the ticket. The other one left it alone, so git's result stands; else the ticket stays. */
+  private isDeletion(key: string, theirs: ReadonlySet<string>, ours: ReadonlySet<string>): boolean {
+    const onDefault = this.defaultSide.keys.has(key);
+    if (!this.base.keys.has(key) || onDefault === this.branch.keys.has(key)) return false;
+    if (!(onDefault ? theirs : ours).has(key)) return true;
+    const [deletes, changes] = onDefault ? ["branch", "default branch"] : ["default branch", "branch"];
+    this.warnings.push({ code: "ticket-restored", message: `the ${deletes} deleted ${key} while the ${changes} changed it; it is kept, delete it again after the merge if that was meant`, key });
+    return false;
   }
 
   // ── rules ──────────────────────────────────────────────────────────────────
@@ -541,9 +561,9 @@ class Resolver {
       for (const [name, text] of Object.entries(folder.files)) if (text !== null) own.set(`tickets/${folder.key}/${name}`, Buffer.from(text));
       const moved = new Set(folder.moved.values());
       for (const path of folder.branchKey === folder.key ? this.branch.pathsOf(folder.key) : []) {
-        if (path.includes("/attachments/") && !moved.has(path) && folder.branchVersion.exists) own.set(path, this.branch.bytes(path) ?? new Uint8Array());
+        if (path.includes("/attachments/") && !moved.has(path) && folder.branchVersion.exists) own.set(path, this.branch.content(path));
       }
-      for (const [to, from] of folder.moved) own.set(to, this.branch.bytes(from) ?? new Uint8Array());
+      for (const [to, from] of folder.moved) own.set(to, this.branch.content(from));
     }
     const replaced = (path: string): boolean => {
       const [, first, second] = path.split("/");
@@ -610,11 +630,12 @@ class Resolver {
     // Files that moved with a new key or id, taken from where the merge left them, else from the branch.
     for (const [to, from] of folder.moved) {
       const onDefault = this.defaultSide.blobs.has(from);
-      const stat = op.entry(from);
-      const present = stat?.type === "file" && !onDefault && !this.unmerged.has(from);
-      change(to, present ? op.seams.fs.read(op.path(from)) : (this.branch.bytes(from) ?? new Uint8Array()));
+      const left = op.entry(from)?.type === "file" && !onDefault && !this.unmerged.has(from);
+      // An earlier run moved it already, perhaps with its downloaded content.
+      const done = !left && !onDefault && op.entry(to)?.type === "file";
+      if (!done) change(to, left ? op.seams.fs.read(op.path(from)) : this.branch.content(from));
       if (!onDefault) change(from, null);
-      else if (this.unmerged.has(from)) change(from, this.defaultSide.bytes(from) ?? new Uint8Array());
+      else if (this.unmerged.has(from)) change(from, this.defaultSide.content(from));
     }
     // An earlier run that was interrupted may have left more in a folder that is ours alone.
     if (folder.branchKey !== key) {

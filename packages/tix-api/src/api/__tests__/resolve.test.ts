@@ -141,6 +141,27 @@ describe("union (E40, E41, E44)", () => {
   });
 });
 
+describe("a ticket one side deleted", () => {
+  it.each(["develop", "feature"] as const)("stays deleted when the other side left it alone (%s)", async (side) => {
+    const world = await World.create({ "T-1": {}, "T-5": {} });
+    const remove = () => void world.git("rm", "-rq", "tickets/T-5");
+    const note = async () => void (await (await at(world, "09:00")).note("T-1", "x"));
+    await branches(world, side === "develop" ? { develop: remove, feature: note } : { develop: note, feature: remove });
+    merge(world);
+    const { paths, warnings } = await resolve(world);
+    expect([paths, warnings, world.exists("tickets/T-5")]).toEqual([[], [], false]);
+  });
+
+  it("is kept, with a warning, when the other side changed it", async () => {
+    const world = await World.create({ "T-5": {} });
+    await branches(world, { develop: () => void world.git("rm", "-rq", "tickets/T-5"), feature: async () => void (await (await at(world, "09:00")).note("T-5", "ours")) });
+    merge(world);
+    const { warnings } = await resolve(world);
+    expect(warnings).toEqual([expect.objectContaining({ code: "ticket-restored", key: "T-5" })]);
+    expect((await (await world.open()).show("T-5")).comments.map((c) => c.body)).toEqual(["ours"]);
+  });
+});
+
 describe("static fields (E42)", () => {
   async function conflicting() {
     const world = await World.create({ "T-1": {}, "T-2": {}, "T-3": {} });

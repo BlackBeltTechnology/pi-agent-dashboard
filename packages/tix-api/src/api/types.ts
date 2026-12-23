@@ -48,6 +48,7 @@ export type TicketWarningCode =
   | "lfs-config-changed"
   | "former-key-unset"
   | "assign-concurrent"
+  | "ticket-restored"
   | (string & {});
 
 /** A warning of an operation: a stable `code` with its own fields. */

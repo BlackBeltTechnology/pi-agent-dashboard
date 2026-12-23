@@ -131,7 +131,8 @@ export interface Blob {
   size: number;
 }
 
-const LARGEST_HASHED = 64 * 1024 * 1024;
+/** The core's budget: a larger downloaded attachment is not verified. */
+export const LARGEST_HASHED = 64 * 1024 * 1024;
 
 /** Files of a commit (or of the index) under the given paths. */
 export async function listCommit(op: Operation, commit: string, paths: readonly string[] = ["tickets/"]): Promise<Map<string, Blob>> {

@@ -90,6 +90,36 @@ export class Lock {
     }
   }
 
+  /** One attempt; `undefined` when somebody has the lock. Any other failure leaves no file that would block others. */
+  private static create(seams: Seams, path: string): Lock | undefined {
+    const { fs, clock } = seams;
+    const token = randomBytes(12).toString("hex");
+    const record: LockRecord = {
+      pid: seams.pid,
+      host: seams.host,
+      started: new Date(clock.now()).toISOString(),
+      token,
+      ...(seams.worker ? { worker: true } : {}),
+    };
+    let created = false;
+    try {
+      fs.create(path, `${JSON.stringify(record)}\n`);
+      created = true;
+      fs.touch(path, clock.now());
+      return new Lock(seams, path, token);
+    } catch (error) {
+      // On Windows a lock that is being deleted answers `EPERM`.
+      if (!created && (codeOf(error) === "EEXIST" || (seams.platform === "win32" && codeOf(error) === "EPERM"))) return undefined;
+      try {
+        // Ours, or cut short by the same failure.
+        if (created || !readRecord(seams, path)) fs.unlink(path);
+      } catch {
+        // There is none, or it goes stale.
+      }
+      throw asIo(error, `creating ${path}`);
+    }
+  }
+
   /**
    * Take the lock, waiting up to the operation's time limit. A stale lock is moved to `brokenDirectory`, or deleted
    * when there is none.
@@ -101,22 +131,8 @@ export class Lock {
     const start = clock.now();
     for (;;) {
       op.checkpoint();
-      const token = randomBytes(12).toString("hex");
-      const record: LockRecord = {
-        pid: seams.pid,
-        host: seams.host,
-        started: new Date(clock.now()).toISOString(),
-        token,
-        ...(seams.worker ? { worker: true } : {}),
-      };
-      try {
-        fs.create(path, `${JSON.stringify(record)}\n`);
-        fs.touch(path, clock.now());
-        return new Lock(seams, path, token);
-      } catch (error) {
-        // On Windows a lock that is being deleted answers `EPERM`.
-        if (codeOf(error) !== "EEXIST" && !(seams.platform === "win32" && codeOf(error) === "EPERM")) throw asIo(error, `creating ${path}`);
-      }
+      const own = Lock.create(seams, path);
+      if (own) return own;
       const stat = fs.stat(path);
       if (!stat) continue;
       if (stat.type !== "file") throw new TicketError("io", `${path} is no regular file`);

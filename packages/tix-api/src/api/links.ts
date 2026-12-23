@@ -5,7 +5,7 @@ import type { TicketFolder } from "./folder.js";
 import { checkKey, checkOptions, checkText, checkUrl } from "./guards.js";
 import type { Operation } from "./operation.js";
 import { activeEntry } from "./repo.js";
-import { submodulePaths } from "./submodules.js";
+import { isOwn, submodulePaths } from "./submodules.js";
 import type { LinkTarget, TicketResult, UnlinkTarget } from "./types.js";
 import { type Transaction, write } from "./write.js";
 
@@ -121,7 +121,7 @@ export async function link(op: Operation, key: string, target: LinkTarget): Prom
   });
 }
 
-const isDirectory = (op: Operation, path: string): boolean => op.seams.fs.stat(op.path(path))?.type === "directory";
+const isDirectory = (op: Operation, path: string): boolean => isOwn(op, path, "directory");
 
 function activeChanges(op: Operation, submodules: readonly string[], change: string, path: string | undefined): string[] {
   const candidates = path === undefined ? ["", ...submodules.map((s) => `${s}/`)].map((prefix) => `${prefix}openspec/changes/${change}`) : [path];

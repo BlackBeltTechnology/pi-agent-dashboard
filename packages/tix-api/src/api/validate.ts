@@ -21,6 +21,7 @@ export async function validate(op: Operation, options: ValidateOptions = {}): Pr
   checkOptions(options, OPTIONS, "validate");
   const { base, fix = false, fixDerived = false } = options;
   const key = options.key === undefined ? undefined : checkKey(options.key);
+  if (options.dropTornLine !== undefined && !Array.isArray(options.dropTornLine)) throw usage("`dropTornLine` must be a list");
   const dropTornLine = (options.dropTornLine ?? []).map(checkKey);
   const repairs = fix || fixDerived;
   if (base !== undefined && !op.isGit) throw usage("a base ref needs git; the tree was opened in tree mode");
