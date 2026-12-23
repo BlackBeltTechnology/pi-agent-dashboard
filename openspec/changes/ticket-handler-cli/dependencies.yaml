@@ -3,6 +3,8 @@ blocked_by:
     reason: format, schemas and the first section of the lifecycle skill
   - change: add-ticket-api
     reason: every command wraps an operation of @blackbelt-technology/tix-api, including search; its fixture generator and test helpers are reused
+  - change: add-ticket-api-board-reads
+    reason: specifies the search excerpt that the 300-character cut of the snippet relies on
 not_blocked_by: []
 related:
   # its copy-only Commands block mirrors tix move/claim syntax; it calls the API, not tix
