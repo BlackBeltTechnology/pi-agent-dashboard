@@ -24,7 +24,7 @@ Source: the last 120 or so runs each of `CI` and `Nightly tests` on 2026-12-22 (
 | Test | Runs | Likely cause |
 |---|---|---|
 | `google-plugin` `setup-timing.test.ts` (4 cases) | 7 case-runs | Fake time advances while real file I/O is pending, so the 60 s step limit can expire first. `e969b0430` (2026-12-15) added one I/O yield per tick; it still failed on 12-21 and 12-22. The real I/O is `node:fs/promises` in `src/server/setup/capture.ts`. Failing cases: "59 s and 59.999 s pass", R5a "clears the terms", B176 "done is terminal too", "capture → wizardStep 4". |
-| `kb-extension` `git-provider-worker.test.ts` | 4 | Compares the text of two searches, but the footer and `details` include live state: forge sync (`forge syncing`) and commit indexing, which stops being awaited after `searchWaitMs` (2 s). The fixture's remote is a github.com URL, so forge sync may also start a real `gh`. |
+| `kb-extension` `git-provider-worker.test.ts` | 4 | Compares the text of two searches, but the footer and `details` include live state: forge sync (`forge syncing`) and commit indexing, which stops being awaited after `searchWaitMs` (2 s). The fixture's remote is a github.com URL, so forge sync also starts a real `gh`. Confirmed 2026-12-23: the CI log shows `forge syncing` against `forge unavailable: gh is not authenticated`. |
 | `client` `MentionPicker.test.tsx` | 1 | Checks focus once, right after the list appears; focus is set in a later effect. |
 | `automation-plugin` `home-folder-scope.test.ts` | 1 | Deletes its temp folder while queued run records may still be written (`ENOTEMPTY`). `drainRunStore()` in `run-store.ts` waits for them; other tests in the package already use it. |
 | `blender` `real-binary.test.ts` | 1 | The Blender reset in `beforeEach` runs under the default 10 s hook limit, and the first one includes Blender's start. The shared `afterAll` waits up to 15 s for shutdown under the same 10 s limit. |
@@ -37,7 +37,7 @@ Source: the last 120 or so runs each of `CI` and `Nightly tests` on 2026-12-22 (
 |---|---|---|
 | `kb-routes.test.ts` S60 | 2 | The reindex job ends in `error`, not `idle`. The test does not print `lastError`, so CI logs hide the reason. Could be a product bug. |
 | `kb-search-perf.test.ts` | 2 | `spawnedWorker` is false. Despite its name it means "the last job ran on a worker and ended ok", so a failed job looks the same as no worker. The harness collects the job log but does not return it. It may share a cause with S60. |
-| `client` `CardSectionsContext.focus.test.tsx` F7 | 1 | An element expected to be present is null. |
+| `client` `CardSectionsContext.focus.test.tsx` F7 | 1 | An element expected to be present is null. Found 2026-12-23: a click on the chip before its mount effect has run is lost, a product bug (change `fix-folder-banner-chip-lost-click`). |
 
 ## Decisions
 
@@ -64,6 +64,24 @@ Source: the last 120 or so runs each of `CI` and `Nightly tests` on 2026-12-22 (
 A run counts only if it reports the expected number of passed tests and none skipped.
 
 **Load.** "CPU load" means 6 `yes` processes per core. "Busy thread pool" means 8 parallel `crypto.pbkdf2` calls (400,000 rounds) started just before the step under test.
+
+## Measured
+
+Runs that passed, out of 10, under CPU load on the same Mac (2026-12-23). `develop` is `b74c67478`; the counts cover only the cases this change touches.
+
+| Test | `develop` | Branch |
+|---|---|---|
+| `event-wiring-core` #E26 | 0 | 10 |
+| `event-wiring-core` E10 (preferences) | 6 | 10 |
+| `kb-routes` "reflects new sources…" | 1 | 10 |
+| `large-resume-replay` E11, E12 | 5 rows failed, 1 or 2 runs each | 10 |
+| `query-worker-close` r3 case | 8 | 10 |
+| Blender `real-binary` (hook timeout) | 0 | 10 |
+| `inproc-bridge-wiring`, `render-module`, `store-persistence`, `setup-timing`, `git-provider-worker`, `MentionPicker`, `home-folder-scope`, `CardSectionsContext` F7, `kb-routes` S60, `kb-search-perf`, `knip-scan`, `biome-undeclared-dependencies` | 10 | 10 |
+
+CPU load alone does not trigger the causes in the last row. Those were shown by forcing the stated condition; the results are in `tasks.md`.
+
+`large-resume-replay` E3, F4, X4 and X6 still fail under this load on the branch, as F4, X4 and X6 do on `develop`. They use the fixed waits that `proposal.md` leaves out.
 
 ## Risks
 

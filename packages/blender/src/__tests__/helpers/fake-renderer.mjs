@@ -76,5 +76,6 @@ if (step.never) {
   const code = step.exit ?? 0;
   if (code === 0 && !step.partialBytes) fs.writeFileSync(out, png(width, height, step.bytes));
   record({ type: "end", n });
-  process.exit(code);
+  // stderr is a pipe, so writes are async on POSIX: exiting before they are flushed drops the last lines.
+  process.stderr.write("", () => process.exit(code));
 }

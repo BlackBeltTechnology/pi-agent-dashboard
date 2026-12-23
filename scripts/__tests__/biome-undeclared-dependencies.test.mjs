@@ -31,6 +31,12 @@ const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 const RULE = 'lint/correctness/noUndeclaredDependencies';
 
 /**
+ * Where the probe files go. Knip ignores every `generated` folder and Biome does not, so a parallel
+ * `knip-scan.test.mjs` run cannot report a probe as an unused file. Holds nothing else.
+ */
+const PROBE_DIR = join(REPO_ROOT, 'packages', 'demo-plugin', 'src', 'generated');
+
+/**
  * E15 is a `ci`-level scenario per the test plan. A repo-root Biome run over
  * ~2800 files, executed in parallel with every other project, starves unrelated
  * 5s-timeout tests. `npm run test:ci-scenarios` runs it alone.
@@ -114,10 +120,11 @@ describe('the oracle actually runs the rule (X4)', () => {
     // with `undeclared-import ... definitely-not-a-real-package-xyz` whenever the
     // two runs overlap. `packages/demo-plugin` is never packed and never checked,
     // and the rule is equally on there, so the anti-vacuity proof is unchanged.
-    const probe = join(REPO_ROOT, 'packages', 'demo-plugin', 'src', '__oracle_probe__.ts');
+    const probe = join(PROBE_DIR, '__oracle_probe__.ts');
     try {
+      mkdirSync(PROBE_DIR, { recursive: true });
       writeFileSync(probe, 'import "definitely-not-a-real-package-xyz";\nexport const a = 1;\n');
-      const found = lintDiagnostics(['lint', 'packages/demo-plugin/src/__oracle_probe__.ts']);
+      const found = lintDiagnostics(['lint', 'packages/demo-plugin/src/generated/__oracle_probe__.ts']);
       expect(found.length).toBeGreaterThan(0);
       expect(found[0].message).toContain('definitely-not-a-real-package-xyz');
     } finally {
@@ -203,7 +210,7 @@ describe('specification matches configuration (E18)', () => {
 // A PRIVATE, never-published workspace (same reasoning as the oracle probe above)
 // and a non-dot directory: Biome ignores dot-directories, which would make the
 // run a vacuous "0 files processed".
-const E11_DIR = join(REPO_ROOT, 'packages', 'demo-plugin', 'src', '__e11_probe__');
+const E11_DIR = join(PROBE_DIR, '__e11_probe__');
 
 describe('type-only import lint rule (E11)', () => {
   it('reports `import { Iface }` used only as a type as lint/style/useImportType at error severity', () => {
@@ -211,7 +218,7 @@ describe('type-only import lint rule (E11)', () => {
     writeFileSync(join(E11_DIR, 'x.ts'), 'export interface Iface {\n  a: number;\n}\n');
     writeFileSync(join(E11_DIR, 'y.ts'), 'import { Iface } from "./x.js";\nexport const v: Iface = { a: 1 };\n');
 
-    const res = spawnSync('npx', ['biome', 'lint', 'packages/demo-plugin/src/__e11_probe__/y.ts', '--reporter=json'], {
+    const res = spawnSync('npx', ['biome', 'lint', 'packages/demo-plugin/src/generated/__e11_probe__/y.ts', '--reporter=json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -230,6 +237,5 @@ describe('type-only import lint rule (E11)', () => {
 });
 
 afterEach(() => {
-  rmSync(join(REPO_ROOT, 'packages', 'demo-plugin', 'src', '__oracle_probe__.ts'), { force: true });
-  rmSync(E11_DIR, { recursive: true, force: true });
+  rmSync(PROBE_DIR, { recursive: true, force: true });
 });

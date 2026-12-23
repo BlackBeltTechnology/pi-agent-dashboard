@@ -10,7 +10,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { WebSocket } from "ws";
 import { createServer, type DashboardServer } from "../server.js";
 import { proofWebSocket } from "../test-support/local-credential-stamp.js";
@@ -521,7 +521,38 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
 
   // ── Skip-wipe decision table (test-plan #E11, #E12) ──────────────────────────
 
-  /** Cold-hydrate an ended session from a transcript; resolves once the store holds its events. */
+  /** Replay exits stay out of these cases: an idle or cap exit would send a reset of its own, which the reset checks would count. */
+  const bootForRegister = () => {
+    logSpy = vi.spyOn(console, "log");
+    return boot({ replayTimings: { idleMs: 5_000, capMs: 20_000, keepaliveMs: 50 } });
+  };
+  let logSpy: MockInstance<typeof console.log>;
+  const logLines = (prefix: string) => logSpy.mock.calls.filter((a) => String(a[0]).startsWith(prefix)).length;
+  const PATIENT_MS = 20_000;
+
+  /** The final batch of the subscribe arrived: this socket receives every later reset of its session. */
+  const subscribed = (h: BrowserHandle) => until(() => replayCount(h.msgs).some((m) => m.isLast), PATIENT_MS);
+
+  /**
+   * Send a register and wait until everything it broadcasts has reached `h`. "No reset" cannot be polled for: the server logs the
+   * wipe decision and sends the reset in one synchronous step, and frames arrive in order, so after a ping sent once the log line
+   * is seen, its pong proves that any reset is already in `h.msgs`.
+   */
+  async function registerSettled(b: WebSocket, sid: string, fields: Record<string, unknown>, h: BrowserHandle): Promise<void> {
+    const decision = `[replay] register ${sid} skipWipe=`;
+    const seen = logLines(decision);
+    register(b, sid, fields);
+    await until(() => logLines(decision) > seen, PATIENT_MS);
+    await new Promise<void>((resolve) => {
+      h.ws.once("pong", () => resolve());
+      h.ws.ping();
+    });
+  }
+
+  /** The first replay of `sid` ended with `replay_complete`: its exit flush is not mixed into a later subscribe. */
+  const replayCompleted = (sid: string) => until(() => logLines(`[replay] exit ${sid} cause=complete`) > 0, PATIENT_MS);
+
+  /** Cold-hydrate an ended session from a transcript; resolves once its subscriber received the stored events. */
   async function hydrate(
     sid: string,
     n: number,
@@ -533,8 +564,7 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
     c.server.sessionManager.update(sid, { status: "ended" } as any);
     const h = await browser();
     send(h.ws, { type: "subscribe", sessionId: sid });
-    await until(() => c.server.eventStore.hasEvents(sid), 5_000);
-    await wait(100); // fan-out + fingerprint settle
+    await subscribed(h);
     return { file, dir, leaf, h, stored: storeCount(c, sid) };
   }
 
@@ -546,8 +576,7 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
   ): Promise<boolean> {
     const b = await bridge();
     const resetsBefore = resets(hyd.h.msgs);
-    register(b, sid, { cwd: hyd.dir, sessionFile: hyd.file, ...fields });
-    await wait(200);
+    await registerSettled(b, sid, { cwd: hyd.dir, sessionFile: hyd.file, ...fields }, hyd.h);
     const skipped = storeCount(c, sid) === hyd.stored;
     expect(resets(hyd.h.msgs) - resetsBefore).toBe(skipped ? 0 : 1);
     if (!skipped) expect(storeCount(c, sid)).toBe(0);
@@ -556,66 +585,64 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
 
   // test-plan #E11 rows (a)–(i)
   it("E11 (a): bridge-learned count + leaf match skips the wipe (no reset, store kept)", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const b = await bridge();
     register(b, "e11a", { eventCount: 3, leafEntryId: "L3" });
     for (let i = 0; i < 3; i++) send(b, filler("e11a", i, true));
     replayComplete(b, "e11a");
-    await wait(150);
+    await replayCompleted("e11a");
     const h = await browser();
     send(h.ws, { type: "subscribe", sessionId: "e11a" });
-    await wait(150);
+    await subscribed(h);
     const before = resets(h.msgs);
-    register(b, "e11a", { eventCount: 3, leafEntryId: "L3" });
-    await wait(150);
+    await registerSettled(b, "e11a", { eventCount: 3, leafEntryId: "L3" }, h);
     expect(storeCount(c, "e11a")).toBe(3);
     expect(resets(h.msgs)).toBe(before);
   });
 
   it("E11 (b): an old bridge (no leafEntryId) with a matching count wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const b = await bridge();
     register(b, "e11b", { eventCount: 3 });
     for (let i = 0; i < 3; i++) send(b, filler("e11b", i));
     replayComplete(b, "e11b");
-    await wait(150);
+    await replayCompleted("e11b");
     const h = await browser();
     send(h.ws, { type: "subscribe", sessionId: "e11b" });
-    await wait(150);
+    await subscribed(h);
     const before = resets(h.msgs);
-    register(b, "e11b", { eventCount: 3 });
-    await wait(150);
+    await registerSettled(b, "e11b", { eventCount: 3 }, h);
     expect(storeCount(c, "e11b")).toBe(0);
     expect(resets(h.msgs)).toBe(before + 1);
   });
 
   it("E11 (c): hydration-learned fingerprint (count + leaf + liveTailOpen:false, store untouched) skips the wipe", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11c", 6);
     expect(hyd.stored).toBeGreaterThan(0);
     expect(await registerAfterHydration("e11c", hyd, { eventCount: 6, leafEntryId: hyd.leaf, liveTailOpen: false })).toBe(true);
   });
 
   it("E11 (d): a different leaf wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11d", 6);
     expect(await registerAfterHydration("e11d", hyd, { eventCount: 6, leafEntryId: "other", liveTailOpen: false })).toBe(false);
   });
 
   it("E11 (e): liveTailOpen:true wipes (the live replay keeps open calls open)", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11e", 6);
     expect(await registerAfterHydration("e11e", hyd, { eventCount: 6, leafEntryId: hyd.leaf, liveTailOpen: true })).toBe(false);
   });
 
   it("E11 (f): liveTailOpen absent wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11f", 6);
     expect(await registerAfterHydration("e11f", hyd, { eventCount: 6, leafEntryId: hyd.leaf })).toBe(false);
   });
 
   it("E11 (g): an event inserted after the hydration (e.g. a heal event) wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11g", 6);
     c.server.eventStore.insertEvent("e11g", { eventType: "tool_execution_end", timestamp: Date.now(), data: { toolCallId: "z" } } as any);
     hyd.stored = storeCount(c, "e11g");
@@ -623,13 +650,13 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
   });
 
   it("E11 (h): a transcript without a resolvable leaf records no fingerprint ⇒ wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("noid-e11h", 6, { noIds: true });
     expect(await registerAfterHydration("noid-e11h", hyd, { eventCount: 6, leafEntryId: "e5", liveTailOpen: false })).toBe(false);
   });
 
   it("E11 (i): eventCount absent wipes", async () => {
-    c = await boot();
+    c = await bootForRegister();
     const hyd = await hydrate("e11i", 6);
     expect(await registerAfterHydration("e11i", hyd, { leafEntryId: hyd.leaf, liveTailOpen: false })).toBe(false);
   });
@@ -642,7 +669,7 @@ describe("fix-large-session-resume-replay — replay mode, exits and flush", () 
     ["length 129", "z".repeat(129), "z".repeat(129), false],
     ["a number", "x", 42, false],
   ] as const)("E12: leafEntryId validation — %s", async (_name, fileLeaf, sent, eligible) => {
-    c = await boot();
+    c = await bootForRegister();
     const sid = `e12-${String(_name).replace(/\W/g, "")}`;
     const hyd = await hydrate(sid, 4, { leafId: fileLeaf });
     expect(hyd.leaf).toBe(fileLeaf);
