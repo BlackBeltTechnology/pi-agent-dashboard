@@ -1,6 +1,7 @@
 /** Finding the tree (spec "Opening finds the tickets tree") and the handle. */
 import { isAbsolute, normalize, parse } from "node:path";
 import { attach, fetch } from "./attach.js";
+import { board } from "./board.js";
 import { newTicket } from "./create.js";
 import { edit } from "./edit.js";
 import { asIo, cancelled, TicketError, usage } from "./errors.js";
@@ -8,6 +9,7 @@ import { checkOptions, checkRef } from "./guards.js";
 import { link, unlink } from "./links.js";
 import { note } from "./note.js";
 import { Operation, type Tree } from "./operation.js";
+import { preview } from "./preview.js";
 import { list, show } from "./read.js";
 import { resolve } from "./resolve.js";
 import type { Seams } from "./seams.js";
@@ -83,6 +85,8 @@ function handle(tree: Tree): Tickets {
     list: (options, call) => run(call, (op) => list(op, options)),
     search: (query, options, call) => run(call, (op) => search(op, query, options)),
     show: (key, call) => run(call, (op) => show(op, key)),
+    board: (options, call) => run(call, (op) => board(op, options)),
+    preview: (key, call) => run(call, (op) => preview(op, key)),
     new: (type, title, options, call) => run(call, (op) => newTicket(op, type, title, options)),
     claim: (key, options, call) => run(call, (op) => claim(op, key, options)),
     next: (options, call) => run(call, (op) => next(op, options)),

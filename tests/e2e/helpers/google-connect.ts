@@ -8,7 +8,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures.js";
 import { BASE_URL, DASHBOARD_PORT, harnessProject, REPO_ROOT } from "../lifecycle.js";
 import { FAKE_GOOGLE_BASE, fakeGoogleConsent, fakeGoogleControl, startFakeGoogle } from "./fake-google.js";
@@ -189,11 +189,17 @@ export async function routeReturnPageSignIn(context: BrowserContext, cid: string
   return seen;
 }
 
-/** Open the Connect dialog, pick nothing special, press Continue; resolves with the popup Google opened. */
+/** Tick Calendar + Drive: a new connect preselects nothing, and the harness browser (remote) cannot use built-in Gmail. */
+export async function tickProducts(dialog: Locator): Promise<void> {
+  for (const p of ["calendar", "drive"]) await dialog.getByTestId(`google-product-check-${p}`).check();
+}
+
+/** Open the Connect dialog, tick Calendar + Drive, press Continue; resolves with the popup Google opened. */
 export async function continueWithGoogle(page: Page): Promise<Page> {
   await page.getByTestId("google-connect").click();
   const dialog = page.getByTestId("google-connect-dialog");
   await expect(dialog).toBeVisible();
+  await tickProducts(dialog);
   const popup = page.context().waitForEvent("page");
   await dialog.getByTestId("google-continue").click();
   return popup;

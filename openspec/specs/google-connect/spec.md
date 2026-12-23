@@ -81,11 +81,15 @@ When adding an account, the client SHALL be chosen in this order: the client nam
 - **THEN** the request fails with `client_required`
 
 ### Requirement: Connect dialog
-Adding an account SHALL happen in a modal dialog with one screen: product checkboxes (read level to start), three short data-use lines with a privacy-policy link, and "Continue with Google". While no own client exists and the built-in app is available, the dialog SHALL show no email or client field and Google's own account chooser SHALL pick the account.
+Adding an account SHALL happen in a modal dialog with one screen: product checkboxes (none ticked, read level to start), three short data-use lines with a privacy-policy link, and "Continue with Google". While no own client exists and the built-in app is available, the dialog SHALL show no email or client field and Google's own account chooser SHALL pick the account.
 
 #### Scenario: Casual user connects another Google account
 - **WHEN** two accounts are connected, the built-in app is available, and the user clicks "Connect another Google account", ticks Gmail and Drive and picks `someone@gmail.com` on Google's page
 - **THEN** a third account is listed with Gmail at read level and Drive at files level, without any email or client input in the dashboard
+
+#### Scenario: Nothing is preselected
+- **WHEN** the user opens the dialog to connect a new account
+- **THEN** no product is ticked, and "Continue with Google" stays disabled until the user ticks one
 
 ### Requirement: Connect dialog waits for Google
 While Google's page is open, the connect dialog SHALL show a waiting state with the pasted-redirect fallback folded away, then the result.

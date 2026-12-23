@@ -66,6 +66,8 @@ describe("the public types", () => {
       expectTypeOf(await tickets.list({ status: "todo", filters: [{ field: "rank", op: "gte", value: 1 }] }, call)).toEqualTypeOf<api.ListResult>();
       expectTypeOf(await tickets.search("x", { limit: 3 }, call)).toEqualTypeOf<api.SearchResult>();
       expectTypeOf(await tickets.show("T-1", call)).toEqualTypeOf<api.ShowResult>();
+      expectTypeOf(await tickets.board({ keys: ["T-1"] }, call)).toEqualTypeOf<api.BoardResult>();
+      expectTypeOf(await tickets.preview("T-1", call)).toEqualTypeOf<api.PreviewResult>();
       expectTypeOf(await tickets.new("Task", "x", { parent: "T-1", confirmDone: true }, call)).toEqualTypeOf<api.NewResult>();
       expectTypeOf(await tickets.claim("T-1", { force: true }, call)).toEqualTypeOf<api.TicketResult>();
       expectTypeOf(await tickets.next({ component: "x" }, call)).toEqualTypeOf<api.NextResult>();

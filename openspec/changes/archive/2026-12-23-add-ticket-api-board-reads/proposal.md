@@ -14,7 +14,9 @@ In `@blackbelt-technology/tix-api/api` only:
 - **New read operation `preview(key)`**: a shortened ticket (description, relations, latest comments) for a ticket whose `show` result is too large, without reading `events.jsonl` (D3).
 - **Parallel file reads** for `board` over the whole tree, and for `list`, whose result does not change (D4).
 
-Non-goals: any write; a change to the result of `list`, `show` or `search`; watching files, caching or a done window (the board's own work); sync data (`add-ticket-api-two-way-sync`); new `tix` commands.
+Non-goals: any write; a change to the result of `list`, `show` or `search`, except the split emoji in a search excerpt (D5); watching files, caching or a done window (the board's own work); sync data (`add-ticket-api-two-way-sync`); new `tix` commands.
+
+It also writes down one existing behaviour, and fixes a cut that can split an emoji: the `snippet` of a search hit is a short one-line excerpt around the match (D5). `ticket_search` and `tix search` cut it at 300 characters and rely on the match being inside.
 
 ## Capabilities
 
@@ -24,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read agrees with list", "Board config", "Board config tones", "Board read with an unusable config", "Unreadable tickets", "Board read by keys", "Ticket preview", "Ticket preview limits" and "Whole-tree reads run in parallel".
+- `ticket-api` (introduced by `add-ticket-api`, not yet under `openspec/specs/`): adds "Board read", "Board read agrees with list", "Board config", "Board read with an unusable config", "Unreadable tickets", "Board read by keys", "Ticket preview", "Ticket preview limits", "Whole-tree reads run in parallel" and "Search result excerpt".
 
 ## Discipline Skills
 
@@ -34,7 +36,7 @@ None.
 
 ## Shipping
 
-Group **Ticketing**, after `add-ticket-api` and before `add-ticket-boardui` (declared in `dependencies.yaml`). `ticket-handler-cli` and `add-ticket-handling-tool` do not wait for it. Own pull request.
+Group **Ticketing**, after `add-ticket-api` and before `add-ticket-boardui` (declared in `dependencies.yaml`). `ticket-handler-cli` and `add-ticket-handling-tool` wait for it too, because they rely on the search excerpt (D5). Own pull request.
 
 ## Impact
 

@@ -550,6 +550,7 @@ describe("test-plan #E11 — unverified-app notice while a sign-in waits", () =>
     }
     fireEvent.click(await screen.findByTestId("google-connect"));
     fireEvent.change(await screen.findByTestId("google-signin-with"), { target: { value: "own:bb" } });
+    fireEvent.click(screen.getByTestId("google-product-check-calendar"));
     fireEvent.click(screen.getByTestId("google-continue"));
     await screen.findByTestId("google-waiting");
   }

@@ -6,7 +6,7 @@ The package holds:
 
 - `schemas/`: the initial JSON Schemas (2020-12), one per kind, plus the meta-schema a repo's own schemas must pass (`meta.json`) and the diagnostic catalogue (`rules.json`). A repo copies the eight kinds to `tickets/.schema/` and owns them from then on.
 - `templates/`: `config.yaml`, the schema binding, the guide, and the lines for the root `.gitattributes` and `.lfsconfig`.
-- the ticket operations (`./api`): list, show, search, new, claim, move, link, note, attach, edit, resolve, validate and the rest, as functions.
+- the ticket operations (`./api`): list, show, board, preview, search, new, claim, move, link, note, attach, edit, resolve, validate and the rest, as functions.
 - the format core: a pure library that parses, folds, derives and checks a tree. It opens no file and no connection.
 
 ## Operations
@@ -37,11 +37,27 @@ const { hits } = await tickets.search("login timeout", { filters: [{ field: "sta
 - **`edit` with `expect`** (the `revision` of `show`) fails with `stale` when the ticket changed since. Comments and attachments do not count.
 - **`search` needs no setup.** It keeps an index in the git directory of the checkout and brings it up to date itself.
 
+### For a board
+
+```js
+const tickets = await openTickets({ root: "/abs/repo", mode: "tree" }); // reads need no identity
+
+const { config, tickets: cards, unreadable, missing } = await tickets.board();
+const changed = await tickets.board({ keys: ["JNG-7"] });                // after a file changed
+const { show, partial } = await tickets.preview("JNG-7");                // when `show` is too large
+```
+
+- **`board`** returns the workflow a board needs (`config`: active states with their categories, labels, ranks, active priorities, former names) and one record per ticket, from one read. A record is the ticket's `list` entry plus `relationCount` and `commentCount`. `status`, `type` and `priority` are as written: look a former name up in `config.formerNames`.
+- **Tickets without a record** are in `unreadable`. The reason never quotes the ticket. With `keys`, only those tickets are read, and a key without a folder is in `missing`.
+- **A config that cannot be used** rejects with `validation-failed` and the same `details.cause` as a search.
+- **`preview`** returns the description cut before 16,000 characters, the relations and the latest 20 comments, each cut before 4,000 characters and then marked `shortened`. `partial` says what is missing. A relation has its `url` only when its key is of another repository. It checks nothing against the events.
+
 ### In a server
 
+- **Run `board` in a worker thread.** Tickets are read 32 at a time, but parsing some thousand of them keeps a thread busy for about a second. `board({ keys })` takes milliseconds.
 - **Authorisation is yours.** The API checks the form of every value (keys, ids, paths, URLs, refs), never whether a user may do something.
 - **Ticket text is untrusted.** Titles, comments and search snippets come from whoever could write to the repository. Escape them for a page, and mark them as data for a model.
-- **Run `validate` and `resolve` on large trees in a worker thread.** The check of a tree is synchronous and takes seconds for some thousand tickets. `list` reads every ticket and blocks for a few hundred milliseconds there. `show` and the other operations are short. `search` yields while it builds its index.
+- **Run `validate` and `resolve` on large trees in a worker thread.** The check of a tree is synchronous and takes seconds for some thousand tickets. `list` reads every ticket too, without blocking for long at a time. `show` and the other operations are short. `search` yields while it builds its index.
 - **Terminate only workers that read.** A worker that is stopped while it writes keeps the lock for two minutes, and a write to several tickets then needs `validate({ fixDerived: true })`. Cancel writes with their `signal`.
 - **Keep `tickets/` out of other text indexes**, such as a project knowledge base, so that tickets are found in one place.
 

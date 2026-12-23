@@ -136,7 +136,7 @@ export async function next(op: Operation, options: NextOptions = {}): Promise<Ne
       const claimed = new Set(registry?.claims().filter((c) => c.worktree !== op.tree.root).map((c) => c.key));
       const isFree = (assignee: string) => ["", person].includes(assigneeOf(rules, assignee));
 
-      const candidates = (await readStates(op, rules, false)).flatMap(({ key, summary }) =>
+      const candidates = (await readStates(op, rules)).flatMap(({ key, summary }) =>
         summary &&
         model.states.currentName(summary.status) === ready &&
         isFree(summary.assignee) &&

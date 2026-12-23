@@ -35,9 +35,15 @@ async function page(initial: S, routes: Parameters<typeof mockApi>[0] = {}) {
   return { api, box };
 }
 const dialog = () => screen.getByRole("dialog");
-const openConnect = async () => {
+/** Opens the dialog and ticks `products` (nothing is preselected; a product this browser cannot use stays off). */
+const openConnect = async (products: readonly string[] = ["gmail", "calendar", "drive"]) => {
   fireEvent.click(screen.getByTestId("google-connect"));
-  return screen.findByRole("dialog");
+  const dlg = await screen.findByRole("dialog");
+  for (const p of products) {
+    const box = within(dlg).queryByTestId(`google-product-check-${p}`) as HTMLInputElement | null;
+    if (box && !box.disabled) fireEvent.click(box);
+  }
+  return dlg;
 };
 const cont = () => screen.getByTestId("google-continue") as HTMLButtonElement;
 const waitingUp = async () => {
@@ -49,7 +55,7 @@ const openFold = () => fireEvent.click(screen.getByTestId("google-fallback-toggl
 describe("#A49 connect dialog", () => {
   it("one screen: 8 product checkboxes, 3 data-use lines, privacy link, Continue; no email field, no client select; sends every product at its read level", async () => {
     const { api } = await page(state());
-    const dlg = await openConnect();
+    const dlg = await openConnect([]);
     expect(dlg.getAttribute("aria-modal")).toBe("true");
     const boxes = within(dlg).getAllByRole("checkbox");
     expect(boxes.map((b) => (b.closest("label") as HTMLElement).textContent?.trim())).toEqual(["Gmail", "Calendar", "Drive", "Docs", "Sheets", "Slides", "Tasks", "Contacts"]);
@@ -85,7 +91,7 @@ describe("#A50 connect another account", () => {
   it("two accounts connected, built-in available in a local browser: Gmail + Drive ticked, Continue sends them with no email or client field ever rendered", async () => {
     const { api } = await page(state({ accounts: [acct({ email: "one@x.com" }), acct({ email: "two@x.com" })] }));
     expect(screen.getByTestId("google-connect").textContent).toBe("Connect another Google account");
-    const dlg = await openConnect();
+    const dlg = await openConnect([]);
     const noIdentityField = () => {
       expect(within(dlg).queryByTestId("google-work-email")).toBeNull();
       expect(within(dlg).queryByTestId("google-signin-with")).toBeNull();
@@ -94,10 +100,8 @@ describe("#A50 connect another account", () => {
       expect(dlg.querySelector('input[type="email"], select')).toBeNull();
     };
     noIdentityField();
-    // Gmail, Calendar and Drive are preselected: end with exactly Gmail + Drive ticked.
     const check = (p: string) => within(dlg).getByTestId(`google-product-check-${p}`) as HTMLInputElement;
-    for (const p of ["gmail", "drive"]) if (!check(p).checked) fireEvent.click(check(p));
-    if (check("calendar").checked) fireEvent.click(check("calendar"));
+    for (const p of ["gmail", "drive"]) fireEvent.click(check(p));
     expect(["gmail", "calendar", "drive"].map((p) => check(p).checked)).toEqual([true, false, true]);
     noIdentityField();
     await waitingUp();
@@ -109,8 +113,9 @@ describe("#A50 connect another account", () => {
 describe("#A51 nothing ticked", () => {
   it("Continue is disabled and no request is sent", async () => {
     const { api } = await page(state());
-    const dlg = await openConnect();
-    for (const b of within(dlg).getAllByRole("checkbox")) if ((b as HTMLInputElement).checked) fireEvent.click(b);
+    const dlg = await openConnect([]);
+    // Every product starts off, as the privacy policy and the Google verification form say.
+    for (const b of within(dlg).getAllByRole("checkbox")) expect((b as HTMLInputElement).checked).toBe(false);
     expect(cont().disabled).toBe(true);
     fireEvent.click(cont());
     expect(api.calls(POST_ACCOUNTS)).toHaveLength(0);
