@@ -92,6 +92,9 @@ describe("bundled server ships the pi runtime (E10)", () => {
       // See change: edit-office-in-pane-with-craft-web.
       "craft-apps",
       "nano-banana",
+      // ticket-boardui-plugin depends on tix-api (the ticket library, not a plugin).
+      // See change: add-ticket-boardui.
+      "tix-api",
       // trust-core source export the server imports for the pipeline-trust approval path.
       // See change: dashboard-grant-pipeline-trust (D1).
       "openspec-pipeline",

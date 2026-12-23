@@ -93,6 +93,7 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/plugins/skill-atlas/", reason: "derived UI view over getpi_resources (skill relation graph); agents read skills directly" },
   // add-agent-teams-core: team state and mail bodies; team control is the lead's tool surface, never an MCP/LLM REST action.
   { pattern: "/api/plugins/agent-teams/", reason: "team/mail/task state of live sessions; read-only UI snapshot, control is via the lead's in-session tools" },
+  { pattern: "/api/plugins/ticket-boardui/", reason: "view model of the ticket board page; agents read tickets with `tix` or its library" },
   { pattern: "/api/plugins/team/", reason: "per-user team app API (personas, projects, conversations); owner-gated, UI-only" },
   { pattern: "/api/plugins/gmail/", reason: "Google account sign-in, levels and revoke; credential-bearing, UI-only" },
   { pattern: "/api/plugins/google/", reason: "Google accounts, OAuth clients, consent and token leases; credential-bearing, UI-only" },

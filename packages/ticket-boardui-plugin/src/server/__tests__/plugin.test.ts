@@ -1,4 +1,7 @@
-/** The registered plugin on real files: live updates, tiers, and what it never does (test-plan E21–E23, E27, E58, F1). */
+/**
+ * The registered plugin on real files: live updates, tiers, and what it never does (test-plan E21–E23, E27, E58, F1).
+ * @structural-pin reads the plugin package.json manifest and its server sources: the declared route tiers and the absence of writes are the contract under test
+ */
 import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";

@@ -83,6 +83,9 @@
     },
     {
       "package": "skill-search-settings-plugin"
+    },
+    {
+      "package": "ticket-boardui-plugin"
     }
   ],
   "exclude": {}
