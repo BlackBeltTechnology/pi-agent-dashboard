@@ -18,9 +18,8 @@ it("removes whole control strings, whatever the version of Node does (E110)", ()
   expect(shown(`a ${E}]0;never ended`)).toBe("a ]0;never ended");
 });
 
-it("takes linear time for introducers without an end", () => {
-  const start = performance.now();
-  shown("\u001B]".repeat(200_000));
-  shown("\u009Dx".repeat(200_000));
-  expect(performance.now() - start).toBeLessThan(5_000);
+// A pattern that looks for the end from every introducer would run into the test's time limit.
+it("copes with many introducers without an end", () => {
+  expect(shown("\u001B]".repeat(200_000))).toHaveLength(300);
+  expect(shown("\u009Dx".repeat(200_000))).toHaveLength(300);
 });
