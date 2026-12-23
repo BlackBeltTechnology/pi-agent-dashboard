@@ -32,6 +32,7 @@ Names carry test-plan ids (`E12`, `X3`, `S4`, `A7`). Real temporary repos, fake 
 | `search-quality.test.ts` | Hit rates on 300 real tickets. See change: add-ticket-api. |
 | `search.budget.test.ts` | Search times + cancelling (nightly). See change: add-ticket-api. |
 | `search.test.ts` | Ranking, filters, snippets, config errors. See change: add-ticket-api. |
+| `test-support.test.ts` | The shared fixtures themselves. See change: add-ticket-api. |
 | `validate.test.ts` | Checks, comparison base, `--fix-derived`. See change: add-ticket-api. |
 | `worker.test.ts` | Worker threads; terminated lock holder. See change: add-ticket-api. |
 | `write-transaction.test.ts` | Restore, journal, clock, confinement. See change: add-ticket-api. |
