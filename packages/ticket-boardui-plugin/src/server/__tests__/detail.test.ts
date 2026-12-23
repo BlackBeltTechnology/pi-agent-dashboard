@@ -55,6 +55,7 @@ describe("limits", () => {
     const dropped = server.details.detail(cwd, "T-9", gone.signal);
     const late = Array.from({ length: 15 }, () => server.details.detail(cwd, "T-2", new AbortController().signal));
     expect(await ticket("T-2")).toMatchObject({ status: 503, body: { code: "busy" } });
+    expect(server.logs.filter((l) => l.startsWith("detail busy"))).toEqual([`detail busy folder=${cwd} key=T-2: the queue is full`]);
     gone.abort();
     expect(await dropped).toEqual({ kind: "cancelled" });
     signal.abort();
