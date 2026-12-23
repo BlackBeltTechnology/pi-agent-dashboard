@@ -21,3 +21,8 @@ When an OAuth provider is configured, the sign-in gate SHALL let a `POST` to exa
 #### Scenario: Look-alike path
 - **WHEN** a signed-out local caller sends `POST /mcpx`
 - **THEN** the sign-in gate SHALL refuse the request
+
+#### Scenario: Credential rotation does not lock out valid sessions
+- **WHEN** a local caller exceeds the per-address failure ceiling by rotating invalid credentials
+- **THEN** that caller SHALL be throttled
+- **AND** a local session presenting a valid credential SHALL still be served

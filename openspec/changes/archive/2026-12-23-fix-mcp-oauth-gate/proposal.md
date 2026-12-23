@@ -7,13 +7,14 @@ With any provider under `auth.providers`, every local pi session shows the dashb
 ## What Changes
 
 - The OAuth hook skips `POST` on exactly `/mcp`, `/mcp/observe` and `/mcp/control` for a genuinely-local caller (loopback, no forwarding header). The plugin's bearer check still runs on every request, and the request is not marked authenticated.
+- The `/mcp` failure throttle no longer refuses a request that carries a valid token.
 
 Out of scope: relayed (tunnel) and off-box callers. They keep the sign-in requirement; a paired device already passes through the bearer hook. This is narrower than the `bypassUrls: ["/mcp"]` workaround, which opens the path by prefix and to every origin.
 
 ## Impact
 
 - Security: an unauthenticated local caller now gets the plugin's 401 instead of the hook's 401. No tool runs without a valid token. A relay that adds no forwarding header looks local and also reaches the token check, as it already does on a server without OAuth.
-- Lockout: `/mcp` refuses an IP for 60 s after 100 failed attempts. An unauthenticated local process can now trigger that with OAuth on, as it already can without OAuth; paired devices arriving through a tunnel share the loopback IP. Follow-up: check the token before applying the per-IP ceiling.
+- Lockout: `/mcp` refuses an IP for 60 s after 100 failed attempts, and every local session shares one IP. The token is now checked before that verdict applies, so a flood of bad tokens cannot lock out a valid session. A throttled caller costs one token comparison per request; a valid request clears the IP counter, as before.
 - Unchanged limit: with local proof required, MCP tools that go through control-tier REST routes may still be refused by those routes, with or without OAuth.
 - Compatibility: no config or protocol change; an existing `bypassUrls` entry keeps working and can be removed.
 - Migration: none. Rollback: revert the commit.

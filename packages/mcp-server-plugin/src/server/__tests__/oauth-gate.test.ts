@@ -80,6 +80,13 @@ describe("/mcp behind the OAuth hook", () => {
     expect(res.headers["www-authenticate"]).toBe("Bearer");
   });
 
+  it("a flood of bad tokens is throttled without locking out a valid session", async () => {
+    let last = await call("/mcp", { headers: { authorization: "Bearer guess-0" } });
+    for (let i = 1; i <= 100; i++) last = await call("/mcp", { headers: { authorization: `Bearer guess-${i}` } });
+    expect(last.statusCode).toBe(429);
+    expect((await call("/mcp")).statusCode).toBe(200);
+  });
+
   it.each([
     ["relayed through a tunnel", "127.0.0.1", { "x-forwarded-for": "203.0.113.5" }],
     ["off-box", "203.0.113.5", {}],
