@@ -8,6 +8,10 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, ...BUDGET_TEST_EXCLUDE],
     environment: "node",
     pool: "forks",
+    // These tests start processes or do heavy file I/O; the 5 s default is too short under
+    // fork contention. Contention headroom, not a hang budget.
+    // See change: fix-recurring-flaky-tests.
+    testTimeout: 30_000,
     // Serial on purpose: these tests share the extension's reindex state.
     // A distinct groupOrder is REQUIRED — the root runner refuses to group two
     // projects that disagree on maxWorkers under the same order.

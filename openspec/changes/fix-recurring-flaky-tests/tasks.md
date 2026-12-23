@@ -4,7 +4,7 @@ Read "Running the tests" in `design.md` first: some files are skipped silently w
 
 ## 1. Proven causes
 
-- [ ] 1.1 Set `testTimeout: 30_000` in the `vitest.config.ts` of `kb`, `kb-extension`, `kb-plugin`, `google-plugin` and `agent-teams-plugin`
+- [x] 1.1 Set `testTimeout: 30_000` in the `vitest.config.ts` of `kb`, `kb-extension`, `kb-plugin`, `google-plugin` and `agent-teams-plugin`
 - [ ] 1.2 `packages/agent-teams-plugin/src/bridge/__tests__/inproc-bridge-wiring.test.ts`: poll `double.spawnRequests` with a 20 s limit instead of 40 turns, and poll for the second hello instead of the 30 ms sleep. Input: busy thread pool. Trigger: spawn command. Observable: 1 spawn request with 1 factory, 10 of 10 (test-plan #X1)
 - [ ] 1.3 `packages/blender/src/__tests__/helpers/fake-renderer.mjs`: exit only after stderr is flushed. It needs only Node, so run it 300 times in a `node:26` Linux container before and after. Input: 200 lines, exit 1. Trigger: start. Observable: last line received 300 of 300; `render-module.test.ts` stays green (test-plan #X2)
 - [ ] 1.4 `packages/kb-plugin/src/server/__tests__/helpers/kb-routes-harness.ts`: raise the `pollStats` limit from 4 s to 20 s
