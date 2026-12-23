@@ -90,7 +90,7 @@ An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL
 - **THEN** `[lfs]` SHALL hold exactly one `fetchexclude` key with the value `big/**,tickets/**`
 
 #### Scenario: Re-run keeps the LFS server
-- **WHEN** `.lfsconfig` holds `url = https://lfs.example.com/r.git/info/lfs` and `tix init` runs without `--lfs-url`
+- **WHEN** `.lfsconfig` holds `url = https://lfs.example.com/r.git/info/lfs` and `fetchexclude = tickets/**`, and `tix init` runs without `--lfs-url`
 - **THEN** `.lfsconfig` SHALL be byte-identical afterwards
 
 #### Scenario: Other LFS content warned about
@@ -118,5 +118,5 @@ An existing `fetchexclude` whose comma list lacks the literal `tickets/**` SHALL
 - **THEN** it SHALL fail with `conflict` naming both URLs and leave every file unchanged
 
 #### Scenario: Same URL again
-- **WHEN** `tix init --lfs-url <url>` runs and `.lfsconfig` already holds `url = <url>`
+- **WHEN** `tix init --lfs-url <url>` runs and `.lfsconfig` already holds `url = <url>` and `fetchexclude = tickets/**`
 - **THEN** `.lfsconfig` SHALL be byte-identical afterwards

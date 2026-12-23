@@ -1,6 +1,6 @@
 /** What the worktrees of one clone share in `<git-common-dir>/tix/`: reserved keys and claims (design D4). */
 import { join } from "node:path";
-import { asIo } from "./errors.js";
+import { asIo, TicketError } from "./errors.js";
 import { Lock } from "./lock.js";
 import type { Operation } from "./operation.js";
 
@@ -35,8 +35,11 @@ export class Registry {
   private readonly op: Operation;
   private readonly directory: string;
 
-  private constructor(op: Operation, directory: string) {
+  private readonly lock: Lock;
+
+  private constructor(op: Operation, directory: string, lock: Lock) {
     this.op = op;
+    this.lock = lock;
     this.directory = directory;
   }
 
@@ -46,7 +49,7 @@ export class Registry {
     const directory = sharedDirectory(op);
     const lock = await Lock.acquire(op, join(directory, "keys.lock"), directory);
     try {
-      return await run(new Registry(op, directory));
+      return await run(new Registry(op, directory, lock));
     } finally {
       await lock.release();
     }
@@ -73,6 +76,7 @@ export class Registry {
   private write(name: string, list: readonly object[]): void {
     const { fs } = this.op.seams;
     const path = join(this.directory, name);
+    if (!this.lock.isHeld()) throw new TicketError("lock-busy", "the lock on the shared registry was taken over by another process");
     const text = list.map((entry) => `${JSON.stringify(entry)}\n`).join("");
     try {
       fs.write(`${path}.tix-tmp`, text);

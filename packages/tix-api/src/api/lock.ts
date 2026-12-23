@@ -139,11 +139,8 @@ export class Lock {
       if (stat && stat.type !== "file") throw new TicketError("io", `${path} is no regular file`);
       const holder = stat && readRecord(seams, path);
       // Replaced between the two looks: the age belongs to the old lock.
-      if (stat && fs.stat(path)?.signature !== stat.signature && clock.now() - start < timeout) {
-        await clock.sleep(1, op.abortSignal);
-        continue;
-      }
-      if (stat && broken < MOST_BROKEN && isStale(seams, holder, stat.mtimeMs)) {
+      const isSame = stat && fs.stat(path)?.signature === stat.signature;
+      if (stat && isSame && broken < MOST_BROKEN && isStale(seams, holder, stat.mtimeMs)) {
         broken++;
         await breakLock(seams, path, holder?.token, brokenDirectory);
         continue;

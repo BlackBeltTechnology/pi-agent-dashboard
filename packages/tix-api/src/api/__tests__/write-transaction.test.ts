@@ -192,6 +192,17 @@ describe("a failing write", () => {
     }
   });
 
+  it("a damaged journal of another checkout is left to that checkout", async () => {
+    const world = await linked();
+    world.writeRegistry("claims", []);
+    const path = join(world.sharedDirectory, "journal-x");
+    writeFileSync(path, JSON.stringify({ checkout: "/another/checkout/.git", folders: [null] }));
+    const tickets = await world.open();
+    await tickets.note("T-1", "x");
+    await tickets.validate({ fixDerived: true });
+    expect(existsSync(path)).toBe(true);
+  });
+
   it("a line torn inside a character is completed from the journal", async () => {
     const world = await linked();
     await runProcess(world, { call: ["link", "T-1", { rel: "blocks", key: "T-2" }], stop: { after: "T-1/events.jsonl", how: "kill" } }).outcome;

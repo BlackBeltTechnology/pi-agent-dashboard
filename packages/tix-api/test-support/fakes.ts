@@ -94,11 +94,11 @@ export function fakeSeams({ fs, exec, env, clock = new FakeClock(), ...rest }: S
     fs: {
       ...files,
       read: (path) => {
-        reads.push(path);
+        reads.push(path.replaceAll("\\", "/"));
         return files.read(path);
       },
       chunks: (path) => {
-        reads.push(path);
+        reads.push(path.replaceAll("\\", "/"));
         return files.chunks(path);
       },
     },

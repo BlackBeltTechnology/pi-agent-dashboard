@@ -33,6 +33,8 @@ const isBusy = (error: unknown): boolean => [5, 6].includes(errorCode(error));
 /** `SQLITE_CORRUPT`, `SQLITE_NOTADB`, or a table that is not as this layout has it (`SQLITE_ERROR`). */
 const isDamaged = (error: unknown): boolean => [1, 11, 26].includes(errorCode(error));
 
+const isEnvironmental = (error: unknown): boolean => typeof (error as { errcode?: unknown }).errcode === "number" || typeof (error as { syscall?: unknown }).syscall === "string";
+
 export interface TicketIndex {
   database: DatabaseSync;
   /** The index does not show the files as they are now. */
@@ -74,7 +76,8 @@ async function openIndex(op: Operation): Promise<TicketIndex> {
     const path = databasePath(op.tree.gitDir);
     for (const attempt of [0, 1]) {
       const index = await openFile(op, open, path).catch((error: unknown) => {
-        if (error instanceof TicketError) throw error;
+        // Anything but a failure of SQLite or the file system is a bug, not a reason to do without the file.
+        if (!isEnvironmental(error)) throw error;
         if (attempt === 0 && isDamaged(error) && removeFile(op, path)) return "again" as const;
         // Not writable, full or damaged beyond repair: a private index gives the same answer.
         return undefined;
@@ -215,6 +218,8 @@ async function update(op: Operation, database: DatabaseSync): Promise<void> {
   const known = indexed(database);
   const statement = (sql: string) => {
     const prepared = database.prepare(sql);
+    // Deleting from an FTS table reports an internal row id above 2^53, which would throw as a plain number.
+    prepared.setReadBigInts(true);
     return (...values: SQLInputValue[]) => prepared.run(...values);
   };
   const remove = ["ticket WHERE id", "stemmed WHERE rowid", "typed WHERE rowid"].map((where) => statement(`DELETE FROM ${where} = ?`));

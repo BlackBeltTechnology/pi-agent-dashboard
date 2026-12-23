@@ -91,9 +91,9 @@ const lfsPatterns = (lines: readonly string[]): string[] =>
 function addAttributes(given: readonly string[]): string[] {
   const [union, lfs] = packaged("templates/gitattributes").trim().split("\n");
   const isLine = (wanted: string) => (line: string) => line.trim() === wanted;
-  const lines = [...given];
   // An `eol` line below the attachment line would win over its `-text`.
-  while (lines.some(isLine(lfs)) && lines.findLastIndex(isLine(EOL_LINE)) > lines.findIndex(isLine(lfs))) lines.splice(lines.findLastIndex(isLine(EOL_LINE)), 1);
+  const first = given.findIndex(isLine(lfs));
+  const lines = given.filter((line, i) => first < 0 || i < first || !isLine(EOL_LINE)(line));
   const has = (line: string) => lines.some((l) => l.trim() === line);
   const missing = [EOL_LINE, union].filter((line) => !has(line));
   const at = lines.findIndex((l) => l.trim() === lfs);

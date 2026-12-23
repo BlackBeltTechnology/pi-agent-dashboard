@@ -188,7 +188,7 @@ describe("stale locks (E12)", () => {
     expect(seams.clock.sleeps).toEqual([100, 100, 100]);
   });
 
-  it("does not judge a new lock by the age of the old one", async () => {
+  it.each([200, 0])("does not judge a new lock by the age of the old one (limit %i)", async (lockTimeoutMs) => {
     const world = await World.create({ "T-1": {} });
     hold(world, { pid: 1, host: "other" }, 600_000);
     let swapped = false;
@@ -204,7 +204,7 @@ describe("stale locks (E12)", () => {
         },
       },
     });
-    await fails((await world.open({ lockTimeoutMs: 200 }, seams)).note("T-1", "x"), "lock-busy");
+    await fails((await world.open({ lockTimeoutMs }, seams)).note("T-1", "x"), "lock-busy");
     expect(JSON.parse(world.read(LOCK)).token).toBe("newer");
   });
 

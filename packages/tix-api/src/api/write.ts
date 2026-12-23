@@ -184,6 +184,7 @@ const journalPlace = (op: Operation): { directory: string; prefix: string } =>
 
 /** Journals an interrupted write left in this checkout. Only for a holder of its lock. */
 export function leftJournals(op: Operation): { path: string; journal?: Journal }[] {
+  const own = checkoutOf(op);
   const { fs } = op.seams;
   const { directory, prefix } = journalPlace(op);
   if (!fs.stat(directory)) return [];
@@ -194,13 +195,15 @@ export function leftJournals(op: Operation): { path: string; journal?: Journal }
       const path = join(directory, name);
       try {
         const journal: unknown = JSON.parse(fs.read(path).toString("utf8"));
-        return isJournal(journal) ? { path, journal } : { path };
+        // Damaged or not, a journal that names another checkout is that one's to repair.
+        const isForeign = isRecord(journal) && typeof journal.checkout === "string" && journal.checkout !== own;
+        return isForeign ? undefined : isJournal(journal) ? { path, journal } : { path };
       } catch {
         // It is written by a rename, so this is damage. Nobody else would ever clear it.
         return { path };
       }
     })
-    .filter(({ journal }) => journal === undefined || journal.checkout === checkoutOf(op));
+    .filter((left) => left !== undefined);
 }
 
 export function assertNoJournal(op: Operation): void {

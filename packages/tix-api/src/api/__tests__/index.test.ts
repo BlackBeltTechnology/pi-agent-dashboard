@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"; // ban:child_process-ok (test: a
 import { chmodSync, renameSync, rmSync, statSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { NOW } from "../../../test-support/fakes.js";
 import { runProcess } from "../../../test-support/processes.js";
@@ -63,6 +64,23 @@ describe("the index follows the files (S4)", () => {
     expect(hits.map((h) => h.key)).toEqual(["T-1"]);
     expect(notices).toEqual([expect.objectContaining({ code: "index-stale" })]);
   });
+});
+
+it("changes are written to the file, not only to the answer", async () => {
+  const world = await World.create({ "T-1": titled("one"), "T-2": titled("two"), "T-3": titled("three") }, { origin: false });
+  await find(world, "one");
+  const tickets = await world.open();
+  await tickets.edit("T-1", { title: "zebra" });
+  await tickets.note("T-2", "giraffe");
+  rmSync(world.path("tickets/T-3"), { recursive: true });
+  expect(await find(world, "zebra")).toEqual(["T-1"]);
+  const database = new DatabaseSync(file(world));
+  expect(database.prepare("SELECT key, title, comments FROM stemmed ORDER BY key").all()).toEqual([
+    { key: "T-1", title: "zebra", comments: "" },
+    { key: "T-2", title: "two", comments: "giraffe" },
+  ]);
+  expect(database.prepare("SELECT count(*) AS n FROM typed WHERE typed MATCH 'one OR three'").get()).toEqual({ n: 0 });
+  database.close();
 });
 
 describe("the index needs no setup (S5)", () => {
@@ -181,19 +199,20 @@ describe("others at the index (S6)", () => {
     await find(world, "zebra");
     const seams = world.seams();
     const { read } = seams.fs;
-    let other: Promise<unknown> | undefined;
+    let other: string | undefined;
     seams.fs.read = (path) => {
-      // While the states of the matches are read, both tickets change and are indexed anew by someone else.
-      if (path.endsWith("T-1/ticket.md") && !other) {
+      // The states of the matches are read after ranking and before the snippets. Meanwhile both tickets change, and
+      // another process indexes them to the end.
+      if (path.endsWith("T-1/ticket.md") && other === undefined) {
         for (const key of ["T-1", "T-2"]) world.write(`tickets/${key}/ticket.md`, `${world.read(`tickets/${key}/ticket.md`)}\nmore\n`);
-        other = runProcess(world, { call: ["search", "zebra"] }).outcome;
-        spawnSync(process.execPath, ["-e", "setTimeout(()=>{},1500)"]);
+        const args = ["--import", "tsx", fileURLToPath(new URL("../../../test-support/runner.ts", import.meta.url)), JSON.stringify({ root: world.root, call: ["search", "zebra"] })];
+        other = spawnSync(process.execPath, args, { env: { ...world.env(), NODE_OPTIONS: "" }, encoding: "utf8" }).stdout;
       }
       return read(path);
     };
     const { hits } = await (await world.open({}, seams)).search("zebra");
     expect(hits.map((h) => h.snippet).toSorted()).toEqual(["zebra one", "zebra two"]);
-    expect(await other).toMatchObject({ ok: true });
+    expect(JSON.parse(other ?? "")).toMatchObject({ ok: true, result: { notices: [] } });
   });
 
   it("three processes build it at once", async () => {

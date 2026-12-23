@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fails, rulesOf, type Seed, World } from "../../../test-support/world.js";
 import { stateRank } from "../../format/index.js";
+import { nodeFs } from "../seams.js";
 
 const STATES = ["backlog", "todo", "in-progress", "in-review", "done", "not-planned", "duplicate"];
 const LEVENTE = "Levente Kiss";
@@ -172,6 +173,24 @@ describe("claim and release (E24, E75)", () => {
     await tickets.claim("T-1", { force: true });
     expect(world.registry("claims").map((c) => c.worktree)).toEqual([world.root]);
     await tickets.release("T-1");
+  });
+
+  it("writes no claim once another process has the registry", async () => {
+    const { world, tickets: _ } = await claimed({ status: "in-progress", assignee: LEVENTE });
+    world.git("worktree", "add", "-q", WT2(world), "HEAD", "-b", "second");
+    world.writeRegistry("claims", [{ key: "T-1", worktree: WT2(world), person: ANNA, ts: "2026-12-03T09:00:00Z" }]);
+    const seams = world.seams({
+      fs: {
+        read: (path) => {
+          const bytes = nodeFs.read(path);
+          if (path.endsWith("/claims")) nodeFs.write(join(world.sharedDirectory, "keys.lock"), '{"pid":1,"host":"other","started":"x","token":"theirs"}');
+          return bytes;
+        },
+      },
+    });
+    const before = world.registry("claims");
+    await fails((await world.open({}, seams)).claim("T-1", { force: true }), "lock-busy");
+    expect(world.registry("claims")).toEqual(before);
   });
 
   it("release goes back to the start of the workflow, but reopens nothing", async () => {
