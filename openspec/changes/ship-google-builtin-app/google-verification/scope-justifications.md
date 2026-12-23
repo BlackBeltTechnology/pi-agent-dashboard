@@ -56,10 +56,10 @@ The user picks the level per product and account; only that level's scope is req
 Gmail level "Read": the user asks the agent to find and read mail ("summarise unread mail from my accountant this week", "save the invoice PDF from X into my project"). Requires search queries, message bodies and attachments. `gmail.metadata` excludes bodies and attachments and does not support search queries.
 
 ### `.../auth/gmail.compose`
-Gmail level "Draft": the agent drafts replies for the user to review and sends a draft only after the user confirms in a dialog showing recipients, subject and body. `gmail.send` cannot create or update drafts.
+Gmail level "Draft": the agent creates drafts, after confirmation, for the user to review and send from Gmail; the app does not send at this level. `gmail.send` cannot create drafts.
 
 ### `.../auth/gmail.modify`
-Gmail level "Send/organise": user-confirmed label changes, archive, mark read, move to trash. No narrower scope permits label changes. Permanent deletion is not offered.
+Gmail level "Send/organise": send or reply after the user confirms recipients, subject and body; user-confirmed label changes, archive, mark read, move to trash. No narrower scope permits label changes. Permanent deletion is not offered.
 
 ### `.../auth/gmail.settings.basic`
 Opt-in per account ("Manage filters"): list filters and create or delete filters the user confirms (e.g. "archive newsletters from X"). Filter actions are limited to labels; forwarding is not supported. Not requested unless the user enables filters.
