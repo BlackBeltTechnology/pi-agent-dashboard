@@ -1,4 +1,4 @@
 {
- "packages": ["packages/blender"],
+ "packages": ["packages/blender", "packages/ticket-cycle-extension"],
  "alsoWhenChanged": [".github/workflows/ci.yml"]
 }

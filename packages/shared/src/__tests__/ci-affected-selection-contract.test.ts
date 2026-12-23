@@ -368,6 +368,12 @@ describe("ci.yml — slow tier is opt-in per path (purge-low-signal-tests: E13, 
 
 // change: pool-satellite-ci-jobs (test-plan #E14, #E15; design D3, D4)
 describe("ci.yml — macOS / Windows OS pool (E14)", () => {
+  /** Manifest package → vitest project; ticket-cycle-extension joined with change: add-ticket-handling-tool. */
+  const OS_POOL = [
+    ["packages/blender", "@blackbelt-technology/pi-dashboard-blender"],
+    ["packages/ticket-cycle-extension", "@blackbelt-technology/pi-dashboard-ticket-cycle-extension"],
+  ] as const;
+
   for (const [job, os] of [["unit-macos", "macos-latest"], ["unit-windows", "windows-latest"]] as const) {
     it(`${job}: gated at job level on select's os_pool, 45 min, no RUN_SLOW_TESTS, no default shell`, () => {
       const j = CI.jobs[job];
@@ -387,7 +393,7 @@ describe("ci.yml — macOS / Windows OS pool (E14)", () => {
       expect(list.find((s) => s.uses?.startsWith("actions/download-artifact@"))?.with?.name).toBe("test-selection");
       expect(runs(job)).toContain("node scripts/test-selection/assigned.mjs selection.json os-pool assigned.txt");
       const vitest = list.find((s) => /node_modules\/vitest\/vitest\.mjs/.test(s.run ?? ""));
-      expect(vitest?.run).toMatch(/'run','--project','@blackbelt-technology\/pi-dashboard-blender'/);
+      expect(vitest?.run).toContain(`'run',${OS_POOL.flatMap(([, name]) => ["'--project'", `'${name}'`]).join(",")},...files`);
       expect(vitest?.run).toContain("readFileSync('assigned.txt'");
       expect(vitest?.env?.BLENDER_WASM_E2E).toBe("1");
       expect(runs(job)).not.toMatch(/test:parallel/);
@@ -399,9 +405,11 @@ describe("ci.yml — macOS / Windows OS pool (E14)", () => {
 
   it("the OS-pool manifest's packages match the --project the jobs run", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "scripts/test-selection/os-pool.json"), "utf8"));
-    expect(manifest.packages).toEqual(["packages/blender"]);
-    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "packages/blender/package.json"), "utf8"));
-    expect(pkg.name).toBe("@blackbelt-technology/pi-dashboard-blender");
+    expect(manifest.packages).toEqual(OS_POOL.map(([dir]) => dir));
+    for (const [dir, name] of OS_POOL) {
+      const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, dir, "package.json"), "utf8"));
+      expect(pkg.name).toBe(name);
+    }
   });
 });
 
