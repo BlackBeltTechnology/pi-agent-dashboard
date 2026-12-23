@@ -451,7 +451,7 @@ rendered for both themes (theme switching: see "Theme selector with System
 The page SHALL render decorative background canvases (`#field`, driven by
 `site/field.js`, and `#life`, driven by `site/gol.js`) that follow the
 theme while animating and show a single still frame for reduced-motion
-users.
+users and wherever WebGL is emulated on the CPU (`site/webgl.js`).
 
 #### Scenario: Canvases are decorative
 
@@ -473,6 +473,15 @@ users.
 - **WHEN** the page loads, or the preference changes while it is open
 - **THEN** each renderer composes a single still frame and schedules no
   animation loop
+
+#### Scenario: Software WebGL gets a still frame
+
+- **GIVEN** a browser whose WebGL renderer is a software one (SwiftShader,
+  llvmpipe, WARP), as on machines without a GPU and in crawlers
+- **WHEN** the page loads
+- **THEN** each renderer composes a single still frame and schedules no
+  animation loop, so the main thread stays free
+- **AND** a resize or theme change redraws that still frame
 
 ### Requirement: Script-applied scroll reveal
 

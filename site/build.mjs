@@ -33,6 +33,7 @@ const ENTRIES = [
   "terms.html", // Google verification: terms of service
   "oauth", // return.html: static Google sign-in return page (meta-CSP pinned by hash)
   "field.js",
+  "webgl.js", // software-renderer check shared by field.js and gol.js
   "gol.js", // Conway board background (combined mode floor)
   "media", // hero film + posters
   "vendor", // three.module.min.js
