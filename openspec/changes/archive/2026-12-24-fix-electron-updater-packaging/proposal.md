@@ -15,7 +15,7 @@ Vitest runs this module through its CommonJS-compatible transform, so unit tests
 ## What Changes
 
 - `app-updater.ts` has no bare `require` left. It imports `electron`, `node:fs` and `node:path` statically, and loads `electron-updater` with a dynamic `import()`, so a failure while loading it stays contained.
-- `electron-updater` is removed from the main-process Vite externals, so it and its dependencies are compiled into the main bundle. The asar keeps shipping no `node_modules`.
+- `electron-updater` is removed from the main-process Vite externals, so it and its dependencies are compiled into the main build output. `build.commonjsOptions.ignoreTryCatch: false` makes Rollup also convert `require` calls inside `try` blocks (the bundled `sax` has one). The asar keeps shipping no `node_modules`.
 - A build-time Rollup guard, `mainBundleGuard()` in `vite.main.config.ts`, fails the main build in two cases: any output chunk imports a bare module other than a Node builtin or `electron`, or any chunk references an identifier named `require`. Forge runs this build in every packaging leg, so the guard runs on darwin, linux and win32 without extra workflow steps.
 - The updater writes an `info` line when it initialises and an `error` line (once per process) when it cannot be obtained. The manual-check dialog names the log path. The macOS launch smoke (`qa/tests/09-electron-mac-launch.sh`) checks that the ready line is present, which proves the updater loads in a real packaged app.
 
@@ -35,11 +35,12 @@ None.
 
 - **Code:**
   - `packages/electron/src/lib/app-updater.ts`: imports, logging, and the load-failure path.
-  - `packages/electron/vite.main.config.ts`: the externals list and the guard plugin.
+  - `packages/electron/vite.main.config.ts`: the externals list, the CommonJS option and the guard plugin.
   - New `packages/electron/scripts/main-bundle-guard.mjs`, with a unit test.
-  - `qa/tests/09-electron-mac-launch.sh`, `qa/tests/08-electron-real-launch.sh`.
+  - `packages/electron/vitest.build-contract.config.ts`: registers the guard and updater tests, because CI runs only the Electron tests listed there.
+  - `qa/tests/09-electron-mac-launch.sh`, `qa/tests/08-electron-real-launch.sh`. The Linux script's health deadline also goes from 90 s to 300 s, matching macOS.
 - **CI:** there are no new workflow steps. The guard runs inside `vite build`, which every Electron leg already runs.
-- **Size:** `main.js` grows by electron-updater and its dependencies, a few hundred KB. No files are added, so the file-count budget is unchanged.
+- **Size:** electron-updater and its dependencies add one lazy chunk of about 370 KB. Rollup also turns `main.js` into a small facade over a hashed main chunk, so the asar gains two files in total, which is negligible against the file-count budget.
 - **Compatibility:** no config or data migration. No installed release can self-update, because the updater has never loaded. Every user must install the fixed release manually once (DMG, AppImage or NSIS), and the release notes must say so. As a result, gates that already shipped and that assumed a running updater, such as the minimum-OS gate exercised by `update-min-system-version.test.ts` U7, have reached no field client so far.
 - **Rollback:** revert the single change commit, which takes the guard with it, and cut a release. Reverting brings back the broken updater. There is no state to undo.
 - **Out of scope:** on macOS, applying an update still needs a signed app (`macos-notarization`). This change makes the updater load on every platform. Runtime proof covers macOS (CI launch smoke) and Linux (QA-VM launch smoke). Windows is covered by the build-time guard only.

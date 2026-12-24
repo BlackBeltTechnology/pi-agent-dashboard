@@ -7,7 +7,7 @@ TBD - created by archiving change fix-electron-auto-update-pipeline. Update Purp
 
 ### Requirement: Auto-update check schedule
 
-The packaged Electron app SHALL initialise `electron-updater` on startup, perform an initial update check 60 seconds after launch, and SHALL repeat the check every 24 hours while the app remains running. A scheduled check (initial or periodic) that comes due while a consented update download, or its macOS staging, is in progress SHALL be skipped; the following interval still runs. The check SHALL be disabled in development mode (when `process.env.ELECTRON_DEV` is set or `process.resourcesPath` is unavailable).
+The packaged Electron app SHALL initialise `electron-updater` on startup, perform an initial update check 60 seconds after launch, and SHALL repeat the check every 24 hours while the app remains running. A scheduled check (initial or periodic) that comes due while a consented update download, or its macOS staging, is in progress SHALL be skipped; the following interval still runs. The check SHALL be disabled in development mode (when `process.env.ELECTRON_DEV` is set or `process.resourcesPath` is unavailable). When the updater cannot be obtained at initialisation, the app SHALL register no update timers or listeners (see Requirement: Updater initialisation outcome is logged).
 
 #### Scenario: Initial check runs 60 seconds after launch
 
@@ -34,6 +34,12 @@ The packaged Electron app SHALL initialise `electron-updater` on startup, perfor
 - **GIVEN** `process.env.ELECTRON_DEV` is set OR `process.resourcesPath` is unavailable
 - **WHEN** the app starts
 - **THEN** `initAutoUpdater` SHALL return a no-op cleanup function and SHALL NOT register any timers, listeners, or perform any network calls
+
+#### Scenario: Unobtainable updater schedules nothing
+
+- **GIVEN** a packaged app whose updater cannot be obtained
+- **WHEN** the app starts
+- **THEN** `initAutoUpdater` SHALL return a no-op cleanup function and SHALL register no timers or listeners
 
 ### Requirement: Update-available dialog and download consent
 
@@ -207,3 +213,27 @@ The packaged app SHALL embed a `publish` configuration declaring `provider: gith
 - **GIVEN** a pre-release tag (`v1.2.3-alpha.1`, `v1.2.3-beta.1`, `v1.2.3-rc.1`) has been pushed
 - **WHEN** a stable user's app performs an update check
 - **THEN** the user SHALL NOT receive an update prompt for the pre-release version
+
+### Requirement: Updater initialisation outcome is logged
+
+In a packaged production app, the app SHALL write one `info` line naming the app version to the update log when the updater initialises. When the updater cannot be obtained, it SHALL write the error once per process at level `error`, show no dialog, and make a manual check report "Update check failed" stating the updater is unavailable in this build, with the update log path.
+
+#### Scenario: Successful initialisation is logged
+
+- **GIVEN** a packaged production app
+- **WHEN** auto-update initialises successfully
+- **THEN** the update log SHALL contain one `info` line stating the updater is ready, with the app version
+
+#### Scenario: Unobtainable updater logged once
+
+- **GIVEN** a packaged app whose updater cannot be obtained
+- **WHEN** initialisation and then two manual checks run in the same process
+- **THEN** the update log SHALL contain exactly one `error` line with the failure message
+- **AND** no dialog SHALL be shown at initialisation
+
+#### Scenario: Manual check names the log
+
+- **GIVEN** a packaged app whose updater cannot be obtained
+- **WHEN** the user clicks "Check for updates…"
+- **THEN** the dialog SHALL read "Update check failed" with a reason stating the updater is unavailable in this build
+- **AND** the reason SHALL include the update log file path, or state that no log is available when the path cannot be resolved

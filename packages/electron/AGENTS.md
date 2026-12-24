@@ -17,6 +17,7 @@ Files in this directory. One row per source file.
 | `scripts/assert-release-lock-bundle.mjs` | CLI + `checkReleaseLockBundle(dir, version)`: fails unless `runtime-manifest.json` has `installMode:… → see `scripts/assert-release-lock-bundle.mjs.AGENTS.md` |
 | `scripts/assert-runnable-bundle.mjs` | Runnable-bundle assertion per electron leg. win32 requires `git/cmd/git.exe`, `git/usr/bin/sh.exe` +… → see `scripts/assert-runnable-bundle.mjs.AGENTS.md` |
 | `scripts/assert-packaged-preloads.mjs` | CLI + `missingPreloads(buildDir)`/`REQUIRED_PRELOADS`: exits 1 naming every missing `preload.js` /… → see `scripts/assert-packaged-preloads.mjs.AGENTS.md` |
+| `scripts/main-bundle-guard.mjs` | Rollup plugin `mainBundleGuard()` (in `vite.main.config.ts`) + pure `findBundleViolations`: fails the main… → see `scripts/main-bundle-guard.mjs.AGENTS.md` |
 | `scripts/bundle-server.mjs` | Bundles the dashboard server into `resources/server` for the Electron app: copies workspace +… → see `scripts/bundle-server.mjs.AGENTS.md` |
 | `scripts/build-installer.sh` | Local installer build. Bundle freshness: rebundles when `.bundle-stamp` missing or any path printed by… → see `scripts/build-installer.sh.AGENTS.md` |
 | `scripts/build-windows-zip.sh` | Local Windows ZIP/installer build (native win32 path + Docker cross path). → see `scripts/build-windows-zip.sh.AGENTS.md` |
@@ -37,7 +38,7 @@ Files in this directory. One row per source file.
 | `scripts/zip-roundtrip-check.sh` | darwin guard `<src.app> <update.zip>`: extracts the ZIP (`ditto -x -k`, else `unzip`) into… → see `scripts/zip-roundtrip-check.sh.AGENTS.md` |
 | `scripts/verify-update-gate-scope.mjs` | CLI: asserts the emitted update metadata carries the macOS gate AND is correctly scoped. → see `scripts/verify-update-gate-scope.mjs.AGENTS.md` |
 | `scripts/server-launch-helpers/README.md` | Manual server-launch helpers overview. Three self-locating scripts boot bundled server without Electron… → see `scripts/server-launch-helpers/README.md.AGENTS.md` |
-| `vite.main.config.ts` | Vite config for Electron main process build. Entry `src/main.ts`, ES output `.vite/build/main.js`. Externalizes Node builtins + `node:` prefixes + `electron` + `electron-updater`. |
+| `vite.main.config.ts` | Vite config for Electron main process build. Entry `src/main.ts`, ES output `.vite/build/main.js`. Externalizes Node builtins + `node:` prefixes + `electron` only; `electron-updater`, `ws` bundled. `commonjsOptions.ignoreTryCatch:false`. Plugin `mainBundleGuard()`. See change: fix-electron-updater-packaging. |
 | `vite.preload.config.ts` | Vite config for Electron preload build. Entry `src/preload.ts`, CJS output. → see `vite.preload.config.ts.AGENTS.md` |
 | `vite.preload-main.config.ts` | Vite config for the main-window preload build. Entry `src/preload-main.ts`, CJS output, same externals as… → see `vite.preload-main.config.ts.AGENTS.md` |
 | `vitest.budget.config.ts` | Third vitest project, registered at root after build-contract. → see `vitest.budget.config.ts.AGENTS.md` |
