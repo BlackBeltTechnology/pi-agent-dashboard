@@ -108,11 +108,23 @@ describe("package-health-routes", () => {
       expect(backups()).toHaveLength(1);
     });
 
-    it("unparseable settings: health still answers, restore refuses to write", async () => {
-      fs.writeFileSync(settingsPath, "{ not json");
+    it.skipIf(process.platform === "win32")("restore keeps a symlinked settings file and its permissions", async () => {
+      const target = path.join(dir, "dotfiles.json");
+      fs.writeFileSync(target, JSON.stringify(lost));
+      fs.chmodSync(target, 0o600);
+      fs.symlinkSync(target, settingsPath);
+      expect((await restore()).statusCode).toBe(200);
+      expect(fs.lstatSync(settingsPath).isSymbolicLink()).toBe(true);
+      expect(JSON.parse(fs.readFileSync(target, "utf-8")).packages).toEqual(["npm:a", bridge]);
+      expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+      expect(fs.statSync(path.join(dir, backups()[0])).mode & 0o777).toBe(0o600);
+    });
+
+    it.each(["{ not json", "  \n"])("unparseable settings %j: health still answers, restore refuses to write", async (text) => {
+      fs.writeFileSync(settingsPath, text);
       expect((await health()).missingBridges).toEqual([]);
       expect((await restore()).statusCode).toBe(500);
-      expect(fs.readFileSync(settingsPath, "utf-8")).toBe("{ not json");
+      expect(fs.readFileSync(settingsPath, "utf-8")).toBe(text);
       expect(backups()).toHaveLength(0);
     });
 

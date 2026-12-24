@@ -6,4 +6,4 @@
 
 ## restore-bridges (warn-missing-plugin-bridges)
 
-Health adds `missingBridges`. `POST /api/packages/restore-bridges` (no body, `operate`): under `runExclusive`, backup → atomic write → `invalidateAllPackageManagers`; nothing missing → no backup, no write; invalid JSON → 500.
+Health adds `missingBridges`. `POST /api/packages/restore-bridges` (no body, `operate`): under `runExclusive` + `withPiSettingsLock` (pi's lock; keeps symlink + file mode), backup → atomic write → `invalidateAllPackageManagers`; nothing missing → no backup, no write; invalid JSON → 500.

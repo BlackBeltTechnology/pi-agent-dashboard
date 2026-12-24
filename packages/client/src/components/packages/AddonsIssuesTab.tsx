@@ -16,6 +16,7 @@
 import { useCallback } from "react";
 import { useLocation } from "wouter";
 import type { useAddonIssues } from "../../hooks/useAddonIssues.js";
+import { refreshAddonIssuesAfterWrite } from "../../lib/addons/addon-issues-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { applyPackageCleanup, restorePluginBridges } from "../../lib/package/package-health-api.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
@@ -50,9 +51,9 @@ export function AddonsIssuesTab({ issues, onCleaned, restartRequired, onRestartR
 				// A dropped held request is "unknown: refreshing"; a server answer is a real failure.
 				if (err instanceof Error && err.name === "PackageHealthApiError") throw err;
 			}
-			await Promise.all([onCleaned?.(), refresh()]);
+			await Promise.all([onCleaned?.(), refreshAddonIssuesAfterWrite()]);
 		},
-		[onCleaned, onRestartRequired, refresh],
+		[onCleaned, onRestartRequired],
 	);
 
 	return (

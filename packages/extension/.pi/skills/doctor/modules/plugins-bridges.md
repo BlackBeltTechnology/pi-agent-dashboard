@@ -58,6 +58,9 @@ partial load. A disabled dashboard plugin auto-deregisters its bridge entirely.
   attention → **Restore** (`POST /api/packages/restore-bridges`, backs up first),
   then reload the sessions. Older dashboard without that button: `POST /api/restart`
   runs `reconcilePluginBridgePackages`.
+- bridge file itself is gone (Restore is not offered) → plugin still wanted:
+  reinstall or update it, then `POST /api/restart`; retired plugin: remove its
+  `dashboardPluginBridges` key and `packages[]` entry.
 - `waiting_peers` → fix the failed peer (peers module), then respawn the session
   (bridges wire hooks once per process).
 - plugin disabled → enable it → the bridge auto-registers.

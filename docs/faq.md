@@ -3230,7 +3230,7 @@ Verify: `curl -s http://localhost:8000/api/health | jq '.plugins[] | {id, bridge
 
 Fix missing bridge entry without restart: Settings → Add-ons → Needs attention → Restore. Calls `POST /api/packages/restore-bridges` — backs up `settings.json`, adds bridge entries back to `packages[]`. Then reload sessions.
 
-See it first: doctor row "Plugin bridges" (`packages/server/src/package/plugin-bridge-doctor.ts`). Or `curl -s http://localhost:8000/api/packages/health | jq '.missingBridges'` — `{pluginId, path}[]`, bridge in `dashboardPluginBridges` but absent from `packages[]`.
+See it first: doctor row "Plugin bridges" (`packages/server/src/package/plugin-bridge-doctor.ts`). Or `curl -s http://localhost:8000/api/packages/health | jq '.data.missingBridges'` — `{pluginId, path}[]`, bridge in `dashboardPluginBridges` but absent from `packages[]`.
 
 No automatic repair while server runs. Startup `reconcilePluginBridgePackages` unchanged.
 
