@@ -125,8 +125,9 @@ One line: `GET/POST /api/worker/tasks/:taskId/{bundle,return}` with worker beare
 One line: optional `kind?: "worker"` on `PairedDevice` (absent = ordinary); the auth plugin refuses a worker bearer outside `/api/ws-ticket` (scopes `worker`,`bridge`), `/api/worker/*` and `POST /api/pair/challenge` with 403 `worker_route_not_allowed`, so a stolen worker token cannot spawn, read sessions, merge or push. The prefix is reserved: `/api/worker/*` holds ONLY routes a worker calls for its own tasks. Every operator action on a task lives under `/api/worker-tasks/*`, which refuses worker bearers. A route-table test fails when a route under `/api/worker/*` accepts a non-worker device or skips the owner check.
 
 ### D6 Relay endpoint per task; container holds `relay-placeholder`
-- macOS/Windows (Docker Desktop): per-task loopback TCP listener reached as `host.docker.internal:<port>`.
+- macOS/Windows (OrbStack, Docker Desktop): the daemon listens on a loopback TCP port. Only the sidecar dials it, as `host.docker.internal:<port>`; the task container dials `pi-relay`.
 - Linux: per-task network `pi-task-<taskId>` without a host-side gateway address (D15). A forwarder sidecar named `pi-relay` is the only other member and pipes to the daemon over a mounted unix socket. The daemon applies the allowlist and holds the bearer; the sidecar holds no secret.
+- The sidecar binds only its address on the task network, never `0.0.0.0`. On OrbStack and Docker Desktop it also sits on the default bridge, and a wildcard listener was reachable from unrelated containers there.
 - Deviation from the contract's "unix-socket relay on Linux": the bridge treats `ws+unix:` and loopback endpoints as local and uses the local-credential path, not tickets (`isRemoteEndpoint`), so a socket relay would need a bridge change; the per-task network gives the same per-task isolation with an unchanged bridge.
 - Residual exposure (Docker Desktop loopback) is bounded by D5 + the register gate: a stray local process can at most mint bridge tickets that cannot register without a live task's spawn token.
 - Allowlist: `POST /api/ws-ticket` (body scope must be `bridge`) + WS upgrade; else 403 `relay_path_not_allowed`. No identity endpoint is needed: the container bridge has no pin store (cause `unpinned-legacy`, logged), the worker is the pinning party (D7).
@@ -158,12 +159,13 @@ One line: the session's reported cwd is the worker path; the server links sessio
 ### D15 Default-deny egress through the worker (durable)
 - Context: S6 ran next to production services. From Docker's default network the container reached the node's SSH port, cluster ports and the internet. From an isolated network it reached only the worker.
 - Choice:
-  - The task container joins only its task network, which is internal and has no host-side gateway address (Docker: `--internal` plus `com.docker.network.bridge.gateway_mode_ipv4=isolated`).
+  - The task container joins only its task network, which is internal and has no host-side gateway address (Docker, OrbStack: `--internal` plus `com.docker.network.bridge.gateway_mode_ipv4=isolated`).
   - Outbound HTTPS goes through a CONNECT proxy in the daemon, reached over the same sidecar as the relay. It matches exact `host:port` entries, refuses IP literals, and refuses names that resolve to loopback, private or link-local addresses.
   - The default list is the hosts of the configured model providers. An operator extends it on the worker (`start --allow-egress <host:port>`). Neither the repository nor the server can extend it.
   - At start the daemon runs a probe container against the host and the default gateway. A reachable target means zero slots and `egress_not_isolated`.
-  - Docker Desktop: the sidecar also joins the default bridge to reach the daemon's loopback port. The task container does not.
-- Unproven: S6 used a containerized worker on both networks, not a sidecar, and Docker on Linux only. Task 10.0 proves the sidecar on Linux, Docker Desktop and podman first.
+  - OrbStack and Docker Desktop: the sidecar also joins the default bridge to reach the daemon's loopback port. The task container does not.
+- Evidence: on OrbStack 2.2.5 (Docker 29.8.2) a task container reached only `pi-relay`; the Mac (including `host.orb.internal`), its LAN address, the internet, external DNS and another task's sidecar were unreachable. Echo p50 0.12 ms, 1.9 GB/s, a 90 s idle connection survived. Docker Desktop 29.1.3: host and internet blocked and relay reachable; cross-task and idle not measured. S6 proved the isolated network on Linux with a containerized worker, not a sidecar.
+- Unproven: the unix-socket sidecar on Linux, podman, and the egress proxy through a sidecar (task 10.0).
 - Rejected: host firewall rules (need root, differ per distribution, risky on shared hosts); a plain `--internal` network (its gateway address still exposes host services); open egress with a warning.
 
 ### D16 Project toolchain = operator-chosen image (durable)

@@ -88,8 +88,8 @@ Blocked by: 8
 
 Blocked by: 9
 
-- [ ] 10.0 Spike first: isolated task network + `pi-relay` forwarder sidecar on Docker/Linux, Docker Desktop and podman. Record whether the host, the local network and the internet are unreachable while the relay works. If a runtime fails, stop and revise D6/D15 before 10.1.
-- [ ] 10.1 Per-task relay behind the sidecar: daemon listener on a unix socket (Linux) or loopback TCP (Docker Desktop), network `pi-task-<taskId>`; forward `POST /api/ws-ticket` only for scope `bridge` with the worker bearer; else 403 `relay_path_not_allowed`; verify relay unit tests (spawn/GET refused, non-bridge scope refused).
+- [ ] 10.0 Spike first: isolated task network + `pi-relay` forwarder sidecar on Docker/Linux (unix socket) and podman, plus the egress proxy through the sidecar. OrbStack is done; Docker Desktop still needs the cross-task and idle checks (design D15 evidence). Record whether the host, the local network and the internet are unreachable while the relay works. If a runtime fails, stop and revise D6/D15 before 10.1.
+- [ ] 10.1 Per-task relay behind the sidecar: daemon listener on a unix socket (Linux) or loopback TCP (OrbStack, Docker Desktop), network `pi-task-<taskId>`, sidecar bound to its task-network address only (test: unreachable from a container on the default bridge); forward `POST /api/ws-ticket` only for scope `bridge` with the worker bearer; else 403 `relay_path_not_allowed`; verify relay unit tests (spawn/GET refused, non-bridge scope refused).
 - [ ] 10.2 WS upgrade proxy to the dashboard origin `/ws/bridge?ticket=` (TLS when https, Host rewritten, bidirectional pipe, close propagation); verify with a fake gateway that the ticket and frames pass and nothing else is forwarded.
 - [ ] 10.3 Security pass (`security-hardening`) over relay + container profile: `docker inspect` shows no secret, relay logs carry no ticket/bearer.
 - [ ] 10.4 Egress proxy (D15): exact `host:port` allowlist, IP literals and private/loopback/link-local resolutions refused, address pinned between check and connect; start-up probe → `egress_not_isolated` + zero slots; verify unit tests and a real-container probe.

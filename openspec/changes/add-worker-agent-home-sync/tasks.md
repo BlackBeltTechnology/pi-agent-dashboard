@@ -188,9 +188,9 @@ Blocked by: 1, 2 (the protocol codec, flag/policy route and per-task mount seam)
 
 Blocked by: none
 
-- [ ] 13.1 Spike first: pi with a placeholder credential and a proxied `baseUrl`, a relay that swaps the authorization header, one real turn, then a second turn after the relay's token is replaced without restarting pi. If it fails, use the D24 fallback and revise the spec before 13.2.
+- [x] 13.1 Spike first: pi with a placeholder credential and a proxied `baseUrl`, a relay that swaps the authorization header, one real turn, then a second turn after the relay's token is replaced without restarting pi. If it fails, use the D24 fallback and revise the spec before 13.2. Done in S8 on macOS with pi 1.10.0.
 - [ ] 13.2 Tests first (seam: worker-ws-handler with a fake socket): `worker_model_token` is sent only with opt-in + live task + observed TLS, renewed before expiry, never contains a refresh token, and stops on opt-out or revoke. Then implement on top of the existing provider-auth refresh.
-- [ ] 13.3 Tests first (seam: relay HTTP): `/model/<provider>/*` reaches only that provider's fixed origin, replaces the authorization header, streams responses, and answers 503 `model_token_unavailable` without a token. Verify that no token appears in logs, `docker inspect`, container files or worker state on disk.
+- [ ] 13.3 Tests first (seam: relay HTTP): `/model/<provider>/*` reaches only that provider's fixed origin, replaces the authorization header, streams responses, and answers 503 `model_token_unavailable` without a token. Verify that no token appears in logs, `docker inspect`, container files or worker state on disk. Repeat the S8 turns, plus one with tool calls, in a task container with the worker image's pi version.
 - [ ] 13.4 Opt-in with confirm in Settings › Workers (`modelSubscription`, tier `operate`) and task-card state; verify route and component tests.
 - [ ] 13.5 Run `security-hardening` and `doubt-driven-review` on D24 and record the findings.
 

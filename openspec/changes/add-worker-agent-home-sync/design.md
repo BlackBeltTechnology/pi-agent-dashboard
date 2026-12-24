@@ -417,7 +417,9 @@ The worker's `<workerHome>/sessions/<taskId>` stays the resume source for the ta
   - The container gets a placeholder credential and a generated `models.json` entry that sets only the provider's `baseUrl` to the relay route.
   - Setting `modelSubscription` needs an operator confirm: tasks on this worker spend the subscription, and whoever controls the worker machine can use the token until it expires.
   - Turning it off, stopping the last task or revoking the worker drops the token from worker memory and stops new ones. A token already sent stays valid at the provider until it expires.
-- Unproven: that pi accepts a placeholder of the subscription token's shape through a proxied `baseUrl`. Task 13.1 proves this first. Fallback: the S6 method, with the session limited to one token lifetime and a confirm that says the agent can read it.
+- Evidence (S8, pi 1.10.0 on macOS, real Anthropic API): with a placeholder in `ANTHROPIC_OAUTH_TOKEN` and only `baseUrl` set, a relay that swaps the authorization header ran a real turn. An invalid relay token gave a clean 401; after the relay's token was replaced, the same pi process succeeded. The token was absent from pi's output, its files and the relay log. The placeholder must contain `sk-ant-oat`, because pi selects subscription mode by that marker.
+- Consequence: pi does not retry the 401 itself, so the server must renew before expiry.
+- Unproven: the worker image's older pi (1.8.0), tool calls and long streams through the relay, and delivery of the token from the server. Fallback if the image fails: the S6 method, with the session limited to one token lifetime and a confirm that says the agent can read it.
 - Scope: Anthropic first, the only provider tried. The operator must check that the provider's terms allow this use.
 - Rejected: copying `auth.json` (two machines rotate one refresh token); env delivery as the default (readable by the agent, not renewable); sending every model request through the dashboard host (adds latency and ties model turns to its uptime).
 
