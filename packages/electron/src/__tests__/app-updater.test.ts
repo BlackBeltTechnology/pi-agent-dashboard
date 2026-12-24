@@ -1,6 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const electron = vi.hoisted(() => ({
+  app: { getPath: vi.fn((_name: string): string => "/tmp/logs"), getVersion: vi.fn(() => "9.9.9") },
+  autoUpdater: null,
+}));
+vi.mock("electron", () => electron);
+
 import {
   __setTestAutoUpdater,
+  __setTestAutoUpdaterLoadError,
+  __setTestLogSink,
   type AppUpdateCallbacks,
   checkForUpdatesNow,
   classifyUpdateError,
@@ -22,25 +32,6 @@ describe("app-updater", () => {
       const cleanup = initAutoUpdater(callbacks);
       expect(typeof cleanup).toBe("function");
       cleanup(); // should not throw
-    } finally {
-      if (origDev !== undefined) process.env.ELECTRON_DEV = origDev;
-      else delete process.env.ELECTRON_DEV;
-    }
-  });
-
-  it("returns noop when electron-updater is not available", () => {
-    const origDev = process.env.ELECTRON_DEV;
-    delete process.env.ELECTRON_DEV;
-    try {
-      const callbacks: AppUpdateCallbacks = {
-        onUpdateAvailable: vi.fn(),
-        onUpdateDownloaded: vi.fn(),
-        onError: vi.fn(),
-      };
-      // electron-updater won't be available in test environment
-      const cleanup = initAutoUpdater(callbacks);
-      expect(typeof cleanup).toBe("function");
-      cleanup();
     } finally {
       if (origDev !== undefined) process.env.ELECTRON_DEV = origDev;
       else delete process.env.ELECTRON_DEV;
@@ -69,12 +60,6 @@ describe("classifyUpdateError", () => {
 
 describe("checkForUpdatesNow", () => {
   afterEach(() => __setTestAutoUpdater(null));
-
-  it("returns error when electron-updater is unavailable", async () => {
-    __setTestAutoUpdater(null);
-    const result = await checkForUpdatesNow();
-    expect(result.type).toBe("error");
-  });
 
   it("returns update-available when a newer version is reported", async () => {
     __setTestAutoUpdater({
@@ -122,5 +107,94 @@ describe("download vs quit are distinct entry points", () => {
     expect(quitAndInstallFn).not.toHaveBeenCalled();
     quitAndInstall();
     expect(quitAndInstallFn).toHaveBeenCalledOnce();
+  });
+});
+
+/** Lets the asynchronous updater load (and its wiring) finish. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+describe("updater initialisation outcome (fix-electron-updater-packaging)", () => {
+  const callbacks = () => ({
+    onUpdateAvailable: vi.fn(),
+    onUpdateDownloaded: vi.fn(),
+    onError: vi.fn(),
+    onDownloadError: vi.fn(),
+  });
+  let logs: Array<[string, string]>;
+  let savedResources: unknown;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    savedResources = (process as { resourcesPath?: unknown }).resourcesPath;
+    (process as { resourcesPath?: unknown }).resourcesPath = "/tmp/pi-test-resources";
+    vi.stubEnv("ELECTRON_DEV", "");
+    logs = [];
+    __setTestLogSink((severity, msg) => logs.push([severity, msg]));
+  });
+  afterEach(() => {
+    __setTestAutoUpdater(null);
+    __setTestAutoUpdaterLoadError(null);
+    __setTestLogSink(null);
+    electron.app.getPath.mockReset().mockReturnValue("/tmp/logs");
+    (process as { resourcesPath?: unknown }).resourcesPath = savedResources;
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it("X1: an unobtainable updater registers no timer and shows nothing", async () => {
+    __setTestAutoUpdaterLoadError(new Error("boom"));
+    const cbs = callbacks();
+    const cleanup = initAutoUpdater(cbs);
+    await settle();
+    expect(vi.getTimerCount()).toBe(0);
+    for (const cb of Object.values(cbs)) expect(cb).not.toHaveBeenCalled();
+    expect(cleanup).not.toThrow();
+  });
+
+  it("X2: the load failure is logged once per process, at error", async () => {
+    __setTestAutoUpdaterLoadError(new Error("boom"));
+    initAutoUpdater(callbacks());
+    await checkForUpdatesNow();
+    await checkForUpdatesNow();
+    const errors = logs.filter(([severity]) => severity === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0][1]).toContain("boom");
+  });
+
+  it("X3: a manual check names the update log", async () => {
+    __setTestAutoUpdaterLoadError(new Error("boom"));
+    const result = await checkForUpdatesNow();
+    expect(result).toMatchObject({ type: "error" });
+    const { message } = result as { message: string };
+    expect(message).toContain("unavailable in this build");
+    expect(message).toContain("/tmp/logs/electron-main.log");
+  });
+
+  it("X4: a manual check says so when there is no update log", async () => {
+    electron.app.getPath.mockImplementation(() => {
+      throw new Error("no logs path");
+    });
+    __setTestAutoUpdaterLoadError(new Error("boom"));
+    const { message } = (await checkForUpdatesNow()) as { message: string };
+    expect(message).toContain("no update log available");
+    expect(message).not.toContain("null");
+  });
+
+  it("X5: cleanup during a pending load cancels the wiring", async () => {
+    const updater = Object.assign(new EventEmitter(), { checkForUpdates: vi.fn() });
+    __setTestAutoUpdater(updater);
+    initAutoUpdater(callbacks())();
+    await settle();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(updater.eventNames()).toEqual([]);
+    expect(logs).toEqual([]);
+  });
+
+  it("F1: a successful initialisation is logged once with the app version", async () => {
+    __setTestAutoUpdater(Object.assign(new EventEmitter(), { checkForUpdates: vi.fn() }));
+    const cleanup = initAutoUpdater(callbacks());
+    await settle();
+    expect(logs).toEqual([["info", "auto-updater ready v9.9.9"]]);
+    cleanup();
   });
 });

@@ -13,8 +13,14 @@
  * reported once via `onDownloadError`. See change: add-macos-update-zip (D5).
  */
 
-// electron-updater is a runtime dependency that only works in packaged apps.
-// In dev mode, we skip it entirely.
+// The main bundle is ES module output in an asar without `node_modules`: a bare
+// `require` throws there, and an external module does not resolve. Import
+// everything; `mainBundleGuard` (vite.main.config.ts) fails the build otherwise.
+// See change: fix-electron-updater-packaging (D1).
+import fs from "node:fs";
+import path from "node:path";
+import { app, autoUpdater as nativeAutoUpdater } from "electron";
+import type { AppUpdater } from "electron-updater";
 
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24h
 /** Bound on macOS Squirrel staging before the attempt is reported as failed. */
@@ -38,6 +44,7 @@ export interface AppUpdateCallbacks {
 export type UpdateAttemptState = "idle" | "downloading" | "staging" | "downloaded";
 
 export type UpdateErrorSeverity = "debug" | "warn" | "error";
+type UpdateLogLevel = UpdateErrorSeverity | "info";
 
 /** Result of a manual "Check for updates…" trigger. */
 export type ManualCheckResult =
@@ -107,22 +114,19 @@ const STAGING_TIMEOUT_CAUSE = "macOS did not finish preparing the update — ins
 
 /**
  * Absolute path to the Electron main-process log file the updater writes to.
- * Resolved via `app.getPath('logs')`. Returns null when electron's `app` is
- * unavailable (dev / test runtime).
+ * Resolved via `app.getPath('logs')`. Returns null when the path
+ * cannot be resolved.
  */
 export function getUpdateLogPath(): string | null {
   try {
-    // Lazy require so vitest (no electron runtime) doesn't crash on import.
-    const { app } = require("electron");
-    const pathMod = require("node:path");
-    return pathMod.join(app.getPath("logs"), "electron-main.log");
+    return path.join(app.getPath("logs"), "electron-main.log");
   } catch {
     return null;
   }
 }
 
 /** Append a severity-tagged line to the update log file. Best-effort. */
-function logUpdate(severity: UpdateErrorSeverity, msg: string): void {
+function logUpdate(severity: UpdateLogLevel, msg: string): void {
   if (_testLogSink) {
     _testLogSink(severity, msg);
     return;
@@ -130,9 +134,7 @@ function logUpdate(severity: UpdateErrorSeverity, msg: string): void {
   const logPath = getUpdateLogPath();
   if (!logPath) return;
   try {
-    const fs = require("node:fs");
-    const pathMod = require("node:path");
-    fs.mkdirSync(pathMod.dirname(logPath), { recursive: true });
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
     fs.appendFileSync(
       logPath,
       `[${new Date().toISOString()}] [updater] [${severity}] ${msg}\n`,
@@ -142,12 +144,17 @@ function logUpdate(severity: UpdateErrorSeverity, msg: string): void {
   }
 }
 
-// Test-only injection seam. The module resolves `electron-updater` via
-// `require()` (works only in a packaged Electron runtime); vitest cannot
-// intercept that, so tests inject a stub here instead.
+// Test-only injection seams: a working updater, or a failure to obtain one.
 let _testAutoUpdater: any = null;
 export function __setTestAutoUpdater(mock: any): void {
   _testAutoUpdater = mock;
+}
+let _testLoadError: Error | null = null;
+/** Makes the updater unobtainable; also forgets an earlier load outcome (`null` resets both). */
+export function __setTestAutoUpdaterLoadError(err: Error | null): void {
+  _testLoadError = err;
+  updaterLoad = null;
+  loadedAutoUpdater = null;
 }
 /** The slice of Electron's native `autoUpdater` (Squirrel.Mac) this module uses. */
 interface NativeUpdaterLike {
@@ -167,20 +174,15 @@ let _testPlatform: NodeJS.Platform | null = null;
 export function __setTestPlatform(platform: NodeJS.Platform | null): void {
   _testPlatform = platform;
 }
-let _testLogSink: ((severity: UpdateErrorSeverity, msg: string) => void) | null = null;
-export function __setTestLogSink(sink: ((severity: UpdateErrorSeverity, msg: string) => void) | null): void {
+let _testLogSink: ((severity: UpdateLogLevel, msg: string) => void) | null = null;
+export function __setTestLogSink(sink: ((severity: UpdateLogLevel, msg: string) => void) | null): void {
   _testLogSink = sink;
 }
 
 const platform = (): NodeJS.Platform => _testPlatform ?? process.platform;
 
 function getNativeUpdater(): NativeUpdaterLike | null {
-  if (_testNativeUpdater) return _testNativeUpdater;
-  try {
-    return require("electron").autoUpdater ?? null;
-  } catch {
-    return null;
-  }
+  return _testNativeUpdater ?? nativeAutoUpdater ?? null;
 }
 
 function clearStagingTimer(): void {
@@ -240,18 +242,42 @@ function scheduledCheck(autoUpdater: CheckingUpdater): void {
   trackedCheck(autoUpdater).catch(() => {});
 }
 
-function getAutoUpdater(): any | null {
-  if (_testAutoUpdater) return _testAutoUpdater;
+let updaterLoad: Promise<AppUpdater | null> | null = null;
+let loadedAutoUpdater: AppUpdater | null = null;
+
+/** The updater once `loadAutoUpdater()` has obtained it, else null. */
+function getAutoUpdater(): AppUpdater | null {
+  return _testAutoUpdater ?? loadedAutoUpdater;
+}
+
+/**
+ * Obtain electron-updater's platform updater. Loaded lazily so a throw while
+ * evaluating the package (or building the updater) degrades to "unavailable"
+ * instead of killing the app at startup. The outcome is kept for the process,
+ * so a failure is logged once.
+ */
+function loadAutoUpdater(): Promise<AppUpdater | null> {
+  if (_testAutoUpdater) return Promise.resolve(_testAutoUpdater);
+  updaterLoad ??= importAutoUpdater();
+  return updaterLoad;
+}
+
+async function importAutoUpdater(): Promise<AppUpdater | null> {
   try {
-    return require("electron-updater").autoUpdater;
-  } catch {
+    if (_testLoadError) throw _testLoadError;
+    const { default: electronUpdater } = await import("electron-updater");
+    loadedAutoUpdater = electronUpdater.autoUpdater;
+    return loadedAutoUpdater;
+  } catch (err) {
+    logUpdate("error", `updater unavailable: ${err instanceof Error ? err.stack || err.message : String(err)}`);
     return null;
   }
 }
 
 /**
  * Initialize the auto-updater. Only works in packaged Electron apps.
- * Returns a cleanup function.
+ * The updater loads asynchronously; listeners and timers are registered once it
+ * is there. Returns a cleanup function, which also cancels a pending load.
  */
 export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
   // Skip in dev mode
@@ -259,9 +285,21 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
     return () => {};
   }
 
-  const autoUpdater = getAutoUpdater();
-  if (!autoUpdater) return () => {};
+  let cancelled = false;
+  let unwire: (() => void) | null = null;
+  loadAutoUpdater()
+    .then((autoUpdater) => {
+      if (autoUpdater && !cancelled) unwire = wireAutoUpdater(autoUpdater, callbacks);
+    })
+    .catch((err: unknown) => logUpdate("error", `updater initialisation failed: ${String(err)}`));
+  return () => {
+    cancelled = true;
+    unwire?.();
+  };
+}
 
+/** Register listeners and check timers on a loaded updater. Returns the undo. */
+function wireAutoUpdater(autoUpdater: AppUpdater, callbacks: AppUpdateCallbacks): () => void {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   // A (re-)init starts with no attempt in flight.
@@ -316,6 +354,9 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
   // Periodic check
   intervalTimer = setInterval(() => scheduledCheck(autoUpdater), CHECK_INTERVAL_MS);
 
+  // The launch smokes (qa/tests/08, 09) assert on this line.
+  logUpdate("info", `auto-updater ready v${app.getVersion()}`);
+
   return () => {
     clearTimeout(initialTimer);
     if (intervalTimer) clearInterval(intervalTimer);
@@ -336,9 +377,13 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
  * unavailable rather than throwing.
  */
 export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
-  const autoUpdater = getAutoUpdater();
+  const autoUpdater = await loadAutoUpdater();
   if (!autoUpdater) {
-    return { type: "error", message: "Updater unavailable" };
+    const logPath = getUpdateLogPath();
+    return {
+      type: "error",
+      message: `Updater unavailable in this build — ${logPath ? `see ${logPath}` : "no update log available"}`,
+    };
   }
   // A consented download/staging holds electron-updater's shared download
   // promise; a check now could offer (and start) a second one.
@@ -354,14 +399,7 @@ export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
     const info = result?.updateInfo;
     // electron-updater resolves `isUpdateAvailable` on v6; fall back to a
     // version comparison against the running app when absent.
-    const currentVersion: string = autoUpdater.currentVersion?.version
-      ?? (() => {
-        try {
-          return require("electron").app.getVersion();
-        } catch {
-          return "";
-        }
-      })();
+    const currentVersion: string = autoUpdater.currentVersion?.version ?? app.getVersion();
     const available =
       result?.isUpdateAvailable ??
       (!!info?.version && info.version !== currentVersion);
@@ -392,21 +430,19 @@ export function downloadAndInstall(version: string): void {
   // downloadUpdate() rejects on failure, usually alongside an `error` event;
   // reportAttemptFailure reports once per attempt, so the second is a no-op.
   // A rejection from a replaced attempt is ignored.
-  let pending: unknown;
+  let pending: Promise<unknown>;
   try {
-    pending = autoUpdater.downloadUpdate?.();
+    pending = Promise.resolve(autoUpdater.downloadUpdate());
   } catch (err) {
     pending = Promise.reject(err);
   }
-  if (pending && typeof (pending as Promise<unknown>).catch === "function") {
-    (pending as Promise<unknown>).catch((err) => {
-      if (attempt?.id !== id) return;
-      // A rejection without an `error` event was never logged by the listener.
-      const e = err instanceof Error ? err : new Error(String(err));
-      logUpdate(classifyUpdateError(e), `${e.message}\n${e.stack || ""}`.trim());
-      reportAttemptFailure(err);
-    });
-  }
+  pending.catch((err) => {
+    if (attempt?.id !== id) return;
+    // A rejection without an `error` event was never logged by the listener.
+    const e = err instanceof Error ? err : new Error(String(err));
+    logUpdate(classifyUpdateError(e), `${e.message}\n${e.stack || ""}`.trim());
+    reportAttemptFailure(err);
+  });
 }
 
 /**

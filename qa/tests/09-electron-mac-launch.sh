@@ -10,6 +10,8 @@
 #   3. ~/.pi/dashboard/server.log is non-empty (catches spawnDetached
 #      stdio[1]='ignore' regression).
 #   4. Electron parent stdout/stderr does not contain "FATAL".
+# and:
+#   5. The update log gains `auto-updater ready` within 30 s of health.
 #
 # macOS specifics vs the Linux script:
 #   - Execs the inner Mach-O directly (…/Contents/MacOS/pi-dashboard).
@@ -180,6 +182,24 @@ OSCFG
 }
 seed_openspec
 
+# Record the size of every existing Electron update log (nothing is deleted), so the
+# updater-ready assertion below reads only what this run appends.
+# See change: fix-electron-updater-packaging (D4).
+UPDATE_LOG_ROOT="$HOME/Library/Logs"
+UPDATE_LOG_SIZES="/tmp/electron-update-log-sizes-$$.txt"
+find_update_logs() { find "$UPDATE_LOG_ROOT" -maxdepth 4 -type f -name electron-main.log 2>/dev/null || true; }
+find_update_logs | while IFS= read -r f; do
+  printf '%s\t%s\n' "$(wc -c < "$f" | tr -d ' ')" "$f"
+done > "$UPDATE_LOG_SIZES"
+# Everything appended to an update log, or written to a new one, since that point.
+update_log_since_launch() {
+  local f old
+  find_update_logs | while IFS= read -r f; do
+    old=$(awk -F'\t' -v f="$f" '$2 == f { print $1 }' "$UPDATE_LOG_SIZES")
+    tail -c "+$(( ${old:-0} + 1 ))" "$f"
+  done
+}
+
 # Direct exec of the inner Mach-O — NEVER `open` (open drops env/args and
 # yields an unobservable process). No --no-sandbox: real GUI session.
 # --disable-gpu: no usable GPU on the runner (macOS analog of xvfb).
@@ -226,6 +246,33 @@ if [ -z "$HEALTH_BODY" ]; then
   exit 1
 fi
 echo "  ✓ /api/health responded"
+
+# Assert the in-app updater loaded: it logs `auto-updater ready` once it is wired. A module
+# the packaged bundle cannot load only fails here, never in unit tests.
+# See change: fix-electron-updater-packaging (D4).
+UPDATE_LOG_NEW=""
+UPDATER_READY=false
+UPDATER_DEADLINE=$((SECONDS + 30))
+while :; do
+  UPDATE_LOG_NEW=$(update_log_since_launch)
+  if grep -qF "auto-updater ready" <<< "$UPDATE_LOG_NEW"; then UPDATER_READY=true; break; fi
+  if [ $SECONDS -ge $UPDATER_DEADLINE ]; then break; fi
+  sleep 1
+done
+rm -f "$UPDATE_LOG_SIZES"
+if [ "$UPDATER_READY" != true ]; then
+  echo "FAIL: no 'auto-updater ready' line within 30s of /api/health (the updater did not load)"
+  if [ -n "$UPDATE_LOG_NEW" ]; then
+    echo "  Update log since launch:"
+    tail -20 <<< "$UPDATE_LOG_NEW"
+  elif [ -n "$(find_update_logs)" ]; then
+    echo "  (nothing was appended to an existing update log)"
+  else
+    echo "  (no update log under $UPDATE_LOG_ROOT)"
+  fi
+  exit 1
+fi
+echo "  ✓ the in-app updater loaded (auto-updater ready)"
 
 # Assert launchSource == electron. /api/health exposes `launchSource`
 # (lowercase: "electron"/"bridge"/"standalone"), NOT a `starter` field.

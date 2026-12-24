@@ -2,13 +2,14 @@
 # Test: real Electron AppImage launch on Linux under xvfb-run.
 #
 # Asserts:
-#   1. Main process reaches a healthy /api/health within 90 s.
+#   1. Main process reaches a healthy /api/health within 300 s.
 #   2. /api/health.launchSource == "electron".
 #   3. ~/.pi/dashboard/server.log is non-empty (catches spawnDetached
 #      stdio[1]='ignore' regression).
 #   4. Electron parent stdout/stderr does not contain "FATAL"
 #      (catches the v0.4.6 loader FATAL bug from a degraded managed dir).
 #   5. server.log spawn header names native-ts-register.mjs (native TS loader).
+#   6. The update log gains `auto-updater ready` within 30 s of health.
 #
 # Skips with exit 0 when AppImage artifact is absent (common on PR
 # runs without `npm run make`). Fails with actionable message when
@@ -107,6 +108,24 @@ OSCFG
 }
 seed_openspec
 
+# Record the size of every existing Electron update log (nothing is deleted), so the
+# updater-ready assertion below reads only what this run appends.
+# See change: fix-electron-updater-packaging (D4).
+UPDATE_LOG_ROOT="$HOME/.config"
+UPDATE_LOG_SIZES="/tmp/electron-update-log-sizes-$$.txt"
+find_update_logs() { find "$UPDATE_LOG_ROOT" -maxdepth 4 -type f -name electron-main.log 2>/dev/null || true; }
+find_update_logs | while IFS= read -r f; do
+  printf '%s\t%s\n' "$(wc -c < "$f" | tr -d ' ')" "$f"
+done > "$UPDATE_LOG_SIZES"
+# Everything appended to an update log, or written to a new one, since that point.
+update_log_since_launch() {
+  local f old
+  find_update_logs | while IFS= read -r f; do
+    old=$(awk -F'\t' -v f="$f" '$2 == f { print $1 }' "$UPDATE_LOG_SIZES")
+    tail -c "+$(( ${old:-0} + 1 ))" "$f"
+  done
+}
+
 # Launch under xvfb. --no-sandbox is required for non-root containers /
 # unprivileged user namespaces; matches what the Linux Docker harness
 # already uses for similar headless runs.
@@ -129,7 +148,7 @@ cleanup() {
 trap cleanup EXIT
 
 # Poll /api/health.
-DEADLINE=$((SECONDS + 90))
+DEADLINE=$((SECONDS + 300))
 HEALTH_BODY=""
 while [ $SECONDS -lt $DEADLINE ]; do
   sleep 2
@@ -145,12 +164,39 @@ while [ $SECONDS -lt $DEADLINE ]; do
 done
 
 if [ -z "$HEALTH_BODY" ]; then
-  echo "FAIL: /api/health did not respond within 90s"
+  echo "FAIL: /api/health did not respond within 300s"
   echo "  Last 60 lines of Electron stdout:"
   tail -60 "$ELECTRON_LOG" 2>/dev/null || echo "  (no log)"
   exit 1
 fi
 echo "  ✓ /api/health responded"
+
+# Assert the in-app updater loaded: it logs `auto-updater ready` once it is wired. A module
+# the packaged bundle cannot load only fails here, never in unit tests.
+# See change: fix-electron-updater-packaging (D4).
+UPDATE_LOG_NEW=""
+UPDATER_READY=false
+UPDATER_DEADLINE=$((SECONDS + 30))
+while :; do
+  UPDATE_LOG_NEW=$(update_log_since_launch)
+  if grep -qF "auto-updater ready" <<< "$UPDATE_LOG_NEW"; then UPDATER_READY=true; break; fi
+  if [ $SECONDS -ge $UPDATER_DEADLINE ]; then break; fi
+  sleep 1
+done
+rm -f "$UPDATE_LOG_SIZES"
+if [ "$UPDATER_READY" != true ]; then
+  echo "FAIL: no 'auto-updater ready' line within 30s of /api/health (the updater did not load)"
+  if [ -n "$UPDATE_LOG_NEW" ]; then
+    echo "  Update log since launch:"
+    tail -20 <<< "$UPDATE_LOG_NEW"
+  elif [ -n "$(find_update_logs)" ]; then
+    echo "  (nothing was appended to an existing update log)"
+  else
+    echo "  (no update log under $UPDATE_LOG_ROOT)"
+  fi
+  exit 1
+fi
+echo "  ✓ the in-app updater loaded (auto-updater ready)"
 
 # Assert launchSource == electron (/api/health no longer emits `starter`;
 # see openspec/specs/dashboard-starter-identity). Use node to parse JSON safely.

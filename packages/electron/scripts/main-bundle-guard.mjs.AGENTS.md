@@ -1,0 +1,3 @@
+# scripts/main-bundle-guard.mjs — index
+
+Rollup `generateBundle` plugin `mainBundleGuard()`, registered in `vite.main.config.ts`, so every `electron-forge package` runs it. Pure core `findBundleViolations({ chunks, exemptions? })` → `{ chunk, kind: "import"|"require", specifier }[]`. Fails the main build when a chunk imports anything but Node builtins, `electron`, `electron/*` or a sibling chunk, or references an identifier `require` (property names excluded). `REQUIRE_EXEMPTIONS` starts empty; an entry matches the hash-free chunk name. Not detected: `createRequire(...)`, computed `import(x)`. Tests: `src/__tests__/main-bundle-guard.test.ts`. See change: fix-electron-updater-packaging.
