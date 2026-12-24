@@ -281,4 +281,18 @@ describe("FolderActionBanner — suppressChip (Focus mode)", () => {
     expect(screen.getByTestId(`folder-banner-chip-${CWD}`)).toBeTruthy();
     expect(screen.queryByTestId(`folder-banner-retrust-${CWD}`)).toBeNull();
   });
+
+  // See change: fix-folder-banner-chip-lost-click.
+  it("leaving the revealed state collapses the banner, and returning to it shows the chip", () => {
+    const retrust = status({ hasHook: true, trusted: false });
+    const initNeeded = status({ hasHook: true, trusted: true, needsInit: true });
+    const { rerender } = render(<FolderActionBanner cwd={CWD} isProjectRoot compact status={retrust} />);
+    fireEvent.click(screen.getByTestId(`folder-banner-chip-${CWD}`));
+    expect(screen.getByTestId(`folder-banner-retrust-${CWD}`)).toBeTruthy();
+    for (const next of [initNeeded, retrust]) {
+      rerender(<FolderActionBanner cwd={CWD} isProjectRoot compact status={next} />);
+      expect(screen.getByTestId(`folder-banner-chip-${CWD}`)).toBeTruthy();
+      expect(screen.queryByRole("region")).toBeNull();
+    }
+  });
 });
