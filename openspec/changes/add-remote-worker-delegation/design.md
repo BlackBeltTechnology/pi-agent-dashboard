@@ -124,6 +124,18 @@ One line: `GET/POST /api/worker/tasks/:taskId/{bundle,return}` with worker beare
 ### D5 Device kind `worker` confines the bearer
 One line: optional `kind?: "worker"` on `PairedDevice` (absent = ordinary); the auth plugin refuses a worker bearer outside `/api/ws-ticket` (scopes `worker`,`bridge`), `/api/worker/*` and `POST /api/pair/challenge` with 403 `worker_route_not_allowed`, so a stolen worker token cannot spawn, read sessions, merge or push. The prefix is reserved: `/api/worker/*` holds ONLY routes a worker calls for its own tasks. Every operator action on a task lives under `/api/worker-tasks/*`, which refuses worker bearers. A route-table test fails when a route under `/api/worker/*` accepts a non-worker device or skips the owner check.
 
+### D5a Worker bearer expires after 30 idle days (durable)
+- Context: a paired-device row without `expiresAt` never expires, so the bearer of a retired or stolen worker machine would work until someone revokes it.
+- Choice:
+  - A `kind: "worker"` row carries a server-held `idleExpiresAt` (epoch ms), set to now + 30 days at issuance. The token string is not rotated.
+  - Authenticated use moves it to now + 30 days: any accepted worker bearer request, and any `worker_heartbeat` on that worker's live `/ws/worker` socket. Heartbeats must count, because a healthy worker can hold one socket for weeks without another HTTP request. The deadline is written to disk at most once per day per row.
+  - Past the deadline every bearer route answers 401 `device_expired`. A missing or malformed `idleExpiresAt` on a worker row counts as expired. The worker stops reconnecting, reports `device_expired` and must pair again.
+- Rejected: reusing `expiresAt` (`PairedDeviceRegistry.currentVerdict` also applies the browser ceiling of 30 days after pairing, which would log out an active worker); token rotation (a lost reply locks an unattended worker out).
+- Limit: a thief who keeps using the bearer also keeps it alive. Revocation is the remedy. Binding the bearer to the worker's device key is a separate spike (`docs/research/remote-worker-delegation.md`).
+
+### D5b Credential-carrying requests never follow redirects
+One line: every request on which the daemon sets a credential (ticket mint, bundle, return, relay forwarding, and any relay route a later change adds, such as the model route of `add-worker-agent-home-sync` D24) goes through one helper that sets `redirect: "manual"`, treats any 3xx as `redirect_refused` and logs only the target origin; a WS upgrade answered with anything but 101 fails. The D7 proof covers the pinned origin only, so a followed redirect would send the credential to an unproven one.
+
 ### D6 Relay endpoint per task; container holds `relay-placeholder`
 - macOS/Windows (OrbStack, Docker Desktop): the daemon listens on a loopback TCP port. Only the sidecar dials it, as `host.docker.internal:<port>`; the task container dials `pi-relay`.
 - Linux: per-task network `pi-task-<taskId>` without a host-side gateway address (D15). A forwarder sidecar named `pi-relay` is the only other member and pipes to the daemon over a mounted unix socket. The daemon applies the allowlist and holds the bearer; the sidecar holds no secret.
@@ -194,6 +206,8 @@ One line: the container user (uid 1000 in the default image) must own the worktr
 | Return not descendant | 422 `return_not_descendant`. |
 | Egress isolation probe fails | Worker advertises zero slots with `egress_not_isolated`; no task starts. |
 | Image not allowed or unusable | `failed` with `image_not_allowed`, `image_incompatible` or `toolchain_missing` (names the tools); slot freed. |
+| Worker idle for 30 days | 401 `device_expired`; worker stops reconnecting and must pair again. Its tasks were already `lost` (D10). |
+| Server or proxy answers a credentialed request with a redirect | `redirect_refused`; nothing is sent to the target. The control channel retries with the normal backoff and `status` shows the target origin. |
 
 ## Risks / Trade-offs
 
@@ -209,6 +223,7 @@ One line: the container user (uid 1000 in the default image) must own the worktr
 ## Migration Plan
 
 - State: new `~/.pi/dashboard/workers/` (created lazily); `paired-devices.json` rows gain optional `kind` — older servers ignore it, so a downgrade keeps worker rows as ordinary `operate` devices (operator should revoke them on rollback; documented).
+- State: worker rows also carry `idleExpiresAt`. Other rows never get it and keep their current expiry behaviour. An older server ignores the field, so after a rollback worker bearers no longer expire (covered by revoking them).
 - Compatibility: `target` on spawn REST/WS is optional (absent = local, byte-identical); old clients never send it; old servers ignore it (bare local spawn). New ticket scope `worker` is refused by old servers (400 `invalid scope`) → worker reports `server_unsupported`. Bridge unchanged.
 - Deploy: server + client first; then install `@blackbelt-technology/pi-dashboard-worker` on workers and `pair`.
 - Rollback: revert server/client; stop worker daemons; `git for-each-ref refs/worker refs/worker-snap` can be deleted with `git update-ref -d`; delete `~/.pi/dashboard/workers/`; revoke worker devices. No host branch or index is ever modified by this change, so no repo rollback is needed.
