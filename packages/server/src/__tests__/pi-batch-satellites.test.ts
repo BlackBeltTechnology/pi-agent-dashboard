@@ -952,7 +952,7 @@ const SPEC_KEYS = {
     "compaction.enabled", "branchSummary.skipPrompt", "showHardwareCursor",
     "terminal.showImages", "terminal.clearOnShrink", "terminal.showTerminalProgress", "images.autoResize",
     "images.blockImages", "enableSkillCommands", "collapseChangelog", "enableAnalytics",
-    "warnings.anthropicExtraUsage",
+    "warnings.anthropicExtraUsage", "markdown.showLinkUrls",
   ],
   enum: [
     "cacheWarming", "steeringMode", "followUpMode", "doubleEscapeAction", "treeFilterMode", "defaultProjectTrust",

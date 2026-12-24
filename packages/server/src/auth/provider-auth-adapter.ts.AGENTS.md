@@ -11,3 +11,5 @@
 
 `StartFlowParams.onCredentialStored?(provider)`: called after `notifyBridges()` and BEFORE `finish("complete")` (errors swallowed + warned) so the first status read after completion sees the row `testing`. See change: add-provider-completion-test (D6).
 - `toPending` carries a text prompt's `allowEmpty` as `optional: true`; flow record + `toFlowStatus` carry `messageKind` (`progress` | `info`); `message`/`messageKind` cleared when the next prompt is asked. See change: package-provider-setup (D7).
+
+`noticeHeld`: an `info` message stays beside a pending `manual_code` prompt; cleared when that prompt settles or flow ends; newer message wins; every other prompt clears at once. See change: update-pi-core-1-11-adopt-apis.

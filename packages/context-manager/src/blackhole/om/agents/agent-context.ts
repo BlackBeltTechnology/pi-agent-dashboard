@@ -4,7 +4,7 @@
  *
  * Pi >= 0.87 carries the system prompt as a leading transcript system message
  * (`createInitialSystemMessage`); a `system`-role entry in `messages` is the
- * only carrier. The fork's floor is pi 1.8.0, so the upstream capability probe
+ * only carrier. The fork's floor is pi 1.11.0, so the upstream capability probe
  * and the legacy `AgentContext.systemPrompt` branch (Pi <= 0.86) are removed
  * (design B9). See change: context-manager-blackhole-fork (task 3.5).
  */

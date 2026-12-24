@@ -1,6 +1,6 @@
 ## Purpose
 
-File-mention autocomplete: typing `@` in the chat composer opens a dropdown of matching files/directories, ranked then capped, for insertion as `@path` references.
+File-mention autocomplete: typing `@` in the chat composer opens a dropdown of matching files/directories, ranked then capped, for insertion as a plain path (a directory, or the argument of `/view`, keeps its `@`).
 ## Requirements
 ### Requirement: @ trigger detection
 When the user types `@` after a delimiter (space, tab, or start of input) in the chat input, the system SHALL initiate file autocomplete by sending a `list_files` request to the bridge via the server.

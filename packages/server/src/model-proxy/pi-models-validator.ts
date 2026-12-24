@@ -76,8 +76,9 @@ export async function validateModelsJsonFile(path: string): Promise<{ ok: true }
 export function checkComposerRules(providerId: string, block: ProviderBlock, isBuiltIn: boolean): string | null {
   const b = block as Record<string, unknown>;
   if (b.oauth && !b.baseUrl) return `Provider ${providerId}: "baseUrl" is required when "oauth" is set.`;
-  const overrides = b.modelOverrides;
-  const hasOverrides = typeof overrides === "object" && overrides !== null && Object.keys(overrides).length > 0;
+  const hasOverrides = [b.modelOverrides, b.imageModelOverrides, b.classifierModelOverrides].some(
+    (overrides) => typeof overrides === "object" && overrides !== null && Object.keys(overrides).length > 0,
+  );
   const models = Array.isArray(b.models) ? (b.models as Array<Record<string, unknown>>) : [];
   if (
     !models.length &&
@@ -89,7 +90,7 @@ export function checkComposerRules(providerId: string, block: ProviderBlock, isB
     !b.oauth &&
     b.authHeader === undefined
   ) {
-    return `Provider ${providerId}: must specify "baseUrl", "headers", "compat", "modelOverrides", or "models".`;
+    return `Provider ${providerId}: must specify "baseUrl", "headers", "compat", "modelOverrides", "imageModelOverrides", "classifierModelOverrides", or "models".`;
   }
   if (!isBuiltIn && !b.baseUrl && models.some((m) => !m.baseUrl)) {
     return `Provider ${providerId}: "baseUrl" is required when defining custom models.`;

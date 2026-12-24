@@ -138,7 +138,7 @@ export const PI_SETTINGS_SCHEMA: readonly PiSettingDef[] = [
 
   // Tools
   enumKey("codemode.mode", ["on", "only"], "on", "tools", "Codemode mode", "How the codemode tool presents tools while it is active"),
-  intKey("codemode.inlineBudget", 3000, "tools", "Codemode inline budget", "Estimated tokens the codemode tool description may spend on tool declarations"),
+  intKey("codemode.inlineBudget", 0, "tools", "Codemode inline budget", "Estimated tokens the codemode prompt section may spend on tool declarations; scripts look up the APIs of tools that do not fit"),
 
   // Sessions and context
   str("sessionDir", null, "sessions", "Session directory", "Session storage directory", "agent session directory"),
@@ -205,6 +205,7 @@ export const PI_SETTINGS_SCHEMA: readonly PiSettingDef[] = [
   bool("images.blockImages", false, "terminal", "Block images", "Prevent images from being sent to models"),
   str("markdown.codeBlockIndent", "  ", "terminal", "Code block indent", "Prefix used to indent rendered code blocks"),
   enumKey("markdown.mermaid", ["off", "final", "streaming"], "streaming", "terminal", "Mermaid rendering", "Mermaid rendering mode"),
+  bool("markdown.showLinkUrls", false, "terminal", "Show link URLs", "Print link targets after link text, also when the terminal makes links clickable"),
 
   // Network
   enumKey("transport", ["auto", "sse", "websocket", "websocket-cached"], "auto", "network", "Transport", "Preferred transport for providers that support several"),

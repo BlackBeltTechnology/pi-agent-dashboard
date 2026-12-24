@@ -1,9 +1,8 @@
 import * as fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { buildOptions, decidePathAccess, type GateRoots } from "../decide.js";
+import { buildOptions, decidePathAccess, decidePathTargets, type GateRoots } from "../decide.js";
 import { canonicalizeTarget, defaultResolveEnv, type ResolveEnv, resolveReadTarget, resolveToolPath } from "../resolve.js";
 
 // fake FS: only these directories exist (no files, so pi's read variant fallback never kicks in)
@@ -53,7 +52,7 @@ describe("decidePathAccess — resolution and containment (E1–E7, E11, E13–E
     const d = decidePathAccess({ ...base(env), rawPath: "~/.ssh/id_rsa" });
     expect(d).toMatchObject({ verdict: "ask", canonical: "/h/.ssh/id_rsa", sensitive: true });
   });
-  it("E4 @ marker is stripped (write)", () => {
+  it("E4 an older pi strips the @ marker, so the write asks for the outside file", () => {
     const d = decidePathAccess({ ...base(env), access: "write", rawPath: "@/etc/hosts" });
     expect(d).toMatchObject({ verdict: "ask", canonical: "/etc/hosts" });
   });
@@ -142,39 +141,18 @@ describe("grant subject = the directory itself when the target is a directory (r
 
 describe("read follows pi's filename-variant fallback (review r3/B2)", () => {
   const NNBSP = "\u202F";
-  it("parity with pi resolveReadPath over AM/PM, NFD, curly-quote and combined variants", async () => {
-    let dist = "";
-    let dir = nodePath.dirname(new URL(import.meta.url).pathname);
-    for (let i = 0; i < 12 && !dist; i++) {
-      const cand = nodePath.join(dir, "node_modules/@earendil-works/pi-coding-agent/dist");
-      if (fs.existsSync(cand)) dist = cand;
-      dir = nodePath.dirname(dir);
-    }
-    let pi: { resolveReadPath: (p: string, cwd: string) => string };
-    try {
-      pi = await import(pathToFileURL(nodePath.join(dist, "core/tools/path-utils.js")).href);
-    } catch {
-      throw new Error("pi path-utils not found — re-verify resolution");
-    }
-    const tmp = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "pg-variant-")));
-    const names = [
-      `Screenshot 2024-01-01 at 10.00.00${NNBSP}AM.png`, // AM/PM narrow-space variant exists
-      "caf\u00e9.txt".normalize("NFD"), // NFD variant exists
-      "it\u2019s.txt", // curly-quote variant exists
-      "l\u2019\u00e9cran.txt".normalize("NFD"), // combined NFD + curly
+  it("matches pi 1.8.0 resolveReadPath over AM/PM, NFD, curly-quote and combined variants", () => {
+    const amPm = `Screenshot 2024-01-01 at 10.00.00${NNBSP}AM.png`;
+    const table: Array<[asked: string, onDisk: string]> = [
+      ["Screenshot 2024-01-01 at 10.00.00 AM.png", amPm],
+      ["caf\u00e9.txt".normalize("NFC"), "caf\u00e9.txt".normalize("NFD")],
+      ["it's.txt", "it\u2019s.txt"],
+      ["l'\u00e9cran.txt".normalize("NFC"), "l\u2019\u00e9cran.txt".normalize("NFD")],
     ];
-    for (const n of names) fs.writeFileSync(nodePath.join(tmp, n), "x");
-    const asked = [
-      "Screenshot 2024-01-01 at 10.00.00 AM.png",
-      "caf\u00e9.txt".normalize("NFC"),
-      "it's.txt",
-      "l'\u00e9cran.txt".normalize("NFC"),
-      "absent.txt",
-    ];
-    for (const a of asked) {
-      const expected = pi.resolveReadPath(a, tmp);
-      expect(resolveReadTarget(nodePath.join(tmp, a), defaultResolveEnv()), a).toBe(expected);
-    }
+    const onDisk = new Set(table.map(([, name]) => `/w/repo/${name}`));
+    const env = posixEnv({ exists: (p) => onDisk.has(p) });
+    for (const [asked, name] of table) expect(resolveReadTarget(`/w/repo/${asked}`, env), asked).toBe(`/w/repo/${name}`);
+    expect(resolveReadTarget("/w/repo/absent.txt", env)).toBe("/w/repo/absent.txt");
   });
 
   it("a variant that is an ESCAPING symlink is what the gate decides on (not the literal missing name)", () => {
@@ -184,9 +162,10 @@ describe("read follows pi's filename-variant fallback (review r3/B2)", () => {
     fs.mkdirSync(repo);
     fs.writeFileSync(outside, "secret");
     fs.symlinkSync(outside, nodePath.join(repo, "a\u2019b")); // in-root curly name → outside file
-    const decide = (access: "read" | "write") =>
+    const decide = (access: "read" | "write", tool?: string) =>
       decidePathAccess({
         access,
+        tool,
         rawPath: "a'b", // literal straight-quote name does not exist
         cwd: repo,
         roots: roots({ workspace: [repo] }),
@@ -195,8 +174,9 @@ describe("read follows pi's filename-variant fallback (review r3/B2)", () => {
       });
     const read = decide("read");
     expect(read).toMatchObject({ verdict: "ask", canonical: outside });
-    // write/edit use resolveToCwd (no variant fallback): the literal in-root name stands.
-    expect(decide("write").verdict).toBe("in-root");
+    // pi 1.11.0's `edit` tries the variants too; `write` creates the literal in-root name.
+    expect(decide("write", "edit")).toMatchObject({ verdict: "ask", canonical: outside });
+    expect(decide("write", "write").verdict).toBe("in-root");
   });
 });
 
@@ -246,30 +226,22 @@ describe("win32 flavour (E9)", () => {
   });
 });
 
-describe("pi resolution parity (E8)", () => {
-  it("matches pi's resolveToCwd over a fixture table", async () => {
-    let piUtils: { resolveToCwd: (p: string, cwd: string) => string };
-    try {
-      // package.json is not in `exports`; walk node_modules up from this file instead.
-      let dir = nodePath.dirname(new URL(import.meta.url).pathname);
-      let dist = "";
-      for (let i = 0; i < 12 && !dist; i++) {
-        const cand = nodePath.join(dir, "node_modules/@earendil-works/pi-coding-agent/dist");
-        if (fs.existsSync(cand)) dist = cand;
-        dir = nodePath.dirname(dir);
-      }
-      piUtils = await import(pathToFileURL(nodePath.join(dist, "core/tools/path-utils.js")).href);
-    } catch {
-      throw new Error("pi path-utils not found — re-verify resolution");
-    }
-    const cwd = "/w/repo";
-    const home = os.homedir();
-    const fixtures = ["~/x", "~", "@/etc/x", "@~/x", `a\u00A0b.txt`, `a\u202Fb`, "../other", "/abs/p", "rel/p", "@rel/p"];
-    for (const f of fixtures) {
-      const expected = piUtils.resolveToCwd(f, cwd);
-      const got = resolveToolPath(f, cwd, { ...posixEnv(), platform: process.platform, path: nodePath, homeDir: home });
-      expect(got, f).toBe(expected);
-    }
+// The installed pi's own reading is pinned in packages/shared/src/__tests__/tool-path-resolve.test.ts (#E12).
+describe("older pi reading (E8) — pinned to pi 1.8.0 `resolveToCwd`", () => {
+  it("matches the outputs of pi 1.8.0 over a fixture table", () => {
+    const table: Array<[string, string]> = [
+      ["~/x", "/h/x"],
+      ["~", "/h"],
+      ["@/etc/x", "/etc/x"],
+      ["@~/x", "/h/x"],
+      ["a\u00A0b.txt", "/w/repo/a b.txt"],
+      ["a\u202Fb", "/w/repo/a b"],
+      ["../other", "/w/other"],
+      ["/abs/p", "/abs/p"],
+      ["rel/p", "/w/repo/rel/p"],
+      ["@rel/p", "/w/repo/rel/p"],
+    ];
+    for (const [input, expected] of table) expect(resolveToolPath(input, "/w/repo", posixEnv()), input).toBe(expected);
   });
 });
 
@@ -324,5 +296,64 @@ describe("decidePathAccess — dangling symlinks escape the root (E23, change: a
       verdict: "ask",
       canonical: nodePath.join(real, "other", "new.txt"),
     });
+  });
+});
+
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E13, #E18, #X6).
+describe("decidePathAccess — a path is judged as pi 1.11.0 and as an older pi read it", () => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(nodePath.join(os.tmpdir(), "pg-both-")));
+  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const repo = nodePath.join(tmp, "repo");
+  const other = nodePath.join(tmp, "other");
+  fs.mkdirSync(repo);
+  fs.mkdirSync(other);
+  fs.writeFileSync(nodePath.join(other, "secret.txt"), "s");
+  fs.writeFileSync(nodePath.join(other, "x"), "x");
+  fs.writeFileSync(nodePath.join(repo, "link"), "regular");
+  fs.symlinkSync(nodePath.join(other, "secret.txt"), nodePath.join(repo, "@link"));
+  fs.symlinkSync(nodePath.join(other, "x"), nodePath.join(repo, "a\u3000b"));
+  const input = (tool: string, rawPath: string, cwd = repo) => ({
+    access: tool === "read" ? ("read" as const) : ("write" as const),
+    tool,
+    rawPath,
+    cwd,
+    roots: roots({ workspace: [cwd] }),
+    sensitiveDirs: [],
+    isUngrantable: () => false,
+  });
+
+  it.each(["read", "write", "edit"])("E13 %s", (tool) => {
+    expect(decidePathAccess(input(tool, "@link"))).toMatchObject({ verdict: "ask", canonical: nodePath.join(other, "secret.txt") });
+    expect(decidePathAccess(input(tool, "@types/global.d.ts")).verdict).toBe("in-root");
+    // `/etc` is a link on macOS: the prompt names the canonical file.
+    expect(decidePathAccess(input(tool, "@/etc/hosts"))).toMatchObject({ verdict: "ask", canonical: canonicalizeTarget("/etc/hosts") });
+    expect(decidePathAccess(input(tool, "a\u3000b"))).toMatchObject({ verdict: "ask", canonical: nodePath.join(other, "x") });
+  });
+
+  it("two spellings of one file are one target", () => {
+    fs.symlinkSync("link", nodePath.join(repo, "@same"));
+    fs.symlinkSync("link", nodePath.join(repo, "same"));
+    expect(decidePathTargets(input("read", "@same"))).toHaveLength(1);
+  });
+
+  it("X6 a lookup failing with EACCES on the first spelling judges that spelling, not a later in-root one", () => {
+    const env = posixEnv({
+      realpathSync: (p) => {
+        if (p === "/w/repo/it's") return "/w/other/target";
+        if (FAKE_DIRS.includes(p)) return p;
+        throw new Error("ENOENT");
+      },
+      probe: (p) => (p === "/w/repo/it's" ? "error" : "entry"),
+    });
+    expect(decidePathAccess({ ...base(env), access: "write", tool: "edit", rawPath: "it's" })).toMatchObject({
+      verdict: "ask",
+      canonical: "/w/other/target",
+    });
+  });
+
+  it("E18 a working directory holding a Unicode space raises no prompt", () => {
+    const spaced = nodePath.join(tmp, "my\u3000repo");
+    fs.mkdirSync(spaced);
+    expect(decidePathTargets(input("read", "a.ts", spaced))).toEqual([{ verdict: "in-root", canonical: nodePath.join(spaced, "a.ts") }]);
   });
 });

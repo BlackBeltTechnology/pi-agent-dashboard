@@ -14,25 +14,27 @@
  * #E6, #E8). update-pi-core-1-6-adopt-apis moves it to 1.6.0 (test-plan #E4, #E5).
  * update-pi-core-1-7-adopt-apis moves it to 1.7.0 (test-plan #E4, #E5).
  * update-pi-core-1-8-adopt-apis moves it to 1.8.0 (test-plan #E1).
+ * update-pi-core-1-11-adopt-apis moves it to 1.11.0 and governs pi-agent-core (test-plan #E1).
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkPiPinCoherence, piManifests } from "../verify-release-deps.mjs";
+import { checkPiPinCoherence, checkPiRangeShapes, piManifests } from "../verify-release-deps.mjs";
 
-const V = "1.8.0";
+const V = "1.11.0";
 const serverPkg = (dep, recommended, minimum = recommended) => ({
   dependencies: { "@earendil-works/pi-coding-agent": dep },
   piCompatibility: { recommended, minimum },
 });
 const dockerfile = (pin) =>
   `RUN npm install -g @earendil-works/pi-coding-agent@${pin} openspec \\`;
-const workspace = (pin, { ai = pin, tui = pin } = {}) =>
+const workspace = (pin, { ai = pin, tui = pin, core = pin } = {}) =>
   "overrides:\n" +
   `  "@earendil-works/pi-coding-agent": ${pin}\n` +
   `  "@earendil-works/pi-ai": ${ai}\n` +
-  `  "@earendil-works/pi-tui": ${tui}\n`;
+  `  "@earendil-works/pi-tui": ${tui}\n` +
+  (core === null ? "" : `  "@earendil-works/pi-agent-core": ${core}\n`);
 const check = (pkg, dock, ws, checker = V, manifests) =>
   checkPiPinCoherence(pkg, dock, ws, checker, manifests);
 const manifest = (path, pkg) => ({ path, pkg });
@@ -211,7 +213,34 @@ describe("checkPiPinCoherence — six governed pins", () => {
     const min = check(serverPkg(`^${V}`, V, "1.7.0"), dockerfile(V), workspace(V));
     expect(min).toContain("piCompatibility.minimum");
     expect(min).toContain("1.7.0");
-    expect(min).toContain("1.8.0");
+    expect(min).toContain(V);
+  });
+
+  // update-pi-core-1-11-adopt-apis (test-plan #E1): pi-agent-core joins the
+  // governed set — override, peer and devDependency — and the floor is 1.11.0.
+  it("E1 (1.11): pi-agent-core is governed and a lagging minimum is drift", () => {
+    expect(check(serverPkg(`^${V}`, V), dockerfile(V), workspace(V))).toBeNull();
+
+    const newer = check(serverPkg(`^${V}`, V), dockerfile(V), workspace(V, { core: "1.12.0" }));
+    expect(newer).toContain('overrides @earendil-works/pi-agent-core ("1.12.0")');
+    expect(newer).not.toContain("overrides @earendil-works/pi-ai");
+
+    const absent = check(serverPkg(`^${V}`, V), dockerfile(V), workspace(V, { core: null }));
+    expect(absent).toContain("missing");
+    expect(absent).toContain("overrides @earendil-works/pi-agent-core");
+
+    const stalePeer = [
+      manifest("packages/context-manager/package.json", {
+        peerDependencies: { "@earendil-works/pi-agent-core": ">=1.8.0" },
+        peerDependenciesMeta: { "@earendil-works/pi-agent-core": { optional: true } },
+      }),
+    ];
+    const label = "packages/context-manager/package.json peerDependencies.@earendil-works/pi-agent-core";
+    expect(check(serverPkg(`^${V}`, V), dockerfile(V), workspace(V), V, stalePeer)).toContain(label);
+    expect(checkPiRangeShapes(stalePeer, V)).toEqual([expect.stringContaining(label)]);
+
+    const min = check(serverPkg(`^${V}`, V, "1.8.0"), dockerfile(V), workspace(V));
+    expect(min).toContain('piCompatibility.minimum ("1.8.0")');
   });
 
   // update-pi-core-1-7-adopt-apis (test-plan #E4): the 1.6.0 → 1.7.0 lockstep
@@ -280,16 +309,16 @@ describe("checkPiPinCoherence — six governed pins", () => {
  * test-plan E28 — the gate is what actually holds the repo's OWN pins
  * together at HEAD, not just synthetic fixtures.
  *
- * The floor asserted here is `1.5.0` rather than an exact equality: the
- * requirement is "`^1.8.0` or later, and every other pin agrees", so a later
+ * The floor asserted here is `1.11.0` rather than an exact equality: the
+ * requirement is "`^1.11.0` or later, and every other pin agrees", so a later
  * lockstep bump must NOT have to edit this test. What it forbids is a pin below
  * the floor or any disagreement between the governed surfaces.
  * See change: delegate-provider-oauth-to-pi-ai (D3), update-pi-core-1-0-adopt-apis.
  */
-describe("repo HEAD — governed pins agree at or above the 1.8.0 floor", () => {
+describe("repo HEAD — governed pins agree at or above the 1.11.0 floor", () => {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const read = (rel) => fs.readFileSync(path.join(repoRoot, rel), "utf8");
-  const FLOOR = "1.8.0";
+  const FLOOR = "1.11.0";
 
   const serverPkg = JSON.parse(read("packages/server/package.json"));
   const dockerfileText = read("docker/Dockerfile");

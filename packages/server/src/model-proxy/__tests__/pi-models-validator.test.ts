@@ -63,6 +63,9 @@ const FIXTURES: Array<{ name: string; block: ProviderBlock; builtIn: boolean; la
   { name: "empty models", block: { models: [] }, builtIn: true, layer: "composer" },
   { name: "added model without baseUrl (custom)", block: { api: "openai-completions", apiKey: "k", models: [{ id: "m" }] }, builtIn: false, layer: "composer" },
   { name: "valid", block: { baseUrl: "https://p/v1", headers: { "X-A": "a" } }, builtIn: true, layer: "ok" },
+  // pi 1.11.0's image / decision override maps. See change: update-pi-core-1-11-adopt-apis.
+  { name: "only imageModelOverrides", block: { imageModelOverrides: { m: { name: "M" } } } as ProviderBlock, builtIn: true, layer: "ok" },
+  { name: "only classifierModelOverrides", block: { classifierModelOverrides: { m: { name: "M" } } } as ProviderBlock, builtIn: true, layer: "ok" },
   { name: "added model on built-in without baseUrl", block: { models: [{ id: "m" }] }, builtIn: true, layer: "ok" },
 ];
 

@@ -427,7 +427,7 @@ export function createBridge(pi: PiLike, opts: BridgeOptions = {}) {
     const onToolCall = createToolCallHandler(guard);
     const onBeforeAgentStart = createBeforeAgentStartHandler(guard);
     const onInput = createInputHandler(guard);
-    pi.on?.("tool_call", (event) => onToolCall(event));
+    pi.on?.("tool_call", (event, ctx) => onToolCall(event, ctx));
     pi.on?.("before_agent_start", (event) => onBeforeAgentStart(event));
     pi.on?.("input", (event) => onInput(event));
   }
