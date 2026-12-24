@@ -6,7 +6,7 @@ The server SHALL derive its registry of OAuth providers from the provider defini
 
 The built-in `radius` provider SHALL be included, because on pi 1.0.0 its OAuth always targets pi's default Radius gateway and needs no dashboard-managed configuration. It SHALL be excluded — from `GET /api/provider-auth/providers`, `GET /api/provider-auth/handlers` and `POST /api/provider-auth/start` — while a **`radius` override** is present: the Pi-global `models.json` (located in pi's agent directory, honouring `PI_CODING_AGENT_DIR`) declares a provider with id `radius` whose `oauth` is `"radius"` and whose `baseUrl` is a non-empty string that, normalized as pi normalizes a Radius gateway (a trailing `/v1` removed, `https://` prepended when no `http(s)://` scheme is present, trailing slashes removed), differs from pi's default Radius gateway. pi sessions then use that custom gateway instead of the built-in one. The file SHALL be parsed exactly as pi 1.0.0 parses `models.json`: a leading BOM stripped, then `//` line comments and trailing commas stripped outside string literals, then `JSON.parse` (block comments are NOT stripped). A missing file, a file whose stripped text `JSON.parse` rejects, or a non-object at any level of the path SHALL count as "no override". pi's schema validation is NOT replicated: a file pi would discard as schema-invalid but that carries the override shape SHALL still count as an override (this errs only toward hiding Radius). Every file for which pi's runtime replaces the built-in `radius` with a non-default gateway SHALL count as an override. The check SHALL reflect file edits without a server restart, and SHALL NOT add any other `models.json`-declared provider to the registry.
 
-On pi 1.10.0 with no `radius` override the registry SHALL contain exactly: `anthropic`, `openai` (Sign in with ChatGPT), `openai-codex`, `github-copilot`, `openrouter`, `kimi-coding`, `meta`, `xai`, `radius`, `google-ai-ultra`.
+On pi 1.11.0 with no `radius` override the registry SHALL contain exactly: `anthropic`, `openai` (Sign in with ChatGPT), `openai-codex`, `github-copilot`, `openrouter`, `kimi-coding`, `meta`, `xai`, `radius`, `google-ai-ultra`.
 
 #### Scenario: List available OAuth providers
 - **WHEN** a client requests `GET /api/provider-auth/providers`
@@ -74,11 +74,11 @@ On pi 1.10.0 with no `radius` override the registry SHALL contain exactly: `anth
 The server SHALL expose `GET /api/provider-auth/handlers` returning `{ ids: string[] }` — the list of provider ids the dashboard can drive a login flow for, equal to the OAuth provider registry's id set. Distinct from the catalogue (the union of pi's providers): a catalogue id absent from `ids` is an OAuth provider the UI knows about but the dashboard cannot complete a login for. This endpoint imposes no rendering obligation on the UI.
 
 #### Scenario: Default handler ids
-- **WHEN** the server starts against pi 1.10.0 and `models.json` has no `radius` override
+- **WHEN** the server starts against pi 1.11.0 and `models.json` has no `radius` override
 - **THEN** `GET /api/provider-auth/handlers` returns `{ ids }` containing exactly `anthropic`, `openai`, `openai-codex`, `github-copilot`, `openrouter`, `kimi-coding`, `meta`, `xai`, `radius`, `google-ai-ultra` in any order
 
 #### Scenario: Handler ids under a radius override
-- **WHEN** the server runs against pi 1.10.0 and `models.json` carries a `radius` override
+- **WHEN** the server runs against pi 1.11.0 and `models.json` carries a `radius` override
 - **THEN** `GET /api/provider-auth/handlers` returns the default ids without `radius`
 
 #### Scenario: Catalogue lists provider not in handlers
@@ -89,7 +89,7 @@ The server SHALL expose `GET /api/provider-auth/handlers` returning `{ ids: stri
 
 ### Requirement: OAuth implementation is resolved from the pi runtime dependency
 
-The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.10.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
+The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-coding-agent`'s public model-runtime surface, never by importing `@earendil-works/pi-ai` directly or reaching into either package's internal file layout. Test code that asserts parity between a dashboard constant or predicate and pi's internal behaviour (a drift test) MAY read pi's internal files; server runtime code SHALL NOT. `packages/server` SHALL declare `@earendil-works/pi-coding-agent` at `^<piCompatibility.minimum>` (`^1.11.0`; see pi-core-version-check), and every other place the repository pins that version (`piCompatibility.minimum`, `piCompatibility.recommended`, the workspace override, the docker image, and the release-dependency gate's own minimum) SHALL agree. On first use the server SHALL verify the runtime exposes provider definitions and that at least one carries an OAuth login; on failure it SHALL log the resolved package version, keep serving every other route, and report the failure in `GET /api/health` so the UI can explain why sign-in is unavailable.
 
 #### Scenario: Correct copy resolved
 - **WHEN** the workspace also contains an older hoisted `@earendil-works/pi-ai` without OAuth provider definitions
@@ -101,7 +101,7 @@ The server SHALL obtain the OAuth provider definitions from `@earendil-works/pi-
 
 #### Scenario: Version pins agree
 - **WHEN** the release-dependency gate runs
-- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.10.0`) and not below the gate's own minimum, and the gate SHALL pass
+- **THEN** all governed pins SHALL resolve `@earendil-works/pi-coding-agent` to the same version, equal to `piCompatibility.minimum` (`1.11.0`) and not below the gate's own minimum, and the gate SHALL pass
 
 #### Scenario: Drift test may read pi internals
 - **WHEN** a dashboard test asserts that the server's `RADIUS_MCP_URL` constant equals pi's internal value
@@ -167,7 +167,7 @@ The fallback catalogue SHALL be derived when a request is served and SHALL NOT b
 A package provider SHALL produce no API-key row; it is listed as a package provider instead (see `package-provider-loading`). A catalogue id is a package provider when the global package load registered it, or when it is not a pi built-in provider, not a `models.json` provider and not `custom`. Every other entry in the selected catalogue SHALL be mapped as follows:
 
 - If the catalogue id collides with a registered OAuth handler's `providerId`, the API-key row SHALL use the suffixed UI id `${id}-api`, the suffixed display name `${displayName} (API Key)`, and an `authJsonKey` equal to the unsuffixed catalogue id.
-- If the catalogue id is an OAuth registry entry whose pi provider defines no API-key login (on pi 1.10.0: `openai-codex` and `google-ai-ultra`), the entry SHALL produce an API-key row only when that row would be configured (see "Credential status API"). While the OAuth registry is unavailable this rule does not apply.
+- If the catalogue id is an OAuth registry entry whose pi provider defines no API-key login (on pi 1.11.0: `openai-codex` and `google-ai-ultra`), the entry SHALL produce an API-key row only when that row would be configured (see "Credential status API"). While the OAuth registry is unavailable this rule does not apply.
 - If the catalogue id has no OAuth handler counterpart, the API-key row SHALL use the bare id and bare display name, with `authJsonKey` equal to the id.
 
 The server SHALL pass the catalogue's `envVar` and `ambient` fields straight through to the corresponding `ProviderAuthStatus` rows. When `ambient: true`, the server SHALL force `authenticated: true` and `maskedKey: "(ambient)"` even when `auth.json` has no entry for `authJsonKey`.
@@ -260,3 +260,56 @@ The server SHALL pass the catalogue's `envVar` and `ambient` fields straight thr
 #### Scenario: Key already stored for a sign-in-only provider stays removable
 - **WHEN** `auth.json` holds `openai-codex: { type: "api_key", key }`
 - **THEN** the status response SHALL contain an `openai-codex-api` row with `configured: true`
+
+### Requirement: Flow start
+
+The server SHALL expose `POST /api/provider-auth/start` with body `{ provider, enterpriseDomain? }` that starts the pi runtime's OAuth login for that provider and answers once the flow has produced its first user-facing step. PKCE, state, authorization URLs, the localhost callback listener, device-code polling, and the code-for-token exchange are owned by the runtime's flow; the server SHALL NOT construct any of them. The response SHALL be the flow's status (see "Flow status") including `flowId`. When the flow publishes an authorization URL the server SHALL open it in the local browser where one is available. When `enterpriseDomain` is supplied it SHALL be used to answer the flow's first free-text prompt without that prompt ever being reported as pending.
+
+#### Scenario: Start Anthropic
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "anthropic" }`
+- **THEN** the server SHALL return HTTP 200 with `flowId`, `authUrl`, and `pending: { kind: "manual_code", ... }` in the same response
+
+#### Scenario: Start OpenAI Codex
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "openai-codex" }`
+- **THEN** the server SHALL return HTTP 200 with `flowId` and `pending: { kind: "select", options }` naming the browser and device-code login methods, and no `authUrl` yet
+
+#### Scenario: Start Radius
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "radius" }` and no `models.json` override
+- **THEN** the server SHALL return HTTP 200 with `flowId` and `pending: { kind: "select", options }` whose option ids are `browser` and `device-code`, with no Radius-specific dashboard code involved
+- **AND** answering `device-code` SHALL move the flow to `pending: { kind: "device_code", userCode, verificationUri, ... }`
+- **AND** on completion the credential SHALL be persisted under key `radius` exactly as the runtime's flow returned it
+- **AND** when the user answers `browser` while Radius's usual callback port is bound by another process, the flow SHALL continue on a free port (pi 1.11.0) and report an authorization URL together with a pending `manual_code` prompt for the pasted address
+
+#### Scenario: Start GitHub Copilot with an enterprise domain
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "github-copilot", enterpriseDomain: "" }`
+- **THEN** the server SHALL return HTTP 200 with `flowId` and `pending: { kind: "device_code", userCode, verificationUri, intervalSeconds, expiresInSeconds }`
+- **AND** no `text` prompt SHALL have been reported as pending
+
+#### Scenario: Start GitHub Copilot without an enterprise domain
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "github-copilot" }` and no `enterpriseDomain`
+- **THEN** the server SHALL return HTTP 200 with `pending: { kind: "text", message, placeholder }` for the enterprise-domain question
+
+#### Scenario: Start a device-code provider
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider }` for any of `kimi-coding`, `meta`, `xai`
+- **THEN** the server SHALL return HTTP 200 with `pending: { kind: "device_code", ... }` with no provider-specific dashboard code involved
+
+#### Scenario: Start OpenRouter
+- **WHEN** a client requests `POST /api/provider-auth/start` with `{ provider: "openrouter" }`
+- **THEN** the server SHALL return HTTP 200 with `authUrl` and `pending.kind: "manual_code"`
+- **AND** on completion the persisted credential SHALL be whatever the runtime's OpenRouter flow returned, written under key `openrouter`
+
+#### Scenario: Second start for the same provider supersedes the first
+- **WHEN** a client starts a flow for `anthropic` while an earlier `anthropic` flow is still pending
+- **THEN** the earlier flow SHALL be cancelled (its listener closed) before the new one starts, the new start SHALL return HTTP 200, and the earlier flow SHALL report `status: "error", error: "Cancelled"`
+
+#### Scenario: Callback port already bound
+- **WHEN** a flow fails before its first user-facing step because its localhost callback port is already in use by something the server does not own, and pi has no other port to fall back to
+- **THEN** `POST /api/provider-auth/start` SHALL return HTTP 500 with `{ error }` naming the port, and no flow SHALL remain pending
+
+#### Scenario: Provider does not respond
+- **WHEN** the flow produces neither a user-facing step nor a failure within 15 seconds of start
+- **THEN** the server SHALL abort the flow and return HTTP 504 with `{ error: "Provider did not respond" }`
+
+#### Scenario: Unknown or excluded provider
+- **WHEN** a client requests `POST /api/provider-auth/start` with a provider id not in the registry (including `radius` while `models.json` overrides it, `google-gemini-cli`, `google-antigravity`, and api-key-only ids)
+- **THEN** the server SHALL return HTTP 400 with `{ error: "Unknown OAuth provider: <id>" }`
