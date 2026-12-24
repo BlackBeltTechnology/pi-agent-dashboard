@@ -132,7 +132,7 @@ describe("focus × folder chip (SessionList integration)", () => {
     observer.observe(document.body, { childList: true, subtree: true });
     try {
       render(tree(OFF));
-      await waitFor(() => expect(banner(), "the early click must reveal the banner").not.toBeNull(), { timeout: 3_000 });
+      await waitFor(() => expect(banner(), "the early click must reveal the banner").not.toBeNull(), SETTLE);
       expect(clicks).toBe(1);
       expect(chip()).toBeNull();
     } finally {
