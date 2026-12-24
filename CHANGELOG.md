@@ -27,6 +27,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **BREAKING (behavior): logs of ended headless sessions are emptied after 7 days** (harden-log-retention-and-meta-writes), or earlier, oldest first, while all keeper logs together exceed 1 GiB. The check runs at start and hourly; files are emptied, never deleted, and running sessions are not touched. To keep them, set `keeperLog.retentionDays` and `keeperLog.maxTotalBytes` to `0` (`keeperLog.sweepIntervalMinutes` sets the cadence).
+- `server.log` is bounded (harden-log-retention-and-meta-writes): at 50 MiB (`serverLog.maxBytes`, `0` disables) its content moves to `server.log.1` and the file restarts empty.
 - **Automation run sessions are named after the automation and its start time** (`nightly 2026-01-05 07:03`, server-local time), so runs of the same automation can be told apart.
 - **Google accounts: nothing is preselected when you connect an account.** Gmail, Calendar and Drive used to be ticked; now you tick the products the agent may use, and **Continue with Google** stays disabled until you do.
 - **BREAKING (REST):** package routes no longer answer the busy `409`. `/api/packages/{install,remove,update}` answer `202 { operationId, position, deduped? }`; `move` / `reset-to-npm` add `operationId` and `position`. `/api/pi-core/update`, `/api/packages/cleanup`, `/api/addons/:id/toggle` and `/api/runtime/update` wait in the queue instead of failing busy. (rework-addons-browse-tab)
@@ -50,6 +52,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- Session metadata is no longer lost when the disk is full (harden-log-retention-and-meta-writes): a failed `.meta.json` write is retried, up to 60 s apart, until it succeeds, and no longer aborts the save of other sessions.
+- A provider quota failure is logged when it starts, changes or ends, not on every poll (harden-log-retention-and-meta-writes).
 - With an `openspec` CLI too old for `status --all`, a change without `.openspec.yaml` now follows the project's default schema, so its `dependencies` artifact is no longer missing.
 - AgentControl wait card: a running agent row with a long title (an agent's full description) now truncates with a tooltip instead of overflowing the card and adding a horizontal scrollbar.
 - Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)

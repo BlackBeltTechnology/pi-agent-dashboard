@@ -1,0 +1,57 @@
+name: Windows server-log rotation (inherited append handle)
+
+# `server.log` is truncated in place while a detached child holds it as its
+# inherited stdout. Whether Windows allows that, and whether the child then
+# writes at the new start, cannot be asserted from a Linux/macOS box, so this leg
+# runs the SAME vitest files as every other OS on windows-latest.
+#
+# Deliberately NOT part of `ci.yml`: like `ci-windows-worktree-add.yml` it runs on
+# a dispatch and on pull requests that touch the log-truncation code.
+# See change: harden-log-retention-and-meta-writes.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "packages/server/src/persistence/server-log-rotation.ts"
+      - "packages/server/src/rpc-keeper/keeper-manager.ts"
+      - "packages/server/src/__tests__/server-log-rotation.test.ts"
+      - "packages/server/src/__tests__/keeper-log-maintenance.test.ts"
+      - ".github/workflows/ci-windows-server-log.yml"
+
+# Least-privilege default (pinned by workflow-token-cache-contract.test.ts).
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: server log rotation (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --config.engine-strict=false
+      # One command per `run:` (pwsh propagates only the last native command's exit code).
+      - name: Create the isolated HOME for the vitest run
+        env:
+          PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
+        run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+
+      - name: Rotation with a detached writer; keeper-log sweep
+        shell: pwsh
+        env:
+          # The vitest global setup refuses the real user home. (`runner` is not available in job-level `env`.)
+          HOME: ${{ runner.temp }}/pi-test-home
+        # Direct entry, no `npx`/`pnpm exec`: under pwsh the `.bin` shim resolved
+        # `<workspace-parent>\vitest\vitest.mjs` (MODULE_NOT_FOUND, same as PR #1245).
+        run: node node_modules/vitest/vitest.mjs run packages/server/src/__tests__/server-log-rotation.test.ts packages/server/src/__tests__/keeper-log-maintenance.test.ts

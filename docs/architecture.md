@@ -6515,6 +6515,29 @@ sequenceDiagram
 | Bridge extension | `~/.pi/agent/settings.json` | On bundled installs (Electron DEB/DMG), the server auto-registers the bridge extension path in pi's global settings so all spawned pi sessions discover and load it. No-op in dev mode. |
 | Session files | `~/.pi/agent/sessions/` (pi's own) | Source of truth. Bridge loads on demand. |
 
+### Session meta write failures
+
+`createMetaPersistence` (`packages/server/src/persistence/meta-persistence.ts`) keeps failed `.meta.json` write in memory. Full disk delays metadata, does not lose it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Debouncing: save()
+    Debouncing --> [*]: write ok
+    Debouncing --> Retrying: write throws
+    Retrying --> Retrying: still failing (1 s doubling to 60 s)
+    Retrying --> Retrying: save() replaces snapshot, keeps timer
+    Retrying --> [*]: write ok, log recovery
+```
+
+- Pending entry dropped only after write returns. No attempt limit. One entry per session file.
+- Unwritten liveness (`live`, `liveEpoch`, `closedReason`) held as overlay on entry. Later `save()` cannot drop it.
+- `setLiveness` and `flushAll` never throw. Failures stay queued.
+- `flush()` keeps entry, rethrows. Archive transition reports error.
+- One log line when session file starts failing, one on recovery.
+- `flushAll` logs count of still unwritten sidecars. Entries still failing at process exit lost.
+
+See change: `harden-log-retention-and-meta-writes`.
+
 ## Configuration
 
 Precedence: CLI flags → environment variables → config file (`~/.pi/dashboard/config.json`)
@@ -7172,6 +7195,34 @@ Keeper logging off by default. Settings > Developer toggle `keeperLog.capturePiO
 - Read at spawn: applies to new sessions only. Running keepers keep prior behavior.
 - Server closes launch-log fd after spawn.
 
+#### Dead keeper-log retention
+
+Server empties `keeper-<sessionId>.log` of dead sessions. Runs with `keeperLog.capturePiOutput` off too. Code: `packages/server/src/rpc-keeper/keeper-manager.ts`.
+
+- Boot: `sweepKeeperLogs()`, synchronous.
+- Repeat: `startPeriodicSweep()` → `sweepKeeperLogsAsync()` every `keeperLog.sweepIntervalMinutes` (default 60, `0` = boot only). Async: sync stat walk of 10k files blocks event loop ~450 ms. Single-flight. Timer `unref`'d, stopped with server.
+- `selectReclaimable` = single selection rule for both sweeps. Skips live logs. Executors truncate, report success back.
+
+Eligible: non-empty, untouched ≥ 5 min, keeper PID not alive. Eligible log emptied when any rule matches:
+1. Size ≥ `keeperLog.maxBytes`.
+2. Older than `keeperLog.retentionDays` (default 7, `0` disables).
+3. All keeper logs together > `keeperLog.maxTotalBytes` (default 1 GiB, `0` disables). Oldest first, until total fits.
+
+- Age and total limits both apply. Neither replaces other.
+- Live logs count toward total. Never touched. Total can stay over limit.
+- Async sweep re-checks size, mtime, keeper PID right before each truncate. Changed log skipped.
+
+Truncate, never unlink. Why:
+- No liveness check proves no process holds log. Wedged keeper can survive without PID sidecar; pi child holds own fd.
+- Unlinked inode with live writer keeps growing. Invisible to `readdir`, `stat`, `/api/health`.
+- Cost: empty files stay in sessions dir.
+
+`/api/health` `keeperLogs.reclaimedBytes` = cumulative since server start, all sweeps. Stats refresh never recomputes it.
+
+See change: `harden-log-retention-and-meta-writes`.
+
+#### Keeper topology
+
 Three-process topology + dual-channel boundary:
 
 ```mermaid
@@ -7210,6 +7261,35 @@ The daemon log at `~/.pi/dashboard/server.log` is opened in **append mode** (`"a
 ```
 
 Both `pi-dashboard start` (CLI) and the bridge extension's `launchServer` write to this file. Previously the extension used `stdio: "ignore"` (losing all error output) and the CLI opened the log with `"w"` (truncating prior runs); both were fixed in `fix-windows-server-parity`. On auto-start failure, the bridge now surfaces the log path in its `ui.notify` message so users can open the file directly.
+
+#### `server.log` rotation
+
+`startServerLogRotation` (`packages/server/src/persistence/server-log-rotation.ts`) calls `rotateServerLog` at server start, then every 60 s. Limit: `serverLog.maxBytes` (default 50 MiB, `0` disables).
+
+```mermaid
+sequenceDiagram
+    participant W as Writers (fd opened "a")
+    participant R as rotateServerLog
+    participant F as server.log
+    participant O as server.log.1
+    W->>F: append
+    R->>F: open r+, stat
+    Note over R: size >= serverLog.maxBytes
+    R->>O: copyFile (replaces)
+    R->>F: truncate to 0
+    W->>F: append continues at new end
+```
+
+- Works by path. Server's own stdout need not be the log.
+- No rename. Detached server child inherits fd; several writers append (CLI, bridge, Electron, other servers under same `HOME`). Rename moves inode under every writer; they keep writing to renamed file.
+- Truncate safe: writers use `O_APPEND`, continue at new end. Non-append writer (`>` redirect) leaves sparse file, rotates repeatedly.
+- One generation: `server.log.1`, replaced each rotation.
+- Copy fails (full disk) → truncate anyway. Reclaimed space beats history.
+- Log not writable → no copy, no truncate.
+- Persisting error logged once per file, not every check.
+- Lines written between copy and truncate lost. Accepted, same as `logrotate copytruncate`.
+
+See change: `harden-log-retention-and-meta-writes`.
 
 ### Auto-Start Flow
 

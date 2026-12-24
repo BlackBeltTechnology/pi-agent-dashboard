@@ -161,14 +161,19 @@ export function setKeeperManager(km: KeeperManager | null): void {
  */
 export function getKeeperManager(): KeeperManager {
   if (!keeperManager) {
-    // Composition root (design D7): the sweep cap comes from the operator's
+    // Composition root (design D7): the sweep limits come from the operator's
     // config so the server-side sweep and the spawn-time keeper env share one
     // source of truth. sweepMinAgeMs/statsTtlMs stay option-seamed defaults —
     // they are not operator knobs. Deliberately NOT a loadConfig import inside
     // keeper-manager.ts: that module has no config dependency and its tests
     // stay cheap because of it.
     const keeperLog = loadConfig().keeperLog;
-    keeperManager = createKeeperManager({ maxBytes: keeperLog.maxBytes });
+    keeperManager = createKeeperManager({
+      maxBytes: keeperLog.maxBytes,
+      retentionDays: keeperLog.retentionDays,
+      maxTotalBytes: keeperLog.maxTotalBytes,
+      sweepIntervalMinutes: keeperLog.sweepIntervalMinutes,
+    });
   }
   return keeperManager;
 }

@@ -53,6 +53,8 @@ function makeFakeKeeperManager(): { km: KeeperManager; calls: SpawnCall[] } {
     discoverExistingKeepers: async () => [],
     isKeeperAlive: () => false,
     sweepKeeperLogs: () => ({ scanned: 0, reclaimedFiles: 0, reclaimedBytes: 0, skippedLive: 0, prunedLaunchLogs: 0 }),
+    sweepKeeperLogsAsync: async () => ({ scanned: 0, reclaimedFiles: 0, reclaimedBytes: 0, skippedLive: 0, prunedLaunchLogs: 0 }),
+    startPeriodicSweep: () => () => {},
     getKeeperLogStats: () => ({
       totalBytes: 0,
       fileCount: 0,
