@@ -9,11 +9,11 @@
  * See change: optimize-openspec-poll-derive-artifacts-locally.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { deriveArtifactStatus } from "../openspec-poller.js";
-import type { DesignEvidenceProbe } from "../openspec-design-evidence.js";
+import { createFsDesignEvidenceProbe, type DesignEvidenceProbe } from "../openspec-design-evidence.js";
 import type { SpecsEvidenceProbe } from "../openspec-specs-evidence.js";
 
 const dirs: string[] = [];
@@ -235,6 +235,33 @@ describe("deriveArtifactStatus", () => {
       expect(status(without.artifacts, "tasks")).toBe("blocked");
       const withDeps = deriveArtifactStatus(makePiChange({ deps: true }), { completedTasks: 0, totalTasks: 0 }, all);
       expect(status(withDeps.artifacts, "tasks")).toBe("ready");
+    });
+
+    // The CLI resolves a change without a schema of its own from the project config.
+    describe("change without .openspec.yaml", () => {
+      function makeProjectChange(config: Record<string, string>, metadata?: string): string {
+        const root = mkdtempSync(path.join(tmpdir(), "derive-project-"));
+        dirs.push(root);
+        const dir = path.join(root, "openspec", "changes", "foo");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, "proposal.md"), "# p\n");
+        for (const [name, body] of Object.entries(config)) writeFileSync(path.join(root, "openspec", name), body);
+        if (metadata) writeFileSync(path.join(dir, ".openspec.yaml"), metadata);
+        return dir;
+      }
+
+      it.each([
+        ["config.yaml", { "config.yaml": "schema: pi-spec-driven\n" }, undefined, "pi-spec-driven"],
+        ["config.yml", { "config.yml": "schema: pi-spec-driven\n" }, undefined, "pi-spec-driven"],
+        ["config.yaml before config.yml", { "config.yaml": "schema: spec-driven\n", "config.yml": "schema: pi-spec-driven\n" }, undefined, "spec-driven"],
+        ["the change's own schema first", { "config.yaml": "schema: pi-spec-driven\n" }, "schema: spec-driven\n", "spec-driven"],
+        ["no config", {}, undefined, undefined],
+      ])("uses %s", (_label, config, metadata, expected) => {
+        const dir = makeProjectChange(config, metadata);
+        expect(createFsDesignEvidenceProbe().localSchemaName?.(dir)).toBe(expected);
+        const ids = deriveArtifactStatus(dir, { completedTasks: 0, totalTasks: 3 }, all).artifacts.map((a) => a.id);
+        expect(ids.includes("dependencies")).toBe(expected === "pi-spec-driven");
+      });
     });
   });
 });

@@ -28,6 +28,8 @@ import {
   createFsDesignEvidenceProbe,
   type DesignEvidenceProbe,
   evaluateLocalDesignSatisfaction,
+  PI_SPEC_DRIVEN_SCHEMA,
+  resolveLocalSchemaName,
 } from "./openspec-design-evidence.js";
 import {
   createFsSpecsEvidenceProbe,
@@ -102,7 +104,7 @@ export function buildOpenSpecData(
       if (designIdx !== -1 && artifacts[designIdx].status === "ready") {
         const probe = probeFactory(c.name);
         // pi-spec-driven skips evidence: per-change `schemaName` (status --all /
-        // status --change), else resolved locally from `.openspec.yaml` on the
+        // status --change), else resolved from local files on the
         // fallback `list` path. See change: add-pi-spec-driven-schema.
         const schemaName = statusResult?.schemaName ?? probe.localSchemaName?.("");
         if (evaluateLocalDesignSatisfaction("", probe, schemaName)) {
@@ -185,11 +187,11 @@ export function deriveArtifactStatus(
   probes: { design: DesignEvidenceProbe; specs: SpecsEvidenceProbe },
 ): { artifacts: Array<{ id: string; status: string }>; isComplete: boolean } {
   const proposalDone = existsSync(path.join(changeDir, "proposal.md"));
-  const schemaName = readChangeSchema(changeDir);
+  const isPiSpecDriven = resolveLocalSchemaName(changeDir) === PI_SPEC_DRIVEN_SCHEMA;
   // pi-spec-driven authors design explicitly: done iff a design file exists, never inferred from
   // tasks checkboxes (the CLI keys it on the file alone).
   const designDone =
-    schemaName === "pi-spec-driven"
+    isPiSpecDriven
       ? probes.design.hasDesignFile(changeDir)
       : evaluateLocalDesignSatisfaction(changeDir, probes.design);
   // A change whose .openspec.yaml declares `skip_specs: true` has NO specs
@@ -202,14 +204,13 @@ export function deriveArtifactStatus(
   const tasksAuthored = (listEntry.totalTasks ?? 0) > 0;
   // pi-spec-driven adds `dependencies` (generates dependencies.yaml, requires
   // proposal + specs; `tasks` requires it). The CLI emits it only for changes
-  // declaring that schema, and keys `done` on the file alone. See change:
+  // resolving to that schema, and keys `done` on the file alone. See change:
   // add-workflow-schema-planning-rules-patch (#1267).
-  const hasDependencies = readChangeSchema(changeDir) === "pi-spec-driven";
   const dependenciesDone = existsSync(path.join(changeDir, "dependencies.yaml"));
-  const dependencies = hasDependencies
+  const dependencies = isPiSpecDriven
     ? [{ id: "dependencies", status: dependenciesDone ? "done" : proposalDone && specsDone ? "ready" : "blocked" }]
     : [];
-  const tasksPrereqsDone = proposalDone && designDone && specsDone && (!hasDependencies || dependenciesDone);
+  const tasksPrereqsDone = proposalDone && designDone && specsDone && (!isPiSpecDriven || dependenciesDone);
 
   const artifacts = [
     { id: "proposal", status: proposalDone ? "done" : "ready" },
@@ -230,16 +231,6 @@ export function deriveArtifactStatus(
   // (mirrors the CLI's isPlanningComplete).
   const isComplete = artifacts.every((a) => a.status === "done" || a.status === "skipped");
   return { artifacts, isComplete };
-}
-
-/** The `schema:` the change's `.openspec.yaml` declares, or null when absent. */
-function readChangeSchema(changeDir: string): string | null {
-  try {
-    const raw = readFileSync(path.join(changeDir, ".openspec.yaml"), "utf8");
-    return /^schema:\s*(\S+)\s*$/m.exec(raw)?.[1] ?? null;
-  } catch {
-    return null; // no .openspec.yaml
-  }
 }
 
 /** True when the change's `.openspec.yaml` declares `skip_specs: true`. */

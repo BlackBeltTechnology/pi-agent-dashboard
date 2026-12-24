@@ -50,9 +50,8 @@ export interface DesignEvidenceProbe {
   /** R3: `<changeDir>/tasks.md` contains at least one Markdown checkbox. */
   tasksHasCheckboxes(changeDir: string): boolean;
   /**
-   * Optional: the change's schema name resolved locally from its
-   * `.openspec.yaml` (fallback `openspec list` path, which carries no
-   * `schemaName`). Undefined when there is no metadata.
+   * Optional: the change's schema name resolved from local files (fallback
+   * `openspec list` path, which carries no `schemaName`). See `resolveLocalSchemaName`.
    */
   localSchemaName?(changeDir: string): string | undefined;
 }
@@ -79,6 +78,29 @@ export function evaluateLocalDesignSatisfaction(
 
 const DESIGN_FILE_RE = /^design.*\.md$/;
 const SCHEMA_LINE_RE = /^schema:\s*["']?([^\s"'#]+)["']?\s*(?:#.*)?$/m;
+
+/** The top-level `schema:` of a YAML file: undefined when the file has none, null when there is no file. */
+function readSchemaLine(file: string): string | undefined | null {
+  try {
+    return SCHEMA_LINE_RE.exec(readFileSync(file, "utf8"))?.[1];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Schema of `<cwd>/openspec/changes/<name>` in the CLI's order: the change's `.openspec.yaml`,
+ * then the project default in `openspec/config.yaml` (or `config.yml` when that file is absent).
+ * Undefined when neither names one (the CLI then uses `spec-driven`).
+ */
+export function resolveLocalSchemaName(changeDir: string): string | undefined {
+  const own = readSchemaLine(path.join(changeDir, ".openspec.yaml"));
+  if (own) return own;
+  const openspecDir = path.resolve(changeDir, "..", "..");
+  const configured = readSchemaLine(path.join(openspecDir, "config.yaml"));
+  return (configured === null ? readSchemaLine(path.join(openspecDir, "config.yml")) : configured) ?? undefined;
+}
+
 const CHECKBOX_RE = /^\s*-\s+\[[ xX]\]\s/m;
 
 function isRegularFileFollowingLinks(p: string): boolean {
@@ -122,13 +144,7 @@ export function createFsDesignEvidenceProbe(): DesignEvidenceProbe {
       }
     },
 
-    localSchemaName(changeDir) {
-      try {
-        return SCHEMA_LINE_RE.exec(readFileSync(path.join(changeDir, ".openspec.yaml"), "utf8"))?.[1];
-      } catch {
-        return undefined;
-      }
-    },
+    localSchemaName: resolveLocalSchemaName,
 
     tasksHasCheckboxes(changeDir) {
       const tasks = path.join(changeDir, "tasks.md");
