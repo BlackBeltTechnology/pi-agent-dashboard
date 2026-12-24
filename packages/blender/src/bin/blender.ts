@@ -7,6 +7,7 @@
  *   mcp --register [--root <dir>] opt-in registration in <cwd>/.pi/mcp.json
  *   sculta|jolteon <args…>        provision, then run the tool's CLI with args unchanged, stdio inherited
  *   render <in.glb> -o <out.png>  one-shot render through the render module (unconfined paths)
+ *   craft <skill> <script> [-- …] run one shipped craft script (paths confined to the current directory)
  *
  * Exit codes: 0 ok / `--help`; 1 usage, invalid arguments or registration failure; 69 provisioning, JSPI or
  * backend-unavailable failure; 70 render failed / timed out; passthroughs: the child's code or 128 + signo.
@@ -15,6 +16,7 @@
  *
  * See change: add-blender-wasm-mcp (design D7, task 5.1).
  * See change: add-sculta-modelling (tasks 5.1–5.3; design D4 passthrough disconnect, D5 exit 69).
+ * See change: port-blender-craft-skills (`craft`).
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -24,6 +26,7 @@ import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.j
 import { killProcess } from "@blackbelt-technology/pi-dashboard-shared/platform/process.js";
 import type { CompanionPin, CompanionRuntime } from "../companion/pin.js";
 import { type CompanionDeps, prepareCompanionLaunch, repairCompanion } from "../companion/provision.js";
+import { type CraftCliDeps, craftCommand } from "../craft/cli.js";
 import { ToolError } from "../errors.js";
 import { type ProbeResult, probeJspi } from "../host/probe.js";
 import { defaultSupervisorDeps, Supervisor } from "../host/supervisor.js";
@@ -53,8 +56,12 @@ commands:
   render <input.glb> -o <out.png> [--final] [--backend jolteon|blender] [--width N] [--height N]
          [--samples N] [--env <preset>] [--ev <stops>] [--timeout <sec>] [--json]
                                  render a self-contained GLB to PNG (paths relative to the current directory)
+  craft <skill> <script> [--backend wasm|native] [--input FILE]... [--out-dir DIR] [--reset]
+        [--timeout SEC] [--json] [-- script args]
+                                 run one craft-skill script (default backend wasm; files go to blender-out/);
+                                 "-- --help" prints the script's own arguments
 
-Exit codes: 0 ok, 1 usage / invalid arguments, 69 provisioning or backend unavailable, 70 render failed.
+Exit codes: 0 ok, 1 usage / invalid arguments, 69 provisioning or backend unavailable, 70 render or script failed.
 The Blender runtime needs Node 24 or newer (WebAssembly JSPI); it (~175 MB) is fetched on first use.
 `;
 
@@ -81,6 +88,9 @@ export interface CliDeps {
   onTerminate: (fn: () => void) => () => void;
   /** Render-module overrides for `render`. */
   render: Partial<RenderDeps>;
+  /** WASM session of `craft`, and the runner itself (tests). */
+  craftSupervisor: CraftCliDeps["supervisor"];
+  startCraft?: CraftCliDeps["start"];
   /** Native-Blender discovery for `status` (never runs Blender). */
   discovery: DiscoveryFs;
 }
@@ -114,6 +124,7 @@ export function defaultCliDeps(provisionDeps: Partial<ProvisionDeps> = {}): CliD
     kill: (pid) => killProcess(pid),
     onTerminate: onTerminateDefault,
     render: {},
+    craftSupervisor: () => new Supervisor(defaultSupervisorDeps()),
     discovery: defaultDiscoveryFs,
   };
 }
@@ -524,6 +535,18 @@ export async function main(argv: string[], partial: Partial<CliDeps> = {}): Prom
       return passthrough(cmd, rest, deps);
     case "render":
       return renderCmd(rest, deps);
+    case "craft":
+      return craftCommand(rest, {
+        stdout: deps.stdout,
+        stderr: deps.stderr,
+        env: deps.env,
+        cwd: deps.cwd,
+        usage: USAGE,
+        supervisor: deps.craftSupervisor,
+        render: defaultRenderDeps(deps.env, { discovery: deps.discovery, ...deps.render }),
+        onTerminate: deps.onTerminate,
+        start: deps.startCraft,
+      });
     case "mcp": {
       if (rest.includes("--help") || rest.includes("-h")) {
         deps.stderr(USAGE);

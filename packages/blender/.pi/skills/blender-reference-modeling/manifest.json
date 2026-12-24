@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "fit_camera_to_silhouette": {
+      "summary": "Refine a perspective camera so the model's silhouette matches a reference mask (maximise boundary F@tau)",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--camera": "value",
+        "--mask": "in",
+        "--out-dir": "outdir",
+        "--res-cap": "value",
+        "--tol-px": "value",
+        "--metric": "value",
+        "--f-min": "value",
+        "--iou-min": "value",
+        "--max-evals": "value",
+        "--loc-range": "value",
+        "--rot-range-deg": "value",
+        "--focal-range": "value",
+        "--fix-focal": "switch",
+        "--in-place": "switch",
+        "--out-camera": "value",
+        "--camera-from-points": "spec",
+        "--image-size": "value",
+        "--focal-mm": "value",
+        "--focal-px": "value",
+        "--sensor-width": "value",
+        "--save": "out",
+        "--max-rot-deg": "value",
+        "--max-loc-frac": "value",
+        "--max-focal-change": "value"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py",
+        "blender-reference-modeling/scripts/_refcam_lib.py",
+        "blender-reference-modeling/scripts/silhouette_iou.py",
+        "blender-reference-modeling/scripts/solve_camera.py"
+      ]
+    },
+    "fit_report": {
+      "summary": "Whole-model gate: dimensions, assembly sizes, every view and proportions against a spec",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--spec": "spec",
+        "--out-dir": "outdir"
+      },
+      "pointers": {
+        "--spec": [
+          "/views/*/mask",
+          "/views/*/camera_from_points/points"
+        ]
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py",
+        "blender-reference-modeling/scripts/proportion_check.py",
+        "blender-reference-modeling/scripts/silhouette_iou.py",
+        "blender-reference-modeling/scripts/solve_camera.py"
+      ]
+    },
+    "import_fit": {
+      "summary": "Import a generated/scanned mesh (image-to-3D output, scan, downloaded model) and make it measurable",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": {
+        "unless": [
+          "--keep-scene"
+        ]
+      },
+      "args": {
+        "--mesh": "in",
+        "--height-m": "value",
+        "--axis": "value",
+        "--up": "value",
+        "--rotate-x": "value",
+        "--rotate-z": "value",
+        "--decimate": "value",
+        "--name": "value",
+        "--weld-mm": "value",
+        "--out": "out",
+        "--keep-scene": "switch"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py"
+      ]
+    },
+    "proportion_check": {
+      "summary": "Proportion gate for \"same class, different model\" references: feature/feature RATIOS of the model vs a reference",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--spec": "spec",
+        "--tol-pct": "value"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py"
+      ]
+    },
+    "ref_mask": {
+      "summary": "Reference image -> clean binary silhouette mask PNG (white object on black) + bbox/area stats",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--image": "in",
+        "--out": "out",
+        "--mode": "value",
+        "--thr": "value",
+        "--delta": "value",
+        "--auto": "switch",
+        "--fill-holes": "value",
+        "--flip-h": "switch",
+        "--preview": "out"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py"
+      ]
+    },
+    "ref_setup": {
+      "summary": "True-scale front, side and top references: masks, ortho cameras, image planes",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": {
+        "unless": [
+          "--keep-scene"
+        ]
+      },
+      "args": {
+        "--front": "in",
+        "--side": "in",
+        "--top": "in",
+        "--front-mask": "in",
+        "--side-mask": "in",
+        "--top-mask": "in",
+        "--width-m": "value",
+        "--depth-m": "value",
+        "--height-m": "value",
+        "--origin": "value",
+        "--flip-side": "switch",
+        "--perspective": "switch",
+        "--strict-ortho": "switch",
+        "--delta": "value",
+        "--auto-delta": "switch",
+        "--keep-scene": "switch",
+        "--plane-offset": "value",
+        "--mode": "value",
+        "--res-cap": "value",
+        "--out-dir": "outdir",
+        "--blend": "out"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py",
+        "blender-reference-modeling/scripts/ref_mask.py"
+      ]
+    },
+    "silhouette_iou": {
+      "summary": "Silhouette IoU + boundary F-score of model object(s) vs a reference mask, seen through a camera",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--camera": "value",
+        "--mask": "in",
+        "--out-dir": "outdir",
+        "--res-cap": "value",
+        "--iou-min": "value",
+        "--f-min": "value",
+        "--gate": "value",
+        "--tol-px": "value",
+        "--tol-mm": "value",
+        "--camera-from-points": "spec",
+        "--image-size": "value",
+        "--focal-mm": "value",
+        "--focal-px": "value",
+        "--sensor-width": "value"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py",
+        "blender-reference-modeling/scripts/solve_camera.py"
+      ]
+    },
+    "solve_camera": {
+      "summary": "Solve a Blender camera from a photo using >= 4 known 3D <-> pixel point pairs",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": {
+        "unless": [
+          "--keep-scene"
+        ]
+      },
+      "args": {
+        "--points": "spec",
+        "--image-size": "value",
+        "--focal-px": "value",
+        "--focal-mm": "value",
+        "--sensor-width": "value",
+        "--name": "value",
+        "--keep-scene": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py"
+      ]
+    },
+    "visual_hull": {
+      "summary": "Carve a voxel blockout from the reference masks",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--views": "spec",
+        "--name": "value",
+        "--res": "value",
+        "--out": "out",
+        "--keep-scene": "switch"
+      },
+      "pointers": {
+        "--views": [
+          "/views/*/mask",
+          "/views/*/image"
+        ]
+      },
+      "closure": [
+        "blender-reference-modeling/scripts/_ref_lib.py"
+      ]
+    }
+  }
+}

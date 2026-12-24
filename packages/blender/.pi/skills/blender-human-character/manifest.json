@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "add_clothes": {
+      "summary": "Add clothes / shoes / hair / eyebrows to an existing MPFB human and report poke-through",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--clothes": "value",
+        "--hair": "value",
+        "--eyebrows": "value",
+        "--remove": "value",
+        "--out": "out",
+        "--list": "switch",
+        "--tol-mm": "value",
+        "--max-poke": "value"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "add_workwear": {
+      "summary": "Fit a hi-vis vest and a hard hat to a rigged human",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--vest": "switch",
+        "--hard-hat": "switch",
+        "--over": "value",
+        "--hair": "value",
+        "--hat-color": "value",
+        "--vest-color": "value",
+        "--materials": "value",
+        "--crown-gap-mm": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py",
+        "blender-human-character/scripts/cloth_detail.py",
+        "blender/scripts/common/_mat_lib.py",
+        "blender/scripts/common/material_presets.py"
+      ]
+    },
+    "cloth_detail": {
+      "summary": "Joint folds and fabric finish on garments, without simulation",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb",
+        "cycles",
+        "subsurf"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--fabric": "value",
+        "--no-wrinkles": "switch",
+        "--wavelength-mm": "value",
+        "--strength": "value",
+        "--depth-mm": "value",
+        "--base": "value",
+        "--displace": "switch",
+        "--style": "value",
+        "--no-layer-clamp": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "export_human": {
+      "summary": "Export a character to GLB or FBX with helpers baked away (MPFB) and a numeric check of the written file",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--out": "out",
+        "--no-clothes": "switch",
+        "--animations": "switch",
+        "--keep-macro-keys": "switch"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "face_keys": {
+      "summary": "Face shape keys + expressions for an MPFB human: built-in MakeHuman face units, ARKit-52 style API, mini viseme set",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--expression": "value",
+        "--arkit": "value",
+        "--timeline": "value",
+        "--race": "value",
+        "--native-arkit": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "hair_strands": {
+      "summary": "Grow true hair strands (Curves object + Principled Hair BSDF, Cycles) on an MPFB scalp, deterministic by seed",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--count": "value",
+        "--style": "value",
+        "--length": "value",
+        "--color": "value",
+        "--seed": "value",
+        "--scalp-group": "value",
+        "--hide-card-hair": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "human_audit": {
+      "summary": "Numeric QA of a character in the current/opened scene: height, grounding, rig, weights, skin SSS, clothes poke-through, scale",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--height-cm": "value",
+        "--tol-cm": "value",
+        "--ground-tol-mm": "value",
+        "--max-poke": "value",
+        "--max-tris": "value"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "import_character": {
+      "summary": "Import a game-asset character (FBX, glTF, GLB) and repair its textures and materials",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "needsWhen": {
+        "--check-albedo": [
+          "render",
+          "cycles"
+        ]
+      },
+      "args": {
+        "--file": "in",
+        "--texture-dir": "indir*",
+        "--normals": "value",
+        "--specular-scale": "value",
+        "--roughness": "value",
+        "--metallic": "value",
+        "--check-albedo": "switch",
+        "--out": "out"
+      },
+      "closure": []
+    },
+    "make_human": {
+      "summary": "Character sheet (JSON) -> realistic rigged human in Blender via MPFB",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb",
+        "cycles",
+        "render"
+      ],
+      "wipesScene": true,
+      "args": {
+        "--sheet": "spec",
+        "--out": "out",
+        "--preview": "out",
+        "--preview-view": "value",
+        "--no-pack": "switch"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "pose_human": {
+      "summary": "Pose a human armature by AIMING bones (direction vectors in armature space), verify the aim, re-ground the feet",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--preset": "value",
+        "--pose": "spec",
+        "--key-frame": "value",
+        "--no-ground": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    },
+    "skin_tune": {
+      "summary": "Tune a character's skin shader (SSS, roughness, pores, tint) and report before/after",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "mpfb"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--preset": "value",
+        "--set": "value",
+        "--out": "out",
+        "--list": "switch"
+      },
+      "closure": [
+        "blender-human-character/scripts/_human_lib.py"
+      ]
+    }
+  }
+}

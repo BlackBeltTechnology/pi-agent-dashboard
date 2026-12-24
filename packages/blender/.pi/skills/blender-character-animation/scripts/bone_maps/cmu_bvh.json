@@ -1,0 +1,30 @@
+{
+ "profile": "cmu_bvh",
+ "description": "CMU Graphics Lab mocap as distributed in the common cgspeed BVH conversion (and Mixamo-like BVH exports). BVH importer note: set global scale (CMU is ~ inches; see import_mocap --target-height).",
+ "translate": "Hips",
+ "bones": {
+  "hips": "Hips",
+  "spine.1": "LowerBack",
+  "spine.2": "Spine",
+  "spine.3": "Spine1",
+  "neck.1": "Neck",
+  "neck.2": "Neck1",
+  "head": "Head",
+  "shoulder.L": "LeftShoulder",
+  "upperarm.L": "LeftArm",
+  "forearm.L": "LeftForeArm",
+  "hand.L": "LeftHand",
+  "thigh.L": "LeftUpLeg",
+  "shin.L": "LeftLeg",
+  "foot.L": "LeftFoot",
+  "toe.L": "LeftToeBase",
+  "shoulder.R": "RightShoulder",
+  "upperarm.R": "RightArm",
+  "forearm.R": "RightForeArm",
+  "hand.R": "RightHand",
+  "thigh.R": "RightUpLeg",
+  "shin.R": "RightLeg",
+  "foot.R": "RightFoot",
+  "toe.R": "RightToeBase"
+ }
+}

@@ -24,6 +24,54 @@ Date: 2026-12-17.
 - Auth: bearer token on every request; API on loopback; remote via Tailscale or HTTPS proxy (SSE unbuffered). Agents run as separate non-admin Linux user, no approval prompts.
 - Disk guard: warn ≤5 GB, freeze <2 GB, resume >2.5 GB.
 
+## t3code prior art — credential delegation
+
+Source: `github.com/pingdotgg/t3code` commit `0039cd74ecd2620e9d2b741ab39cb9fa80c1477c`. Source reading only, nothing run.
+
+Headline: t3code does NOT delegate model credentials to workers. Each machine = full T3 server ("environment") with own provider logins, Git auth, secrets. Delegates authority only. Feature name: peer link. Machine A holds scoped, revocable token for machine B `/mcp`; B runs work with B's own credentials.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as Environment A
+    participant B as Environment B (worker)
+    U->>B: create pairing code (one-time, 5 min default)
+    U->>A: link A to B (code + access level)
+    A->>B: OAuth + PKCE on /mcp
+    B-->>A: session token (30 d sliding)
+    A->>B: t3_thread_launch with T3-Mode-Limit header
+    B->>B: call model provider with own login
+    A->>B: follow thread
+```
+
+- Launch payload (`apps/server/src/peer/RemoteDelegation.ts`): project id, prompt, title, provider instance id + model + options, modes, workspace strategy, request id, `delegatedFrom`. No credential field. A first asks B which providers it has.
+- Token on A: bearer, file 0600 in dir 0700. No encryption at rest found (`ServerSecretStore.ts`).
+- Lifetime: 30 d, use extends session row on B, at most one write per day. Token string never reissued. Revocation on B stops it. Unlink on A best-effort revokes on B. (`SessionStore.ts`, `EnvironmentAuth.ts`, `PeerLinks.ts`)
+- Transport: plain http refused except loopback / Tailscale. Redirects not followed (`redirect: "manual"`). Address probed before token sent.
+
+### Weaknesses
+
+- Probe `answersAs()` compares self-reported `environmentId` from descriptor. No signature. Guards against address reuse, not impersonator.
+- Peer token = plain bearer. Stolen copy works until revoke/expiry. DPoP key binding exists for client devices, not for peer links.
+- Agents run as B's OS user; provider credentials readable by them. Full-access link has no fence.
+
+### Controls around delegated authority
+
+- Narrow-only modes: B uses lower of link access and caller agent's current mode (`clientModeCeiling`, `McpInvocationContext.ts`).
+- `linkOrigin` stamp on threads started by a link, carried to descendants. Below full access, linked work changes only same-link threads (`mcp/linkOrigin.ts`).
+- Peer that cannot enforce limits refused: `linkLimitsHold` check → `incompatible`.
+- Agent may request link; user answers card; pairing code goes client → server, never transcript (`PeerLinkRequests.ts`).
+- Idempotency keys namespaced per caller before forwarding (`docs/internals/05_remote.md`).
+
+### Worker-local credentials
+
+- Claude / Codex / Pi signed in on that machine (browser, or device code from another device).
+- API keys via provider env vars or `service.env`. Secrets via 1Password refs resolved by local `op`.
+- GitHub: saved token / `GH_TOKEN` / `gh` login.
+- Thread moves leave `.env*` and gitignored files behind.
+- One exception: "Connect a ChatGPT account" can sign in through primary environment, then transfer access + refresh + ID token through client UI to target. Setup-time, user-driven, needs `providers:manage`. Primary holds tokens in memory only; target verifies identity, becomes owner. (`CodexChatGptHandoff.ts`, `CodexChatGptAuth.ts`)
+- T3 Connect relay: brokers one-time bootstrap credentials bound to client DPoP key. Per their docs never sees session tokens.
+
 ## Existing dashboard foundations
 
 - Remote bridge = paired device: `PI_DASHBOARD_URL` + `PI_DASHBOARD_TOKEN` (env only) → `packages/extension/src/bridge-ticket-client.ts` `mintBridgeTicket()` → `POST /api/ws-ticket {scope:"bridge"}`.
@@ -428,11 +476,63 @@ sequenceDiagram
 - Remote reachability: workers prefer tailscale / TLS gateway; Electron via existing tunnel; `pi_tls_` tokens enforce TLS origin.
 - Cloudroom features to defer: teleport (move session jsonl host↔worker), sleep/wake idle containers, fsynced prompt queue, disk guard.
 
+## Adoption from t3code
+
+Status: rows 1–5 written into OpenSpec changes (design, specs, tasks). Not implemented. Open: revoke on unpair, key-bound bearer.
+
+Why model not portable whole: t3code workers = persistent machines already signed in by human. Ours = disposable YOLO containers. Direction also differs: t3code A calls into worker and holds worker's token; our worker dials out and holds dashboard bearer.
+
+### Already covered (keep ours)
+
+| concern | our design | comparison |
+|---|---|---|
+| server identity | core D7: pin server fingerprint, re-prove before sending bearer | stronger than `answersAs` |
+| confined credential | core D5: device kind `worker`; nested D1: `PI_WORKER_CAP` container-only capability | matches peer scope |
+| model credentials | agent-home-sync D24: relay adds short-lived token, container never sees it | stronger than machine login |
+| origin/tree | nested D3: parent from connection + `rootId`/depth on task tree | ≈ `linkOrigin` |
+| secrets stay behind | extension-provisioning D6; agent-home-sync D10 | matches |
+
+### Adopt
+
+| method | gap in our design (no mention in five worker changes) | shape | landed | priority |
+|---|---|---|---|---|
+| Sliding expiry | worker bearer no expiry rule; `PairedDevice.expiresAt` absent = non-expiring | 30 d idle deadline on server row; new field `idleExpiresAt`, NOT `expiresAt`: `expiresAt` also triggers browser ceiling (30 d after pairing) in `currentVerdict`, would log out active worker. Heartbeats count as use. Expired → re-pair | `add-remote-worker-delegation` D5a | High |
+| Narrow-only policy for children | nested limits depth, budget, ownership, rate, capacity; no rule for what child may use | policy = `{egress, grants}`; child = parent ∩ target worker, server computes, worker enforces with own settings; no request field for policy. Root and host-session child = worker policy. Restricted host session → narrower child: open question in nested design, not covered | `add-nested-worker-delegation` D11 | High |
+| Refuse redirects on credential-carrying requests | no redirect rule (worker→server, relay `/model/<provider>/*`) | `redirect: "manual"`, 3xx = error | `add-remote-worker-delegation` D5b (covers later relay routes incl. agent-home-sync D24) | High, small |
+| Fail closed when worker cannot enforce policy | hello version check + capability flags only | capability `taskPolicy: 1`; code `policy_not_satisfiable`; scheduler skips worker lacking required capability, visible reason | nested D11 | Medium |
+| Retry-safe delegation | no replay rule found for `worker_delegate_reserve.requestId` | dedupe on (parent, `requestId`), `request_id_conflict` on changed content; tool reports `outcome` `not_run` / `unknown` | nested D12 | Medium |
+| Revoke on unpair | none | worker `unpair` best-effort revokes own device row; needs one new worker-allowed route | open | Low |
+
+### Go beyond t3code
+
+- Key-bind worker bearer. Base: `PairedDevice.keys` primary device key + signed device proof (archived change `2026-11-15-device-key-mutual-check`).
+- Idea: require worker device-key signature when minting `worker` ticket → stolen bearer alone fails.
+- Design check: existing proof covers identity challenge, not ticket mint; bundle HTTP routes use bearer too, need same binding; replay protection needed.
+- Value Medium/High. Spike first.
+
+### Reject
+
+- Refresh-token transfer (two machines rotate one login; D24 forbids).
+- Unfenced full-access link.
+- Self-reported environment id as identity proof.
+- Machine-level provider login readable by agent as default for untrusted repos.
+- Note: worker-local secrets file (core D13) nearest equivalent to t3code model, same exposure (agent can read key); D24 relay path preferred where it works.
+
+### Suggested order
+
+1. Key-binding spike.
+2. Unpair route.
+
+### Compatibility
+
+- `idleExpiresAt` on `kind: "worker"` rows only. Other rows unchanged. Worker row without it = expired.
+- All additive. Rollback = older server ignores policy → revoke worker devices (matches core rollback note).
+
 ## Open questions
 
 1. ~~Worker channel: core scope `worker` vs plugin WS route with `peerCredential`.~~ RESOLVED (S4): plugin WS routes enforce local peer → remote unusable. Spike uses HTTP long-poll with paired-device bearer. Production: core `worker` WS scope (ticketed) or keep long-poll.
 2. ~~Per-session credential shape for relay (bridge + spawn, short-lived, tree-scoped).~~ RESOLVED (S5): worker-local capability `PI_WORKER_CAP` (24 random bytes, base64url, worker-local, meaningless to server). Relay maps cap → taskId; allowlist `RELAY_API_ALLOW = ["POST /api/ws-ticket"]` else 403 `relay_path_not_allowed`; relay adds `POST /worker/delegate`. Bad cap → 403 `bad_capability`.
-3. pi model credentials into container: mount `auth.json` 0600 vs server-brokered (credential vault).
+3. pi model credentials into container: mount `auth.json` 0600 vs server-brokered (credential vault). Direction chosen in `add-worker-agent-home-sync` D24 (relay adds short-lived token; still unimplemented).
 4. Return cadence: per turn vs on idle vs on demand; conflict policy when host branch moves.
 5. Dependency cache keying (lockfile hash) + cleanup.
 6. VM backend (Lima/Apple container/Gondolin) vs docker/podman for untrusted repos.

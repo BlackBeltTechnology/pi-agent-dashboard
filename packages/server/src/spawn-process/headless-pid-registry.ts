@@ -229,7 +229,7 @@ export interface HeadlessPidRegistry {
    * old bridges that send neither token nor pid. Race-prone for
    * concurrent same-cwd spawns; tiers 1–2 should pre-empt this.
    */
-  linkSession(sessionId: string, cwd: string): boolean;
+  linkSession(sessionId: string, cwd: string, pid?: number): boolean;
   /**
    * Get the PID linked to a session ID. In keeper mode returns the pi
    * PID once linked (`entry.piPid`), falling back to `entry.pid` (= keeper
@@ -635,9 +635,13 @@ export function createHeadlessPidRegistry(options?: HeadlessPidRegistryOptions):
       return false;
     },
 
-    linkSession(sessionId: string, cwd: string): boolean {
+    linkSession(sessionId: string, cwd: string, pid?: number): boolean {
       for (const entry of entries.values()) {
-        if (entry.cwd === cwd && !entry.sessionId) {
+        // An entry whose pi pid is known belongs to that pi. Claiming it for another
+        // registrant would aim this session's kill at the owner, and push the owner
+        // onto the next entry when it registers.
+        const ownedByOther = pid !== undefined && entry.piPid !== undefined && entry.piPid !== pid;
+        if (entry.cwd === cwd && !entry.sessionId && !ownedByOther) {
           entry.sessionId = sessionId;
           // Positional-resolution observability (HS-4): report ONLY when
           // cwd-FIFO — which matches on arrival order, not identity — resolved

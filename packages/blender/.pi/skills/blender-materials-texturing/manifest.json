@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "apply_pbr_set": {
+      "summary": "Folder of PBR maps -> one Principled material (roles detected from file names, colour spaces by role)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--dir": "indir",
+        "--name": "value",
+        "--stem": "value",
+        "--res": "value",
+        "--obj": "value",
+        "--projection": "value",
+        "--tile-size": "value",
+        "--uv-map": "value",
+        "--uv-repeat": "value",
+        "--height-as": "value",
+        "--disp-scale": "value",
+        "--normal-strength": "value",
+        "--ao-strength": "value",
+        "--flip-green": "switch"
+      },
+      "closure": [
+        "blender-materials-texturing/scripts/texture_roles.py",
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    },
+    "bake_maps": {
+      "summary": "Cycles texture baking for export / EEVEE: AO, curvature, normal (high->low), combined, and PBR channels",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "cycles",
+        "bake"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--obj": "value",
+        "--high": "value",
+        "--maps": "value",
+        "--res": "value",
+        "--samples": "value",
+        "--margin": "value",
+        "--cage": "value",
+        "--max-ray": "value",
+        "--out-dir": "outdir",
+        "--rebuild-material": "value"
+      },
+      "closure": [
+        "blender-materials-texturing/scripts/apply_pbr_set.py",
+        "blender-materials-texturing/scripts/texture_roles.py",
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    },
+    "decal": {
+      "summary": "Projected image decals (labels, hazard stripes, stencils, logos with alpha) via an Empty projector",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--material": "value",
+        "--image": "in",
+        "--target": "value",
+        "--point": "value",
+        "--size": "value",
+        "--depth": "value",
+        "--opacity": "value",
+        "--spin": "value",
+        "--roughness": "value",
+        "--name": "value"
+      },
+      "closure": [
+        "blender-materials-texturing/scripts/apply_pbr_set.py",
+        "blender-materials-texturing/scripts/bake_maps.py",
+        "blender-materials-texturing/scripts/texture_roles.py",
+        "blender-materials-texturing/scripts/wear_layers.py",
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    },
+    "material_audit": {
+      "summary": "Static audit of the materials in the session: wrong colour spaces, impossible PBR values, missing UVs",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--only": "value",
+        "--strict": "switch",
+        "--obj": "value",
+        "--max-findings": "value"
+      },
+      "closure": [
+        "blender-materials-texturing/scripts/texture_roles.py",
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    },
+    "material_presets": {
+      "summary": "Physically plausible Principled-v2 material presets with a documented value table",
+      "file": "blender/scripts/common/material_presets.py",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--preset": "value",
+        "--color": "value",
+        "--roughness": "value",
+        "--obj": "value",
+        "--coords": "value",
+        "--no-variation": "switch",
+        "--no-pattern": "switch",
+        "--list": "switch",
+        "--markdown": "switch"
+      },
+      "closure": [
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    },
+    "wear_layers": {
+      "summary": "Procedural wear stack on top of ANY Principled material: scratches, edge wear, cavity dirt, grime gradient, dust",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "cycles",
+        "bake"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--material": "value",
+        "--obj": "value",
+        "--level": "value",
+        "--edge": "value",
+        "--cavity": "value",
+        "--scratches": "value",
+        "--dust": "value",
+        "--grime": "value",
+        "--mask-source": "value",
+        "--engine": "value",
+        "--bake-res": "value",
+        "--bake-samples": "value",
+        "--seed": "value",
+        "--chip-mm": "value",
+        "--band": "value",
+        "--max-chipped": "value",
+        "--densify": "value",
+        "--edge-mode": "value",
+        "--bare-color": "value",
+        "--force": "switch"
+      },
+      "closure": [
+        "blender-materials-texturing/scripts/apply_pbr_set.py",
+        "blender-materials-texturing/scripts/bake_maps.py",
+        "blender-materials-texturing/scripts/texture_roles.py",
+        "blender/scripts/common/_mat_lib.py"
+      ]
+    }
+  }
+}
