@@ -18,6 +18,9 @@ Blocked by: 1
 - [ ] 2.3 Implement reserve handling in `worker-ws-handler.ts` + `worker-scheduler.ts` (locality-first for `any`, token-bucket rate per parent, reservation table with TTL) and send `limits` in `worker_hello_ack`. Verify 2.2 passes.
 - [ ] 2.4 Emit `worker.delegate` structured log lines and per-code counters in the worker state snapshot (prompt byte length only, never prompt or cap). Verify with a log-capture test.
 
+- [ ] 2.5 Task policy, server side (design D11): tests first on the task-store, scheduler and reserve seams. Cover: root and host-session child get the worker policy; deeper child gets parent ∩ target; a parent without a stored policy; `any` skips a worker without `taskPolicy: 1`; named target → `policy_not_satisfiable` with `capability_missing` or `no_common_egress`. Then add `policy` and `taskPolicy` to `worker_hello`, `policy` to `worker_spawn` and the task record, and the new error codes to the 2.1 union. Verify they pass.
+- [ ] 2.6 Retry key, server side (design D12): tests first on the reserve seam. Cover: a repeat returns the same child and uses no slot, budget or rate; the same id from two parents gives two children; changed content → `request_id_conflict`; an expired reservation → `reservation_expired`; dedupe after a simulated restart. Then store `requestId` and `requestHash` on the reservation and child record. Verify they pass.
+
 ## 3. Child snapshot upload and child spawn
 
 Blocked by: 2
@@ -25,6 +28,8 @@ Blocked by: 2
 - [ ] 3.1 Write failing tests (seam: child HTTP routes, temp git repos) for `POST /api/worker/tasks/:parentTaskId/children/:childTaskId/snapshot`. Cover: non-worker bearer → 403; worker not owning parent → `parent_not_owned_by_worker`; unknown/expired reservation → 410 `reservation_expired`; bundle failing `git bundle verify` → rejected, reservation released, no refs; valid bundle → `refs/worker-snap/<childTaskId>` exists and `refs/worker/<parentTaskId>` is its parent. Verify they fail.
 - [ ] 3.2 Implement the route in `packages/server/src/worker/` and register it worker-device-only at tier `operate` in `packages/shared/src/route-tiers.ts`. On success, persist the child task (tree fields from 1.2) and dispatch `worker_spawn` to the target, with `snapshotLocal: true` when the target is the parent's worker. Verify 3.1 passes and route-tier tests pass.
 - [ ] 3.3 Worker: honour `snapshotLocal` by creating `pi/<childTaskId>` from local `refs/child-snap/<childTaskId>` with no bundle download. Verify with a worker unit test using a temp cache repo.
+
+- [ ] 3.4 Make a repeated snapshot upload for an existing child return the first result without a second `worker_spawn`. Verify with a route test.
 
 ## 4. Worker capability and `/worker/delegate`
 
@@ -41,6 +46,10 @@ Blocked by: 3
   Verify they fail.
 - [ ] 4.2 Implement the cap table in `packages/worker` (constant-time compare, revoke on task end, never logged or persisted) and inject the env into task containers. Verify the 4.1 env and cap cases pass.
 - [ ] 4.3 Implement the `POST /worker/delegate` pipeline (design D5): pre-check → reserve → force-return parent and await ack → temp-index snapshot with `core.hooksPath=/dev/null` → `refs/child-snap/<childTaskId>` → bundle `^parentHead` → upload → `{childTaskId, targetWorkerId}`, serialized per parent, with temp refs and index cleaned up in `finally`. Verify 4.1 passes, plus a temp-repo test that the parent's `git status` and index are unchanged after delegation while the child snapshot holds the uncommitted and untracked files.
+
+- [ ] 4.4 Enforce the task policy on the worker (design D11): egress proxy and credential-adding relay routes use `worker_spawn.policy` ∩ own settings. Verify with proxy and relay tests: a host only on the worker's list is refused, a host only in the frame is refused, an unknown grant is ignored, a `policy` body field has no effect.
+- [ ] 4.5 Relay retry handling (design D12): create a missing `requestId`, join a repeat to the running pipeline. Verify with a relay test that two concurrent posts with one id build one snapshot and get the same reply.
+- [ ] 4.6 Run `security-hardening` over groups 2–4 (policy intersection, retry key scope, cap handling) and resolve the findings.
 
 ## 5. fetch-child and children list
 
@@ -80,6 +89,7 @@ Blocked by: 4, 5, 8
 - [ ] 9.1 Write failing tests (seam: bridge tool with mocked fetch and gateway). Cover: with `PI_WORKER_CAP`/`PI_WORKER_RELAY`, actions `spawn`/`fetch`/`list` call the relay with the cap header and JSON body; without them, `spawn` sends `delegate_request`; error codes are returned verbatim; no reply within 30 s → `delegation_unsupported`. Verify they fail.
 - [ ] 9.2 Implement the `delegate` tool in `packages/extension/src/` and confirm it loads from `/app/packages/extension/src/bridge.ts` in the worker image (docker image smoke: `pi --mode rpc` lists the tool). Verify 9.1 passes.
 - [ ] 9.3 Update `packages/extension/.pi/skills/pi-dashboard/SKILL.md` (delegate tool, `parentSessionId` on spawn, error codes) and its directory `AGENTS.md` row. Verify the documented spawn command runs against a dev server.
+- [ ] 9.4 Tool retry (design D12): one `requestId` per `spawn`, one retry with the same id after a lost connection, `outcome` `not_run` or `unknown` on every failure. Verify with mocked fetch and gateway tests, including no reply within 30 s → `delegation_unsupported` with `unknown`.
 
 ## 10. Dashboard task tree and parent link
 
@@ -101,7 +111,7 @@ Blocked by: 9, 10
 
 Blocked by: 9
 
-- [ ] 12.1 Delegate to DocScribe the promotion of the durable decisions into `docs/architecture.md` or a `docs/remote-workers.md` section: D1 worker-local capability, D2 reserve-then-upload, D3 parent identity from the connection, D4 cascade-by-default with detach. Verify each decision appears with its rejected alternatives.
+- [ ] 12.1 Delegate to DocScribe the promotion of the durable decisions into `docs/architecture.md` or a `docs/remote-workers.md` section: D1 worker-local capability, D2 reserve-then-upload, D3 parent identity from the connection, D4 cascade-by-default with detach, D11 child policy ⊆ parent policy, D12 retry key. Verify each decision appears with its rejected alternatives.
 - [ ] 12.2 Add or update directory `AGENTS.md` rows for every new or changed file under `packages/server/src/worker/`, `packages/worker/`, `packages/shared/src/`, `packages/extension/src/` and `packages/client/` (`See change: add-nested-worker-delegation`). Verify with `kb dox lint` on the touched directories.
 
 ## 13. Integration: S5 matrix end to end
