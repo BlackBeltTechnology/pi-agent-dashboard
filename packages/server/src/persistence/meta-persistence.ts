@@ -208,8 +208,8 @@ export function createMetaPersistence(options: MetaPersistenceOptions = {}): Met
     save(sessionFile: string, meta: SessionMeta): void {
       const entry = entryFor(sessionFile);
       entry.meta = meta;
-      // `endedAt` is not a liveness field: a newer snapshot that sets it wins.
-      if (entry.liveness && meta.endedAt !== undefined) entry.liveness.endedAt = undefined;
+      // `endedAt` is not a liveness field: the newer snapshot decides it, set or not.
+      if (entry.liveness) entry.liveness.endedAt = undefined;
       if (entry.retryDelayMs > 0) return; // the scheduled retry writes this snapshot
       clearTimeout(entry.timer);
       entry.timer = setTimeout(() => tryWrite(sessionFile), DEBOUNCE_MS);

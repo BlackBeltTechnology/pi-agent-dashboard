@@ -89,7 +89,7 @@ describe("meta-persistence — failed writes", () => {
     writeSessionMeta(sf, { source: "dashboard", live: true, liveEpoch: 1 });
     failing.add(sf);
     expect(() => mp.setLiveness(sf, { live: false, liveEpoch: 7, closedReason: "manual", endedAt: 42 })).not.toThrow();
-    mp.save(sf, { source: "dashboard", cost: 3 });
+    mp.save(sf, { source: "dashboard", cost: 3, endedAt: 42 });
     failing.delete(sf);
     vi.advanceTimersByTime(1000);
     expect(readSessionMeta(sf)).toMatchObject({ live: false, liveEpoch: 7, closedReason: "manual", endedAt: 42, cost: 3 });
@@ -108,6 +108,19 @@ describe("meta-persistence — failed writes", () => {
     const meta = readSessionMeta(sf);
     expect(meta).toMatchObject({ live: true, liveEpoch: 9, processDrawerCollapsed: true });
     expect(meta?.closedReason).toBeUndefined();
+    mp.dispose();
+  });
+
+  it("a session resumed while its close was unwritten does not keep the old end time", () => {
+    const mp = create();
+    const sf = file("a");
+    failing.add(sf);
+    mp.setLiveness(sf, { live: false, liveEpoch: 1, closedReason: "manual", endedAt: 42 });
+    mp.save(sf, { source: "dashboard" }); // resumed: the snapshot has no end time
+    mp.setLiveness(sf, { live: true, liveEpoch: 2 });
+    failing.delete(sf);
+    vi.advanceTimersByTime(1000);
+    expect(readSessionMeta(sf)).toEqual({ source: "dashboard", live: true, liveEpoch: 2 });
     mp.dispose();
   });
 
