@@ -12,10 +12,11 @@
  *
  * See change: embed-managed-node-runtime (task 1.2).
  */
-import { describe, it, expect } from "vitest";
+
+import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
-import fs from "node:fs";
+import { describe, expect, it } from "vitest";
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const SCRIPT_PATH = path.resolve(

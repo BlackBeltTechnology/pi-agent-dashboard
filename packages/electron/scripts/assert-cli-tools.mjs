@@ -91,64 +91,91 @@ function manifestProblem(toolsDir, pinned) {
   }
 }
 
+/** What is missing from the folder, or does not belong there. */
+function folderProblems(toolsDir, pins, platform, arch) {
+  const tools = Object.entries(pins);
+  const required = tools.flatMap(([id, tool]) => [...executablePaths(tool, platform), ...licensePaths(id, tool)]);
+  const problems = required.filter((rel) => !isFilled(path.join(toolsDir, rel))).map((rel) => `missing or empty: ${rel}`);
+
+  const expected = tools.flatMap(([, tool]) => executableNames(tool, platform));
+  const binDir = path.join(toolsDir, "bin");
+  const present = existsSync(binDir) ? readdirSync(binDir) : [];
+  problems.push(...present.filter((file) => !expected.includes(file)).map((file) => `unexpected file: bin/${file}`));
+
+  const manifest = manifestProblem(toolsDir, pinnedManifest(pins, platform, arch));
+  return manifest ? [...problems, manifest] : problems;
+}
+
+function minimumProblems(name, file, runCommand) {
+  const { ok, out } = runCommand("otool", ["-l", file]);
+  const problem = macosMinimumProblem(name, ok ? extractMinosValues(out) : []);
+  return problem ? [problem] : [];
+}
+
+function signatureProblems(name, file, appTeam, runCommand) {
+  const problems = [];
+  const verify = runCommand("codesign", ["--verify", "--strict", file]);
+  if (!verify.ok) problems.push(`${name}: signature does not verify: ${verify.out.trim().split("\n")[0]}`);
+  const team = teamOf(runCommand, file);
+  if (team !== appTeam) problems.push(`${name}: signed by team ${team ?? "none"}, the app by ${appTeam ?? "none"}`);
+  return problems;
+}
+
+function versionProblems(name, file, version, runCommand) {
+  const { ok, out } = runCommand(file, ["--version"]);
+  const reported = ok ? /\d+\.\d+\.\d+/.exec(out)?.[0] : undefined;
+  if (reported === version) return [];
+  return [`${name}: reports ${reported ?? `no version (${out.trim().split("\n")[0]})`}, expected ${version}`];
+}
+
+/** Everything the file itself can tell, except its version. */
+function binaryProblems({ file, name }, { platform, target, app, appTeam, runCommand }) {
+  const found = readExecutableTarget(readFileSync(file));
+  if (found !== target) return [`${name}: built for ${found}, expected ${target}`];
+  return [
+    ...(platform === "darwin" ? minimumProblems(name, file, runCommand) : []),
+    ...(app ? signatureProblems(name, file, appTeam, runCommand) : []),
+  ];
+}
+
+/** The executables present, with their file and pinned version. */
+function presentExecutables(toolsDir, pins, platform) {
+  return Object.values(pins)
+    .flatMap((tool) =>
+      executablePaths(tool, platform).map((rel, i) => ({
+        file: path.join(toolsDir, rel),
+        name: tool.executables[i],
+        version: tool.version,
+      })),
+    )
+    .filter((e) => isFilled(e.file));
+}
+
 /** @returns {{ problems: string[], notes: string[] }} */
 function checkCliTools({ toolsDir, platform, arch, app, mustRun, pins, deps = {} }) {
   const runCommand = deps.run ?? run;
-  const canRun = deps.canExecute ?? canExecute;
   const target = `${platform}-${arch}`;
-  const problems = [];
+  const problems = folderProblems(toolsDir, pins, platform, arch);
   const notes = [];
 
-  const entries = Object.entries(pins);
-  const executables = entries.flatMap(([, tool]) =>
-    executablePaths(tool, platform).map((rel, i) => ({ rel, name: tool.executables[i], version: tool.version })),
-  );
-  const required = [...executables.map((e) => e.rel), ...entries.flatMap(([id, tool]) => licensePaths(id, tool))];
-  for (const rel of required) if (!isFilled(path.join(toolsDir, rel))) problems.push(`missing or empty: ${rel}`);
-
-  const expected = entries.flatMap(([, tool]) => executableNames(tool, platform));
-  const binDir = path.join(toolsDir, "bin");
-  for (const file of existsSync(binDir) ? readdirSync(binDir) : []) {
-    if (!expected.includes(file)) problems.push(`unexpected file: bin/${file}`);
-  }
-
-  const manifest = manifestProblem(toolsDir, pinnedManifest(pins, platform, arch));
-  if (manifest) problems.push(manifest);
-
-  const runnable = canRun(platform, arch);
   const appTeam = app ? teamOf(runCommand, app) : undefined;
   if (app && (!appTeam || appTeam === "not set")) problems.push(`${app} is not signed with a team identity`);
 
-  for (const { rel, name, version } of executables) {
-    const file = path.join(toolsDir, rel);
-    if (!isFilled(file)) continue;
-    const found = readExecutableTarget(readFileSync(file));
-    if (found !== target) {
-      problems.push(`${name}: built for ${found}, expected ${target}`);
-      continue;
+  const executables = presentExecutables(toolsDir, pins, platform);
+  for (const e of executables) problems.push(...binaryProblems(e, { platform, target, app, appTeam, runCommand }));
+
+  if ((deps.canExecute ?? canExecute)(platform, arch)) {
+    for (const { name, file, version } of executables) {
+      const wrong = versionProblems(name, file, version, runCommand);
+      if (wrong.length > 0) problems.push(...wrong);
+      else notes.push(`${name}: reports ${version}`);
     }
-    if (platform === "darwin") {
-      const otool = runCommand("otool", ["-l", file]);
-      const problem = macosMinimumProblem(name, otool.ok ? extractMinosValues(otool.out) : []);
-      if (problem) problems.push(problem);
-    }
-    if (app) {
-      const verify = runCommand("codesign", ["--verify", "--strict", file]);
-      if (!verify.ok) problems.push(`${name}: signature does not verify: ${verify.out.trim().split("\n")[0]}`);
-      const team = teamOf(runCommand, file);
-      if (team !== appTeam) problems.push(`${name}: signed by team ${team ?? "none"}, the app by ${appTeam ?? "none"}`);
-    }
-    if (!runnable) {
-      (mustRun ? problems : notes).push(`${name}: version check skipped (${target} cannot run on this machine)`);
-      continue;
-    }
-    const { ok, out } = runCommand(file, ["--version"]);
-    const reported = ok ? /\d+\.\d+\.\d+/.exec(out)?.[0] : undefined;
-    if (reported === version) notes.push(`${name}: reports ${version}`);
-    else problems.push(`${name}: reports ${reported ?? `no version (${out.trim().split("\n")[0]})`}, expected ${version}`);
+  } else {
+    const skipped = executables.map(({ name }) => `${name}: version check skipped (${target} cannot run on this machine)`);
+    (mustRun ? problems : notes).push(...skipped);
   }
 
-  for (const [, tool] of entries) notes.push(`${tool.name} ${tool.version} (${tool.license}) ${tool.repository}`);
+  for (const tool of Object.values(pins)) notes.push(`${tool.name} ${tool.version} (${tool.license}) ${tool.repository}`);
   return { problems, notes };
 }
 

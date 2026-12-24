@@ -32,15 +32,14 @@ import { createPollingHolder, drainDisposables, ensureDisposable, teardownPrevio
 import { runBridgeShutdown } from "./bridge-shutdown.js";
 import { registerBrowserTool } from "./browser-tool.js";
 import { type BtwModelResolution, createBtwController, createBtwHandoffDelivery } from "./btw-controller.js";
+import { registerCliToolsPrompt } from "./cli-tools-prompt.js";
 import {
   createCommandHandler,
   tryExecSlashTemplate,
   validateImages,
 } from "./command-handler.js";
-import { registerCliToolsPrompt } from "./cli-tools-prompt.js";
 import { buildSessionContextText, runForkSubagentDraft } from "./commit-draft-agent.js";
 import { ConnectionManager, type WatchdogFireInfo } from "./connection.js";
-import { createHeartbeat } from "./heartbeat.js";
 import { createCredentialGuard, createCredentialGuardToolCallHandler } from "./credential-guard.js";
 import { toCustomEntryForward, toCustomMessageForward } from "./custom-entry-forward.js";
 import { registerDashboardContextInjector } from "./dashboard-context-injector.js";
@@ -57,6 +56,7 @@ import {
 import { createFollowupBuffer } from "./followup-buffer.js";
 import { drainOneFollowup } from "./followup-drain.js";
 import { createGitTracker, type GitTracker } from "./git-tracker.js";
+import { createHeartbeat } from "./heartbeat.js";
 import { createInboundLimits } from "./inbound-limits.js";
 import { localCredentialPlan, proofFailureLogCause } from "./local-token-header.js";
 import { inlineMessageText, type ReadFileOutcome } from "./markdown-image-inliner.js";
@@ -64,6 +64,7 @@ import { createMcpDashboardRegistrar, type McpRegistrationApi, } from "./mcp-tok
 import { COALESCE_WINDOW_MS, MessageUpdateCoalescer } from "./message-update-coalescer.js";
 import { createMockupServedLink, installMockupServedListener } from "./mockup-served-link.js";
 import { resetReconnectCaches as _resetReconnectCaches, sendCwdMissingIfChanged as _sendCwdMissingIfChanged, sendModelUpdateIfChanged as _sendModelUpdateIfChanged, sendPiVersionIfChanged as _sendPiVersionIfChanged, sendSessionNameIfChanged as _sendSessionNameIfChanged } from "./model-tracker.js";
+import { resolveNamingModel } from "./naming-model.js";
 import { createPathGate } from "./path-gate/index.js";
 import { Suppression } from "./path-gate/suppression.js";
 import { emitPendingPrompts } from "./pending-prompt-emitter.js";
@@ -78,7 +79,6 @@ import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
-import { resolveNamingModel } from "./naming-model.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
 import { tryDispatchExtensionCommand } from "./slash-dispatch.js";

@@ -9,9 +9,9 @@ import {
   readBundledPluginIds,
 } from "../../../shared/src/runtime-overlay/materialize-plugins.mjs";
 import forgeConfig from "../../forge.config.js";
-import { RELEASES_URL } from "../lib/update-dialogs.js";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { resolveToolsArch } from "../../scripts/lib/cli-tools.mjs";
+import { RELEASES_URL } from "../lib/update-dialogs.js";
 
 /**
  * Build-config parity lint (change: fix-electron-auto-update-pipeline, §3.6).

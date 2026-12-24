@@ -1,11 +1,10 @@
-import type { ForgeConfig } from "@electron-forge/shared-types";
-import path from "node:path";
 import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
+import type { ForgeConfig } from "@electron-forge/shared-types";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { createAfterCopyExtraResources } from "./scripts/relativize-extra-resource-links.mjs";
+import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
 
 // fileURLToPath handles Windows drive-letter paths correctly (new URL().pathname gives /C:/... which is invalid)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
