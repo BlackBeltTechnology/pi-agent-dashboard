@@ -1,0 +1,32 @@
+# Tests that pass inside the pinned Blender WebAssembly runtime (run.sh --wasm). The others start Blender processes,
+# render, bake, encode PNG, use numpy.random or need MPFB. Refresh with: bash python-tests/run.sh --wasm --all
+blender/test_cross_skill_imports.py
+blender-camera-cinematography/test_instance_subject.py
+blender-camera-cinematography/test_instances.py
+blender-camera-cinematography/test_occlusion.py
+blender-character-animation/test_arm_clearance.py
+blender-character-animation/test_arm_points_bip01.py
+blender-character-animation/test_cycle.py
+blender-character-animation/test_cycle_along_path.py
+blender-character-animation/test_cycle_path_laps_sole.py
+blender-character-animation/test_import_keeps_actions.py
+blender-character-animation/test_lower_arms.py
+blender-character-animation/test_max_biped.py
+blender-character-animation/test_mpfb_rig.py
+blender-character-animation/test_resample_recentre.py
+blender-character-animation/test_rigify.py
+blender-character-animation/test_roles.py
+blender-character-animation/test_shoulder_retarget.py
+blender-character-animation/test_source_rest_frame.py
+blender-character-animation/test_toe_box_sole.py
+blender-character-animation/test_toe_followers.py
+blender-character-animation/test_vertical_ground.py
+blender-hard-surface-modeling/test_hs_connector.py
+blender-hard-surface-modeling/test_hs_fasteners.py
+blender-human-character/test_detail_mpfb.py
+blender-human-character/test_human_mpfb.py
+blender-human-character/test_vest_layers_nompfb.py
+blender-materials-texturing/test_audit_albedo.py
+blender-object-animation/test_motion_qa_perf.py
+blender-object-animation/test_wheel_slip_fast.py
+blender-reference-modeling/test_proportions.py

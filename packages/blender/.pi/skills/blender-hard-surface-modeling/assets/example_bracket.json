@@ -1,0 +1,13 @@
+{
+  "id": "bracket",
+  "type": "box",
+  "size": [200, 100, 50],
+  "anchor": "bottom",
+  "bevel": {"width": 2, "segments": 2, "angle": 30},
+  "expect_dims_mm": [200, 100, 50],
+  "cuts": [
+    {"type": "box", "size": [120, 12, 60], "location": [0, 0, 25]},
+    {"type": "cylinder", "radius": 6, "depth": 80, "segments": 24, "location": [-80, -30, 0],
+     "array": {"count": 3, "offset": [80, 0, 0]}}
+  ]
+}

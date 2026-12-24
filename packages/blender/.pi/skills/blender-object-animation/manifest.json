@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "carry_handoff": {
+      "summary": "Demo and self-check of a pop-free pick and place (keyed Child Of)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "conveyor": {
+      "summary": "Demo conveyor: items at constant spacing and speed on a path",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--length": "value",
+        "--speed": "value",
+        "--spacing": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "cycle_budget": {
+      "summary": "Physical duration of a loop of moves and its time compression",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--demo": "switch",
+        "--spec": "spec",
+        "--loop": "value",
+        "--fps": "value",
+        "--max-compression": "value"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "follow_path_vehicle": {
+      "summary": "Demo vehicle on a path with steering and no-slip wheels",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--points": "value",
+        "--frames": "value",
+        "--ease": "value",
+        "--wheelbase": "value",
+        "--track": "value",
+        "--radius": "value",
+        "--closed": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py",
+        "blender-object-animation/scripts/loop_check.py",
+        "blender-object-animation/scripts/motion_qa.py",
+        "blender-object-animation/scripts/wheel_rig.py"
+      ]
+    },
+    "hinge_piston": {
+      "summary": "Demo hinge with limits and an aligned hydraulic cylinder",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--open-deg": "value",
+        "--frames": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "keyframes": {
+      "summary": "JSON timeline -> keyframes with named easing, F-curve modifiers and key types (Blender 5.x slotted actions)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--spec": "spec",
+        "--blend": "in",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "loop_check": {
+      "summary": "Measure the seam of a loop; --fix closes it",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--start": "value",
+        "--end": "value",
+        "--fix": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "motion_qa": {
+      "summary": "Numeric motion QA for animated objects: velocity spikes, wheel slip, floor/obstacle penetration, loop seam",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--start": "value",
+        "--end": "value",
+        "--wheels": "value",
+        "--radius": "value",
+        "--body": "value",
+        "--floor-z": "value",
+        "--loop": "switch",
+        "--slip-tol": "value",
+        "--pen-tol": "value",
+        "--mesh-obstacles": "value",
+        "--allow": "value",
+        "--mesh-stride": "value",
+        "--mesh-pad": "value",
+        "--mesh-max-depth": "value",
+        "--strip": "switch"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py",
+        "blender-object-animation/scripts/loop_check.py",
+        "blender-object-animation/scripts/wheel_rig.py"
+      ]
+    },
+    "rigid_body_bake": {
+      "summary": "Demo rigid-body drop baked to plain keyframes",
+      "backends": [
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "nativeReason": "the WebAssembly build has no physics engine",
+      "args": {
+        "--demo": "switch",
+        "--frames": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "robot_arm_ik": {
+      "summary": "Demo robot arm: IK chain, limits, target waypoints, reach check",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--links": "value",
+        "--waypoints": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "telescoping_lift": {
+      "summary": "Demo telescoping mast with carriage driven by one property",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--stages": "value",
+        "--stage-height": "value",
+        "--mode": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    },
+    "wheel_rig": {
+      "summary": "Demo car whose wheels roll without slipping",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--demo": "switch",
+        "--distance": "value",
+        "--radius": "value",
+        "--frames": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-object-animation/scripts/_oa_lib.py"
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+ "profile": "rigify_fk",
+ "description": "Generated Rigify rig (5.x human metarig), FK controls: key these, never DEF- bones. Trunk = the FK spine (spine_fk -> DEF-spine pelvis segment, spine_fk.001 -> lower back, .002/.003 -> chest, neck -> both neck bones, head); hips/chest pivot controls stay at rest; translate = torso. retarget.py sets every IK_FK switch to 1.0 (FK) and solves on the evaluated pose (FK controls hang off constrained MCH parents).",
+ "note": "verified on Blender 5.3 bundled Rigify, human metarig, rig generated headless (tests/test_rigify.py): control -> DEF influence probed",
+ "priority": 1,
+ "translate": "torso",
+ "bones": {
+  "hips": "spine_fk",
+  "spine.1": "spine_fk.001",
+  "spine.2": "spine_fk.002",
+  "spine.3": "spine_fk.003",
+  "neck.1": "neck",
+  "head": "head",
+  "shoulder.L": "shoulder.L",
+  "upperarm.L": "upper_arm_fk.L",
+  "forearm.L": "forearm_fk.L",
+  "hand.L": "hand_fk.L",
+  "thigh.L": "thigh_fk.L",
+  "shin.L": "shin_fk.L",
+  "foot.L": "foot_fk.L",
+  "toe.L": "toe_fk.L",
+  "shoulder.R": "shoulder.R",
+  "upperarm.R": "upper_arm_fk.R",
+  "forearm.R": "forearm_fk.R",
+  "hand.R": "hand_fk.R",
+  "thigh.R": "thigh_fk.R",
+  "shin.R": "shin_fk.R",
+  "foot.R": "foot_fk.R",
+  "toe.R": "toe_fk.R"
+ }
+}

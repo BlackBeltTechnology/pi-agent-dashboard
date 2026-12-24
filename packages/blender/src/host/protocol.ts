@@ -25,13 +25,22 @@ export const TOOL_ERROR_CODES = [
   "sculta-error",
   "render-backend-unavailable",
   "render-failed",
+  // See change: port-blender-craft-skills (`blender_craft`).
+  "script-not-found",
+  "script-failed",
+  "spec-invalid",
+  "gate-failed",
+  "backend-unsupported",
+  "backend-unavailable",
+  "backend-mismatch",
+  "reset-required",
 ] as const;
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
 
 /** Codes a host can answer with; every other code is raised by the server. */
-export type HostErrorCode = "python-error" | "import-failed" | "export-failed" | "limit-exceeded" | "render-failed";
+export type HostErrorCode = "python-error" | "import-failed" | "export-failed" | "limit-exceeded" | "render-failed" | "script-failed";
 
-export type OpName = "python" | "scene" | "import" | "export" | "reset" | "handoff";
+export type OpName = "python" | "scene" | "import" | "export" | "reset" | "handoff" | "craft";
 
 export interface PythonArgs {
   /** Agent Python source. */
@@ -59,6 +68,22 @@ export interface ResetArgs {
 export interface HandoffArgs {
   mode: "preview" | "final";
 }
+/** One shipped craft script (`blender_craft`): the bootstrap config of `_craft_boot.py`. See change: port-blender-craft-skills. */
+export interface CraftArgs {
+  /** Closure-relative path of the script. */
+  script: string;
+  /** Closure-relative directories for `sys.path`. */
+  path: string[];
+  /** Script arguments, paths already rewritten to `/in` and `/out`. */
+  argv: string[];
+  /** Output / input directories to create before the script starts, below `/in` or `/out`. */
+  dirs: string[];
+  /** Refuse to run while the live scene holds work. */
+  guardScene: boolean;
+  /** Start from an empty scene. */
+  reset: boolean;
+  outputLabel: string;
+}
 export interface OpArgsMap {
   python: PythonArgs;
   scene: SceneArgs;
@@ -66,6 +91,7 @@ export interface OpArgsMap {
   export: ExportArgs;
   reset: ResetArgs;
   handoff: HandoffArgs;
+  craft: CraftArgs;
 }
 
 /** Server → host. */
@@ -101,6 +127,8 @@ export interface HostResultOk extends ResultBase {
   result: Record<string, unknown>;
   /** Outputs keyed by path relative to `/out/u/` (unconfined: the server confines them). */
   files: Record<string, Uint8Array>;
+  /** Raw text of the reserved result file of a `craft` op: neither an output nor size-counted. */
+  craftResult?: string;
 }
 export interface HostResultErr extends ResultBase {
   ok: false;
