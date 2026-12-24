@@ -27,6 +27,7 @@ The repo pins, type-checks and tests against pi `1.8.0`, while the latest releas
 - Choosing a file from the composer's `@` list inserts the plain path (`./` before a name starting with `!` or `@`), except in `/view @file`. A directory keeps its `@` so completion can continue inside it.
 - `markdown.showLinkUrls` joins the settings schema (boolean, default `false`).
 - `codemode.inlineBudget` default `0`, with a description matching pi's new wording.
+- The server's mirror of pi's `models.json` block rule (`packages/server/src/model-proxy/pi-models-validator.ts`) accepts a block holding only `imageModelOverrides` or `classifierModelOverrides`, with pi's new message. Its parity test requires it; found during implementation.
 
 ### Audited, deliberately NOT consumed
 - `pi.registerPendingNamespace()` / `getPendingNamespaces()`, `outputSchema` in `pi.getAllTools()`, model `label` / `rank`, OAuth `signedInLabel`, `ToolDefinition.directCallError`, a provider's `getDefaultModelId`, `ModelRuntime.dispose()`: no dashboard caller.
@@ -52,7 +53,7 @@ The repo pins, type-checks and tests against pi `1.8.0`, while the latest releas
 - When `edit` changes a file under another spelling than the one given (`it's.md` for a curly apostrophe), the session's changed-files list keys it by the given name (`packages/server/src/session/session-diff.ts:77`), as it already does for a leading `@`.
 - An in-root `@` path still prompts, or is rejected by the containment guard, when its older reading lies outside (`@/etc/hosts`, `@../x`, `@link/x`), although pi 1.11.0 would stay inside.
 - A selected directory still leaves `@dir/` in a message.
-- Until the follow-up, an image or decision entry in `models.json` is listed as a chat model in the dashboard and fails when used there, a block holding only the new override maps is refused by the editor, and a header set in both a definition and an override can differ between a session and the proxy.
+- Until the follow-up, an image or decision entry in `models.json` is listed as a chat model in the dashboard and fails when used there, and a header set in both a definition and an override can differ between a session and the proxy.
 - While the server's OAuth registry is unavailable, a held bridge catalogue still lists the two sign-in-only providers as API-key rows. No sign-in works in that state and `/api/health` reports it.
 - `PUT /api/provider-auth/api-key` still accepts a key for a sign-in-only provider from a direct client. The row then appears and the key can be removed.
 - A stored `google-ai-ultra` credential holds a private DPoP key in `auth.json`. The file is already a secret store; the key must not reach an HTTP response, a WebSocket message or a log line. Sessions read the same `auth.json` directly, as for every provider.

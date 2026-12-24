@@ -52,7 +52,12 @@ function fakeRuntime(providers: FakeProvider[], checks: Record<string, Check> = 
     checkAuth,
     runtime: {
       getProviders: () =>
-        providers.map((p) => ({ id: p.id, name: p.name, auth: p.oauth ? { oauth: { name: p.id } } : {} })),
+        providers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          // Like pi's own OAuth providers, all but the sign-in-only ones also take an API key.
+          auth: p.oauth ? { oauth: { name: p.id }, apiKey: { name: p.id } } : {},
+        })),
       checkAuth,
     },
   };

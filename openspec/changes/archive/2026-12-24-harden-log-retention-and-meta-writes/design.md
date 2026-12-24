@@ -44,13 +44,15 @@ Rejected: `try/catch` and drop (loses data); retry limit (a disk can stay full f
 
 Context: 128 MiB per file bounds nothing across thousands of dead sessions.
 
-Choice: eligibility stays "no live keeper and idle at least 5 min". An eligible log is truncated when it is at or above `maxBytes`, or non-empty and older than `retentionDays`. Then, while all keeper logs together exceed `maxTotalBytes`, eligible logs are truncated oldest first. Live logs count toward the total but are never touched. One pure planner over the listed rows decides; executors only apply it. `0` disables a limit.
+Choice: eligibility stays "no live keeper and idle at least 5 min". An eligible log is truncated when it is at or above `maxBytes`, or non-empty and older than `retentionDays`. Then, while all keeper logs together exceed `maxTotalBytes`, eligible logs are truncated oldest first. Live logs count toward the total but are never touched. One selection generator (`selectReclaimable`) decides for both executors; a log that cannot be truncated stays in the total and the next oldest is offered. `0` disables a limit.
 
 Rejected: unlinking (would drop D5 safety; file count stays high, an accepted cost); lowering `maxBytes` (also caps live logs); a separate retention job (two liveness rules would drift).
 
 ### D3 — Repeat sweeps are asynchronous
 
-Boot keeps the existing synchronous `sweepKeeperLogs()`. The repeat uses the existing async listing plus `fs/promises.truncate`, single-flight, on an `unref`'d timer stopped with the server, and re-reads the PID sidecar right before each truncate. `reclaimedBytes` accumulates.
+Boot keeps the existing synchronous `sweepKeeperLogs()`. The repeat uses the existing async listing plus `fs/promises.truncate`, single-flight, on an `unref`'d timer stopped with the server, and re-reads the PID sidecar and re-stats the file right before each truncate. `reclaimedBytes` accumulates.
+
+Measured on macOS arm64 (load average about 40), 7,000 logs of 2 kB, three runs, 5 ms event-loop delay probe: nothing to reclaim, 81-219 ms wall, longest stall 8 ms; all 7,000 reclaimed, 4.2-4.5 s wall, longest stall 32 ms. The one-time synchronous boot sweep of 7,000 expired logs took 1.7-1.9 s; later boots 0.14 s.
 
 ### D4 — `server.log`: copy then truncate, by path (durable)
 
@@ -110,3 +112,7 @@ Rollback: revert and restart. No on-disk format changes. Truncated log content c
 ## Open Questions
 
 - Are 7 days, 1 GiB, hourly and 50 MiB the right defaults? Values only; no spec shape changes.
+
+## Review of the selection rule (task 2.4)
+
+Adversarial review of `selectReclaimable`, both executors and the defaults, 8 findings. Fixed: launch-log prune acted on a stale listing; a throw outside the rotation `try` could have stopped the checks; a tick during a slow sweep reported it twice; a failed startup leaked both timers; truncate failures were silent (now one line per sweep); a live oversized log written moments ago was missing from `skippedLive`; negative option values now mean "off". No finding against the liveness gate or the defaults.

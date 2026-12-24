@@ -292,26 +292,31 @@ const COMMAND_ARG_HINT: Record<string, string> = {
 
 type DropdownMode = "command" | "file" | null;
 
+/** Characters that end an `@` token. */
+const AT_TOKEN_DELIMITERS = new Set([" ", "\t", '"', "'"]);
+
 /**
- * Extract @ prefix from text before cursor.
- * Returns the query after @ if @ is at a token boundary, null otherwise.
+ * The query of the `@` token at the end of `text` (the text before the cursor), null when that token
+ * does not start with `@`. Judged from the token's START, so a folder name that itself holds an `@`
+ * (`@@types/glo`) stays one query. See change: update-pi-core-1-11-adopt-apis (D9).
  */
 function extractAtQuery(text: string): string | null {
-  const delimiters = new Set([" ", "\t", '"', "'"]);
-  // Find last @ that's at a token boundary
-  for (let i = text.length - 1; i >= 0; i--) {
-    if (text[i] === "@") {
-      if (i === 0 || delimiters.has(text[i - 1]!)) {
-        return text.slice(i + 1);
-      }
-      return null;
-    }
-    // Stop if we hit a delimiter without finding @
-    if (delimiters.has(text[i]!)) {
-      return null;
-    }
-  }
-  return null;
+  let start = text.length;
+  while (start > 0 && !AT_TOKEN_DELIMITERS.has(text[start - 1]!)) start--;
+  return text[start] === "@" ? text.slice(start + 1) : null;
+}
+
+/**
+ * What replaces the `@query` token when `file` is chosen. pi 1.11.0 reads a leading `@` as part of a
+ * file name, so a file is inserted as its plain path; `./` keeps a leading `!` from reading as a shell
+ * command and a leading `@` from being stripped by an older pi. A directory keeps its `@`, so completion
+ * continues inside it, and `/view` requires the `@`.
+ * See change: update-pi-core-1-11-adopt-apis (D9).
+ */
+function fileInsertion(file: FileEntry, isViewCommand: boolean): string {
+  if (file.isDirectory) return `@${file.path}`;
+  if (isViewCommand) return `@${file.path} `;
+  return `${/^[!@]/.test(file.path) ? "./" : ""}${file.path} `;
 }
 
 /** Minimum bare-leaf length before a walk-backed `list_files` request fires. */
@@ -650,13 +655,12 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     const query = atQuery ?? "";
     const beforeAt = textBeforeCursor.slice(0, textBeforeCursor.length - query.length - 1); // remove @query
     const afterCursor = text.slice(cursorPos);
-    const filePath = file.path;
-    const suffix = file.isDirectory ? "" : " ";
-    const newText = `${beforeAt}@${filePath}${suffix}${afterCursor}`;
+    const inserted = fileInsertion(file, text.trimStart().startsWith("/view "));
+    const newText = `${beforeAt}${inserted}${afterCursor}`;
     setText(newText);
     setDismissed(newText); // prevent dropdown from reopening for selected text
     // Set cursor after the inserted path
-    const newCursorPos = beforeAt.length + 1 + filePath.length + suffix.length;
+    const newCursorPos = beforeAt.length + inserted.length;
     requestAnimationFrame(() => {
       inputRef.current?.setSelectionRange(newCursorPos, newCursorPos);
       inputRef.current?.focus();

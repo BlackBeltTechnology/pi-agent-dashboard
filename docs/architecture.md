@@ -669,7 +669,7 @@ Pi owns the retry loop. Dashboard configures + observes + renders it. Attempts f
 - Final negative or non-finite → 0 (elapsed-only).
 - Parity test `packages/extension/src/__tests__/retry-delay-parity.test.ts` asserts mirror == pi-ai across grid.
 - pi 0.83 exposes retry lifecycle events to RPC/SDK consumers ONLY. ExtensionAPI has no `auto_retry_*` and nothing on EventBus. `willRetry` in 0.83 is compaction-only (`session_before_compact`/`session_compact`). Bridge is extension → must observe-synthesize.
-- Native `agent_settled` guaranteed at the 1.8.0 lockstep floor (`piCompatibility.minimum == recommended == 1.8.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis.
+- Native `agent_settled` guaranteed at the 1.11.0 lockstep floor (`piCompatibility.minimum == recommended == 1.11.0`). Bridge consumes the native settle unconditionally — no version gate, no floor-pi synthesis. Floor-pi synthesis module `packages/extension/src/agent-settled.ts` DELETED. `agent_settled` remains the SOLE terminal retry signal. See change: update-pi-core-0-85-adopt-apis, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis, update-pi-core-1-11-adopt-apis.
 - Bridge follow-up drain (`bridgeFollowUp`) triggers on `agent_settled`, not `agent_end`. Forwarder schedules `drainFollowupQueue()` via `setTimeout(0)`; pi clears run-active before `agent_settled`, so `isIdle()` is true. No retry loop: a false `isIdle()` returns, the next `agent_settled` drains. Gate sequence: `packages/extension/src/followup-drain.ts`. See change: update-pi-core-1-3-adopt-apis.
 
 **3. Settings write + reload-on-save** (`packages/server/src/pi-agent-settings.ts`).
@@ -1823,7 +1823,7 @@ Automation plugin = `packages/automation-plugin/`. Schedule-triggered background
 - Fail-closed, non-interactive. Rejects `read|write|edit|grep|find|ls` outside `allowedRoots` + any `deniedTools`. Codes: `tool_denied`, `path_outside_roots`, `invalid_path`, `config_invalid`, `error`.
 - Config env: `PI_EXT_PATH_CONTAINMENT_GUARD_ALLOWED_ROOTS`, `PI_EXT_PATH_CONTAINMENT_GUARD_DENIED_TOOLS` (JSON arrays), via `extensionConfig["path-containment-guard"]`.
 - Plugin helper `withPathContainmentGuard({allowedRoots, deniedTools?}, baseScope?)` merges `-e` entry + `extensionConfig` into spawn scope.
-- Shared resolver `packages/shared/src/tool-path-resolve.ts` (moved from `packages/extension/src/path-gate/resolve.ts`, which re-exports). Used by path-gate + guard.
+- Shared resolver `packages/shared/src/tool-path-resolve.ts` (moved from `packages/extension/src/path-gate/resolve.ts`, which re-exports). Used by path-gate + guard. `resolveToolTargets` = dual-reading (pi 1.11.0 + older pi), stricter answer wins. See change: update-pi-core-1-11-adopt-apis.
 - Security fix: `canonicalizeTarget` follows dangling symlinks. Write through in-root dangling link no longer escapes path-gate unprompted. Loop → hop bound 40 → path-gate blocks `error`.
 - Spawn env ownership: `buildSpawnEnv` strips inherited `PI_EXT_<NAME>_*` for every name in `scope.extensionConfig`, after env contributors, then projects own config. `PI_EXT_PATH_CONTAINMENT_GUARD_*` never inherited by any spawn.
 - Name const `PATH_CONTAINMENT_GUARD_EXT_NAME` in `packages/shared/src/path-containment-guard-name.ts`.
@@ -2222,7 +2222,7 @@ pi/openspec/tsx are regular npm dependencies of `@blackbelt-technology/pi-dashbo
 
 `launchSource` (returned by `/api/health`) is `"electron" | "standalone" | "bridge"`, derived from `DASHBOARD_STARTER`. Client uses it via `useLaunchSource()` to hide pi-core update UI on Electron (immutable bundle has no writable target).
 
-Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.8.0"`, `recommended: "1.8.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
+Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `readCurrentPiVersion`, `computeCompatibility`) survive as pure helpers. The pinned range is `minimum: "1.11.0"`, `recommended: "1.11.0"`, `maximum: null` (lockstep — one supported pi means no conditional code paths on that artifact). `piCompatibility` unchanged: a `@earendil-works/pi-coding-agent` range, a DIFFERENT artifact from the pi-ai pin below.
 
 1.1.0 adds: `tool_execution_end.durationMs` preferred for tool row duration; `samplingParamsByThinkingLevel` passthrough; `GET /api/provider-auth/legacy-provider-ids` (`azure-openai-responses` -> `azure` rename scan). See change: update-pi-core-1-1-adopt-apis.
 
@@ -2232,9 +2232,9 @@ Compatibility skew helpers in `pi-version-skew.ts` (`readPiCompatibility`, `read
 
 **Below-floor session signal.** Replaces per-feature pi version gates. Bridge `sendPiVersionIfChanged` (`packages/extension/src/model-tracker.ts`) reads the running pi argv-anchored via `readRunningPiVersion` and sends `pi_version_update`; server runs `computePiBelowFloor(version, serverPiMinimum())` (`packages/server/src/pi/pi-version-skew.ts`) → sets `DashboardSession.piBelowFloor: { minimum } | null`; client `PiBelowFloorWarning` renders on `SessionCard` + `SessionHeader`. Unknown or unparseable version → no flag. `minimum` sourced from `piCompatibility.minimum`. See change: update-pi-core-1-0-adopt-apis.
 
-**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.8.0). Supported range `>=1.8.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.8.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
+**pi-ai generation window.** Legacy generation REMOVED — the dashboard supports ONE **pi-ai** generation (pi >= 1.11.0). Supported range `>=1.11.0` (root `package.json` + `packages/extension/package.json` peerDependencies). Root devDependency pin `^1.11.0`. The server streams through pi-coding-agent's own **`ModelRuntime`** (ONE server runtime — see `### Single model runtime`), which owns module shape (factory API only), transcript normalization (`normalizeContext` before dispatch, else systemPrompt + tools drop silently) and OAuth relocation (`dist/oauth.js` is a TYPE-ONLY stub, never consulted; real loaders at `dist/auth/oauth/*.js`, a path NOT in the package `exports` map). `packages/extension/src/bridge.ts` streams through pi's own `ctx.modelRegistry.streamSimple`. The `packages/shared/src/piai-compat/` seam (`adaptPiAi`), its `api-table.ts` / `NON_TEXT_LAZY_FILES` helpers and `packages/shared/src/test-support/piai-factory-fixture.ts` are DELETED.
 
-See change: collapse-model-proxy-onto-modelruntime.
+See change: collapse-model-proxy-onto-modelruntime, update-pi-core-1-11-adopt-apis.
 
 **Host project-trust service.** `packages/server/src/server.ts` registers `host.isProjectTrusted(cwd)` (awaited at boot) next to `host.knownFolderCwds`, plus `host.projectTrustSource` and `host.piTrustCoverInteractive`. `packages/server/src/pi/host-project-trust.ts` `createHostProjectTrustService` / `loadHostProjectTrustService` run shared `decidePiTrust` (pi's own rule + dashboard mirror; see Pi trust mirror). `coveringDashboardEntry` finds covering entry. Honours `PI_CODING_AGENT_DIR`. Pi core unresolvable → one log line (not silent untrusted). Legacy `createHostProjectTrust({recordedDecision, defaultProjectTrust})` kept for compat only; not the decision path. `mcp-client` injects it as `isProjectTrusted` so folder MCP rows load the project layer only in trusted folders. See change: migrate-mcp-to-pi-builtin, mirror-dashboard-trust-to-pi.
 
@@ -2671,7 +2671,7 @@ flowchart TD
 
 **Feedback contract** — exactly one terminal `command_feedback` per reload, `command` field always `/reload`.
 
-**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.8.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis.
+**Bridge side** — terminal-hosted path only; ladder step 2 wins for dashboard-spawned sessions. `BridgeCommandOptions.reload` = `terminalReload.reload` (`createTerminalReload`, `packages/extension/src/terminal-reload.ts`). `ExtensionContext` has no `reload()`; only a command handler's `ExtensionCommandContext` does. So `reload()` self-dispatches `pi.sendUserMessage("/__dashboard_reload <token>", {expandPromptTemplates: true})` — pi runs `_tryExecuteExtensionCommand`, hands handler FRESH command ctx → `ctx.reload()`. No TUI bootstrap. Nothing callable captured — works every reload (retired captured-fn-on-`globalThis` path was single-use, stale ctx after first reload). No pi version gate (`update-pi-core-1-0-adopt-apis`): `supportsInProcessCommandDispatch` and `NO_RELOAD_PATH_REASON` retired — the check could never fail on a supported pi (1.11.0 floor). `BridgeCommandOptions.reload` returns `ReloadOutcome` (`{ok:true, handedOff:true}` | `{ok:false, reason}`). See change: fix-terminal-session-dashboard-reload, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis.
 
 **Token handshake** — slot `process.__pi_dashboard_pending_reload__ = {token, sessionId, state, armedAt}`. State `armed → started → delivered | expired`. Transitions compare-and-set — requesting instance `error` and reloaded instance `completed` mutually exclusive. `START_TIMEOUT_MS` = 5000, `FINISH_TIMEOUT_MS` = 60000, both measured from `armedAt`.
 
@@ -4919,7 +4919,7 @@ Bridge-side companion to **Access-Grant Prompts and YOLO** and **Access Grants a
 
 **Gated tools.** `read`, `write`, `edit` only, matched by name.
 
-**Canonicalisation matches the tool** (design D2). `resolveToolPath` reproduces pi's rules: `~` expansion, `@`-prefix strip, Unicode-space normalisation, `file://` URL, win32 shell-path mapping, `..`, resolve against `cwd`. pi's helper is not exported, so the gate carries its own implementation plus a **parity test** importing pi's `dist/core/tools/path-utils.js` by file path; a pi upgrade that changes resolution fails the test. `canonicalizeTarget` then real-paths the **nearest existing ancestor** and re-appends the missing tail. `read` decides on the path pi will open — pi `resolveReadPath` filename-variant fallback (AM/PM narrow-space, NFD, curly-quote, NFD+curly; final name only, same directory) replicated in `path-gate/resolve.ts` `resolveReadTarget`, parity-tested vs pi. `write` / `edit` use plain `resolveToCwd` (no fallback). A variant that is an in-root symlink to an outside file → decided on the outside target; the fallback only changes the final segment within the same directory, so it cannot move a target across a root boundary.
+**Canonicalisation matches the tool** (design D2). pi changed path rules in 1.11.0; session may run older pi (floor advisory), so `resolveToolTargets` (`packages/shared/src/tool-path-resolve.ts`) judges a call under BOTH readings; stricter answer wins. pi 1.11.0 reading = path as written (`@` + Unicode spaces kept); `read`/`edit`/`ls`/`find`/`grep` take first existing candidate from `toolPathCandidates`; `write` = `resolveAsWritten`. Older pi reading = `resolveToolPath` (`@` stripped, Unicode spaces made plain), plus `resolveReadTarget` for `read` (AM/PM narrow-space, NFD, curly-quote, NFD+curly; final name only, same directory). Both: `~` expansion, `file://` URL, win32 shell-path mapping, `..`, resolve against `cwd`. pi helpers not exported → gate carries own implementation + **parity test** importing pi's `dist/core/tools/path-utils.js` by file path; pi upgrade changing resolution fails test. `canonicalizeTarget` then real-paths the **nearest existing ancestor** and re-appends the missing tail. A variant that is an in-root symlink to an outside file → decided on the outside target; the fallback only changes the final segment within the same directory, so it cannot move a target across a root boundary. See change: update-pi-core-1-11-adopt-apis.
 
 **Roots** (each real-pathed once when computed):
 
@@ -6515,6 +6515,29 @@ sequenceDiagram
 | Bridge extension | `~/.pi/agent/settings.json` | On bundled installs (Electron DEB/DMG), the server auto-registers the bridge extension path in pi's global settings so all spawned pi sessions discover and load it. No-op in dev mode. |
 | Session files | `~/.pi/agent/sessions/` (pi's own) | Source of truth. Bridge loads on demand. |
 
+### Session meta write failures
+
+`createMetaPersistence` (`packages/server/src/persistence/meta-persistence.ts`) keeps failed `.meta.json` write in memory. Full disk delays metadata, does not lose it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Debouncing: save()
+    Debouncing --> [*]: write ok
+    Debouncing --> Retrying: write throws
+    Retrying --> Retrying: still failing (1 s doubling to 60 s)
+    Retrying --> Retrying: save() replaces snapshot, keeps timer
+    Retrying --> [*]: write ok, log recovery
+```
+
+- Pending entry dropped only after write returns. No attempt limit. One entry per session file.
+- Unwritten liveness (`live`, `liveEpoch`, `closedReason`) held as overlay on entry. Later `save()` cannot drop it.
+- `setLiveness` and `flushAll` never throw. Failures stay queued.
+- `flush()` keeps entry, rethrows. Archive transition reports error.
+- One log line when session file starts failing, one on recovery.
+- `flushAll` logs count of still unwritten sidecars. Entries still failing at process exit lost.
+
+See change: `harden-log-retention-and-meta-writes`.
+
 ## Configuration
 
 Precedence: CLI flags → environment variables → config file (`~/.pi/dashboard/config.json`)
@@ -7172,6 +7195,34 @@ Keeper logging off by default. Settings > Developer toggle `keeperLog.capturePiO
 - Read at spawn: applies to new sessions only. Running keepers keep prior behavior.
 - Server closes launch-log fd after spawn.
 
+#### Dead keeper-log retention
+
+Server empties `keeper-<sessionId>.log` of dead sessions. Runs with `keeperLog.capturePiOutput` off too. Code: `packages/server/src/rpc-keeper/keeper-manager.ts`.
+
+- Boot: `sweepKeeperLogs()`, synchronous.
+- Repeat: `startPeriodicSweep()` → `sweepKeeperLogsAsync()` every `keeperLog.sweepIntervalMinutes` (default 60, `0` = boot only). Async: sync stat walk of 10k files blocks event loop ~450 ms. Single-flight. Timer `unref`'d, stopped with server.
+- `selectReclaimable` = single selection rule for both sweeps. Skips live logs. Executors truncate, report success back.
+
+Eligible: non-empty, untouched ≥ 5 min, keeper PID not alive. Eligible log emptied when any rule matches:
+1. Size ≥ `keeperLog.maxBytes`.
+2. Older than `keeperLog.retentionDays` (default 7, `0` disables).
+3. All keeper logs together > `keeperLog.maxTotalBytes` (default 1 GiB, `0` disables). Oldest first, until total fits.
+
+- Age and total limits both apply. Neither replaces other.
+- Live logs count toward total. Never touched. Total can stay over limit.
+- Async sweep re-checks size, mtime, keeper PID right before each truncate. Changed log skipped.
+
+Truncate, never unlink. Why:
+- No liveness check proves no process holds log. Wedged keeper can survive without PID sidecar; pi child holds own fd.
+- Unlinked inode with live writer keeps growing. Invisible to `readdir`, `stat`, `/api/health`.
+- Cost: empty files stay in sessions dir.
+
+`/api/health` `keeperLogs.reclaimedBytes` = cumulative since server start, all sweeps. Stats refresh never recomputes it.
+
+See change: `harden-log-retention-and-meta-writes`.
+
+#### Keeper topology
+
 Three-process topology + dual-channel boundary:
 
 ```mermaid
@@ -7210,6 +7261,35 @@ The daemon log at `~/.pi/dashboard/server.log` is opened in **append mode** (`"a
 ```
 
 Both `pi-dashboard start` (CLI) and the bridge extension's `launchServer` write to this file. Previously the extension used `stdio: "ignore"` (losing all error output) and the CLI opened the log with `"w"` (truncating prior runs); both were fixed in `fix-windows-server-parity`. On auto-start failure, the bridge now surfaces the log path in its `ui.notify` message so users can open the file directly.
+
+#### `server.log` rotation
+
+`startServerLogRotation` (`packages/server/src/persistence/server-log-rotation.ts`) calls `rotateServerLog` at server start, then every 60 s. Limit: `serverLog.maxBytes` (default 50 MiB, `0` disables).
+
+```mermaid
+sequenceDiagram
+    participant W as Writers (fd opened "a")
+    participant R as rotateServerLog
+    participant F as server.log
+    participant O as server.log.1
+    W->>F: append
+    R->>F: open r+, stat
+    Note over R: size >= serverLog.maxBytes
+    R->>O: copyFile (replaces)
+    R->>F: truncate to 0
+    W->>F: append continues at new end
+```
+
+- Works by path. Server's own stdout need not be the log.
+- No rename. Detached server child inherits fd; several writers append (CLI, bridge, Electron, other servers under same `HOME`). Rename moves inode under every writer; they keep writing to renamed file.
+- Truncate safe: writers use `O_APPEND`, continue at new end. Non-append writer (`>` redirect) leaves sparse file, rotates repeatedly.
+- One generation: `server.log.1`, replaced each rotation.
+- Copy fails (full disk) → truncate anyway. Reclaimed space beats history.
+- Log not writable → no copy, no truncate.
+- Persisting error logged once per file, not every check.
+- Lines written between copy and truncate lost. Accepted, same as `logrotate copytruncate`.
+
+See change: `harden-log-retention-and-meta-writes`.
 
 ### Auto-Start Flow
 
@@ -7599,7 +7679,7 @@ See change: add-radius-provider-login (D5, D6).
 
 **Non-goal.** Model proxy has no Radius OAuth refresh loader.
 
-**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.8.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Six governed pins move together: `packages/server/package.json` dep `^1.8.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` override, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.8.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.8.0`; `pnpm-workspace.yaml` overrides pin `pi-coding-agent`, `pi-ai`, `pi-tui`. See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis, to 1.8.0 in update-pi-core-1-8-adopt-apis.
+**Dependency pin.** The server imports only `@earendil-works/pi-coding-agent` (`await import(...)`, public index `ModelRuntime`), never `@earendil-works/pi-ai` and never either package's `dist/` (both unreachable — export maps / hoisted `1.11.0`). Binding to the pi-ai copy pi-coding-agent was built against gives version parity by construction. Governed pins move together: `packages/server/package.json` dep `^1.11.0`, `piCompatibility.minimum`, `piCompatibility.recommended`, the `pnpm-workspace.yaml` overrides, `docker/Dockerfile`, and `scripts/verify-release-deps.mjs` `minVersion` (`checkPiPinCoherence`). Every `@earendil-works` peer is `>=1.11.0` (optional, no upper bound); every `@earendil-works` devDependency is `^1.11.0`; `pnpm-workspace.yaml` overrides pin the FOUR governed packages `pi-coding-agent`, `pi-ai`, `pi-tui`, `pi-agent-core` (`GOVERNED_PI_PACKAGES`). See changes: update-pi-core-1-0-adopt-apis, update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis; floor moved to 1.1.0 in update-pi-core-1-1-adopt-apis, to 1.3.0 in update-pi-core-1-3-adopt-apis, to 1.5.0 in update-pi-core-1-5-adopt-apis, to 1.8.0 in update-pi-core-1-8-adopt-apis, to 1.11.0 in update-pi-core-1-11-adopt-apis.
 
 **Routes** (`packages/server/src/routes/provider-auth-routes.ts`):
 

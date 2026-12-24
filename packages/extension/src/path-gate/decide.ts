@@ -3,6 +3,10 @@
  * and the session's roots, say whether it is in-root or must be asked about, and
  * which options the card may offer. No I/O beyond the injected resolve env.
  *
+ * pi 1.11.0 and older pi read some paths differently, so one call can name two
+ * targets; `decidePathTargets` decides each (see `resolveToolTargets`).
+ * See change: update-pi-core-1-11-adopt-apis (D8).
+ *
  * Read carve-out: an agent `read` of another project's `<agentDir>/sessions/**`
  * or `<agentDir>/{models,mcp}.json[.*]` is decided BEFORE any root, so no root class
  * (read-only agent dir, workspace/checkout above it, grant) admits it; it always asks,
@@ -20,8 +24,7 @@ import {
   isPathWithinRoots,
   isWithinRoot,
   type ResolveEnv,
-  resolveReadTarget,
-  resolveToolPath,
+  resolveToolTargets,
 } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 
 export type PathAccess = "read" | "write";
@@ -47,6 +50,8 @@ export interface GateRoots {
 
 export interface DecideInput {
   access: PathAccess;
+  /** pi tool name: `edit` and `write` resolve differently. Default: `access`. */
+  tool?: string;
   rawPath: string;
   cwd: string;
   roots: GateRoots;
@@ -111,11 +116,25 @@ function isAskOnRead(canonical: string, input: DecideInput, env: ResolveEnv): bo
   return ci ? carveOutMatch(canonical, askRead, env, true) : false;
 }
 
-export function decidePathAccess(input: DecideInput): Decision {
+/** One decision per distinct file the call may open, in the order pi 1.11.0's reading, older pi's. */
+export function decidePathTargets(input: DecideInput): Decision[] {
   const env = input.env ?? defaultResolveEnv();
-  const lexical = resolveToolPath(input.rawPath, input.cwd, env);
-  // `read` opens pi's filename-variant fallback, not necessarily the literal name.
-  const abs = input.access === "read" ? resolveReadTarget(lexical, env) : lexical;
+  const byCanonical = new Map<string, Decision>();
+  for (const abs of resolveToolTargets(input.rawPath, input.cwd, input.tool ?? input.access, env)) {
+    const d = decideTarget(input, env, abs);
+    // Two spellings of one file: keep the stricter verdict (the carve-out also looks at the spelling).
+    if (byCanonical.get(d.canonical)?.verdict !== "ask") byCanonical.set(d.canonical, d);
+  }
+  return [...byCanonical.values()];
+}
+
+/** The strictest single verdict of `decidePathTargets`: the first target that asks, else in-root. */
+export function decidePathAccess(input: DecideInput): Decision {
+  const targets = decidePathTargets(input);
+  return targets.find((d) => d.verdict === "ask") ?? targets[0];
+}
+
+function decideTarget(input: DecideInput, env: ResolveEnv, abs: string): Decision {
   const canonical = canonicalizeTarget(abs, env);
   const r = input.roots;
   // The carve-out also matches the LEXICAL path: a symlink-managed `~/.pi/agent/models.json` (dotfiles

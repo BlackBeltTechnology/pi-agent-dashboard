@@ -2172,11 +2172,11 @@ Cross-refs:
 
 ## Why does /ctx-stats work in some sessions but not others?
 
-Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.8.0 lockstep floor). No session-kind probe, no keeper UDS route.
+Now works in every session kind. Extension commands dispatch in-process via `pi.sendUserMessage(text, {expandPromptTemplates: true, deliverAs})` (step 9), ungated (pi 1.11.0 lockstep floor). No session-kind probe, no keeper UDS route.
 
 Pi runs `_tryExecuteExtensionCommand` FIRST — before its compaction guard, before `streamingBehavior` — so headless, tmux, terminal and user-launched sessions all dispatch the same way. `deliverAs` is inert for an extension command.
 
-Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.8.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
+Below the floor: no per-feature gate. A session running a pi below `piCompatibility.minimum` (1.11.0) shows the generic `piBelowFloor` warning on the session card + chat header; dispatch itself is ungated.
 
 Retired by change `retire-slash-dispatch-via-expand-prompt-templates`: Path B (`pi.dispatchCommand`, never shipped upstream), Path C (headless RPC via keeper UDS), Path D (tmux / Windows Terminal error). Keeper sidecar UNCHANGED — still the durable owner of pi's stdin across dashboard restarts.
 
@@ -2193,6 +2193,51 @@ Fix: server resolves pi via ToolRegistry before spawning keeper. Forwards absolu
 Diagnostic: enable Settings > Developer > "Capture pi session output (debug)" (`keeperLog.capturePiOutput`). Start a new session (toggle applies at spawn only). Tail `~/.pi/dashboard/sessions/keeper-<sessionId>.log`. `spawn pi ENOENT` confirms PATH-resolution failure. Post-fix log shows `keeper: spawning pi via resolved argv` instead. Toggle off → no keeper log files exist.
 
 See change: `fix-rpc-keeper-pi-resolution`.
+
+## Keeper logs use too much disk — how are they cleaned, how do I keep them?
+
+Files: `~/.pi/dashboard/sessions/keeper-<sessionId>.log`. Server empties logs of dead sessions. Never deletes them.
+
+Limits in `~/.pi/dashboard/config.json` (values = defaults):
+
+```json
+{
+  "keeperLog": {
+    "retentionDays": 7,
+    "maxTotalBytes": 1073741824,
+    "sweepIntervalMinutes": 60
+  }
+}
+```
+
+- `retentionDays`: dead log untouched longer → emptied. `0` disables.
+- `maxTotalBytes` (1 GiB): all keeper logs together over limit → dead logs emptied, oldest first. `0` disables.
+- `sweepIntervalMinutes`: sweep cadence. `0` = only at server start.
+- Live-session logs never touched. Logs written in last 5 min never touched.
+- Applies with `keeperLog.capturePiOutput` off too.
+- Restart server after config change.
+
+Keep logs:
+- Copy files elsewhere first. Emptied content not recoverable.
+- Or set `retentionDays` and `maxTotalBytes` to `0`. `keeperLog.maxBytes` cap (128 MiB per file) still applies.
+
+Check: `curl -s http://localhost:8000/api/health | jq .keeperLogs`. `reclaimedBytes` = total since server start.
+
+See also `docs/architecture.md` § "Dead keeper-log retention". See change: `harden-log-retention-and-meta-writes`.
+
+## How big can `server.log` grow? What is `server.log.1`?
+
+Limit: `serverLog.maxBytes` in `~/.pi/dashboard/config.json`. Default `52428800` (50 MiB). `0` disables rotation. Restart server after change.
+
+- Size checked at server start, then every 60 s. Log can pass limit between checks.
+- At limit: content copied to `~/.pi/dashboard/server.log.1`, `server.log` truncated in place.
+- One old generation. Next rotation replaces `server.log.1`.
+- First start after upgrade: oversized log needs free space of one log size for copy.
+- Copy fails (full disk) → `server.log` truncated anyway. Old content lost.
+- `tail -f` keeps working. `tail` prints "file truncated".
+- Own redirect into `server.log` must append (`>>`). `>` redirect leaves sparse file, rotates repeatedly.
+
+See also `docs/architecture.md` § "`server.log` rotation". See change: `harden-log-retention-and-meta-writes`.
 
 ## Reopening a big session is slow?
 

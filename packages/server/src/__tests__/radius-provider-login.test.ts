@@ -1,17 +1,18 @@
 /**
  * Radius provider sign-in: registry membership, models.json override, twin
- * naming, handler ids, generic select flow, port-bound failure.
- * test-plan #E5 #E7 #E8 #E9 #E10 #E11 #X1.
+ * naming, handler ids, generic select flow, free-port fallback.
+ * test-plan #E5 #E7 #E8 #E9 #E10 #E11; #X8 of update-pi-core-1-11-adopt-apis.
  *
  * See change: add-radius-provider-login.
  */
 
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type { ProviderInfo } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import Fastify from "fastify";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OAuthRegistryEntry } from "../auth/pi-oauth-types.js";
 import { abortAllFlows } from "../auth/provider-auth-adapter.js";
 import {
@@ -129,16 +130,16 @@ describe("override hides radius on every route (E7)", () => {
 });
 
 describe("handler ids + subscription flag (E9, E10)", () => {
-  it("9 ids with radius, 8 with the override", async () => {
+  it("10 ids with radius, 9 with the override", async () => {
     const a = await app();
     const ids = async () =>
       JSON.parse((await a.inject({ method: "GET", url: "/api/provider-auth/handlers" })).payload)
         .ids as string[];
-    expect(await ids()).toHaveLength(9);
+    expect(await ids()).toHaveLength(10);
     expect(await ids()).toContain("radius");
     setOverride();
     const without = await ids();
-    expect(without).toHaveLength(8);
+    expect(without).toHaveLength(9);
     expect(without).not.toContain("radius");
     await a.close();
   });
@@ -276,50 +277,46 @@ describe("Start Radius through the generic select (E11)", () => {
   });
 });
 
-describe("callback port bound after select (X1)", () => {
-  it("surfaces EADDRINUSE 1456 as a flow error", async () => {
-    const a = await app([
-      fakeRadius(() =>
-        createFakeOAuthFlow([
-          {
-            kind: "prompt",
-            prompt: {
-              type: "select",
-              message: "Sign in to Radius",
-              options: [
-                { id: "browser", label: "Sign in with browser" },
-                { id: "device-code", label: "Sign in with device code" },
-              ],
-            },
-            then: {
-              browser: [{ kind: "reject", message: "listen EADDRINUSE: address already in use 127.0.0.1:1456" }],
-            },
-          },
-        ]),
-      ),
-    ]);
-    const start = await a.inject({
-      method: "POST",
-      url: "/api/provider-auth/start",
-      payload: { provider: "radius" },
+// pi 1.11.0 falls back to a free port, so a taken 1456 is no longer an error.
+// See change: update-pi-core-1-11-adopt-apis (test-plan #X8).
+describe("Radius browser sign-in on a taken callback port (X8)", () => {
+  it("continues on another loopback port and asks for the pasted address", async () => {
+    const blocker = http.createServer();
+    // Already taken on this host is just as good.
+    await new Promise<void>((resolve, reject) => {
+      blocker.once("error", (err: NodeJS.ErrnoException) => (err.code === "EADDRINUSE" ? resolve() : reject(err)));
+      blocker.listen(1456, "127.0.0.1", resolve);
     });
-    const first = JSON.parse(start.payload);
-    expect(start.statusCode).toBe(200);
-    expect(first.pending.kind).toBe("select");
-    await a.inject({
-      method: "POST",
-      url: `/api/provider-auth/flow/${first.flowId}/input`,
-      payload: { value: "browser" },
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname !== "/v1/oauth") throw new Error(`unexpected request to ${url.href}`);
+      return Response.json({ authorizationEndpoint: "https://radius.example/authorize" });
     });
-    let body: { status: string; error?: string } = first;
-    for (let i = 0; i < 40 && body.status !== "error"; i += 1) {
-      await new Promise((r) => setTimeout(r, 25));
-      body = JSON.parse(
-        (await a.inject({ method: "GET", url: `/api/provider-auth/flow/${first.flowId}` })).payload,
-      );
+    const a = await app();
+    try {
+      const start = await a.inject({ method: "POST", url: "/api/provider-auth/start", payload: { provider: "radius" } });
+      const first = JSON.parse(start.payload);
+      expect(start.statusCode).toBe(200);
+      expect(first.pending.kind).toBe("select");
+      await a.inject({ method: "POST", url: `/api/provider-auth/flow/${first.flowId}/input`, payload: { value: "browser" } });
+
+      const read = async () => JSON.parse((await a.inject({ method: "GET", url: `/api/provider-auth/flow/${first.flowId}` })).payload);
+      const body = await vi.waitFor(async () => {
+        const status = await read();
+        expect(status.pending?.kind, JSON.stringify(status)).toBe("manual_code");
+        return status;
+      });
+      expect(body.status).toBe("pending");
+      expect(body.error).toBeUndefined();
+      const redirect = new URL(new URL(body.authUrl).searchParams.get("redirect_uri") as string);
+      expect(["127.0.0.1", "localhost"]).toContain(redirect.hostname);
+      expect(redirect.port).not.toBe("");
+      expect(redirect.port).not.toBe("1456");
+    } finally {
+      abortAllFlows();
+      vi.unstubAllGlobals();
+      await a.close();
+      await new Promise((resolve) => blocker.close(resolve));
     }
-    expect(body.status).toBe("error");
-    expect(body.error).toContain("1456");
-    await a.close();
   });
 });

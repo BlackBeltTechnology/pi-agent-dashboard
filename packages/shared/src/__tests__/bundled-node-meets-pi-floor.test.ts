@@ -120,6 +120,9 @@ const PI_MIN_TO_NODE_FLOOR: Record<string, { major: number; minor: number }> = {
   // 1.8.0 keeps `engines.node` at `>=22.19.0` (verified against the published
   // package.json). See change: update-pi-core-1-8-adopt-apis (test-plan #E4).
   "1.8.0": { major: 22, minor: 19 },
+  // 1.11.0 keeps `engines.node` at `>=22.19.0` (verified against the installed
+  // package.json). See change: update-pi-core-1-11-adopt-apis (test-plan #E4).
+  "1.11.0": { major: 22, minor: 19 },
 };
 
 function parseSemver(v: string): [number, number, number] | null {

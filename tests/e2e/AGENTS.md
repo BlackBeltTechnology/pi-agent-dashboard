@@ -174,6 +174,7 @@ One row per file.
 | `gateway-reserved-name.spec.ts` | → `gateway-reserved-name.spec.ts.AGENTS.md` |
 | `gateway-url-action.spec.ts` | → `gateway-url-action.spec.ts.AGENTS.md` |
 | `git-panel.spec.ts` | → `git-panel.spec.ts.AGENTS.md` |
+| `google-ai-ultra-signin.spec.ts` | → `google-ai-ultra-signin.spec.ts.AGENTS.md` |
 | `global-setup.ts` | → `global-setup.ts.AGENTS.md` |
 | `global-teardown.ts` | → `global-teardown.ts.AGENTS.md` |
 | `headless-reload-dispatch.spec.ts` | → `headless-reload-dispatch.spec.ts.AGENTS.md` |
@@ -236,7 +237,7 @@ One row per file.
 | `security-pair-link.spec.ts` | → `security-pair-link.spec.ts.AGENTS.md` |
 | `paging-empty-reply-exhausted.spec.ts` | → `paging-empty-reply-exhausted.spec.ts.AGENTS.md` |
 | `paging-exhausted-reconnect-rearm.spec.ts` | → `paging-exhausted-reconnect-rearm.spec.ts.AGENTS.md` |
-| `pi-1-8-floor-smoke.spec.ts` | → `pi-1-8-floor-smoke.spec.ts.AGENTS.md` |
+| `pi-1-11-floor-smoke.spec.ts` | → `pi-1-11-floor-smoke.spec.ts.AGENTS.md` |
 | `pi-runtime.spec.ts` | → `pi-runtime.spec.ts.AGENTS.md` |
 | `pi-runtime-picker.spec.ts` | → `pi-runtime-picker.spec.ts.AGENTS.md` |
 | `plugin-hash-parity.spec.ts` | → `plugin-hash-parity.spec.ts.AGENTS.md` |
@@ -289,14 +290,14 @@ One row per file.
 | `roles-multi-tab-feed.spec.ts` | → `roles-multi-tab-feed.spec.ts.AGENTS.md` |
 | `roles-preset-tabs.spec.ts` | → `roles-preset-tabs.spec.ts.AGENTS.md` |
 | `roles-rest-writes.spec.ts` | → `roles-rest-writes.spec.ts.AGENTS.md` |
-| `settings-a11y.spec.ts` | L3 #AF11 (19.144): rail text ≥ 4.5:1 via… → see `settings-a11y.spec.ts.AGENTS.md` |
+| `settings-a11y.spec.ts` | → `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |
 | `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
-| `settings-phone.spec.ts` | L3 375×812. #AF9 (19.142): list = search… → see `settings-phone.spec.ts.AGENTS.md` |
+| `settings-phone.spec.ts` | → `settings-phone.spec.ts.AGENTS.md` |
 | `settings-search.spec.ts` | → `settings-search.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
-| `settings-window-size.spec.ts` | L3 Settings window viewport size. → see `settings-window-size.spec.ts.AGENTS.md` |
+| `settings-window-size.spec.ts` | → `settings-window-size.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |

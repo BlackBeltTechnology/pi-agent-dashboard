@@ -105,8 +105,10 @@ const RULES = [
       "headers are always sent). See change: update-pi-core-1-7-adopt-apis. " +
       "1.8.0 moves it again (MCP `protocol` key validated, " +
       "`SessionManager.open` reports the cwd's default session directory, " +
-      "OpenRouter image catalog split). See change: update-pi-core-1-8-adopt-apis.",
-    minVersion: "1.8.0",
+      "OpenRouter image catalog split). See change: update-pi-core-1-8-adopt-apis. " +
+      "1.11.0 moves it again (the `google-ai-ultra` OAuth provider, tool paths read " +
+      "literally, `markdown.showLinkUrls`). See change: update-pi-core-1-11-adopt-apis.",
+    minVersion: "1.11.0",
   },
   {
     pkgPath: "packages/server/package.json",
@@ -218,6 +220,7 @@ export const GOVERNED_PI_PACKAGES = [
   "@earendil-works/pi-coding-agent",
   "@earendil-works/pi-ai",
   "@earendil-works/pi-tui",
+  "@earendil-works/pi-agent-core",
 ];
 
 /**
@@ -310,7 +313,7 @@ export function piManifests(repoRoot = REPO_ROOT) {
 
 /**
  * Every governed pi range declared in `manifests`, as `[label, range]` pairs:
- * peer ranges and devDependency ranges for the three governed packages.
+ * peer ranges and devDependency ranges for the governed packages.
  * Legacy fork ranges are rejected separately (`checkForbiddenPiPackages`).
  */
 function piRangeSurfaces(manifests) {
@@ -361,8 +364,8 @@ export function checkPiRangeShapes(manifests, floor) {
 /**
  * pi pin coherence: the single-source pi-version pins MUST resolve to the
  * same normalized version — the server dependency range, `minimum`,
- * `piCompatibility.recommended`, the docker global-install pin, the three
- * `pnpm-workspace.yaml` overrides (pi-coding-agent, pi-ai, pi-tui), every
+ * `piCompatibility.recommended`, the docker global-install pin, the four
+ * `pnpm-workspace.yaml` overrides (`GOVERNED_PI_PACKAGES`), every
  * `@earendil-works` pi peer lower bound and devDependency range in
  * `manifests` (optional; `[{ path, pkg }]`), and the checker's own
  * `minVersion`.
@@ -377,7 +380,8 @@ export function checkPiRangeShapes(manifests, floor) {
  * the tree under `nodeLinker: hoisted` (the harness catches it, no unit test
  * does) — so both join the governed set.
  * See change: update-pi-core-0-85-adopt-apis. update-pi-core-1-0-adopt-apis
- * adds the pi-ai / pi-tui overrides and the manifest ranges.
+ * adds the pi-ai / pi-tui overrides and the manifest ranges;
+ * update-pi-core-1-11-adopt-apis adds pi-agent-core.
  */
 export function checkPiPinCoherence(
   serverPkg,

@@ -22,7 +22,7 @@ import {
   truncateSync,
   unlinkSync,
 } from "node:fs";
-import { readdir as readdirAsync, stat as statAsync } from "node:fs/promises";
+import { readdir as readdirAsync, stat as statAsync, truncate as truncateAsync } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -105,10 +105,55 @@ interface KeeperLogFileStat {
   isLaunchLog: boolean;
 }
 
-interface KeeperLogSweepResult {
+interface KeeperLogLimits {
+  now: number;
+  maxBytes: number;
+  minAgeMs: number;
+  /** `Infinity` = no limit. */
+  retentionMs: number;
+  /** `Infinity` = no limit. */
+  maxTotalBytes: number;
+}
+
+/** Settings use `0` for "no limit". */
+const orUnlimited = (value: number): number => (value > 0 ? value : Number.POSITIVE_INFINITY);
+
+/**
+ * The one selection rule for both sweeps: yields each log to reclaim; the
+ * executor answers with whether it was. Oversized and expired logs first, then
+ * oldest first while all keeper logs together exceed the budget. A log that is
+ * live or cannot be truncated stays in the total, so the next oldest is offered.
+ * `isLive` runs right before a log is yielded and may count its hits.
+ * See change: harden-log-retention-and-meta-writes (D2).
+ */
+function* selectReclaimable(
+  files: KeeperLogFileStat[],
+  limits: KeeperLogLimits,
+  isLive: (f: KeeperLogFileStat) => boolean,
+): Generator<KeeperLogFileStat, void, boolean> {
+  const logs = files.filter((f) => !f.isLaunchLog && f.size > 0);
+  let total = logs.reduce((acc, f) => acc + f.size, 0);
+  const age = (f: KeeperLogFileStat) => limits.now - f.mtimeMs;
+  const rest: KeeperLogFileStat[] = [];
+  for (const f of logs) {
+    if (f.size < limits.maxBytes && age(f) <= limits.retentionMs) rest.push(f);
+    // Age gate: keeper shutdown writes final lines refreshing mtime, so a
+    // just-ended session survives one sweep cadence; a still-starting keeper
+    // (sidecar not yet written) is likewise protected here.
+    else if (!isLive(f) && age(f) >= limits.minAgeMs && (yield f)) total -= f.size;
+  }
+  rest.sort((a, b) => a.mtimeMs - b.mtimeMs);
+  for (const f of rest) {
+    if (total <= limits.maxTotalBytes || age(f) < limits.minAgeMs) return;
+    if (!isLive(f) && (yield f)) total -= f.size;
+  }
+}
+
+export interface KeeperLogSweepResult {
   scanned: number;
   reclaimedFiles: number;
   reclaimedBytes: number;
+  /** Logs a limit selected but a live keeper owns. */
   skippedLive: number;
   /** Zero-byte `keeper-launch-*.log` tombstones unlinked (aged, no live keeper, keeper log also aged). */
   prunedLaunchLogs: number;
@@ -118,7 +163,7 @@ export interface KeeperLogStats {
   totalBytes: number;
   fileCount: number;
   largestBytes: number;
-  /** Owned by the sweep; a stats refresh never recomputes it (the bytes are no longer on disk). */
+  /** Total since server start. Owned by the sweeps; a stats refresh never recomputes it (the bytes are no longer on disk). */
   reclaimedBytes: number;
   /** Keeper logs at/over 2× cap — the cross-process "rotation is not working here" signal (design D6). */
   runawayFiles: number;
@@ -148,6 +193,13 @@ export const DEFAULT_KEEPER_LOG_MAX_BYTES = 134217728; // 128 MiB
 export const DEFAULT_SWEEP_MIN_AGE_MS = 5 * 60_000;
 /** Stats cache TTL default — `/api/health` is polled unguarded; never scan per request. */
 export const DEFAULT_KEEPER_LOG_STATS_TTL_MS = 60_000;
+/** Retention defaults — mirror `DEFAULT_KEEPER_LOG` in the shared config. */
+const DEFAULT_RETENTION_DAYS = 7;
+const DEFAULT_MAX_TOTAL_BYTES = 1024 ** 3; // 1 GiB
+const DEFAULT_SWEEP_INTERVAL_MINUTES = 60;
+const DAY_MS = 24 * 60 * 60_000;
+/** Above this, `setInterval` overflows and fires continuously. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 /**
  * Zero-byte launch-log prune age. Launch logs only capture keeper bootstrap
  * stderr and accumulate one per spawn (10k+ observed), turning every stats
@@ -226,13 +278,20 @@ export interface KeeperManager {
   isKeeperAlive(sessionId: string): boolean;
   /**
    * Startup disk-hygiene sweep (fix-runaway-keeper-log-growth D5): truncate
-   * oversized, aged keeper logs of sessions with no live keeper process to
-   * ZERO bytes. NEVER unlinks — an unlinked-but-written inode is invisible
+   * keeper logs of sessions with no live keeper process to ZERO bytes when
+   * they are oversized, older than `retentionDays`, or over the total budget. NEVER unlinks — an unlinked-but-written inode is invisible
    * to every size check and worse than the bug this change fixes. Also seeds
    * the keeper-log stats snapshot (including `reclaimedBytes`) from its own
    * result. Run once per server start, after `discoverExistingKeepers()`.
    */
   sweepKeeperLogs(): KeeperLogSweepResult;
+  /** Same sweep without blocking the event loop; a call during a run joins it. */
+  sweepKeeperLogsAsync(): Promise<KeeperLogSweepResult>;
+  /**
+   * Repeat the async sweep every `sweepIntervalMinutes` (0 = never) on an
+   * unref'd timer. Returns the stop function.
+   */
+  startPeriodicSweep(onSweep?: (result: KeeperLogSweepResult) => void): () => void;
   /**
    * Cached keeper-log stats for `/api/health` — refreshed lazily at most
    * once per `statsTtlMs` (design D6: health must not amplify into a
@@ -280,6 +339,12 @@ export interface KeeperManagerOptions {
   sweepMinAgeMs?: number;
   /** Stats cache TTL. Default 60 s. */
   statsTtlMs?: number;
+  /** Dead-session logs older than this are emptied. Default 7; 0 disables. */
+  retentionDays?: number;
+  /** Budget for all keeper logs together; dead ones go oldest first. Default 1 GiB; 0 disables. */
+  maxTotalBytes?: number;
+  /** Repeat-sweep cadence. Default 60; 0 = startup sweep only. */
+  sweepIntervalMinutes?: number;
   /** Zero-byte launch-log prune age. Default 7 days. */
   launchLogPruneAgeMs?: number;
   /** Test seam — override the unsafe-test-home guard that gates ALL directory scans. */
@@ -319,6 +384,9 @@ export function createKeeperManager(opts: KeeperManagerOptions = {}): KeeperMana
   const logMaxBytes = opts.maxBytes ?? DEFAULT_KEEPER_LOG_MAX_BYTES;
   const sweepMinAgeMs = opts.sweepMinAgeMs ?? DEFAULT_SWEEP_MIN_AGE_MS;
   const statsTtlMs = opts.statsTtlMs ?? DEFAULT_KEEPER_LOG_STATS_TTL_MS;
+  const retentionMs = orUnlimited((opts.retentionDays ?? DEFAULT_RETENTION_DAYS) * DAY_MS);
+  const maxTotalBytes = orUnlimited(opts.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES);
+  const sweepIntervalMinutes = opts.sweepIntervalMinutes ?? DEFAULT_SWEEP_INTERVAL_MINUTES;
   const launchLogPruneAgeMs = opts.launchLogPruneAgeMs ?? DEFAULT_LAUNCH_LOG_PRUNE_AGE_MS;
   const isUnsafeScan = opts.isUnsafeTestHomeScan ?? defaultIsUnsafeTestHomeScan;
   const probeStartedAt = opts.probeStartedAt;
@@ -675,83 +743,179 @@ export function createKeeperManager(opts: KeeperManagerOptions = {}): KeeperMana
     };
   }
 
-  function sweepKeeperLogs(): KeeperLogSweepResult {
-    const result: KeeperLogSweepResult = {
-      scanned: 0,
-      reclaimedFiles: 0,
-      reclaimedBytes: 0,
-      skippedLive: 0,
-      prunedLaunchLogs: 0,
-    };
-    const files = listKeeperLogs();
-    const keeperLogMtime = new Map(files.filter((f) => !f.isLaunchLog).map((f) => [f.sessionId, f.mtimeMs]));
-    for (const f of files) {
-      if (f.isLaunchLog) {
-        if (pruneLaunchTombstone(f, keeperLogMtime)) result.prunedLaunchLogs += 1;
-        continue;
-      }
-      result.scanned += 1;
-      // Liveness gate — POLITENESS, not safety (design D5): every liveness
-      // predicate is defeatable here (discovery unlinks sidecars without
-      // verifying the kill; the pi child holds a dup'd fd and survives a
-      // SIGKILLed keeper). Truncation is what makes being wrong acceptable:
-      // no writer is ever detached, the inode stays visible. The gate still
-      // protects a live session's log from being blanked mid-debug.
-      // PID sidecar + isProcessAlive — deliberately NOT isKeeperAlive, which
-      // would also demand a live PI: a keeper whose pi just died is exactly
-      // the keeper whose oversized log we may still be debugging with.
-      // A MISSING sidecar maps to reclaimable-when-aged: discovery already
-      // unlinked the sidecars of confirmed-dead keepers, so the incident
-      // residue this sweep exists for has no sidecar — while a keeper still
-      // starting is protected by the age gate below (its sidecar write lands
-      // within milliseconds of log creation).
-      const keeperPid = readPidSidecar(pidPathFor(sessionsDir, f.sessionId, platform));
-      if (keeperPid !== null && isProcessAlive(keeperPid)) {
-        result.skippedLive += 1;
-        continue;
-      }
-      // Age gate: keeper shutdown writes final lines refreshing mtime, so a
-      // just-ended session survives one sweep cadence; a still-starting
-      // keeper (sidecar not yet written) is likewise protected here.
-      if (Date.now() - f.mtimeMs < sweepMinAgeMs) continue;
-      if (f.size < logMaxBytes) continue;
-      try {
-        // Truncate to zero, NEVER unlink (design D5): discovery unlinks
-        // sidecars unconditionally, so a wedged keeper can survive with every
-        // sidecar gone, and the pi child holds its own fd — an unlinked inode
-        // with a live writer keeps growing, invisible to readdir, stat, and
-        // every health stat. Zero-byte tombstones join the thousands of small
-        // files already in this directory.
-        truncateSync(f.path, 0);
-        result.reclaimedFiles += 1;
-        result.reclaimedBytes += f.size;
-      } catch {
-        // Per-file failure (EACCES, race) must not fail the sweep or the
-        // startup that hosts it (X8).
-      }
-    }
-    // Seed the stats snapshot from the sweep result so the first /api/health
-    // read already carries the reclaimed total (task 3.4).
-    refreshStatsNow();
-    statsSnapshot = { ...statsSnapshot, reclaimedBytes: result.reclaimedBytes };
-    return result;
+  function emptySweepResult(): KeeperLogSweepResult {
+    return { scanned: 0, reclaimedFiles: 0, reclaimedBytes: 0, skippedLive: 0, prunedLaunchLogs: 0 };
   }
 
   /**
-   * Unlink a launch-log tombstone. Launch logs are never TRUNCATED (E12), but an
+   * Liveness gate — POLITENESS, not safety (design D5): every liveness
+   * predicate is defeatable here (discovery unlinks sidecars without
+   * verifying the kill; the pi child holds a dup'd fd and survives a
+   * SIGKILLed keeper). Truncation is what makes being wrong acceptable:
+   * no writer is ever detached, the inode stays visible. The gate still
+   * protects a live session's log from being blanked mid-debug.
+   * PID sidecar + isProcessAlive — deliberately NOT isKeeperAlive, which
+   * would also demand a live PI: a keeper whose pi just died is exactly
+   * the keeper whose oversized log we may still be debugging with.
+   * A MISSING sidecar maps to reclaimable-when-aged: discovery already
+   * unlinked the sidecars of confirmed-dead keepers, so the incident
+   * residue this sweep exists for has no sidecar — while a keeper still
+   * starting is protected by the age gate (its sidecar write lands
+   * within milliseconds of log creation).
+   */
+  function isLogOwnerAlive(sessionId: string): boolean {
+    const keeperPid = readPidSidecar(pidPathFor(sessionsDir, sessionId, platform));
+    return keeperPid !== null && isProcessAlive(keeperPid);
+  }
+
+  /** Selection over a listing; live hits are counted into `result`. */
+  function selectForSweep(files: KeeperLogFileStat[], result: KeeperLogSweepResult) {
+    const limits = { now: Date.now(), maxBytes: logMaxBytes, minAgeMs: sweepMinAgeMs, retentionMs, maxTotalBytes };
+    return selectReclaimable(files, limits, (f) => {
+      const live = isLogOwnerAlive(f.sessionId);
+      if (live) result.skippedLive += 1;
+      return live;
+    });
+  }
+
+  /** Newest write per session, used to keep the launch log of an active one. */
+  function keeperLogMtimes(files: KeeperLogFileStat[]): Map<string, number> {
+    return new Map(files.filter((f) => !f.isLaunchLog).map((f) => [f.sessionId, f.mtimeMs]));
+  }
+
+  function finishSweep(result: KeeperLogSweepResult, failures: unknown[]): void {
+    statsSnapshot = { ...statsSnapshot, reclaimedBytes: statsSnapshot.reclaimedBytes + result.reclaimedBytes };
+    // One line per sweep, however many files fail.
+    if (failures.length > 0) {
+      console.warn(`[dashboard] keeper-log sweep: ${failures.length} file(s) could not be truncated, first:`, failures[0]);
+    }
+  }
+
+  // Both executors truncate to zero, NEVER unlink (design D5): discovery
+  // unlinks sidecars unconditionally, so a wedged keeper can survive with every
+  // sidecar gone, and the pi child holds its own fd — an unlinked inode with a
+  // live writer keeps growing, invisible to readdir, stat, and every health
+  // stat. A per-file failure (EACCES, race) must not fail the sweep or the
+  // startup that hosts it (X8).
+
+  function sweepKeeperLogs(): KeeperLogSweepResult {
+    const result = emptySweepResult();
+    const failures: unknown[] = [];
+    const files = listKeeperLogs();
+    const mtimes = keeperLogMtimes(files);
+    result.scanned = mtimes.size;
+    for (const f of files) {
+      if (isPrunableLaunchLog(f, mtimes) && unlinkLaunchLog(f)) result.prunedLaunchLogs += 1;
+    }
+    const selection = selectForSweep(files, result);
+    let step = selection.next();
+    while (!step.done) {
+      const f = step.value;
+      let reclaimed = false;
+      try {
+        truncateSync(f.path, 0);
+        reclaimed = true;
+        result.reclaimedFiles += 1;
+        result.reclaimedBytes += f.size;
+      } catch (err) {
+        failures.push(err);
+      }
+      step = selection.next(reclaimed);
+    }
+    // Seed the stats snapshot so the first /api/health read already carries
+    // the reclaimed total (task 3.4).
+    refreshStatsNow();
+    finishSweep(result, failures);
+    return result;
+  }
+
+  /** The listing is stale by the time a file is acted on: a log written since is in use again. */
+  async function isUnchanged(f: KeeperLogFileStat): Promise<boolean> {
+    try {
+      const st = await statAsync(f.path);
+      return st.size === f.size && st.mtimeMs === f.mtimeMs;
+    } catch {
+      return false; // raced away
+    }
+  }
+
+  async function truncateLogAsync(f: KeeperLogFileStat, failures: unknown[]): Promise<boolean> {
+    try {
+      await truncateAsync(f.path, 0);
+      return true;
+    } catch (err) {
+      failures.push(err);
+      return false;
+    }
+  }
+
+  async function runAsyncSweep(): Promise<KeeperLogSweepResult> {
+    const result = emptySweepResult();
+    const failures: unknown[] = [];
+    const files = await listKeeperLogsAsync();
+    const mtimes = keeperLogMtimes(files);
+    result.scanned = mtimes.size;
+    for (const f of files) {
+      // The await also yields between the synchronous unlinks.
+      if (isPrunableLaunchLog(f, mtimes) && (await isUnchanged(f)) && unlinkLaunchLog(f)) result.prunedLaunchLogs += 1;
+    }
+    const selection = selectForSweep(files, result);
+    let step = selection.next();
+    while (!step.done) {
+      const f = step.value;
+      const reclaimed = (await isUnchanged(f)) && (await truncateLogAsync(f, failures));
+      if (reclaimed) {
+        result.reclaimedFiles += 1;
+        result.reclaimedBytes += f.size;
+      }
+      step = selection.next(reclaimed);
+    }
+    if (result.reclaimedFiles > 0) {
+      statsRefreshedAt = Date.now();
+      applyStats(await listKeeperLogsAsync());
+    }
+    finishSweep(result, failures);
+    return result;
+  }
+
+  let sweepInFlight: Promise<KeeperLogSweepResult> | null = null;
+
+  function sweepKeeperLogsAsync(): Promise<KeeperLogSweepResult> {
+    sweepInFlight ??= runAsyncSweep().finally(() => {
+      sweepInFlight = null;
+    });
+    return sweepInFlight;
+  }
+
+  function startPeriodicSweep(onSweep?: (result: KeeperLogSweepResult) => void): () => void {
+    if (!(sweepIntervalMinutes > 0)) return () => {};
+    const timer = setInterval(() => {
+      if (sweepInFlight !== null) return;
+      sweepKeeperLogsAsync()
+        .then(onSweep)
+        .catch((err) => console.warn("[dashboard] keeper-log sweep failed:", err));
+    }, Math.min(sweepIntervalMinutes * 60_000, MAX_TIMER_MS));
+    timer.unref();
+    return () => clearInterval(timer);
+  }
+
+  /**
+   * Is this a launch-log tombstone? Launch logs are never TRUNCATED (E12), but an
    * EMPTY one untouched for `launchLogPruneAgeMs`, with no live keeper and a
    * keeper log (if any) equally idle, carries no information and only inflates
    * every directory scan. Keeper logs are NEVER unlinked (D5) — not here either.
    */
-  function pruneLaunchTombstone(f: KeeperLogFileStat, keeperLogMtime: Map<string, number>): boolean {
-    if (f.size !== 0) return false;
+  function isPrunableLaunchLog(f: KeeperLogFileStat, mtimes: Map<string, number>): boolean {
+    if (!f.isLaunchLog || f.size !== 0) return false;
     const now = Date.now();
     if (now - f.mtimeMs < launchLogPruneAgeMs) return false;
     const sid = f.sessionId.slice("launch-".length);
-    const keeperMtime = keeperLogMtime.get(sid);
+    const keeperMtime = mtimes.get(sid);
     if (keeperMtime !== undefined && now - keeperMtime < launchLogPruneAgeMs) return false;
-    const keeperPid = readPidSidecar(pidPathFor(sessionsDir, sid, platform));
-    if (keeperPid !== null && isProcessAlive(keeperPid)) return false;
+    return !isLogOwnerAlive(sid);
+  }
+
+  function unlinkLaunchLog(f: KeeperLogFileStat): boolean {
     try {
       unlinkSync(f.path);
       return true;
@@ -796,6 +960,8 @@ export function createKeeperManager(opts: KeeperManagerOptions = {}): KeeperMana
     discoverExistingKeepers,
     isKeeperAlive,
     sweepKeeperLogs,
+    sweepKeeperLogsAsync,
+    startPeriodicSweep,
     getKeeperLogStats,
     sessionsDir,
   };

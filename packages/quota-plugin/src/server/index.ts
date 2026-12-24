@@ -66,6 +66,9 @@ export function clampRetry(retry: QuotaRetryConfig | undefined): ClampedRetry {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** `threw` marks a fetcher that threw, for the log line only. */
+type ProviderResult = FetchResult & { threw?: boolean };
+
 /**
  * One provider's fetch + bounded transient retry (design D1/D3/D6). One fetcher
  * invocation = one attempt. Stops early on success or a TERMINAL failure; else
@@ -76,19 +79,16 @@ async function fetchWithRetry(
   fetcher: (auth: AuthLike) => Promise<FetchResult>,
   auth: AuthLike,
   retry: ClampedRetry,
-  provider: string,
-  logger?: ServerPluginContext["logger"],
-): Promise<FetchResult> {
+): Promise<ProviderResult> {
   const maxRetries = retry.enabled ? retry.maxAttempts : 0;
   for (let attempt = 0; ; attempt++) {
     let result: FetchResult;
     try {
       result = await fetcher(auth);
     } catch {
-      // Never log the error object — it can carry a URL or header. A thrown
+      // Never keep the error object — it can carry a URL or header. A thrown
       // error is terminal (a parse throw is already mapped to no-data upstream).
-      logger?.warn?.(`quota fetch threw for ${provider}`);
-      return { failure: "peer-rejected" };
+      return { failure: "peer-rejected", threw: true };
     }
     if (!result.failure) return result; // success
     if (result.transient !== true) return result; // terminal — retry cannot help
@@ -139,9 +139,29 @@ function enabledProviders(config: QuotaPluginConfig): string[] {
  */
 const lastGood = new Map<string, ProviderQuota>();
 
-/** Test seam: drop all retained snapshots. */
+/** Failure reason last logged per provider; absent = healthy or never fetched. */
+const loggedFailure = new Map<string, string>();
+
+/** Test seam: drop all retained snapshots and logged failure states. */
 export function _resetQuotaRetention(): void {
   lastGood.clear();
+  loggedFailure.clear();
+}
+
+/**
+ * Log state changes only: clients poll every minute, so a line per failing
+ * fetch floods the server log. See change: harden-log-retention-and-meta-writes (D5).
+ */
+function logTransition(provider: string, result: ProviderResult, logger?: ServerPluginContext["logger"]): void {
+  const previous = loggedFailure.get(provider);
+  if (result.failure === undefined) {
+    if (loggedFailure.delete(provider)) logger?.info?.(`quota recovered for ${provider}`);
+    return;
+  }
+  if (result.failure === previous) return;
+  loggedFailure.set(provider, result.failure);
+  const what = result.threw ? "fetch threw" : "unavailable";
+  logger?.warn?.(`quota ${what} for ${provider} (${result.failure})`);
 }
 
 /**
@@ -172,16 +192,19 @@ export async function computeQuota(
   for (const p of [...lastGood.keys()]) {
     if (!enabled.has(p)) lastGood.delete(p);
   }
+  for (const p of [...loggedFailure.keys()]) {
+    if (!enabled.has(p)) loggedFailure.delete(p);
+  }
 
   if (enabled.size === 0) return { providers: [] };
 
   const retry = clampRetry(config.retry);
   const order = [...enabled];
   const results = await Promise.all(
-    order.map(async (provider): Promise<FetchResult> => {
+    order.map(async (provider): Promise<ProviderResult> => {
       const fetcher = PROVIDER_FETCHERS[provider];
       if (!fetcher) return { failure: "no-adapter" };
-      return fetchWithRetry(fetcher, auth, retry, provider, logger);
+      return fetchWithRetry(fetcher, auth, retry);
     }),
   );
 
@@ -190,6 +213,7 @@ export async function computeQuota(
 
   for (const [i, provider] of order.entries()) {
     const result = results[i];
+    logTransition(provider, result, logger);
 
     if (result.windows) {
       const quota: ProviderQuota = { provider, windows: result.windows };
@@ -197,8 +221,6 @@ export async function computeQuota(
       providers.push(quota);
       continue;
     }
-
-    logger?.warn?.(`quota unavailable for ${provider} (${result.failure})`);
 
     const retained = lastGood.get(provider);
     if (retained) {

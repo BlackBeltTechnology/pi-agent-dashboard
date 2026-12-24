@@ -222,6 +222,47 @@ describe("_buildAuthStatus", () => {
  * row would otherwise be labelled `environment` while carrying a `maskedKey`
  * and Edit/Remove. `stored` is reserved for exactly that row.
  */
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E7).
+describe("_buildAuthStatus — sign-in-only providers get no unusable API-key row (E7)", () => {
+  const registry = [
+    { ...makeOAuthEntry("google-ai-ultra", "Google AI Ultra plan"), apiKeyLogin: false },
+    { ...makeOAuthEntry("openai-codex", "OpenAI (ChatGPT Plus/Pro)"), apiKeyLogin: false },
+    { ...ANTHROPIC_HANDLER, apiKeyLogin: true },
+  ];
+  const catalogue = (codex: Partial<ProviderInfo> = {}): ProviderInfo[] => [
+    { id: "google-ai-ultra", displayName: "Google AI Ultra", hasOAuth: true, configured: false },
+    { id: "openai-codex", displayName: "OpenAI Codex", hasOAuth: true, configured: false, ...codex },
+    { id: "anthropic", displayName: "Anthropic", hasOAuth: true, configured: false },
+  ];
+  const apiRows = (rows: ReturnType<typeof _buildAuthStatus>) =>
+    rows.filter((r) => r.flowType === "api_key").map((r) => [r.id, r.configured]);
+
+  it("nothing stored: only the provider pi can use a key for has a row; the OAuth rows stay", () => {
+    const rows = _buildAuthStatus(catalogue(), {}, registry);
+    expect(apiRows(rows)).toEqual([["anthropic-api", false]]);
+    expect(rows.filter((r) => r.flowType === "auth_code").map((r) => r.id)).toEqual(["google-ai-ultra", "openai-codex", "anthropic"]);
+  });
+
+  it("a stored OAuth credential does not bring the key row back", () => {
+    const auth: AuthData = { "openai-codex": { type: "oauth", refresh: "r", access: "a", expires: 9 } };
+    expect(apiRows(_buildAuthStatus(catalogue({ configured: true, source: "stored" }), auth, registry))).toEqual([["anthropic-api", false]]);
+  });
+
+  it("a stored key keeps its row, so it can be removed", () => {
+    const auth: AuthData = { "openai-codex": { type: "api_key", key: "sk-old" } };
+    expect(apiRows(_buildAuthStatus(catalogue(), auth, registry))).toEqual([["openai-codex-api", true], ["anthropic-api", false]]);
+  });
+
+  it("a key from models.json keeps its row", () => {
+    const rows = _buildAuthStatus(catalogue({ configured: true, source: "models_json_key" }), {}, registry);
+    expect(apiRows(rows)).toEqual([["openai-codex-api", true], ["anthropic-api", false]]);
+  });
+
+  it("without a registry the server cannot tell, so every provider has its bare-id row", () => {
+    expect(apiRows(_buildAuthStatus(catalogue(), {}, []))).toEqual([["google-ai-ultra", false], ["openai-codex", false], ["anthropic", false]]);
+  });
+});
+
 describe("_buildAuthStatus — D1 kind-aware `configured`", () => {
   const ALL_SOURCES: Array<ProviderInfo["source"]> = [
     undefined,

@@ -506,12 +506,38 @@ export interface KeeperLogConfig {
    * See change: fix-runaway-keeper-log-growth (D3/D7).
    */
   checkIntervalMs: number;
+  /**
+   * The server empties (never deletes) logs of dead sessions untouched for
+   * this many days. `0` disables. Applies with capture off too.
+   * See change: harden-log-retention-and-meta-writes (D2).
+   */
+  retentionDays: number;
+  /** While all keeper logs together exceed this, dead ones are emptied oldest first. `0` disables. */
+  maxTotalBytes: number;
+  /** How often the running server repeats the sweep. `0` = only at start. */
+  sweepIntervalMinutes: number;
 }
 
 export const DEFAULT_KEEPER_LOG: KeeperLogConfig = {
   capturePiOutput: false,
   maxBytes: 134217728, // 128 MiB
   checkIntervalMs: 5000,
+  retentionDays: 7,
+  maxTotalBytes: 1024 ** 3, // 1 GiB
+  sweepIntervalMinutes: 60,
+};
+
+export interface ServerLogConfig {
+  /**
+   * At or above this size `~/.pi/dashboard/server.log` is copied to
+   * `server.log.1` and truncated in place. `0` disables rotation.
+   * See change: harden-log-retention-and-meta-writes (D4).
+   */
+  maxBytes: number;
+}
+
+export const DEFAULT_SERVER_LOG: ServerLogConfig = {
+  maxBytes: 50 * 1024 * 1024, // 50 MiB
 };
 
 // ── Embed session lifecycle ─────────────────────────────────────────
@@ -1208,6 +1234,8 @@ export interface DashboardConfig {
   embedLifecycle: EmbedLifecycleConfig;
   /** Keeper log behavior — gates capture of pi stdout/stderr into keeper-<id>.log. */
   keeperLog: KeeperLogConfig;
+  /** Size bound of the dashboard server log. */
+  serverLog: ServerLogConfig;
   /**
    * User-configured ACP agents (`[]` → no ACP spawn surface). Env values are
    * secrets: `config-api` redacts/preserves them. See change: add-acp-session-driver.
@@ -1782,6 +1810,7 @@ const DEFAULTS: DashboardConfig = {
   sessionList: { ...DEFAULT_SESSION_LIST },
   embedLifecycle: { ...DEFAULT_EMBED_LIFECYCLE },
   keeperLog: { ...DEFAULT_KEEPER_LOG },
+  serverLog: { ...DEFAULT_SERVER_LOG },
   acpAgents: [],
   acp: { ...DEFAULT_ACP_SETTINGS },
   allowedHosts: [],
@@ -2130,7 +2159,15 @@ function parseKeeperLogConfig(raw: any): KeeperLogConfig {
       raw.checkIntervalMs,
       DEFAULT_KEEPER_LOG.checkIntervalMs,
     ),
+    retentionDays: parseLogLimit(raw.retentionDays, DEFAULT_KEEPER_LOG.retentionDays),
+    maxTotalBytes: parseLogLimit(raw.maxTotalBytes, DEFAULT_KEEPER_LOG.maxTotalBytes),
+    sweepIntervalMinutes: parseLogLimit(raw.sweepIntervalMinutes, DEFAULT_KEEPER_LOG.sweepIntervalMinutes),
   };
+}
+
+/** Like `parseKeeperLogPositiveInt`, but an explicit `0` is kept: it disables the limit. */
+function parseLogLimit(raw: unknown, fallback: number): number {
+  return raw === 0 ? 0 : parseKeeperLogPositiveInt(raw, fallback);
 }
 
 /**
@@ -2763,6 +2800,7 @@ export function loadConfig(): DashboardConfig {
       sessionList: parseSessionListConfig(parsed.sessionList),
       embedLifecycle: parseEmbedLifecycleConfig(parsed.embedLifecycle),
       keeperLog: parseKeeperLogConfig(parsed.keeperLog),
+      serverLog: { maxBytes: parseLogLimit(parsed.serverLog?.maxBytes, DEFAULT_SERVER_LOG.maxBytes) },
       acpAgents: parseAcpAgents(parsed.acpAgents),
       acp: parseAcpSettings(parsed.acp),
       push: parsePushConfig(parsed.push),

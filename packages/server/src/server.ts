@@ -320,6 +320,7 @@ import { createPendingWorktreeBaseRegistry } from "./pending/pending-worktree-ba
 import { recordExitIntent, resolveExitIntent, resolveExitRecord, stampBootStart } from "./persistence/boot-state.js";
 import { createMemoryEventStore, DEFAULT_MAX_EVENT_DATA_SIZE, DEFAULT_MAX_STRING_SIZE, type EventStore } from "./persistence/memory-event-store.js";
 import { createMetaPersistence } from "./persistence/meta-persistence.js";
+import { startServerLogRotation } from "./persistence/server-log-rotation.js";
 import { migrateCustomEntryFallbackOverrides } from "./persistence/migrate-custom-entry-fallback.js";
 import { needsMigration, runMigration } from "./persistence/migrate-persistence.js";
 import { createPreferencesStore } from "./persistence/preferences-store.js";
@@ -409,6 +410,7 @@ import { registerSystemRoutes } from "./routes/system-routes.js";
 import { registerTlsRoutes } from "./routes/tls-routes.js";
 import { registerToolRoutes } from "./routes/tool-routes.js";
 import { registerUserRoutes } from "./routes/user-routes.js";
+import type { KeeperLogSweepResult } from "./rpc-keeper/keeper-manager.js";
 import {
   classifyReload,
   type DispatchReloadOptions,
@@ -1092,6 +1094,9 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   }
   let recoveryOfferBroadcast = false;
   let recoveryGraceTimer: ReturnType<typeof setTimeout> | undefined;
+  // Log upkeep timers, stopped with the server. See change: harden-log-retention-and-meta-writes.
+  let stopServerLogRotation: (() => void) | undefined;
+  let stopKeeperLogSweeps: (() => void) | undefined;
 
   // Save per-session .meta.json on any change. The meta payload is an EXPLICIT
   // field enumeration (`sessionToMeta`) written as a FULL overwrite — omitting a
@@ -4490,6 +4495,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           // stop() clears pending grace timers and latches the sweeper.
           // See change: archive-service-sessions-on-end.
           archiveSweeper.stop();
+          stopServerLogRotation?.();
+          stopKeeperLogSweeps?.();
           if (secondFastify) {
             try { await secondFastify.close(); } catch { /* ignore */ }
             secondFastify = null;
@@ -4505,6 +4512,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
 
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: legacy server wiring, grandfathered; decompose in a dedicated refactor, not piecemeal
     async _startCore() {
+      stopServerLogRotation = startServerLogRotation({ maxBytes: loadConfig().serverLog.maxBytes });
       // Clean up orphan headless processes from a previous server instance
       await browserGateway.headlessPidRegistry.cleanupOrphans();
 
@@ -4528,16 +4536,19 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           }
         }
         // Startup keeper-log sweep (fix-runaway-keeper-log-growth D5): runs
-        // ONCE per server start, after discovery has classified live vs dead
-        // keepers, and seeds the stats snapshot /api/health serves. Truncates
-        // oversized aged dead-session logs; never unlinks.
-        const sweep = getKeeperManager().sweepKeeperLogs();
-        if (sweep.reclaimedFiles > 0) {
+        // after discovery has classified live vs dead keepers, and seeds the
+        // stats snapshot /api/health serves. Truncates oversized, expired or
+        // over-budget dead-session logs; never unlinks. Then repeats without
+        // blocking (harden-log-retention-and-meta-writes D3).
+        const reportSweep = (sweep: KeeperLogSweepResult) => {
+          if (sweep.reclaimedFiles === 0) return;
           console.log(
             `[dashboard] keeper-log sweep: reclaimed ${sweep.reclaimedFiles} file(s) / ${sweep.reclaimedBytes} bytes` +
               ` (scanned ${sweep.scanned}, skipped live ${sweep.skippedLive})`,
           );
-        }
+        };
+        reportSweep(getKeeperManager().sweepKeeperLogs());
+        stopKeeperLogSweeps = getKeeperManager().startPeriodicSweep(reportSweep);
       } catch (err) {
         console.warn("[dashboard] keeper-manager wire-up failed (RPC dispatch disabled):", err);
       }
@@ -6059,6 +6070,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     async stop(opts: { exitIntent?: ExitIntent } = {}) {
       serverStopping = true;
       stopContextWindowSettlePass?.();
+      stopServerLogRotation?.();
+      stopKeeperLogSweeps?.();
       // Committal: refuse new credential work (an OAuth refresh spends a
       // single-use token) while teardown runs; waited for below.
       // See change: settle-server-credential-writes-on-exit.

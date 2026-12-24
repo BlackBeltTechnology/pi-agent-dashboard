@@ -443,11 +443,15 @@ describe("ci-e2e-browser.yml — team / identity-matrix variant legs (#861)", ()
   it("(E3) the pi pin equals the Dockerfile pin exactly; the package.json floor is never consulted", () => {
     const dockerLiteral = piPin(DOCKERFILE);
     expect(dockerLiteral, "docker/Dockerfile no longer pins pi").toMatch(/^\d+\.\d+\.\d+$/);
-    // "1.3.0": a line left on the previous floor (update-pi-core-1-5-adopt-apis, test-plan #E9).
-    for (const wrong of ["1.1.0", "1.3.0", "1.3.1", "1.0.9", "latest", ">=1.3.0"]) {
+    // "1.3.0" / "1.8.0": a line left on a previous floor (update-pi-core-1-5-adopt-apis #E9,
+    // update-pi-core-1-11-adopt-apis #E5).
+    for (const wrong of ["1.1.0", "1.8.0", "1.3.0", "1.3.1", "1.0.9", "latest", ">=1.3.0"]) {
       const v = check(mutateJob("e2e-team", /pi-coding-agent@\S+/, `pi-coding-agent@${wrong}`)).join("\n");
       expect(v).toContain(`pi pin \`${wrong}\` != docker/Dockerfile pin \`${dockerLiteral}\``);
     }
+    // Both installs are pinned, so either one left behind fails (#E5).
+    const installs = [...yaml.matchAll(/pi-coding-agent@(\S+)/g)].map((m) => m[1]);
+    expect(installs).toEqual([dockerLiteral, dockerLiteral]);
     const unpinned = check(mutateJob("e2e-team", /pi-coding-agent@\S+/, "pi-coding-agent")).join("\n");
     expect(unpinned).toContain("pi pin `null`");
     // Dockerfile bumped, workflow not → fails naming both literals.

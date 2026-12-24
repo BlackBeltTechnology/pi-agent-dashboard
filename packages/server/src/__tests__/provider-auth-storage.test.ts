@@ -20,14 +20,14 @@ import { createRealRuntime, registerCapturingProvider } from "./helpers/pi-model
 
 /**
  * The OAuth rows now come from the pi runtime's provider registry, so the
- * expectations are the RUNTIME's eight bundled OAuth providers (minus the
- * excluded `radius`) — not a dashboard-maintained list.
+ * expectations are the RUNTIME's bundled OAuth providers — not a dashboard-maintained list.
  * See change: delegate-provider-oauth-to-pi-ai (D1), update-pi-core-1-0-adopt-apis
- * (pi 1.0.0 adds `openai`).
+ * (pi 1.0.0 adds `openai`), update-pi-core-1-11-adopt-apis (`google-ai-ultra`).
  */
 const REGISTRY_OAUTH_IDS = [
   "anthropic",
   "github-copilot",
+  "google-ai-ultra",
   "kimi-coding",
   "meta",
   "openai",

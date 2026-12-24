@@ -40,7 +40,8 @@ import {
 /**
  * The nine OAuth providers pi 1.0.0 bundles (incl. `radius`, listed unless a
  * models.json override hides it). 1.0.0 adds `openai` (Sign in with ChatGPT).
- * See change: update-pi-core-1-0-adopt-apis (test-plan #E10).
+ * pi 1.11.0 adds `google-ai-ultra`.
+ * See change: update-pi-core-1-0-adopt-apis (test-plan #E10), update-pi-core-1-11-adopt-apis (test-plan #E6).
  */
 const EXPECTED_IDS = [
   "anthropic",
@@ -52,6 +53,7 @@ const EXPECTED_IDS = [
   "meta",
   "xai",
   "radius",
+  "google-ai-ultra",
 ] as const;
 
 beforeAll(async () => {
@@ -66,7 +68,7 @@ describe("registry from the real runtime (E1)", () => {
     expect(getRegistryError()).toBeNull();
   });
 
-  it("contains exactly the nine bundled OAuth providers (E10)", () => {
+  it("contains exactly the ten bundled OAuth providers (E10, E6)", () => {
     const ids = getOAuthRegistry().map((e) => e.id);
     expect([...ids].sort()).toEqual([...EXPECTED_IDS].sort());
   });
@@ -81,10 +83,25 @@ describe("registry from the real runtime (E1)", () => {
   });
 
   // test-plan #E18 — `subscription` from pi's OAuth `isSubscription`.
-  it("E18: openrouter and radius are subscription:false, the other seven subscription:true", () => {
+  it("E18: openrouter and radius are subscription:false, the others subscription:true", () => {
     for (const entry of getOAuthRegistry()) {
       expect(entry.subscription, entry.id).toBe(entry.id !== "openrouter" && entry.id !== "radius");
     }
+  });
+
+  // test-plan #E6 (update-pi-core-1-11-adopt-apis).
+  it("E6: `google-ai-ultra` is a browser sign-in on a subscription", () => {
+    expect(getOAuthRegistry().find((e) => e.id === "google-ai-ultra")).toMatchObject({
+      name: "Google AI Ultra plan",
+      flowType: "auth_code",
+      subscription: true,
+    });
+  });
+
+  it("E6: exactly `openai-codex` and `google-ai-ultra` have no API-key login", () => {
+    const signInOnly = getOAuthRegistry().filter((e) => e.apiKeyLogin === false).map((e) => e.id);
+    expect(signInOnly.sort()).toEqual(["google-ai-ultra", "openai-codex"]);
+    for (const e of getOAuthRegistry()) expect(typeof e.apiKeyLogin, e.id).toBe("boolean");
   });
 
   // test-plan #E67 (update-pi-core-1-5-adopt-apis): the 1.5.0 runtime (OAuth
@@ -141,9 +158,10 @@ describe("flowType hints (E2)", () => {
     }
   });
 
-  it("hint table names exactly the five auth-code ids", () => {
+  it("hint table names exactly the six auth-code ids", () => {
     expect(Object.keys(FLOW_TYPE_HINT).sort()).toEqual([
       "anthropic",
+      "google-ai-ultra",
       "openai",
       "openai-codex",
       "openrouter",

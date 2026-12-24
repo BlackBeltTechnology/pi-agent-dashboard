@@ -158,7 +158,7 @@ export function createChildTeamExtension(identity: ChildIdentity, transport: Lan
     const onToolCall = createToolCallHandler(guard);
     const onBeforeAgentStart = createBeforeAgentStartHandler(guard);
     const onInput = createInputHandler(guard);
-    pi.on?.("tool_call", (event) => onToolCall(event));
+    pi.on?.("tool_call", (event, ctx) => onToolCall(event, ctx));
     pi.on?.("input", (event) => onInput(event));
 
     // Plan mode over a child context: narrowing at session_start (core), again at every run (below), the `tool_call` backstop (core).

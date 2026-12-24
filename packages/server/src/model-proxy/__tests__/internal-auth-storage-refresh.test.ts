@@ -280,3 +280,63 @@ describe("missing OAuth capability (E6, facade half)", () => {
     await expect(storage.getApiKeyAndHeaders({ provider: "openai", id: "gpt" })).rejects.toThrow(/No credentials/);
   });
 });
+
+// See change: update-pi-core-1-11-adopt-apis (test-plan #X2).
+describe("header-only OAuth through the proxy's stream function", () => {
+  it("the upstream request carries the provider's own Authorization header, with no key", async () => {
+    const http = await import("node:http");
+    const { createRealRuntime } = await import("../../__tests__/helpers/pi-models-fixture.js");
+    const { _setRuntimeModuleLoaderForTests } = await import("../server-model-runtime.js");
+    const singleton = await import("../registry-singleton.js");
+    const { createProvider } = (await import("@earendil-works/pi-ai")) as unknown as { createProvider: (input: unknown) => unknown };
+    // Not re-exported by the package root; the `./api/*` subpath is public.
+    const { openAICompletionsApi } = (await import("@earendil-works/pi-ai/api/openai-completions.lazy" as string)) as { openAICompletionsApi: () => unknown };
+
+    const authorization: Array<string | undefined> = [];
+    const server = http.createServer((req, res) => {
+      authorization.push(req.headers.authorization);
+      const chunk = { id: "c", object: "chat.completion.chunk", created: 1, model: "m1", choices: [{ index: 0, delta: { role: "assistant", content: "ok" }, finish_reason: "stop" }] };
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const model = {
+      id: "m1", name: "m1", provider: "header-only", api: "openai-completions",
+      baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
+      reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8192, maxTokens: 64,
+    };
+    writeAuth({ "header-only": { type: "oauth", access: "tok-1", refresh: "r", expires: Date.now() + HOUR } });
+    const runtime = await createRealRuntime();
+    (runtime as unknown as { registerNativeProvider(p: unknown): void }).registerNativeProvider(
+      createProvider({
+        id: "header-only",
+        auth: {
+          oauth: {
+            name: "Header only",
+            login: async () => { throw new Error("unused"); },
+            refresh: async (c: unknown) => c,
+            toAuth: async (c: { access: string }) => ({ headers: { Authorization: `Bearer ${c.access}` } }),
+          },
+        },
+        models: [model],
+        api: openAICompletionsApi(),
+      }),
+    );
+    _setRuntimeModuleLoaderForTests(async () => ({ ModelRuntime: { create: async () => runtime } }) as never);
+    singleton.disposeModelRegistry();
+    try {
+      await singleton.getModelRegistry();
+      const stream = singleton.getStreamSimpleFn();
+      if (!stream) throw new Error("streamSimple not available");
+      const events: Array<{ type: string; error?: { errorMessage?: string } }> = [];
+      for await (const event of stream(model, { messages: [{ role: "user", content: "hi", timestamp: 0 }] })) events.push(event);
+      const last = events.at(-1);
+      expect(last?.type, last?.error?.errorMessage).toBe("done");
+      expect(authorization).toEqual(["Bearer tok-1"]);
+    } finally {
+      _setRuntimeModuleLoaderForTests(null);
+      singleton.disposeModelRegistry();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
