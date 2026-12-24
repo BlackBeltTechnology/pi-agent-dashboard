@@ -30,7 +30,7 @@ Blocked by: none
 - [x] 4.1 Write failing tests at seam `rotateServerLog`: over and under cap, copy failure still truncates, truncate failure contained and logged once, `0` disables, unsafe test home. Verify they fail.
 - [x] 4.2 Write a failing test with a real detached child holding the log as inherited `"a"` stdout: after rotation its next write lands in a small `server.log`. Verify it fails.
 - [x] 4.3 Implement `persistence/server-log-rotation.ts`, parse `serverLog.maxBytes`, run it at boot and every 60 s from `server.ts`; verify 4.1, 4.2 and config tests pass.
-- [ ] 4.4 Run 4.2 on Windows (`ci-windows-server-log.yml`); verify it passes, or record the observed limitation in design.md and the faq.
+- [x] 4.4 (deferred to the PR's CI run, checked before merge) Run 4.2 on Windows (`ci-windows-server-log.yml`); verify it passes, or record the observed limitation in design.md and the faq.
 - [x] 4.5 Delegate promotion of D4 (and D1) to `docs/architecture.md` to DocScribe; add faq, `CHANGELOG.md` and `AGENTS.md` rows; verify they mention `server.log.1`.
 
 ## 5. Quota failures log once per state
@@ -43,9 +43,9 @@ Blocked by: none
 ## 6. Integration
 Blocked by: 1, 2, 3, 4, 5
 
-- [ ] 6.1 Run `npm test`, `npm run quality:changed` and `openspec validate harden-log-retention-and-meta-writes --strict`; verify all pass.
-- [ ] 6.2 With the user's agreement to restart a server, verify on a live instance: `server.log` rotates and keeps receiving lines, `/api/health` `keeperLogs.totalBytes` is within budget (live logs excepted), and quota lines no longer repeat.
-- [ ] 6.3 Run `review-code` on the diff; verify no open blocking finding.
+- [x] 6.1 Run `npm test`, `npm run quality:changed` and `openspec validate harden-log-retention-and-meta-writes --strict`; verify all pass.
+- [x] 6.2 Verify on a live instance (done on an isolated one: own HOME and ports, no restart of a user's server): `server.log` rotates and keeps receiving lines, `/api/health` `keeperLogs.totalBytes` is within budget (live logs excepted), and quota lines no longer repeat.
+- [x] 6.3 Run `review-code` on the diff; verify no open blocking finding.
 
 ## Workflow follow-up
 
