@@ -399,6 +399,26 @@ window spans pi's death until the keeper unlinks its sidecar during shutdown.
 - **WHEN** keeper discovery runs
 - **THEN** the registry SHALL record `entry.piPid = P`
 
+### Requirement: Positional resolution SHALL NOT claim an entry with a known owner
+
+When a `session_register` carries a pid, the cwd-FIFO tier SHALL skip every entry whose recorded
+`piPid` differs from that pid. Such an entry belongs to another live pi; claiming it would aim
+kills and reloads of the registering session at that pi, and would push its real owner onto a
+further entry. When no other entry qualifies, the session SHALL stay unlinked.
+
+#### Scenario: Session without an entry registers before the owners
+
+- **GIVEN** a restarted server with restored keeper-mode entries for cwd `C`, each with a recorded `piPid`
+- **WHEN** a `session_register` for cwd `C` whose pid matches no entry arrives before the owners register
+- **THEN** that session SHALL stay unlinked
+- **AND** each owner SHALL link to its own entry via the pid-matching tier
+
+#### Scenario: Entry with an unknown pi pid can still be claimed
+
+- **GIVEN** an unlinked entry for cwd `C` with no recorded `piPid`
+- **WHEN** a `session_register` for cwd `C` reaches the cwd-FIFO tier
+- **THEN** the tier SHALL link that entry as before
+
 ### Requirement: Positional resolution of a keeper session SHALL be reported
 
 The cwd-FIFO tier selects by arrival order, so a keeper session resolved that way had its identity

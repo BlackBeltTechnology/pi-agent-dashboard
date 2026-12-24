@@ -39,6 +39,25 @@ A `worker` device bearer SHALL be accepted only on `POST /api/ws-ticket` for sco
 - **WHEN** a `worker` bearer calls merge, push, PR, stop or delete under `/api/worker-tasks/`, for its own task or another's
 - **THEN** the server SHALL answer 403 `worker_route_not_allowed` and change no ref or branch
 
+### Requirement: Worker bearers expire when unused
+A row with `kind: "worker"` SHALL carry an idle deadline 30 days after issuance. Each accepted request with that bearer, and each heartbeat on that worker's live control channel, SHALL move the deadline to 30 days after that use, persisted at most once per day. After the deadline the server SHALL answer 401 `device_expired` on every route. A missing or malformed deadline on a worker row SHALL count as expired. Rows of any other kind SHALL keep their existing expiry behaviour.
+
+#### Scenario: Active worker stays paired
+- **WHEN** a worker keeps one control channel open and sends only heartbeats for 45 days
+- **THEN** its bearer SHALL still be accepted
+
+#### Scenario: Idle worker expires
+- **WHEN** a worker bearer is presented 31 days after its last use
+- **THEN** the server SHALL answer 401 `device_expired` and mint no ticket
+
+#### Scenario: Malformed deadline fails closed
+- **WHEN** a worker row is loaded without a valid idle deadline
+- **THEN** its bearer SHALL be refused with 401 `device_expired`
+
+#### Scenario: Ordinary devices unaffected
+- **WHEN** an ordinary device without an expiry is unused for 60 days
+- **THEN** its bearer SHALL still be accepted
+
 ### Requirement: Headless issuance can mint a worker token
 `pi-dashboard token create` SHALL accept `--kind worker`, which mints a `manual` row of kind `worker` and tier `operate` and prints the token once with a `pi-dashboard-worker pair` command line instead of client snippets.
 

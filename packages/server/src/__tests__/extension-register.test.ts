@@ -48,13 +48,12 @@ describe("bridge extension registration (server context)", () => {
     expect(settings.packages).toContain("/test/extension");
   });
 
-  it("should not crash on malformed settings.json", () => {
+  // Used to start fresh, which wiped the user's settings. See change: preserve-settings-file-identity.
+  it("should not crash on malformed settings.json and leaves it untouched", () => {
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
     fs.writeFileSync(settingsPath, "not valid json{{{");
-    // Should not throw — starts fresh
     registerBridgeExtension("/test/extension");
-    const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
-    expect(settings.packages).toContain("/test/extension");
+    expect(fs.readFileSync(settingsPath, "utf-8")).toBe("not valid json{{{");
   });
 
   it("should not crash when settings directory does not exist", () => {

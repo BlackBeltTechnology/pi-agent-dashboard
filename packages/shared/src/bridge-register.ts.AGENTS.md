@@ -4,4 +4,4 @@ Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExt
 
 ## plugin-bridge-files (fix-plugin-bridge-entry-loss)
 
-Stale cleanup keeps existing FILE entries (plugin bridges = `…/bridge/index.ts`) besides dirs with `package.json`. Before: every bridge entry dropped on each registration (#1362).
+Stale cleanup keeps existing FILE entries (plugin bridges = `…/bridge/index.ts`) besides dirs with `package.json`. Before: every bridge entry dropped on each registration (#1362). Writes via `updatePiSettingsSync`; unreadable settings.json = untouched + error log (`strict` throws). See change: preserve-settings-file-identity.
