@@ -6,7 +6,7 @@
 - [x] 1.2 `packages/server/src/__tests__/pi-version-skew.test.ts` (exemplar: its floor cases; move `PINNED_PI` too). Triple: `1.8.0`, `1.9.1`, `1.11.0`, `1.12.0`, unknown against minimum `1.11.0` · `computePiBelowFloor` · first two flagged, the rest `null` (test-plan #E2)
 - [x] 1.3 `packages/server/src/__tests__/pi-version-update-handling.test.ts` (exemplar: its X3 case). Triple: sessions `0.73.1`, `1.9.1`, `1.11.0` · registration · first two carry `{ minimum: "1.11.0" }`, the last none (test-plan #E3)
 - [x] 1.4 `packages/shared/src/__tests__/bundled-node-meets-pi-floor.test.ts` (exemplar: its `1.8.0` row). Triple: pi `1.11.0` engines `>=22.19.0` · floor test · row present and satisfied (test-plan #E4)
-- [ ] 1.5 Rename `tests/e2e/pi-1-8-floor-smoke.spec.ts` to `tests/e2e/pi-1-11-floor-smoke.spec.ts` with its sidecar and references (exemplar: the spec itself). Triple: docker harness with pi `1.11.0` · a session connects · no below-floor warning, no `/api/health` compatibility error (test-plan #F3)
+- [x] 1.5 Rename `tests/e2e/pi-1-8-floor-smoke.spec.ts` to `tests/e2e/pi-1-11-floor-smoke.spec.ts` with its sidecar and references (exemplar: the spec itself). Triple: docker harness with pi `1.11.0` · a session connects · no below-floor warning, no `/api/health` compatibility error (test-plan #F3)
 
 ## 2. Pin surfaces (design D1, D7)
 
@@ -33,8 +33,8 @@
 - [x] 3.9 `packages/server/src/__tests__/provider-auth-flow-lifecycle.test.ts` (exemplar: its fake-registry login cases). Triple: credential with `dpopKey.d` `SENTINEL-DPOP`, refresh adding `dpopNonce` `n1`, one failing refresh · sign in, read flow and status, refresh · both fields stored unchanged, the sentinel in no response, broadcast or log line (test-plan #X1)
 - [x] 3.10 `packages/server/src/model-proxy/__tests__/internal-auth-storage-refresh.test.ts` (exemplar: its real-runtime `streamSimple` case). Triple: OAuth provider returning only an `Authorization` header · one proxied completion · upstream request carries `Bearer tok-1`, no missing-key error (test-plan #X2)
 - [x] 3.11 `packages/server/src/__tests__/radius-provider-login.test.ts` (exemplar: its sign-in cases, with Radius's `/v1/oauth` discovery stubbed; it replaces the "EADDRINUSE 1456" case). Triple: Radius's usual callback port taken · start `radius`, answer `browser` · authorization URL on another loopback port, pending `manual_code`, no error (test-plan #X8)
-- [ ] 3.12 New `tests/e2e/google-ai-ultra-signin.spec.ts` (exemplar: the route stubs in `tests/e2e/pi-runtime-picker.spec.ts`). Triple: stubbed unconfigured `google-ai-ultra` row · Add provider, search "Ultra" · one entry, OAuth badge, under Subscriptions, no device-code text (test-plan #F1)
-- [ ] 3.13 Same spec (exemplar: the same stubs). Triple: flow status with URL, notice, terms link and `manual_code`, then URL only · start sign-in, next poll · all four shown without a spinner, then one waiting line with a spinner (test-plan #F2)
+- [x] 3.12 New `tests/e2e/google-ai-ultra-signin.spec.ts` (exemplar: the route stubs in `tests/e2e/pi-runtime-picker.spec.ts`). Triple: stubbed unconfigured `google-ai-ultra` row · Add provider, search "Ultra" · one entry, OAuth badge, under Subscriptions, no device-code text (test-plan #F1)
+- [x] 3.13 Same spec (exemplar: the same stubs). Triple: flow status with URL, notice, terms link and `manual_code`, then URL only · start sign-in, next poll · all four shown without a spinner, then one waiting line with a spinner (test-plan #F2)
 
 ## 4. Settings schema and pi contracts
 
