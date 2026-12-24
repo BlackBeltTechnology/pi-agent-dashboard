@@ -1,0 +1,9 @@
+blocked_by: []
+not_blocked_by:
+  - change: bundle-python-runtime
+    reason: overlaps on uv only; this change ships uv on its own
+related:
+  - change: bundle-python-runtime
+    reason: also plans to ship uv; this change owns the uv binary and that one should reuse resources/tools instead of shipping resources/uv
+  - change: add-bundle-mode-marker
+    reason: also edits bundle-server.mjs and docker-make.sh; no order, expect small merge conflicts
