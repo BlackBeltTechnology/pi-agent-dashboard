@@ -132,6 +132,7 @@ const KEY_LIST = [
   "interactive.minBriefChars",
   "defer.legacyKeywords",
   "postShip.faqMine.envFlag",
+  "tasks.tickGuard",
 ];
 
 interface JsonSchemaNode {
@@ -182,7 +183,7 @@ describe("S11 shipped schema == key list", () => {
 
   it("every object level rejects one extra key (resolver), and none is accepted by the schema", () => {
     const levels = objectLevels(schema);
-    expect(levels.length).toBe(23);
+    expect(levels.length).toBe(24);
     for (const level of levels) {
       const extra = nest(level, { zzzExtra: 1 });
       const body = level === "" ? { version: 1, zzzExtra: 1 } : merge({ version: 1 }, extra);
@@ -540,6 +541,23 @@ describe("S32 commandsHash sensitivity", () => {
     const b = resolved(proj(merge(base, edit)));
     expect(b.commandsHash).toBe(a.commandsHash);
     expect(b.configHash).not.toBe(a.configHash);
+  });
+});
+
+describe("tasks.tickGuard (change: guard-task-ticks)", () => {
+  /** `commandsHash` of BASE as computed by the package version before `tasks` existed. */
+  const HASH_BEFORE = "d440827a7fe6f55926acc11317d82f206446a98eb52caaed07cba88529918733";
+  it.each([undefined, "block", "warn", "off"])("#E21 tickGuard %s keeps the commandsHash of the version before the key existed", (v) => {
+    expect(ok(v === undefined ? {} : { tasks: { tickGuard: v } }).commandsHash).toBe(HASH_BEFORE);
+  });
+  it("defaults to block", () => {
+    expect(ok({}).tasks).toEqual({ tickGuard: "block" });
+    expect(ok({ tasks: {} }).tasks).toEqual({ tickGuard: "block" });
+  });
+  it("#E22 an unknown value exits 1 naming the key and the allowed values", () => {
+    const r = run({ tasks: { tickGuard: "strict" } });
+    expect(r.code).toBe(1);
+    for (const needle of ["tasks.tickGuard", "block", "warn", "off"]) expect(r.stderr).toContain(needle);
   });
 });
 

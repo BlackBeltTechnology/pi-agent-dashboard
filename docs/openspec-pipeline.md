@@ -132,6 +132,20 @@ sequenceDiagram
 - Non-goals: hash or trust-key change; session-scoped trust; remote trust-file write; worktree-init confirm (`worktree-init-confirm-over-ws`).
 - Risk: same-user process forges browser provenance, drives tab or terminal, or writes file → non-goal. Second non-Electron dashboard on same HOME can approve same hash (trust is per user).
 
+## Task tick guard
+
+See change: guard-task-ticks.
+
+pi extension `pi.extensions` → `src/extension.ts`. Holds agents to at most one task open → done per tool call. Checklist is user's live progress view; tick and `git commit` in separate calls. Pure logic `src/tick-guard.ts`, shell reader `src/shell-reader.ts`, task parser `src/task-lines.ts` shared with `manifest defer --write`. Never writes `tasks.md`.
+
+- Setting `tasks.tickGuard` = `block` (default) | `warn` | `off`, in `.pi/openspec-pipeline.json` of checkout that HOLDS `tasks.md` (worktree's own config). `block` = refuse before running + report after; `warn` = run + report after; `off` = nothing.
+- Key on `COMMANDS_HASH_ALLOWLIST`: not part of `commandsHash`, no new trust. Older package versions reject unknown key.
+- Refused before running: `edit`/`write` ticking >1 task; in-place `sed`/`perl` in `bash`, `ctx_execute` (shell languages), or `ctx_batch` (commands judged together) ticking ≥2 distinct literal ids, or one substitution turning every open box done with no line address on a file with ≥2 open tasks; tick + `git commit` in one call.
+- Reported after running (notice appended to result, file never reverted): bulk ticks by scripts, fuzzy `edit` matches, ranges, patterns, unresolved variables.
+- Not reported: git `merge`/`pull`/`rebase`/`checkout`/`switch`/`restore`/`stash`/`cherry-pick`/`revert`/`reset`/`am`/`apply`, `manifest defer --write` (unless same call commits), `Agent` and read calls, overlapping calls on same file.
+- Deferred tasks: `openspec-pipeline manifest defer --write --tasks <tasks.md> [--test-plan <test-plan.md>]`. Ticks leftovers only when `deferDecision` = `defer` (all deferrable); else writes nothing. Exit 0 = defer, 1 = real work remains, 2 = usage or unreadable input (incl. invalid config). `defer.legacyKeywords` read from checkout holding `--tasks`.
+- Limits: not a security boundary; hidden bulk ticks get only a notice; git op in same command hides a bulk tick from notice; does not verify work is done; several single-tick calls in one message pass; fails open on any error or invalid config; subagent started without extension is not guarded.
+
 ## Isolation
 
 `src/isolate.ts`: `isolate enter|integrate|finish --change <c> [--mode <m>]`. Entry record `<gitDir>/ship-it/<c>/entry.json` = `{change,mode,branch,planningRef,startRef}`.
