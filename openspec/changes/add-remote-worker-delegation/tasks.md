@@ -18,6 +18,7 @@ Blocked by: 1
 - [ ] 2.3 Confine worker bearers in the auth plugin: allow only `POST /api/ws-ticket` (scopes `worker`,`bridge`), `/api/worker/*` and `POST /api/pair/challenge`; else 403 `worker_route_not_allowed`; verify with route tests (`POST /api/session/spawn`, browser-scope ticket and every `/api/worker-tasks/*` route refused, own task included). Add a route-table test that every `/api/worker/*` route refuses non-worker devices and checks task ownership.
 - [ ] 2.4 Add `--kind worker` to `pi-dashboard token create` (`packages/server/src/cli.ts`) printing the token once with a `pi-dashboard-worker pair <url> --token-file` hint; show the kind in the Paired Devices settings list; verify CLI test and client list test.
 - [ ] 2.5 Security review of the new scope and confinement with `security-hardening` + `doubt-driven-review` (irreversible public scope name); record findings in the PR description; update `auth/AGENTS.md` and `pairing/paired-devices.ts.AGENTS.md`.
+- [ ] 2.6 Idle expiry (D5a): tests first with a fake clock on the `PairedDeviceRegistry` and ticket-mint seams. Cover: expired after 30 idle days → 401 `device_expired`; bearer use extends; at most one deadline write per day; missing or malformed `idleExpiresAt` on a worker row refused; an active worker passes 30 days after pairing (no browser ceiling); ordinary rows unchanged. Then implement `idleExpiresAt` in `paired-devices.ts` and verify they pass.
 
 ## 3. Server worker channel and registry
 
@@ -27,6 +28,7 @@ Blocked by: 2
 - [ ] 3.2 Broadcast `workers_snapshot` on registry change to `observe`+ browsers; verify with a browser-gateway test.
 - [ ] 3.3 Structured logs for connect/disconnect/hello (worker id, version, slots) with no ticket/bearer; verify log assertions in the handler tests ("No secrets in logs").
 - [ ] 3.4 Add `packages/server/src/worker/AGENTS.md` with one row per file; verify present.
+- [ ] 3.5 Extend the idle deadline from `worker_heartbeat` (D5a); verify on the worker-ws-handler seam with a fake clock: 45 days of heartbeats without HTTP use keep the bearer valid.
 
 ## 4. Snapshot, delta bundles and return ingest
 
@@ -71,9 +73,10 @@ Blocked by: 2
 
 - [ ] 8.1 Scaffold `packages/worker` (`@blackbelt-technology/pi-dashboard-worker`, bin `pi-dashboard-worker`, Node ≥ 26, zero runtime deps, imports `worker-protocol.ts`), wired into pnpm workspace and vitest; verify `pnpm install` and an empty test run.
 - [ ] 8.2 `pair <url>` via the pairing request/approval flow and `--token-file` + `--fingerprint`; prove `POST /api/pair/challenge`, store bearer 0600 and fingerprint in `<workerHome>/state.json`; verify against a fake server: pin stored, mismatch → `server_identity_mismatch` with no bearer sent.
-- [ ] 8.3 Control channel: mint `worker` ticket, `/ws/worker`, hello with slots/runtimes/heads (≤ 64, committer-date order), heartbeat, backoff ≤ 30 s + jitter, revoked → stop with `device_revoked`; verify against the fake server.
+- [ ] 8.3 Control channel: mint `worker` ticket, `/ws/worker`, hello with slots/runtimes/heads (≤ 64, committer-date order), heartbeat, backoff ≤ 30 s + jitter, revoked → stop with `device_revoked`, 401 `device_expired` → stop and ask for pairing; verify against the fake server.
 - [ ] 8.4 `start [--slots N] [--runtime docker|podman] [--secrets-file f] [--allow-egress host:port]... [--allow-image ref]...` and `status` (works with daemon stopped); `start` without pairing exits non-zero; verify CLI tests.
 - [ ] 8.5 Add `packages/worker/AGENTS.md` rows and register the package in root docs pointers where packages are listed (non-`docs/` files only).
+- [ ] 8.6 One credentialed-request helper (D5b) with `redirect: "manual"`, used by ticket mint, bundle, return and relay forwarding; verify with two fake servers that a 307 on each path gives `redirect_refused` and the second server receives no request, and that a non-101 WS upgrade fails. Add a test that fails when `packages/worker` calls `fetch` outside the helper.
 
 ## 9. Worker task preparation and container runtime
 
