@@ -56,6 +56,24 @@ describe("E50: symlink canonicalised", () => {
   });
 });
 
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E16).
+describe("E16: a leading @ is judged under both pi readings", () => {
+  it.skipIf(process.platform === "win32")("blocks `@link` to a protected file and its `@~/` spelling", () => {
+    fs.mkdirSync(nodePath.dirname(vault()), { recursive: true });
+    fs.writeFileSync(vault(), "x");
+    const w = nodePath.join(home, "work");
+    fs.mkdirSync(w);
+    fs.symlinkSync(vault(), nodePath.join(w, "@link"));
+    fs.writeFileSync(nodePath.join(w, "@plain"), "x");
+    const { call } = make({}, { homedir: home });
+    for (const tool of ["read", "edit", "grep"]) {
+      expect(blocked(call(tool, { path: "@link", pattern: "k" }))?.reason, tool).toMatch(/^credential_guard/);
+      expect(blocked(call(tool, { path: "@~/.pi/dashboard/vault.json", pattern: "k" }))?.reason, tool).toMatch(/^credential_guard/);
+      expect(call(tool, { path: "@plain", pattern: "k" }), tool).toBeUndefined();
+    }
+  });
+});
+
 describe("E51: grep directory rule", () => {
   it("blocks the dirs that directly contain a protected file, allows ~/.pi and ~", () => {
     const { call } = make();

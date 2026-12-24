@@ -175,6 +175,18 @@ describe("#971: dangling-symlink escape (shared tool-path-resolve)", () => {
   });
 });
 
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E17).
+describe("E17: a leading @ is judged under both pi readings", () => {
+  it("a write through an `@` link outside, `@/etc/hosts` and `@.git/config` are blocked; an in-root @ name is not", () => {
+    fs.symlinkSync(other, path.join(ws, "@out"));
+    expect(decideToolCall("write", { path: "@out/x.txt" }, policy())).toEqual({ allow: false, reason: "path_outside_root" });
+    expect(decideToolCall("read", { path: "@/etc/hosts" }, policy())).toEqual({ allow: false, reason: "path_outside_root" });
+    expect(decideToolCall("write", { path: "@.git/config" }, policy())).toEqual({ allow: false, reason: "protected_path" });
+    expect(decideToolCall("write", { path: "@types/x.d.ts" }, policy()).allow).toBe(true);
+    expect(decideToolCall("read", { path: path.join(skillRoot, "SKILL.md") }, policy()).allow).toBe(true);
+  });
+});
+
 describe("extension entry", () => {
   it("registers tool_call and announces readiness only with a valid policy", () => {
     vi.useFakeTimers();

@@ -463,6 +463,13 @@
       "disposition": "keep"
     },
     {
+      "file": "packages/server/src/auth/provider-auth-registry.ts",
+      "literal": "google-ai-ultra",
+      "count": 1,
+      "reason": "pi OAuth provider id (Google AI Ultra plan) in the flow-type hint table, not google-plugin. See change: update-pi-core-1-11-adopt-apis.",
+      "disposition": "keep"
+    },
+    {
       "file": "packages/server/src/auth/provider-host-detect.ts",
       "literal": "google-vertex",
       "count": 1,

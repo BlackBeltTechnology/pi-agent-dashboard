@@ -195,3 +195,47 @@ describe("decideGuard — resolver faults (X1/X2 core; the P1 latency budget is 
     expect(() => decideGuard("read", { path: "/w/repo/a.ts" }, "/w", cfg, { env: faulty })).toThrow(/EACCES/);
   });
 });
+
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E15, #E18, #X6).
+describe("decideGuard — a path is judged as pi 1.11.0 and as an older pi read it", () => {
+  let t: TmpTree | undefined;
+  afterEach(() => t?.cleanup());
+
+  it("E15 a link whose name starts with @ cannot escape; the older reading of @/abs is still rejected", () => {
+    const x = tmpTree();
+    t = x;
+    x.dir("repo");
+    x.dir("other");
+    x.link("repo/@link", x.p("other"));
+    x.file("repo/link");
+    const cfg = cfgOf([x.p("repo")]);
+    for (const tool of ["read", "edit", "ls", "find", "grep"]) {
+      expect(decideGuard(tool, { path: "@link" }, x.p("repo"), cfg), tool).toMatchObject({
+        allow: false,
+        code: "path_outside_roots",
+        canonical: x.p("other"),
+      });
+    }
+    expect(decideGuard("write", { path: "@/etc/hosts" }, x.p("repo"), cfg)).toMatchObject({ allow: false, code: "path_outside_roots" });
+    expect(decideGuard("read", { path: "@types/a.d.ts" }, x.p("repo"), cfg)).toEqual({ allow: true });
+  });
+
+  it("E18 a working directory and root holding a Unicode space admit their own files", () => {
+    const x = tmpTree();
+    t = x;
+    x.dir("my\u3000repo");
+    expect(decideGuard("read", { path: "a.ts" }, x.p("my\u3000repo"), cfgOf([x.p("my\u3000repo")]))).toEqual({ allow: true });
+  });
+
+  it("X6 a lookup failing with EACCES on the first spelling judges that spelling, not a later in-root one", () => {
+    const env = fakeEnv({
+      realpathSync: (p) => (p === "/w/repo/it's" ? "/w/other/target" : p),
+      probe: (p) => (p === "/w/repo/it's" ? "error" : "entry"),
+    });
+    expect(decideGuard("edit", { path: "it's" }, "/w/repo", cfgOf(["/w/repo"]), { env })).toMatchObject({
+      allow: false,
+      code: "path_outside_roots",
+      canonical: "/w/other/target",
+    });
+  });
+});

@@ -29,14 +29,14 @@ if [ ! -d "$GLOBAL_DIR/@blackbelt-technology/pi-dashboard" ]; then
 fi
 
 # --- pi lockstep floor (X4; changes: update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis) ---------
-# Every resolved copy of the governed pi packages must sit at or above the 1.1.0
-# floor; a copy left on an older pin means the lockstep (peers, overrides,
+# Every resolved copy of the governed pi packages must sit at or above
+# PI_FLOOR; a copy left on an older pin means the lockstep (peers, overrides,
 # server dependency) did not publish coherently.
-PI_FLOOR="1.8.0"
+PI_FLOOR="1.11.0"
 BELOW=$(GLOBAL_DIR="$GLOBAL_DIR" PI_FLOOR="$PI_FLOOR" node -e '
 const fs = require("fs"), path = require("path");
 const floor = process.env.PI_FLOOR.split(".").map(Number);
-const names = ["pi-coding-agent", "pi-ai", "pi-tui"];
+const names = ["pi-coding-agent", "pi-ai", "pi-tui", "pi-agent-core"];
 const below = []; let found = 0;
 (function walk(dir, depth) {
   if (depth > 8) return;
@@ -52,13 +52,12 @@ const below = []; let found = 0;
         const lt = n[0] < floor[0] || (n[0] === floor[0] && (n[1] < floor[1] || (n[1] === floor[1] && n[2] < floor[2])));
         if (lt || v.includes("-")) below.push(full + "@" + v);
       } catch {}
-      continue;
     }
     if (e.name === ".bin" || e.name === ".cache") continue;
     walk(full, depth + 1);
   }
 })(process.env.GLOBAL_DIR + "/@blackbelt-technology", 0);
-if (found === 0) below.push("no @earendil-works pi-coding-agent/pi-ai/pi-tui copy found");
+if (found === 0) below.push("no @earendil-works pi-coding-agent/pi-ai/pi-tui/pi-agent-core copy found");
 console.log(below.join("\n"));
 ')
 if [ -n "$BELOW" ]; then
@@ -66,7 +65,7 @@ if [ -n "$BELOW" ]; then
   echo "$BELOW"
   exit 1
 fi
-echo "Every resolved pi-coding-agent / pi-ai / pi-tui copy is at or above $PI_FLOOR"
+echo "Every resolved pi-coding-agent / pi-ai / pi-tui / pi-agent-core copy is at or above $PI_FLOOR"
 
 # --- mcp.json integrity against the real filesystem (J7, J8) ---------------
 # The dashboard no longer provisions mcp.json (pi sessions reach /mcp through a

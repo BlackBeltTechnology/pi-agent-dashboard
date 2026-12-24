@@ -104,5 +104,11 @@ export interface OAuthRegistryEntry {
    * update-pi-core-1-0-adopt-apis (D8).
    */
   subscription?: boolean;
+  /**
+   * Does pi's provider define an API-key login? `false` for a sign-in-only provider, whose
+   * unconfigured API-key row is hidden. `mapProviders` always sets it; absent = unknown.
+   * See change: update-pi-core-1-11-adopt-apis (D6).
+   */
+  apiKeyLogin?: boolean;
   auth: OAuthLoginFlow;
 }

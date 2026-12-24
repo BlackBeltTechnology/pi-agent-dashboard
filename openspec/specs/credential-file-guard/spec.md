@@ -58,7 +58,7 @@ The two agent directories come from the home directory and `PI_CODING_AGENT_DIR`
 - **THEN** the credential guard does not block the call
 
 ### Requirement: Path tools are blocked on protected credential paths
-The guard SHALL block `read`, `edit`, `write`, `ls`, `find` and `grep` when the canonical target is a protected path. It SHALL also block `grep` when the target is a directory that directly contains a protected file. For `grep`, `find` and `ls`, a missing or empty `path` SHALL be treated as the session's working directory, as pi does, and decided like any other target. Targets SHALL be resolved with the interactive path gate's resolver and canonicaliser, which follows symlinks.
+The guard SHALL block `read`, `edit`, `write`, `ls`, `find` and `grep` when the canonical target is a protected path. It SHALL also block `grep` when the target is a directory that directly contains a protected file. For `grep`, `find` and `ls`, a missing or empty `path` SHALL be treated as the session's working directory, as pi does, and decided like any other target. Targets SHALL be resolved with the interactive path gate's resolver and canonicaliser, which follows symlinks and resolves a path both as pi 1.11.0 and as an older pi does. The guard SHALL block the call when any resulting target is protected.
 
 #### Scenario: Read of the plugin credential file blocked
 - **WHEN** the agent calls `read` with path `~/.pi/agent/plugin-credentials.json`
@@ -80,6 +80,11 @@ The guard SHALL block `read`, `edit`, `write`, `ls`, `find` and `grep` when the 
 #### Scenario: Unrelated read allowed
 - **WHEN** the agent reads `~/.pi/agent/settings.json`
 - **THEN** the credential guard does not block the call
+
+#### Scenario: Symlink whose name starts with @ blocked
+- **GIVEN** `/w/repo/@link` is a symlink to a protected credential file
+- **WHEN** the agent reads `@link` from `/w/repo`
+- **THEN** the call is blocked
 
 ### Requirement: Text rules scan only command-bearing and path-like fields
 The guard's text rules SHALL apply to every tool call, built-in, extension or MCP, but SHALL scan only string values, at any depth, held under a field named `command`, `script`, `code`, `args`, `url`, `path`, `paths`, `file`, `filePath`, `cwd`, `pattern`, `glob`, `out` or `input` (including strings in an array under such a field). String values under any other field name SHALL NOT be scanned.

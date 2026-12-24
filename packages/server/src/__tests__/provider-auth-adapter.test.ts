@@ -272,6 +272,105 @@ describe("device_code event with pi 1.5's optional fields (E68)", () => {
   });
 });
 
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E8, #E9, #E10).
+describe("an info notice stays beside a manual_code prompt (D3)", () => {
+  const terms = { url: "https://policies.example/terms", label: "Terms" };
+  const signIn: FakeStep[] = [
+    { kind: "notify", event: { type: "auth_url", url: "https://accounts.example/auth" } },
+    { kind: "notify", event: { type: "info", message: "Google may log", links: [terms] } },
+  ];
+  const paste = (signal?: AbortSignal): FakeStep => ({
+    kind: "prompt",
+    prompt: { type: "manual_code", message: "Paste the final URL", ...(signal ? { signal } : {}) },
+    continueOnAbort: true,
+  });
+  const message = (started: StartedFlow) => {
+    const { message: text, messageKind: kind } = toFlowStatus(started.flow);
+    return { text, kind };
+  };
+  const none = { text: undefined, kind: undefined };
+
+  it("E8: the URL, the notice, its link and the prompt are all in the status", () => {
+    const { started } = start(createFakeOAuthFlow([...signIn, paste(), { kind: "hang" }]));
+    expect(toFlowStatus(started.flow)).toMatchObject({
+      status: "pending",
+      authUrl: "https://accounts.example/auth",
+      message: "Google may log",
+      messageKind: "info",
+      links: [terms],
+      pending: { kind: "manual_code", message: "Paste the final URL" },
+    });
+  });
+
+  it("E9: answering or aborting the prompt clears the notice", async () => {
+    const answered = start(createFakeOAuthFlow([...signIn, paste(), { kind: "hang" }])).started;
+    answered.flow.resolveInput?.("https://final.example");
+    await flush();
+    expect(message(answered)).toEqual(none);
+    expect(toFlowStatus(answered.flow).pending).toBeUndefined();
+
+    const abort = new AbortController();
+    const aborted = start(createFakeOAuthFlow([...signIn, paste(abort.signal), { kind: "hang" }])).started;
+    expect(message(aborted).kind).toBe("info");
+    abort.abort();
+    await flush();
+    expect(message(aborted)).toEqual(none);
+    expect(toFlowStatus(aborted.flow)).toMatchObject({ status: "pending", authUrl: "https://accounts.example/auth" });
+  });
+
+  it("E9: a newer message replaces the notice and outlives the prompt, even with equal text", async () => {
+    for (const text of ["Finishing", "Google may log"]) {
+      const abort = new AbortController();
+      const fake = createFakeOAuthFlow([...signIn, paste(abort.signal), { kind: "hang" }]);
+      const { started } = start(fake);
+      fake.interaction?.notify({ type: "progress", message: text });
+      abort.abort();
+      await flush();
+      expect(message(started)).toEqual({ text, kind: "progress" });
+    }
+  });
+
+  it("E9: a second manual_code prompt starts without the notice", async () => {
+    const { started } = start(createFakeOAuthFlow([...signIn, paste(), paste(), { kind: "hang" }]));
+    started.flow.resolveInput?.("bad");
+    await flush();
+    expect(toFlowStatus(started.flow).pending?.kind).toBe("manual_code");
+    expect(message(started)).toEqual(none);
+  });
+
+  it("E10: any other prompt clears the notice at once", () => {
+    const prompts: Array<Extract<FakeStep, { kind: "prompt" }>["prompt"]> = [
+      { type: "text", message: "Domain?" },
+      { type: "secret", message: "Key?" },
+      { type: "select", message: "Which?", options: [{ id: "a", label: "A" }] },
+    ];
+    for (const prompt of prompts) {
+      const { started } = start(createFakeOAuthFlow([...signIn, { kind: "prompt", prompt }, { kind: "hang" }]));
+      expect(toFlowStatus(started.flow).pending?.kind).toBe(prompt.type);
+      expect(message(started), prompt.type).toEqual(none);
+    }
+  });
+
+  it("E10: a flow that ends while the prompt is still pending leaves no notice", async () => {
+    let finish: () => void = () => {};
+    const { started } = start({
+      name: "Races its own prompt",
+      login: (interaction: Parameters<FakeOAuthFlow["login"]>[0]) => {
+        interaction.notify({ type: "info", message: "Google may log" });
+        void interaction.prompt({ type: "manual_code", message: "Paste" }).catch(() => {});
+        return new Promise((resolve) => {
+          finish = () => resolve({ type: "oauth", refresh: "r", access: "a", expires: 1 });
+        });
+      },
+    } as unknown as FakeOAuthFlow);
+    expect(message(started).kind).toBe("info");
+    finish();
+    await started.settled;
+    expect(toFlowStatus(started.flow).status).toBe("complete");
+    expect(message(started)).toEqual(none);
+  });
+});
+
 describe("cancellation", () => {
   it("X5: a mid-poll abort stores 'Cancelled', never pi-ai's own string", async () => {
     const fake = deviceCodeFlow({ expiresInSeconds: 900 });

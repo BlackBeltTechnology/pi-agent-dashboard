@@ -4,7 +4,7 @@ import nodePath from "node:path";
 import { parseAgentPathGate, resolveAgentPathGate } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { describe, expect, it, vi } from "vitest";
 import type { GatePrompter } from "../handler.js";
-import { defaultResolveEnv } from "../resolve.js";
+import { defaultResolveEnv, type ResolveEnv } from "../resolve.js";
 import { createYoloLink } from "../yolo-link.js";
 import { denied, dyn, harness, tick } from "./helpers/handler-harness.js";
 
@@ -677,5 +677,124 @@ describe("path-gate × YOLO precedes recent-denial (#1115, change: harden-path-a
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// `@/x/f` names `/y/x/f` for pi 1.11.0 (`/w/repo/@` links to `/y`) and `/x/f` for an older pi.
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E14, #X7).
+describe("path-gate handler — a path the two pi generations read differently (D8)", () => {
+  const env: ResolveEnv = {
+    path: nodePath.posix,
+    platform: "linux",
+    homeDir: "/h",
+    realpathSync: (p) => {
+      if (p === "/w/repo/@") return "/y";
+      if (["/", "/w", "/w/repo", "/w/other", "/x", "/y"].includes(p)) return p;
+      throw new Error("ENOENT");
+    },
+    exists: () => false,
+    isDirectory: () => false,
+  };
+  const asked = (h: ReturnType<typeof harness>) => h.selects.map((s) => s.metadata.path);
+  const outcomes = (h: ReturnType<typeof harness>) =>
+    h.logs.map((l) => /^\[path-gate\] (\S+) .*path=(\S+)/.exec(l)?.slice(1, 3).join(" ")).filter((l) => !l?.startsWith("asked"));
+
+  it.each(["read", "write", "edit"])("E14 allow + allow runs a %s after two prompts, one record per target", async (tool) => {
+    const h = harness({ env, answers: ["Allow once", "Allow once"] });
+    expect(await h.call(tool, "@/x/f")).toBeUndefined();
+    expect(asked(h)).toEqual(["/y/x/f", "/x/f"]);
+    expect(outcomes(h)).toEqual(["allowed-once /y/x/f", "allowed-once /x/f"]);
+    expect(h.counters).toMatchObject({ asked: 2, blocked: 0, inRoot: 0 });
+  });
+
+  it("E14 allow + deny blocks after two prompts; deny blocks after one", async () => {
+    const second = harness({ env, answers: ["Allow once", "Deny"] });
+    expect((await second.call("read", "@/x/f"))?.reason).toContain("path-gate: denied");
+    expect(outcomes(second)).toEqual(["allowed-once /y/x/f", "denied /x/f"]);
+    expect(second.counters.blocked).toBe(1);
+
+    const first = harness({ env, answers: ["Deny"] });
+    expect((await first.call("read", "@/x/f"))?.reason).toContain("path-gate: denied");
+    expect(asked(first)).toEqual(["/y/x/f"]);
+  });
+
+  it("E14 a grant for the first target leaves one prompt, for the second", async () => {
+    const h = harness({ env, answers: ["Allow once"] });
+    h.deps.getGrants = () => ["/y/x"];
+    expect(await h.call("read", "@/x/f")).toBeUndefined();
+    expect(asked(h)).toEqual(["/x/f"]);
+  });
+
+  it("a grant saved for the first target covers the second", async () => {
+    // The older reading's `/x` is itself a link below the directory the first grant names.
+    const nested: ResolveEnv = {
+      ...env,
+      realpathSync: (p) => {
+        if (p === "/w/repo/@") return "/w/other";
+        if (p === "/x") return "/w/other/x/deep";
+        return env.realpathSync(p);
+      },
+    };
+    const h = harness({ env: nested, answers: ["Always allow /w/other/x…"], confirms: [true] });
+    expect(await h.call("read", "@/x/f")).toBeUndefined();
+    expect(asked(h)).toEqual(["/w/other/x/f"]);
+    expect(h.grantCalls).toHaveLength(1);
+  });
+
+  it("E14 YOLO passes the first target and does not admit a previously refused second", async () => {
+    const h = dyn({ env });
+    h.deps.yoloDecide = async (r) => (r.path.startsWith("/x/") ? "refused" : "auto-allow");
+    expect((await h.call("read", "@/x/f"))?.reason).toContain("yolo-refused");
+    expect(outcomes(h)).toEqual(["yolo-allowed /y/x/f", "yolo-refused /x/f"]);
+    expect(h.selects).toHaveLength(0);
+  });
+
+  it("a recent denial of the second target blocks before the first is asked", async () => {
+    const h = harness({ env, answers: ["Deny"] });
+    await h.call("read", "/x/g");
+    expect((await h.call("read", "@/x/f"))?.reason).toContain("recently-denied");
+    expect(asked(h)).toEqual(["/x/g"]);
+  });
+
+  it("X7 one timeout bounds both prompts, and a parallel call's prompt waits for it", async () => {
+    const h = harness({ env, answers: ["hang", "hang", "Allow once"] });
+    const answer = new Map<string, (v: string) => void>();
+    const select = h.deps.prompter.select;
+    h.deps.prompter.select = (a) =>
+      Promise.race([select(a), new Promise<string>((resolve) => answer.set(String(a.metadata.path), resolve))]);
+
+    const both = h.call("read", "@/x/f");
+    await tick();
+    const parallel = h.call("read", "/w/other/p.txt");
+    await tick();
+    h.advance(100_000);
+    answer.get("/y/x/f")?.("Allow once");
+    await tick();
+    expect(asked(h)).toEqual(["/y/x/f", "/x/f"]);
+    h.advance(19_999);
+    await tick();
+    expect(asked(h)).toHaveLength(2); // still open, the parallel call still waits
+    h.advance(1);
+    expect((await both)?.reason).toContain("path-gate: timeout");
+    expect(h.cancelled).toEqual(["p2"]);
+    expect(await parallel).toBeUndefined();
+    expect(asked(h)).toEqual(["/y/x/f", "/x/f", "/w/other/p.txt"]);
+  });
+
+  it("a budget that runs out while the first grant is being saved asks nothing more", async () => {
+    let finish: (r: { ok: boolean }) => void = () => {};
+    const h = harness({ env, answers: ["Always allow /y/x…"], confirms: [true], grant: () => new Promise((r) => { finish = r; }) });
+    const call = h.call("read", "@/x/f");
+    await tick();
+    h.advance(120_000);
+    finish({ ok: true });
+    expect((await call)?.reason).toContain("path-gate: timeout");
+    expect(asked(h)).toEqual(["/y/x/f"]);
+    // The second target was never shown, so it is not remembered as refused.
+    expect(outcomes(h)).toContain("timeout /x/f");
+    const again = h.call("read", "/x/f");
+    await tick();
+    expect(asked(h)).toEqual(["/y/x/f", "/x/f"]);
+    await again;
   });
 });

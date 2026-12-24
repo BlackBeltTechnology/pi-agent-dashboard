@@ -45,12 +45,14 @@ export const FLOW_TYPE_HINT: Readonly<Record<string, "auth_code" | "device_code"
   // Radius login starts with a browser/device `select`, like Codex.
   // See change: add-radius-provider-login.
   radius: "auth_code",
+  // Google AI Ultra opens the browser. See change: update-pi-core-1-11-adopt-apis (D2).
+  "google-ai-ultra": "auth_code",
 };
 
 /** The slice of pi-ai's `Provider` this module consumes. */
 interface PiProviderLike {
   id: string;
-  auth?: { oauth?: OAuthLoginFlow };
+  auth?: { oauth?: OAuthLoginFlow; apiKey?: unknown };
 }
 
 /**
@@ -121,6 +123,9 @@ export function mapProviders(
     // pi's OAuth `isSubscription`; absent → false (an account sign-in).
     // See change: update-pi-core-1-0-adopt-apis (D8).
     subscription: p.auth.oauth.isSubscription === true,
+    // False when pi can only sign in to this provider (no API-key login).
+    // See change: update-pi-core-1-11-adopt-apis (D6).
+    apiKeyLogin: p.auth.apiKey != null,
     auth: p.auth.oauth,
   }));
 }

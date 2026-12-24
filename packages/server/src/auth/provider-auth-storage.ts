@@ -662,6 +662,7 @@ export function _buildAuthStatus(
 
   // OAuth rows from the runtime registry.
   const registryIds = new Set<string>();
+  const signInOnlyIds = new Set(oauthEntries.filter((e) => e.apiKeyLogin === false).map((e) => e.id));
   for (const entry of oauthEntries) {
     registryIds.add(entry.id);
     pushOAuthRow(entry.id, entry.name, entry.flowType, entry.subscription);
@@ -709,6 +710,10 @@ export function _buildAuthStatus(
       hasStoredKey ||
       !!entry.ambient ||
       (entry.configured && entry.source != null && entry.source !== "stored");
+    // pi cannot use a key for a sign-in-only provider, and a saved one blocks the real
+    // sign-in: offer no row, but keep a configured one so its key can be removed.
+    // See change: update-pi-core-1-11-adopt-apis (D6).
+    if (!rowConfigured && signInOnlyIds.has(entry.id)) continue;
 
     // D7 — an environment credential pi resolves ITSELF, with no key variable
     // (e.g. Anthropic workload identity federation), counts as authenticated

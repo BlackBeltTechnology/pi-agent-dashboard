@@ -18,7 +18,7 @@ interface SentMessage {
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-class FakePi {
+export class FakePi {
   readonly tools = new Map<string, TeamToolDef>();
   readonly registerOrder: string[] = [];
   active: string[] = ["read", "bash", "edit", "write"];
@@ -85,8 +85,11 @@ class FakePi {
     this.sent.push({ message, options });
   }
 
-  get ctx(): { isIdle: () => boolean; sessionManager: { getSessionFile: () => string | undefined } } {
-    return { isIdle: () => this.idle, sessionManager: { getSessionFile: () => this.sessionFile } };
+  /** `ctx.cwd` of the fired events (absent unless a test sets it). */
+  cwd: string | undefined;
+
+  get ctx(): { cwd?: string; isIdle: () => boolean; sessionManager: { getSessionFile: () => string | undefined } } {
+    return { ...(this.cwd === undefined ? {} : { cwd: this.cwd }), isIdle: () => this.idle, sessionManager: { getSessionFile: () => this.sessionFile } };
   }
 
   /** Fire a pi event at every registered handler; returns the handlers' results. */

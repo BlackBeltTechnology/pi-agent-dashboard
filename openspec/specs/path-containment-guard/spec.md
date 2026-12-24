@@ -130,7 +130,7 @@ A tool call whose tool name exactly equals (case-sensitively) an entry of the de
 
 The guard SHALL check every `read`, `write`, `edit`, `grep`, `find` and `ls` call before the tool executes.
 
-- **Resolving the target.** The guard SHALL resolve the target path by the rules the tool itself applies to its path argument: home-directory expansion, a leading `@` marker, Unicode-space normalisation, `file://` URLs, Windows shell-path forms on Windows, and resolution against the session working directory. For `read`, it SHALL also apply the tool's filename-variant fallback.
+- **Resolving the target.** The guard SHALL resolve the target path by the rules the tool itself applies to its path argument: home-directory expansion, `file://` URLs, Windows shell-path forms on Windows, and resolution against the session working directory. Because pi changed these rules in 1.11.0 and a session may run an older pi, the target SHALL be resolved both ways: as pi 1.11.0 does (the path as written, keeping a leading `@` and Unicode spaces; for a tool that needs an existing entry, the first of pi's candidate spellings that names an entry, else the path as written) and as pi before 1.11.0 does (a leading `@` removed, Unicode spaces turned into plain ones, and for `read` the filename-variant fallback).
 - **Absent path.** For `grep`, `find` and `ls`, a path argument that is absent, empty or `null` SHALL be treated as the session working directory, as those tools do.
 - **Canonicalising.** The guard SHALL then canonicalise the target to the location the tool would actually open or create:
   - existing path components SHALL be resolved through their real path;
@@ -138,7 +138,8 @@ The guard SHALL check every `read`, `write`, `edit`, `grep`, `find` and `ls` cal
   - link text SHALL be resolved component by component from the link's real parent directory, as the operating system resolves it.
 - **Allowed roots.** Each allowed root SHALL be canonicalised the same way, so that a symlinked root admits the paths it resolves to.
 - **Containment.** Containment SHALL be decided component by component, never by string prefix. An exact match SHALL be tried first. Case-insensitive comparison SHALL be used only when the target's volume folds case.
-- **Outcome.** A call whose canonical target lies within some allowed root SHALL proceed. Any other call SHALL be rejected with the reason `path_outside_roots`.
+- **Lookup failure.** A lookup that fails for another reason than a missing entry SHALL select that spelling, as pi does.
+- **Outcome.** A call SHALL proceed when every canonical target lies within some allowed root. Any other call SHALL be rejected with the reason `path_outside_roots`.
 
 The session working directory SHALL NOT itself be an allowed root unless it lies within a configured one.
 
@@ -209,6 +210,16 @@ The guard SHALL decide on the arguments as its handler receives them. Argument r
 - **GIVEN** `allowedRoots` is `["/w/Repo"]` on a case-sensitive volume
 - **WHEN** the agent reads `/w/repo/a.ts`
 - **THEN** the read SHALL be rejected
+
+#### Scenario: A leading @ cannot hide an escaping symlink
+- **GIVEN** `allowedRoots` is `["/w/repo"]`, the working directory is `/w/repo` and `/w/repo/@link` is a symlink to `/w/other`
+- **WHEN** the agent lists `@link`
+- **THEN** the call SHALL be rejected with the reason `path_outside_roots`
+
+#### Scenario: The older reading of a leading @ is still rejected
+- **GIVEN** `allowedRoots` is `["/w/repo"]` and the working directory is `/w/repo`
+- **WHEN** the agent writes `@/etc/hosts`
+- **THEN** the write SHALL be rejected with the reason `path_outside_roots`
 
 ### Requirement: Allowed decisions stay cheap
 
