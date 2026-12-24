@@ -8019,8 +8019,16 @@ path source                → resolved absolute path
 #### Package health cleanup (settings.json rot)
 
 - Scanner: `scanPackageHealth` (`packages/server/src/package/package-health-scanner.ts`). Scans global `packages[]` only. Statuses `ok` | `stale-npm` | `missing-path` | `duplicate`.
-- Routes: `GET /api/packages/health` → `{entries, summary}`; `POST /api/packages/cleanup {drop}` (`packages/server/src/routes/package-health-routes.ts`). Backup `settings.json.<ISO-ts>.bak` before write. Server never auto-removes.
+- Routes: `GET /api/packages/health` → `{entries, summary, missingBridges}`; `POST /api/packages/cleanup {drop}`; `POST /api/packages/restore-bridges` (no body) → `{restored, backupPath}` (`packages/server/src/routes/package-health-routes.ts`). Backup `settings.json.<ISO-ts>.bak` before write. Server never auto-removes.
+- `missingBridges: {pluginId, path}[]` — bridge in `dashboardPluginBridges`, file exists, absent from global `packages[]`. Empty under `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`.
+- `POST /api/packages/restore-bridges` — tier `operate`. Adds missing bridge entries back to `packages[]`. Nothing missing → no write. Invalid JSON → 500, file unchanged.
+- `POST /api/packages/restore-bridges` write goes through `withPiSettingsLock` (pi lock). Keeps symlink + file mode.
+- UI: Settings → Add-ons → Needs attention → Restore. Then reload sessions.
+- Doctor row "Plugin bridges" (`packages/server/src/package/plugin-bridge-doctor.ts`).
+- No automatic repair while server runs; startup reconcile unchanged.
 - Boot: one log line `[package-health] …` to `server.log` when issues exist. Log-only.
+
+See change: warn-missing-plugin-bridges.
 
 See FAQ: How do I clean up stale entries from settings.json?
 
@@ -10343,6 +10351,21 @@ See change: add-electron-local-agent-browser.
 No kb dependency. No pi extension.
 Published by hand; not in `publish.yml` `PACKAGES`.
 Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-format.
+
+## CLI Package: tix
+
+`packages/tix` (`@blackbelt-technology/tix`). Bin `tix` → `bin/tix.mjs`. Thin CLI over `tix-api`; no ticket logic. Node `>=22.19.0`.
+- One command = one `tix-api/api` operation. Imports only `tix-api` + `tix-api/api`.
+- `child_process` only in `src/cli/exec.ts` (`interactive` editor, `background` detached Node script). Guard: `src/cli/__tests__/boundary.test.ts`.
+- `main.ts`: `main(line, ctx)` → exit code. `commands.ts` `COMMANDS` table. `context.ts` injects API, env, exec, cwd, clock, streams.
+- `--json`: one envelope per command, `{"v":1,"ok","command","result"|"error"}`. Warnings → stderr.
+- Exit codes: 0 ok, 1 domain error, 2 `usage`, 3 `lock-busy`, 4 `external-tool`, 5 `io`.
+- Result/error JSON Schemas: `cli-schemas/<name>@1.json` (export `./cli-schemas/*`); `common@1.json` beside them. Version 1 adds optional fields only.
+- Root mode: `--root <dir>` / `TIX_ROOT` → `<dir>/tickets/`, no git. `init`, `resolve`, `fetch`, `--base` need git.
+- Outdated check: `update.ts` `outdatedWarning` reads per-user cache, refreshes once per 24 h, never waited for. `update-check.ts` runs as background process: one GET npm dist-tags, 5 s limit, cache file written. Off with `TIX_NO_UPDATE_CHECK=1`, `--root`, CI.
+- Skill `ticket-cycle` lives here: `packages/tix/.pi/skills/ticket-cycle/` (`SKILL.md`, `references/commands.md`, `references/format.md`).
+- Publish: manual, after `tix-api`, same version. `tix-api` dep pinned exact; `scripts/sync-versions.js` keeps pin.
+- See change: ticket-handler-cli.
 
 ## Bundled Package: deck3d
 

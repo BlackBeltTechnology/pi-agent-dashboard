@@ -11,6 +11,7 @@ sudo apt-get install -y \
   build-essential \
   curl \
   git \
+  git-lfs \
   openssh-server \
   python3 \
   ca-certificates \

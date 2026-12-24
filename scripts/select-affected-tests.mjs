@@ -37,7 +37,7 @@ import { resolveDiff } from "./test-selection/git-diff.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(HERE, "test-selection");
 /** OS-pool packages when `os-pool.json` itself cannot be read (spec: unreadable data never empties the pool). */
-export const FALLBACK_OS_POOL_PACKAGES = ["packages/blender"];
+export const FALLBACK_OS_POOL_PACKAGES = ["packages/blender", "packages/ticket-cycle-extension"];
 const TEST_FILE_RE = /\.test\.(?:ts|tsx|mts|js|mjs)$/;
 
 function parseArgs(argv) {

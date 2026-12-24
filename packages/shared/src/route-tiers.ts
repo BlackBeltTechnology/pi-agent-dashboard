@@ -411,6 +411,7 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/packages/install", tier: "operate" },
   { method: "POST", path: "/api/packages/move", tier: "operate" },
   { method: "POST", path: "/api/packages/remove", tier: "operate" },
+  { method: "POST", path: "/api/packages/restore-bridges", tier: "operate" },
   // pi-settings-full-coverage: moves a plain-text API key into auth.json (a credential write).
   { method: "POST", path: "/api/pipeline-trust/requests", tier: "operate" },
   { method: "POST", path: "/api/pipeline-trust/requests/:id/native-result", tier: "operate" },

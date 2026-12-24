@@ -261,7 +261,8 @@ Columns: Required tier = `ROUTE_TIERS` value (enforced only for device/session c
 | PUT | `/api/tls/acme/:sourceId` | `packages/server/src/routes/acme-routes.ts:88` | operate + `networkGuard` | Y | config |
 | DELETE | `/api/tls/acme/:sourceId` | `packages/server/src/routes/acme-routes.ts:127` | operate + `networkGuard` | Y | config |
 | PUT | `/api/tls/acme/:sourceId/credentials` | `packages/server/src/routes/acme-routes.ts:146` | operate + `[networkGuard, manageGuard]` | Y | secrets/credentials, config |
-| POST | `/api/packages/cleanup` | `packages/server/src/routes/package-health-routes.ts:75` | operate | Y | exec/spawn |
+| POST | `/api/packages/cleanup` | `packages/server/src/routes/package-health-routes.ts:98` | operate | Y | exec/spawn |
+| POST | `/api/packages/restore-bridges` | `packages/server/src/routes/package-health-routes.ts:81` | operate | Y | exec/spawn |
 | POST | `/api/addons/:featureId/toggle` | `packages/server/src/routes/addons-routes.ts:168` | operate + `networkGuard` | Y | exec/spawn |
 | GET | `/api/model-proxy/api-keys` | `packages/server/src/routes/model-proxy-api-key-routes.ts:37` | operate + `networkGuard` | N | secrets/credentials |
 | POST | `/api/model-proxy/api-keys` | `packages/server/src/routes/model-proxy-api-key-routes.ts:62` | operate + `networkGuard` | Y | secrets/credentials |

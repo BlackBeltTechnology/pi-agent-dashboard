@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-not-a-ticket-repo@1.json",
+  "title": "Details of the error not-a-ticket-repo",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "root": {
+      "type": "string"
+    }
+  }
+}

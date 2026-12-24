@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "link@1.json",
+  "title": "Result of tix link",
+  "type": "object",
+  "required": [
+    "ticket",
+    "warnings"
+  ],
+  "properties": {
+    "ticket": {
+      "$ref": "common@1.json#/$defs/ticket"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    }
+  }
+}

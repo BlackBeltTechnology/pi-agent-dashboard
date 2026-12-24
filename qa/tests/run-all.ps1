@@ -20,6 +20,7 @@ $tests = @(
     "55-keychain-windows.ps1",   # Windows Credential Manager holds the data key, vault migrated, decodes after restart (#E92); exit 77 = non-interactive session. See change: encrypt-credentials-at-rest.
     "38-poll-cost.ps1"   # the scan never lists the bridge-auto-started server PID (#X11); exit 77 = SKIP when the server was not bridge-started. See change: optimize-polling-hot-paths.
     "44-photocraft.ps1",   # pi-photocraft install (no TS loader), real release provisioning cacheHit false->true, exec + MCP handshake (#E36). Needs network. See change: add-photocraft-plugin.
+    "79-tix-smoke.ps1",   # packed tix + tix-api installed globally, LFS round trip, LF line ends, person from USERNAME (#E70); exit 77 = nothing to install from. See change: ticket-handler-cli.
     "72-preview-pool-lazy-listeners.ps1"   # default tier-3 pool: zero listeners in 18600-18699 at boot (loopback + wildcard bind) and after a loopback mint; one lazy listener per LAN-IP capability, closed when it ends (#RE14). See change: enable-remote-preview-origins-by-default.
 )
 

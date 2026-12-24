@@ -13,7 +13,6 @@
     "access": "public"
   },
   "keywords": [
-    "pi-package",
     "tickets",
     "issue-tracking",
     "json-schema"
@@ -37,16 +36,10 @@
     "./templates/*": "./templates/*",
     "./package.json": "./package.json"
   },
-  "pi": {
-    "skills": [
-      ".pi/skills/ticket-cycle"
-    ]
-  },
   "files": [
     "dist/",
     "schemas/",
     "templates/",
-    ".pi/skills/",
     "README.md",
     "!dist/**/__tests__",
     "!**/AGENTS.md",

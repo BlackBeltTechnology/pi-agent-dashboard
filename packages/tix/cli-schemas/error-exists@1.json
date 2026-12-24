@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-exists@1.json",
+  "title": "Details of the error exists",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    }
+  }
+}

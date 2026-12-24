@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "init@1.json",
+  "title": "Result of tix init",
+  "type": "object",
+  "required": [
+    "root",
+    "created",
+    "updated",
+    "skipped",
+    "warnings"
+  ],
+  "properties": {
+    "root": {
+      "type": "string"
+    },
+    "created": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Repo-relative paths."
+    },
+    "updated": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    }
+  }
+}

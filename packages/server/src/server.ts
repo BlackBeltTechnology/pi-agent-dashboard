@@ -297,6 +297,7 @@ import { createOpenSpecGroupStore, joinGroupIdsToOpenSpecData } from "./openspec
 import { fetchPackageMeta } from "./package/npm-search-proxy.js";
 import { logPackageHealthAtBoot } from "./package/package-health-scanner.js";
 import { type OperationResult, PackageManagerWrapper } from "./package/package-manager-wrapper.js";
+import { buildPluginBridgeDoctorCheck } from "./package/plugin-bridge-doctor.js";
 import { setProbeSelfPort } from "./package/provider-probe.js";
 import { type BrowserGateway, createBrowserGateway } from "./pairing/browser-gateway.js";
 import { createDeviceTokenServices } from "./pairing/device-token-services.js";
@@ -3513,17 +3514,22 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   let runtimeHealthForDoctor: (() => RuntimeHealth) | null = null;
   registerDoctorRoutes(fastify, {
     // See change: electron-runtime-overlay-updates (task 9.2).
-    extraChecks: () =>
-      runtimeHealthForDoctor
-        ? [
-            buildRuntimeDoctorCheck({
-              health: runtimeHealthForDoctor(),
-              piVersion: resolvedPiVersion(),
-              mismatches: extensionReloadGuard.mismatches(),
-              bundledIntact: bundledFallbackIntact(),
-            }),
-          ]
-        : [],
+    extraChecks: () => {
+      const bridges = buildPluginBridgeDoctorCheck();
+      return [
+        ...(runtimeHealthForDoctor
+          ? [
+              buildRuntimeDoctorCheck({
+                health: runtimeHealthForDoctor(),
+                piVersion: resolvedPiVersion(),
+                mismatches: extensionReloadGuard.mismatches(),
+                bundledIntact: bundledFallbackIntact(),
+              }),
+            ]
+          : []),
+        ...(bridges ? [bridges] : []),
+      ];
+    },
   });
   registerPushRoutes(fastify, { getPush: () => pushService });
   registerToolRoutes(fastify, { registry: getDefaultRegistry(), networkGuard });

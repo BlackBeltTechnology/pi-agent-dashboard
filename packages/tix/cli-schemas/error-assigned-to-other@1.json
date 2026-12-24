@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-assigned-to-other@1.json",
+  "title": "Details of the error assigned-to-other",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "assignee": {
+      "type": "string"
+    },
+    "worktree": {
+      "type": "string"
+    }
+  }
+}

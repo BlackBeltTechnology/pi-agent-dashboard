@@ -7,3 +7,7 @@ Adds `syncPluginBridges(plugins{pluginId,bridgePath,enabled}, opts)`: deregister
 Path mismatch: `registerPluginBridge` takes over (booting server owns the key; one server per HOME), even when the old path is on disk. Never returns `conflict`. Escape hatch leaves `packages[]` + ownership untouched; next normal boot swaps the stale owned entry.
 
 `reconcilePluginBridgePackages` skips a bridge whose file is missing: warns, summary action `"missing"`, no write.
+
+## missing-bridges (warn-missing-plugin-bridges)
+
+`findMissingPluginBridges(settings)`: managed bridge, file exists, absent from `packages[]` → `{pluginId,path}[]`; `[]` under `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`. `restoreMissingPluginBridges(settings)` → new settings + `restored`; pure, caller writes.

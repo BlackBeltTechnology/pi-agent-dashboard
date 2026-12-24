@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-unknown-value@1.json",
+  "title": "Details of the error unknown-value",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "value": {
+      "type": "string"
+    },
+    "current": {
+      "type": "string",
+      "description": "Set when `value` is a former name."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "help@1.json",
+  "title": "Result of tix --help",
+  "type": "object",
+  "required": [
+    "help"
+  ],
+  "properties": {
+    "help": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "name": "@blackbelt-technology/tix",
+  "version": "0.12.1",
+  "description": "tix: git-native tickets on the command line, for people, scripts and agents. Ships the ticket-cycle skill.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/tix"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "tickets",
+    "issue-tracking",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "bin": {
+    "tix": "./bin/tix.mjs"
+  },
+  "exports": {
+    "./cli-schemas/*": "./cli-schemas/*",
+    "./package.json": "./package.json"
+  },
+  "pi": {
+    "skills": [
+      ".pi/skills/ticket-cycle"
+    ]
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "cli-schemas/",
+    ".pi/skills/",
+    "README.md",
+    "!dist/**/__tests__",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/tsc7.mjs -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blackbelt-technology/tix-api": "0.12.1"
+  },
+  "devDependencies": {
+    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "2.9.0"
+  }
+}

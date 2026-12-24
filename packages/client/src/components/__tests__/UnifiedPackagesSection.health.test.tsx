@@ -77,6 +77,7 @@ beforeEach(() => {
 			if (healthStatus !== 200) return new Response("{}", { status: healthStatus });
 			return json(healthResponses.length > 1 ? healthResponses.shift() : healthResponses[0]);
 		}
+		if (url.includes("/api/packages/restore-bridges")) return json({ restored: [], backupPath: "" });
 		if (url.includes("/api/packages/cleanup")) {
 			return json({ before: 3, after: 1, dropped: JSON.parse(String(init?.body)).drop, backupPath: "/x.bak" });
 		}
@@ -146,6 +147,18 @@ describe("UnifiedPackagesSection — Issues tab", () => {
 		expect(JSON.parse(String(cleanups[0][1].body))).toEqual({ drop: ["npm:gone"] });
 		expect(installedRefresh).toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByTestId("package-health-panel")).toBeNull());
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("Needs attention"));
+	});
+
+	// See change: warn-missing-plugin-bridges.
+	it("counts missing plugin bridges; Restore posts once, refreshes and asks for a restart", async () => {
+		healthResponses = [{ ...healthy, missingBridges: [{ pluginId: "flows", path: "/x/flows.ts" }] }, healthy];
+		render(<UnifiedPackagesSection />);
+		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("Needs attention1"));
+		openIssues();
+		fireEvent.click(await screen.findByTestId("pkg-health-restore-bridges"));
+		await screen.findByTestId("pkg-health-restart-banner");
+		expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("/api/packages/restore-bridges"))).toHaveLength(1);
 		await waitFor(() => expect(screen.getByTestId("addons-tab-issues").textContent).toBe("Needs attention"));
 	});
 

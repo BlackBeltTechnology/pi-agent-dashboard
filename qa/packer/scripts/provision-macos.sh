@@ -30,7 +30,8 @@ fi
 echo "Homebrew: $(brew --version | head -1)"
 
 echo "=== Installing git via Homebrew ==="
-brew install git
+# git-lfs: 79-tix-smoke.sh. See change: ticket-handler-cli.
+brew install git git-lfs
 
 echo "=== Running common provisioner (nvm + Node.js) ==="
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

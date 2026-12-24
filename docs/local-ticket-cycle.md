@@ -1,8 +1,8 @@
 # Local ticket cycle — openspec changes `ticket-handler-cli`, `add-ticket-api`, `add-ticket-common-format`
 
-Status: **openspec changes proposed, not implemented** —
-[`ticket-handler-cli`](../openspec/changes/ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
-[`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) (operations + search in `@blackbelt-technology/tix-api`),
+Status: **`add-ticket-common-format` and `tix` CLI built; `add-ticket-api` proposed** —
+[`ticket-handler-cli`](../openspec/changes/archive/2026-12-23-ticket-handler-cli/proposal.md) (`tix` CLI + lifecycle skill in `packages/tix`),
+[`add-ticket-api`](../openspec/changes/archive/2026-12-23-add-ticket-api/proposal.md) (operations + search in `@blackbelt-technology/tix-api`),
 [`add-ticket-common-format`](../openspec/changes/archive/2026-12-22-add-ticket-common-format/proposal.md) (format core + schema templates in `packages/tix-api`).
 This is the extended design: lifecycle, CLI surface and decision history. Where details differ, the changes' `design.md` and specs win.
 
@@ -114,7 +114,7 @@ Format, file naming and LFS policy: [Ticket common → Attachments](ticket-commo
 
 ## Relation to the other designs
 - [Ticket common](ticket-common.md) specifies the data; `tix`, `ticket_search` and the board read and write only that format through the API.
-- [`add-ticket-api`](../openspec/changes/add-ticket-api/proposal.md) owns the operations and the search index; `tix` wraps them, `ticket_search` and the board call them directly.
+- [`add-ticket-api`](../openspec/changes/archive/2026-12-23-add-ticket-api/proposal.md) owns the operations and the search index; `tix` wraps them, `ticket_search` and the board call them directly.
 - The [Jira import](https://github.com/BlackBeltTechnology/judo-ng/blob/develop/docs/jira-ticket-mirror.md) produces the same format once; imported tickets are ordinary tickets for `tix`. After cutover nothing in `tickets/` is read-only. The import gate: `import-jira-tickets` merges only after a release containing the ticket packages (and after `ticket_handling` / `tix-api` / `tix` are published).
 
 ## Open questions
@@ -129,7 +129,7 @@ Format questions (key scheme, submodules, derived state, kb crowding/search, spe
 An earlier variant kept Jira as the source of truth and pushed git events to it from CI (branch pushed → In Progress, PR opened → remote link, PR merged → comment, change archived → summary comment + Done). Dropped: nothing writes to Jira, and the JNG project is frozen read-only after the import.
 
 ## Next steps
-All planned, none implemented yet. Shipping order (dependencies in each change's `dependencies.yaml`):
+`tix` CLI built. Rest planned. Shipping order (dependencies in each change's `dependencies.yaml`):
 1. `add-ticket-common-format` (wave 1): `packages/tix-api` with schemas, templates, format core (root export), format skill section; no CLI.
 2. `add-ticket-api` (wave 2): `./api` operations, search index, repo setup (`initTickets`), `ticket-api` / `ticket-operations` / `ticket-repo-setup`.
 3. `ticket-handler-cli` (wave 3): `packages/tix` CLI + lifecycle skill. In parallel: `add-ticket-handling-tool` (`packages/ticket-cycle-extension`, `ticket_handling` / `ticket_search`) and `add-ticket-boardui` (`packages/ticket-boardui-plugin`, read-only board).
