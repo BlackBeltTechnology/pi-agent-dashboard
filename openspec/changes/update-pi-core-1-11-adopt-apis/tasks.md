@@ -14,7 +14,7 @@
 - [x] 2.2 Root and `packages/*/package.json`: pi peers `>=1.11.0`, devDependencies `^1.11.0`, including `pi-agent-core` in `packages/context-manager` and `packages/extension`
 - [x] 2.3 `docker/Dockerfile` and both installs in `.github/workflows/ci-e2e-browser.yml`; test `packages/shared/src/__tests__/e2e-browser-workflow-contract.test.ts` (exemplar: itself). Triple: three pins `1.11.0` · contract test · equal, and one at `1.8.0` fails (test-plan #E5)
 - [x] 2.4 `scripts/verify-release-deps.mjs`: `minVersion` `1.11.0`, `pi-agent-core` in `GOVERNED_PI_PACKAGES`; update its sidecar
-- [ ] 2.5 `qa/tests/01-install.sh`: `PI_FLOOR` `1.11.0` and `pi-agent-core` in the package list (exemplar: the script's floor check); update `qa/tests/AGENTS.md`. Triple: clean VM install · the script · exit 0 with all four packages at or above `1.11.0` (test-plan #X5)
+- [x] 2.5 `qa/tests/01-install.sh`: `PI_FLOOR` `1.11.0` and `pi-agent-core` in the package list (exemplar: the script's floor check); update `qa/tests/AGENTS.md`. Triple: clean VM install · the script · exit 0 with all four packages at or above `1.11.0` (test-plan #X5)
 - [x] 2.6 `pnpm-workspace.yaml`: four overrides (`pi-agent-core` is new), its comment, and the eight release-age exclusions
 - [x] 2.7 Raise `minimatch` to `^11.0.13` in `packages/shared` and `packages/extension`. Refresh `pnpm-lock.yaml` with every pi package at exactly `1.11.0`; `pnpm install --frozen-lockfile` passes
 - [x] 2.8 Update the floor statements in `packages/context-manager/src/blackhole/` (`FORK.md`, `FORK.md.AGENTS.md`, `hooks/compact-failed.ts`, `om/agents/agent-context.ts`) and `packages/context-manager/AGENTS.md`; leave the provenance statements
@@ -76,11 +76,11 @@ Same commit as group 2, after its install step: the parity test needs pi 1.11.0'
 
 - [x] 8.1 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/providers-health.mdx`: Google AI Ultra sign-in, pasting the final URL when the browser is on another device, Google ending the sign-in after 7 days, and Google's logging notice
 - [x] 8.2 Update `packages/docs-site/src/content/docs/chat/sending-prompts.mdx`: choosing a file from the `@` list puts its plain path in the message
-- [ ] 8.3 Re-capture the pi settings screens with `capture` (one new row)
-- [ ] 8.4 Run the docs-site checks: `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
+- [x] 8.3 Re-capture the pi settings screens with `capture` (one new row)
+- [x] 8.4 Run the docs-site checks: `pnpm --filter ./packages/docs-site build`, `check-frames`, `check-inventory`
 
 ## 9. Verify
 
-- [ ] 9.1 `openspec validate update-pi-core-1-11-adopt-apis --strict` and `node scripts/check-conventions.mjs` pass
-- [ ] 9.2 `npm test` passes, apart from the known host-only failures
+- [x] 9.1 `openspec validate update-pi-core-1-11-adopt-apis --strict` and `node scripts/check-conventions.mjs` pass
+- [x] 9.2 `npm test` passes, apart from the known host-only failures
 - [ ] 9.3 Real Google AI Ultra sign-in from the same machine and from a phone, then one prompt (test-plan: manual-only, #F4)
