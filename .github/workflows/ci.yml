@@ -546,7 +546,8 @@ jobs:
 
   # ── macOS / Windows OS pool ─────────────────────────────────────────────────
   # Change: pool-satellite-ci-jobs (D4). Packages named in
-  # scripts/test-selection/os-pool.json (packages/blender) keep whole-package
+  # scripts/test-selection/os-pool.json (packages/blender,
+  # packages/ticket-cycle-extension) keep whole-package
   # coverage on macOS and Windows: when the diff affects any test of one (or
   # changes ci.yml), the selection's `osPool` lists every non-budget test of
   # it. A job starts only when `select` says `os_pool == 'true'` — an
@@ -602,7 +603,7 @@ jobs:
         env:
           BLENDER_WASM_E2E: "1"
           HOME: ${{ runner.temp }}/pi-test-home
-        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
+        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender','--project','@blackbelt-technology/pi-dashboard-ticket-cycle-extension',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
       - name: Verify every assigned file executed
         if: steps.files.outputs.empty != 'true'
         run: node scripts/test-selection/verify-executed.mjs selection.json os-pool test-results/vitest.json
@@ -659,7 +660,7 @@ jobs:
         env:
           BLENDER_WASM_E2E: "1"
           HOME: ${{ runner.temp }}/pi-test-home
-        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
+        run: node -e "const fs=require('fs'),cp=require('child_process');const files=fs.readFileSync('assigned.txt','utf8').split('\n').filter(Boolean);const r=cp.spawnSync(process.execPath,['node_modules/vitest/vitest.mjs','run','--project','@blackbelt-technology/pi-dashboard-blender','--project','@blackbelt-technology/pi-dashboard-ticket-cycle-extension',...files],{stdio:'inherit'});process.exit(r.status===null?1:r.status)"
       - name: Verify every assigned file executed
         if: steps.files.outputs.empty != 'true'
         run: node scripts/test-selection/verify-executed.mjs selection.json os-pool test-results/vitest.json

@@ -120,6 +120,8 @@ export default defineConfig({
       "packages/openspec-pipeline/vitest.l2.config.ts",
       // tix-api: git-native ticket format, schemas and format core (change: add-ticket-common-format).
       "packages/tix-api",
+      // ticket-cycle-extension: the ticket_handling agent tool on top of tix-api (change: add-ticket-handling-tool).
+      "packages/ticket-cycle-extension",
       // deck3d: deterministic markdown → 3D deck engine. Browser-driving suites
       // self-skip without chromium, so the plain job stays green.
       "packages/deck3d",

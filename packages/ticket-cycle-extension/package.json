@@ -1,0 +1,61 @@
+{
+  "name": "@blackbelt-technology/pi-dashboard-ticket-cycle-extension",
+  "version": "0.12.1",
+  "description": "pi extension: the ticket_handling agent tool, a search over the tickets/ tree of a repository (thin wrapper over @blackbelt-technology/tix-api).",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BlackBeltTechnology/pi-agent-dashboard",
+    "directory": "packages/ticket-cycle-extension"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "tickets",
+    "issue-tracking"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "!**/__tests__",
+    "!**/AGENTS.md",
+    "!**/*.AGENTS.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blackbelt-technology/tix-api": "^0.12.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "typebox": ">=1.3.6"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.8.0",
+    "typebox": "^1.3.6"
+  }
+}

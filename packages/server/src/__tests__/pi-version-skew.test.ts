@@ -293,7 +293,8 @@ describe("pi pin block \u2014 1.8.0", () => {
     // 12th: packages/sim-extension (change: add-self-improvement-memory).
     // 13th: packages/codegraph-extension (change: add-codegraph-code-plane).
     // 14th: packages/context-manager (change: context-manager-kernel).
-    expect(peers.length).toBe(14);
+    // 15th: packages/ticket-cycle-extension (change: add-ticket-handling-tool).
+    expect(peers.length).toBe(15);
     for (const { name, range } of peers) {
       expect(range, `${name} peer range must follow the floor`).toBe(`>=${PINNED_PI}`);
     }
