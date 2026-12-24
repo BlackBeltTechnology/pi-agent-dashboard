@@ -127,16 +127,24 @@ export default function (pi: any) {
     Stop-Server
 
     if (Get-Command wt -ErrorAction SilentlyContinue) {
-        Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force
+        # Never close a running terminal: it may be the one this test runs in.
+        $closedBefore = -not (Get-Process WindowsTerminal -ErrorAction SilentlyContinue)
         Start-Server "wt"
-        $closed = Get-Probe "wt-closed" 180
-        if (-not $closed) { throw "wt-closed: the session did not report" }
-        Test-Probe $closed "Windows Terminal closed before"
-        # That window is still open, so the next session joins it. Recorded, not required:
-        # a running terminal may not pass the variable on (design.md, Risks).
+        if ($closedBefore) {
+            $closed = Get-Probe "wt-closed" 180
+            if (-not $closed) { throw "wt-closed: the session did not report" }
+            Test-Probe $closed "Windows Terminal closed before"
+        } else {
+            Write-Host "  SKIPPED: Windows Terminal is already running; close it to check a session that starts it"
+        }
+        # A window is open now, so this session joins it. Recorded, not required: a
+        # running terminal may not pass the variable on (design.md, Risks).
         $open = Get-Probe "wt-open" 180
-        try { Test-Probe $open "Windows Terminal already open" }
-        catch { Write-Host "  RECORDED: a session in an already open Windows Terminal lacks the tools ($_)" }
+        if (-not $open) { Write-Host "  RECORDED: the session in an already open Windows Terminal did not report" }
+        else {
+            try { Test-Probe $open "Windows Terminal already open" }
+            catch { Write-Host "  RECORDED: a session in an already open Windows Terminal lacks the tools ($_)" }
+        }
         Stop-Server
     } else {
         Write-Host "  SKIPPED: Windows Terminal is not installed; only the headless session was checked"
