@@ -190,6 +190,38 @@ describe("updater initialisation outcome (fix-electron-updater-packaging)", () =
     expect(logs).toEqual([]);
   });
 
+  it("a manual check before initialisation never downloads without consent, and its update is announced once wired", async () => {
+    const autoDownloadAtCheck: unknown[] = [];
+    const updater = Object.assign(new EventEmitter(), {
+      autoDownload: true, // electron-updater's default
+      currentVersion: { version: "1.0.0" },
+      checkForUpdates: vi.fn(async () => {
+        autoDownloadAtCheck.push(updater.autoDownload);
+        updater.emit("update-available", { version: "1.2.3" });
+        return { isUpdateAvailable: true, updateInfo: { version: "1.2.3" } };
+      }),
+    });
+    __setTestAutoUpdater(updater);
+    // Drop the attempt an earlier test left in flight (init + cleanup resets it).
+    const reset = initAutoUpdater(callbacks());
+    await settle();
+    reset();
+    updater.removeAllListeners();
+
+    expect(await checkForUpdatesNow()).toEqual({ type: "update-available", version: "1.2.3" });
+    expect(autoDownloadAtCheck).toEqual([false]);
+
+    const cbs = callbacks();
+    const cleanup = initAutoUpdater(cbs);
+    await settle();
+    expect(cbs.onUpdateAvailable.mock.calls).toEqual([["1.2.3"]]);
+
+    // Once wired, the event listener announces it: exactly one more call.
+    await checkForUpdatesNow();
+    expect(cbs.onUpdateAvailable).toHaveBeenCalledTimes(2);
+    cleanup();
+  });
+
   it("F1: a successful initialisation is logged once with the app version", async () => {
     __setTestAutoUpdater(Object.assign(new EventEmitter(), { checkForUpdates: vi.fn() }));
     const cleanup = initAutoUpdater(callbacks());

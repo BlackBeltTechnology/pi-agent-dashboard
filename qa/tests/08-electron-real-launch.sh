@@ -111,7 +111,7 @@ seed_openspec
 # Record the size of every existing Electron update log (nothing is deleted), so the
 # updater-ready assertion below reads only what this run appends.
 # See change: fix-electron-updater-packaging (D4).
-UPDATE_LOG_ROOT="$HOME/.config"
+UPDATE_LOG_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}"
 UPDATE_LOG_SIZES="/tmp/electron-update-log-sizes-$$.txt"
 find_update_logs() { find "$UPDATE_LOG_ROOT" -maxdepth 4 -type f -name electron-main.log 2>/dev/null || true; }
 find_update_logs | while IFS= read -r f; do

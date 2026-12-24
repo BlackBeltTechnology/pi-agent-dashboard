@@ -60,6 +60,8 @@ let attempt: { id: number; version: string; installRequested: boolean } | null =
 let attemptSeq = 0;
 let checksInFlight = 0;
 let activeCallbacks: AppUpdateCallbacks | null = null;
+/** Version a manual check found before the listeners existed (menu during startup). */
+let unannouncedVersion: string | null = null;
 
 /** Current consented-attempt state (diagnostics + tests). */
 export function getUpdateAttemptState(): UpdateAttemptState {
@@ -148,6 +150,7 @@ function logUpdate(severity: UpdateLogLevel, msg: string): void {
 let _testAutoUpdater: any = null;
 export function __setTestAutoUpdater(mock: any): void {
   _testAutoUpdater = mock;
+  unannouncedVersion = null;
 }
 let _testLoadError: Error | null = null;
 /** Makes the updater unobtainable; also forgets an earlier load outcome (`null` resets both). */
@@ -163,6 +166,7 @@ interface NativeUpdaterLike {
 }
 /** The slice of electron-updater's `autoUpdater` the check helpers use. */
 interface CheckingUpdater {
+  autoDownload?: boolean;
   checkForUpdates(): unknown;
 }
 let _testNativeUpdater: NativeUpdaterLike | null = null;
@@ -220,8 +224,13 @@ export function canInstallUpdate(): boolean {
   return attempt !== null && (attemptState === "staging" || attemptState === "downloaded");
 }
 
-/** Every check this module issues is tracked so its errors are not misattributed. */
+/**
+ * Every check this module issues is tracked so its errors are not misattributed.
+ * A menu check can run before `wireAutoUpdater`, so `autoDownload` (default true)
+ * is turned off here: nothing downloads without consent.
+ */
 function trackedCheck(autoUpdater: CheckingUpdater): Promise<unknown> {
+  autoUpdater.autoDownload = false;
   checksInFlight++;
   let p: Promise<unknown>;
   try {
@@ -301,7 +310,6 @@ export function initAutoUpdater(callbacks: AppUpdateCallbacks): () => void {
 
 /** Register listeners and check timers on a loaded updater. Returns the undo. */
 function wireAutoUpdater(autoUpdater: AppUpdater, callbacks: AppUpdateCallbacks): () => void {
-  autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
   // A (re-)init starts with no attempt in flight.
   clearStagingTimer();
@@ -348,6 +356,9 @@ function wireAutoUpdater(autoUpdater: AppUpdater, callbacks: AppUpdateCallbacks)
     callbacks.onError(err);
     if (isAttemptError()) reportAttemptFailure(err);
   });
+
+  if (unannouncedVersion) callbacks.onUpdateAvailable(unannouncedVersion);
+  unannouncedVersion = null;
 
   // Initial check after 60s
   const initialTimer = setTimeout(() => scheduledCheck(autoUpdater), 60_000);
@@ -406,6 +417,8 @@ export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
       (!!info?.version && info.version !== currentVersion);
 
     if (available && info?.version) {
+      // The `update-available` listener shows the dialog; without one yet, keep it for the wiring.
+      if (!activeCallbacks) unannouncedVersion = info.version;
       return { type: "update-available", version: info.version };
     }
     return { type: "up-to-date", version: info?.version || currentVersion };
