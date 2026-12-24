@@ -17,6 +17,7 @@ import { createHash, randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isAnonymousLabel } from "./srt-parse.js";
 
 /** Store schema version. A non-matching version loads as empty. */
 const STORE_VERSION = 3;
@@ -55,6 +56,10 @@ export interface Voiceprint {
   enrollSeconds: number;
   coherence: number;
   sources: string[];
+  /** Recordings this voice was enrolled from; kept across `--replace`. */
+  recordingIds?: string[];
+  /** False or absent when an older version enrolled part of it unrecorded. */
+  recordingIdsComplete?: boolean;
 }
 
 export interface Library {
@@ -426,16 +431,21 @@ export function addRecordingContributions(
 /**
  * Merge a fresh enrollment into an existing voiceprint as a segment-count
  * weighted average, appending the source recording. With `replace`, the
- * previous vector is discarded and sources reset.
+ * previous vector is discarded and sources reset; the recording ids stay,
+ * because those recordings may still hold this person's unnamed samples.
  */
 export function mergeVoiceprint(
   existing: Voiceprint | undefined,
   freshVector: ArrayLike<number>,
   freshSegments: number,
   source: string,
-  meta: { dim: number; model: string; enrollSeconds: number; coherence: number },
+  meta: { dim: number; model: string; enrollSeconds: number; coherence: number; recordingId?: string },
   replace = false,
 ): Voiceprint {
+  const recordings = {
+    recordingIds: [...new Set([...(existing?.recordingIds ?? []), ...(meta.recordingId ? [meta.recordingId] : [])])],
+    recordingIdsComplete: meta.recordingId !== undefined && (!existing || existing.recordingIdsComplete === true),
+  };
   if (!existing || replace) {
     return {
       vector: Array.from(l2(freshVector)),
@@ -445,6 +455,7 @@ export function mergeVoiceprint(
       enrollSeconds: meta.enrollSeconds,
       coherence: meta.coherence,
       sources: [source],
+      ...recordings,
     };
   }
   const old = l2(existing.vector);
@@ -462,23 +473,76 @@ export function mergeVoiceprint(
     enrollSeconds: existing.enrollSeconds + meta.enrollSeconds,
     coherence: meta.coherence,
     sources: [...existing.sources, source],
+    ...recordings,
     // dim/model are unchanged: a merge only happens under an agreeing model.
   };
 }
 
 // ------------------------------------------------------------------ erasure
 
-/** Forget a name: drop its voiceprint and the cohort contributions bound to it. */
-export function forgetByName(lib: Library, name: string): void {
-  delete lib.voiceprints[name];
-  lib.contributions = lib.contributions.filter((c) => c.name !== name);
+/** What `forgetByName` removed. */
+export interface ForgetReport {
+  voiceprint: boolean;
+  /** Contributions bound to the name or labelled with it in a transcript. */
+  named: number;
+  /** Unnamed contributions removed, per recording: any may be the same person. */
+  anonymous: Map<string, number>;
+  /** True when an older version may have left unnamed data in unknown recordings. */
+  incomplete: boolean;
+}
+
+/** Recordings without contributions leave the list, so they may contribute again. */
+function dropEmptyRecordings(lib: Library): void {
+  const held = new Set(lib.contributions.map((c) => c.recordingId));
+  lib.contributedRecordings = lib.contributedRecordings.filter((r) => held.has(r));
 }
 
 /**
- * Forget a whole recording: drop its contributions and clear it from the
- * contributed set so it may contribute again.
+ * Forget a name: drop its voiceprint, the contributions carrying the name, and
+ * every anonymous contribution of the recordings it was enrolled from.
  */
-export function forgetRecording(lib: Library, recordingIdValue: string): void {
-  lib.contributions = lib.contributions.filter((c) => c.recordingId !== recordingIdValue);
-  lib.contributedRecordings = lib.contributedRecordings.filter((r) => r !== recordingIdValue);
+export function forgetByName(lib: Library, name: string): ForgetReport {
+  const voiceprint = lib.voiceprints[name];
+  const recordings = new Set(voiceprint?.recordingIds);
+  const report: ForgetReport = {
+    voiceprint: voiceprint !== undefined,
+    named: 0,
+    anonymous: new Map(),
+    incomplete: voiceprint !== undefined && voiceprint.recordingIdsComplete !== true,
+  };
+  delete lib.voiceprints[name];
+  lib.contributions = lib.contributions.filter((c) => {
+    if ((c.name ?? c.speakerKey) === name) {
+      report.named++;
+      return false;
+    }
+    if (c.name === undefined && isAnonymousLabel(c.speakerKey) && recordings.has(c.recordingId)) {
+      report.anonymous.set(c.recordingId, (report.anonymous.get(c.recordingId) ?? 0) + 1);
+      return false;
+    }
+    return true;
+  });
+  dropEmptyRecordings(lib);
+  return report;
+}
+
+/** Shortest accepted beginning of a recording id. */
+const MIN_ID_PREFIX = 8;
+
+/**
+ * Forget a whole recording, given by its id or the beginning that `list`
+ * prints: drop its contributions and clear it from the contributed set so it
+ * may contribute again. Returns how many contributions were removed.
+ */
+export function forgetRecording(lib: Library, idOrPrefix: string): number {
+  const known = [...new Set([...lib.contributedRecordings, ...lib.contributions.map((c) => c.recordingId)])];
+  const matches = known.includes(idOrPrefix)
+    ? [idOrPrefix]
+    : known.filter((id) => idOrPrefix.length >= MIN_ID_PREFIX && id.startsWith(idOrPrefix));
+  if (matches.length === 0) throw new Error(`no stored recording matches '${idOrPrefix}'`);
+  if (matches.length > 1) throw new Error(`more than one stored recording matches '${idOrPrefix}'`);
+  const before = lib.contributions.length;
+  lib.contributions = lib.contributions.filter((c) => c.recordingId !== matches[0]);
+  lib.contributedRecordings = lib.contributedRecordings.filter((r) => r !== matches[0]);
+  return before - lib.contributions.length;
 }

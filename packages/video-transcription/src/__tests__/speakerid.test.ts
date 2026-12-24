@@ -30,13 +30,13 @@ const opts = { ...GATE_DEFAULTS };
 function gate(input: {
   segments?: Float32Array[];
   refs: Map<string, Float32Array>;
-  fallback?: boolean;
+  fallback?: "small-cohort";
   options?: Partial<typeof GATE_DEFAULTS & { forceFallbackThresholds: boolean }>;
 }) {
   return decideCluster({
     segments: input.segments ?? [E0, E0, E0],
     refs: input.refs,
-    fallback: input.fallback ?? false,
+    fallback: input.fallback,
     options: { ...opts, ...input.options },
   });
 }
@@ -102,7 +102,7 @@ describe("decision gates", () => {
 
   it("E6 raises do not stack", () => {
     const refs = new Map([["Alice", atCos(0.5)]]);
-    const d = gate({ segments: [E0, E0, E0], refs, fallback: true });
+    const d = gate({ segments: [E0, E0, E0], refs, fallback: "small-cohort" });
     expect(d.effectiveThreshold).toBeCloseTo(0.45, 6);
     expect(d.raises.sort()).toEqual(["single-voiceprint", "small-cohort-fallback"]);
     expect(d.name).toBe("Alice");
@@ -113,7 +113,7 @@ describe("decision gates", () => {
     const d = gate({
       segments: [E0, E0, E0],
       refs,
-      fallback: true,
+      fallback: "small-cohort",
       options: { forceFallbackThresholds: true },
     });
     expect(d.effectiveThreshold).toBeCloseTo(0.45, 6);
@@ -160,13 +160,22 @@ describe("centering pool", () => {
     expect(dominanceCheck(spk([95, 5])).ok).toBe(false);
   });
 
-  it("E11 the cohort is rejected as a pool when dominated", () => {
-    const c = chooseCentering({
-      cohort: { mean, speakers: spk([90, 10]) },
-      recording: { mean, speakers: spk([50, 50]) },
-    });
-    expect(c.source).toBe("none");
-    expect(c.cannotCompensate).toMatch(/cohort/);
+  it("E44 a dominated library falls back to the recording, like a small one", () => {
+    const refs = new Map([
+      ["Alice", atCos(0.44)],
+      ["Bob", E1],
+    ]);
+    for (const cohort of [spk([71, 29]), spk([100])]) {
+      const mixed = chooseCentering({ cohort: { mean, speakers: cohort }, recording: { mean, speakers: spk([50, 50]) } });
+      expect(mixed.source).toBe("recording");
+      expect(mixed.fallback).toBe("dominated-cohort");
+      const d = decideCluster({ segments: [E0, E0, E0], refs, fallback: mixed.fallback, options: opts });
+      expect(d.effectiveThreshold).toBeCloseTo(0.45, 6);
+      expect(d.raises).toEqual(["dominated-cohort-fallback"]);
+      const dominated = chooseCentering({ cohort: { mean, speakers: cohort }, recording: { mean, speakers: spk([90, 10]) } });
+      expect(dominated.source).toBe("none");
+      expect(dominated.cannotCompensate).toMatch(/recording is dominated/);
+    }
   });
 
   it("E12 a single-cluster recording cannot compensate", () => {

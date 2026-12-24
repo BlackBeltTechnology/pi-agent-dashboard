@@ -16,7 +16,8 @@ Exposed two ways:
 It also ships a second, additive CLI — `pi-voiceid` (skill
 `.pi/skills/speaker-id`) — which puts **real names** on the anonymous speaker
 labels a diarizer produces, using a persistent local voiceprint library, and
-repairs speaker drift on long recordings. See [Speaker ID](#speaker-id-pi-voiceid).
+repairs speaker drift on long recordings. It can also read the names from a Meet
+or Teams video. See [Speaker ID](#speaker-id-pi-voiceid).
 
 ## Prerequisites
 
@@ -129,6 +130,7 @@ pi-voiceid label   --srt talk.srt --dry-run               # read the decision ta
 pi-voiceid label   --srt talk.srt                         # writes talk.named.srt
 pi-voiceid list                                           # library + cohort state
 pi-voiceid forget  --name "Alice"                         # biometric erasure
+pi-voiceid frames  --srt talk.srt                         # names from a Meet/Teams video, see below
 ```
 
 The source SRT is never overwritten. Full procedure, thresholds and limitations
@@ -149,8 +151,25 @@ rather than a raw module-resolution error.
 with `--store` or `PI_VOICEPRINT_STORE`. This is **biometric-derived data about
 identifiable people**: it lives outside the repo by default and must never be
 committed. `enroll` also stores embeddings of the source recording's *other*
-speakers so the centering mean stays multi-speaker; `forget --recording <id>` is
-the instrument that erases those.
+speakers so the centering mean stays multi-speaker. `forget --recording <id>`
+erases those, and `forget --name` erases the unnamed ones of every recording that
+person was enrolled from.
+
+### Names from the video (`pi-voiceid frames`)
+
+Google Meet and Microsoft Teams highlight the tile of the current speaker. `frames`
+uses that to name the lines it is sure about, without any enrolled voice:
+
+```bash
+pi-voiceid frames --srt talk.srt                          # writes talk.tiles.png + talk.tiles.json
+pi-voiceid frames --srt talk.srt --names "K7F2: A=Anna Kiss; B=John Smith"   # writes talk.video.srt
+```
+
+The first step groups the highlighted name labels under letters; you read the names
+from the picture. The scan is local, needs `ffmpeg` and `ffprobe`, and takes a few
+percent of the recording's length. Lines without strong evidence keep their label,
+and no existing file is replaced. Procedure and limits:
+[`.pi/skills/speaker-names-from-video/SKILL.md`](.pi/skills/speaker-names-from-video/SKILL.md).
 
 ## Development
 

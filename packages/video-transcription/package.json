@@ -28,6 +28,7 @@
     "skills": [
       ".pi/skills/video-transcription",
       ".pi/skills/speaker-id",
+      ".pi/skills/speaker-names-from-video",
       ".pi/skills/youtube-srt"
     ],
     "tools": [

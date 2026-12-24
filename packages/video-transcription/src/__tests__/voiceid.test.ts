@@ -155,6 +155,102 @@ describe("enroll", () => {
   });
 });
 
+describe("partly named transcripts", () => {
+  const parts = (...labels: string[]) =>
+    labels.map((label, i) => ({ label, starts: [i * 100, i * 100 + 20, i * 100 + 40], vector: [e0, e1, e2][i] }));
+  const enroll = (h: Harness, name: string, ...rest: string[]) =>
+    h.run(["enroll", "--name", name, "--store", h.store, ...rest]);
+  /** Contributions as `label` or `label=name`. */
+  const stored = (h: Harness) =>
+    loadLibrary(h.store).contributions.map((c) => (c.name ? `${c.speakerKey}=${c.name}` : c.speakerKey)).sort();
+
+  it("E34 does not store leftover anonymous speakers", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Anna", "John", "Speaker 1"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Anna")).toBe(0);
+    expect(stored(h)).toEqual(["Anna=Anna", "John"]);
+    fs.rmSync(h.store);
+    expect(await enroll(h, "Carol", "--srt", h.srt, "--label", "Speaker 1")).toBe(0);
+    expect(stored(h)).toEqual(["1=Carol", "Anna", "John"]);
+  });
+
+  it("E35 refuses a whole transcript that carries a name", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Anna", "Speaker 1"));
+    expect(await enroll(h, "Anna", "--srt", h.srt)).toBe(1);
+    expect(h.errors.join()).toMatch(/--label.*Anna, 1/);
+    expect(fs.existsSync(h.store)).toBe(false);
+  });
+
+  it("E36 still stores the others of a fully anonymous transcript", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Speaker 1", "Speaker 2", "Speaker 3"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Speaker 1")).toBe(0);
+    expect(stored(h)).toEqual(["1=Anna", "2", "3"]);
+  });
+
+  it("E37 forgets a second person enrolled from another transcript of the recording", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Speaker 1", "Speaker 2"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Speaker 1")).toBe(0);
+    writeSrt(h, parts("Speaker 1", "John"));
+    const video = path.join(h.dir, "talk.video.srt");
+    fs.renameSync(h.srt, video);
+    expect(await enroll(h, "John", "--srt", video, "--label", "John")).toBe(0);
+    expect(await h.run(["forget", "--name", "John", "--store", h.store])).toBe(0);
+    expect(stored(h)).toEqual(["1=Anna"]);
+    expect(h.logs.join("\n")).toMatch(/1 unnamed/);
+  });
+
+  it("E38 forgets a person enrolled from a clip of a stored recording", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Speaker 1", "Speaker 2"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Speaker 1")).toBe(0);
+    for (const t of [200, 206, 212]) h.vectors.set(t, e1);
+    expect(await enroll(h, "John", "--audio", h.media, "--start", "200", "--end", "218")).toBe(0);
+    expect(await h.run(["forget", "--name", "John", "--store", h.store])).toBe(0);
+    expect(stored(h)).toEqual(["1=Anna"]);
+  });
+
+  it("E41 forgets a person who was only named in a transcript", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Anna", "John"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Anna")).toBe(0);
+    expect(await h.run(["forget", "--name", "John", "--store", h.store])).toBe(0);
+    expect(stored(h)).toEqual(["Anna=Anna"]);
+    expect(await h.run(["forget", "--name", "Nobody", "--store", h.store])).toBe(1);
+    expect(h.errors.join()).toContain("Nobody");
+  });
+
+  it("E42 lets an emptied recording contribute again", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Speaker 1", "Speaker 2"));
+    const again = () => enroll(h, "Anna", "--srt", h.srt, "--label", "Speaker 1");
+    expect(await again()).toBe(0);
+    const count = cohortCount(loadLibrary(h.store));
+    expect(await h.run(["forget", "--name", "Anna", "--store", h.store])).toBe(0);
+    expect(cohortCount(loadLibrary(h.store))).toBe(0);
+    expect(await again()).toBe(0);
+    expect(cohortCount(loadLibrary(h.store))).toBe(count);
+  });
+
+  it("E43 lists and forgets a recording without any voiceprint", async () => {
+    const h = makeHarness();
+    const lib = emptyLibrary();
+    const id = "abcdef0123456789".repeat(4);
+    lib.contributions = [makeContribution(id, "1", [e0, e1], 10, "fake")];
+    lib.contributedRecordings = [id];
+    saveLibrary(h.store, lib);
+    expect(await h.run(["list", "--store", h.store])).toBe(0);
+    const printed = /^ {2}([0-9a-f]+):/m.exec(h.logs.join("\n"))?.[1] ?? "";
+    expect(id.startsWith(printed)).toBe(true);
+    expect(await h.run(["forget", "--recording", printed, "--store", h.store])).toBe(0);
+    expect(h.logs.join("\n")).toMatch(/removed 1 contribution/);
+    expect(loadLibrary(h.store).contributions).toEqual([]);
+    expect(await h.run(["forget", "--recording", "ffff00001111", "--store", h.store])).toBe(1);
+  });
+});
+
 describe("list", () => {
   it("6.6 shows the library and cohort state", async () => {
     const h = makeHarness();
@@ -248,6 +344,19 @@ describe("label", () => {
     twoClusters(h);
     expect(await h.run(["label", "--srt", h.srt, "--store", h.store, "--output", h.srt])).toBe(1);
     expect(h.errors.join("\n")).toMatch(/source SRT/);
+  });
+
+  it("E44 falls back to the recording and names the dominated library", async () => {
+    const h = makeHarness();
+    seedStore(h, { Alice: e0, Bob: e2 });
+    const lib = loadLibrary(h.store);
+    lib.contributions[0].duration = 90;
+    saveLibrary(h.store, lib);
+    twoClusters(h);
+    await h.run(["label", "--srt", h.srt, "--store", h.store, "--dry-run"]);
+    expect(h.errors).toEqual([]);
+    expect(h.logs.join("\n")).toMatch(/note:.*one speaker/);
+    expect(h.logs.join("\n")).not.toMatch(/cohort < 40/);
   });
 
   it("6.15 refuses an already-named transcript without --relabel", async () => {

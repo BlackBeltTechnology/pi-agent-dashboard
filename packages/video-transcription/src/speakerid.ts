@@ -165,11 +165,14 @@ export function dominanceCheck(speakers: PoolSpeaker[]): DominanceResult {
   return { ok: true };
 }
 
+/** Why the recording's own mean replaces the library-wide one. */
+type CenteringFallback = "small-cohort" | "dominated-cohort";
+
 export interface CenteringChoice {
   mean: Float32Array | null;
   source: "cohort" | "recording" | "none";
-  /** True when the cohort was unavailable and the recording mean was used. */
-  fallback: boolean;
+  /** Set when the cohort was unusable and the recording mean was used. */
+  fallback?: CenteringFallback;
   /** Set when no usable mean exists; the run must rename nothing. */
   cannotCompensate?: string;
 }
@@ -181,35 +184,23 @@ export interface CenteringInput {
 
 /**
  * Prefer the library-wide cohort mean; fall back to the recording's own mean
- * when the cohort is too small. Every pool must pass the dominance test —
- * including the cohort, so a one-speaker cohort is not admitted through the
- * path labelled safe.
+ * when the cohort is too small or dominated by one speaker. Every pool must pass
+ * the dominance test, so a one-speaker mean is never used for centering.
  */
 export function chooseCentering(input: CenteringInput): CenteringChoice {
   const { cohort, recording } = input;
-  if (cohort.mean !== null) {
-    const dominance = dominanceCheck(cohort.speakers);
-    if (!dominance.ok) {
-      return {
-        mean: null,
-        source: "none",
-        fallback: false,
-        cannotCompensate:
-          dominance.reason === "fewer-than-two-speakers"
-            ? "cohort has fewer than two speakers"
-            : "cohort is dominated by one speaker",
-      };
-    }
-    return { mean: cohort.mean, source: "cohort", fallback: false };
+  if (cohort.mean !== null && dominanceCheck(cohort.speakers).ok) {
+    return { mean: cohort.mean, source: "cohort" };
   }
   if (recording.mean !== null && dominanceCheck(recording.speakers).ok) {
-    return { mean: recording.mean, source: "recording", fallback: true };
+    const fallback = cohort.mean === null ? "small-cohort" : "dominated-cohort";
+    return { mean: recording.mean, source: "recording", fallback };
   }
   const reason =
     recording.speakers.length < 2
       ? "fewer than two speakers in the recording"
       : "recording is dominated by one speaker";
-  return { mean: null, source: "none", fallback: false, cannotCompensate: reason };
+  return { mean: null, source: "none", cannotCompensate: reason };
 }
 
 // --------------------------------------------------------------- decision
@@ -235,8 +226,8 @@ export interface GateInput {
   segments: Float32Array[];
   /** Centered voiceprints keyed by name. */
   refs: Map<string, Float32Array>;
-  /** True when the cohort was unavailable and the recording mean was used. */
-  fallback: boolean;
+  /** Set when the cohort was unusable and the recording mean was used. */
+  fallback?: CenteringFallback;
   options: GateOptions;
 }
 
@@ -253,10 +244,10 @@ export interface ClusterDecision {
   gatesEvaluated: { margin: boolean; vote: boolean };
 }
 
-function activeRaises(single: boolean, fallback: boolean, options: GateOptions): string[] {
+function activeRaises(single: boolean, fallback: CenteringFallback | undefined, options: GateOptions): string[] {
   const raises: string[] = [];
   if (single) raises.push("single-voiceprint");
-  if (fallback && !options.forceFallbackThresholds) raises.push("small-cohort-fallback");
+  if (fallback && !options.forceFallbackThresholds) raises.push(`${fallback}-fallback`);
   return raises;
 }
 
