@@ -20,9 +20,6 @@ Stage: design   Generated: 2026-12-23
 | E8 | skap-skill: quality gates | decision table | L1 | automated | a fake CLI exiting 0 with `status: broken`; with `not watertight`; with `open edges` | run `check`, `export` and `export`; also `check` with `open edges` | errors are `asset status broken`, `export not watertight`, `export not watertight`, each with exit 1; the last `check` exits 0 |
 | E9 | skap-skill: lookup and working directory | EP | L1 | automated | asset `my dir/$(touch PWNED).asset.js`, and a symlink to an asset in another folder | run `render` with a relative path | the fake CLI's cwd is the real asset folder and its argument is the absolute path as one element; no `PWNED` file exists |
 | E10 | skap-skill: result line | BVA | L1 | automated | a fake CLI writing 2 MB with CR progress updates and a `THREE.` warning, then `last` | run `render a.asset.js` | `ok` true; `lines` has 12 entries, ends with `last`, and has no `THREE.` entry |
-| E11 | youtube-srt-skill: deterministic output | golden file | L1 | automated | the committed two-folder fixture and its expected output captured from the Python version | run the renderer twice into two empty folders | every generated file is byte-identical to the expected one in both runs |
-| E12 | youtube-srt-skill: merge | EP | L1 | automated | two records of one model: the older with licence `MIT`, the newer without; an output folder holding `picks.md` | run the renderer | one model with licence `MIT` and two mentions; `picks.md` unchanged |
-| E13 | youtube-srt-skill: tier rules | BVA | L1 | automated | local models with no hardware note and sizes `8 GB`, `9 GB`, `16 GB`, `17 GB` | run the renderer | tiers T1, T2, T2, T3, all marked as estimated |
 | E14 | footage-redaction-skill: declarative spec | BVA | L1 | automated | the valid, invalid and wrong-container tables of `test_redact.py` (E31) | validate each spec against a 1920x1080 frame | valid rows pass; each invalid row is rejected naming the listed field, for example `blur_when[0].detect.min_ratio` for 1.5 |
 | E15 | footage-redaction-skill: declarative spec | decision table | L1 | automated | trim 10-20, crop top 100, a delogo box at y=50 and one blur window 12-14 | build the graph | order is trim, delogo, blur, crop, speed, fps; it contains `between(t,2,4)` and `delogo=x=10:y=50` |
 | E16 | footage-redaction-skill: declarative spec | BVA | L1 | automated | the numbers 1000.125, 1234567, 0.00001 and 30; the window edge 0.0625 | format each as a filter number; resolve the window | `1000.12`, `1.23457e+06`, `1e-05`, `30`; the window edge is 0.062 |
@@ -54,8 +51,6 @@ None. The change has no user interface.
 | X6 | skap-skill: quality gates | EP | L1 | automated | `--max-tris` as the last argument, and `--max-tris abc` | run `check a.asset.js` | `error` names `--max-tris`, exit 1, the fake CLI was not started |
 | X7 | skap-skill: result line | fault injection | L1 | automated | an asset path that does not exist, in an existing folder | run `check missing.asset.js` | the fake CLI is started in that folder and a result line is printed |
 | X8 | skap-skill: no Python | EP | L1 | automated | `skap_run.ts` in the three install layouts, no `python3` on `PATH` | run `check a.asset.js` with the fake CLI | a result line and exit 0 in all three |
-| X9 | youtube-srt-skill: catalog rendered | BVA | L1 | automated | a single path argument | run the renderer | exit 2 and no file written |
-| X10 | youtube-srt-skill: no Python | EP | L1 | automated | `build-catalog.ts` in the three install layouts, no `python3` on `PATH` | run it on the fixture | exit 0 and `models.jsonl` written in all three |
 | X11 | footage-redaction-skill: never fails silently | decision table | L1 | automated | a detector that never matches | run with and without `--strict` | with: exit 3, stderr names `blur_when[0]`, no output; without: exit 0 and a warning naming `blur_when[0]` |
 | X12 | footage-redaction-skill: never fails silently | fault injection (abort) | L1 | automated | ffmpeg writes the temporary file, then exits 1 | run an encode | exit 1; neither the output nor the `.partial` file exists |
 | X13 | footage-redaction-skill: declarative spec | decision table | L1 | automated | a missing input; a spec that is not JSON; no `--spec`; `--crf abc` | run each | exit codes 1, 2, 2, 2 and no output file |
@@ -66,10 +61,10 @@ None. The change has no user interface.
 
 ## Coverage summary
 
-- Requirements covered: 15/16. "Visual verification is mandatory" (footage-redaction-skill) is unchanged and is not retested.
-- Scenarios by class: edge 23 · perf 0 · frontend 0 · error 17
-- Scenarios by level: L1 40 · L2 0 · L3 0
-- Scenarios by disposition: automated 40 · manual-only 0
+- Requirements covered: 11/12. "Visual verification is mandatory" (footage-redaction-skill) is unchanged and is not retested.
+- Scenarios by class: edge 20 · perf 0 · frontend 0 · error 15
+- Scenarios by level: L1 35 · L2 0 · L3 0
+- Scenarios by disposition: automated 35 · manual-only 0
 
 ## New infra needed
 
