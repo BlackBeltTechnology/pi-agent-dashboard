@@ -26,7 +26,7 @@ function walk(rel: string): string[] {
 const tree = [...walk(".pi/skills"), ...walk("python-tests")].filter((f) => /\.(py|json|md)$/.test(f));
 const archive = writeZip(tree.map((f) => ({ name: f, bytes: new Uint8Array(fs.readFileSync(path.join(pkg, f))) })));
 
-const listed = fs.readFileSync(path.join(here, "wasm-tests.txt"), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));
+const listed = fs.readFileSync(path.join(here, "wasm-tests.txt"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#"));
 const every = tree.filter((f) => /^python-tests\/[^/]+\/test_[^/]+\.py$/.test(f)).map((f) => f.slice("python-tests/".length));
 const tests = (all ? every : listed).filter((t) => (!skill || t.startsWith(`${skill}/`)) && t.includes(name));
 

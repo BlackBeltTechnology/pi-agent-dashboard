@@ -8,13 +8,14 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { entry, write } from "./helpers/craft-kit.js";
 import { callTool, cleanupAll, toolCtx } from "./helpers/fake-host-kit.js";
 import { closeRealCraft, realCraft } from "./helpers/real-craft.js";
 import { describeReal, REAL_TIMEOUT_MS, TEST_CACHE } from "./helpers/runtime.js";
 
-afterAll(async () => {
+// Each test ends its own sessions: a live one holds about 1.2 GB, and a Windows CI runner hangs when they pile up.
+afterEach(async () => {
   await closeRealCraft();
   await cleanupAll();
 });

@@ -213,7 +213,7 @@ describe("port parity", () => {
     const { [source[0]]: _gone, ...rest } = table;
     expect(unmapped(rest)).toEqual([source[0]]);
     expect(unmapped({ ...table, [source[1]]: { status: "excluded" } })).toEqual([source[1]]);
-    const listed = fs.readFileSync(path.join(TESTS, "wasm-tests.txt"), "utf8").split("\n").filter((l) => l && !l.startsWith("#"));
+    const listed = fs.readFileSync(path.join(TESTS, "wasm-tests.txt"), "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#"));
     expect(Object.entries(table).filter(([, r]) => r.status === "wasm").map(([f]) => f).filter((f) => !listed.includes(f))).toEqual([]);
   });
 });

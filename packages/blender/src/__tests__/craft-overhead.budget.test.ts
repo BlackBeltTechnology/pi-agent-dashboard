@@ -7,7 +7,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { afterAll, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { startCraft } from "../craft/runner.js";
 import { resolveLimits } from "../mcp/workspace.js";
 import { entry, request, skillsWith } from "./helpers/craft-kit.js";
@@ -15,7 +15,7 @@ import { cleanupAll } from "./helpers/fake-host-kit.js";
 import { closeRealCraft, realCraft } from "./helpers/real-craft.js";
 import { describeReal } from "./helpers/runtime.js";
 
-afterAll(async () => {
+afterEach(async () => {
   await closeRealCraft();
   await cleanupAll();
 });
