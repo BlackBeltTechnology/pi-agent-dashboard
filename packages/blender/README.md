@@ -11,7 +11,8 @@ first use, integrity-pinned and cached:
   opt-in alternative (`backend: "blender"`).
 
 All of it is one sandboxed stdio **MCP server** (`blender-wasm`) that reads and writes files only inside a
-project root, plus the `pi-blender` CLI and a Sculta-first `blender` skill. GLB is the only hand-off format
+project root, plus the `pi-blender` CLI, a Sculta-first `blender` skill and eight **craft skills** (hard-surface and reference
+modelling, materials, lighting, camera, object animation, humans, character animation). GLB is the only hand-off format
 between the runtimes.
 
 ## Install
@@ -33,6 +34,7 @@ Nothing is downloaded at install time. `pi-blender ensure` (or the first tool ca
 | `pi-blender sculta <args…>` | Run the pinned Sculta CLI (provisioned on first use). Arguments, stdio and exit code pass through unchanged. | Sculta's code; `69` if provisioning fails |
 | `pi-blender jolteon <args…>` | Same for the Jolteon CLI. | Jolteon's code; `69` if provisioning fails |
 | `pi-blender render <in.glb> -o <out.png> [--final] [--backend jolteon\|blender] [--width N] [--height N] [--samples N] [--env <preset>] [--ev <stops>] [--timeout <sec>] [--json]` | Render a self-contained GLB to PNG with the same backends and defaults as the `render` tool. Paths are relative to the current directory; no live scene. | `0`; `1` bad arguments; `69` backend unavailable / provisioning; `70` render failed or timed out |
+| `pi-blender craft <skill> <script> [--backend wasm\|native] [--input FILE]... [--out-dir DIR] [--reset] [--timeout SEC] [--json] [-- script args]` | Run one craft-skill script. Paths are confined to the current directory; files land in `blender-out/` only on success. `-- --help` prints the script's arguments. | `0`; `1` bad arguments, unknown script, wrong backend; `69` no runtime or no native Blender; `70` script or gate failed, timeout |
 | `pi-blender mcp [--root <dir>]` | Run the `blender-wasm` stdio MCP server. `--root` defaults to the current directory. | `1` on a bad root |
 | `pi-blender mcp --register [--root <dir>]` | Add a `blender-wasm` entry to `<cwd>/.pi/mcp.json` (opt-in). | `0`; `1` on an unsafe target |
 | `pi-blender --help` | Usage on stderr. | `0` |
@@ -61,12 +63,31 @@ Tools (one serial queue):
 - Sculta: `sculta_eval`, `sculta_inspect` (reference topics `deform`, `curves`, `uv`, `normals`, `remesh`,
   `scene`), `sculta_tx`, `sculta_export`. Writes are staged and committed all-or-nothing. `.blend` export is
   refused: export `.glb` and load it with `blender_import`.
+- `blender_craft`: one script of a craft skill, on the live scene (`wasm`) or in an installed Blender (`native`).
 - `render`: a project `.glb` (`input`) or the current Blender scene → root-relative `.png`. `mode: "preview"`
   (Jolteon fast, studio environment) or `"final"` (Jolteon path tracer, staged lights); `backend: "blender"`
   = native Blender Cycles (CPU).
 
 Sculta and Blender each keep their own `sessionReset` flag. Details and build limits are in the `blender`
 skill.
+
+## Craft skills
+
+Eight skills ship tested Python (`bpy`) scripts with numeric gates. Each skill's `manifest.json` is the allowlist: script names,
+typed arguments, needed capabilities. `blender_craft` stages the named project files, runs the script and commits its files only
+after it reports success.
+
+- **`backend: "wasm"`** (default): no install, shares the live scene. No Cycles, rendering, baking, Subsurf or MPFB.
+- **`backend: "native"`**: your installed Blender, one process per call, in a temp directory, with autoexec off and an
+  allowlisted environment (no tokens). It is **not a sandbox**: a shipped script runs with your user rights. A `.blend` can also name image
+  or library files elsewhere on disk, which Blender then reads.
+- **One backend per workflow.** Every committed `.blend` gets a `<name>.blend.craft.json` sidecar; the other backend refuses it.
+  Hand over GLB.
+- Humans need the [MPFB extension](https://extensions.blender.org/add-ons/mpfb/) and its asset pack in your Blender. No script
+  installs or downloads anything.
+
+The Python tests live in `python-tests/`: `bash python-tests/run.sh [skill]` (native Blender) and `run.sh --wasm`. They are not
+shipped. Attribution: [NOTICE.md](NOTICE.md).
 
 ## Environment variables
 
@@ -82,7 +103,7 @@ skill.
 | `SCULTA_HOME` | Sculta cache root. Default: `<agent dir>/tools/sculta`. |
 | `JOLTEON_BIN` | A local `jolteon` executable to use instead of the pinned download. |
 | `JOLTEON_HOME` | Jolteon cache root. Default: `<agent dir>/tools/jolteon`. |
-| `BLENDER_BIN` | Native Blender executable for `backend: "blender"` (else `PATH`, then the default install location). Not an executable → `render-backend-unavailable`, no fallback. |
+| `BLENDER_BIN` | Native Blender executable for `render` (`backend: "blender"`) and `blender_craft` (`backend: "native"`) (else `PATH`, then the default install location). Not an executable → `render-backend-unavailable`, no fallback. |
 | `BLENDER_WASM_E2E` | `1` enables the real-runtime test suites (they boot the real runtime; for development and CI). |
 
 ## Requirements and costs

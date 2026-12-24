@@ -1,0 +1,14 @@
+{
+  "fps": 24, "frame_start": 1, "frame_end": 61,
+  "tracks": [
+    {"target": "Crate", "path": "location", "index": 2,
+     "keys": [{"f": 1, "v": 2.0, "ease": "gravity_fall"},
+              {"f": 19, "v": 0.25, "ease": "throw_up", "type": "EXTREME"},
+              {"f": 31, "v": 0.7, "ease": "gravity_fall"},
+              {"f": 43, "v": 0.25, "ease": "throw_up"},
+              {"f": 49, "v": 0.4, "ease": "gravity_fall"},
+              {"f": 55, "v": 0.25}]},
+    {"target": "Crate", "path": "rotation_euler",
+     "keys": [{"f": 1, "v": [0, 0, 0], "ease": "ease_in_out"}, {"f": 61, "v": [0, 0, 1.5708]}]}
+  ]
+}

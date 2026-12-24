@@ -10,6 +10,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { CRAFT_TOOL, CRAFT_TOOL_DEF, startCraftTool } from "../craft/tool.js";
 import { ToolError } from "../errors.js";
 import { EXPORT_EXTENSIONS, IMPORT_EXTENSIONS } from "../host/jobs.js";
 import type { ProbeResult } from "../host/probe.js";
@@ -63,11 +64,14 @@ export interface ToolContext {
   sculta?: ScultaSession;
   /** Render module deps (spawn, env, Jolteon pin, companion deps, child registry); default: process env. */
   render?: RenderDeps;
+  /** Craft skills directory override (tests). See change: port-blender-craft-skills. */
+  craftSkillsDir?: string;
 }
 
 /**
  * Per-session reset flags (design D1 "Reset routing"): a result consumes only its own session's flag —
  * `sculta_*` the Sculta session's, every other tool (`blender_*`, `render`, unknown names) the Blender one.
+ * `blender_craft` consumes its own (never on `backend: "native"`), see craft/tool.ts.
  */
 export function takeResetFor(name: string, ctx: ToolContext): boolean {
   if (isScultaTool(name)) return ctx.sculta?.takeReset() ?? false;
@@ -158,8 +162,8 @@ export const BLENDER_TOOL_DEFS: ToolDef[] = [
   },
 ];
 
-/** `tools/list` order (design one-line decisions): Blender tools, Sculta tools, `render`. */
-export const TOOL_DEFS: ToolDef[] = [...BLENDER_TOOL_DEFS, ...SCULTA_TOOL_DEFS, RENDER_TOOL_DEF];
+/** `tools/list` order (design one-line decisions): Blender tools (incl. `blender_craft`), Sculta tools, `render`. */
+export const TOOL_DEFS: ToolDef[] = [...BLENDER_TOOL_DEFS, CRAFT_TOOL_DEF, ...SCULTA_TOOL_DEFS, RENDER_TOOL_DEF];
 
 // ── result encoding ────────────────────────────────────────────────────────
 
@@ -380,6 +384,7 @@ export function startTool(name: string, rawArgs: unknown, ctx: ToolContext): Too
     return { promise: Promise.resolve(errorResult("provision-failed", "no Sculta session in this context", false)), cancel() {} };
   }
   if (name === RENDER_TOOL_DEF.name) return startRenderTool(rawArgs, ctx);
+  if (name === CRAFT_TOOL) return startCraftTool(rawArgs, ctx);
   let prepared: Prepared;
   try {
     prepared = prepare(name, rawArgs, ctx);

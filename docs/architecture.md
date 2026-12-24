@@ -10468,6 +10468,22 @@ Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-form
 - CLI `deck3d`: `parse | validate | render | build | check | snapshot | fx | props`. Skill: `.pi/skills/deck3d/SKILL.md`.
 - See `packages/deck3d/README.md`; change: add-deck3d-presentation-package.
 
+## Blender craft runner
+
+`packages/blender` craft skills: eight skill folders with tested `bpy` scripts and numeric gates, run by MCP `blender_craft` or `pi-blender craft <skill> <script>`. See change: port-blender-craft-skills.
+
+- **Python core, thin TS shell.** bpy logic stays Python. TS owns staging, backend selection, result parsing, CLI/MCP, CI. No TS string builders, no duplicated TS schemas.
+- **Generic runner interface.** `blender_craft {skill, script, args[], inputs[], outputDir, backend, reset, timeoutSec}`. Scripts keep their own flags; `manifest.json` types each path flag. No forced `spec.json`.
+- **Uniform path model.** Both backends expose input and output areas: `/in` + `/out` on wasm, `<tmp>/in` + `<tmp>/out` on native. Runner stages `in`/`indir`/`spec` via root-confined reader, rewrites flags, checks spec files at manifest pointers (`*` wildcards; default-deny unlisted path-like strings), commits outputs under `outputDir` (default `blender-out`) only after `ok: true`. `bx.io.out_dir()` for default outputs. Bootstrap epilogue packs staged images into saved `.blend`, rewrites staging prefixes in JSON outputs.
+- **Closure as one `_craft.zip`.** Runner stages closure through its own Supervisor op (package files trusted, user inputs not). Bootstrap extracts to private dir, puts it on `sys.path`, drops `bx*` from `sys.modules` afterwards. One staging file keeps 64-file input cap; `jobs.ts` wipes `/in` per op.
+- **Manifest = allowlist + capability matrix.** Per script: backends, needs (`mpfb`, `cycles`, `render`, `bake`, `subsurf`), `wipesScene`, typed args, spec pointers, closure/data. Consistency test follows helper calls (`bx.render.*`, `reset_scene`, `open_mainfile`); fails on undeclared use or any `subprocess`/`urllib`/`socket`. Unknown skill/script, separator/`..` name, bad manifest, missing closure file → `script-not-found` before any backend starts.
+- **Native backend rules.** Own argv: `--background --disable-autoexec`; `--factory-startup` unless script needs `mpfb`. Allowlisted env (no tokens), private temp workdir, shared size limits, `ChildRegistry` for cancel, timeout kills only child. Watchdog thread in bootstrap `os._exit`s when `os.getppid()` changes (parent SIGKILL) and also polls the server pid (`os.kill(pid, 0)`; Windows: process handle) because a shell wrapper may sit between server and Blender. Not a sandbox: script runs with user rights; `.blend` may reference image/library files elsewhere on disk. Shipped scripts only, no network use.
+- **One backend per workflow.** Explicit `backend` (default `wasm`, no `auto`). Each committed `.blend` gets `<name>.blend.craft.json {backend, sha256}` sidecar. Native refuses missing/foreign/stale sidecars; wasm refuses `native` ones (`backend-mismatch`). Cross-backend hand-off = GLB.
+- **Scene reset.** `wipesScene` scripts on wasm need `reset: true` only when live scene holds work; bootstrap checks inside the same job (pristine factory scene counts as empty). No `blender_scene` call touches `sessionReset`.
+- **Accounting.** `touchesBlender` (`mcp/server.ts`) and `craft/tool.ts` read `args.backend` for `blender_craft`; `takeResetFor` does not. Native calls: not WASM activity (idle clock), no reset flag, no JSPI gate, same serial queue.
+
+Files: `packages/blender/src/craft/{runner,prepare,manifest,native,sidecar,loader}.ts`; bootstrap `packages/blender/.pi/skills/blender/scripts/_craft_boot.py`.
+
 ## Speaker voiceprints — forgetting clears unnamed recording data (change: add-speaker-names-from-video)
 
 Decision D8. Durable.

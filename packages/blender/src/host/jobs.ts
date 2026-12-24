@@ -7,6 +7,7 @@
  * Pure functions: no I/O, fully unit-testable without a runtime.
  * See change: add-blender-wasm-mcp (design D4).
  */
+import { CRAFT_ARCHIVE, LOADER_PY } from "../craft/loader.js";
 import type { HostErrorCode, OpArgsMap, OpName } from "./protocol.js";
 
 /** Operators per import extension. `.blend` is loaded by the protocol's `load` step instead. */
@@ -112,6 +113,18 @@ function body(op: OpName, args: OpArgsMap[OpName]): { body: string; promote: "ou
     return {}`,
       };
     }
+    case "craft":
+      // The bootstrap returns an envelope; it goes to a nonce-named file that `promote` leaves in place.
+      return {
+        promote: "out",
+        body: `    for d in A["dirs"]:
+        os.makedirs(d, exist_ok=True)
+    envelope = _craft_load({"archive": "/in/${CRAFT_ARCHIVE}", "closure": "/tmp/_craft-" + NONCE, "script": A["script"], "path": A["path"],
+                            "argv": A["argv"], "in": "/in", "out": OUT, "guard_scene": A["guardScene"], "output_label": A["outputLabel"]})
+    with open(OUT + "/" + RESERVED, "w", encoding="utf-8") as f:
+        json.dump(envelope, f)
+    return {}`,
+      };
     case "reset":
       return { promote: "none", body: "    return {}" };
     case "handoff":
@@ -137,9 +150,10 @@ function body(op: OpName, args: OpArgsMap[OpName]): { body: string; promote: "ou
 export function buildJobScript(op: OpName, args: OpArgsMap[OpName], nonce: string, limit: number): string {
   const { body: opBody, promote } = body(op, args);
   const argsB64 = Buffer.from(JSON.stringify(args), "utf8").toString("base64");
-  return `${PRELUDE}
+  return `${PRELUDE}${op === "craft" ? LOADER_PY : ""}
 def _bw_job():
     NONCE = ${JSON.stringify(nonce)}
+    RESERVED = ".craft-" + NONCE + ".json"
     LIMIT = ${Math.floor(limit)}
     A = json.loads(base64.b64decode(${JSON.stringify(argsB64)}).decode("utf-8"))
     OUT = "/out"
@@ -171,7 +185,7 @@ _bw_job()
 
 function promoteCode(promote: "out" | "x" | "none"): string {
   if (promote === "out") {
-    return `names = os.listdir(OUT)
+    return `names = [n for n in os.listdir(OUT) if n != RESERVED]
         stage = OUT + "/.stage-" + NONCE
         os.makedirs(stage)
         for n in names:
@@ -194,7 +208,7 @@ export interface SessionResponse {
 }
 
 export type Interpreted =
-  | { kind: "ok"; result: Record<string, unknown>; files: Record<string, Uint8Array> }
+  | { kind: "ok"; result: Record<string, unknown>; files: Record<string, Uint8Array>; craftResult?: string }
   | { kind: "error"; code: HostErrorCode; message: string }
   /** Report or status missing: agent output mimicked a protocol marker. The session must be killed. */
   | { kind: "corrupt"; message: string };
@@ -206,6 +220,7 @@ const ERROR_CODE: Record<OpName, HostErrorCode> = {
   import: "import-failed",
   export: "export-failed",
   handoff: "render-failed",
+  craft: "script-failed",
 };
 
 const OUT_PREFIX = "/out/u/";
@@ -242,7 +257,8 @@ export function interpretResponse(op: OpName, nonce: string, limit: number, r: S
   // Re-sum: the in-session check ran beside agent code and can be tampered with.
   if (total > limit) return { kind: "error", code: "limit-exceeded", message: `outputs exceed the ${limit}-byte limit` };
   const result = status.result !== null && typeof status.result === "object" ? (status.result as Record<string, unknown>) : {};
-  return { kind: "ok", result, files };
+  const reserved = op === "craft" ? r.files[`/out/.craft-${nonce}.json`] : undefined;
+  return { kind: "ok", result, files, ...(reserved ? { craftResult: Buffer.from(reserved).toString("utf8") } : {}) };
 }
 
 /**

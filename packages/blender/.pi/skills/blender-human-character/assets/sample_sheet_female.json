@@ -1,0 +1,14 @@
+{
+  "name": "Sam",
+  "gender": "female",
+  "age_years": 27,
+  "height_cm": 168,
+  "muscle": 0.4,
+  "weight": 0.45,
+  "race": {"asian": 0.7, "caucasian": 0.3},
+  "rig": "game_engine",
+  "skin": "auto",
+  "eyes": {"color": "green"},
+  "hair": "bob01",
+  "clothes": ["female_casualsuit01", "shoes02"]
+}
