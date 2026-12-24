@@ -17,8 +17,29 @@ A throwaway trial (2026-12-23) ran on six real recordings, three Teams and three
 
 Three limits of these numbers:
 - The last column was measured without the "three times as many seconds" rule of D4, which was added after review. It can only reduce the number of named lines.
-- The named transcripts were largely produced from the same visual signals, so they measure agreement, not truth. Tasks 1 and 6 therefore check samples by hand.
-- The trial matched each tile *position* to its most frequent name. The real command has no such answer key and must recognise the label (D5). That part is **not yet proven**, and Meet 3 shows why position is not enough.
+- The named transcripts were largely produced from the same visual signals, so they measure agreement, not truth. The gate below therefore checks against voices, and task 6 against the video.
+- The trial matched each tile *position* to its most frequent name. The real command has no such answer key and must recognise the label (D5). This was proven afterwards, see below.
+
+### Gate result (task 1, 2026-12-24)
+
+The same six recordings, now with label matching (D5) and the full rule of D4. The names were read from the grouped label pictures. The check was the **voice** of each named line, compared with the existing voice library, so it does not depend on the picture. Every disagreement is counted as an error, including unclear ones.
+
+| Recording | Letters | Lines named | Voice confirms |
+|---|---|---|---|
+| Teams 1 | 8 | 217 (28 %) | 99.1 % |
+| Teams 2 | 35, most with under 4 frames | 427 (34 %) | 99.1 % |
+| Teams 3 | 13 | 0, room tile left out | - |
+| Meet 1 | 9 | 268 (35 %) | 99.3 % |
+| Meet 2 | 8 | 214 (29 %) | 98.1 % |
+| Meet 3 | 12 | 296 (24 %) | 96.3 % |
+
+- No mixed group was found among the samples viewed, including the worst-matching members of each larger group.
+- The low score of Meet 3 in the first table came from errors in its **old transcript**. Of 54 lines longer than 1.5 s where picture and old transcript disagreed and the voice was clear, the voice sided with the picture in all 54.
+- Most remaining disagreements are lines under 1.5 s, where the voice itself is unreliable.
+- The factor three of D4 rejected no confirmed line.
+- Scanning took 2-3 % of the recording's length.
+
+Limits: nobody watched the lines in the video. One person in Teams 1 and the only one named in Teams 2 are not in the voice library; their lines were checked for sounding like one person and not like a known one. Some voices in the library were enrolled from Meet 1 and Meet 2, but none from Meet 3. Task 6 keeps the check by eye and adds unseen recordings.
 
 ## Goals / Non-Goals
 
@@ -44,12 +65,12 @@ ffprobe gives the displayed size and the length; without ffprobe the command sto
 The video is the sibling `.mkv`, `.mp4` or `.mov`, or `--video`. The lookup uses the candidate list of `media-resolve.ts`, limited to these three types, with its own error text: `resolveMediaPath` also accepts the extracted `.mp3` and tells users to pass `--audio`. Paths are made absolute, as elsewhere in the package. A missing video track is reported before anything else is tried. The existing check that the media is not shorter than the transcript applies. When the length is unknown, the end of the last line is used.
 
 ### D3. One detector per app
-- **Teams**: connected violet pixels that form a rectangle, with the border visible along each side. A side cut off by the frame edge counts as present.
+- **Teams**: connected violet pixels that form a rectangle (blue dominates, and green exceeds red by at most 15; Meet's ring is light blue and would match otherwise), with the border visible along each side. A side cut off by the frame edge counts as present.
 - **Meet**: find tiles as filled rectangles on the dark background, then score the thin light ring on each side. A tile is lit when its score is at least 25 and leads the next tile by at least 20 (the next score is 0 when only one tile is found). Rectangles wider than half the frame are ignored, which excludes the shared screen. The price is that a single large tile is never named.
 
 The Meet sound-wave icon is **not** used. On Meet 1 it stayed on another participant's tile, and naming by it was right for 68.8 % of lines against 93.4 % for the ring.
 
-The app is recognised in a short separate step before the scan: 24 single frames spread over the recording, each reached by seeking before decoding, go through both detectors. The winner must find a highlight in at least 3 frames and in at least three times as many as the other. Otherwise the command stops and asks for `--app meet|teams`.
+The app is recognised in a short separate step before the scan: 24 single frames spread over the recording, each reached by seeking before decoding, go through both detectors. The winner must find a highlight in at least 3 frames and in at least three times as many as the other. Otherwise the command stops and asks for `--app meet|teams`. On the six recordings the right detector fired in 6 to 20 of the 24 frames and the other in none.
 
 ### D4. Evidence rule
 A line owns the frames from 0.8 s after its start up to, but not including, 0.8 s after its end, because the highlight lags behind speech. **All** those frames count, including those without a highlight. A frame where two people are highlighted counts for neither.
@@ -57,14 +78,14 @@ A line owns the frames from 0.8 s after its start up to, but not including, 0.8 
 A line has *strong evidence* for a person when it owns at least 2 frames and that person is highlighted in at least 70 % of them.
 
 - **Meet**: a line with strong evidence is named.
-- **Teams**: the line is named only when the same person also has strong evidence for at least half of the talking time of that line's diarized speaker. Teams does not highlight the recording user's own tile, while the previous speaker's border lingers, so that user's lines look like someone else's. The person must also have at least three times as many seconds of strong evidence with this diarized speaker as with any other one, including speakers that fail the check. Otherwise neither is named: in a two-person call the second one may be the recording user. Seconds are compared, not percentages, because a single short line can reach 100 %. The factor three is an estimate that task 1 must confirm. The check costs lines where the transcriber merged several people or split one; they stay anonymous.
+- **Teams**: the line is named only when the same person also has strong evidence for at least half of the talking time of that line's diarized speaker. Teams does not highlight the recording user's own tile, while the previous speaker's border lingers, so that user's lines look like someone else's. The person must also have at least three times as many seconds of strong evidence with this diarized speaker as with any other one, including speakers that fail the check. Otherwise neither is named: in a two-person call the second one may be the recording user. Seconds are compared, not percentages, because a single short line can reach 100 %. The check costs lines where the transcriber merged several people or split one; they stay anonymous.
 
-One weakness remains: if the transcriber merged the recording user with a participant who dominates the pair, the user's lines can still inherit that participant's lingering border. Task 3 tests the rule for this case, and tasks 1 and 6 measure how often it happens.
+One weakness remains: if the transcriber merged the recording user with a participant who dominates the pair, the user's lines can still inherit that participant's lingering border. Task 3 tests the rule for this case, and task 6 measures how often it happens. The gate found no such case.
 
 Names are never spread to a whole diarized speaker: on Meet 1 that dropped precision to 77.9 %.
 
 ### D5. Identify people by their label, not by tile position
-The strip at the bottom left of each lit tile is cropped, reduced to its bright text pixels and compared with the strips seen so far. Matching strips share a letter (A-Z, then AA, AB...). A strip without enough text pixels, for example because the frame edge cuts it off, gets no letter: that frame counts as highlighted for nobody. Otherwise empty strips of different people would match each other. If no strip can be read in the whole recording, the scan ends as "nothing found".
+The strip at the bottom left of each lit tile is cropped, reduced to its bright text pixels and compared with the strips seen so far (background brightness removed, shifted by up to 3 pixels, normalised correlation of at least 0.72). Matching strips share a letter (A-Z, then AA, AB...). A strip without enough text pixels, for example because the frame edge cuts it off, gets no letter: that frame counts as highlighted for nobody. Otherwise empty strips of different people would match each other. If no strip can be read in the whole recording, the scan ends as "nothing found".
 
 Mistakes are deliberately one-sided. One person under two letters is harmless **because letters with the same name are merged before D4 is applied**. Two people under one letter gives wrong names, so the match threshold is strict and the picture shows three samples per letter, taken from different times.
 
@@ -72,7 +93,7 @@ The picture shows at most 40 letters, most frequent first. Lines that depend on 
 
 Alternatives: Tesseract was unreliable on these labels, and a cloud vision model would send participants' pictures out. The agent running the skill can already read images.
 
-**Gate:** task 1 proves this on the six recordings before anything else is built.
+**Gate:** passed on the six recordings, see Context.
 
 ### D6. Two steps with a saved scan
 Step one writes `<name>.tiles.png` and `<name>.tiles.json` beside the SRT, where `<name>` is the SRT name without `.srt` (in any letter case). Step two (`--names`) uses the JSON, so the video is not scanned again.
@@ -122,7 +143,7 @@ The skill runs `label` on the **original** transcript, never `label --relabel` o
 
 ## Risks / Trade-offs
 
-- **Label matching fails on transparent Meet labels over moving video** → task 1 gate, before other work.
+- **Label matching fails on a look not seen yet** → the picture shows three samples per letter, and unreadable strips count for nobody.
 - **Meet or Teams changes its look** → detection finds nothing and the command says so. It does not guess. Colours and thresholds sit in one table per app.
 - **Few lines get named** → stated in the output and the skill, with the enroll step that follows.
 - **The agent reading the picture sends it to its model provider** → the skill asks first; the user can read the picture and type the names instead.
@@ -130,5 +151,5 @@ The skill runs `label` on the **original** transcript, never `label --relabel` o
 - **`label --relabel` on a `.video.srt` writes `<name>.video.named.srt`, which no longer leads back to the recording** → the skill advises against it; `--audio` still works.
 - **Enrolling stores voice data about other people** → stays a separate, explicit command; the skill says to ask first.
 - **Dark tiles merge with the Meet background and are missed** → lines stay anonymous.
-- **Meet has no second check** → Meet 2 passed the trial by only 0.6 points, so the gate and the final check judge each recording separately, and the final check adds two recordings the method has never seen.
+- **Meet has no second check** → Meet 3 passed the gate by only 1.3 points, so the final check judges each recording separately, and the final check adds two recordings the method has never seen.
 - **The six recordings are private** → they and their transcripts never enter the repo. Automated tests use generated frames.

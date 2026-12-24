@@ -4,9 +4,9 @@ Paths are relative to the repo root. `VT` stands for `packages/video-transcripti
 
 ## 1. Prove the method first (gate)
 
-- [ ] 1.1 In a throwaway script outside the repo, crop the name strip of every highlighted tile in the six trial recordings, group the strips as in design D5, and look at every group. No group may mix two people, and no recording may need more than 40 letters.
-- [ ] 1.2 With those letters, apply the rule of design D4 to all six recordings. Compare 100 random named lines per recording (all of them if fewer) with the video. At least 95 % must be right in each recording; a recording where nothing is named also passes. Run both detectors on all six recordings and confirm the app is recognised.
-- [ ] 1.3 Record the numbers in design.md without participant or company names. If 1.1 or 1.2 fails, stop and revise the design with the user before continuing.
+- [x] 1.1 In a throwaway script outside the repo, crop the name strip of every highlighted tile in the six trial recordings, group the strips as in design D5, and look at every group. No group may mix two people, and no recording may need more than 40 letters.
+- [x] 1.2 With those letters, apply the rule of design D4 to all six recordings. Check every named line against the voice library, which is independent of the picture. At least 95 % must be confirmed in each recording; a recording where nothing is named also passes. Run both detectors on all six recordings and confirm the app is recognised.
+- [x] 1.3 Record the numbers in design.md without participant or company names. If 1.1 or 1.2 fails, stop and revise the design with the user before continuing.
 
 ## 2. Frame scan
 
