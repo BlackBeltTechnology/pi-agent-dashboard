@@ -10,9 +10,9 @@
  *
  * See change: bundle-agent-cli-tools (design D7).
  */
-import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 import { resolvePiAgentDir } from "@blackbelt-technology/pi-dashboard-shared/dashboard-paths.js";
+import { findExecutable } from "@blackbelt-technology/pi-dashboard-shared/platform/find-executable.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SECTION_NAME = "cli_tools";
@@ -22,22 +22,10 @@ export type CliTool = (typeof TOOLS)[number];
 /** The slice of pi's system-prompt options read and written here. */
 type PromptOptionsLike = { selectedTools?: string[]; hiddenTools?: string[]; sections?: Record<string, string> };
 
-function isRunnable(file: string): boolean {
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
-  try {
-    accessSync(file, constants.X_OK); // on Windows only existence; the name has an executable extension
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The tools pi's shell would find: the `bin` folder of pi's agent directory, then PATH. */
 export function findCliTools(): CliTool[] {
-  const isWin = process.platform === "win32";
-  const suffixes = isWin ? (process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";") : [""];
   const dirs = [path.join(resolvePiAgentDir(), "bin"), ...(process.env.PATH ?? "").split(path.delimiter).filter(Boolean)];
-  return TOOLS.filter((tool) => dirs.some((dir) => suffixes.some((suffix) => isRunnable(path.join(dir, tool + suffix)))));
+  return TOOLS.filter((tool) => findExecutable(tool, dirs) !== null);
 }
 
 /** Section text for the tools present, or undefined when there is none. */

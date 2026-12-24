@@ -1,4 +1,4 @@
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -105,6 +105,7 @@ describe("GET /api/grep", () => {
     const root = makeTree({ "a.ts": "needle\n" });
     const rg = join("tools", "bin", process.platform === "win32" ? "rg.exe" : "rg");
     const resources = makeTree(bundled ? { [rg]: "" } : { "other.txt": "" });
+    if (bundled) chmodSync(join(resources, rg), 0o755);
     vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
     resetRipgrepCache();
     detectRipgrep(() => (host ? "/host/rg" : null));

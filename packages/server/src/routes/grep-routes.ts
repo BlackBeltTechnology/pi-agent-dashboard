@@ -10,11 +10,11 @@
  * See change: split-editor-workspace, core-file-cwd-admission.
  */
 
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { containmentAllows } from "@blackbelt-technology/pi-dashboard-shared/containment-guard.js";
 import { bundledToolsDir } from "@blackbelt-technology/pi-dashboard-shared/platform/bundled-tools-path.js";
+import { findExecutable } from "@blackbelt-technology/pi-dashboard-shared/platform/find-executable.js";
 import { electronResourcesPath } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-runtime.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
@@ -35,8 +35,7 @@ const MIN_QUERY_LEN = 3;
 /** The desktop app's own `rg`, used when the machine has no other. See change: bundle-agent-cli-tools. */
 function bundledRipgrep(): string | null {
   const dir = bundledToolsDir(electronResourcesPath());
-  const rg = dir && path.join(dir, process.platform === "win32" ? "rg.exe" : "rg");
-  return rg && existsSync(rg) ? rg : null;
+  return dir ? findExecutable("rg", [dir]) : null;
 }
 
 export function registerGrepRoutes(
