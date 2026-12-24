@@ -76,14 +76,69 @@ record which recordings the cohort holds.
 - **WHEN** a voiceprint is forgotten by name
 - **THEN** the cohort contributions recorded against that name SHALL also be
   removed
-- **AND** the cohort SHALL retain the other speakers of those recordings
+- **AND** every anonymous contribution of the recordings that person was enrolled
+  from SHALL be removed, since it may be the same person
+- **AND** the cohort SHALL retain the contributions bound to another name, or
+  labelled with another name in the transcript
+
+#### Scenario: Second person enrolled from one recording is forgotten
+
+- **WHEN** Anna and then John are enrolled from the same recording, from one
+  transcript or from two different ones, and John is forgotten by name
+- **THEN** no contribution of that recording SHALL remain that is anonymous or
+  labelled `John`
+- **AND** Anna's contribution SHALL remain
+
+#### Scenario: Person enrolled from a clip is forgotten
+
+- **WHEN** a person is enrolled from a time range of a recording that has already
+  contributed, and is then forgotten by name
+- **THEN** no anonymous contribution of that recording SHALL remain
+
+#### Scenario: Person enrolled by an older version
+
+- **WHEN** a voiceprint was created by an older version, whether or not it was
+  extended since, and is forgotten by name
+- **THEN** the command SHALL remove the voiceprint and the contributions bound to
+  the name
+- **AND** SHALL report that unnamed contributions may remain and how to remove
+  them by recording
+
+#### Scenario: Recordings are remembered when a voiceprint is replaced
+
+- **WHEN** John is enrolled from one recording, enrolled again from a second one
+  with the replace option, and then forgotten by name
+- **THEN** no anonymous contribution of either recording SHALL remain
+
+#### Scenario: Named in the transcript but never enrolled
+
+- **WHEN** a transcript labelled `John` contributed his voice while someone else
+  was enrolled, and `John` is forgotten by name
+- **THEN** that contribution SHALL be removed
+
+#### Scenario: Nothing matches
+
+- **WHEN** no stored data matches the given name or recording
+- **THEN** the command SHALL fail and say so
+
+#### Scenario: Recording emptied by forgetting a person
+
+- **WHEN** forgetting a person leaves a recording without contributions
+- **THEN** that recording SHALL be able to contribute again
+
+#### Scenario: Forgetting a recording by the listed id
+
+- **WHEN** the id printed by the library listing is given to forget a recording
+- **THEN** exactly that recording's contributions SHALL be removed
+- **AND** the listing SHALL show stored recordings also when no voiceprint exists
 
 #### Scenario: Unnamed contributions are not erasable by name
 
 - **WHEN** the cohort holds a contribution from a speaker who was never enrolled
   and therefore carries no name
 - **THEN** listing the library SHALL show that contribution as unnamed
-- **AND** removing it SHALL require forgetting its source recording
+- **AND** removing it SHALL require forgetting its source recording, or a person
+  enrolled from that recording
 
 #### Scenario: A forgotten recording may contribute again
 
@@ -334,13 +389,14 @@ tag SHALL change.
 
 Similarity SHALL be computed after subtracting a mean embedding derived from a
 multi-speaker pool from both compared vectors. A single speaker's own mean SHALL
-NOT be used. When the library-wide cohort is too small to be trusted, the tool
-SHALL fall back to the mean of the recording being labeled and SHALL report that
-it has done so.
+NOT be used. When the library-wide cohort is too small to be trusted, or is
+dominated by one speaker, the tool SHALL fall back to the mean of the recording
+being labeled and SHALL report that it has done so and why.
 
 #### Scenario: Cohort mean is used once large enough
 
-- **WHEN** the cohort holds at least the minimum number of embeddings
+- **WHEN** the cohort holds at least the minimum number of embeddings and is not
+  dominated by one speaker
 - **THEN** the library-wide mean SHALL be used for both voiceprints and clusters
 
 #### Scenario: Small cohort falls back and says so
@@ -353,18 +409,21 @@ it has done so.
 
 #### Scenario: A dominated pool cannot supply a centering mean
 
-- **WHEN** a centering pool holds fewer than two speakers, or one speaker
-  exceeds the dominance share of its audio duration, so its mean approximates a
-  single speaker's own mean
+- **WHEN** the cohort cannot be used, and the recording holds fewer than two
+  speakers or one speaker exceeds the dominance share of its audio duration, so
+  its mean approximates a single speaker's own mean
 - **THEN** the tool SHALL report that it cannot compensate
 - **AND** SHALL rename nothing
 
 #### Scenario: The dominance test applies to the cohort too
 
 - **WHEN** a cohort has reached the minimum embedding count but is dominated by
-  one speaker
+  one speaker or holds only one
 - **THEN** it SHALL be rejected as a centering pool on the same terms as a
   recording-level pool
+- **AND** the recording's own mean SHALL be used as for a small cohort, with the
+  same raised threshold
+- **AND** the report SHALL name dominance as the reason, not a small cohort
 
 #### Scenario: Single-cluster recording
 
@@ -400,3 +459,24 @@ flagging pairs likely to be the same speaker.
 - **THEN** those cues SHALL be treated as unlabeled
 - **AND** they SHALL NOT form a cluster nor make the transcript count as
   already-labeled
+
+### Requirement: Enrolling from a partly named transcript
+
+When a transcript names at least one speaker, its anonymous labels may cover the same people. Enrollment from such a transcript SHALL NOT store anonymous speakers other than the one being enrolled.
+
+#### Scenario: Leftover lines are not stored as a stranger
+- **WHEN** a person is enrolled from a transcript where other lines are still `Speaker 1`
+- **THEN** no contribution SHALL be stored for `Speaker 1`
+
+#### Scenario: Anonymous target in a partly named transcript
+- **WHEN** `Speaker 2` of a partly named transcript of a new recording is enrolled as `Carol`
+- **THEN** a contribution SHALL be stored under `Carol`
+- **AND** the other anonymous speakers SHALL NOT be stored
+
+#### Scenario: Whole transcript with names
+- **WHEN** enrollment is given a transcript that carries any name, without choosing a label
+- **THEN** the command SHALL refuse and list the available labels
+
+#### Scenario: Fully anonymous transcript
+- **WHEN** a person is enrolled from a transcript without any name
+- **THEN** the other speakers SHALL be stored without a name, as before
