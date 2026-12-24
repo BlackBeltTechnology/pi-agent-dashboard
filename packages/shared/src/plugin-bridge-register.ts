@@ -305,13 +305,15 @@ export function syncPluginBridges(
  * One-shot reconciliation (Task 1.4): for each entry in
  * `dashboardPluginBridges`, ensure a matching `packages[]` entry exists with
  * the same ownership marker. Heals installs that pre-date the dual-write.
+ * A bridge whose file is gone (e.g. a retired plugin) is skipped with a warning.
  *
  * Returns a list of `{ pluginId, bridgePath, action }` summaries — `"added"`
- * when a new packages[] entry was inserted, `"already"` when no change needed.
+ * when a new packages[] entry was inserted, `"already"` when no change needed,
+ * `"missing"` when the bridge file does not exist.
  */
 export function reconcilePluginBridgePackages(
   opts: PluginBridgeRegisterOptions = {},
-): Array<{ pluginId: string; bridgePath: string; action: "added" | "already" }> {
+): Array<{ pluginId: string; bridgePath: string; action: "added" | "already" | "missing" }> {
   if (shouldSkipPackagesWrite(opts)) return [];
   const settingsPath = getSettingsPath(opts.homedir);
   const settings = readSettings(settingsPath);
@@ -319,12 +321,17 @@ export function reconcilePluginBridgePackages(
   const ownership = getOwnershipMap(settings);
   const packages = getPackages(settings);
 
-  const summary: Array<{ pluginId: string; bridgePath: string; action: "added" | "already" }> = [];
+  const summary: Array<{ pluginId: string; bridgePath: string; action: "added" | "already" | "missing" }> = [];
   let mutated = false;
 
   for (const [key, bridgePath] of Object.entries(managed)) {
     if (!key.startsWith(MANAGED_PREFIX)) continue;
     const pluginId = key.slice(MANAGED_PREFIX.length);
+    if (!fs.existsSync(bridgePath)) {
+      console.warn(`[plugin-bridge] Skipping plugin "${pluginId}": bridge file not found: ${bridgePath}`);
+      summary.push({ pluginId, bridgePath, action: "missing" });
+      continue;
+    }
     const ownershipBefore = ownership[bridgePath];
     const added = ensurePackageEntry(packages, ownership, bridgePath, key);
     summary.push({ pluginId, bridgePath, action: added ? "added" : "already" });

@@ -1001,7 +1001,18 @@ export class PackageManagerWrapper {
     this.pmPending.clear();
   }
 
-  /** Drop the cached package manager for a cwd (after install/remove/update). */
+  /**
+   * Package manager for an operation that WRITES settings. pi replaces the whole
+   * `packages[]` from the snapshot it loaded, so a cached instance would erase
+   * entries added since (e.g. plugin bridges registered during boot).
+   * See change: fix-plugin-bridge-entry-loss.
+   */
+  private createFreshPackageManager(cwd?: string) {
+    this.invalidatePackageManager(cwd);
+    return this.createPackageManager(cwd);
+  }
+
+  /** Drop the cached package manager for a cwd (before and after a mutating operation). */
   private invalidatePackageManager(cwd?: string): void {
     const effectiveCwd = cwd ?? process.cwd();
     this.pmCache.delete(effectiveCwd);
@@ -1019,7 +1030,7 @@ export class PackageManagerWrapper {
     };
 
     try {
-      const pm = await this.createPackageManager(req.cwd);
+      const pm = await this.createFreshPackageManager(req.cwd);
       const local = req.scope === "local";
 
       pm.setProgressCallback((event: ProgressEvent) => {
@@ -1140,7 +1151,7 @@ export class PackageManagerWrapper {
     const pmCwd = req.toCwd ?? req.fromCwd ?? process.cwd();
 
     try {
-      const pm = await this.createPackageManager(pmCwd);
+      const pm = await this.createFreshPackageManager(pmCwd);
       const settingsManager = (pm as any).settingsManager;
       if (!settingsManager) {
         throw new Error("pi DefaultPackageManager does not expose settingsManager (unexpected pi version)");
