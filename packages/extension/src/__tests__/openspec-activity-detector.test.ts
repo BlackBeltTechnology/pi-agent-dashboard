@@ -201,6 +201,21 @@ describe("detectOpenSpecActivity", () => {
     });
   });
 
+  describe("change name detection from file edits", () => {
+    it("detects change name from openspec change file edit as active", () => {
+      expect(detectOpenSpecActivity("edit", {
+        path: "openspec/changes/session-sync/tasks.md",
+        edits: [{ oldText: "a", newText: "b" }],
+      }, CWD)).toEqual({ changeName: "session-sync", isActive: true, localEvidence: true });
+    });
+
+    it("ignores edits outside the session cwd", () => {
+      expect(detectOpenSpecActivity("edit", {
+        path: "/elsewhere/openspec/changes/session-sync/tasks.md",
+      }, CWD)).toBeNull();
+    });
+  });
+
   describe("edge cases", () => {
     it("handles capitalized tool names (backward compatibility)", () => {
       expect(detectOpenSpecActivity("Read", {

@@ -38,7 +38,7 @@ The browser SHALL send a `detach_proposal` message to clear the attached proposa
 - **THEN** the server SHALL auto-attach the newly detected change
 
 ### Requirement: DetectedActivity includes active flag
-The `DetectedActivity` interface SHALL include an `isActive` boolean field that indicates whether the detected activity represents an active operation (write, CLI command) or a passive operation (read). Read operations return `isActive: false`, write and bash/CLI operations return `isActive: true`. Phase-only detections (SKILL.md reads) omit `isActive`.
+The `DetectedActivity` interface SHALL include an `isActive` boolean field that indicates whether the detected activity represents an active operation (write, edit, CLI command) or a passive operation (read). Read operations return `isActive: false`; write, edit and bash/CLI operations return `isActive: true`. Phase-only detections (SKILL.md reads) omit `isActive`.
 
 #### Scenario: Read operation returns isActive false
 - **WHEN** `detectOpenSpecActivity` is called with tool "read" and a path matching `openspec/changes/<name>/`
@@ -46,6 +46,10 @@ The `DetectedActivity` interface SHALL include an `isActive` boolean field that 
 
 #### Scenario: Write operation returns isActive true
 - **WHEN** `detectOpenSpecActivity` is called with tool "write" and a path matching `openspec/changes/<name>/`
+- **THEN** the result SHALL include `isActive: true`
+
+#### Scenario: Edit operation returns isActive true
+- **WHEN** `detectOpenSpecActivity` is called with tool "edit" and a path matching `openspec/changes/<name>/`
 - **THEN** the result SHALL include `isActive: true`
 
 #### Scenario: Bash CLI command returns isActive true
@@ -136,11 +140,11 @@ remain subject to the locality gate for the `openspecChange` stamp.
 
 - **WHEN** an active event detects `"B"` AND the locality gate rejects `"B"`
 - **THEN** `openspecChange` SHALL remain unchanged
-- **AND** none of branches 1-4 SHALL execute
+- **AND** none of branches 1-4 SHALL execute for that detection (a locally evidenced change MAY attach later, see "Locally created change attaches once the poll cache lists it")
 - **AND** `pendingReplaceProposal` SHALL remain unchanged
 
 ### Requirement: Case-insensitive tool name matching in activity detector
-The `detectOpenSpecActivity` function SHALL match tool names case-insensitively. Pi emits lowercase tool names (`"read"`, `"bash"`, `"write"`) and the detector SHALL handle any casing.
+The `detectOpenSpecActivity` function SHALL match tool names case-insensitively. Pi emits lowercase tool names (`"read"`, `"bash"`, `"write"`, `"edit"`) and the detector SHALL handle any casing.
 
 #### Scenario: Lowercase tool name from pi
 - **WHEN** a `tool_execution_start` event arrives with `toolName: "read"` and a path matching an openspec skill file
@@ -565,6 +569,39 @@ This gate applies only to automatic inference. Manual attach paths (browser `att
 
 - **WHEN** the server updates a session's worktree state
 - **THEN** the update broadcast to clients SHALL NOT include the `gitWorktreeReported` indicator
+
+### Requirement: Locally created change attaches once the poll cache lists it
+
+When the locality gate rejects an active detection with local evidence, the server SHALL retain that change as the session's single pending change, replacing any earlier one. On a later live message from the session, heartbeats included, it SHALL run the auto-attach branch logic for the pending change once a candidate root's cached change list contains it. This SHALL NOT trigger a poll and SHALL NOT stamp `openspecChange`.
+
+#### Scenario: Change created by CLI and filled by heredoc attaches after the poll
+
+- **WHEN** a session runs `openspec new change c-a` and the gate rejects it on a stale cache
+- **AND** the poll cache later lists `"c-a"`
+- **AND** the session sends any live message, such as a heartbeat
+- **THEN** the auto-attach branch logic SHALL run for `"c-a"`
+
+#### Scenario: Rejection without local evidence is not retried
+
+- **WHEN** the gate rejects a detection whose evidence did not appear local
+- **AND** the poll cache later lists that change
+- **THEN** the server SHALL NOT attach it without a new detection
+
+### Requirement: Pending local change is discarded when superseded
+
+The server SHALL discard a pending change without attaching it when the session's `attachedProposal` differs from its value at rejection, when a later active detection passes the locality gate, or when the session unregisters.
+
+#### Scenario: Attachment made in between wins
+
+- **WHEN** a pending change `"c-a"` exists and the session is attached to `"c-b"` before the cache lists `"c-a"`
+- **THEN** `attachedProposal` SHALL stay `"c-b"`
+- **AND** `pendingReplaceProposal` SHALL NOT be set to `"c-a"`
+
+#### Scenario: Work on a listed change supersedes the pending one
+
+- **WHEN** a pending change `"c-a"` exists and an active detection for a listed change `"c-b"` passes the gate
+- **AND** the poll cache later lists `"c-a"`
+- **THEN** the server SHALL NOT attach `"c-a"` without a new detection
 
 ### Requirement: Locality gate treats an unpopulated cache as unknown
 

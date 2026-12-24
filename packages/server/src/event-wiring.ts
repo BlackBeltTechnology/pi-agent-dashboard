@@ -69,6 +69,7 @@ import { findOpenToolCalls, synthesizeSessionEndedEnd } from "./session/open-too
 import {
   attachedStillExistsInCandidateRoots,
   localityGateAllows,
+  resolveChangeLocality,
 } from "./session/openspec-locality.js";
 import { resolvePidTarget, sanitizePidNamespace } from "./session/pid-target.js";
 import { applyPluginRef } from "./session/plugin-refs.js";
@@ -1078,6 +1079,12 @@ export function wireEvents(deps: EventWiringDeps): void {
    */
   const localityNoticesSent = new Map<string, Set<string>>();
   const locallyEvidencedChanges = new Map<string, Set<string>>();
+  /**
+   * Latest locally evidenced, actively worked-on change the gate rejected
+   * because the poll cache does not list it yet; retried by
+   * `flushPendingLocalAttach`. Cleared on unregister.
+   */
+  const pendingLocalAttach = new Map<string, { changeName: string; attachedAtRejection: string | null }>();
 
   /**
    * Locality gate (design D1/D2/D6/D7/D8): `false` when the detected change
@@ -1086,7 +1093,10 @@ export function wireEvents(deps: EventWiringDeps): void {
    * rejection, emits at most one `info` notice per (session, change name),
    * suppressed entirely when the evidence looked local (D4a).
    */
-  function passesLocalityGate(sessionId: string, detected: { changeName?: string; localEvidence?: boolean }): boolean {
+  function passesLocalityGate(
+    sessionId: string,
+    detected: { changeName?: string; localEvidence?: boolean; isActive?: boolean },
+  ): boolean {
     const name = detected.changeName;
     const session = sessionManager.get(sessionId);
     if (!name || !session) return true;
@@ -1098,7 +1108,17 @@ export function wireEvents(deps: EventWiringDeps): void {
       }
       seen.add(name);
     }
-    if (localityGateAllows(directoryService, session, name)) return true;
+    if (localityGateAllows(directoryService, session, name)) {
+      // Active work on a listed change supersedes an older pending one.
+      if (detected.isActive) pendingLocalAttach.delete(sessionId);
+      return true;
+    }
+    if (detected.isActive && detected.localEvidence) {
+      pendingLocalAttach.set(sessionId, {
+        changeName: name,
+        attachedAtRejection: session.attachedProposal ?? null,
+      });
+    }
     if (locallyEvidencedChanges.get(sessionId)?.has(name) !== true) {
       let sent = localityNoticesSent.get(sessionId);
       if (!sent) {
@@ -1116,6 +1136,96 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
     return false;
   }
+  /**
+   * Auto-attach branches for an actively worked-on change that passed the
+   * locality gate. Mutates session state; returns the updates to broadcast.
+   *
+   * Auto-detect parallel path — see change: fix-mobile-attach-proposal-display
+   * (design.md §"Auto-detect parallel path"). Mirrors the witness rule in
+   * session-meta-handler.ts: re-attach when the previous attachment was
+   * auto-tracked (name === attachedProposal) AND a different changeName
+   * is now detected. Inner rename guard reuses attachRenameTarget.
+   */
+  function applyAutoAttach(sessionId: string, changeName: string): Partial<DashboardSession> {
+    const attachUpdates: Partial<DashboardSession> = {};
+    const updatedSession = sessionManager.get(sessionId);
+    if (!updatedSession) return attachUpdates;
+    const attached = updatedSession.attachedProposal;
+    const isManualAttachment =
+      !!attached && !isNameAutoSetFromAttachment(updatedSession);
+    // Deleted-proposal bypass (design.md D5): a manual attachment
+    // whose change no longer appears in the OpenSpec poll cache has
+    // nothing to "replace" — treat it as auto-tracked so the new
+    // changeName auto-attaches directly (no dialog). Reuses the
+    // in-memory poll cache; never triggers a fresh poll.
+    // See change: replace-proposal-dialog-with-race-handling.
+    // Candidate-root resolution (design D9): consult the session cwd
+    // AND its worktree main path, so a main-only change is not read
+    // as deleted. Fail-open on unknown, as before.
+    const attachedStillExists =
+      isManualAttachment &&
+      attachedStillExistsInCandidateRoots(directoryService, updatedSession, attached!);
+    const attachmentWasAutoTracked =
+      !attached ||
+      isNameAutoSetFromAttachment(updatedSession) ||
+      (isManualAttachment && !attachedStillExists);
+    const differentChangeDetected = attached !== changeName;
+    if (attachmentWasAutoTracked && differentChangeDetected) {
+      // Branches 1 / 2 / 4: auto-attach (no attachment, auto-tracked,
+      // or deleted-proposal bypass) + auto-rename.
+      attachUpdates.attachedProposal = changeName;
+      const newName = attachRenameTarget(updatedSession, changeName);
+      if (newName !== undefined) {
+        Object.assign(attachUpdates, systemRenameUpdates(updatedSession, newName));
+        piGateway.sendToSession(sessionId, {
+          type: "rename_session",
+          sessionId,
+          name: newName,
+          origin: "system",
+        });
+      }
+      sessionManager.update(sessionId, attachUpdates);
+    } else if (isManualAttachment && attachedStillExists && differentChangeDetected) {
+      // Branch 3: manual attachment to a live proposal, LLM pivoted
+      // to a different change — surface the replace dialog via the
+      // coalescing `pendingReplaceProposal` slot. Latest wins;
+      // same name = no-op; rejected name = ignored.
+      // See change: replace-proposal-dialog-with-race-handling.
+      const rejected = updatedSession.rejectedReplaceProposals ?? [];
+      if (
+        !rejected.includes(changeName) &&
+        updatedSession.pendingReplaceProposal !== changeName
+      ) {
+        attachUpdates.pendingReplaceProposal = changeName;
+        sessionManager.update(sessionId, attachUpdates);
+      }
+    }
+    return attachUpdates;
+  }
+
+  /**
+   * Attach a locally created change once the poll cache lists it. Its creating
+   * tool call always precedes the poll, so the gate rejects it, and the agent
+   * may never emit another detectable call (e.g. it writes files by heredoc).
+   * Runs on every live bridge message (heartbeats included); cache reads only.
+   * Never stamps `openspecChange`: the turn that produced it may be over.
+   */
+  function flushPendingLocalAttach(sessionId: string): void {
+    const pending = pendingLocalAttach.get(sessionId);
+    if (!pending || replayingSessions.has(sessionId)) return;
+    const session = sessionManager.get(sessionId);
+    if (!session) return;
+    // The attachment changed meanwhile (user or another change): that wins.
+    if ((session.attachedProposal ?? null) !== pending.attachedAtRejection) {
+      pendingLocalAttach.delete(sessionId);
+      return;
+    }
+    if (resolveChangeLocality(directoryService, session, pending.changeName) !== "present") return;
+    pendingLocalAttach.delete(sessionId);
+    const updates = applyAutoAttach(sessionId, pending.changeName);
+    if (Object.keys(updates).length > 0) browserGateway.broadcastSessionUpdated(sessionId, updates);
+  }
+
   const LAST_ACTIVITY_BROADCAST_INTERVAL_MS = 30_000;
 
   /**
@@ -1224,6 +1334,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     // exit (prompt re-sends count, not only event_forward).
     // See change: fix-large-session-resume-replay (D2).
     replayController.touch(sessionId);
+    flushPendingLocalAttach(sessionId);
     // Generic plugin bridge→server channel. Routed to plugin-server
     // handlers by messageType; never touches core session state.
     // See change: add-goal-continuation-plugin.
@@ -1637,69 +1748,11 @@ export function wireEvents(deps: EventWiringDeps): void {
           }
           if (changed) {
             sessionManager.update(sessionId, activityUpdates);
-            const updatedSession = sessionManager.get(sessionId);
             // Auto-attach proposal when changeName is detected via active operations
             // (write/CLI). Reads are passive (browsing/analysis) and don't trigger attach.
             // Phase is optional — skills loaded via prompt templates don't emit a SKILL.md read event.
-            const attachUpdates: Partial<DashboardSession> = {};
-            // Auto-detect parallel path — see change: fix-mobile-attach-proposal-display
-            // (design.md §"Auto-detect parallel path"). Mirrors the witness rule in
-            // session-meta-handler.ts: re-attach when the previous attachment was
-            // auto-tracked (name === attachedProposal) AND a different changeName
-            // is now detected. Inner rename guard reuses attachRenameTarget.
-            if (updatedSession?.openspecChange && detected.isActive) {
-              const changeName = updatedSession.openspecChange;
-              const attached = updatedSession.attachedProposal;
-              const isManualAttachment =
-                !!attached && !isNameAutoSetFromAttachment(updatedSession);
-              // Deleted-proposal bypass (design.md D5): a manual attachment
-              // whose change no longer appears in the OpenSpec poll cache has
-              // nothing to "replace" — treat it as auto-tracked so the new
-              // changeName auto-attaches directly (no dialog). Reuses the
-              // in-memory poll cache; never triggers a fresh poll.
-              // See change: replace-proposal-dialog-with-race-handling.
-              // Candidate-root resolution (design D9): consult the session cwd
-              // AND its worktree main path, so a main-only change is not read
-              // as deleted. Fail-open on unknown, as before.
-              const attachedStillExists =
-                isManualAttachment &&
-                attachedStillExistsInCandidateRoots(directoryService, updatedSession, attached!);
-              const attachmentWasAutoTracked =
-                !attached ||
-                isNameAutoSetFromAttachment(updatedSession) ||
-                (isManualAttachment && !attachedStillExists);
-              const differentChangeDetected = attached !== changeName;
-              if (attachmentWasAutoTracked && differentChangeDetected) {
-                // Branches 1 / 2 / 4: auto-attach (no attachment, auto-tracked,
-                // or deleted-proposal bypass) + auto-rename.
-                attachUpdates.attachedProposal = changeName;
-                const newName = attachRenameTarget(updatedSession, changeName);
-                if (newName !== undefined) {
-                  Object.assign(attachUpdates, systemRenameUpdates(updatedSession, newName));
-                  piGateway.sendToSession(sessionId, {
-                    type: "rename_session",
-                    sessionId,
-                    name: newName,
-                    origin: "system",
-                  });
-                }
-                sessionManager.update(sessionId, attachUpdates);
-              } else if (isManualAttachment && attachedStillExists && differentChangeDetected) {
-                // Branch 3: manual attachment to a live proposal, LLM pivoted
-                // to a different change — surface the replace dialog via the
-                // coalescing `pendingReplaceProposal` slot. Latest wins;
-                // same name = no-op; rejected name = ignored.
-                // See change: replace-proposal-dialog-with-race-handling.
-                const rejected = updatedSession.rejectedReplaceProposals ?? [];
-                if (
-                  !rejected.includes(changeName) &&
-                  updatedSession.pendingReplaceProposal !== changeName
-                ) {
-                  attachUpdates.pendingReplaceProposal = changeName;
-                  sessionManager.update(sessionId, attachUpdates);
-                }
-              }
-            }
+            const activeChange = detected.isActive ? sessionManager.get(sessionId)?.openspecChange : undefined;
+            const attachUpdates = activeChange ? applyAutoAttach(sessionId, activeChange) : {};
             if (!replayed) {
               browserGateway.broadcastSessionUpdated(sessionId, {
                 ...activityUpdates,
@@ -2436,6 +2489,7 @@ export function wireEvents(deps: EventWiringDeps): void {
       // able to notify again. See change: scope-openspec-auto-attach-to-session-cwd.
       localityNoticesSent.delete(sessionId);
       locallyEvidencedChanges.delete(sessionId);
+      pendingLocalAttach.delete(sessionId);
       sessionCommandRegistry.remove(sessionId);
       browserGateway.broadcastSessionRemoved(sessionId);
     }
