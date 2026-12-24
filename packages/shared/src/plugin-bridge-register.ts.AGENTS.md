@@ -10,4 +10,4 @@ Path mismatch: `registerPluginBridge` takes over (booting server owns the key; o
 
 ## missing-bridges (warn-missing-plugin-bridges)
 
-`findMissingPluginBridges(settings)`: managed bridge, file exists, absent from `packages[]` → `{pluginId,path}[]`; `[]` under `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`. `restoreMissingPluginBridges(settings)` → new settings + `restored`; pure, caller writes.
+`findMissingPluginBridges(settings)`: managed bridge, file exists, absent from `packages[]` → `{pluginId,path}[]`; `[]` under `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`. `restoreMissingPluginBridges(settings)` → new settings + `restored`; pure, caller writes. Writers use `updatePiSettingsSync`; unreadable settings.json = nothing written, `registerPluginBridge` returns `{type:"unreadable"}`. See change: preserve-settings-file-identity.

@@ -8,6 +8,8 @@
  * - non-local (`wsl`, `legacy-wsl`, `foreign`): token tier only — a pid number
  *   from another namespace must never claim a local spawn, nor may cwd order.
  *
+ * cwd-FIFO never claims an entry whose recorded pi pid differs from the register's.
+ *
  * See change: scope-pids-to-namespace (D3, task 4.6).
  */
 import { isNonLocalTarget, type PidTarget } from "../session/pid-target.js";
@@ -38,5 +40,5 @@ export function linkRegisterToSpawn(
   if (spawnToken || pid !== undefined) {
     log(`[event-wiring] cwd-FIFO fallback for session ${sessionId} — token=${spawnToken ?? ""} pid=${pid ?? ""} cwd=${cwd}`);
   }
-  return registry.linkSession(sessionId, cwd) ? "cwd" : "none";
+  return registry.linkSession(sessionId, cwd, pid) ? "cwd" : "none";
 }
