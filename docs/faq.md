@@ -3228,9 +3228,15 @@ Fix: dashboard 0.5.4+ writes to both. Restart dashboard \u2014 one-shot `reconci
 
 Verify: `curl -s http://localhost:8000/api/health | jq '.plugins[] | {id, bridgeLoadedFrom}'`. Expect `bridgeLoadedFrom: "both"` (or `"packages[]"` post-reconcile). Value `"dashboardPluginBridges"` only = stale install, restart again.
 
+Fix missing bridge entry without restart: Settings → Add-ons → Needs attention → Restore. Calls `POST /api/packages/restore-bridges` — backs up `settings.json`, adds bridge entries back to `packages[]`. Then reload sessions.
+
+See it first: doctor row "Plugin bridges" (`packages/server/src/package/plugin-bridge-doctor.ts`). Or `curl -s http://localhost:8000/api/packages/health | jq '.data.missingBridges'` — `{pluginId, path}[]`, bridge in `dashboardPluginBridges` but absent from `packages[]`.
+
+No automatic repair while server runs. Startup `reconcilePluginBridgePackages` unchanged.
+
 Escape hatch: env `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` skips `packages[]` write. Legacy key only. Diagnostic flag.
 
-See change: fix-pi-flows-end-to-end.
+See change: fix-pi-flows-end-to-end, warn-missing-plugin-bridges.
 
 Cross-refs:
 - docs/architecture.md \u2014 Plugin Architecture \u2192 Plugin Bridge Registration

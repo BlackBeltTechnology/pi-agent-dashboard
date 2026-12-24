@@ -9,6 +9,7 @@
 import type {
 	PackageCleanupResponse,
 	PackageHealthListResponseData,
+	RestoreBridgesResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { getApiBase } from "../api/api-context.js";
 
@@ -34,9 +35,9 @@ async function parse<T>(res: Response): Promise<T> {
 	throw new PackageHealthApiError(body.error ?? `Request failed (${res.status})`, res.status, body);
 }
 
-/** Entries that need attention (everything but ok). Shared by the panel, the Issues tab and the rail badge. */
+/** Entries that need attention (everything but ok) plus missing plugin bridges. Shared by the panel, the Issues tab and the rail badge. */
 export function countHealthIssues(report: PackageHealthListResponseData): number {
-	return report.entries.filter((e) => e.status !== "ok").length;
+	return report.entries.filter((e) => e.status !== "ok").length + (report.missingBridges?.length ?? 0);
 }
 
 export async function fetchPackageHealth(): Promise<PackageHealthListResponseData> {
@@ -55,4 +56,9 @@ export async function applyPackageCleanup(drop: string[]): Promise<PackageCleanu
 			body: JSON.stringify({ drop }),
 		}),
 	);
+}
+
+/** Put missing plugin bridges back into pi's `packages[]`. See change: warn-missing-plugin-bridges. */
+export async function restorePluginBridges(): Promise<RestoreBridgesResponse> {
+	return parse(await fetch(`${getApiBase()}/api/packages/restore-bridges`, { method: "POST" }));
 }

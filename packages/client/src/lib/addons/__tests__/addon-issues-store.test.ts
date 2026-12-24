@@ -13,7 +13,7 @@ vi.mock("../../package/package-health-api.js", () => ({
 	countHealthIssues: (h: { entries?: Array<{ status: string }> }) => (h.entries ?? []).filter((e) => e.status !== "ok").length,
 }));
 
-import { __resetAddonIssuesStore, applyPluginsSnapshot, getAddonIssues, refreshAddonHealth } from "../addon-issues-store.js";
+import { __resetAddonIssuesStore, applyPluginsSnapshot, getAddonIssues, refreshAddonHealth, refreshAddonIssues, refreshAddonIssuesAfterWrite } from "../addon-issues-store.js";
 
 const status = (id: string, over: Record<string, unknown> = {}) =>
 	({ id, displayName: id, enabled: true, loaded: true, claims: 0, ...over }) as never;
@@ -37,6 +37,19 @@ describe("addon issues store — plugins_changed fold", () => {
 		applyPluginsSnapshot([status("broken", { error: "boom" })]);
 		applyPluginsSnapshot([status("broken")]);
 		expect(getAddonIssues().pluginIssues).toEqual([]);
+	});
+
+	// See change: warn-missing-plugin-bridges.
+	it("refreshAddonIssuesAfterWrite never settles on a read that started before the write", async () => {
+		let releasePlugins = (_: unknown[]) => {};
+		listPlugins.mockReturnValueOnce(new Promise((res) => { releasePlugins = res; })).mockResolvedValue([]);
+		fetchPackageHealth.mockResolvedValueOnce({ entries: [{ status: "missing" }] }).mockResolvedValue({ entries: [] });
+		const early = refreshAddonIssues();
+		const after = refreshAddonIssuesAfterWrite();
+		releasePlugins([]);
+		await Promise.all([early, after]);
+		expect(fetchPackageHealth).toHaveBeenCalledTimes(2);
+		expect(getAddonIssues().count).toBe(0);
 	});
 
 	it("refreshAddonHealth refetches health only and keeps the plugin issues", async () => {

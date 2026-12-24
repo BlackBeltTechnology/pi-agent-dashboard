@@ -359,6 +359,42 @@ export function reconcilePluginBridgePackages(
   return summary;
 }
 
+/** A plugin bridge registered with the dashboard but absent from pi's `packages[]`. */
+export interface MissingPluginBridge {
+  pluginId: string;
+  /** Absolute path of the bridge file. */
+  path: string;
+}
+
+/**
+ * Managed bridges that pi will not load because `packages[]` lacks them. Skips a
+ * bridge whose file is gone (nothing to restore) and reports nothing when the
+ * `packages[]` write is switched off. Pure over parsed settings; tolerates any shape.
+ * See change: warn-missing-plugin-bridges.
+ */
+export function findMissingPluginBridges(settings: unknown): MissingPluginBridge[] {
+  if (!settings || typeof settings !== "object" || shouldSkipPackagesWrite({})) return [];
+  const s = settings as Record<string, unknown>;
+  const present = new Set(getPackages(s).map(packageEntryPath));
+  return Object.entries(getManagedBridges(s))
+    .filter(
+      ([key, p]) => key.startsWith(MANAGED_PREFIX) && typeof p === "string" && !present.has(p) && fs.existsSync(p),
+    )
+    .map(([key, p]) => ({ pluginId: key.slice(MANAGED_PREFIX.length), path: p }));
+}
+
+/** Copy of `settings` with every missing bridge back in `packages[]`. The caller writes it. */
+export function restoreMissingPluginBridges(settings: Record<string, unknown>): {
+  settings: Record<string, unknown>;
+  restored: MissingPluginBridge[];
+} {
+  const restored = findMissingPluginBridges(settings);
+  const packages = [...getPackages(settings)];
+  const ownership = { ...getOwnershipMap(settings) };
+  for (const b of restored) ensurePackageEntry(packages, ownership, b.path, MANAGED_PREFIX + b.pluginId);
+  return { settings: { ...settings, packages, [OWNERSHIP_KEY]: ownership }, restored };
+}
+
 /**
  * List all currently managed plugin bridge entries.
  */
