@@ -161,6 +161,10 @@ const config: ForgeConfig = {
       // win32 builds only). Lands at app resources/git/. Resolved at runtime
       // by resolveBundledGitDir(). See change: embed-git-bash-on-windows.
       ...(fs.existsSync(path.resolve(__dirname, "resources/git")) ? ["./resources/git"] : []),
+      // Agent CLI tools (created by scripts/download-cli-tools.mjs). Lands at app
+      // resources/tools/; optional here, required by scripts/assert-cli-tools.mjs on
+      // the packaged app. See change: bundle-agent-cli-tools.
+      ...(fs.existsSync(path.resolve(__dirname, "resources/tools")) ? ["./resources/tools"] : []),
       // bundled-extensions + offline-packages resources removed under change:
       // eliminate-electron-runtime-install (task 5.7). pi/openspec/tsx now
       // ship as regular npm deps of the bundled server tree at

@@ -78,3 +78,38 @@ describe("docker-make.sh canonical layout", () => {
     expect(finalize).toBeLessThan(text.indexOf('if [ "$PLATFORM" = "linux" ]; then\n  cd "$ELECTRON_DIR"'));
   });
 });
+
+/**
+ * The local build scripts ship the agent CLI tools for an explicit target and check
+ * them before and after packaging (change: bundle-agent-cli-tools, E12).
+ */
+describe("agent CLI tools in the build scripts", () => {
+  const read = (name: string) => fs.readFileSync(path.resolve(__dirname, "../../scripts", name), "utf-8");
+  /** Calls of a script, with continuation lines joined. */
+  const calls = (text: string, script: string) =>
+    text
+      .replace(/\\\n\s*/g, "")
+      .split("\n")
+      .filter((l) => /^\s*node /.test(l) && l.includes(script));
+
+  it.each([
+    // checks: one on resources/tools, then one per packaged platform
+    ["docker-make.sh", '--platform "$PLATFORM" --arch "$ARCH"', 3],
+    ["build-installer.sh", '--platform "$HOST_PLATFORM" --arch "$target_arch"', 4],
+    ["build-windows-zip.sh", '--platform win32 --arch "$ARCH"', 2],
+  ])("%s downloads once and checks with an explicit target", (name, target, checks) => {
+    const text = read(name);
+    const downloads = calls(text, "download-cli-tools.mjs");
+    const asserts = calls(text, "assert-cli-tools.mjs");
+    expect(downloads).toHaveLength(1);
+    expect(downloads[0]).toContain(target);
+    expect(asserts).toHaveLength(checks);
+    for (const call of asserts) expect(call).toMatch(/--platform \S+ --arch \S+/);
+    expect(asserts.slice(1).every((call) => /(packaged_dir|app_path|PACKAGED_DIR|out\/PI-Dashboard)/.test(call))).toBe(true);
+  });
+
+  it("build-installer.sh runs the download outside the freshness and non-Windows blocks", () => {
+    // Only the function body encloses it: two spaces of indentation, after both blocks closed.
+    expect(read("build-installer.sh")).toMatch(/\n {2}fi\n\n {2}cd "\$ELECTRON_DIR"\n(\n {2}#[^\n]*(\n {2}#[^\n]*)*)?\n {2}node scripts\/download-cli-tools\.mjs/);
+  });
+});

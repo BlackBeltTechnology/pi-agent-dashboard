@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { ensureConfig, loadConfig, } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { claudeCompatExtension } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/claude-compat.js";
 import { processPidNamespace } from "@blackbelt-technology/pi-dashboard-shared/pid-namespace.js";
+import { appendBundledTools } from "@blackbelt-technology/pi-dashboard-shared/platform/bundled-tools-path.js";
 import * as git from "@blackbelt-technology/pi-dashboard-shared/platform/git.js";
 import { rendezvousEndpoint } from "@blackbelt-technology/pi-dashboard-shared/rendezvous.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -36,6 +37,7 @@ import {
   tryExecSlashTemplate,
   validateImages,
 } from "./command-handler.js";
+import { registerCliToolsPrompt } from "./cli-tools-prompt.js";
 import { buildSessionContextText, runForkSubagentDraft } from "./commit-draft-agent.js";
 import { ConnectionManager, type WatchdogFireInfo } from "./connection.js";
 import { createHeartbeat } from "./heartbeat.js";
@@ -136,6 +138,10 @@ export default async function (pi: ExtensionAPI): Promise<void> {
   // registers no tool/command/handler/MCP and never connects or auto-starts.
   // Dashboard spawns stamp PI_DASHBOARD_BRIDGE=on. See change: add-bridge-env-opt-out.
   if (!shouldActivateBridge(process.env, () => loadConfig().bridge)) return;
+  // The desktop app's CLI tools go last on this session's PATH. At load, before
+  // pi's interactive mode looks for rg and fd (else it downloads its own). Never
+  // throws. See change: bundle-agent-cli-tools (D6).
+  appendBundledTools(process.env);
   try {
     // Activate provider management before bridge init so providers are
     // registered before session_start fires and models_list is sent.
@@ -2186,6 +2192,8 @@ function initBridge(pi: ExtensionAPI) {
     () => ({ sessionId: inst.sessionId, attachedChange: inst.attachedChange }),
     isActive,
   );
+  // One fixed section naming the CLI tools runnable here. See change: bundle-agent-cli-tools (D7).
+  registerCliToolsPrompt(pi, isActive);
 
   // Pi does NOT forward `queue_update` events to extensions (verified in
   // pi-coding-agent 0.71+ — see _emitExtensionEvent allowlist). Bridge

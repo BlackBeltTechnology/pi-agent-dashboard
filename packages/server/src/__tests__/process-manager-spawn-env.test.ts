@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ResolvedRuntime } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-runtime.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { buildAgentEnv } from "../acp-bridge/child-env.js";
 import { resolvedSharedTreeFamilyArgv } from "../package/package-manager-wrapper.js";
 import { setCurrentSpawnRuntime } from "../runtime-resolution.js";
 import {
@@ -176,6 +177,60 @@ describe("buildSpawnEnv stamps PI_DASHBOARD_BRIDGE=on (test-plan E10)", () => {
     const env = buildSpawnEnv(base, { spawnToken });
     expect(env.PI_DASHBOARD_BRIDGE).toBe("on");
     expect(base.PI_DASHBOARD_BRIDGE).toBe(extra.PI_DASHBOARD_BRIDGE);
+  });
+});
+
+// See change: bundle-agent-cli-tools (test-plan E18, E23, E25).
+describe("buildSpawnEnv and the bundled CLI tools", () => {
+  const KEY = "PI_DASHBOARD_TOOLS_DIR";
+  const savedResources = process.env.PI_DASHBOARD_RESOURCES_PATH;
+  let withTools: string;
+  let toolsDir: string;
+  beforeEach(() => {
+    withTools = path.join(tmpHome, "resources");
+    toolsDir = path.join(withTools, "tools", "bin");
+    fs.mkdirSync(toolsDir, { recursive: true });
+    fs.mkdirSync(path.join(tmpHome, "no-tools"));
+  });
+  afterEach(() => {
+    if (savedResources === undefined) delete process.env.PI_DASHBOARD_RESOURCES_PATH;
+    else process.env.PI_DASHBOARD_RESOURCES_PATH = savedResources;
+  });
+  const useResources = (dir: string | undefined) => {
+    if (dir === undefined) delete process.env.PI_DASHBOARD_RESOURCES_PATH;
+    else process.env.PI_DASHBOARD_RESOURCES_PATH = dir;
+  };
+
+  it("E18: names the folder to headless and wt sessions only, and never touches PATH", () => {
+    const base = { PATH: "/usr/bin", [KEY]: "/stale/tools/bin" };
+    useResources(undefined);
+    const plainPath = buildSpawnEnv(base).PATH;
+    for (const mechanism of ["headless", "wt", "tmux", "wsl-tmux"] as const) {
+      for (const [resources, present] of [[withTools, true], [path.join(tmpHome, "no-tools"), false], [undefined, false]] as const) {
+        useResources(resources);
+        const env = buildSpawnEnv(base, { mechanism });
+        const expected = present && (mechanism === "headless" || mechanism === "wt") ? toolsDir : undefined;
+        expect(env[KEY], `${mechanism} ${resources}`).toBe(expected);
+        expect(KEY in env).toBe(expected !== undefined);
+        expect(env.PATH).toBe(plainPath);
+      }
+    }
+  });
+
+  it("E23: an ACP agent gets the server's PATH and no folder", () => {
+    const base = { PATH: "/usr/bin" };
+    useResources(undefined);
+    const plain = buildAgentEnv(buildSpawnEnv(base, { mechanism: "headless" })).env;
+    useResources(withTools);
+    const agent = buildAgentEnv(buildSpawnEnv(base, { mechanism: "headless" })).env;
+    expect(agent).toEqual(plain);
+    expect(agent).not.toHaveProperty(KEY);
+  });
+
+  it("E25: leaves the user's UV_* settings as they are and adds none", () => {
+    useResources(withTools);
+    const env = buildSpawnEnv({ PATH: "/usr/bin", UV_CACHE_DIR: "/x" }, { mechanism: "headless" });
+    expect(Object.entries(env).filter(([k]) => k.startsWith("UV_"))).toEqual([["UV_CACHE_DIR", "/x"]]);
   });
 });
 

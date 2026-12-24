@@ -95,6 +95,32 @@ describe("GET /api/grep", () => {
     await app.close();
   });
 
+  // See change: bundle-agent-cli-tools (test-plan E24).
+  it.each([
+    [true, true, "host"],
+    [true, false, "host"],
+    [false, true, "bundled"],
+    [false, false, null],
+  ])("host rg %s, bundled rg %s → %s", async (host, bundled, used) => {
+    const root = makeTree({ "a.ts": "needle\n" });
+    const rg = join("tools", "bin", process.platform === "win32" ? "rg.exe" : "rg");
+    const resources = makeTree(bundled ? { [rg]: "" } : { "other.txt": "" });
+    vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
+    resetRipgrepCache();
+    detectRipgrep(() => (host ? "/host/rg" : null));
+    vi.mocked(runGrep).mockClear();
+    vi.mocked(runGrep).mockResolvedValueOnce([]);
+    const app = buildApp([root]);
+    try {
+      await app.inject({ method: "GET", url: `/api/grep?cwd=${encodeURIComponent(root)}&q=needle` });
+      const expected = { host: "/host/rg", bundled: join(resources, rg) };
+      expect(vi.mocked(runGrep).mock.calls[0]?.[2]?.rgPath).toBe(used && expected[used as keyof typeof expected]);
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("only returns matches contained within cwd", async () => {
     const root = makeTree({ "in.ts": "needle\n" });
     const app = buildApp([root]);

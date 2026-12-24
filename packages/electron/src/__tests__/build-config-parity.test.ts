@@ -10,6 +10,8 @@ import {
 } from "../../../shared/src/runtime-overlay/materialize-plugins.mjs";
 import forgeConfig from "../../forge.config.js";
 import { RELEASES_URL } from "../lib/update-dialogs.js";
+// @ts-expect-error — plain .mjs module, no type declarations by design.
+import { resolveToolsArch } from "../../scripts/lib/cli-tools.mjs";
 
 /**
  * Build-config parity lint (change: fix-electron-auto-update-pipeline, §3.6).
@@ -210,4 +212,27 @@ describe("bundled git bash.exe required paths (E26)", () => {
       expect(src).not.toMatch(/ships NO bash\.exe|NOT bash\.exe/);
     });
   }
+});
+
+/** Agent CLI tools follow the installer's architecture (change: bundle-agent-cli-tools, E11). */
+describe("CLI tools architecture", () => {
+  it.each([
+    [{ GIT_TARGET_ARCH: "arm64", npm_config_target_arch: "x64" }, "arm64"],
+    [{ GIT_TARGET_ARCH: "arm64" }, "arm64"],
+    [{ npm_config_target_arch: "x64" }, "x64"],
+    [{}, "arm64"],
+  ])("%j on an arm64 machine → %s", (env, expected) => {
+    expect(resolveToolsArch(env, "arm64")).toBe(expected);
+  });
+
+  it("falls back to the build machine's own", () => {
+    expect(resolveToolsArch({}, "x64")).toBe("x64");
+  });
+
+  it("bundle-server.mjs downloads and checks with that architecture", () => {
+    const script = readFileSync(path.join(electronRoot, "scripts", "bundle-server.mjs"), "utf8");
+    expect(script).toContain('"--arch", resolveToolsArch()]');
+    expect(script).toContain('"download-cli-tools.mjs"), ...target]');
+    expect(script).toContain('"resources", "tools"), ...target]');
+  });
 });

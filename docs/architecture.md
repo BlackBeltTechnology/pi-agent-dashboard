@@ -7162,6 +7162,21 @@ Residuals: process cwd searched first by `where.exe`. User pi `shellPath` wins f
 
 See change: fix-windows-bundled-bash-exe.
 
+### Bundled CLI tools on session PATH (last)
+
+Desktop app ships `rg`, `fd`, `jq`, `uv`, `uvx` in `<resources>/tools/bin`. Pins in `packages/electron/scripts/_cli-tools.json`.
+
+- `buildSpawnEnv` (`packages/server/src/spawn-process/process-manager.ts`) sets `PI_DASHBOARD_TOOLS_DIR` for `headless` and `wt` spawns. Deletes variable for every other case.
+- tmux: variable travels only in per-window `-e` list of `buildTmuxCommand`. Dedicated parameter, always present. Empty value cancels stale one. Absent from tmux command's own env. `new-session -e` stores value in tmux session environment, so same command chains `set-environment -u`: panes opened by hand do not inherit it.
+- WSL: always empty.
+- Bridge extension calls `appendBundledTools(process.env)` at load, after activation check, before pi looks for `rg`/`fd`. Pi downloads nothing.
+- Folder appended LAST on `PATH`: user's own copy wins. Bundled git goes FIRST on Windows because pi needs known shell; these tools have no such need.
+- Dashboard server calls `removeBundledTools(process.env)` in `cmdStart` and `cmdForeground` (`packages/server/src/cli.ts`). Server started from session, terminals, ACP agents do not get folder.
+- `/api/grep` uses host `rg` first, bundled `rg` second, built-in scan third.
+- Rejected: append in `ToolResolver.buildSpawnEnv`. Reaches server, terminals, WSL; misses panes of older tmux server.
+
+See change: bundle-agent-cli-tools.
+
 ### Session spawn dispatch
 
 Session spawning uses a two-tier type system:
