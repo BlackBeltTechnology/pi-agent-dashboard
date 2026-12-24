@@ -250,6 +250,190 @@ describe("sweepKeeperLogs — liveness gate (PID sidecar → isProcessAlive, NOT
   });
 });
 
+// ── Retention: age limit + total budget (harden-log-retention-and-meta-writes) ──
+
+describe("sweepKeeperLogs — retention", () => {
+  const DAY_MIN = 24 * 60;
+  const size = (p: string) => statSync(p).size;
+
+  it("empties a small dead log older than retentionDays and keeps a younger one", () => {
+    const old = writeLog("keeper-old.log", 100);
+    const young = writeLog("keeper-young.log", 100);
+    ageLog(old, 7 * DAY_MIN + 1);
+    ageLog(young, 7 * DAY_MIN - 1);
+
+    const r = makeManager().sweepKeeperLogs(); // default 7 days
+
+    expect(size(old)).toBe(0);
+    expect(size(young)).toBe(100);
+    expect(r).toMatchObject({ reclaimedFiles: 1, reclaimedBytes: 100 });
+  });
+
+  it("over budget: truncates oldest first and stops once within budget", () => {
+    const logs = [40, 30, 20, 10].map((minutes) => {
+      const p = writeLog(`keeper-m${minutes}.log`, 100);
+      ageLog(p, minutes);
+      return p;
+    });
+
+    makeManager({ maxTotalBytes: 200 }).sweepKeeperLogs();
+
+    expect(logs.map(size)).toEqual([0, 0, 100, 100]);
+  });
+
+  it("over budget: live and fresh logs count but are never truncated", () => {
+    const live = writeLog("keeper-live.log", 500);
+    ageLog(live, 30 * DAY_MIN);
+    writePidSidecar("live", process.pid);
+    const fresh = writeLog("keeper-fresh.log", 500);
+    const dead = writeLog("keeper-dead.log", 100);
+    ageLog(dead, 10);
+
+    const r = makeManager({ maxTotalBytes: 200 }).sweepKeeperLogs();
+
+    expect([live, fresh, dead].map(size)).toEqual([500, 500, 0]);
+    expect(r.skippedLive).toBe(1);
+  });
+
+  it("over budget: a log that cannot be truncated does not shield the others", () => {
+    if (typeof process.getuid === "function" && process.getuid() === 0) return;
+    const stuck = writeLog("keeper-stuck.log", 100);
+    const next = writeLog("keeper-next.log", 100);
+    const last = writeLog("keeper-last.log", 100);
+    ageLog(stuck, 30);
+    ageLog(next, 20);
+    ageLog(last, 10);
+    chmodSync(stuck, 0o444);
+
+    makeManager({ maxTotalBytes: 200 }).sweepKeeperLogs();
+
+    expect([stuck, next, last].map(size)).toEqual([100, 0, 100]);
+  });
+
+  it("0 disables each limit", () => {
+    const p = writeLog("keeper-ancient.log", 5000);
+    ageLog(p, 400 * DAY_MIN);
+    makeManager({ retentionDays: 0, maxTotalBytes: 0 }).sweepKeeperLogs();
+    expect(size(p)).toBe(5000);
+    makeManager({ retentionDays: 0, maxTotalBytes: 4999 }).sweepKeeperLogs();
+    expect(size(p)).toBe(0);
+  });
+
+  it("unlinks nothing and does nothing under an unsafe test home", () => {
+    const p = writeLog("keeper-ancient.log", 100);
+    ageLog(p, 400 * DAY_MIN);
+    makeManager({ isUnsafeTestHomeScan: () => true }).sweepKeeperLogs();
+    expect(size(p)).toBe(100);
+    makeManager({ maxTotalBytes: 1 }).sweepKeeperLogs();
+    expect(existsSync(p)).toBe(true);
+  });
+});
+
+describe("sweep reporting", () => {
+  it("counts a live oversized log written moments ago as skipped-live", () => {
+    writeLog("keeper-busy.log", 4096);
+    writePidSidecar("busy", process.pid);
+    expect(makeManager({ maxBytes: 1024 }).sweepKeeperLogs().skippedLive).toBe(1);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("logs one line per sweep for files it cannot truncate", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const n of ["a", "b"]) {
+      const p = writeLog(`keeper-${n}.log`, 2048);
+      ageLog(p, 30);
+      chmodSync(p, 0o444);
+    }
+    const km = makeManager({ maxBytes: 1024 });
+    km.sweepKeeperLogs();
+    expect(warn).toHaveBeenCalledTimes(1);
+    await km.sweepKeeperLogsAsync();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[1][0]).toContain("2 file(s)");
+  });
+});
+
+describe("startPeriodicSweep", () => {
+  const flushSweep = () => new Promise((r) => setTimeout(r, 80));
+  /** 0.0005 min = 30 ms. */
+  const FAST = 0.0005;
+
+  it("reclaims a log that ages out after start, and stops when told", async () => {
+    const km = makeManager({ maxTotalBytes: 50, sweepIntervalMinutes: FAST });
+    km.sweepKeeperLogs();
+    const first = writeLog("keeper-first.log", 100);
+    ageLog(first, 10);
+    const onSweep = vi.fn();
+    const stop = km.startPeriodicSweep(onSweep);
+    await vi.waitFor(() => expect(statSync(first).size).toBe(0));
+    await vi.waitFor(() => expect(onSweep).toHaveBeenCalledWith(expect.objectContaining({ reclaimedBytes: 100 })));
+
+    stop();
+    await flushSweep();
+    const second = writeLog("keeper-second.log", 100);
+    ageLog(second, 10);
+    await flushSweep();
+    expect(statSync(second).size).toBe(100);
+  });
+
+  it("interval 0 schedules nothing", async () => {
+    const p = writeLog("keeper-idle.log", 100);
+    ageLog(p, 10);
+    const stop = makeManager({ maxTotalBytes: 50, sweepIntervalMinutes: 0 }).startPeriodicSweep();
+    await flushSweep();
+    expect(statSync(p).size).toBe(100);
+    stop();
+  });
+
+  it("an oversized interval does not overflow the timer into a hot loop", async () => {
+    const p = writeLog("keeper-idle.log", 100);
+    ageLog(p, 10);
+    const stop = makeManager({ maxTotalBytes: 50, sweepIntervalMinutes: 10_000_000 }).startPeriodicSweep();
+    await flushSweep();
+    expect(statSync(p).size).toBe(100);
+    stop();
+  });
+
+  it("concurrent repeat sweeps share one run", async () => {
+    const p = writeLog("keeper-once.log", 100);
+    ageLog(p, 10);
+    const km = makeManager({ maxTotalBytes: 50 });
+    const a = km.sweepKeeperLogsAsync();
+    const b = km.sweepKeeperLogsAsync();
+    expect(b).toBe(a);
+    expect((await a).reclaimedFiles).toBe(1);
+  });
+
+  it("the repeat sweep applies the same rules: live kept, launch tombstone pruned, nothing else unlinked", async () => {
+    const live = writeLog("keeper-live.log", 100);
+    ageLog(live, 30 * 24 * 60);
+    writePidSidecar("live", process.pid);
+    const dead = writeLog("keeper-dead.log", 100);
+    ageLog(dead, 30 * 24 * 60);
+    const launch = writeLog("keeper-launch-gone.log", 0);
+    ageLog(launch, 8 * 24 * 60);
+
+    const r = await makeManager().sweepKeeperLogsAsync();
+
+    expect(statSync(live).size).toBe(100);
+    expect(statSync(dead).size).toBe(0);
+    expect(existsSync(launch)).toBe(false);
+    expect(r).toMatchObject({ reclaimedFiles: 1, skippedLive: 1, prunedLaunchLogs: 1 });
+  });
+
+  it("reclaimedBytes accumulates across sweeps", async () => {
+    const km = makeManager({ maxTotalBytes: 50 });
+    const first = writeLog("keeper-one.log", 100);
+    ageLog(first, 10);
+    km.sweepKeeperLogs();
+    await km.sweepKeeperLogsAsync(); // reclaims nothing
+    expect(km.getKeeperLogStats().reclaimedBytes).toBe(100);
+    const second = writeLog("keeper-two.log", 70);
+    ageLog(second, 10);
+    await km.sweepKeeperLogsAsync();
+    expect(km.getKeeperLogStats()).toMatchObject({ reclaimedBytes: 170, totalBytes: 0 });
+  });
+});
+
 // ── Launch-log tombstone prune ───────────────────────────────────────────────
 
 describe("sweepKeeperLogs — zero-byte launch-log prune", () => {

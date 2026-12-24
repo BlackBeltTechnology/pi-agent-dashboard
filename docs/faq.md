@@ -2194,6 +2194,51 @@ Diagnostic: enable Settings > Developer > "Capture pi session output (debug)" (`
 
 See change: `fix-rpc-keeper-pi-resolution`.
 
+## Keeper logs use too much disk — how are they cleaned, how do I keep them?
+
+Files: `~/.pi/dashboard/sessions/keeper-<sessionId>.log`. Server empties logs of dead sessions. Never deletes them.
+
+Limits in `~/.pi/dashboard/config.json` (values = defaults):
+
+```json
+{
+  "keeperLog": {
+    "retentionDays": 7,
+    "maxTotalBytes": 1073741824,
+    "sweepIntervalMinutes": 60
+  }
+}
+```
+
+- `retentionDays`: dead log untouched longer → emptied. `0` disables.
+- `maxTotalBytes` (1 GiB): all keeper logs together over limit → dead logs emptied, oldest first. `0` disables.
+- `sweepIntervalMinutes`: sweep cadence. `0` = only at server start.
+- Live-session logs never touched. Logs written in last 5 min never touched.
+- Applies with `keeperLog.capturePiOutput` off too.
+- Restart server after config change.
+
+Keep logs:
+- Copy files elsewhere first. Emptied content not recoverable.
+- Or set `retentionDays` and `maxTotalBytes` to `0`. `keeperLog.maxBytes` cap (128 MiB per file) still applies.
+
+Check: `curl -s http://localhost:8000/api/health | jq .keeperLogs`. `reclaimedBytes` = total since server start.
+
+See also `docs/architecture.md` § "Dead keeper-log retention". See change: `harden-log-retention-and-meta-writes`.
+
+## How big can `server.log` grow? What is `server.log.1`?
+
+Limit: `serverLog.maxBytes` in `~/.pi/dashboard/config.json`. Default `52428800` (50 MiB). `0` disables rotation. Restart server after change.
+
+- Size checked at server start, then every 60 s. Log can pass limit between checks.
+- At limit: content copied to `~/.pi/dashboard/server.log.1`, `server.log` truncated in place.
+- One old generation. Next rotation replaces `server.log.1`.
+- First start after upgrade: oversized log needs free space of one log size for copy.
+- Copy fails (full disk) → `server.log` truncated anyway. Old content lost.
+- `tail -f` keeps working. `tail` prints "file truncated".
+- Own redirect into `server.log` must append (`>>`). `>` redirect leaves sparse file, rotates repeatedly.
+
+See also `docs/architecture.md` § "`server.log` rotation". See change: `harden-log-retention-and-meta-writes`.
+
 ## Reopening a big session is slow?
 
 Symptom:

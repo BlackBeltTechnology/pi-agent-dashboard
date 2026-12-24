@@ -254,9 +254,13 @@ describe("meta-persistence", () => {
     const renameSpy = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
       throw new Error("simulated crash");
     });
-    expect(() => mp.setLiveness(sf, { live: false })).toThrow("simulated crash");
+    // Contained since harden-log-retention-and-meta-writes: no throw, retried.
+    expect(() => mp.setLiveness(sf, { live: false })).not.toThrow();
+    expect(renameSpy).toHaveBeenCalledTimes(1);
     renameSpy.mockRestore();
     expect(fs.readFileSync(metaPath(sf), "utf-8")).toBe(before);
+    vi.advanceTimersByTime(1000);
+    expect(readSessionMeta(sf)?.live).toBe(false);
     mp.dispose();
   });
 

@@ -1,17 +1,18 @@
 # keeper-log-maintenance Specification
 
 ## Purpose
-Reclaim pre-existing oversized keeper logs and make keeper-log disk posture
-observable. One startup sweep truncates (never unlinks) oversized, aged logs of
-sessions with no live keeper process; `/api/health` reports cached size stats
-including a `runawayFiles` signal for keepers whose rotation is silently not
-working. See change: fix-runaway-keeper-log-growth.
+Bound keeper-log disk use and make it observable. A sweep at server start,
+repeated while the server runs, truncates (never unlinks) logs of sessions with
+no live keeper process that are oversized, expired, or over the total budget;
+`/api/health` reports cached size stats including a `runawayFiles` signal for
+keepers whose rotation is silently not working. See changes:
+fix-runaway-keeper-log-growth, harden-log-retention-and-meta-writes.
 
 ## Requirements
 
-### Requirement: Startup sweep SHALL reclaim oversized keeper logs by truncation, never by unlinking
+### Requirement: Keeper-log sweep SHALL reclaim dead-session logs by truncation, never by unlinking
 
-`KeeperManager` SHALL run a bounded keeper-log sweep of its `sessionsDir` once per server start. The sweep SHALL enumerate matching files with a single directory read plus one `stat` per match, and SHALL NOT recurse, read log-file contents, or run on a repeating schedule.
+`KeeperManager` SHALL run a bounded keeper-log sweep of its `sessionsDir` once per server start and then every `keeperLog.sweepIntervalMinutes` (default 60; `0` means start only). The sweep SHALL enumerate matching files with a single directory read plus one `stat` per match, and SHALL NOT recurse or read log-file contents. Repeat sweeps SHALL NOT block the event loop on the directory walk and SHALL NOT overlap.
 
 The sweep SHALL reclaim a file by truncating it to zero length (`fs.truncateSync(path, 0)`). It SHALL NOT unlink, rename, or reopen any keeper log under any condition.
 
@@ -21,7 +22,7 @@ File enumeration SHALL go through a single shared `listKeeperLogs()` helper used
 
 The sweep SHALL truncate a file only when **all** of the following hold:
 1. no live keeper process for the session — the keeper PID sidecar is absent, unparseable, or names a dead process;
-2. the file size is at or above `keeperLog.maxBytes`; and
+2. the file size is at or above `keeperLog.maxBytes`, or the age or total-size retention limit selects it; and
 3. the file `mtime` is older than `KEEPER_LOG_SWEEP_MIN_AGE_MS` (5 minutes).
 
 These conditions exist to avoid destroying a log someone is still reading, not to make truncation safe — truncation is safe regardless. Being wrong about any of them costs log content, not correctness.
@@ -51,17 +52,22 @@ The sweep SHALL be best-effort: a stat or truncate failure on one file SHALL be 
 - **AND** the sweep SHALL complete normally
 
 #### Scenario: Small dead logs are retained intact
-- **WHEN** the sweep finds a `keeper-<sessionId>.log` below the cap whose session is dead
+- **WHEN** the sweep finds a dead-session `keeper-<sessionId>.log` below the cap, within the retention age, and the total is within budget
 - **THEN** the file SHALL be left with its contents intact
 
 #### Scenario: Launch logs are not swept
 - **WHEN** `keeper-launch-<sessionId>.log` is present in `sessionsDir` at any size
-- **THEN** the sweep SHALL NOT truncate or unlink it
+- **THEN** the sweep SHALL NOT truncate it
+- **AND** SHALL unlink it only when it is empty, idle for 7 days, its keeper log is equally idle, and no keeper is live
 
 #### Scenario: Sweep does not run under an unsafe test home
 - **WHEN** `isUnsafeTestHomeScan()` returns true at server start
 - **THEN** the sweep SHALL perform no directory read and no truncation
 - **AND** server startup SHALL proceed normally
+
+#### Scenario: Sweep repeats while the server runs
+- **WHEN** a log becomes reclaimable after server start and the sweep interval elapses
+- **THEN** the log SHALL be reclaimed without a restart
 
 #### Scenario: Truncate failure does not fail startup
 - **WHEN** truncating a reclaimable file throws (permission denied, sharing violation)
@@ -70,7 +76,7 @@ The sweep SHALL be best-effort: a stat or truncate failure on one file SHALL be 
 
 ### Requirement: Keeper-log footprint SHALL be observable via /api/health
 
-`/api/health` SHALL expose a `keeperLogs` block so keeper-log growth is legible to the system rather than discovered by hand. The block SHALL report `totalBytes` across all keeper logs in `sessionsDir`, `fileCount`, `largestBytes`, `reclaimedBytes` (total reclaimed by the most recent startup sweep), `runawayFiles` (count of keeper logs at or above **twice** `keeperLog.maxBytes`), and `launchLogFiles` / `launchLogBytes` for the excluded `keeper-launch-*.log` family.
+`/api/health` SHALL expose a `keeperLogs` block so keeper-log growth is legible to the system rather than discovered by hand. The block SHALL report `totalBytes` across all keeper logs in `sessionsDir`, `fileCount`, `largestBytes`, `reclaimedBytes` (total reclaimed by all sweeps since server start), `runawayFiles` (count of keeper logs at or above **twice** `keeperLog.maxBytes`), and `launchLogFiles` / `launchLogBytes` for the excluded `keeper-launch-*.log` family.
 
 `runawayFiles` is the observable for **rotation not working**. The keeper runs in a separate process and cannot report a failed truncation to the server; its diagnostic line lands in a file nobody reads. A non-zero `runawayFiles` on a running system — the Windows truncation-refused case, a permission failure, a pre-upgrade keeper — is the only signal that the bound is not holding.
 
@@ -101,6 +107,10 @@ The zero/degraded value SHALL be an explicitly typed constant (the `EMPTY_TRIM_S
 - **WHEN** the startup sweep reports a non-zero reclaimed total and a later lazy refresh rescans the directory
 - **THEN** `reclaimedBytes` SHALL still report the swept total
 
+#### Scenario: Reclaimed bytes accumulate across sweeps
+- **WHEN** one sweep reclaims bytes and a later sweep reclaims nothing
+- **THEN** `reclaimedBytes` SHALL still report the earlier total
+
 #### Scenario: Repeated health polls do not rescan the directory
 - **WHEN** `/api/health` is requested repeatedly within `KEEPER_LOG_STATS_TTL_MS`
 - **THEN** at most one keeper-log directory scan SHALL occur across those requests
@@ -112,7 +122,7 @@ The zero/degraded value SHALL be an explicitly typed constant (the `EMPTY_TRIM_S
 
 ### Requirement: Sweep and stats thresholds SHALL arrive through KeeperManagerOptions
 
-`createKeeperManager` SHALL accept `maxBytes`, `sweepMinAgeMs`, and `statsTtlMs` as optional options with the documented defaults, and SHALL NOT import the shared config directly. The composition root SHALL pass the `config.keeperLog` values in. `KeeperManager` has no config dependency today; preserving that keeps its tests cheap and keeps the thresholds injectable.
+`createKeeperManager` SHALL accept `maxBytes`, `sweepMinAgeMs`, `statsTtlMs`, `retentionDays`, `maxTotalBytes`, and `sweepIntervalMinutes` as optional options with the documented defaults, and SHALL NOT import the shared config directly. The composition root SHALL pass the `config.keeperLog` values in. `KeeperManager` has no config dependency today; preserving that keeps its tests cheap and keeps the thresholds injectable.
 
 #### Scenario: Options drive the sweep threshold
 - **WHEN** `createKeeperManager({ maxBytes })` is constructed with a small cap
@@ -121,4 +131,34 @@ The zero/degraded value SHALL be an explicitly typed constant (the `EMPTY_TRIM_S
 
 #### Scenario: Defaults apply when options are omitted
 - **WHEN** `createKeeperManager()` is constructed with no threshold options
-- **THEN** the sweep SHALL use 128 MiB, a 5-minute minimum age, and a 60-second stats TTL
+- **THEN** the sweep SHALL use 128 MiB, a 5-minute minimum age, a 60-second stats TTL, 7 days retention, a 1 GiB total budget, and a 60-minute interval
+
+### Requirement: Keeper logs of dead sessions SHALL be bounded by age and total size
+The sweep SHALL reclaim each non-empty dead-session keeper log older than `keeperLog.retentionDays` (default 7). If all keeper logs together then exceed `keeperLog.maxTotalBytes` (default 1 GiB), it SHALL reclaim dead-session logs oldest first until within budget. Live logs and logs inside the minimum age SHALL NOT be reclaimed. `0` disables a limit.
+
+#### Scenario: Old small log of a dead session
+- **WHEN** a dead session's log is below the size cap and older than the retention age
+- **THEN** it SHALL be truncated and SHALL still exist
+
+#### Scenario: Total over budget
+- **WHEN** keeper logs exceed the total budget
+- **THEN** eligible logs SHALL be truncated oldest first, only until the total is within budget
+
+#### Scenario: Live logs alone exceed the budget
+- **WHEN** logs of live sessions exceed the budget on their own
+- **THEN** no live log SHALL be truncated and the sweep SHALL complete
+
+#### Scenario: Limit disabled
+- **WHEN** `retentionDays` or `maxTotalBytes` is `0`
+- **THEN** that limit SHALL reclaim nothing
+
+#### Scenario: Retention applies with capture off
+- **WHEN** `keeperLog.capturePiOutput` is false and old keeper logs exist
+- **THEN** they SHALL be reclaimed and no new log SHALL be created
+
+### Requirement: Retention settings SHALL come from config.keeperLog
+`config.keeperLog` SHALL carry `retentionDays`, `maxTotalBytes` and `sweepIntervalMinutes`. An absent or invalid value SHALL fall back to its default, and an explicit `0` SHALL be preserved.
+
+#### Scenario: Explicit zero survives parsing
+- **WHEN** `config.json` sets `keeperLog.retentionDays` to `0`
+- **THEN** the loaded value SHALL be `0`, not the default

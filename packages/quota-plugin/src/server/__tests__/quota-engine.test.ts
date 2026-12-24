@@ -426,3 +426,69 @@ describe("no token leaks across retried attempts (X2)", () => {
     expect(res.unavailable).toEqual([{ provider: "anthropic", reason: "peer-rejected" }]);
   });
 });
+
+describe("failure logging — state changes only (harden-log-retention-and-meta-writes)", () => {
+  const lines: string[] = [];
+  const logger = {
+    warn: (...a: unknown[]) => lines.push(a.map(String).join(" ")),
+    info: (...a: unknown[]) => lines.push(a.map(String).join(" ")),
+  } as never;
+  const compute = (config: Parameters<typeof computeQuota>[0] = onlyAnthropic) => computeQuota(config, auth, logger);
+  beforeEach(() => {
+    lines.length = 0;
+  });
+
+  it("logs a repeated identical failure once", async () => {
+    respond({}, 401);
+    for (let i = 0; i < 3; i++) await compute();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("anthropic");
+  });
+
+  it("logs again when the reason changes", async () => {
+    respond({}, 401);
+    await compute();
+    respond({}, 200);
+    await compute();
+    await compute();
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain("no-data");
+  });
+
+  it("logs one recovery, then a new failure", async () => {
+    respond({}, 401);
+    await compute();
+    respond(anthropicOk(10));
+    await compute();
+    await compute();
+    respond({}, 401);
+    await compute();
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toMatch(/recovered.*anthropic/);
+    expect(lines[2]).toBe(lines[0]);
+  });
+
+  it("logs a throwing fetcher once, without the error", async () => {
+    const original = PROVIDER_FETCHERS.anthropic;
+    PROVIDER_FETCHERS.anthropic = async () => {
+      throw new Error(`boom ${TOKEN}`);
+    };
+    try {
+      await compute();
+      await compute();
+    } finally {
+      PROVIDER_FETCHERS.anthropic = original;
+    }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("threw");
+    expect(lines[0]).not.toContain(TOKEN);
+  });
+
+  it("opt-out clears the state, so a later failure is logged again", async () => {
+    respond({}, 401);
+    await compute();
+    await compute({ enabled: false });
+    await compute();
+    expect(lines).toHaveLength(2);
+  });
+});
