@@ -1,0 +1,6 @@
+{
+  "status": "accepted",
+  "by": "agent",
+  "note": "User picked A (left gutter) from the live mock, then chose that the break jumps to the existing Load earlier control. Frame 5 was redrawn for that choice and not yet looked at by the user.",
+  "at": "2026-12-24T22:11:24.476Z"
+}
