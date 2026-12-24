@@ -1,6 +1,8 @@
 /**
  * Consistency of the shipped craft skills: manifests against what the scripts do, failure exits, forbidden instructions
- * in SKILL.md files, closure sizes, description budget and the port parity table. Reads package files only.
+ * in SKILL.md files, closure sizes, description budget and the port parity table.
+ *
+ * @structural-pin reads the shipped Python scripts, manifests, SKILL.md files and parity.json: that package content is the contract under test
  *
  * See change: port-blender-craft-skills (test-plan E1, E2, E22, E24, E42; tasks 1.5, 1.6, 2.6).
  */

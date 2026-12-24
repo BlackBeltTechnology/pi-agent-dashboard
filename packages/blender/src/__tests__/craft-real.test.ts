@@ -148,9 +148,8 @@ describeReal("blender_craft on the WebAssembly runtime", () => {
   it("X4: an endless script times out, its session ends, and the next call reports the reset", async () => {
     const s = realCraft(SCRIPTS);
     await s.call("blender_scene");
-    const started = Date.now();
+    // The "within 10 s" half is in craft-overhead.budget.test.ts (budget lane).
     expect((await s.craft("loop", { timeoutSec: 5 })).data.code).toBe("timeout");
-    expect(Date.now() - started).toBeLessThan(10_000);
     expect(s.supervisor.isLive()).toBe(false);
     expect((await s.call("blender_scene")).data.sessionReset).toBe(true);
   });

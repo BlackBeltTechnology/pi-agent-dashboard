@@ -112,7 +112,7 @@ Blocked by: 6
 
 Blocked by: 7
 
-- [ ] 8.1 Parity table below complete (no unmapped source test); `npm test`, quality ratchet, `BLENDER_WASM_E2E=1` run, forbidden-string scan of every `SKILL.md`
+- [x] 8.1 Parity table below complete (no unmapped source test); `npm test`, quality ratchet, `BLENDER_WASM_E2E=1` run, forbidden-string scan of every `SKILL.md`
 - [x] 8.2 Test `packages/blender/src/__tests__/craft-package-content.test.ts` (package-content consistency seam; exemplar `packages/blender/src/__tests__/packaging.test.ts`): descriptions of 400 and 401 chars; 8 skills in `pi.skills` · frontmatter guard and packaging test · 400 passes, 401 fails, `pi.skills` lists nine skills (test-plan #E1)
 - [x] 8.3 Test `packages/blender/src/__tests__/craft-package-content.test.ts` (package-content consistency seam; exemplar `packages/blender/src/__tests__/packaging.test.ts`): `SKILL.md` with `from bx import`, `blender -b --python`, `<package>/skills/`, and a clean one · forbidden-string scan · each bad file fails naming the string, clean passes (test-plan #E2)
 - [x] 8.4 Test `packages/blender/src/__tests__/craft-package-content.test.ts` (package-content consistency seam; exemplar `packages/blender/src/__tests__/packaging.test.ts`): `parity.json` and the 79+2 source test names · parity check · fails naming any unmapped file, passes when all mapped (kept/WASM-gated/excluded with reason) (test-plan #E42)

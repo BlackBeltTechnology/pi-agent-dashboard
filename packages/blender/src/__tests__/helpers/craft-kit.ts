@@ -15,6 +15,8 @@ import { makeRoot, tmpDir } from "./fake-host-kit.js";
 import { FakeSupervisor, okOutcome } from "./fake-supervisor.js";
 
 const REAL_SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.pi/skills");
+/** Entry of the E40 child process (spawned via tsx, never read as text). */
+export const CRAFT_NATIVE_CHILD = fileURLToPath(new URL("./craft-native-child.ts", import.meta.url));
 const FAKE_BLENDER = fileURLToPath(new URL("./fake-blender.mjs", import.meta.url));
 
 export const entry = (over: Partial<ScriptEntry> = {}): ScriptEntry => ({

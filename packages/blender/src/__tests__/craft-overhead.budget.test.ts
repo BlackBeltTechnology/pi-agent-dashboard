@@ -1,8 +1,8 @@
 /**
  * Budget lane (`RUN_BUDGET_TESTS=1`; keeps the `describeReal` runtime gate): P1, the runner's own cost per call on a warm
- * session, against a bare `blender_python`.
+ * session, against a bare `blender_python`; the wall-clock half of X4.
  *
- * See change: port-blender-craft-skills (test-plan P1).
+ * See change: port-blender-craft-skills (test-plan P1, X4).
  */
 
 import * as fs from "node:fs";
@@ -46,5 +46,13 @@ describeReal("craft runner overhead", () => {
     for (let i = 0; i < 20; i++) over.push((await time(craft)) - (await time(bare)));
     over.sort((a, b) => a - b);
     expect(over[18], `overheads: ${over.map(Math.round).join(" ")}`).toBeLessThanOrEqual(1000);
+  });
+
+  it("X4: an endless script with timeoutSec 5 answers `timeout` within 10 s", async () => {
+    const s = realCraft({ loop: [entry(), "while True:\n    pass\n"] });
+    await s.call("blender_scene");
+    const started = Date.now();
+    expect((await s.craft("loop", { timeoutSec: 5 })).data.code).toBe("timeout");
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 });

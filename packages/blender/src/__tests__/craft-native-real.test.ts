@@ -8,11 +8,11 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { discoverBlender } from "../render/blender-native.js";
 import { defaultRenderDeps } from "../render/render.js";
-import { craftKit, entry, skillsWith, write } from "./helpers/craft-kit.js";
+import { CRAFT_NATIVE_CHILD, craftKit, entry, skillsWith, write } from "./helpers/craft-kit.js";
 import { cleanupAll, makeRoot, tmpDir } from "./helpers/fake-host-kit.js";
 import { isAlive, waitUntil } from "./helpers/mcp-client.js";
 
@@ -25,7 +25,6 @@ const blender = ((): string | undefined => {
     return undefined;
   }
 })();
-const CHILD = fileURLToPath(new URL("./helpers/craft-native-child.ts", import.meta.url));
 const native = { backend: "native" as const, timeoutSec: 120 };
 
 describe.skipIf(!blender)("native Blender", { timeout: 180_000 }, () => {
@@ -56,7 +55,7 @@ describe.skipIf(!blender)("native Blender", { timeout: 180_000 }, () => {
     const pidFile = path.join(tmpDir("craft-pid-"), "pid");
     const dir = skillsWith({ sleep: [entry(), `import os, time\nopen(${JSON.stringify(pidFile)}, "w").write(str(os.getpid()))\ntime.sleep(60)\n`] });
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
-    const server = spawn(process.execPath, ["--import", tsx, CHILD, dir, makeRoot()], { stdio: "ignore", env: { ...process.env, TMPDIR: os.tmpdir() } });
+    const server = spawn(process.execPath, ["--import", tsx, CRAFT_NATIVE_CHILD, dir, makeRoot()], { stdio: "ignore", env: { ...process.env, TMPDIR: os.tmpdir() } });
     expect(await waitUntil(() => fs.existsSync(pidFile) && fs.readFileSync(pidFile, "utf8") !== "", 60_000)).toBe(true);
     const pid = Number(fs.readFileSync(pidFile, "utf8"));
     expect(isAlive(pid)).toBe(true);
