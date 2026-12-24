@@ -786,6 +786,8 @@ describe("event-wiring: forwarded /reload feedback", () => {
     });
     ws.send(JSON.stringify({ type: "session_register", sessionId: sid, cwd: "/tmp/reload-fb", source: "cli", eventCount: 1 }));
     ws.send(JSON.stringify({ type: "replay_complete", sessionId: sid }));
+    // An idle bridge reports right after its register; until then it counts as busy.
+    ws.send(JSON.stringify({ type: "session_heartbeat", sessionId: sid, agentRunning: false }));
     await wait(100);
     return ws;
   }

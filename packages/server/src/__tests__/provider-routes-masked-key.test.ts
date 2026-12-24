@@ -15,6 +15,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setProbeLookupAll } from "../package/provider-probe.js";
 import { registerProviderRoutes } from "../routes/provider-routes.js";
 
+// A PUT starts a background completion test. It outlives its own test and reads the providers.json a LATER test
+// wrote, so its request lands in that test's fetch spy (E95). See change: fix-ci-hang-and-e95.
+vi.mock("../model-proxy/completion-test.js", async (importActual) => ({
+  ...(await importActual<typeof import("../model-proxy/completion-test.js")>()),
+  scheduleCompletionTest: vi.fn(),
+}));
+
 const PROVIDERS_PATH = join(homedir(), ".pi", "agent", "providers.json");
 const PROVIDERS_DIR = join(homedir(), ".pi", "agent");
 

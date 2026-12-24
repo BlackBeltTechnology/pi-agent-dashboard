@@ -1887,7 +1887,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     if (msg.type === "session_register") {
       // A live bridge again: ends the disconnected window. Does NOT clear a
       // settling run (reconnect during retry backoff). See change: fix-reload-during-run (D2/D4).
-      noteBridgeConnected(sessionId);
+      noteBridgeConnected(sessionId, Date.now());
       if (!msg.provisional) deps.onBridgeRegister?.(sessionId, msg.extensionIdentity, msg.sessionFile);
       // A bridge back within the grace cancels the side-thread interruption; its
       // follow-up `btw_state` resynchronizes. See change: add-btw-side-thread (D8).

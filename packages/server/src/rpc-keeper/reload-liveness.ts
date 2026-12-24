@@ -31,6 +31,11 @@ export interface ReloadLiveness {
   closedAt?: number;
   /** The session had a registered headless PID when its socket closed. */
   headless?: boolean;
+  /**
+   * Server clock of the last (re)connect whose bridge has not yet reported idle or a
+   * live lifecycle event. Register writes `status: "active"` whatever the agent does.
+   */
+  awaitingReportSince?: number;
   /** A bridge connection for the session was seen since this server started. */
   everConnected: boolean;
 }
@@ -63,6 +68,7 @@ export function getReloadLiveness(sessionId: string): ReloadLiveness | undefined
 export function noteLiveLifecycle(sessionId: string, eventType: string, ts: number): void {
   if (eventType !== "agent_start" && eventType !== "agent_end" && eventType !== "agent_settled") return;
   const e = entry(sessionId);
+  e.awaitingReportSince = undefined;
   if (eventType === "agent_start") {
     e.settling = false;
     e.working = true;
@@ -107,6 +113,9 @@ export function noteHeartbeat(
     e.backgroundWork = work;
   }
   if (typeof msg.sampledAt === "number" && Number.isFinite(msg.sampledAt)) e.sampledAt = msg.sampledAt;
+  // Only an idle report ends the wait: a running one is not turned into `streaming`
+  // while history replays, so the live `agent_start` (sent after replay) ends it.
+  if (msg.agentRunning === false) e.awaitingReportSince = undefined;
   if (typeof msg.agentRunning === "boolean") {
     e.working = msg.agentRunning || e.settling || hasBackgroundWork(e.backgroundWork);
   } else if (work || typeof msg.settling === "boolean") {
@@ -115,10 +124,11 @@ export function noteHeartbeat(
 }
 
 /** A bridge socket for the session is (re)connected. */
-export function noteBridgeConnected(sessionId: string): void {
+export function noteBridgeConnected(sessionId: string, now: number): void {
   const e = entry(sessionId);
   e.everConnected = true;
   e.closedAt = undefined;
+  e.awaitingReportSince = now;
 }
 
 /** The server observed the session's bridge socket close. */
@@ -127,6 +137,8 @@ export function noteBridgeClosed(sessionId: string, now: number, headless: boole
   e.everConnected = true;
   e.closedAt = now;
   e.headless = headless;
+  // Dropped before it reported: its state is unknown, so assume it was working.
+  if (e.awaitingReportSince !== undefined) e.working = true;
 }
 
 /** Test-only. */
