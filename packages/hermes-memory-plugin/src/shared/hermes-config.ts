@@ -8,10 +8,10 @@
  * (the values in the extension's `DEFAULT_CONFIG`). A drift risk (D-R1) is
  * accepted + documented.
  *
- * SOURCE-VERSION PIN: mirrored from `pi-hermes-memory@0.9.10`
+ * SOURCE-VERSION PIN: mirrored from `pi-hermes-memory@0.14.2`
  * `src/types.ts` (MemoryConfig) + `src/config.ts` (DEFAULT_CONFIG). Re-check
  * this field set + DEFAULTS on every hermes upgrade (risk D-R1); the
- * drift-guard fixture `__tests__/fixtures/hermes-0.9.10-fields.json` fails
+ * drift-guard fixture `__tests__/fixtures/hermes-0.14.2-fields.json` fails
  * the shared tests when they diverge.
  *
  * See change: add-hermes-memory-settings-plugin, resync-hermes-memory-config-0-9.
@@ -35,6 +35,7 @@ export interface MemoryConfig {
   flushMinTurns: number;
   flushRecentMessages?: number;
   flushCompactTimeoutMs?: number;
+  reviewCompletionTimeoutMs?: number;
   memoryDir?: string;
   projectsMemoryDir?: string;
   sessionSearch?: { variant: "legacy" | "anchors" };
@@ -61,14 +62,18 @@ export interface MemoryConfig {
   consolidationUsageSignals?: boolean;
   autoConsolidationWarnOnFailure: boolean;
   standingInstructionsEnabled: boolean;
+  skillsEnabled: boolean;
+  projectSkillsLocation?: "home" | "repo";
   quickCheckOnOpen?: boolean;
   sessionRetentionDays?: number;
+  sessionIndexExclude?: string[];
+  userMessageCustomTypes?: string[];
 }
 
 /** Per-field descriptor driving validation + form rendering. */
 export type FieldDescriptor =
   | { kind: "boolean" }
-  | { kind: "number"; integer: boolean; min: number }
+  | { kind: "number"; integer: boolean; min: number; max?: number }
   | { kind: "string" }
   /** `provider/id` model reference; validated like `string`, rendered with the shared model selector. */
   | { kind: "model" }
@@ -105,6 +110,8 @@ export const FIELD_DESCRIPTORS: Record<keyof MemoryConfig, FieldDescriptor> = {
   flushRecentMessages: NON_NEG_INT,
   // Any finite number; upstream treats <= 0 as "disabled" (design D7).
   flushCompactTimeoutMs: { kind: "number", integer: false, min: Number.NEGATIVE_INFINITY },
+  // Upstream clamps out-of-range values; rejected here so the saved value is the one in effect.
+  reviewCompletionTimeoutMs: { kind: "number", integer: true, min: 1000, max: 600_000 },
   memoryDir: { kind: "string" },
   projectsMemoryDir: { kind: "string" },
   sessionSearch: { kind: "sessionSearch" },
@@ -133,9 +140,13 @@ export const FIELD_DESCRIPTORS: Record<keyof MemoryConfig, FieldDescriptor> = {
   consolidationUsageSignals: { kind: "boolean" },
   autoConsolidationWarnOnFailure: { kind: "boolean" },
   standingInstructionsEnabled: { kind: "boolean" },
+  skillsEnabled: { kind: "boolean" },
+  projectSkillsLocation: { kind: "enum", values: ["home", "repo"] },
   quickCheckOnOpen: { kind: "boolean" },
   // Stricter than upstream (integer): a fractional typo would prune almost all history at startup.
   sessionRetentionDays: NON_NEG_INT,
+  sessionIndexExclude: { kind: "stringArray" },
+  userMessageCustomTypes: { kind: "stringArray" },
 };
 
 /** Allowlisted key set (validation gate + GET field enumeration). */
@@ -165,6 +176,7 @@ export const DEFAULTS: Partial<MemoryConfig> = {
   flushMinTurns: 6,
   flushRecentMessages: 0,
   flushCompactTimeoutMs: 60000,
+  reviewCompletionTimeoutMs: 120000,
   memoryOverflowStrategy: "auto-consolidate",
   overflowGraceMs: 180000,
   autoConsolidate: true,
@@ -180,10 +192,14 @@ export const DEFAULTS: Partial<MemoryConfig> = {
   autoConsolidationWarnOnFailure: true,
   nudgeToolCalls: 15,
   standingInstructionsEnabled: true,
+  skillsEnabled: true,
+  projectSkillsLocation: "home",
   projectsMemoryDir: "projects-memory",
   sessionSearch: { variant: "legacy" },
   quickCheckOnOpen: true,
   sessionRetentionDays: 0,
+  sessionIndexExclude: [],
+  userMessageCustomTypes: [],
 };
 
 /**
@@ -235,9 +251,10 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
 }
 
-function validateNumber(key: string, value: unknown, desc: { integer: boolean; min: number }): ValidationError | null {
+function validateNumber(key: string, value: unknown, desc: { integer: boolean; min: number; max?: number }): ValidationError | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return err(key, `${key} must be a finite number`);
   if (value < desc.min) return err(key, `${key} must be >= ${desc.min}`);
+  if (desc.max !== undefined && value > desc.max) return err(key, `${key} must be <= ${desc.max}`);
   if (desc.integer && !Number.isInteger(value)) return err(key, `${key} must be an integer`);
   return null;
 }

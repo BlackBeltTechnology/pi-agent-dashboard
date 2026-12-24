@@ -279,7 +279,7 @@ describe("HermesMemorySettings", () => {
 });
 
 // ── resync-hermes-memory-config-0-9 ───────────────────────────────────────────
-describe("HermesMemorySettings — 0.9.10 resync", () => {
+describe("HermesMemorySettings — upstream resync", () => {
   const NEW_DEFAULTED = [
     "lazyInitialization",
     "standingInstructionsEnabled",
@@ -292,6 +292,11 @@ describe("HermesMemorySettings — 0.9.10 resync", () => {
     "quickCheckOnOpen",
     "usageHitTrackingEnabled",
     "sessionRetentionDays",
+    "reviewCompletionTimeoutMs",
+    "skillsEnabled",
+    "projectSkillsLocation",
+    "sessionIndexExclude",
+    "userMessageCustomTypes",
   ];
 
   function mountWithRegistry(effective: EffectiveConfig, put?: (body: unknown) => Response) {
@@ -317,7 +322,7 @@ describe("HermesMemorySettings — 0.9.10 resync", () => {
   }
 
   // test-plan #E20
-  it("E20: the 11 new defaulted fields show their default + DEFAULT badge; fallbacks empty + badge; each control named by its label", async () => {
+  it("E20: the new defaulted fields show their default + DEFAULT badge; fallbacks empty + badge; each control named by its label", async () => {
     const { findByTestId, getByTestId, container } = mountWithRegistry(allDefaultEffective());
     await findByTestId("hermes-input-consolidationChunkChars");
     for (const key of [...NEW_DEFAULTED, "llmFallbackModels"]) {

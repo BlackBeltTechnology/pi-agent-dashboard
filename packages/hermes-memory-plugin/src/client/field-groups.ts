@@ -29,6 +29,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
       { key: "memoryPolicyStyle", label: "Policy style", help: "Verbosity of the policy prompt when mode is policy-only." },
       { key: "memoryPolicyCustomText", label: "Custom policy text", help: "Used only when policy style is custom." },
       { key: "standingInstructionsEnabled", label: "Standing instructions", help: "Inject STANDING.md (pinned via /memory-pin) into every session, in every memory mode. Off drops the store and the command." },
+      { key: "skillsEnabled", label: "Procedural skills", help: "Offer saved skills to the agent: the skill_manage tool, the skill directories and the skill guidance in the memory policy." },
       { key: "lazyInitialization", label: "Lazy initialization", help: "Defer policy-only memory initialization until first use." },
     ],
   },
@@ -48,6 +49,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
       { key: "nudgeInterval", label: "Turns between reviews", help: "User turns before a background review triggers.", unit: "turns" },
       { key: "nudgeToolCalls", label: "Tool calls between reviews", help: "Tool calls (in addition to turns) before a review triggers.", unit: "calls" },
       { key: "reviewRecentMessages", label: "Recent messages in review", help: "0 = include the whole conversation.", unit: "msgs (0 = all)" },
+      { key: "reviewCompletionTimeoutMs", label: "Review timeout", help: "Ceiling for one background-review model call. 1000 to 600000.", unit: "ms" },
     ],
   },
   {
@@ -105,10 +107,13 @@ export const FIELD_GROUPS: FieldGroup[] = [
     fields: [
       { key: "memoryDir", label: "Memory directory", help: "Override the extension storage directory." },
       { key: "projectsMemoryDir", label: "Projects memory directory", help: "Relative to ~/.pi/agent." },
+      { key: "projectSkillsLocation", label: "Project skills location", help: "home = personal store. repo = .agents/skills in the Git worktree, shared through commits; written only when the project is trusted." },
       { key: "sessionSearch", label: "Session search variant", help: "Search implementation." },
       { key: "quickCheckOnOpen", label: "Integrity check on open", help: "Run a full SQLite quick_check asynchronously after opening the store." },
       { key: "usageHitTrackingEnabled", label: "Track recalls", help: "Record memory_search hits per entry. Changes no prompt or ranking; feeds consolidation and /memory-insights." },
       { key: "sessionRetentionDays", label: "Session retention", help: "A positive value permanently deletes stored sessions (and their messages) older than this many days at startup. 0 = never prune.", unit: "days (0 = never)" },
+      { key: "sessionIndexExclude", label: "Directories excluded from indexing", help: "One first-level sessions directory name per line; * wildcards allowed. Names with path separators are ignored." },
+      { key: "userMessageCustomTypes", label: "Custom user message types", help: "One custom message type per line, matched exactly. These count as user input for memory and session search." },
     ],
   },
 ];

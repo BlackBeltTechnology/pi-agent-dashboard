@@ -1,6 +1,6 @@
 {
-  "version": "0.9.10",
-  "source": "pi-hermes-memory@0.9.10 (src/types.ts MemoryConfig + loadConfig() defaults)",
+  "version": "0.14.2",
+  "source": "pi-hermes-memory@0.14.2 (src/types.ts MemoryConfig + loadConfig() defaults)",
   "keys": [
     "autoConsolidate",
     "autoConsolidationWarnOnFailure",
@@ -36,16 +36,21 @@
     "nudgeToolCalls",
     "overflowGraceMs",
     "projectCharLimit",
+    "projectSkillsLocation",
     "projectsMemoryDir",
     "quickCheckOnOpen",
+    "reviewCompletionTimeoutMs",
     "reviewEnabled",
     "reviewRecentMessages",
     "reviewTransport",
+    "sessionIndexExclude",
     "sessionRetentionDays",
     "sessionSearch",
+    "skillsEnabled",
     "standingInstructionsEnabled",
     "usageHitTrackingEnabled",
-    "userCharLimit"
+    "userCharLimit",
+    "userMessageCustomTypes"
   ],
   "defaults": {
     "lazyInitialization": false,
@@ -63,6 +68,7 @@
     "flushMinTurns": 6,
     "flushRecentMessages": 0,
     "flushCompactTimeoutMs": 60000,
+    "reviewCompletionTimeoutMs": 120000,
     "memoryOverflowStrategy": "auto-consolidate",
     "overflowGraceMs": 180000,
     "autoConsolidate": true,
@@ -78,11 +84,15 @@
     "autoConsolidationWarnOnFailure": true,
     "nudgeToolCalls": 15,
     "standingInstructionsEnabled": true,
+    "skillsEnabled": true,
+    "projectSkillsLocation": "home",
     "projectsMemoryDir": "projects-memory",
     "sessionSearch": {
       "variant": "legacy"
     },
     "quickCheckOnOpen": true,
-    "sessionRetentionDays": 0
+    "sessionRetentionDays": 0,
+    "sessionIndexExclude": [],
+    "userMessageCustomTypes": []
   }
 }

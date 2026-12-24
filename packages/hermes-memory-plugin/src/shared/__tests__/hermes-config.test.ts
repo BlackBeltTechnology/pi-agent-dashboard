@@ -1,7 +1,7 @@
 /**
  * Shared schema + validation tests.
  *
- * DEFAULTS + KNOWN_KEYS are mirrored from `pi-hermes-memory@0.9.10`; the
+ * DEFAULTS + KNOWN_KEYS are mirrored from `pi-hermes-memory@0.14.2`; the
  * expected values come from a fixture generated from that package (the plugin
  * does not import the external package at runtime).
  * See change: add-hermes-memory-settings-plugin, resync-hermes-memory-config-0-9.
@@ -9,10 +9,10 @@
 import { describe, expect, it } from "vitest";
 import { upstreamHermes, upstreamLoadConfig, upstreamMemoryConfigKeys } from "../../__tests__/upstream-hermes.js";
 import { DEFAULTS, KNOWN_KEYS, validateHermesConfig } from "../hermes-config.js";
-import upstream from "./fixtures/hermes-0.9.10-fields.json" with { type: "json" };
+import upstream from "./fixtures/hermes-0.14.2-fields.json" with { type: "json" };
 
 // Drift guard (design D5): the upstream field set + defaults, generated once
-// from pi-hermes-memory@0.9.10 itself (`src/types.ts` MemoryConfig keys +
+// from pi-hermes-memory@0.14.2 itself (`src/types.ts` MemoryConfig keys +
 // `loadConfig()` on a missing file = DEFAULT_CONFIG). Re-generate on every
 // hermes upgrade; a mismatch here is the signal to re-mirror.
 // See change: resync-hermes-memory-config-0-9.
@@ -120,10 +120,10 @@ function keyDiff(actual: readonly string[], expected: readonly string[]): { miss
 }
 
 describe("E1 drift guard (resync-hermes-memory-config-0-9)", () => {
-  it("fixture pins version 0.9.10 with 44 keys and 34 defaults", () => {
-    expect(upstream.version).toBe("0.9.10");
-    expect(upstream.keys).toHaveLength(44);
-    expect(Object.keys(upstream.defaults)).toHaveLength(34);
+  it("fixture pins version 0.14.2 with 49 keys and 39 defaults", () => {
+    expect(upstream.version).toBe("0.14.2");
+    expect(upstream.keys).toHaveLength(49);
+    expect(Object.keys(upstream.defaults)).toHaveLength(39);
   });
 
   it("KNOWN_KEYS has no missing/extra keys vs the fixture (diff names the key)", () => {
@@ -181,6 +181,24 @@ describe("E6 timeout bounds", () => {
   });
 });
 
+describe("0.14.2 fields", () => {
+  it("reviewCompletionTimeoutMs: integer 1000..600000", () => {
+    for (const v of [999, 600_001, 1000.5, "1000"]) expect(fieldErr("reviewCompletionTimeoutMs", v)).toBe("reviewCompletionTimeoutMs");
+    for (const v of [1000, 120_000, 600_000]) expect(fieldErr("reviewCompletionTimeoutMs", v)).toBeNull();
+  });
+  it("projectSkillsLocation: home or repo only", () => {
+    for (const v of ["home", "repo"]) expect(fieldErr("projectSkillsLocation", v)).toBeNull();
+    expect(fieldErr("projectSkillsLocation", "team")).toBe("projectSkillsLocation");
+  });
+  it("skillsEnabled is boolean; the two lists take string arrays", () => {
+    expect(fieldErr("skillsEnabled", "true")).toBe("skillsEnabled");
+    for (const key of ["sessionIndexExclude", "userMessageCustomTypes"]) {
+      expect(fieldErr(key, ["a"])).toBeNull();
+      expect(fieldErr(key, [1])).toBe(key);
+    }
+  });
+});
+
 describe("E7 new-field types", () => {
   it.each([
     "lazyInitialization",
@@ -198,7 +216,7 @@ describe("E7 new-field types", () => {
     expect(fieldErr("llmFallbackModels", ["a/b", 1])).toBe("llmFallbackModels");
     expect(fieldErr("llmFallbackModels", ["a/b"])).toBeNull();
   });
-  it("every 0.9.10 default validates", () => {
+  it("every upstream default validates", () => {
     expect(validateHermesConfig(upstream.defaults).ok).toBe(true);
   });
 });
@@ -210,10 +228,10 @@ describe("E2 local upstream check (skipped without a local pi-hermes-memory)", (
     expect(up?.version, `upstream is ${up?.version}, fixture is ${upstream.version} — re-mirror`).toBe(upstream.version);
   });
 
-  it.skipIf(!up || up.version !== upstream.version)("interface MemoryConfig has the fixture's 44 keys", () => {
+  it.skipIf(!up || up.version !== upstream.version)("interface MemoryConfig has the fixture's 49 keys", () => {
     if (!up) return;
     const keys = upstreamMemoryConfigKeys(up);
-    expect(keys).toHaveLength(44);
+    expect(keys).toHaveLength(49);
     expect(keys).toEqual([...upstream.keys].sort());
   });
 

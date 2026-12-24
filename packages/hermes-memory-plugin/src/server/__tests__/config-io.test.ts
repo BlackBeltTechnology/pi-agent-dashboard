@@ -81,8 +81,8 @@ describe("writeResolvedConfig", () => {
 
 const write = (obj: unknown) => fs.writeFileSync(file, JSON.stringify(obj));
 
-describe("E8 GET reports 0.9.10 defaults", () => {
-  it("consolidationTimeoutMs 180000 and all 12 new keys with their defaults", () => {
+describe("E8 GET reports upstream defaults", () => {
+  it("consolidationTimeoutMs 180000 and every key added since 0.8.1 with their defaults", () => {
     const eff = readEffectiveConfig(file);
     expect(eff.fields.consolidationTimeoutMs).toEqual({ value: 180000, default: 180000, isDefault: true });
     const expected: Record<string, unknown> = {
@@ -98,6 +98,11 @@ describe("E8 GET reports 0.9.10 defaults", () => {
       autoConsolidationWarnOnFailure: true,
       standingInstructionsEnabled: true,
       sessionRetentionDays: 0,
+      reviewCompletionTimeoutMs: 120000,
+      skillsEnabled: true,
+      projectSkillsLocation: "home",
+      sessionIndexExclude: [],
+      userMessageCustomTypes: [],
     };
     for (const [key, value] of Object.entries(expected)) {
       expect(eff.fields[key], key).toEqual({ value, default: value, isDefault: true });

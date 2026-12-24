@@ -31,7 +31,7 @@ every on-disk key outside the known field set, with its on-disk value; `fields`
 SHALL contain known keys only. `raw` is display-only and SHALL NOT be assumed
 to be a valid PUT body.
 
-These upstream (`pi-hermes-memory@0.9.10` `loadConfig`) derivations SHALL be
+These upstream (`pi-hermes-memory@0.14.2` `loadConfig`) derivations SHALL be
 mirrored in `fields`:
 - When the file has no `memoryOverflowStrategy` but a boolean
   `autoConsolidate`, `fields.memoryOverflowStrategy` SHALL report
@@ -262,13 +262,13 @@ The raw-JSON view SHALL be a dialog with `role="dialog"`, `aria-modal="true"`, a
 
 ### Requirement: Field set tracks the pinned pi-hermes-memory version
 The plugin's re-declared `MemoryConfig` field set, enums and defaults SHALL
-match `pi-hermes-memory@0.9.10` (`src/types.ts`, `src/config.ts`,
+match `pi-hermes-memory@0.14.2` (`src/types.ts`, `src/config.ts`,
 `src/constants.ts`). A test SHALL assert that `KNOWN_KEYS` and `DEFAULTS` equal
 a checked-in upstream fixture for that version.
 
 #### Scenario: Newer field is editable
 - **WHEN** the settings form loads with no config file
-- **THEN** `lazyInitialization`, `flushCompactTimeoutMs`, `quickCheckOnOpen`, `overflowGraceMs`, `consolidationChunking`, `consolidationChunkChars`, `usageHitTrackingEnabled`, `consolidationUsageSignals`, `autoConsolidationWarnOnFailure`, `standingInstructionsEnabled` and `sessionRetentionDays` each render with their 0.9.10 default and a DEFAULT badge
+- **THEN** `lazyInitialization`, `flushCompactTimeoutMs`, `quickCheckOnOpen`, `overflowGraceMs`, `consolidationChunking`, `consolidationChunkChars`, `usageHitTrackingEnabled`, `consolidationUsageSignals`, `autoConsolidationWarnOnFailure`, `standingInstructionsEnabled`, `sessionRetentionDays`, `reviewCompletionTimeoutMs`, `skillsEnabled`, `projectSkillsLocation`, `sessionIndexExclude` and `userMessageCustomTypes` each render with their pinned-version default and a DEFAULT badge
 - **AND** `llmFallbackModels` renders empty with a DEFAULT badge (no built-in default)
 
 #### Scenario: Max thinking level accepted
@@ -284,14 +284,21 @@ a checked-in upstream fixture for that version.
 - **THEN** the drift-guard test fails naming the differing keys
 
 ### Requirement: New-field bounds follow upstream with documented exceptions
-Numeric bounds of the fields added in 0.9.x SHALL match upstream `loadConfig`,
-except that `consolidationChunkChars` SHALL reject values below 500 and
-`sessionRetentionDays` SHALL be a non-negative integer. Fields mirrored before
+Numeric bounds of the fields added since 0.9.x SHALL match upstream `loadConfig`,
+except that `consolidationChunkChars` SHALL reject values below 500,
+`sessionRetentionDays` SHALL be a non-negative integer, and
+`reviewCompletionTimeoutMs` SHALL reject values outside the integer range
+1000 to 600000 (upstream clamps them). Fields mirrored before
 0.9.x keep their existing integer, non-negative descriptors.
 
 #### Scenario: Negative flush timeout accepted as disable
 - **WHEN** `flushCompactTimeoutMs` is `-1` in a PUT body
 - **THEN** validation passes
+
+#### Scenario: Review timeout out of range rejected
+- **WHEN** `reviewCompletionTimeoutMs` is `600001` in a PUT body
+- **THEN** the response is HTTP 400 naming `reviewCompletionTimeoutMs`
+- **AND** the file on disk is unchanged
 
 #### Scenario: Chunk size below minimum rejected
 - **WHEN** `consolidationChunkChars` is `499` in a PUT body

@@ -42,9 +42,10 @@ const englishOnly: Translate = (key, vars, fallback) => {
   return vars ? template.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? "")) : template;
 };
 
-function numberError(value: unknown, desc: { integer: boolean; min: number }, t: Translate): string | null {
+function numberError(value: unknown, desc: { integer: boolean; min: number; max?: number }, t: Translate): string | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return t("errEnterNumber", undefined, "Enter a number");
   if (value < desc.min) return t("errMin", { min: desc.min }, `Must be ≥ ${desc.min}`);
+  if (desc.max !== undefined && value > desc.max) return t("errMax", { max: desc.max }, `Must be ≤ ${desc.max}`);
   if (desc.integer && !Number.isInteger(value)) return t("errWhole", undefined, "Must be a whole number");
   return null;
 }
@@ -61,7 +62,7 @@ function regexArrayError(value: unknown, t: Translate): string | null {
   return null;
 }
 
-/** Message keys (`errEnterNumber`, `errMin`, `errWhole`, `errRegex`) live in the plugin i18n catalog. */
+/** Message keys (`errEnterNumber`, `errMin`, `errMax`, `errWhole`, `errRegex`) live in the plugin i18n catalog. */
 export function fieldError(key: keyof MemoryConfig, value: unknown, t: Translate = englishOnly): string | null {
   const desc = FIELD_DESCRIPTORS[key];
   if (desc.kind === "number") return numberError(value, desc, t);

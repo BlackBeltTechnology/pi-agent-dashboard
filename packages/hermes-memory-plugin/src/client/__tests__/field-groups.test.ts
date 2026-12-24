@@ -33,7 +33,7 @@ describe("E21 FIELD_GROUPS copy rules", () => {
   const meta = (key: string) => FIELD_GROUPS.flatMap((g) => g.fields).find((f) => f.key === key)!;
   const groupOf = (key: string) => FIELD_GROUPS.find((g) => g.fields.some((f) => f.key === key))?.title;
 
-  it("places each of the 12 new keys in its design-D8 group", () => {
+  it("places each key added since 0.8.1 in its group", () => {
     const placement: Record<string, string> = {
       lazyInitialization: "Prompt & policy",
       standingInstructionsEnabled: "Prompt & policy",
@@ -47,6 +47,11 @@ describe("E21 FIELD_GROUPS copy rules", () => {
       quickCheckOnOpen: "Storage & search",
       usageHitTrackingEnabled: "Storage & search",
       sessionRetentionDays: "Storage & search",
+      reviewCompletionTimeoutMs: "Background review",
+      skillsEnabled: "Prompt & policy",
+      projectSkillsLocation: "Storage & search",
+      sessionIndexExclude: "Storage & search",
+      userMessageCustomTypes: "Storage & search",
     };
     for (const [key, title] of Object.entries(placement)) expect(groupOf(key), key).toBe(title);
   });
