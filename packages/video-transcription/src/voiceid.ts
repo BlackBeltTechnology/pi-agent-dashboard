@@ -1,7 +1,7 @@
 /**
  * `pi-voiceid` orchestration core. Wires model resolution -> decode -> profile
  * -> store into the `enroll` / `list` / `analyze` / `label` / `forget`
- * subcommands. I/O that needs the native binding or ffmpeg is injectable so the
+ * subcommands, and hands `frames` to its own module. I/O that needs the native binding or ffmpeg is injectable so the
  * CLI is testable without real audio; the bin wires the real implementations.
  *
  * See change: add-speaker-id-enrollment.
@@ -14,6 +14,7 @@ import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/to
 import { type AudioSource, makeEmbedWindow, decodeAudio as realDecodeAudio } from "./audio-decode.js";
 import { type Embedder, loadEmbedder as realLoadEmbedder } from "./embedding.js";
 import { getDurationSeconds, type Runner } from "./ffmpeg.js";
+import { FRAMES_HELP, type FramesTools, runFrames } from "./frames-cli.js";
 import { checkMediaDuration, resolveMediaPath } from "./media-resolve.js";
 import { resolveModel as realResolveModel } from "./models.js";
 import {
@@ -42,6 +43,7 @@ import {
   type Cue,
   clusterCues,
   hasNamedLabels,
+  isAnonymousLabel,
   normalizeLabel,
   parseSrtFile,
   renderSrt,
@@ -54,8 +56,10 @@ import {
   cohortCount,
   cohortMean,
   cosine,
+  type ForgetReport,
   forgetByName,
   forgetRecording,
+  knowsName,
   type Library,
   l2,
   loadLibrary,
@@ -162,6 +166,8 @@ export interface VoiceIdDeps {
   loadEmbedder: (modelPath: string, threads: number) => Promise<Embedder>;
   decodeAudio: (mediaPath: string) => Promise<AudioSource>;
   getDuration: (mediaPath: string) => Promise<number>;
+  /** ffmpeg/ffprobe access of `frames`; the real tools when absent. */
+  frames?: FramesTools;
 }
 
 function registryResolver(name: string): string | null {
@@ -343,6 +349,9 @@ async function resolveEnrollTarget(p: ParsedArgs, deps: VoiceIdDeps): Promise<En
       return err instanceof Error ? err.message : String(err);
     }
     if (!p.values.label) {
+      if (hasNamedLabels(cues)) {
+        return `this SRT carries names — choose one speaker with --label; available: ${[...all.keys()].join(", ")}`;
+      }
       return { media, clusters: new Map([["1", cues]]), targetKey: "1", otherClusters: false };
     }
     const targetKey = normalizeLabel(p.values.label);
@@ -355,7 +364,11 @@ async function resolveEnrollTarget(p: ParsedArgs, deps: VoiceIdDeps): Promise<En
   return resolveClipTarget(p, deps);
 }
 
-/** Contributions for one enrollment: the subject, plus other clusters for the cohort. */
+/**
+ * Contributions for one enrollment: the subject, plus other clusters for the
+ * cohort. In a partly named transcript a leftover anonymous cluster may be one of
+ * the named people, so it is not stored as a stranger.
+ */
 function buildContributions(
   target: ClusterProfile,
   profiles: ClusterProfile[],
@@ -363,11 +376,12 @@ function buildContributions(
   model: string,
   name: string,
   otherClusters: boolean,
+  partlyNamed: boolean,
 ): Contribution[] {
   const out = [makeContribution(recId, target.key, target.vectors, target.duration, model, name)];
   if (!otherClusters) return out;
   for (const pr of profiles) {
-    if (pr.key !== target.key) out.push(makeContribution(recId, pr.key, pr.vectors, pr.duration, model));
+    if (pr.key !== target.key && !(partlyNamed && isAnonymousLabel(pr.key))) out.push(makeContribution(recId, pr.key, pr.vectors, pr.duration, model));
   }
   return out;
 }
@@ -403,6 +417,7 @@ async function enroll(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
     embedder.modelName,
     name,
     target.otherClusters,
+    [...target.clusters.keys()].some((key) => !isAnonymousLabel(key)),
   );
   const vec = centroid(enrolled.vectors);
   const enrollSeconds = pickSegments(enrolled.cues, segOpts).reduce(
@@ -428,7 +443,7 @@ async function enroll(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
         vec,
         enrolled.vectors.length,
         path.basename(target.media),
-        { dim: embedder.dim, model: embedder.modelName, enrollSeconds, coherence },
+        { dim: embedder.dim, model: embedder.modelName, enrollSeconds, coherence, recordingId: recId },
         replace,
       );
       saveLibrary(store, lib);
@@ -455,51 +470,48 @@ async function enroll(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
 function list(p: ParsedArgs, deps: VoiceIdDeps): number {
   const store = resolveStorePath(p.values.store, deps.env, deps.home);
   const lib = loadLibrary(store);
-  const names = Object.keys(lib.voiceprints);
-  if (names.length === 0) {
-    deps.log(`no voiceprints yet in ${store}`);
-    return 0;
-  }
+  const names = Object.keys(lib.voiceprints).sort();
   const mean = cohortMean(lib);
-  deps.log(`${names.length} voiceprint(s) in ${store}`);
+  deps.log(names.length === 0 ? `no voiceprints yet in ${store}` : `${names.length} voiceprint(s) in ${store}`);
+  const recordings = new Set([...lib.contributions.map((c) => c.recordingId), ...lib.contributedRecordings]);
+  if (names.length === 0 && recordings.size === 0) return 0;
   deps.log(
     `cohort: ${cohortCount(lib)} embeddings, centering ${mean ? "ACTIVE" : "inactive"}`,
   );
+  if (names.length > 0) listVoiceprints(lib, names, mean, deps);
+  deps.log("");
+  deps.log("cohort recordings:");
+  for (const id of recordings) {
+    const bound = lib.contributions
+      .filter((c) => c.recordingId === id)
+      .map((c) => (c.name ? `${c.speakerKey}=${c.name}` : `${c.speakerKey}=(unnamed)`));
+    deps.log(`  ${id.slice(0, 12)}: ${bound.join(", ")}`);
+  }
+  return 0;
+}
+
+function listVoiceprints(lib: Library, sorted: string[], mean: Float32Array | null, deps: VoiceIdDeps): void {
   deps.log("");
   deps.log(`${"name".padEnd(26)} ${"segs".padStart(5)} ${"sec".padStart(7)} ${"coh".padStart(6)}  model / sources`);
   deps.log("-".repeat(100));
-  for (const name of [...names].sort()) {
+  for (const name of sorted) {
     const vp = lib.voiceprints[name];
     deps.log(
       `${name.padEnd(26)} ${String(vp.nSegments).padStart(5)} ${vp.enrollSeconds.toFixed(1).padStart(7)} ` +
         `${vp.coherence.toFixed(3).padStart(6)}  ${vp.model.slice(0, 28)} | ${vp.sources.slice(0, 3).join(", ")}`,
     );
   }
-  if (names.length > 1) {
-    const sorted = [...names].sort();
-    const vecs = new Map(sorted.map((n) => [n, centre(lib.voiceprints[n].vector, mean)]));
-    deps.log("");
-    deps.log("cross-similarity between enrolled voices (lower = better separated):");
-    deps.log(`        ${sorted.map((n) => n.slice(0, 8).padStart(8)).join(" ")}`);
-    for (const a of sorted) {
-      deps.log(
-        `${a.slice(0, 7).padEnd(8)}` +
-          sorted.map((b) => cosine(vecs.get(a)!, vecs.get(b)!).toFixed(3).padStart(8)).join(" "),
-      );
-    }
-  }
+  if (sorted.length < 2) return;
+  const vecs = new Map(sorted.map((n) => [n, centre(lib.voiceprints[n].vector, mean)]));
   deps.log("");
-  deps.log("cohort recordings:");
-  const seen = new Set<string>();
-  for (const c of lib.contributions) {
-    if (seen.has(c.recordingId)) continue;
-    seen.add(c.recordingId);
-    const bound = lib.contributions
-      .filter((x) => x.recordingId === c.recordingId)
-      .map((x) => (x.name ? `${x.speakerKey}=${x.name}` : `${x.speakerKey}=(unnamed)`));
-    deps.log(`  ${c.recordingId.slice(0, 12)}: ${bound.join(", ")}`);
+  deps.log("cross-similarity between enrolled voices (lower = better separated):");
+  deps.log(`        ${sorted.map((n) => n.slice(0, 8).padStart(8)).join(" ")}`);
+  for (const a of sorted) {
+    deps.log(
+      `${a.slice(0, 7).padEnd(8)}` +
+        sorted.map((b) => cosine(vecs.get(a)!, vecs.get(b)!).toFixed(3).padStart(8)).join(" "),
+    );
   }
-  return 0;
 }
 
 async function analyze(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
@@ -696,8 +708,8 @@ async function label(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
   }
   if (choice.fallback) {
     deps.log(
-      `note: cohort < ${MIN_COHORT} embeddings — centering on this recording's mean ` +
-        "(enroll more voices for a stable library-wide reference)",
+      `note: ${choice.fallback === "small-cohort" ? `cohort < ${MIN_COHORT} embeddings` : "one speaker dominates the cohort"}` +
+        " — centering on this recording's mean (enroll more voices for a stable library-wide reference)",
     );
   }
 
@@ -730,14 +742,34 @@ async function forget(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
     deps.error("forget needs --name or --recording");
     return 1;
   }
-  await withStoreLock(store, () => {
+  const { name, recording } = p.values;
+  const { removed, report } = await withStoreLock(store, () => {
     const lib = loadLibrary(store);
-    if (p.values.name) forgetByName(lib, p.values.name);
-    if (p.values.recording) forgetRecording(lib, p.values.recording);
+    if (name && !knowsName(lib, name)) throw new Error(`nothing is stored under the name '${name}'`);
+    // The recording first: forgetting a person may empty it and take it off the list.
+    const removed = recording ? forgetRecording(lib, recording) : undefined;
+    const report = name ? forgetByName(lib, name) : undefined;
     saveLibrary(store, lib);
+    return { removed, report };
   });
+  if (removed !== undefined) deps.log(`removed ${removed} contribution(s) of recording ${recording}`);
+  if (report) reportForgotten(name, report, deps);
   deps.log(`updated ${store}`);
   return 0;
+}
+
+/** Say what was removed, and what an older version may have left behind. */
+function reportForgotten(name: string, report: ForgetReport, deps: VoiceIdDeps): void {
+  deps.log(`removed ${report.voiceprint ? "the voiceprint and " : ""}${report.named} contribution(s) of '${name}'`);
+  for (const [id, count] of report.anonymous) {
+    deps.log(`  also removed ${count} unnamed contribution(s) of recording ${id.slice(0, 12)}`);
+  }
+  if (report.incomplete) {
+    deps.warn(
+      "part of this voiceprint was enrolled by an older version, so unnamed data of this person may remain — " +
+        "see 'pi-voiceid list' and remove it with 'forget --recording <id>'",
+    );
+  }
 }
 
 // ------------------------------------------------------------------- dispatch
@@ -751,6 +783,7 @@ Commands:
   list     Show the voiceprint library
   analyze  Cluster-drift report for one SRT (no enrollment needed)
   label    Rewrite an SRT with enrolled names
+  frames   Name lines from the highlighted tile of a Meet or Teams video (frames --help)
   forget   Remove a voiceprint (--name) or a recording's contribution (--recording)
 
 Options:
@@ -761,7 +794,7 @@ Options:
 export async function runVoiceId(argv: string[], deps: VoiceIdDeps = defaultDeps()): Promise<number> {
   const parsed = parseArgs(argv);
   if (parsed.flags.has("help") || parsed.command === "help") {
-    deps.log(HELP);
+    deps.log(parsed.command === "frames" ? FRAMES_HELP : HELP);
     return 0;
   }
   try {
@@ -774,6 +807,8 @@ export async function runVoiceId(argv: string[], deps: VoiceIdDeps = defaultDeps
         return await analyze(parsed, deps);
       case "label":
         return await label(parsed, deps);
+      case "frames":
+        return await runFrames(argv.slice(1), deps, deps.frames);
       case "forget":
         return await forget(parsed, deps);
       default:

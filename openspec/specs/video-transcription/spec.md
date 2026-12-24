@@ -4,6 +4,7 @@
 Transcribe local video and audio files into speaker-diarized SRT subtitles written beside the source files. The capability ships as the `video-transcription` pi skill and the `pi-transcribe` CLI, uses Soniox (model `stt-async-v6`) by default and AssemblyAI on request, and is safe to re-run because existing subtitles are skipped.
 
 ## Requirements
+
 ### Requirement: CLI entry point and exit behavior
 The package SHALL expose a `pi-transcribe` bin and the `video-transcription` pi skill. The bin SHALL pass its arguments to the run orchestrator. It SHALL exit with code 1 and print the error message only when the run itself throws, such as a configuration error. A failure on one file SHALL be counted in the summary and SHALL NOT end the run with a non-zero exit code.
 
@@ -242,9 +243,9 @@ The CLI SHALL process pending files through a worker pool with at most `TRANSCRI
 - **AND** the file counts as failed and the next file is still processed
 
 ### Requirement: SRT naming contract with speaker identification
-The SRT suffixes that transcription produces SHALL match the names the speaker identification feature uses to find the source media. Speaker identification strips `.diarize.srt`, `.named.srt` or `.srt` from a transcript name to get its media stem. It then looks for sibling media in the fixed order `.mkv`, `.mp4`, `.mov`, `.m4a`, `.mp3`, which is the same set that discovery transcribes.
+The SRT suffixes that transcription produces SHALL match the names the speaker identification feature uses to find the source media. Speaker identification strips `.diarize.video.srt`, `.video.srt`, `.diarize.srt`, `.named.srt` or `.srt` from a transcript name to get its media stem. It then looks for sibling media in the fixed order `.mkv`, `.mp4`, `.mov`, `.m4a`, `.mp3`, which is the same set that discovery transcribes. For a name ending in `.video.srt` it first looks for media whose name matches with only `.srt` removed.
 
-The contract covers only the suffixes speaker identification strips: `.srt`, `.diarize.srt` and `.named.srt`. Any other `TRANSCRIBE_SRT_SUFFIX` override is outside it: transcription still writes the file, but speaker identification derives the wrong stem. It then finds no media, or picks a sibling that happens to match the derived stem.
+The contract covers only the suffixes speaker identification strips. Any other `TRANSCRIBE_SRT_SUFFIX` override is outside it: transcription still writes the file, but speaker identification derives the wrong stem. It then finds no media, or picks a sibling that happens to match the derived stem.
 
 #### Scenario: Custom suffix does not map back to its media (known limitation)
 - **WHEN** `TRANSCRIBE_SRT_SUFFIX=.custom.srt` produced `talk.custom.srt` from `talk.mp4`, and no media named `talk.custom.<ext>` exists
@@ -258,6 +259,14 @@ The contract covers only the suffixes speaker identification strips: `.srt`, `.d
 #### Scenario: AssemblyAI output maps back to its video
 - **WHEN** `talk.diarize.srt` was produced from `talk.mp4`, and `talk.m4a` also exists
 - **THEN** media resolution for `talk.diarize.srt` returns `talk.mp4`
+
+#### Scenario: Video-named transcript maps back to its recording
+- **WHEN** `talk.video.srt` or `talk.diarize.video.srt` stands beside `talk.mp4`, and no `talk.video` or `talk.diarize.video` media exists
+- **THEN** media resolution returns `talk.mp4`
+
+#### Scenario: Recording whose own name ends in .video
+- **WHEN** `talk.video.srt` stands beside both `talk.video.mp4` and `talk.mp4`
+- **THEN** media resolution returns `talk.video.mp4`
 
 ### Requirement: Media paths are absolute and never parsed as options
 

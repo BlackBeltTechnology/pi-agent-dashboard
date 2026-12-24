@@ -35,6 +35,16 @@ describe("media resolution", () => {
     expect(mediaStem("/a/talk.srt")).toBe("talk");
   });
 
+  it("E45 maps a video-named transcript to its recording, literal name first", () => {
+    const dir = tmp();
+    const at = (name: string) => path.join(dir, name);
+    fs.writeFileSync(at("talk.mp4"), "");
+    expect(resolveMediaPath(at("talk.video.srt"))).toBe(at("talk.mp4"));
+    expect(resolveMediaPath(at("talk.diarize.video.srt"))).toBe(at("talk.mp4"));
+    fs.writeFileSync(at("talk.video.mp4"), "");
+    expect(resolveMediaPath(at("talk.video.srt"))).toBe(at("talk.video.mp4"));
+  });
+
   it("declares a fixed precedence order", () => {
     expect(mediaCandidates("/a/talk.srt")).toEqual(
       MEDIA_EXTENSIONS.map((e) => `/a/talk${e}`),

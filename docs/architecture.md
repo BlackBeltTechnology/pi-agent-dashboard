@@ -10468,6 +10468,25 @@ Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-form
 - CLI `deck3d`: `parse | validate | render | build | check | snapshot | fx | props`. Skill: `.pi/skills/deck3d/SKILL.md`.
 - See `packages/deck3d/README.md`; change: add-deck3d-presentation-package.
 
+## Speaker voiceprints — forgetting clears unnamed recording data (change: add-speaker-names-from-video)
+
+Decision D8. Durable.
+
+Why: `enroll` stores other speakers of a recording unnamed (comparison needs several voices). Recording stored once (`addRecordingContributions`); second person enrolled from same recording never bound to name; `forget --name` misses data. Same for clip of stored recording.
+
+- `Voiceprint.recordingIds` (optional) records every recording enrolled from; `recordingIdsComplete` flags full coverage.
+- `forgetByName` removes voiceprint, contributions bound to name or labelled with name in transcript (even unenrolled), and every anonymous contribution of those recordings. Fails when nothing found.
+- Contributions bound to another name, and transcript-labelled non-anonymous contributions, stay.
+- Emptied recordings leave `contributedRecordings` (`dropEmptyRecordings`) → may contribute again.
+- `recordingIds` survive `mergeVoiceprint(..., replace=true)`; `sources` resets.
+- Older voiceprints (also after extension) carry incomplete ids → warn unnamed data may remain; point to `pi-voiceid list` + `forget --recording <id>`. `forgetRecording` accepts 8+ char prefix, reports removed count, fails on 0 or >1 matches; `list` shows stored recordings with no voiceprint left.
+- Partly named transcript (≥1 name): `enroll` stores no anonymous speakers except enrolled one. Whole-transcript enroll without `--label` refused when transcript has any name.
+- Storage compatible: new fields optional, `STORE_VERSION` stays 3.
+- Rejected: bind every stored voice to name + transcript (double counting, lost names, order-dependent sums with two transcripts); named-only transcript copy (does not fix second person); defer (user chose include).
+- Cost: forgetting one person can remove strangers' unnamed samples; privacy-first, under-40-sample fallback applies.
+
+See change: add-speaker-names-from-video.
+
 ## Role-aware model refs & projection
 
 Any model setting holds `provider/id[:level]` (direct) or `@role[:level]` (follows role). See change: add-role-aware-model-refs.

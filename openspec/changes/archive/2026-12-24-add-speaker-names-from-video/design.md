@@ -41,6 +41,20 @@ The same six recordings, now with label matching (D5) and the full rule of D4. T
 
 Limits: nobody watched the lines in the video. One person in Teams 1 and the only one named in Teams 2 are not in the voice library; their lines were checked for sounding like one person and not like a known one. Some voices in the library were enrolled from Meet 1 and Meet 2, but none from Meet 3. Task 6 keeps the check by eye and adds unseen recordings.
 
+### Implementation check (tasks 2-4 and 6.3, 2026-12-24)
+
+The finished detectors and label groups ran on 11 recordings, five Teams and six Meet. The right detector fired in 7 to 16 of the 24 sample frames, the other one never. Scanning took 1-5 % of the recording's length.
+
+On the eight with enough reference names, named lines were compared with the old named transcript, and every disagreement of 1.5 s or more with the voice of the lines both agree on. Letters whose reference was mixed were left unnamed. Counting every unclear or shorter disagreement as an error, at least 96 % of the named lines were right in each recording. Nobody watched the lines in the video; task 6.2 still does that.
+
+| Enrolling two people from the `.video.srt` | Lines | Named by the video | Named by `label` afterwards |
+|---|---|---|---|
+| Meet A | 997 | 202 | 770 |
+| Meet B (library dominated, recording used instead) | 1209 | 256 | 1093 |
+| Teams A | 351 | 210 | refused: one speaker dominates the library and the recording |
+
+The voice names of this table were not checked for correctness.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -86,6 +100,8 @@ Names are never spread to a whole diarized speaker: on Meet 1 that dropped preci
 
 ### D5. Identify people by their label, not by tile position
 The strip at the bottom left of each lit tile is cropped, reduced to its bright text pixels and compared with the strips seen so far (background brightness removed, shifted by up to 3 pixels, normalised correlation of at least 0.72). Matching strips share a letter (A-Z, then AA, AB...). A strip without enough text pixels, for example because the frame edge cuts it off, gets no letter: that frame counts as highlighted for nobody. Otherwise empty strips of different people would match each other. If no strip can be read in the whole recording, the scan ends as "nothing found".
+
+Implementation found that this limit alone merges two people with the same family name: the strips still correlate above 0.72 in 41 of 48 rendered pairs of similar names. So each 12-pixel part of the strip that holds text must also correlate by itself (at least 0.5), which left 6 of 48, all differing by one letter. The strip ends at the first wide gap after the name, because the Teams microphone icon moves behind it, and it leaves out the tile's own border.
 
 Mistakes are deliberately one-sided. One person under two letters is harmless **because letters with the same name are merged before D4 is applied**. Two people under one letter gives wrong names, so the match threshold is strict and the picture shows three samples per letter, taken from different times.
 

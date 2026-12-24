@@ -16,6 +16,10 @@ pi-voiceid label   --srt talk.srt --dry-run  # always dry-run first
 pi-voiceid label   --srt talk.srt            # writes talk.named.srt
 ```
 
+Is it a Google Meet or Microsoft Teams **video**? Then the highlighted tile can
+name the first lines without any enrolled voice: see
+[speaker-names-from-video](../speaker-names-from-video/SKILL.md).
+
 The source SRT is **never** overwritten. Everything runs locally on CPU via
 `sherpa-onnx`; no audio or embedding leaves the machine.
 
@@ -61,8 +65,17 @@ pi-voiceid forget --recording <id>      # drops a whole recording's contribution
 pi-voiceid list                         # shows the cohort and which clusters are unnamed
 ```
 
+`forget --name` also drops **every unnamed contribution of the recordings that
+person was enrolled from**, since any of them may be the same person. Other
+people's named contributions stay. If the voiceprint was built by an older
+version, the command says that unnamed data may remain; remove it by recording.
+
 A never-enrolled speaker swept into the pool has no name, so only
-`forget --recording <id>` reaches them. `list` makes that visible.
+`forget --recording <id>` reaches them, or forgetting somebody enrolled from the
+same recording. `list` makes that visible and prints the id to use.
+
+A transcript that already names somebody needs `--label`, and its leftover
+`Speaker N` lines are not stored: they often belong to the named people.
 
 ## Procedure
 
@@ -122,8 +135,8 @@ Correct rejection of an un-enrolled person looks like `cos` ≈ 0.0–0.25.
 
 ## Pitfalls
 
-- **Centering needs a cohort.** Below 40 embeddings the library-wide mean is not
-  trusted; the tool falls back to the recording's own mean, raises the threshold
+- **Centering needs a cohort.** Below 40 embeddings, or when one speaker holds more
+  than 70 % of it, the library-wide mean is not trusted; the tool falls back to the recording's own mean, raises the threshold
   by one margin minimum, and says so. Enroll ≥ 3 voices.
 - **Never center by one speaker's own mean** — the tool refuses a pool with fewer
   than two speakers, or one speaker above 70 % of the pool's audio duration.
