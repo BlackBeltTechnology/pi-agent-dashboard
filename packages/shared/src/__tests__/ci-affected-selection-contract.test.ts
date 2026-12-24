@@ -403,6 +403,14 @@ describe("ci.yml — macOS / Windows OS pool (E14)", () => {
     });
   }
 
+  // A job killed by its own timeout lost its log. See change: fix-ci-hang-and-e95.
+  it("unit-windows: vitest runs under a deadline shorter than the job's", () => {
+    const vitest = steps("unit-windows").find((s) => /node_modules\/vitest\/vitest\.mjs/.test(s.run ?? ""));
+    const minutes = Number(/^node scripts\/test-selection\/with-deadline\.mjs (\d+) node /.exec(vitest?.run ?? "")?.[1]);
+    expect(minutes).toBeGreaterThan(0);
+    expect(minutes).toBeLessThan(Number(CI.jobs["unit-windows"]["timeout-minutes"]) - 10);
+  });
+
   it("the OS-pool manifest's packages match the --project the jobs run", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "scripts/test-selection/os-pool.json"), "utf8"));
     expect(manifest.packages).toEqual(OS_POOL.map(([dir]) => dir));
