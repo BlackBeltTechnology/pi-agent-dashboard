@@ -14,7 +14,7 @@ Triggers: "ship this change", "ship it", "land the change", "merge and clean up"
 - openspec-apply finished; non-QA tasks checked; verify re-run; forge CLI authed + remote resolves (not in-place).
 
 ## Procedure
-- **1. Config + defer** — 1a `CLI config --json` FIRST (exit 3 → stop, run `setup-openspec-pipeline`; exit 4/other → stop, run nothing); 1b `CLI trust --check` (exit 4 → stop); 1c name change + mode; 1d defer via `CLI manifest defer --tasks --test-plan`: `test-plan.md` present → defer only `manual-only` rows; absent → `defer.legacyKeywords`; other leftover → STOP.
+- **1. Config + defer** — 1a `CLI config --json` FIRST (exit 3 → stop, run `setup-openspec-pipeline`; exit 4/other → stop, run nothing); 1b `CLI trust --check` (exit 4 → stop); 1c name change + mode; 1d defer via `CLI manifest defer --write --tasks --test-plan` (ticks the deferred tasks itself; never by hand): `test-plan.md` present → defer only `manual-only` rows; absent → `defer.legacyKeywords`; other leftover → STOP.
 - **1.5. Integrate `{baseRef}`** — `CLI isolate integrate --change <c>` (`git merge --no-edit {baseRef}`, conflict recipes, abort + STOP on unresolved); merge NOT rebase; before the verify gate; in-place: skipped.
 - **2. Verify gate** — `exec verify.test` | tee, grep `verify.failPattern` empty, `exec verify.build`; null → skipped; in-place also runs enforcers + specCollateral.
 - **3. Archive + sync** — `openspec-archive-change` (into `openspec.specsDir` / `openspec.archiveDir`); non-interactive: sync then `mv`.

@@ -454,6 +454,19 @@
           }
         }
       }
+    },
+    "tasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tickGuard": {
+          "enum": [
+            "block",
+            "warn",
+            "off"
+          ]
+        }
+      }
     }
   },
   "required": [

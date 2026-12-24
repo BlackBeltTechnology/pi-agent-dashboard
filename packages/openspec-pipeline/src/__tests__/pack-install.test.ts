@@ -7,6 +7,7 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -64,5 +65,22 @@ describe("S3 pack + install outside the monorepo", () => {
     const r = sh(process.execPath, [BIN, "manifest", "parse", "test-plan.md"], projectDir);
     expect(r.status, r.stderr).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual([{ id: "E1", level: "L1", disposition: "automated" }]);
+  });
+
+  // guard-task-ticks #E24. pi loads extensions with jiti, so the installed file is loaded the same way,
+  // in a child process whose cwd and module paths lie outside the repo (jiti itself comes from the repo).
+  it("the file named in pi.extensions loads and registers the tick guard's three handlers", () => {
+    const pkgDir = path.join(installDir, "node_modules/@blackbelt-technology/pi-dashboard-openspec-pipeline");
+    const entries = (JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { pi: { extensions?: string[] } }).pi.extensions ?? [];
+    expect(entries).toHaveLength(1);
+    const script = `
+      const { createJiti } = require(${JSON.stringify(createRequire(import.meta.url).resolve("jiti"))});
+      const events = [];
+      createJiti(process.cwd() + "/").import(${JSON.stringify(path.join(pkgDir, entries[0] as string))}, { default: true })
+        .then((extension) => { extension({ on: (name) => events.push(name) }); console.log(JSON.stringify(events)); });
+    `;
+    const r = sh(process.execPath, ["-e", script], projectDir);
+    expect(r.status, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual(["tool_call", "tool_result", "tool_execution_end"]);
   });
 });
