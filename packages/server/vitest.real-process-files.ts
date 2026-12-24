@@ -75,4 +75,7 @@ export const REAL_PROCESS_TESTS: readonly string[] = [
   // exec — X6: two real node children race credential key creation on one HOME.
   // See change: encrypt-credentials-at-rest.
   "src/__tests__/credential-key-concurrent.test.ts",
+  // exec — a real detached child writes through its inherited append stdout across a log rotation.
+  // See change: harden-log-retention-and-meta-writes.
+  "src/__tests__/server-log-rotation.test.ts",
 ];

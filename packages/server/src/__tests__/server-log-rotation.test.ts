@@ -84,6 +84,21 @@ describe("rotateServerLog", () => {
     expect(await rotateServerLog(opts)).toBe(true);
     expect(read(logPath)).toBe("");
   });
+
+  it.skipIf(process.getuid?.() === 0)("logs the same error again after a healthy check in between", async () => {
+    const opts = options();
+    fs.writeFileSync(logPath, "0123456789");
+    fs.chmodSync(logPath, 0o444);
+    await rotateServerLog(opts);
+    fs.chmodSync(logPath, 0o644);
+    fs.truncateSync(logPath, 0); // cleaned up by hand
+    await rotateServerLog(opts);
+    fs.writeFileSync(logPath, "0123456789");
+    fs.chmodSync(logPath, 0o444);
+    await rotateServerLog(opts);
+    fs.chmodSync(logPath, 0o644);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("startServerLogRotation", () => {

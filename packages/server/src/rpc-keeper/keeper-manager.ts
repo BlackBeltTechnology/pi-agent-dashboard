@@ -888,7 +888,7 @@ export function createKeeperManager(opts: KeeperManagerOptions = {}): KeeperMana
   }
 
   function startPeriodicSweep(onSweep?: (result: KeeperLogSweepResult) => void): () => void {
-    if (sweepIntervalMinutes <= 0) return () => {};
+    if (!(sweepIntervalMinutes > 0)) return () => {};
     const timer = setInterval(() => {
       if (sweepInFlight !== null) return;
       sweepKeeperLogsAsync()

@@ -38,13 +38,16 @@ function reportOnce(logPath: string, what: string, err: unknown, log: Pick<Conso
 export async function rotateServerLog(options: ServerLogRotationOptions): Promise<boolean> {
   const { maxBytes, logPath = getDashboardServerLogPath(), copyFile = fsCopyFile, log = console } = options;
   try {
-    if (maxBytes <= 0 || (options.isUnsafeTestHomeScan ?? isUnsafeTestHomeScan)()) return false;
+    if (!(maxBytes > 0) || (options.isUnsafeTestHomeScan ?? isUnsafeTestHomeScan)()) return false;
     // Opened writable up front: a log we may not truncate is not copied either,
     // or every check would copy the same oversized file again.
     const handle = await open(logPath, "r+");
     try {
       const { size } = await handle.stat();
-      if (size < maxBytes) return false;
+      if (size < maxBytes) {
+        reportedErrors.delete(logPath); // healthy again: a later failure is news
+        return false;
+      }
       let copyError: unknown;
       try {
         await copyFile(logPath, `${logPath}.1`);
