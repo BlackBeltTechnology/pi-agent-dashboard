@@ -40,6 +40,7 @@ export const COMMANDS_HASH_ALLOWLIST = [
   "forge.deleteBranch",
   "interactive.minBriefChars",
   "defer.legacyKeywords",
+  "tasks.tickGuard",
 ] as const;
 
 export class ConfigError extends Error {
@@ -115,6 +116,7 @@ export interface ResolvedConfig {
   interactive: { minBriefChars: number };
   defer: { legacyKeywords: string[] };
   postShip: { faqMine: { envFlag: string | null } };
+  tasks: { tickGuard: "block" | "warn" | "off" };
 }
 
 export interface Resolved extends ResolvedConfig {
@@ -256,7 +258,7 @@ function validateValues(raw: Obj, errors: string[]): void {
 
 const CATEGORY_ALIASES: Record<string, (typeof CATEGORIES)[number]> = { unit: "L1", smoke: "L2", e2e: "L3" };
 const CODERABBIT_BOTS = ["coderabbitai", "coderabbit[bot]", "coderabbitai[bot]"];
-const LEGACY_KEYWORDS = ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"];
+export const LEGACY_KEYWORDS = ["qa", "manual", "verify", "smoke", "e2e", "acceptance", "test by hand"];
 
 /** Find the user-scope / project-scope / node_modules install of eng-disciplines' `review-code` skill. */
 export function findDefaultRubric(projectRoot: string, home: string): string | null {
@@ -431,6 +433,7 @@ function applyDefaults(raw: Obj, projectRoot: string, home: string, errors: stri
     interactive: { minBriefChars: dflt(sec("interactive").minBriefChars, 240) },
     defer: { legacyKeywords: dflt(sec("defer").legacyKeywords, LEGACY_KEYWORDS) },
     postShip: { faqMine: { envFlag: dflt<string | null>(sub(sec("postShip"), "faqMine").envFlag, null) } },
+    tasks: { tickGuard: dflt<ResolvedConfig["tasks"]["tickGuard"]>(sec("tasks").tickGuard, "block") },
   };
 }
 
@@ -476,6 +479,8 @@ function deleteKey(o: Obj, dotted: string): void {
 export function commandsHashInput(resolved: Obj): Obj {
   const view = hashView(resolved);
   for (const k of COMMANDS_HASH_ALLOWLIST) deleteKey(view, k);
+  // An empty section left behind would change every hash granted before `tasks` existed.
+  if (isObj(view.tasks) && Object.keys(view.tasks).length === 0) delete view.tasks;
   return view;
 }
 

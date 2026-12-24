@@ -102,6 +102,7 @@ export const CONFIG_SCHEMA: SchemaNode = obj(
     interactive: obj({ minBriefChars: { kind: "integer", min: 0 } }),
     defer: obj({ legacyKeywords: strs }),
     postShip: obj({ faqMine: obj({ envFlag: nstr }) }),
+    tasks: obj({ tickGuard: { kind: "enum", values: ["block", "warn", "off"] } }),
   },
   ["version"],
 );

@@ -25,6 +25,12 @@ describe("S1 package manifest", () => {
     ]);
   });
 
+  it("pi.extensions lists exactly the task tick guard, shipped as source", () => {
+    expect(pkg.pi.extensions).toEqual(["src/extension.ts"]);
+    expect(fs.existsSync(path.join(PKG, "src/extension.ts"))).toBe(true);
+    expect(pkg.files).toContain("src/");
+  });
+
   it("exposes the CLI as bin.openspec-pipeline → dist/cli.js", () => {
     expect(pkg.bin).toEqual({ "openspec-pipeline": "./dist/cli.js" });
   });

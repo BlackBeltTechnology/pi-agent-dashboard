@@ -511,9 +511,10 @@ Once every automated scenario is green (test-gate-verified), ship. Execute
 `ship-change`'s procedure **inline** (not as a black-box subagent) so you keep
 step-level control for the teardown ordering below.
 
-**Defer rule (`deferDecision`, manifest-aware):** decide with
-`cli manifest defer --tasks <tasks.md> --test-plan <test-plan.md>` (exit 0 = defer,
-1 = stop).
+**Defer rule (`deferDecision`, manifest-aware):** decide and close the deferred
+tasks with `cli manifest defer --write --tasks <tasks.md> --test-plan <test-plan.md>`
+(exit 0 = all leftovers deferrable and now ticked, 1 = stop, 2 = error; on 1 and 2
+nothing was written). Never tick them by hand.
 - `test-plan.md` exists → a leftover `- [ ]` is deferrable only if it maps to a
   `manual-only` manifest row (inline `(test-plan: manual-only)` or a
   `(test-plan #<id>)` reference resolved against the manifest). Any other leftover

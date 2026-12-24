@@ -74,3 +74,16 @@ describe("ship-change §5 — structured PR body", () => {
     expect(AGENT).toContain("<openspec.archiveDir>/<date>-<change>/");
   });
 });
+
+describe("#E23 deferred tasks are closed by `manifest defer --write`", () => {
+  it.each([
+    ["ship-change", "SKILL.md"],
+    ["ship-change", "SKILL.agent.md"],
+    ["ship-it", "SKILL.md"],
+    ["ship-it", "SKILL.agent.md"],
+  ])("%s/%s names the command and never tells the agent to flip boxes by hand", (skill, file) => {
+    const text = readSkill(skill, file);
+    expect(text).toMatch(/manifest defer --write/);
+    expect(text).not.toMatch(/\bflip\b[^.]*- \[[ x]\]/i);
+  });
+});

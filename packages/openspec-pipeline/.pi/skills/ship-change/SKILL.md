@@ -84,9 +84,12 @@ If ambiguous, ask. Pass `--change <change>` to every `CLI` call below.
 
 **1d. Defer rule.** Read `<openspec.changesDir>/<change>/tasks.md` and list the
 remaining `- [ ]` tasks. The defer rule reads the **manifest** (`test-plan.md`)
-when present, else falls back to the legacy keyword rule. Pure logic:
-`CLI manifest defer --tasks <tasks.md> --test-plan <test-plan.md>` (exit 0 =
-defer, 1 = stop; omit `--test-plan` for a legacy change).
+when present, else falls back to the legacy keyword rule. Decide and close the
+deferred tasks with one command:
+`CLI manifest defer --write --tasks <tasks.md> --test-plan <test-plan.md>`
+(exit 0 = every leftover is deferrable and is now ticked, 1 = stop, 2 = error;
+on 1 and 2 nothing was written; omit `--test-plan` for a legacy change). Never
+tick deferred tasks by hand, and commit in a separate call.
 
 **Precedence:**
 
@@ -95,11 +98,12 @@ defer, 1 = stop; omit `--test-plan` for a legacy change).
    row — either an inline `(test-plan: manual-only)` tag or a `(test-plan #<id>)`
    reference resolved against the manifest. Any other leftover = real work =
    **STOP**. Automated scenarios are never deferred — they are proven done
-   (harness-verified) before ship, so they are already `- [x]`. Flip each
-   deferrable `- [ ]` → `- [x]` (validated post-merge).
+   (harness-verified) before ship, so they are already `- [x]`. The command
+   ticks the deferrable ones (validated post-merge).
 2. **`test-plan.md` absent** (legacy change): fall back to the keyword defer —
    all remaining unchecked tasks whose body matches (case-insensitive) one of
-   `defer.legacyKeywords` → flip to `- [x]`; any non-matching leftover → **STOP**.
+   `defer.legacyKeywords` are ticked by the command; any non-matching leftover →
+   **STOP**.
 
 **Any STOP** → report the blocking tasks and return to `openspec-apply` (or, under
 `ship-it`, the escape hatch). Do not ship real work undone.

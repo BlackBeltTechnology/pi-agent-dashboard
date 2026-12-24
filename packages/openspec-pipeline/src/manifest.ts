@@ -10,7 +10,9 @@
  * See OpenSpec change: add-openspec-pipeline-orchestrators (D2, D3, D4).
  */
 import fs from "node:fs";
-
+import path from "node:path";
+import { ConfigError, LEGACY_KEYWORDS, resolveConfig } from "./config.ts";
+import { parseTaskLines, tickOpenTasks } from "./task-lines.ts";
 
 export type Disposition = "automated" | "manual-only";
 
@@ -94,7 +96,11 @@ export function parseManifest(text: string): ManifestRow[] {
   return rows;
 }
 
-const LEGACY_DEFER_RE = /\b(qa|manual|verify|smoke|e2e|acceptance|test by hand)\b/i;
+/** Whole-word, case-insensitive match of any keyword; an empty list matches nothing. */
+function keywordRe(keywords: readonly string[]): RegExp {
+  const words = keywords.filter((k) => k.trim() !== "").map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return words.length ? new RegExp(`(?<!\\w)(?:${words.join("|")})(?!\\w)`, "i") : /(?!)/;
+}
 
 /**
  * Determine a leftover task's disposition from its text + the manifest map.
@@ -130,12 +136,13 @@ export interface DeferResult {
  *
  * - manifest present: a leftover is deferrable ONLY if it maps to a `manual-only`
  *   manifest row (via inline tag or id reference). Anything else blocks.
- * - manifest absent (legacy change): fall back to the historical keyword defer,
- *   preserved verbatim.
+ * - manifest absent (legacy change): fall back to the keyword defer
+ *   (`defer.legacyKeywords`, default the built-in list).
  */
 export function deferDecision(
   tasks: string[],
   manifestText: string | null,
+  keywords: readonly string[] = LEGACY_KEYWORDS,
 ): DeferResult {
   const deferred: string[] = [];
   const blockers: string[] = [];
@@ -153,9 +160,10 @@ export function deferDecision(
       : { action: "defer", deferred, blockers, reason: "all leftovers are manual-only" };
   }
 
-  // Legacy path — no manifest: keyword defer, unchanged.
+  // Legacy path — no manifest: keyword defer.
+  const legacy = keywordRe(keywords);
   for (const task of tasks) {
-    if (LEGACY_DEFER_RE.test(task)) deferred.push(task);
+    if (legacy.test(task)) deferred.push(task);
     else blockers.push(task);
   }
   return blockers.length > 0
@@ -192,7 +200,8 @@ export function filesystemRealityCheck(
 const MANIFEST_USAGE = `usage: openspec-pipeline manifest <command>
   parse <test-plan.md>                          print the parsed manifest rows as JSON
   defer --tasks <tasks.md> [--test-plan <file>] decide whether the leftover \`- [ ]\` tasks may be deferred
-                                                (exit 0 = defer, 1 = stop; prints the decision as JSON)`;
+                                                (exit 0 = defer, 1 = stop; prints the decision as JSON)
+        [--write]                               on "defer" also tick those tasks in <tasks.md>; on "stop" write nothing`;
 
 function flag(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(name);
@@ -201,10 +210,37 @@ function flag(argv: string[], name: string): string | undefined {
 
 /** Leftover (unchecked) task lines of a `tasks.md`. */
 export function leftoverTasks(tasksText: string): string[] {
-  return tasksText
-    .split("\n")
-    .filter((l) => /^\s*- \[ \]/.test(l))
-    .map((l) => l.trim());
+  const lines = tasksText.split("\n");
+  return parseTaskLines(tasksText)
+    .filter((t) => !t.done)
+    .map((t) => (lines[t.line] as string).trim());
+}
+
+/**
+ * `defer.legacyKeywords` of the checkout holding the task list (not of the working directory);
+ * the built-in list when it has no config file. An invalid config throws.
+ */
+function deferKeywords(tasksFile: string): readonly string[] {
+  try {
+    return resolveConfig({ cwd: path.dirname(path.resolve(tasksFile)) }).defer.legacyKeywords;
+  } catch (e) {
+    if (e instanceof ConfigError && e.exitCode === 3) return LEGACY_KEYWORDS;
+    throw e;
+  }
+}
+
+/** Write through a temporary sibling and a rename, so a failed write leaves the file as it was. */
+function replaceFile(file: string, text: string): void {
+  const target = fs.realpathSync(file);
+  const tmp = `${target}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, { flag: "wx" });
+    fs.chmodSync(tmp, fs.statSync(target).mode);
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 /** CLI entry. Returns the exit code: 0 ok/defer, 1 stop, 2 usage or unreadable input. */
@@ -220,7 +256,11 @@ export function main(argv: string[]): number {
       if (!tasksFile) throw new Error("defer needs --tasks <tasks.md>");
       const planFile = flag(rest, "--test-plan");
       const plan = planFile && fs.existsSync(planFile) ? fs.readFileSync(planFile, "utf8") : null;
-      const result = deferDecision(leftoverTasks(fs.readFileSync(tasksFile, "utf8")), plan);
+      const tasksText = fs.readFileSync(tasksFile, "utf8");
+      const result = deferDecision(leftoverTasks(tasksText), plan, deferKeywords(tasksFile));
+      if (rest.includes("--write") && result.action === "defer" && result.deferred.length > 0) {
+        replaceFile(tasksFile, tickOpenTasks(tasksText));
+      }
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       return result.action === "defer" ? 0 : 1;
     }

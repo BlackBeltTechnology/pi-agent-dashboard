@@ -878,6 +878,7 @@
     "packages/openspec-pipeline": {
       "entry": [
         "src/cli.ts",
+        "src/extension.ts",
         "scripts/vitest-global-setup.mjs",
         "**/vitest.config.ts",
         "**/vitest.l2.config.ts",

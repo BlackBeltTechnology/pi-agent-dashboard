@@ -78,7 +78,7 @@ Triggers: "ship it", "build and ship this change", "run ship-it", "implement + t
 - Leave isolation intact; write `<changesDir>/<change>/SHIP_IT_BLOCKED.md`; exit non-zero. Never headlessly rewrite proposal/design.
 
 ## Step 6 — ship-change inline
-- Defer: `cli manifest defer --tasks --test-plan` (exit 0 defer, 1 stop). No `test-plan.md` → `defer.legacyKeywords`.
+- Defer: `cli manifest defer --write --tasks --test-plan` (exit 0 = deferred and ticked, 1 stop, 2 error; never tick by hand). No `test-plan.md` → `defer.legacyKeywords`.
 - Hold at `ship-change` step 8.5: archive committed + specs synced. Failed → STOP.
 - `harness.down` BEFORE worktree removal (step 10). In-place: no PR/push/CI; one archive commit.
 
