@@ -128,17 +128,24 @@ posix("native child", () => {
     const h = makeHarness();
     const root = makeRoot();
     const children = new ChildRegistry();
-    const mcp = startMcp(h.supervisor(), root, resolveLimits({}), { craftSkillsDir: skillsWith({ run: [entry()] }), children, render: { ...b.render, register: (pid) => children.register(pid) } });
-    return { mcp, root };
+    // Pids as the backend registers them at spawn: a loaded machine may not have booted the fake yet.
+    const pids: number[] = [];
+    const register = (pid: number | undefined): (() => void) => {
+      if (pid !== undefined) pids.push(pid);
+      return children.register(pid);
+    };
+    const mcp = startMcp(h.supervisor(), root, resolveLimits({}), { craftSkillsDir: skillsWith({ run: [entry()] }), children, render: { ...b.render, register } });
+    return { mcp, root, pids };
   };
 
   it("E36: a native timeout ends only the child; the WASM scene is untouched", async () => {
     const b = fakeBlender({ delayMs: 30_000 });
-    const { mcp } = server(b);
+    const { mcp, pids } = server(b);
     expect((await mcp.call("blender_scene")).isError).toBe(false);
     const r = await mcp.call("blender_craft", { skill: "demo", script: "run", backend: "native", timeoutSec: 1 });
     expect(r.data).toMatchObject({ code: "timeout", sessionReset: false });
-    const pid = b.pid();
+    const [pid] = pids;
+    expect(pid).toBeTypeOf("number");
     expect(await waitUntil(() => !isAlive(pid), 5000)).toBe(true);
     expect((await mcp.call("blender_scene")).data.sessionReset).toBe(false);
   });
