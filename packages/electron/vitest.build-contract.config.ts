@@ -84,8 +84,14 @@ export default defineConfig({
 			// See change: add-macos-update-zip (E3 E4 E16 X1-X10 F1-F3 F5-F7).
 			"src/__tests__/mac-update-routing.test.ts",
 			"src/__tests__/app-updater-attempt.test.ts",
+			// Updater initialisation outcome (load failure, ready line); only `electron` is
+			// module-mocked. See change: fix-electron-updater-packaging (X1-X6 F1).
+			"src/__tests__/app-updater.test.ts",
 			"src/__tests__/update-dialogs.test.ts",
 			"src/__tests__/zip-roundtrip-check.test.ts",
+			// The packaged main bundle is self-contained ESM (pure: Rollup-shaped chunks).
+			// See change: fix-electron-updater-packaging (E1-E6).
+			"src/__tests__/main-bundle-guard.test.ts",
 		],
 		environment: "node",
 		pool: "forks",

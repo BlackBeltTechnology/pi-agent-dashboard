@@ -9394,7 +9394,15 @@ Full `npm test` wall time ~8m27s → ~1m31s after parallelization.
 
 Runtime `packages/electron/src/lib/app-updater.ts`. Wraps `electron-updater`.
 
-Check schedule: `initAutoUpdater()` runs 60s initial check + 24h interval. Skipped in dev (`ELECTRON_DEV` set or no `resourcesPath`).
+Bundle rule: main-process code ESM only (`.vite/build/main.js`, `"type":"module"`). Asar ships no `node_modules`. Third-party modules bundled (`electron-updater`, `ws`). Externals = Node builtins + `electron` only (`packages/electron/vite.main.config.ts`). Bare `require` throws in packaged app; unit tests do not catch it.
+
+Guard: `mainBundleGuard()` (`packages/electron/scripts/main-bundle-guard.mjs`), Rollup `generateBundle` plugin. Runs in every `electron-forge package`. Fails build on external non-builtin import or `require` identifier in any chunk. `commonjsOptions.ignoreTryCatch: false` converts `require` inside `try` (`sax` has one). Not detected: `createRequire`, computed `import(x)`.
+
+Updater load: `initAutoUpdater()` returns at once. `loadAutoUpdater()` does dynamic `import("electron-updater")` (own lazy chunk). Listeners + timers registered after load. Cleanup cancels pending load. Outcome kept per process. Success → `info` line `auto-updater ready v<version>`. Failure → one `error` line, no timers; manual check says updater unavailable in this build + log path.
+
+Check schedule: after load, 60s initial check + 24h interval. Skipped in dev (`ELECTRON_DEV` set or no `resourcesPath`).
+
+Runtime proof: `qa/tests/09-electron-mac-launch.sh` (macOS CI) + `qa/tests/08-electron-real-launch.sh` (Linux QA VM) assert ready line within 30 s of `/api/health`. Windows: build guard only.
 
 Dialog flow: `autoDownload=false`. update-available dialog → on consent → `downloadUpdate()`. update-downloaded dialog → `quitAndInstall()` on Restart Now. `autoInstallOnAppQuit=true`.
 
@@ -9410,7 +9418,7 @@ Publish-channel contract: electron-builder writes `app-update.yml` into package 
 
 Draft-vs-published gate: production tags `vX.Y.Z` publish so electron-updater `/releases/latest` resolves them. Pre-release tags `-rc.N` stay drafts → invisible to stable channel. publish.yml metadata-presence assertion fails release when installer ships without its `latest*.yml`.
 
-See change: fix-electron-auto-update-pipeline.
+See change: fix-electron-auto-update-pipeline, fix-electron-updater-packaging.
 
 
 ## Embed session lifecycle

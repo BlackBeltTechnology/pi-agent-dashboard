@@ -2,14 +2,23 @@
  * The consented update attempt (Download click → restart) and its cause text.
  * test-plan X1-X9, F1-F3, F5-F7. The updater, Electron's native autoUpdater
  * (Squirrel.Mac), the platform and the log sink are injected through the
- * module's test seams; timers are faked. Kept apart from app-updater.test.ts,
- * whose "electron-updater unavailable" case loads the real package (slow under
- * load), so this file stays pure enough for the CI-run build-contract project.
+ * module's test seams, `electron` is mocked; timers are faked.
  *
  * See change: add-macos-update-zip (D5).
  */
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("electron", () => ({
+  app: {
+    getPath: () => {
+      throw new Error("no logs path in tests");
+    },
+    getVersion: () => "0.12.0",
+  },
+  autoUpdater: null,
+}));
+
 import {
   __setTestAutoUpdater,
   __setTestLogSink,
@@ -44,7 +53,7 @@ let h: Harness | null = null;
 let savedResources: unknown;
 let savedDev: string | undefined;
 
-function setup(platform: NodeJS.Platform = "linux", checkImpl?: () => unknown): Harness {
+async function setup(platform: NodeJS.Platform = "linux", checkImpl?: () => unknown): Promise<Harness> {
   const au = Object.assign(new EventEmitter(), {
     checkForUpdates: vi.fn(() => (checkImpl ? checkImpl() : Promise.resolve({ isUpdateAvailable: false, updateInfo: { version: "0.12.0" } }))),
     downloadUpdate: vi.fn(() => new Promise(() => {})),
@@ -59,6 +68,8 @@ function setup(platform: NodeJS.Platform = "linux", checkImpl?: () => unknown): 
   __setTestLogSink((sev, msg) => logs.push([sev, msg]));
   const cb = { onUpdateAvailable: vi.fn(), onUpdateDownloaded: vi.fn(), onError: vi.fn(), onDownloadError: vi.fn() };
   const cleanup = initAutoUpdater(cb);
+  // The updater loads asynchronously: wait for the wiring.
+  await vi.advanceTimersByTimeAsync(0);
   h = { au, native, cb, logs, cleanup };
   return h;
 }
@@ -70,10 +81,6 @@ describe("consented update attempt", () => {
     savedDev = process.env.ELECTRON_DEV;
     (process as { resourcesPath?: unknown }).resourcesPath = "/tmp/pi-test-resources";
     delete process.env.ELECTRON_DEV;
-    // getUpdateLogPath() requires "electron"; without a downloaded binary the
-    // npm package's index.js would try to DOWNLOAD Electron (seconds, network).
-    // The override makes it resolve a path string instantly → logPath null.
-    vi.stubEnv("ELECTRON_OVERRIDE_DIST_PATH", "/tmp/pi-test-electron-dist");
   });
   afterEach(() => {
     h?.cleanup();
@@ -85,12 +92,11 @@ describe("consented update attempt", () => {
     (process as { resourcesPath?: unknown }).resourcesPath = savedResources;
     if (savedDev !== undefined) process.env.ELECTRON_DEV = savedDev;
     else delete process.env.ELECTRON_DEV;
-    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
   it("X1: a background check error stays silent and is logged at warn", async () => {
-    const t = setup("linux", () => {
+    const t = await setup("linux", () => {
       const err = errorWith("connect ETIMEDOUT 1.2.3.4:443", "ETIMEDOUT");
       t.au.emit("error", err);
       return Promise.reject(err);
@@ -103,7 +109,7 @@ describe("consented update attempt", () => {
   });
 
   it("X2: a rejected download that also emits error reports once, with its version", async () => {
-    const t = setup();
+    const t = await setup();
     t.au.downloadUpdate.mockImplementation(() => {
       const err = errorWith("net::ERR_CONNECTION_RESET");
       t.au.emit("error", err);
@@ -118,7 +124,7 @@ describe("consented update attempt", () => {
   });
 
   it("X5: a Squirrel failure during macOS staging reports once and returns to idle", async () => {
-    const t = setup("darwin");
+    const t = await setup("darwin");
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     expect(getUpdateAttemptState()).toBe("staging");
@@ -129,7 +135,7 @@ describe("consented update attempt", () => {
   });
 
   it("X6: staging times out at exactly 30 minutes, then scheduled checks resume", async () => {
-    const t = setup("darwin");
+    const t = await setup("darwin");
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     expect(STAGING_TIMEOUT_MS).toBe(30 * 60_000);
@@ -146,7 +152,7 @@ describe("consented update attempt", () => {
   });
 
   it("X7: after staging, an error from an in-flight check is not attributed to the attempt", async () => {
-    const t = setup("linux", () => new Promise(() => {}));
+    const t = await setup("linux", () => new Promise(() => {}));
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     expect(getUpdateAttemptState()).toBe("downloaded");
@@ -157,8 +163,8 @@ describe("consented update attempt", () => {
     expect(t.logs.some(([, msg]) => msg.includes("ECONNREFUSED"))).toBe(true);
   });
 
-  it("X8: an error in downloaded with no check in flight reports (quitAndInstall failure)", () => {
-    const t = setup();
+  it("X8: an error in downloaded with no check in flight reports (quitAndInstall failure)", async () => {
+    const t = await setup();
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     t.au.emit("error", errorWith("Could not install the update"));
@@ -168,7 +174,7 @@ describe("consented update attempt", () => {
   // CodeRabbit (PR #1257): once the user chose Restart Now, an install error is
   // the attempt's even while a scheduled check is in flight.
   it("X8b: after quitAndInstall, an error reports even with a check in flight", async () => {
-    const t = setup("linux", () => new Promise(() => {}));
+    const t = await setup("linux", () => new Promise(() => {}));
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     await vi.advanceTimersByTimeAsync(DAY);
@@ -178,8 +184,8 @@ describe("consented update attempt", () => {
     expect(t.cb.onDownloadError).toHaveBeenCalledOnce();
   });
 
-  it("X8c: canInstallUpdate is true only while the attempt is staging or downloaded", () => {
-    const t = setup("darwin");
+  it("X8c: canInstallUpdate is true only while the attempt is staging or downloaded", async () => {
+    const t = await setup("darwin");
     expect(canInstallUpdate()).toBe(false);
     downloadAndInstall("0.13.0");
     expect(canInstallUpdate()).toBe(false);
@@ -190,7 +196,7 @@ describe("consented update attempt", () => {
   });
 
   it("X2b: a download rejection with no error event is logged and reported", async () => {
-    const t = setup();
+    const t = await setup();
     t.au.downloadUpdate.mockImplementation(() => Promise.reject(errorWith("sha512 checksum mismatch")));
     downloadAndInstall("0.13.0");
     await vi.advanceTimersByTimeAsync(0);
@@ -198,15 +204,15 @@ describe("consented update attempt", () => {
     expect(t.logs.some(([sev, msg]) => sev === "error" && msg.includes("sha512 checksum mismatch"))).toBe(true);
   });
 
-  it("X9: three errors in one attempt report once", () => {
-    const t = setup();
+  it("X9: three errors in one attempt report once", async () => {
+    const t = await setup();
     downloadAndInstall("0.13.0");
     for (let i = 0; i < 3; i++) t.au.emit("error", errorWith(`failure ${i}`));
     expect(t.cb.onDownloadError).toHaveBeenCalledOnce();
   });
 
   it("F1: scheduled checks are skipped while downloading and resume after update-downloaded", async () => {
-    const t = setup("linux");
+    const t = await setup("linux");
     downloadAndInstall("0.13.0");
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.advanceTimersByTimeAsync(DAY);
@@ -218,7 +224,7 @@ describe("consented update attempt", () => {
   });
 
   it("F2: scheduled checks are skipped during staging and resume after the native update-downloaded", async () => {
-    const t = setup("darwin");
+    const t = await setup("darwin");
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     await vi.advanceTimersByTimeAsync(60_000);
@@ -230,14 +236,14 @@ describe("consented update attempt", () => {
   });
 
   it("F3: the manual check returns pending while downloading, without checking", async () => {
-    const t = setup();
+    const t = await setup();
     downloadAndInstall("0.13.0");
     await expect(checkForUpdatesNow()).resolves.toEqual({ type: "pending", version: "0.13.0" });
     expect(t.au.checkForUpdates).not.toHaveBeenCalled();
   });
 
-  it("F5: a new Download replaces the attempt; the report carries the new version", () => {
-    const t = setup();
+  it("F5: a new Download replaces the attempt; the report carries the new version", async () => {
+    const t = await setup();
     downloadAndInstall("0.13.0");
     t.au.emit("update-downloaded", { version: "0.13.0" });
     downloadAndInstall("0.13.1");
@@ -246,8 +252,8 @@ describe("consented update attempt", () => {
     expect(t.cb.onDownloadError.mock.calls[0][0].version).toBe("0.13.1");
   });
 
-  it("F6: a retry after a failure gets its own report", () => {
-    const t = setup();
+  it("F6: a retry after a failure gets its own report", async () => {
+    const t = await setup();
     downloadAndInstall("0.13.0");
     t.au.emit("error", errorWith("first"));
     expect(getUpdateAttemptState()).toBe("idle");
@@ -258,7 +264,7 @@ describe("consented update attempt", () => {
 
   it("F7: dev mode registers no timers and never checks", async () => {
     process.env.ELECTRON_DEV = "1";
-    const t = setup();
+    const t = await setup();
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(2 * DAY);
     expect(t.au.checkForUpdates).not.toHaveBeenCalled();
