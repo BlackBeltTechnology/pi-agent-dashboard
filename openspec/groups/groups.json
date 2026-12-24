@@ -510,13 +510,12 @@
     "prevent-flaky-tests": "queue",
     "redesign-sim-page-and-agent-checks": "queue",
     "retest-plain-language-hard-battery": "next-phase",
-    "port-blender-craft-skills": "queue"
+    "port-blender-craft-skills": "queue",
+    "bundle-agent-cli-tools": "queue",
+    "add-speaker-names-from-video": "queue"
   },
   "changeOrder": {
-    "__ungrouped__": [
-      "add-speaker-names-from-video",
-      "bundle-agent-cli-tools"
-    ],
+    "__ungrouped__": [],
     "next-phase": [
       "retest-plain-language-hard-battery",
       "calm-sidebar-and-session-header",
@@ -534,6 +533,8 @@
       "add-desktop-intent-router"
     ],
     "queue": [
+      "add-speaker-names-from-video",
+      "bundle-agent-cli-tools",
       "port-blender-craft-skills",
       "redesign-sim-page-and-agent-checks",
       "prevent-flaky-tests",
