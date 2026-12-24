@@ -121,11 +121,22 @@ function signatureProblems(name, file, appTeam, runCommand) {
   return problems;
 }
 
-function versionProblems(name, file, version, runCommand) {
-  const { ok, out } = runCommand(file, ["--version"]);
-  const reported = ok ? /\d+\.\d+\.\d+/.exec(out)?.[0] : undefined;
-  if (reported === version) return [];
-  return [`${name}: reports ${reported ?? `no version (${out.trim().split("\n")[0]})`}, expected ${version}`];
+function checkVersions(executables, runCommand) {
+  const problems = [];
+  const notes = [];
+  for (const { name, file, version } of executables) {
+    const { ok, out } = runCommand(file, ["--version"]);
+    const reported = ok ? /\d+\.\d+\.\d+/.exec(out)?.[0] : undefined;
+    if (reported === version) notes.push(`${name}: reports ${version}`);
+    else problems.push(`${name}: reports ${reported ?? `no version (${out.trim().split("\n")[0]})`}, expected ${version}`);
+  }
+  return { problems, notes };
+}
+
+/** The target cannot run here: worth a note, or a failure with `--must-run`. */
+function skippedVersions(executables, target, mustRun) {
+  const lines = executables.map(({ name }) => `${name}: version check skipped (${target} cannot run on this machine)`);
+  return mustRun ? { problems: lines, notes: [] } : { problems: [], notes: lines };
 }
 
 /** Everything the file itself can tell, except its version. */
@@ -164,17 +175,11 @@ function checkCliTools({ toolsDir, platform, arch, app, mustRun, pins, deps = {}
   const executables = presentExecutables(toolsDir, pins, platform);
   for (const e of executables) problems.push(...binaryProblems(e, { platform, target, app, appTeam, runCommand }));
 
-  if ((deps.canExecute ?? canExecute)(platform, arch)) {
-    for (const { name, file, version } of executables) {
-      const wrong = versionProblems(name, file, version, runCommand);
-      if (wrong.length > 0) problems.push(...wrong);
-      else notes.push(`${name}: reports ${version}`);
-    }
-  } else {
-    const skipped = executables.map(({ name }) => `${name}: version check skipped (${target} cannot run on this machine)`);
-    (mustRun ? problems : notes).push(...skipped);
-  }
-
+  const versions = (deps.canExecute ?? canExecute)(platform, arch)
+    ? checkVersions(executables, runCommand)
+    : skippedVersions(executables, target, mustRun);
+  problems.push(...versions.problems);
+  notes.push(...versions.notes);
   for (const tool of Object.values(pins)) notes.push(`${tool.name} ${tool.version} (${tool.license}) ${tool.repository}`);
   return { problems, notes };
 }
