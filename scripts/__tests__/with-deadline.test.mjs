@@ -30,7 +30,9 @@ const GRANDCHILD = `const c=require("node:child_process").spawn(process.execPath
 describe("with-deadline", () => {
   it("passes output and the exit code through", async () => {
     const r = await run(1, `console.log("hello");process.exit(3)`);
-    expect(r).toEqual({ status: 3, out: "hello\n" });
+    expect(r.status).toBe(3);
+    expect(r.out).toMatch(/^hello\n/);
+    expect(r.out).toMatch(/\[with-deadline\] lowest free memory: \d+ of \d+ MB, \d+ s after the start\n$/);
   });
 
   it("past the deadline: lists the processes, kills the whole tree and fails", async () => {
