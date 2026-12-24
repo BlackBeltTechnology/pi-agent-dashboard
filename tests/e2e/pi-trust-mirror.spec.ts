@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { expect, test } from "./fixtures.js";
+import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, pinDirectory } from "./helpers/index.js";
 import { harnessProject } from "./lifecycle.js";
 
@@ -15,7 +15,7 @@ import { harnessProject } from "./lifecycle.js";
  *
  * Live trust (change: mirror-dashboard-trust-live-remote; test-plan F5 / F6, the "(live)" tests
  * below): a YOLO root appears in the Access effective list and disappears again WITHOUT a
- * reload, and "Trust until dashboard restarts" reaches the snapshot as a COUNT only and is gone
+ * reload, and "This session" on the setup-script prompt reaches the snapshot as a COUNT only and is gone
  * after a real dashboard restart. The bridge decision on top of it (a spawned session trusted
  * through the live query, then not after a restart) is proven end to end against a real server
  * by `packages/server/src/__tests__/pi-trust-live-integration.test.ts`; like the parent change,
@@ -57,6 +57,29 @@ function snapshotKeys(): string[] {
 function liveCount(): number {
   const raw = inContainer('cat "$HOME/.pi/dashboard/pi-trust-mirror.json" 2>/dev/null || echo "{}"');
   return (JSON.parse(raw) as { liveCount?: number }).liveCount ?? 0;
+}
+
+/**
+ * Send one message on a dashboard WebSocket opened by the page (its browser headers earn the prompt
+ * capability) and resolve with the first frame of type `answer` that `match`es, once a capability is held.
+ */
+function askOverPageSocket(page: Page, msg: Record<string, unknown>, answer: { type: string; path?: string }): Promise<Record<string, unknown>> {
+  return page.evaluate(
+    ([m, a]) =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+        const timer = setTimeout(() => { ws.close(); reject(new Error(`no ${a.type}`)); }, 20_000);
+        ws.onmessage = (ev) => {
+          const frame = JSON.parse(String(ev.data)) as Record<string, unknown>;
+          if (frame.type === "grant_channel") ws.send(JSON.stringify(m));
+          if (frame.type !== a.type || (a.path && !(frame.paths as string[]).includes(a.path))) return;
+          clearTimeout(timer);
+          ws.close();
+          resolve(frame);
+        };
+      }),
+    [msg, answer] as const,
+  );
 }
 
 test.describe("pi trust mirror (L3)", () => {
@@ -131,36 +154,40 @@ test.describe("pi trust mirror (L3)", () => {
     await expect.poll(liveCount, { timeout: 30_000 }).toBe(0);
   });
 
-  test("F6 (live): 'Trust until dashboard restarts' is a count in the snapshot and is gone after a restart", async ({ page }) => {
+  // Trust is confirmed over an operator WebSocket (change: worktree-init-confirm-over-ws, test-plan #F12).
+  test("F6 (live): 'This session' is a count in the snapshot and is gone after a restart", async ({ page }) => {
     const hook = { gate: "true", run: { type: "script", command: "true" } };
     inContainer(`printf '%s' '${JSON.stringify({ worktreeInit: hook })}' > '${CWD}/.pi/settings.json'`);
     await gotoDashboard(page);
-
-    const first = await page.request.post("/api/git/worktree/init", { data: { cwd: CWD } });
-    const needed = (await first.json()) as { code?: string; data?: { hash?: string } };
-    expect(needed.code).toBe("init_untrusted");
-    const confirmed = await page.request.post("/api/git/worktree/init", {
-      data: { cwd: CWD, confirmHash: needed.data?.hash, scope: "session", piTrust: true },
-    });
-    expect(confirmed.ok()).toBe(true);
-
-    await expect.poll(liveCount, { timeout: 30_000 }).toBe(1);
-    expect(snapshotKeys()).not.toContain(CWD);
-    // The folder is not tracked by the dashboard, so the folder MCP page has nothing to say
-    // here (it needs a pinned or session folder); the Access page lists live entries instead.
-    await page.goto("/settings/access");
-    const effective = page.getByTestId("pi-trust-effective");
-    await expect(effective).toContainText(CWD, { timeout: 30_000 });
-    await expect(effective).toContainText("until dashboard restarts");
-
-    await page.request.post("/api/restart", { timeout: 10_000 }).catch(() => undefined);
-    await expect
-      .poll(async () => (await page.request.get("/api/health").catch(() => undefined))?.ok() ?? false, { timeout: 90_000 })
-      .toBe(true);
-
-    // restart: the snapshot count is back to 0 and the entry (and its choice) is gone
-    await expect.poll(liveCount, { timeout: 30_000 }).toBe(0);
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("pi-trust-effective")).not.toContainText(CWD, { timeout: 30_000 });
+    // The init endpoints answer for known folders only; the pin itself must not lend pi trust.
+    await askOverPageSocket(page, { type: "pin_directory", path: CWD, piTrust: false }, { type: "pinned_dirs_updated", path: CWD });
+    try {
+      await sessionTrustEndsWithRestart(page);
+    } finally {
+      await page.request.delete("/api/access/pinned-directory", { data: { subject: CWD } }).catch(() => undefined);
+    }
   });
 });
+
+async function sessionTrustEndsWithRestart(page: Page): Promise<void> {
+  const first = await page.request.post("/api/git/worktree/init", { data: { cwd: CWD } });
+  const needed = (await first.json()) as { code?: string; data?: { hash?: string } };
+  expect(needed.code).toBe("init_untrusted");
+  const confirmed = await askOverPageSocket(
+    page,
+    { type: "worktree_init_confirm", cwd: CWD, hash: needed.data?.hash, scope: "session", piTrust: true, requestId: "e2e" },
+    { type: "worktree_init_confirm_result" },
+  );
+  expect(confirmed).toMatchObject({ requestId: "e2e", ok: true });
+
+  await expect.poll(liveCount, { timeout: 30_000 }).toBe(1);
+  expect(snapshotKeys()).not.toContain(CWD);
+  await page.request.post("/api/restart", { timeout: 10_000 }).catch(() => undefined);
+  await expect
+    .poll(async () => (await page.request.get("/api/health").catch(() => undefined))?.ok() ?? false, { timeout: 90_000 })
+    .toBe(true);
+
+  // restart: the snapshot count is back to 0 and the entry is gone
+  await expect.poll(liveCount, { timeout: 30_000 }).toBe(0);
+  expect(snapshotKeys()).not.toContain(CWD);
+}

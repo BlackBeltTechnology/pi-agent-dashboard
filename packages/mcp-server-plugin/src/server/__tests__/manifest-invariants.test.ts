@@ -78,6 +78,15 @@ describe("package provider registration / credential routes", () => {
   });
 });
 
+// See change: worktree-init-confirm-over-ws (test-plan #E9).
+describe("worktree setup-script approval", () => {
+  it("#E9 is denylisted and exposed by no MCP tool", async () => {
+    const { isDenylisted } = await import("../tools.denylist.js");
+    expect(isDenylisted("worktree_init_confirm")).toBe(true);
+    expect(JSON.stringify([...MANIFEST, ...GENERATED_TOOLS])).not.toContain("worktree_init_confirm");
+  });
+});
+
 describe("E14 — annotation and tier invariants", () => {
   it("every observe tool is read-only", () => {
     for (const t of GENERATED_TOOLS.filter((t) => t.tier === "observe")) {

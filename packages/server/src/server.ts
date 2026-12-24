@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
-import { createAliasProviderRegistry, createGatedProviderAuth, createIsPiExtensionInstalled, createProvidersFileService, gateProvidersFile, createPluginServiceRegistry, createPluginSessionManager, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
+import { createAliasProviderRegistry, createGatedProviderAuth, createIsPiExtensionInstalled, createPluginServiceRegistry, createPluginSessionManager, createProvidersFileService, createServerPluginContext, discoverPlugins, fixtureEntryAllowed, gateProvidersFile, getFileValidatorPool, getFileValidatorRegistry, getLoadedPluginEventGroups, getPluginStatusStore, getWsRouteRegistry, isUnsupportedPlatform, loadServerEntries, pluginServerAllowed, redactPluginConfigForClient, refreshRequirementProbesFor, registerPluginAssetsRoute, resolvePluginEnabled, type ServerLoadDeps, setDeclaredBundledPluginIds } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import {
   createMcpClientConfigService,
   createRealConfigIO,
@@ -25,8 +25,6 @@ import type {
 } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { AuthConfig, DashboardConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { CONFIG_DIR, CONFIG_FILE, getPluginConfig as getPluginConfigFromFile, loadConfig, resolvePublicBaseUrls, writeConfigFileSecure } from "@blackbelt-technology/pi-dashboard-shared/config.js";
-import { MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
-import { setModelAliases } from "./model-aliases.js";
 import { CustomEventGroupsStore } from "@blackbelt-technology/pi-dashboard-shared/custom-event-groups-store.js";
 import { parseFileHandlerClaimKey } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/file-handler.js";
 import { computeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
@@ -34,6 +32,7 @@ import { parseLaunchSource } from "@blackbelt-technology/pi-dashboard-shared/das
 import type { HostAction, HostResource, Principal } from "@blackbelt-technology/pi-dashboard-shared/identity.js";
 import { advertiseDashboard, createBrowser, type DashboardBrowser, type DiscoveredServer, resolveAdvertisedAddresses, stopAdvertising } from "@blackbelt-technology/pi-dashboard-shared/mdns-discovery.js";
 import { DEFAULT_MEMORY_LIMITS } from "@blackbelt-technology/pi-dashboard-shared/memory-limits.js";
+import { MODEL_ALIASES_SERVICE } from "@blackbelt-technology/pi-dashboard-shared/model-alias.js";
 import {
   deregisterPluginBridge,
   reconcilePluginBridgePackages,
@@ -209,6 +208,7 @@ import { createFileWatchManager } from "./file-watch-manager.js";
 import { ensureWorktree } from "./git-worktree/ensure-worktree.js";
 import { resolveMainPath } from "./git-worktree/git-operations.js";
 import { awaitInitRun, startWorktreeInit } from "./git-worktree/start-worktree-init.js";
+import { createWorktreeInitConfirm } from "./git-worktree/worktree-init-confirm.js";
 import { createWorktreeInitRegistry } from "./git-worktree/worktree-init-registry.js";
 import {
   listPersistedTrust as listPersistedWorktreeTrust,
@@ -282,6 +282,7 @@ import { createPreviewWsRegistry } from "./live-server/preview-ws-registry.js";
 import { startEventLoopSampler } from "./metrics/eventloop-sampler.js";
 import { createEventLoopSpikeMetrics } from "./metrics/eventloop-spike-metrics.js";
 import { createHydrationMetrics } from "./metrics/hydration-metrics.js";
+import { setModelAliases } from "./model-aliases.js";
 import { createModelProxyAuthGate } from "./model-proxy/auth-gate.js";
 import { configurePackageModelRefresh } from "./model-proxy/package-model-refresh.js";
 import { packageProviderIds, watchSessionPackageProviders } from "./model-proxy/package-provider-ids.js";
@@ -320,10 +321,10 @@ import { createPendingWorktreeBaseRegistry } from "./pending/pending-worktree-ba
 import { recordExitIntent, resolveExitIntent, resolveExitRecord, stampBootStart } from "./persistence/boot-state.js";
 import { createMemoryEventStore, DEFAULT_MAX_EVENT_DATA_SIZE, DEFAULT_MAX_STRING_SIZE, type EventStore } from "./persistence/memory-event-store.js";
 import { createMetaPersistence } from "./persistence/meta-persistence.js";
-import { startServerLogRotation } from "./persistence/server-log-rotation.js";
 import { migrateCustomEntryFallbackOverrides } from "./persistence/migrate-custom-entry-fallback.js";
 import { needsMigration, runMigration } from "./persistence/migrate-persistence.js";
 import { createPreferencesStore } from "./persistence/preferences-store.js";
+import { startServerLogRotation } from "./persistence/server-log-rotation.js";
 import { CONTENTION_RATE_LIMIT } from "./pi/bridge-contention.js";
 import { loadHostProjectTrustService } from "./pi/host-project-trust.js";
 import { PiCoreChecker } from "./pi/pi-core-checker.js";
@@ -410,13 +411,13 @@ import { registerSystemRoutes } from "./routes/system-routes.js";
 import { registerTlsRoutes } from "./routes/tls-routes.js";
 import { registerToolRoutes } from "./routes/tool-routes.js";
 import { registerUserRoutes } from "./routes/user-routes.js";
-import type { KeeperLogSweepResult } from "./rpc-keeper/keeper-manager.js";
 import {
   classifyReload,
   type DispatchReloadOptions,
   dispatchReload as dispatchReloadRaw,
   reloadTargetSessionIds,
 } from "./rpc-keeper/dispatch-reload.js";
+import type { KeeperLogSweepResult } from "./rpc-keeper/keeper-manager.js";
 import { activeExtensionFromEnv, createExtensionReloadGuard } from "./runtime-overlay/extension-reload.js";
 import { createPackageDrainReload } from "./runtime-overlay/package-drain-reload.js";
 import { buildRuntimeDoctorCheck, bundledFallbackIntact } from "./runtime-overlay/runtime-doctor.js";
@@ -2514,13 +2515,13 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   // openspec-pipeline trust requests (change: dashboard-grant-pipeline-trust): the registry wired to the
   // operator sockets, admitting cwds against the same known set as the git / openspec routes. The two
   // WS handlers are registered below (literal calls: the bus-client verb-completeness test scans them).
-  const pipelineTrustAdmission: RouteAdmissionDeps = {
+  const knownFolderAdmission: RouteAdmissionDeps = {
     knownCwds: knownFolderCwds,
     admitOptions: { onIndeterminate: cwdAdmissionLogger },
   };
   const pipelineTrust = installPipelineTrust({
     gateway: browserGateway,
-    admission: pipelineTrustAdmission,
+    admission: knownFolderAdmission,
     deps: {
       ladder: {
         killSwitch: () => isGrantPromptKilled(),
@@ -2531,6 +2532,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   });
   browserGateway.registerHandler("pipeline_trust_open", pipelineTrust.onOpen);
   browserGateway.registerHandler("pipeline_trust_response", pipelineTrust.onResponse);
+  // The only way to record worktree-init trust. See change: worktree-init-confirm-over-ws.
+  browserGateway.registerHandler(
+    "worktree_init_confirm",
+    createWorktreeInitConfirm({ gateway: browserGateway, admission: knownFolderAdmission }),
+  );
   // A socket issued a prompt capability (a reloaded tab) gets the pending requests back: that socket only.
   browserGateway.setCapabilitySnapshot(pipelineTrust.snapshot);
   // REST refusals whose only fault is missing local proof: one bounded line per (route, reason) per window.
@@ -3315,7 +3321,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
   });
   // openspec-pipeline trust requests: create / poll / status + the two verified-proof native routes.
   // No route settles a request (approval is the WS). See change: dashboard-grant-pipeline-trust.
-  registerPipelineTrustRoutes(fastify, { networkGuard, registry: pipelineTrust.registry, admission: pipelineTrustAdmission });
+  registerPipelineTrustRoutes(fastify, { networkGuard, registry: pipelineTrust.registry, admission: knownFolderAdmission });
   // Pending-question stack REST roads (list/detail/answer/summarize); the answer
   // claim is shared with the browser `prompt_response` road.
   // See change: add-pending-question-stack (D8, D9).

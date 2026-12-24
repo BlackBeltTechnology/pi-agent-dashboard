@@ -49,14 +49,15 @@ export type SendVerdict =
   | { status: "rejected"; reason: "no_socket" | "send_failed" };
 
 /**
- * Rejection for a send that must NOT enter the outbox: no socket at all, or a
+ * Rejection for a send that must NOT enter the outbox: no socket at all, a
  * secret-bearing / answer-once `sudo_credential_*` frame — a replay after
- * reconnect could deliver a stale password or answer a different prompt, so the
- * caller must see the rejection and retry explicitly.
- * See change: add-sudo-credential-prompt.
+ * reconnect could deliver a stale password or answer a different prompt — or a
+ * `worktree_init_confirm`, whose trust must not be granted by a reconnect the
+ * user has forgotten. The caller must see the rejection and retry explicitly.
+ * See change: add-sudo-credential-prompt, worktree-init-confirm-over-ws.
  */
 function refuseUnqueueable(socket: WebSocket | null, msg: BrowserToServerMessage): SendVerdict | null {
-  if (!socket || msg.type.startsWith("sudo_credential_")) return { status: "rejected", reason: "no_socket" };
+  if (!socket || msg.type.startsWith("sudo_credential_") || msg.type === "worktree_init_confirm") return { status: "rejected", reason: "no_socket" };
   return null;
 }
 

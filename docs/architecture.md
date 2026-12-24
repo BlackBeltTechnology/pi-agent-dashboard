@@ -1877,6 +1877,7 @@ Init:
 - `startWorktreeInit` in `git-worktree/start-worktree-init.ts`. Also used by `POST /api/git/worktree/init`.
 - Failed → `init_failed`. No spawn. Worktree kept.
 - Untrusted hook → never run. Spawn proceeds. Init stays pending.
+- Trust grant over WS `worktree_init_confirm` only (operator socket + `operate` tier). HTTP `confirmHash` → 400 `confirm_over_ws`. See Pi trust mirror. See change: worktree-init-confirm-over-ws.
 - `already_running` → `awaitInitRun` polls registry.
 - Server-side trigger. Browser-side twin: `auto-init-worktree.ts`.
 
@@ -4678,7 +4679,8 @@ flowchart TD
 **Routes / WS.**
 - `GET /api/access/pi-trust`: `config`, `agentDir`, `piEntries`, `effective`, `entries`, `ignored` (reason + label), `sourcesNotInstalled`.
 - `PUT /api/access/pi-trust/choice` `{sourceKind, folder, choice: boolean|null}`.
-- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`. `POST /api/git/worktree/init` accepts `piTrust?`.
+- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`.
+- Worktree-init trust recorded over WebSocket only. `worktree_init_confirm` on operator socket (live prompt capability + `operate` tier); handler `packages/server/src/git-worktree/worktree-init-confirm.ts`, wired in `server.ts`. `POST /api/git/worktree/init` answers 400 `confirm_over_ws` whenever `confirmHash !== undefined` (incl `null` and `""`), after `cwd` validation, before hook lookup. Run-only callers send no hash; route stays tier `control`. `control` can run a trusted hook, cannot trust one. Rejected: require `X-Pi-Grant-Channel` on HTTP (client sends same-origin only; cross-origin shell + zrok lose prompt); ignore `confirmHash` (old tab loops prompt with no explanation); keep confirm at `control` (makes arbitrary repo shell easier to approve than folder grant). See change: worktree-init-confirm-over-ws.
 
 **MCP.** Effective view adds `trustSource`, `trustCoverInteractive`. Dashboard-only trust → project servers active, live state `not-checked-by-pi` + note. Config-writer global-write name collisions keep pi-only predicate (dashboard trust never changes them).
 

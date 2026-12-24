@@ -26,10 +26,15 @@ import {
   mdiTextBoxCheckOutline,
   mdiViewGridPlus,
 } from "@mdi/js";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SetupArtifact, WorktreeInitStatus } from "../../../lib/git/git-api.js";
-import { initStore } from "../../../lib/git/worktree-init-store.js";
+import { initApproval } from "../../../lib/git/worktree-init-approval.js";
+import type { ConfirmFailureCode } from "../../../lib/git/worktree-init-confirm.js";
+import { DONE_FLASH_MS, initStore } from "../../../lib/git/worktree-init-store.js";
+import { connectFakeInitConfirmSocket, type FakeInitConfirmSocket } from "../../../test-support/fake-init-confirm-socket.js";
+import { WorktreeInitPromptHost } from "../../worktree/WorktreeInitPromptHost.js";
+import { WorktreeInitStack } from "../../worktree/WorktreeInitStack.js";
 import { computeBannerRung, FolderActionBanner, setupState } from "../FolderActionBanner.js";
 
 const CWD = "/a/proj";
@@ -294,5 +299,147 @@ describe("FolderActionBanner — suppressChip (Focus mode)", () => {
       expect(screen.getByTestId(`folder-banner-chip-${CWD}`)).toBeTruthy();
       expect(screen.queryByRole("region")).toBeNull();
     }
+  });
+});
+
+// See change: worktree-init-confirm-over-ws (test-plan #F3, #F4, #F9, #F15).
+describe("FolderActionBanner — approving the setup script", () => {
+  const RETRUST = status({ hasHook: true, trusted: false });
+  const REFUSED = "Script not approved";
+  const UNCONFIRMED = "Approval not confirmed";
+  let socket: FakeInitConfirmSocket;
+  let runs: Array<Record<string, unknown> | "hold">;
+  let runBodies: unknown[];
+
+  const untrusted = (command: string) => ({
+    success: false,
+    code: "init_untrusted",
+    data: { hook: { gate: "true", run: { type: "script", command } }, hash: `hash of ${command}` },
+  });
+  const click = (testId: string) => act(async () => {
+    fireEvent.click(screen.getByTestId(testId));
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+  const openChip = () => click(`folder-banner-chip-${CWD}`);
+  const mount = (compact: boolean, st: WorktreeInitStatus = RETRUST) =>
+    render(<><FolderActionBanner cwd={CWD} isProjectRoot compact={compact} status={st} /><WorktreeInitPromptHost /></>);
+
+  beforeEach(() => {
+    socket = connectFakeInitConfirmSocket();
+    runs = [untrusted("npm ci")];
+    runBodies = [];
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith("/api/git/worktree/init")) return new Response("{}");
+      runBodies.push(JSON.parse(String(init?.body)));
+      const next = runs.shift() ?? "hold";
+      // A plain object, not a Response: its body resolves in microtasks, which `act` flushes under fake timers.
+      return next === "hold" ? new Promise(() => {}) : { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => next };
+    }));
+  });
+  afterEach(() => {
+    cleanup();
+    act(() => initApproval.reset());
+    socket.disconnect();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const SENTENCES: Array<[ConfirmFailureCode, string, string]> = [
+    ["not_operator", REFUSED, "This page can't approve scripts. Open the dashboard at its own address and try again."],
+    ["bad_request", REFUSED, "Something went wrong while approving the script."],
+    ["cwd_not_admitted", REFUSED, "The dashboard doesn't know this folder. Pin it, then try again."],
+    ["cwd_admission_unavailable", REFUSED, "This folder could not be checked right now. Try again in a moment."],
+    ["no_hook", REFUSED, "This folder no longer has a setup script."],
+    ["trust_not_recorded", REFUSED, "The dashboard couldn't save your approval. The script did not run."],
+    ["internal_error", REFUSED, "Something went wrong while approving the script."],
+    ["confirm_timeout", UNCONFIRMED, "The dashboard didn't answer, so your approval may not be saved. Your account may not be allowed to approve scripts. Retry checks it."],
+    ["connection_lost", UNCONFIRMED, "The connection dropped before the dashboard answered. The script did not run. Retry checks whether your approval was saved."],
+  ];
+
+  it.each(SENTENCES)("#F3 %s reads as %s with a plain sentence and Retry", async (code, title, sentence) => {
+    mount(false);
+    await click("worktree-init-btn");
+    await click("hook-session");
+    await socket.answer(code);
+    const banner = screen.getByTestId(`folder-banner-failed-${CWD}`);
+    expect(screen.getByTestId("worktree-init-error").textContent).toBe(`${title}${sentence}`);
+    expect(glyphs(screen.getByTestId("worktree-init-error"))).toEqual([mdiShieldAlertOutline]);
+    expect(screen.getByTestId("worktree-init-retry")).toBeTruthy();
+    expect(banner.textContent).not.toContain(code);
+    expect(banner.textContent).not.toContain("Init failed");
+    expect(runBodies).toEqual([{ cwd: CWD }]);
+  });
+
+  it("#F4 the compact chip, the live region and the multi-run list never say 'Init failed' or a code", () => {
+    initStore.markApprovalFailed(CWD, "refused", "Refused sentence.");
+    initStore.markApprovalFailed("/a/other", "unconfirmed", "Unconfirmed sentence.");
+    const { container } = render(
+      <>
+        <FolderActionBanner cwd={CWD} isProjectRoot compact status={RETRUST} />
+        <FolderActionBanner cwd="/a/other" isProjectRoot status={RETRUST} />
+        <WorktreeInitStack />
+      </>,
+    );
+    const chip = screen.getByTestId(`folder-banner-chip-${CWD}`);
+    expect(chip.textContent).toBe(REFUSED);
+    expect(glyphs(chip)).toEqual([mdiShieldAlertOutline]);
+    expect(container.querySelector("[aria-live]")?.textContent).toBe("Unconfirmed sentence.");
+    const list = screen.getByTestId("worktree-init-stack").textContent;
+    expect(list).toContain(REFUSED);
+    expect(list).toContain(UNCONFIRMED);
+    expect(container.textContent).not.toContain("Init failed");
+    expect(container.textContent).not.toMatch(/refused\b|_/);
+  });
+
+  it("#F9 (a) Review & trust from the compact chip opens the prompt", async () => {
+    mount(true);
+    await openChip();
+    await click("worktree-init-btn");
+    expect(screen.getByTestId("hook-dialog").textContent).toContain("npm ci");
+  });
+
+  it("#F9 (b) Retry on a refused approval from the compact chip opens the prompt", async () => {
+    runs = [untrusted("npm ci"), untrusted("npm ci")];
+    mount(true);
+    await openChip();
+    await click("worktree-init-btn");
+    await click("hook-session");
+    await socket.answer("trust_not_recorded");
+    await openChip();
+    await click("worktree-init-retry");
+    expect(screen.getByTestId("hook-dialog").textContent).toContain("npm ci");
+  });
+
+  it.each([["(c) hash_mismatch", "hash_mismatch"], ["(d) ok, then changed again", undefined]] as const)("#F9 %s: the prompt reopens with the current hook", async (_n, code) => {
+    runs = [untrusted("npm ci"), untrusted("npm install")];
+    mount(true);
+    await openChip();
+    await click("worktree-init-btn");
+    await click("hook-session");
+    await socket.answer(code);
+    expect(screen.getByTestId("hook-dialog").textContent).toContain("npm install");
+  });
+
+  it("#F15 once the approved run ended, the row re-reads its status and the banner is gone", async () => {
+    vi.useFakeTimers();
+    runs = [untrusted("npm ci"), { success: true, data: { ran: true, durationMs: 5 } }];
+    let current = RETRUST;
+    const ui = () => (
+      <>
+        <FolderActionBanner cwd={CWD} isProjectRoot compact status={current} onStatusChange={() => { current = status({ hasHook: true, trusted: true, needsInit: false }); }} />
+        <WorktreeInitPromptHost />
+      </>
+    );
+    const { rerender } = render(ui());
+    await openChip();
+    await click("worktree-init-btn");
+    await click("hook-session");
+    await socket.answer();
+    await act(async () => { await vi.advanceTimersByTimeAsync(DONE_FLASH_MS); });
+    rerender(ui());
+    expect(screen.queryByTestId(`folder-banner-chip-${CWD}`)).toBeNull();
+    expect(screen.queryByRole("region")).toBeNull();
   });
 });

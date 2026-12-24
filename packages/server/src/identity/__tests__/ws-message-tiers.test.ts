@@ -103,3 +103,13 @@ describe("WS tables drop flow_control / flow_management (E59)", () => {
     expect(classifyWsRoad({ type: "plugin_action", pluginId: "flows" })).toBeDefined();
   });
 });
+
+/** See change: worktree-init-confirm-over-ws (test-plan #E9). */
+describe("worktree_init_confirm classification", () => {
+  it("#E9 is operate tier, non-session and access.write", async () => {
+    const { classifyWsRoad } = await import("../ws-road-classification.js");
+    expect(WS_MESSAGE_TIERS.worktree_init_confirm).toBe("operate");
+    expect(classifyBrowserMessage("worktree_init_confirm")).toBe("non-session");
+    expect(classifyWsRoad({ type: "worktree_init_confirm" })).toMatchObject({ action: "access.write" });
+  });
+});

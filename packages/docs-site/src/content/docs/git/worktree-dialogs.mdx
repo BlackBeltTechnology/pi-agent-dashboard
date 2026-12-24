@@ -20,6 +20,23 @@ A worktree is a second working copy of the same repository, checked out on its o
 5. Check the **Path** where the worktree will be created.
 6. Press the **Create** button. The new session opens in the worktree.
 
+## Approve a project's setup script
+
+A project can come with a script that sets up each new worktree. The dashboard never runs it before you approve it, and it asks again whenever the script's definition changes.
+
+1. When the folder says **Init hook needs your trust before it can run**, press **Review & trust**.
+2. Read what runs and where it comes from. Press **Show script** to see the file.
+3. Choose **This session** to allow it until the dashboard restarts, **Always for this folder** to allow it every time, or **Don't run**.
+
+You can only approve a script yourself, in the dashboard. An agent or another program cannot approve it for you. If the dashboard uses accounts, yours needs the permission level that can approve access and open terminals. With a lower level you can still run scripts that are already approved.
+
+### When the approval does not go through
+
+The script does not run, and the folder says why. Press **Retry** to try again.
+
+- **Script not approved**: the dashboard refused. If it says that this page can't approve scripts, open the dashboard at its own address, not inside another page. If it doesn't know the folder, pin the folder first.
+- **Approval not confirmed**: the dashboard didn't answer or the connection dropped, so your approval may or may not be saved. **Retry** checks it: the script runs if the approval was saved, otherwise you are asked again.
+
 ## Remove old worktrees
 
 <Frame name="manage-worktrees-dialog" alt="The Manage worktrees dialog listing the repository's worktrees with a filter box, Select all, Delete branch too and Prune options" />

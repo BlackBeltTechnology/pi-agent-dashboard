@@ -15,27 +15,26 @@
  * ghost last-line + opt-in log) replaces the old raw `<pre>` wall. Failure is
  * sticky + retryable; success flashes then collapses via the store.
  *
- * Untrusted hooks first show a trust-confirm dialog; on confirm the run
- * re-issues with `confirmHash`. Fail-open: any probe error hides the control.
+ * A click only starts the flow in `worktree-init-approval`; an untrusted hook's
+ * prompt is rendered by `WorktreeInitPromptHost`, so it survives this control
+ * unmounting. Fail-open: any probe error hides the control.
  *
  * See change: generalize-worktree-init-hook, distinguish-initialize-actions,
  * friendlier-worktree-init, fix-folder-card-pill-contrast (colour-free outlined
- * action: inherits the hosting banner's colour; no inner glyph).
+ * action: inherits the hosting banner's colour; no inner glyph),
+ * worktree-init-confirm-over-ws.
  */
 
-import type { WorktreeInitTrustScope } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchWorktreeInitStatus,
-  runWorktreeInit,
-  type WorktreeInitHook,
   type WorktreeInitStatus,
 } from "../../lib/git/git-api.js";
-import { initStore, useInitRun } from "../../lib/git/worktree-init-store.js";
+import { initApproval, useApprovalNotice } from "../../lib/git/worktree-init-approval.js";
+import { useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
 import { WorktreeInitChip } from "./WorktreeInitChip.js";
-import { WorktreeInitScriptPrompt } from "./WorktreeInitScriptPrompt.js";
 
 /**
  * Whether the hook-runner button itself renders (ignoring live-run feedback).
@@ -64,8 +63,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
   // The row owns the probe when it passes a `status` prop (even `null`).
   const rowOwnsProbe = externalStatus !== undefined;
   const status = rowOwnsProbe ? externalStatus : internalStatus;
-  const [confirm, setConfirm] = useState<{ hook: WorktreeInitHook; hash: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const notice = useApprovalNotice(cwd);
   const run = useInitRun(cwd);
 
   const refetch = useCallback(() => {
@@ -90,25 +88,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     if (!run || run.phase === "running") wasDone.current = false;
   }, [run, refetch]);
 
-  const doRun = useCallback(async (confirmHash?: string, scope?: WorktreeInitTrustScope, piTrustChoice?: boolean) => {
-    initStore.startRun(cwd);
-    try {
-      const res = await runWorktreeInit({ cwd, confirmHash, scope, ...(piTrustChoice === undefined ? {} : { piTrust: piTrustChoice }) });
-      if (res.ok) {
-        // ran:false (already_initialized / no_hook) has no ws terminal event —
-        // resolve the optimistic run here; a real run's done arrives via ws.
-        if (!res.ran) { initStore.dismiss(cwd); void refetch(); }
-        else initStore.markDone(cwd);
-      } else if (res.untrusted) {
-        initStore.dismiss(cwd);
-        setConfirm({ hook: res.hook, hash: res.hash });
-      } else {
-        initStore.markFailed(cwd, res.code, res.error, res.stderr);
-      }
-    } catch (err) {
-      initStore.markFailed(cwd, "network_failure", err instanceof Error ? err.message : "init failed");
-    }
-  }, [cwd, refetch]);
+  const start = () => initApproval.start(cwd, () => { void refetch(); });
 
   // Show when init is needed, OR when a hook exists but isn't trusted yet.
   const showButton = shouldShowWorktreeInitButton(status);
@@ -120,14 +100,15 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     ? i18nT("folders.bannerRetrustAction", undefined, "Review & trust")
     : i18nT("folders.bannerInitAction", undefined, "Initialize");
 
+  const noticeLine = notice && <p role="status" className="text-[12px] text-[var(--text-secondary)]">{notice}</p>;
+
   // Live run feedback takes over the row while a run is in flight / terminal.
   if (run) {
     return (
-      <WorktreeInitChip
-        run={run}
-        variant="manual"
-        onRetry={run.phase === "failed" ? () => { void doRun(); } : undefined}
-      />
+      <div className="flex flex-col gap-1">
+        <WorktreeInitChip run={run} variant="manual" onRetry={run.phase === "failed" ? start : undefined} />
+        {noticeLine}
+      </div>
     );
   }
 
@@ -137,7 +118,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     <div className="inline-flex flex-col gap-1">
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); void doRun(); }}
+        onClick={(e) => { e.stopPropagation(); start(); }}
         data-testid="worktree-init-btn"
         className="focus-ring inline-flex items-center justify-center rounded border border-current px-2.5 py-1 text-[12px] font-semibold min-h-[44px] md:min-h-[32px] hover:bg-current/10"
         title={i18nT("common.initializeThisCheckoutRunItsDeclared", undefined, "Initialize this checkout (run its declared worktree-init hook)")}
@@ -145,21 +126,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
         {label}
       </button>
 
-      {confirm && (
-        <WorktreeInitScriptPrompt
-          cwd={cwd}
-          hook={confirm.hook}
-          onClose={() => setConfirm(null)}
-          onChoose={(choice, trust) => {
-            const hash = confirm.hash;
-            setConfirm(null);
-            if (choice === "never") return setNotice("Not run. Review it again any time.");
-            if (choice === "always") setNotice("The setup script runs for new worktrees here. Change this in Folder settings.");
-            void doRun(hash, choice === "session" ? "session" : "project", choice === "always" ? trust : undefined);
-          }}
-        />
-      )}
-      {notice && <p role="status" className="text-[12px] text-[var(--text-secondary)]">{notice}</p>}
+      {noticeLine}
     </div>
   );
 }
