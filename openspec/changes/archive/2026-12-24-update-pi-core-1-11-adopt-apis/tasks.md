@@ -83,4 +83,4 @@ Same commit as group 2, after its install step: the parity test needs pi 1.11.0'
 
 - [x] 9.1 `openspec validate update-pi-core-1-11-adopt-apis --strict` and `node scripts/check-conventions.mjs` pass
 - [x] 9.2 `npm test` passes, apart from the known host-only failures
-- [ ] 9.3 Real Google AI Ultra sign-in from the same machine and from a phone, then one prompt (test-plan: manual-only, #F4)
+- [x] 9.3 Real Google AI Ultra sign-in from the same machine and from a phone, then one prompt (test-plan: manual-only, #F4)
