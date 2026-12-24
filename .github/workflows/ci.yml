@@ -653,6 +653,11 @@ jobs:
         env:
           PI_TEST_HOME: ${{ runner.temp }}/pi-test-home
         run: node -e "require('fs').mkdirSync(process.env.PI_TEST_HOME,{recursive:true})"
+      - name: TEMP orphan report
+        run: |
+          $all = Get-CimInstance Win32_Process; $by = @{}; $all | ForEach-Object { $by[[int]$_.ProcessId] = $_ }
+          $all | Where-Object { $q = $by[[int]$_.ParentProcessId]; -not $q -or $q.CreationDate -gt $_.CreationDate } | ForEach-Object { "ORPHAN pid=$($_.ProcessId) deadparent=$($_.ParentProcessId) reused=$([bool]$by[[int]$_.ParentProcessId]) $($_.Name)" }
+          $p = $by[[int]$PID]; while ($p) { "ANCESTOR pid=$($p.ProcessId) parent=$($p.ParentProcessId) $($p.Name)"; $q = $by[[int]$p.ParentProcessId]; if ($q -and $q.CreationDate -gt $p.CreationDate) { "ANCESTOR-LINK-REUSED"; break }; $p = $q }
       # The assigned files are read by node (no shell array); --project per manifest package keeps its own config.
       # Direct entry, no `npx`: under pwsh the `.bin` shim resolved `<workspace-parent>\vitest\vitest.mjs` (PR #1245).
       - name: vitest (OS-pool files, BLENDER_WASM_E2E=1)

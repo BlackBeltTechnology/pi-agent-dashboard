@@ -11,7 +11,6 @@
  * hold the step open after the command has ended.
  */
 import { spawn, spawnSync } from "node:child_process";
-import os from "node:os";
 
 const WIN = process.platform === "win32";
 const DRAIN_MS = 2000;
@@ -47,17 +46,6 @@ function killTree() {
   }
 }
 
-// Shows whether a run comes close to exhausting the machine. See change: measure-windows-ci-memory.
-const startedAt = Date.now();
-let lowest = { free: Number.POSITIVE_INFINITY, at: 0 };
-function sampleMemory() {
-  const free = os.freemem();
-  if (free < lowest.free) lowest = { free, at: Date.now() - startedAt };
-}
-sampleMemory();
-setInterval(sampleMemory, 1000).unref();
-const mb = (bytes) => Math.round(bytes / 1048576);
-
 let timedOut = false;
 const timer = setTimeout(() => {
   timedOut = true;
@@ -73,13 +61,7 @@ function finish(code) {
   finishing = true;
   clearTimeout(timer);
   // Pipes are asynchronous on Windows and macOS: exit only once stdout and stderr are flushed.
-  const memory = `[with-deadline] lowest free memory: ${mb(lowest.free)} of ${mb(os.totalmem())} MB, ${Math.round(lowest.at / 1000)} s after the start\n`;
-  let exiting = false;
-  const exit = () => {
-    if (exiting) return;
-    exiting = true;
-    process.stdout.write(memory, () => process.stderr.write("", () => process.exit(code)));
-  };
+  const exit = () => process.stdout.write("", () => process.stderr.write("", () => process.exit(code)));
   child.once("close", exit);
   setTimeout(exit, DRAIN_MS);
 }
