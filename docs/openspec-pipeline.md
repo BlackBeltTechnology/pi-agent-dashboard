@@ -136,7 +136,7 @@ sequenceDiagram
 
 See change: guard-task-ticks.
 
-pi extension `pi.extensions` → `src/extension.ts`. Holds agents to at most one task open → done per tool call. Checklist is user's live progress view; tick and `git commit` in separate calls. Pure logic `src/tick-guard.ts`, shell reader `src/shell-reader.ts`, task parser `src/task-lines.ts` shared with `manifest defer --write`. Never writes `tasks.md`.
+pi extension `pi.extensions` → `src/extension.ts`. Holds agents to at most one task open → done per tool call. Checklist is user's live progress view; tick and `git commit` in separate calls. Pure logic `src/tick-guard.ts`, shell reader `src/shell-reader.ts`, `src/sed-ticks.ts` (reads which tasks in-place `sed`/`perl` ticks), task parser `src/task-lines.ts` shared with `manifest defer --write`. Never writes `tasks.md`.
 
 - Setting `tasks.tickGuard` = `block` (default) | `warn` | `off`, in `.pi/openspec-pipeline.json` of checkout that HOLDS `tasks.md` (worktree's own config). `block` = refuse before running + report after; `warn` = run + report after; `off` = nothing.
 - Key on `COMMANDS_HASH_ALLOWLIST`: not part of `commandsHash`, no new trust. Older package versions reject unknown key.

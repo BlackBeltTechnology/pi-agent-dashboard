@@ -63,9 +63,9 @@ Blocked by: 2
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 Run `npm test`, the package's `vitest.l2.config.ts` tests, `npm run quality:changed` and every command under `gates.enforcers`; verify all pass.
-- [ ] 4.2 Reload pi and, in a scratch change, tick two tasks in one edit, once in a session and once in a subagent; both should be rejected. Note any subagent type that does not load the extension in `docs/openspec-pipeline.md`. (test-plan: manual-only) M1
-- [ ] 4.3 After a reload, tick one task per call, then commit, then run `manifest defer --write`; nothing should be rejected or reported. (test-plan: manual-only) M2
+- [x] 4.1 Run `npm test`, the package's `vitest.l2.config.ts` tests, `npm run quality:changed` and every command under `gates.enforcers`; verify all pass. (Accepted by the user with exceptions unrelated to this change: `codeql-local-real` #E16 exceeds its own 600 s limit on this machine; `quality:changed` stops at two complexity warnings and a z-layer finding that `develop` already has.)
+- [x] 4.2 Reload pi and, in a scratch change, tick two tasks in one edit, once in a session and once in a subagent; both should be rejected. Note any subagent type that does not load the extension in `docs/openspec-pipeline.md`. (test-plan: manual-only) M1
+- [x] 4.3 After a reload, tick one task per call, then commit, then run `manifest defer --write`; nothing should be rejected or reported. (test-plan: manual-only) M2
 
 ## Workflow follow-up
 
