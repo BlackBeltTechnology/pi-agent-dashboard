@@ -45,3 +45,4 @@ Files in this directory. One row per source file.
 | `skills.test.ts` | `blender` skill: frontmatter `name: blender`, description names headless Blender / 3D modelling / GLB export, body covers registration, limits, `sessionReset`, `inputs`, GLB-first, tools, CLI commands exist (E65). |
 | `supervisor.test.ts` | Supervisor vs a scripted fake host: sessionReset, queue bounds, serial execution, cancel, timeout scope, boot failure + repair, crash, JSPI gate, idle, lazy start (E25, E53, X8–X20). + `hold()`/`release()` idle accounting, `requireLive` + `probeOnce()`. See change: add-sculta-modelling. |
 | `workspace.test.ts` | Confinement, input staging, all-or-nothing output commit (E47, E48 + edge cases). |
+| `descendants.test.ts` | Helper `descendantsIn`: a child is never older than its parent (Windows reuses dead parents' pids). See change: fix-windows-ci-runner-kill. |
