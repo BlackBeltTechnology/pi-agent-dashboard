@@ -14,10 +14,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { formatJson, withPiSettingsLock } from "@blackbelt-technology/pi-dashboard-shared/pi-agent-settings-lock.js";
+import { findMissingPluginBridges, restoreMissingPluginBridges } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import type {
   PackageCleanupRequest,
   PackageCleanupResponse,
   PackageHealthListResponse,
+  RestoreBridgesResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { atomicWriteJson } from "@blackbelt-technology/pi-dashboard-shared/runtime-overlay/state.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -25,6 +28,7 @@ import type { FastifyInstance } from "fastify";
 import { holdRequestSignal } from "../access/hold-request.js";
 import { scanPackageHealth } from "../package/package-health-scanner.js";
 import type { PackageManagerWrapper } from "../package/package-manager-wrapper.js";
+import { readPiSettings } from "../package/plugin-bridge-doctor.js";
 
 /** Verbatim source of a `packages[]` entry (string, or object `.source`). */
 function entrySource(entry: unknown): string | null {
@@ -66,9 +70,28 @@ export function registerPackageHealthRoutes(
   fastify.get("/api/packages/health", async () => {
     try {
       const rows = await packageManagerWrapper.listInstalled("global");
-      return { success: true, data: scanPackageHealth(rows) } satisfies PackageHealthListResponse;
+      const missingBridges = findMissingPluginBridges(readPiSettings(settingsPath));
+      return { success: true, data: { ...scanPackageHealth(rows), missingBridges } } satisfies PackageHealthListResponse;
     } catch (err) {
       return { success: false, error: errorMessage(err) } satisfies ApiResponse;
+    }
+  });
+
+  // See change: warn-missing-plugin-bridges.
+  fastify.post("/api/packages/restore-bridges", async (request, reply) => {
+    const hold = holdRequestSignal(request, reply);
+    try {
+      const data = await packageManagerWrapper.runExclusive(() => restoreBridges(settingsPath, now()), {
+        label: "restore-bridges",
+        signal: hold.signal,
+      });
+      if (data.restored.length > 0) packageManagerWrapper.invalidateAllPackageManagers();
+      return { success: true, data } satisfies ApiResponse<RestoreBridgesResponse>;
+    } catch (err) {
+      reply.code(500);
+      return { success: false, error: errorMessage(err) } satisfies ApiResponse;
+    } finally {
+      hold.release();
     }
   });
 
@@ -97,6 +120,28 @@ export function registerPackageHealthRoutes(
       hold.release();
     }
   });
+}
+
+/**
+ * Put missing plugin bridges back, under pi's settings lock; the writer keeps a
+ * symlinked file and its permissions. Nothing missing → no backup, no write.
+ */
+async function restoreBridges(settingsPath: string, ts: Date): Promise<RestoreBridgesResponse> {
+  const res = await withPiSettingsLock<RestoreBridgesResponse, string>(
+    (state) => {
+      if (state.parseError) return { fail: `Refusing to rewrite ${settingsPath}: ${state.parseError}` };
+      const { settings, restored } = restoreMissingPluginBridges(state.settings);
+      if (restored.length === 0) return { value: { restored, backupPath: "" } };
+      const backupPath = `${settingsPath}.${ts.toISOString().replace(/[:.]/g, "-")}.bak`;
+      fs.copyFileSync(settingsPath, backupPath, fs.constants.COPYFILE_EXCL);
+      return { value: { restored, backupPath }, write: formatJson(settings) };
+    },
+    {},
+    { settingsPath },
+  );
+  if (res.ok) return res.value;
+  if (res.error === "fn") throw new Error(res.fail);
+  throw new Error(res.error === "io" ? res.message : "settings.json is in use by another program. Try again.");
 }
 
 /** Validate → backup → atomic rewrite. Throws before any write on invalid input. */

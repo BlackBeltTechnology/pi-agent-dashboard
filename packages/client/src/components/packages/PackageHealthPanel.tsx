@@ -27,6 +27,8 @@ export interface PackageHealthPanelProps {
 	report: PackageHealthListResponseData;
 	/** Perform the cleanup. Reject to surface the message inline. */
 	onApply: (drop: string[]) => Promise<void>;
+	/** Put missing plugin bridges back. Reject to surface the message inline. */
+	onRestoreBridges?: () => Promise<void>;
 	onRefresh: () => void;
 }
 
@@ -44,7 +46,7 @@ function readCollapsed(): boolean {
 	}
 }
 
-export function PackageHealthPanel({ report, onApply, onRefresh }: PackageHealthPanelProps) {
+export function PackageHealthPanel({ report, onApply, onRestoreBridges, onRefresh }: PackageHealthPanelProps) {
 	const [drops, setDrops] = useState<Set<string>>(() => initialDrops(report.entries));
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -96,11 +98,13 @@ export function PackageHealthPanel({ report, onApply, onRefresh }: PackageHealth
 			/* storage unavailable — collapse stays per-mount */
 		}
 	};
-	const apply = async () => {
+	const missingBridges = report.missingBridges ?? [];
+	const hasEntryIssues = report.entries.some((e) => e.status !== "ok");
+	const run = async (action: () => Promise<void> | undefined) => {
 		setPending(true);
 		setError(null);
 		try {
-			await onApply([...drops]);
+			await action();
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		} finally {
@@ -190,6 +194,37 @@ export function PackageHealthPanel({ report, onApply, onRefresh }: PackageHealth
 			</div>
 			{!collapsed && (
 				<div className="mt-2">
+					{missingBridges.length > 0 && (
+						<section className="mb-2" data-testid="pkg-health-bridges">
+							<h4 className="text-xs font-semibold text-[var(--text-secondary)]">
+								{t("packages.health.bridges", undefined, "Plugins missing from pi")} ({missingBridges.length})
+							</h4>
+							<p className="text-[11px] text-[var(--text-secondary)] mb-1">
+								{t(
+									"packages.health.bridgesHint",
+									undefined,
+									"These plugins are on, but pi's settings no longer list them, so sessions start without them. Restore backs up the settings first.",
+								)}
+							</p>
+							<ul className="mb-1">
+								{missingBridges.map((b) => (
+									<li key={b.pluginId} className="text-xs py-0.5">
+										<span className="font-semibold text-[var(--text-primary)]">{b.pluginId}</span>
+										<span className="block font-mono break-all text-[var(--text-secondary)]">{b.path}</span>
+									</li>
+								))}
+							</ul>
+							<button
+								type="button"
+								onClick={() => run(() => onRestoreBridges?.()).catch(logRejection("PackageHealthPanel.restoreBridges"))}
+								disabled={pending || !onRestoreBridges}
+								className="text-xs px-3 py-1 rounded border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)] hover:opacity-90 disabled:opacity-50"
+								data-testid="pkg-health-restore-bridges"
+							>
+								{t("packages.health.restoreBridges", undefined, "Restore")}
+							</button>
+						</section>
+					)}
 					{renderSection("pkg-health-stale", t("packages.health.stale", undefined, "Stale npm packages"), stale)}
 					{renderSection("pkg-health-missing", t("packages.health.missing", undefined, "Missing paths"), missing)}
 					{groups.length > 0 && (
@@ -221,18 +256,20 @@ export function PackageHealthPanel({ report, onApply, onRefresh }: PackageHealth
 							{error}
 						</div>
 					)}
-					<button
-						type="button"
-						onClick={() => apply().catch(logRejection("PackageHealthPanel.apply"))}
-						disabled={drops.size === 0 || pending}
-						className="text-xs px-3 py-1 rounded border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)] hover:opacity-90 disabled:opacity-50 flex items-center gap-1"
-						data-testid="pkg-health-apply"
-					>
-						{pending && <Icon path={mdiLoading} size={0.55} spin />}
-						{pending
-							? t("packages.health.applying", undefined, "Applying…")
-							: t("packages.health.apply", { count: drops.size }, `Apply cleanup (${drops.size})`)}
-					</button>
+					{hasEntryIssues && (
+						<button
+							type="button"
+							onClick={() => run(() => onApply([...drops])).catch(logRejection("PackageHealthPanel.apply"))}
+							disabled={drops.size === 0 || pending}
+							className="text-xs px-3 py-1 rounded border border-[var(--severity-info-border)] bg-[var(--severity-info-bg)] text-[var(--severity-info-fg)] hover:opacity-90 disabled:opacity-50 flex items-center gap-1"
+							data-testid="pkg-health-apply"
+						>
+							{pending && <Icon path={mdiLoading} size={0.55} spin />}
+							{pending
+								? t("packages.health.applying", undefined, "Applying…")
+								: t("packages.health.apply", { count: drops.size }, `Apply cleanup (${drops.size})`)}
+						</button>
+					)}
 				</div>
 			)}
 		</div>

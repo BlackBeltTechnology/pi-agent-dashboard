@@ -75,6 +75,15 @@ export function refreshAddonIssues(): Promise<void> {
 	return inFlight;
 }
 
+/**
+ * Refresh after a settings write: a request already in flight may have read the
+ * old state, so let it finish and read again. See change: warn-missing-plugin-bridges.
+ */
+export async function refreshAddonIssuesAfterWrite(): Promise<void> {
+	await inFlight;
+	await refreshAddonIssues();
+}
+
 /** Health-only refresh (a finished package operation); plugin issues are kept and folded from `plugins_changed`. */
 export function refreshAddonHealth(): Promise<void> {
 	return fetchPackageHealth()

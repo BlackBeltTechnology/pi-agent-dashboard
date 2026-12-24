@@ -65,8 +65,9 @@
 | PUT | `/api/tls/acme/:sourceId` | `packages/server/src/routes/acme-routes.ts:88` | operate + `networkGuard` | Y | config |
 | DELETE | `/api/tls/acme/:sourceId` | `packages/server/src/routes/acme-routes.ts:127` | operate + `networkGuard` | Y | config |
 | PUT | `/api/tls/acme/:sourceId/credentials` | `packages/server/src/routes/acme-routes.ts:146` | operate + `[networkGuard, manageGuard]` | Y | secrets/credentials, config |
-| GET | `/api/packages/health` | `packages/server/src/routes/package-health-routes.ts:66` | observe | N | info |
-| POST | `/api/packages/cleanup` | `packages/server/src/routes/package-health-routes.ts:75` | operate | Y | exec/spawn |
+| GET | `/api/packages/health` | `packages/server/src/routes/package-health-routes.ts:70` | observe | N | info |
+| POST | `/api/packages/cleanup` | `packages/server/src/routes/package-health-routes.ts:98` | operate | Y | exec/spawn |
+| POST | `/api/packages/restore-bridges` | `packages/server/src/routes/package-health-routes.ts:81` | operate | Y | exec/spawn |
 | GET | `/api/packages/queue` | `packages/server/src/routes/package-routes.ts:84` | observe | N | info |
 | DELETE | `/api/packages/queue/:id` | `packages/server/src/routes/package-routes.ts:89` | operate | Y | exec/spawn |
 | GET | `/api/addons/catalog` | `packages/server/src/routes/addons-routes.ts:141` | observe + `networkGuard` | N | info |

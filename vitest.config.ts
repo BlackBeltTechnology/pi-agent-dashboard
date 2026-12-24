@@ -122,6 +122,8 @@ export default defineConfig({
       "packages/tix-api",
       // tix: the command on top of tix-api, and the ticket-cycle skill (change: ticket-handler-cli).
       "packages/tix",
+      // ticket-cycle-extension: the ticket_handling agent tool on top of tix-api (change: add-ticket-handling-tool).
+      "packages/ticket-cycle-extension",
       // deck3d: deterministic markdown → 3D deck engine. Browser-driving suites
       // self-skip without chromium, so the plain job stays green.
       "packages/deck3d",

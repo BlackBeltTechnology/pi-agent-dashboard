@@ -1,10 +1,10 @@
 # Ticket common — openspec changes `add-ticket-common-format`, `add-ticket-api`, `ticket-handler-cli`, `add-ticket-handling-tool`, `add-ticket-boardui`
 
-Status: **`add-ticket-common-format` implemented in `packages/tix-api`; `ticket-handler-cli` (`tix` CLI) built in `packages/tix`; other changes still proposals** —
+Status: **`add-ticket-common-format` implemented in `packages/tix-api`; `ticket-handler-cli` (`tix` CLI) built in `packages/tix`; `add-ticket-handling-tool` (`ticket_handling` agent tool) built in `packages/ticket-cycle-extension`; other changes still proposals** —
 [`add-ticket-common-format`](../openspec/changes/archive/2026-12-22-add-ticket-common-format/proposal.md) (format, schemas, templates, format core),
 [`add-ticket-api`](../openspec/changes/archive/2026-12-23-add-ticket-api/proposal.md) (operations + search, `@blackbelt-technology/tix-api`),
 [`ticket-handler-cli`](../openspec/changes/archive/2026-12-23-ticket-handler-cli/proposal.md) (`tix` CLI),
-[`add-ticket-handling-tool`](../openspec/changes/add-ticket-handling-tool/proposal.md) (`ticket_handling` agent tool),
+[`add-ticket-handling-tool`](../openspec/changes/archive/2026-12-23-add-ticket-handling-tool/proposal.md) (`ticket_handling` agent tool),
 [`add-ticket-boardui`](../openspec/changes/add-ticket-boardui/proposal.md) (read-only board).
 This document is the extended design: format rationale, measurements and decision history. Where details differ, the changes' `design.md` and specs win.
 

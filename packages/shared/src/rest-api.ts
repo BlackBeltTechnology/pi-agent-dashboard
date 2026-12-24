@@ -14,6 +14,7 @@ export type { ApiResponse } from "./types.js";
 
 import type { PackageQueueJob, ReloadOffer, RunSummary } from "./browser-protocol.js";
 import type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
+import type { MissingPluginBridge } from "./plugin-bridge-register.js";
 
 export type { EnrichedRecommendedExtension } from "./recommended-extensions.js";
 export type { Tier } from "./tiers.js";
@@ -1311,6 +1312,8 @@ export interface PackageHealthSummary {
 export interface PackageHealthListResponseData {
   entries: PackageHealthReport[];
   summary: PackageHealthSummary;
+  /** Plugin bridges pi will not load. Absent on an older server. See change: warn-missing-plugin-bridges. */
+  missingBridges?: MissingPluginBridge[];
 }
 
 export type PackageHealthListResponse = ApiResponse<PackageHealthListResponseData>;
@@ -1325,6 +1328,13 @@ export interface PackageCleanupResponse {
   after: number;
   dropped: string[];
   /** Absolute path of the pre-mutation backup; empty string when nothing was dropped. */
+  backupPath: string;
+}
+
+/** Result of `POST /api/packages/restore-bridges`. */
+export interface RestoreBridgesResponse {
+  restored: MissingPluginBridge[];
+  /** Absolute path of the pre-mutation backup; empty string when nothing was missing. */
   backupPath: string;
 }
 

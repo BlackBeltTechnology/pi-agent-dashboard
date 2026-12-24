@@ -56,6 +56,7 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "/api/addons/", reason: "Add-ons hub catalog + combined feature toggle (rewrites ~/.pi/agent/settings.json packages[]); Settings UI-only. See change: addons-hub-feature-catalog" },
   { pattern: "/api/packages/health", reason: "packages[] rot diagnostics; Settings UI-only. See change: add-package-health-cleanup" },
   { pattern: "/api/packages/cleanup", reason: "rewrites ~/.pi/agent/settings.json packages[]; user-mediated Settings UI-only. See change: add-package-health-cleanup" },
+  { pattern: "/api/packages/restore-bridges", reason: "rewrites ~/.pi/agent/settings.json packages[]; user-mediated Settings UI-only. See change: warn-missing-plugin-bridges" },
   { pattern: "/api/grammar/", reason: "UI-only" },
   { pattern: "/api/pi-resources/commands", reason: "composer `/` list for sessionless UIs (folder home, ended session); agents use getpi_resources. See change: redesign-directory-home-split" },
   { pattern: "/api/pi-settings", reason: "pi global settings.json editor (code-executing keys); Settings UI-only. See change: edit-pi-agent-settings" },
