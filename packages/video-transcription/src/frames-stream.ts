@@ -161,8 +161,9 @@ export async function* sampleFrames(
   count: number,
   tools: FramesTools,
 ): AsyncGenerator<Frame> {
+  const span = Math.max(0, end - video.start);
   for (let i = 0; i < count; i++) {
-    const at = video.start + ((end - video.start) * (i + 0.5)) / count;
+    const at = video.start + (span * (i + 0.5)) / count;
     yield* decode(video, ["-ss", at.toFixed(3)], ["-frames:v", "1", "-vf", scaled(video)], tools);
   }
 }

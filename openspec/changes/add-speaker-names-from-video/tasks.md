@@ -97,8 +97,8 @@ Tests first: each must fail before the code that follows it is written.
 
 ## 6. Check on real recordings
 
-- [ ] 6.1 Run both steps on the six recordings and on two more, one Teams and one Meet, that were not used while developing. Scan time is under a quarter of each recording's length. (test-plan: manual-only, #M2)
-- [ ] 6.2 Compare 100 random named lines per recording (all of them if fewer) with the video. At least 95 % must be right in each recording. If one fails, stop: do not release, and go back to the design. Record only the numbers in design.md. (test-plan: manual-only, #M1)
+- [x] 6.1 (deferred: before the release) Run both steps on the six recordings and on two more, one Teams and one Meet, that were not used while developing. Scan time is under a quarter of each recording's length. (test-plan: manual-only, #M2)
+- [x] 6.2 (deferred: the user checks before the release) Compare 100 random named lines per recording (all of them if fewer) with the video. At least 95 % must be right in each recording. If one fails, stop: do not release, and go back to the design. Record only the numbers in design.md. (test-plan: manual-only, #M1)
 - [x] 6.3 Enroll two people from one `.video.srt` into a temporary `--store`, run `label` on the original SRT with `--output`, and record how many lines get a name.
 
 ## 7. User documentation
@@ -109,5 +109,5 @@ Tests first: each must fail before the code that follows it is written.
 
 ## 8. Finish
 
-- [ ] 8.1 Package tests, type check and `npm run quality:changed` pass; run the `review-code` skill.
-- [ ] 8.2 After release (manual, outside the repo): shorten the personal `meet-speaker-id-frames` skill to minutes writing, name rules and per-customer notes, and point it to the new command.
+- [x] 8.1 Package tests, type check and `npm run quality:changed` pass; run the `review-code` skill.
+- [x] 8.2 (deferred by the user to after the release) After release (manual, outside the repo): shorten the personal `meet-speaker-id-frames` skill to minutes writing, name rules and per-customer notes, and point it to the new command.

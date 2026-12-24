@@ -65,13 +65,18 @@ function parseOptions(argv: string[]): Record<string, string> {
     if (!value?.trim()) throw new Error(`frames: --${name} needs a value`);
     values[name] = value;
   }
+  checkOptions(values);
+  return values;
+}
+
+/** Refuse a missing SRT, an unknown app, and options of the other step. */
+function checkOptions(values: Record<string, string>): void {
   const [allowed, step] =
     "names" in values ? [NAME_OPTIONS, "with --names"] : [SCAN_OPTIONS, "without --names"];
   const misplaced = Object.keys(values).find((name) => !allowed.includes(name));
   if (misplaced) throw new Error(`frames: --${misplaced} cannot be used ${step}`);
   if (!values.srt) throw new Error("frames needs --srt");
   if (values.app && !(values.app in DETECTORS)) throw new Error(`frames: --app must be meet or teams, not '${values.app}'`);
-  return values;
 }
 
 // -------------------------------------------------------------------- files

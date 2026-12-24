@@ -56,8 +56,8 @@ import {
   cohortCount,
   cohortMean,
   cosine,
-  forgetByName,
   type ForgetReport,
+  forgetByName,
   forgetRecording,
   type Library,
   l2,
@@ -472,14 +472,15 @@ function list(p: ParsedArgs, deps: VoiceIdDeps): number {
   const names = Object.keys(lib.voiceprints).sort();
   const mean = cohortMean(lib);
   deps.log(names.length === 0 ? `no voiceprints yet in ${store}` : `${names.length} voiceprint(s) in ${store}`);
-  if (names.length === 0 && lib.contributedRecordings.length === 0) return 0;
+  const recordings = new Set([...lib.contributions.map((c) => c.recordingId), ...lib.contributedRecordings]);
+  if (names.length === 0 && recordings.size === 0) return 0;
   deps.log(
     `cohort: ${cohortCount(lib)} embeddings, centering ${mean ? "ACTIVE" : "inactive"}`,
   );
   if (names.length > 0) listVoiceprints(lib, names, mean, deps);
   deps.log("");
   deps.log("cohort recordings:");
-  for (const id of new Set([...lib.contributions.map((c) => c.recordingId), ...lib.contributedRecordings])) {
+  for (const id of recordings) {
     const bound = lib.contributions
       .filter((c) => c.recordingId === id)
       .map((c) => (c.name ? `${c.speakerKey}=${c.name}` : `${c.speakerKey}=(unnamed)`));

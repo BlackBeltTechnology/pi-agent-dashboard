@@ -52,38 +52,40 @@ const MEET = {
   cornerInset: 25,
 } as const;
 
-/** Bounding boxes of the connected set pixels; clears `mask`. */
+/** Bounding box of the set pixels connected to `seed`; clears them. */
+function floodBox(mask: Uint8Array, w: number, h: number, seed: number, stack: Int32Array): Box {
+  let top = 0;
+  const visit = (i: number) => {
+    if (mask[i] === 0) return;
+    mask[i] = 0;
+    stack[top++] = i;
+  };
+  visit(seed);
+  const box: Box = { x0: w, y0: h, x1: 0, y1: 0 };
+  while (top > 0) {
+    const i = stack[--top];
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x < box.x0) box.x0 = x;
+    if (x >= box.x1) box.x1 = x + 1;
+    if (y < box.y0) box.y0 = y;
+    if (y >= box.y1) box.y1 = y + 1;
+    if (x > 0) visit(i - 1);
+    if (x < w - 1) visit(i + 1);
+    if (y > 0) visit(i - w);
+    if (y < h - 1) visit(i + w);
+  }
+  return box;
+}
+
+/** Bounding boxes of the connected set pixels that are large enough; clears `mask`. */
 function componentBoxes(mask: Uint8Array, w: number, h: number, minW: number, minH: number): Box[] {
   const boxes: Box[] = [];
   const stack = new Int32Array(w * h);
   for (let seed = 0; seed < mask.length; seed++) {
     if (mask[seed] === 0) continue;
-    let top = 0;
-    stack[top++] = seed;
-    mask[seed] = 0;
-    let x0 = w;
-    let x1 = 0;
-    let y0 = h;
-    let y1 = 0;
-    const visit = (i: number) => {
-      if (mask[i] === 0) return;
-      mask[i] = 0;
-      stack[top++] = i;
-    };
-    while (top > 0) {
-      const i = stack[--top];
-      const x = i % w;
-      const y = (i - x) / w;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-      if (x > 0) visit(i - 1);
-      if (x < w - 1) visit(i + 1);
-      if (y > 0) visit(i - w);
-      if (y < h - 1) visit(i + w);
-    }
-    if (x1 + 1 - x0 >= minW && y1 + 1 - y0 >= minH) boxes.push({ x0, y0, x1: x1 + 1, y1: y1 + 1 });
+    const box = floodBox(mask, w, h, seed, stack);
+    if (box.x1 - box.x0 >= minW && box.y1 - box.y0 >= minH) boxes.push(box);
   }
   return boxes;
 }
