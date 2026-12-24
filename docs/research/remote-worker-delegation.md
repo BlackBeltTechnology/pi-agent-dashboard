@@ -1,6 +1,6 @@
 # Remote worker delegation — cloudroom model on pi-dashboard
 
-Research dossier. Explore-mode, spike S1–S5 done (S3 partial), no impl. Status: OPEN.
+Research dossier. Explore-mode, spike S1–S8 done (S6, S7 partial), no impl. Status: OPEN.
 Date: 2026-12-17.
 
 ## Goal
@@ -196,6 +196,7 @@ sequenceDiagram
 
 - S4 relay forwarded all `/api/*` with worker's operate-tier bearer swapped in → container held full operator power (host spawn, delegate-child spoofing, state read).
 - Fixed: allowlist `RELAY_API_ALLOW = ["POST /api/ws-ticket"]`; else 403 `relay_path_not_allowed`.
+- → worker bearer could reach merge/push routes: `add-remote-worker-delegation` D5 (operator routes moved to `/api/worker-tasks/*`).
 - Verified: container `GET /api/plugins/worker-spike/state` → 403; `POST /api/session/spawn` → 403; bad cap → 403 `bad_capability`.
 - Resolves Q2: per-session credential = worker-local capability `PI_WORKER_CAP` (24 random bytes, base64url). Server never sees cap; relay maps cap → taskId. Relay exposes only `POST /api/ws-ticket` + `POST /worker/delegate`.
 
@@ -227,6 +228,156 @@ sequenceDiagram
 - Agent UX: wrap `/worker/delegate` as pi skill/tool inside container (spike used `docker exec curl`, no LLM).
 - Prompt passed via query string → move to body.
 - Cleanup done: workers SIGINT, containers removed, scratch server stopped, token deleted, worker caches deleted.
+
+## Spike S6 — second machine + real model turn (bb-cluster node-5)
+
+### Setup
+
+- Host: production Docker Swarm node-5. x86_64, Ubuntu, 16 cores, Docker 29.9.3.
+- Spike ran as plain containers outside Swarm.
+- Server: scratch dashboard on Mac, ports 18777/18779. Transport: `ssh -R` reverse tunnel to unix sockets on node-5. No tailscale.
+- Image: built on node-5 from `docker/Dockerfile` at HEAD minus `docs/` + `openspec/`.
+- Build failed at `npm install -g pi-flows pi-dashboard-subagents`: `ETARGET @earendil-works/pi-schema@1.11.0`. Version listed in registry from Mac; cause not established. Spike skipped that step. Image 5.37 GB.
+
+### Isolation
+
+- Worker container: uid 1000 + `docker.sock` group; worktree files must be owned by the uid the agent runs as. Work dir must sit outside `/root` (uid 1000 cannot traverse → EACCES).
+- → uid / work dir ownership: `add-remote-worker-delegation` D17.
+- Worker holds `docker.sock` = root-equivalent on host. Agent container does not.
+- Agent container: network `--internal` + `com.docker.network.bridge.gateway_mode_ipv4=isolated`, `--cap-drop ALL`, `no-new-privileges`, `--read-only` + tmpfs, 4g / 2 cpus / 512 pids.
+- Egress: CONNECT proxy in worker, allowlist `api.anthropic.com:443`, via `HTTPS_PROXY`.
+- Probe from agent network: node SSH, docker bridge gateway, one Swarm manager 22/443, public internet :443 all blocked. Same probe from default bridge: all open. No firewall change needed. → `add-remote-worker-delegation` D15: default-deny egress; forwarder sidecar unproven, task 10.0 spikes it.
+
+### Credential
+
+- User-run script sent only short-lived Anthropic OAuth access token as `ANTHROPIC_OAUTH_TOKEN` (0400 file mount). Refresh token stayed on Mac.
+- Model turn worked with it. Token lifetime bounds session length; no renewal path tested.
+- → subscription token lifetime + token readable by agent: `add-worker-agent-home-sync` D24; worker relay adds token; proven in S8 on macOS.
+
+### Result
+
+- Repo: throwaway 2-file Python repo. Model Haiku. Prompt via `POST /api/session/<id>/prompt`.
+- Delta bundle 472 B. Spawn 415 ms. Bridge connected ~4 s after spawn.
+- Agent fixed `calc.py` (one line), committed `fix add`. Return bundle 498 B in `refs/worker/<task>` ~18 s after bridge connect.
+- Host working tree untouched.
+- Agent could NOT run test: image has no `python3`. Agent reported this itself. Test run on Mac: fails before, passes after.
+- → worker needs project toolchain: `add-remote-worker-delegation` D16 (operator-chosen image + `requiredTools`).
+- Git identity env from S5 confirmed working.
+- `sk-ant-` pattern count 0 in returned commits, agent output, worker log, work folder, scratch dashboard files.
+
+### Findings
+
+- Dashboard MCP server inside container fails (`fetch failed`): relay allowlist blocks it. No proposal covers it.
+- pi also tries `pi.dev:443`: denied, harmless.
+- Restart pitfall: stale unix sockets on remote block `ssh -R` rebind. Remove first. Client-side `StreamLocalBindUnlink` does not help (server option).
+- Not tested: tailscale, remote Electron, podman, large repo on second machine, extension/kb provisioning, long sessions.
+- Cleanup: spike containers, network, image, work dir, token removed from node-5.
+
+## Spike S7 — isolated task network + relay sidecar (OrbStack)
+
+### Setup
+
+- Purpose: test `add-remote-worker-delegation` D6/D15 topology.
+- Scripts: `~/.pi-spike-net` (local, not in repo). No secrets. No model.
+- Task network: `--internal` + `com.docker.network.bridge.gateway_mode_ipv4=isolated`.
+- Sidecar alias `pi-relay` on task network + default bridge.
+- Sidecar forwards TCP to host loopback port via `host.docker.internal`.
+- Sidecar binds task-network address only.
+- Task container on task network only. `--cap-drop ALL`, `no-new-privileges`, uid 1000.
+
+### Results — OrbStack 2.2.5, Docker 29.8.2
+
+- Task reaches `pi-relay` only.
+- Blocked from task:
+  - `host.docker.internal`
+  - `host.orb.internal`
+  - `0.250.250.254`
+  - Mac LAN address
+  - `1.1.1.1:443`
+  - external DNS
+  - second task's sidecar (both addresses)
+- No default route.
+- No non-loopback IPv6 address.
+- Control (default bridge): same host service, LAN address, internet, DNS all open.
+- IPv6 internet unreachable from control too → IPv6 egress not proven blocked by design.
+
+### Gateway mode
+
+- Plain `--internal`: gateway address still answers (connection refused → reachable).
+- `isolated`: no gateway address. → `isolated` required.
+- Sidecar bound `0.0.0.0`: reachable from default bridge.
+- Sidecar bound task-network address only: refused from default bridge. → bind task address only.
+
+### Relay performance
+
+- Echo p50 0.12 ms, p95 0.24 ms.
+- Bulk 209 MB at 1940 MB/s.
+- Idle connection alive at 90 s.
+
+### Docker Desktop 29.1.3 (pre-OrbStack)
+
+- Host + internet blocked.
+- Relay reachable.
+- Echo p50 0.20 ms, p95 0.93 ms.
+- Run cut off: cross-task, idle, bulk not measured.
+
+### Not tested
+
+- Linux unix-socket sidecar.
+- podman.
+- Egress proxy through sidecar.
+
+## Spike S8 — subscription login through a header-swapping relay
+
+### Setup
+
+- Purpose: test D24. Worker relay adds short-lived token. Agent process never sees it.
+- Scripts: `~/.pi-spike-login` (local, not in repo).
+- pi 1.10.0 on macOS.
+- Run: `--mode rpc --provider anthropic --model haiku --no-tools`.
+- Scratch `HOME` + `PI_CODING_AGENT_DIR`.
+- `ANTHROPIC_OAUTH_TOKEN` = placeholder containing `sk-ant-oat`.
+- `models.json` sets only `providers.anthropic.baseUrl` = relay URL `/model/anthropic`.
+
+### Relay
+
+- Loopback HTTP.
+- Allows only `/v1/messages*`.
+- Fixed upstream `https://api.anthropic.com`.
+- Replaces `authorization`.
+- Reads token per request.
+
+### Mechanism
+
+- pi picks subscription mode by substring `sk-ant-oat` in key (`isOAuthToken`, pi-ai `anthropic-messages.js`).
+- pi sends `oauth-2025-04-20` beta header.
+- Placeholder must contain `sk-ant-oat`.
+
+### Token source
+
+- Operator ran `pi auth print-bearer-token --provider anthropic` into 0600 file.
+- Refresh token not copied.
+- File deleted after run.
+
+### Result — one pi process, real API
+
+| turn | relay token | result |
+|---|---|---|
+| 1 | valid | 200, answer correct |
+| 2 | invalid | 401, turn ends with error, pi keeps running, no retry seen |
+| 3 | replaced | 200, answer correct, no pi restart |
+
+- Same three steps passed earlier against fake upstream with two distinct tokens.
+- Token absent from pi stdout/stderr, pi files, relay log.
+
+### Not tested
+
+- Worker image pi 1.8.0.
+- Container.
+- Tool calls.
+- Long streams.
+- Server-side token delivery and renewal.
+- Two distinct real tokens.
 
 ## Proposed architecture
 
@@ -288,7 +439,9 @@ sequenceDiagram
 
 ## Next spikes
 
-- S3 (partial — container bridge to isolated dashboard, no LLM): done. Session appears active + prompt delivery proven. Remaining: real LLM turn needs api-key creds (OAuth refresh rotation risk; harness `credential_guard` blocks agent mounting `~/.pi/agent/auth.json`).
+- S3 (partial — container bridge to isolated dashboard): done. Session active + prompt delivery proven. Real LLM turn remainder: done via S6 (short-lived OAuth access token only, no refresh path).
 - S4 (done): worker daemon + coordinator plugin + relay. Follow-ups: persist tasks/workers; core `worker` scope or long-poll decision; worker sets `core.hooksPath`; LFS transfer; worktree checkout dominates warm time (4 s) → sparse checkout or pre-warmed worktree pool; server identity pinning; spawn dialog "delegate to worker" target via `remote-worker` mechanism; Linux worker should use unix-socket relay instead of loopback TCP (Docker Desktop loopback exposure).
 - S5 (done): nested delegation through relay + capability auth. Follow-ups: server sends limits in hello reply + worker pre-check via `PI_WORKER_DEPTH` (limits currently checked server-side after snapshot+upload, ~0.4 s wasted); auto target prefers parent's worker (same cache, zero transfer); stop cascade vs detach decision; child→parent result report + parent `git fetch` child branch; agent-facing pi skill/tool wrapping `/worker/delegate`; prompt in body not query string.
-- S6: two workers (local docker + second machine) scheduling + reachability over tailscale.
+- S6 (partial — second machine + real model turn, node-5): done. Real LLM turn worked (Haiku, one-line fix committed, return bundle 498 B). Container isolation: `--internal` isolated network, `--cap-drop ALL`, `no-new-privileges`, `--read-only`, 4g/2 cpus/512 pids, egress allowlist `api.anthropic.com:443` via CONNECT proxy. Remaining: tailscale, remote Electron, podman, large repo on second machine, extension/kb provisioning, long sessions, project toolchain provisioning (image lacks `python3`), `pi-schema@1.11.0` `ETARGET` build failure, token renewal path, D15 egress policy (default-deny; forwarder sidecar unproven, task 10.0 spikes it).
+- S7 (partial — isolated task network + relay sidecar, OrbStack 2.2.5 / Docker 29.8.2): done. `isolated` gateway mode + sidecar bound task address only. Remaining: Linux unix-socket sidecar, podman, egress proxy through sidecar.
+- S8 (done — subscription login through header-swapping relay, pi 1.10.0 / macOS): valid token 200, invalid token 401 with pi kept running, replaced token 200 without restart. Token absent from pi stdout/stderr, pi files, relay log. Remaining: worker image pi 1.8.0, container, tool calls, long streams, server-side token delivery and renewal, two distinct real tokens.

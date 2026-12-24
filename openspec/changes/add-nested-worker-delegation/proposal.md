@@ -41,7 +41,7 @@
 ## Impact
 
 - Code (implementation phase): `packages/worker` (relay endpoints, capability table, delegate pipeline), `packages/server/src/worker/` (tree store fields, scheduler locality, child routes, cascade, detach, reports), `packages/shared/src/worker-protocol.ts` (new frames, limits in `worker_hello_ack`), `packages/shared/src/route-tiers.ts` (child routes), pi-gateway protocol + `packages/extension` bridge (`delegate` tool, `delegate_request`/`delegate_result`), `packages/server/src/session/session-api.ts` (`parentSessionId`), `packages/client` (task tree view, parent link on the session card).
-- APIs: relay `POST /worker/delegate`, `POST /worker/fetch-child`, `GET /worker/children`; server `POST /api/worker/tasks/:parentTaskId/children/:childTaskId/snapshot`, `GET /api/worker/tasks/:parentTaskId/children/:childTaskId/bundle`, `POST /api/worker/tasks/:taskId/detach`.
+- APIs: relay `POST /worker/delegate`, `POST /worker/fetch-child`, `GET /worker/children`; server `POST /api/worker/tasks/:parentTaskId/children/:childTaskId/snapshot`, `GET /api/worker/tasks/:parentTaskId/children/:childTaskId/bundle`, `POST /api/worker-tasks/:taskId/detach`.
 - Persisted state: task JSON under `~/.pi/dashboard/workers/` gains optional tree fields (additive).
 - Depends on `add-remote-worker-delegation`.
 - Docs: packages/docs-site/src/content/docs/flows-subagents/nested-worker-delegation.mdx (NEW, registered in packages/docs-site/src/docs-registry.ts)

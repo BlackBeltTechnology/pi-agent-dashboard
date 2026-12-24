@@ -178,6 +178,39 @@ Each invocation SHALL return a result object carrying at least `{ success: boole
 - **WHEN** an agent invokes `list_roles` or a confirmed `update_roles` action before and after the move into the roles plugin
 - **THEN** the returned objects and the resulting `providers.json` bytes SHALL be identical
 
+### Requirement: list_models text output SHALL be compact columnar JSON
+
+The `list_models` tool SHALL return its result in two channels. `details` SHALL carry the structured result with full row objects (`{ ref, provider, id, custom?, reasoning, input, contextWindow, cost, excludedReason? }`); row-shape requirements elsewhere in this specification refer to `details`. The text content block SHALL be a single valid JSON document `{ registryReady, reason?, refreshErrors?, columns, models }`, in which `columns` is an ordered array of field names and each `models` entry is an array of values in that order, one model per line.
+
+The text columns SHALL be drawn, in order, from `ref`, `contextWindow`, `reasoning`, `input` (comma-joined), `costInput`, `costOutput`, `costCacheRead`, `costCacheWrite`, `costTiers`, `custom`, `excludedReason`. `provider` and `id` SHALL be omitted from the text because `ref` is `provider/id`. A column that no row defines SHALL be omitted; a value missing from an individual row SHALL be `null`. The tool description SHALL explain the columnar format.
+
+Rationale: pretty-printed row objects cost about four times as much agent context. The size budget below is this tool's own; an output-replacing extension may apply a lower cap (context-mode: 4096 bytes) and must be configured to exclude `list_models` (`contextMode.excludeTools`).
+
+#### Scenario: Text output is columnar and details keep full rows
+
+- **GIVEN** a registry with one or more reachable models
+- **WHEN** an agent invokes `list_models`
+- **THEN** the text block SHALL parse as JSON with `columns` containing `ref` and one `models` array entry per model
+- **AND** `details.models` SHALL contain the full row objects, including `provider` and `id`
+
+#### Scenario: Typical catalogue fits the size budget
+
+- **GIVEN** a catalogue of 120 models, a quarter of them with a cost tier
+- **WHEN** the text block is rendered
+- **THEN** it SHALL be smaller than 16384 bytes
+
+#### Scenario: Optional columns appear only when used
+
+- **GIVEN** no row has `custom`, `excludedReason`, or cost tiers
+- **WHEN** the text block is rendered
+- **THEN** `columns` SHALL NOT contain `custom`, `excludedReason`, or `costTiers`
+
+#### Scenario: Empty catalogue keeps the readiness envelope
+
+- **GIVEN** the registry accessor is falsy
+- **WHEN** an agent invokes `list_models`
+- **THEN** the text block SHALL carry `registryReady: false`, a non-empty `reason`, `columns: []`, and `models: []`
+
 ### Requirement: list_models SHALL be scope-aware via a non-empty ctx.scopedModels with graceful fallback
 
 When the pi runtime exposes the session's resolved model scope as `ctx.scopedModels` (pi ≥ 0.83.0) **and that scope is non-empty**, the `list_models` tool SHALL constrain its returned catalogue to that scope by intersecting the existing `cachedModelRegistry.getAvailable()` source with `ctx.scopedModels`. Each `ctx.scopedModels` entry is `{ model, thinkingLevel? }` where `model` is a Model **object**, not a ref string; the intersection SHALL derive each entry's ref as `` `${entry.model.provider}/${entry.model.id}` `` and match it against the same ref key `list_models` already builds for its rows (`` `${m.provider ?? ""}/${m.id ?? ""}` ``, per `role-model-tools.ts`). The intersection SHALL preserve each row's `ref` (`"provider/id"`) so returned refs remain assignable via `update_roles` `set_role`, and SHALL leave the `registryReady`/`reason` discriminator semantics unchanged.

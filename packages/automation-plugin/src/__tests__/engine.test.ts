@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMapServerAliasProvider } from "../../../dashboard-plugin-runtime/src/test-support/alias-fixture.js";
 import { ActionRegistry } from "../server/action-registry.js";
-import { buildRunDispatch, buildRunPrompt, createEngine, effectiveVisibility } from "../server/engine.js";
+import { buildRunDispatch, buildRunPrompt, createEngine, effectiveVisibility, runSessionName } from "../server/engine.js";
 import { collectFolderScopeBases } from "../server/folder-scope-contributions.js";
 import {
   drainRunStore,
@@ -121,6 +121,13 @@ function makeEngine(spawnCalls: any[], roles: Record<string, string> = { fast: "
     warn: () => {},
   });
 }
+
+describe("runSessionName", () => {
+  it("appends the zero-padded local start time to the automation name", () => {
+    const at = new Date(2026, 0, 5, 7, 3).getTime();
+    expect(runSessionName("nightly", at)).toBe("nightly 2026-01-05 07:03");
+  });
+});
 
 describe("buildRunPrompt", () => {
   it("reads prompt.md for prompt actions", async () => {
@@ -369,7 +376,8 @@ describe("engine run lifecycle", () => {
     expect(calls[0].model).toBe("anthropic/claude-haiku-4-5"); // @fast resolved
     // Identity now travels inside the opaque `pluginRef`; the session name is a
     // top-level `--name` opt. See change: detach-automation-goal-from-core.
-    expect(calls[0].name).toBe("nightly");
+    // Session name = automation name + local start time.
+    expect(calls[0].name).toMatch(/^nightly \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
     expect(calls[0].pluginRef.automationRun).toMatchObject({ name: "nightly", visibility: "hidden" });
     expect(calls[0].pluginRef.kind).toBe("automation");
     expect(calls[0].lifecycle).toMatchObject({ recover: false, finalizeOnSocketClose: true });

@@ -312,6 +312,93 @@ describe("rejection notice", () => {
   });
 });
 
+describe("deferred attach of a just-created change", () => {
+  /** Any live message that carries no OpenSpec evidence of its own. */
+  function sendUnrelatedEvent(): void {
+    ws.send(JSON.stringify({
+      type: "event_forward",
+      sessionId: "s1",
+      event: {
+        eventType: "tool_execution_start",
+        timestamp: Date.now(),
+        data: { toolName: "Bash", args: { command: "cat > notes.md <<'EOF'\nhi\nEOF" } },
+      },
+    }));
+  }
+
+  beforeEach(() => {
+    stubCache({ [CWD]: ["other"] });
+    markResolved("s1");
+  });
+
+  it("attaches once the poll cache lists it, without further OpenSpec tool calls", async () => {
+    sendCreateEvent(ws, "s1", "c-a");
+    sendUnrelatedEvent();
+    await settle();
+    expect(server.sessionManager.get("s1")?.attachedProposal).toBeFalsy();
+
+    stubCache({ [CWD]: ["other", "c-a"] });
+    sendUnrelatedEvent();
+    await settle();
+    const s = server.sessionManager.get("s1");
+    expect(s?.attachedProposal).toBe("c-a");
+    expect(s?.name).toBe("c-a");
+    expect(notices("s1")).toEqual([]);
+  });
+
+  it("attaches on a heartbeat after the turn ended, without a stale activity stamp", async () => {
+    sendCreateEvent(ws, "s1", "c-a");
+    ws.send(JSON.stringify({
+      type: "event_forward",
+      sessionId: "s1",
+      event: { eventType: "agent_end", timestamp: Date.now(), data: {} },
+    }));
+    await settle();
+
+    stubCache({ [CWD]: ["other", "c-a"] });
+    ws.send(JSON.stringify({ type: "session_heartbeat", sessionId: "s1" }));
+    await settle();
+    const s = server.sessionManager.get("s1");
+    expect(s?.attachedProposal).toBe("c-a");
+    expect(s?.openspecChange).toBeFalsy();
+  });
+
+  it("does not override an attachment made in between", async () => {
+    sendCreateEvent(ws, "s1", "c-a");
+    await settle();
+    server.sessionManager.update("s1", { attachedProposal: "other", name: "custom" } as any);
+
+    stubCache({ [CWD]: ["other", "c-a"] });
+    sendUnrelatedEvent();
+    await settle();
+    const s = server.sessionManager.get("s1");
+    expect(s?.attachedProposal).toBe("other");
+    expect(s?.pendingReplaceProposal).toBeFalsy();
+  });
+
+  it("drops the pending change when the session moves on to a listed one", async () => {
+    server.sessionManager.update("s1", { attachedProposal: "other", name: "other" } as any);
+    sendCreateEvent(ws, "s1", "c-a");
+    sendLocalPathEvent(ws, "s1", "other");
+    await settle();
+
+    stubCache({ [CWD]: ["other", "c-a"] });
+    sendUnrelatedEvent();
+    await settle();
+    expect(server.sessionManager.get("s1")?.attachedProposal).toBe("other");
+  });
+
+  it("does not defer a rejection without local evidence", async () => {
+    sendForeignEvidenceEvent(ws, "s1", "c-a");
+    await settle();
+
+    stubCache({ [CWD]: ["other", "c-a"] });
+    sendUnrelatedEvent();
+    await settle();
+    expect(server.sessionManager.get("s1")?.attachedProposal).toBeFalsy();
+  });
+});
+
 describe("worktree-report plumbing", () => {
   it("X8 a worktree-state broadcast carries no gitWorktreeReported key", async () => {
     const payloads: Array<Record<string, unknown>> = [];

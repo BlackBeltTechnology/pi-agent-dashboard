@@ -28,7 +28,7 @@
   - `manifestHash` → warm provisioned extension set on the worker. Warm provisioning adds ≤ 2 s at p95.
   - The worker advertises its cached artifact and manifest hashes, so the server sends only what is missing.
 - **Verification:** the bridge in the container reports its loaded resource provenance (tool and command `sourceInfo`). The server compares the report with the manifest and shows drift (missing, failed, unexpected) on the session.
-- Protocol: additive fields on `worker_hello` (cache hashes), on `worker_spawn` (manifest) and on `worker_task_status` (provisioning phase). New task-scoped HTTP route `GET /api/worker/tasks/:taskId/extensions/:artifactId`. New preview route `POST /api/worker/extension-manifest`.
+- Protocol: additive fields on `worker_hello` (cache hashes), on `worker_spawn` (manifest) and on `worker_task_status` (provisioning phase). New task-scoped HTTP route `GET /api/worker/tasks/:taskId/extensions/:artifactId`. New preview route `POST /api/worker-tasks/extension-manifest`.
 
 Non-goals (deferred or refused):
 - No mounting of the host `~/.pi/agent` or `auth.json` into containers. Model credentials stay on the core credential path: worker-local 0600 `--secrets-file` now, vault brokering later (S3 finding).
@@ -52,7 +52,7 @@ Non-goals (deferred or refused):
   - `packages/worker/` (provisioner, caches, settings writer, in-container `worktreeInit` runner).
   - `packages/extension/` (bridge resource-provenance report).
   - Client: spawn and worktree dialogs (extension list) and the session card (drift badge).
-- APIs: additive frame fields; new routes `GET /api/worker/tasks/:taskId/extensions/:artifactId` (worker device) and `POST /api/worker/extension-manifest` (control tier); new bridge→server message `resource_provenance`. Older servers and workers ignore the new fields.
+- APIs: additive frame fields; new routes `GET /api/worker/tasks/:taskId/extensions/:artifactId` (worker device) and `POST /api/worker-tasks/extension-manifest` (control tier); new bridge→server message `resource_provenance`. Older servers and workers ignore the new fields.
 - State:
   - Worker: `<workerHome>/ext-cache/` (npm sets, git pins, artifacts, deps, kb seeds, provisioned sets).
   - Server: artifact store under `~/.pi/dashboard/workers/artifacts/` with GC, and opt-in policy in the dashboard preferences.

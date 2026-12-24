@@ -138,6 +138,7 @@ flowchart TD
 
 The worker runs the trusted (`hookDefHash` recorded in the host's `worktree-init-trust.json`, sent in `worker_spawn`) `script` hook's gate and run inside the task container before pi starts, using the same image and the same timeout (10 min).
 - A persistent per-worker package-manager store volume (pnpm store / npm cache) makes warm installs link-only.
+- Task containers have default-deny egress (`add-remote-worker-delegation` D15). A hook that needs a package registry works only when the worker's operator listed that host (`--allow-egress`) or the store volume already holds the packages; otherwise it is reported `deps_not_initialized`.
 - `NODE_OPTIONS=--max-old-space-size` follows the container memory limit (Spike E OOM).
 - An interrupted install wipes the store (Spike E hazard).
 - `agent`-type hooks are not run in this change: they need model credentials and recursion. Their entries are reported `deps_not_initialized`.
@@ -196,7 +197,7 @@ Rejected: shipping host `node_modules`. They are darwin-native (Spike S3).
 - Profile file name `.pi/worker.json`, schema version 1; unknown keys are rejected.
 - Required default = project-scope entries (the project asked for them; e.g. kb). User-scope failures degrade.
 - Artifact route `GET /api/worker/tasks/:taskId/extensions/:artifactId`. It is task-scoped, so the authorization check is the same as for the bundle route. A 404 never reveals existence.
-- Preview route `POST /api/worker/extension-manifest` at tier `control`. Only resolver data is returned, never contents.
+- Preview route `POST /api/worker-tasks/extension-manifest` at tier `control`. Only resolver data is returned, never contents.
 - Status phases are additive on `worker_task_status`: `provisioning` with `entries[] {id, state, ms}`.
 - Spawn-env contributors: on `remote-worker` the contributor input is filtered by manifest membership, credential detection and host-path rewrite (D6, D3).
 

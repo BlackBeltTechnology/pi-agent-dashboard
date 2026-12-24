@@ -35,6 +35,9 @@ const ALLOWLIST: readonly string[] = [
   // the dashboard shared package; `props generate` shells to python3. See
   // change: add-deck3d-presentation-package.
   "packages/deck3d/src/props/generate.ts",
+  // anti-slop is a standalone publishable package with no dependency edge on
+  // the dashboard shared package; its logo tool renders with headless Chrome.
+  "packages/anti-slop/src/logo.ts",
   // openspec-pipeline is a standalone publishable package with no dependency edge on the
   // dashboard shared package (its package-wiring test pins that); its CLI subcommands shell to
   // git / the review `pi` process. See change: add-portable-openspec-pipeline.

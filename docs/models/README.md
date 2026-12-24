@@ -1,7 +1,7 @@
 # AI model catalog
 
 Sources: [AI Search](https://www.youtube.com/@theAIsearch), [WorldofAI](https://www.youtube.com/@intheworldofai) AI-news videos, 2026-04-05 → 2026-12-11, 307 videos.
-Built by the `youtube-srt` skill (`packages/video-transcription/.pi/skills/youtube-srt/`): auto-captions → per-video LLM extraction → `build-catalog.py`.
+Built by the maintainer's `youtube-model-catalog` skill (`~/Documents/.pi/skills/`, not in this repo): auto-captions → per-video LLM extraction → `build-catalog.py`.
 
 1338 models · 520 open-weights · 497 local-runnable.
 
@@ -43,9 +43,10 @@ Caveats: auto-caption ASR → names may be misheard; specs = as claimed in the v
 ## Regenerate
 
 ```bash
-S=packages/video-transcription/.pi/skills/youtube-srt/scripts
-$S/yt-srt.sh -s now-6months "https://www.youtube.com/@theAIsearch"   # fetch new transcripts
-$S/yt-srt.sh -s now-6months "https://www.youtube.com/@intheworldofai"   # fetch new transcripts
+Y=packages/video-transcription/.pi/skills/youtube-srt/scripts   # subtitle download, this repo
+C=~/Documents/.pi/skills/youtube-model-catalog/scripts          # catalog tools
+$Y/yt-srt.sh -s now-6months "https://www.youtube.com/@theAIsearch"   # fetch new transcripts
+$Y/yt-srt.sh -s now-6months "https://www.youtube.com/@intheworldofai"   # fetch new transcripts
 # run extraction subagents (see SKILL.md) → <out>/extract/*.jsonl
-python3 $S/build-catalog.py ~/Documents/Media/youtube/theAIsearch/extract ~/Documents/Media/youtube/intheworldofai/extract docs/models --source "AI Search=https://www.youtube.com/@theAIsearch" --source "WorldofAI=https://www.youtube.com/@intheworldofai"
+python3 $C/build-catalog.py ~/Documents/Media/youtube/theAIsearch/extract ~/Documents/Media/youtube/intheworldofai/extract docs/models --source "AI Search=https://www.youtube.com/@theAIsearch" --source "WorldofAI=https://www.youtube.com/@intheworldofai"
 ```

@@ -7,3 +7,5 @@ P4: `EngineDeps.readRoles` → `aliases?: () => AliasExpander | undefined` (inde
 `refresh()` logs its `armed N automation(s)` summary only when `armAll` reports a change or the text differs. See change: reduce-server-main-thread-work.
 
 Orphan disk pass keeps an in-memory settled cache per scope (occurrence record + every listed child read, none `running`): settled ids are not re-read while the dir exists; judged on state as read, so a failed finalize retries. Vanished dirs and scopes forgotten; cache empty after restart (reads all). See change: reduce-server-main-thread-work.
+
+Spawn `--name` = `runSessionName(parent.name, startedAt)` → `<automation> YYYY-MM-DD HH:MM` (server-local time). `pluginRef.automationRun.name` stays bare automation name (badge, run grouping).

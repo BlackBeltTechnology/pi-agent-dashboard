@@ -195,6 +195,22 @@ skill (plus section) or `dropped: <reason>`.
 | Prompt template | `anti-slop-brandkit` § 2 Generate |
 | Final output standard | `anti-slop-brandkit` § Verification |
 
+## Idea sources for `anti-slop-logo-identity`
+
+This skill is not adapted from the pinned repository. Its text and code are our
+own; these MIT-licensed skills contributed ideas, reviewed 2026-12-22. They are
+not pinned and not part of the refresh procedure.
+
+| Source | Idea |
+|---|---|
+| `kaankiziltug/logo-design-skill` | letter test, 8-12 one-sentence ideas, stop before the file package |
+| `fatihaydost/brand-identity-skill` | reflex test, real font plus one own detail, one fault per round |
+| `zstvns/design-skills` | simple / appropriate / distinctive without averaging, "not assessed" |
+| `allexp1/logo-craft-AI-skill` | refinement order, honest list of what was not tested |
+| `shadowtor/BrandDesign` | the judge must not know the favourite |
+| `tonone-ai/tonone` | the ONE impression in the brief |
+| `tartinerlabs/skills` | technology clichés |
+
 ## Refresh procedure
 
 1. Clone upstream and diff the adapted skills against the pin:
@@ -211,7 +227,7 @@ skill (plus section) or `dropped: <reason>`.
 3. For each changed upstream section, update the matching package skill or
    mark the row `dropped: <reason>`. Add rows for new sections. No row may be
    empty or `TBD`.
-4. Update `Commit` and `Date` above, and the short SHA in every suite skill's
+4. Update `Commit` and `Date` above, and the short SHA in every adapted skill's
    `metadata.adapted_from`.
 5. Keep the `anti-slop-frontend` `description:` byte-identical (digest-pinned
    in `scripts/__tests__/skill-frontmatter.test.mjs`).

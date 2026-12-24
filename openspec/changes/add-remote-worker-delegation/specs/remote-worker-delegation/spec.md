@@ -188,7 +188,7 @@ A stop request for a delegated task SHALL send `worker_stop`; the task SHALL end
 - **THEN** the stop SHALL be queued and delivered on reconnect
 
 ### Requirement: Returned work is reviewable on the host
-For a task with `refs/worker/<taskId>`, the server SHALL offer diff-stat, merge into the source branch, push and PR creation operating on the host repo against that ref, with the same tiers as the corresponding worktree routes. The pushed branch name SHALL default to `pi/<taskId>`.
+For a task with `refs/worker/<taskId>`, the server SHALL offer diff-stat, merge into the source branch, push and PR creation operating on the host repo against that ref, with the same tiers as the corresponding worktree routes. These routes SHALL be served under `/api/worker-tasks/` and SHALL refuse worker devices. The pushed branch name SHALL default to `pi/<taskId>`.
 
 #### Scenario: Diff-stat of a returned task
 - **WHEN** a client requests the diff-stat of a returned task
@@ -201,6 +201,17 @@ For a task with `refs/worker/<taskId>`, the server SHALL offer diff-stat, merge 
 #### Scenario: No return yet
 - **WHEN** a review operation targets a task with no return
 - **THEN** the server SHALL answer 409 `no_return`
+
+### Requirement: Operator sets a project's image and required tools
+An operator with tier `operate` SHALL be able to set a container image and a list of required tools per repository. The server SHALL send them with each spawn for that repository. Values in the repository SHALL NOT select an image.
+
+#### Scenario: Project image sent with the spawn
+- **WHEN** a repository has an image and required tools set and a task is delegated
+- **THEN** `worker_spawn` SHALL carry both
+
+#### Scenario: Unset project
+- **WHEN** a repository has no setting
+- **THEN** the worker SHALL use its default image
 
 ### Requirement: Bundle store is bounded
 Spawn bundles SHALL be deleted once the worker confirms its fetch or the task ends, and an unconfirmed bundle SHALL be deleted after its TTL. Snapshot and return refs of a task SHALL be deleted when the task is removed by the user.

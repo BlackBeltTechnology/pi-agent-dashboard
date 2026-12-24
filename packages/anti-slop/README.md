@@ -1,6 +1,6 @@
 # @blackbelt-technology/anti-slop-frontend
 
-A pi package — **skills only, no tools** — that catches the concrete signatures
+A pi package — **skills only, no pi tools** — that catches the concrete signatures
 an undirected model emits when it tries to "look designed", and keeps redesigns
 and generated references from reintroducing them.
 
@@ -18,7 +18,7 @@ pi install npm:@blackbelt-technology/anti-slop-frontend
 pi -e npm:@blackbelt-technology/anti-slop-frontend
 ```
 
-This registers four skills. No tools, no commands.
+This registers five skills. No tools, no commands.
 
 | Skill | Use for |
 |---|---|
@@ -26,6 +26,7 @@ This registers four skills. No tools, no commands.
 | `anti-slop-redesign` | change an existing surface: mode (`greenfield` / `preserve` / `overhaul`), audit first, levers in order, never-change-silently list |
 | `anti-slop-image-direction` | **opt-in, paid** reference images for `marketing` / `new-site`, distilled into a written direction brief |
 | `anti-slop-brandkit` | **opt-in, paid** brand board for a `new-site` with no brand; a proposal, never auto-applied |
+| `anti-slop-logo-identity` | design or critique a logo, choose brand fonts, write a brand guide; no image generation |
 
 ## Surface profiles
 
@@ -78,6 +79,13 @@ npx --yes tsx@4.23.12 ~/.pi/agent/npm/node_modules/@blackbelt-technology/pi-dash
 npx --no-install tsx packages/nano-banana/src/bin/nano-banana.ts "<prompt>" --output out.png
 ```
 
+## Logo prerequisites
+
+`anti-slop-logo-identity` ships a small script that needs Node 20 or newer and
+nothing else to install; test sheets also need Chrome or Chromium. It is tested
+on macOS, not yet on Linux or Windows. The machine reading test is macOS only. Elsewhere the skill
+reports it as not assessed and relies on human readers.
+
 ## Relationship to `frontend-mockup-loop`
 
 Separate, complementary skills:
@@ -99,7 +107,8 @@ Adapted from [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill)
 `image-to-code-skill`, `imagegen-frontend-web` and `brandkit`. Only countable
 rules are kept; stack coupling (Next RSC / Motion / GSAP / next/font) is
 removed; generated images are direction, not source. The per-section map and
-refresh procedure are in [`UPSTREAM.md`](UPSTREAM.md).
+refresh procedure are in [`UPSTREAM.md`](UPSTREAM.md), which also credits the
+sources of ideas for `anti-slop-logo-identity`.
 
 ## License
 
