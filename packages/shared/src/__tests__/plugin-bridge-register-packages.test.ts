@@ -3,17 +3,18 @@
  * reconciliation behaviour added by change `fix-pi-flows-end-to-end`
  * Group 1.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  registerPluginBridge,
   deregisterPluginBridge,
-  reconcilePluginBridgePackages,
   ensurePackageEntry,
-  removePackageEntry,
   listManagedPackageOwnership,
+  reconcilePluginBridgePackages,
+  registerPluginBridge,
+  removePackageEntry,
 } from "../plugin-bridge-register.js";
 
 let tmpDir: string;
