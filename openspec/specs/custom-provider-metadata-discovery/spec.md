@@ -93,7 +93,7 @@ representation in the `input` type (`pdf`, `audioInput`, `videoInput`, `imageOut
 
 #### Scenario: A local server's max_model_len is adopted
 
-- **GIVEN** a model advertising `max_model_len: 32768` and no `context_length`
+- **GIVEN** a model advertising `max_model_len: 32768` and neither `context_length` nor `context_window`
 - **WHEN** discovery maps its metadata
 - **THEN** the mapped contextWindow SHALL be `32768`, not the api-typed floor
 

@@ -147,8 +147,13 @@ describe("local OpenAI-compatible servers advertise the window under other names
   });
 
   it("adopts context_window when context_length is absent", async () => {
-    const models = await discover({ data: [{ id: "m", context_window: 262_144, max_model_len: 262_144 }] });
+    const models = await discover({ data: [{ id: "m", context_window: 262_144 }] });
     expect(models[0].advertised.contextWindow).toBe(262_144);
+  });
+
+  it("prefers context_window over max_model_len when both are present", async () => {
+    const models = await discover({ data: [{ id: "m", context_window: 65_536, max_model_len: 32_768 }] });
+    expect(models[0].advertised.contextWindow).toBe(65_536);
   });
 
   it("keeps context_length first, and ignores a malformed max_model_len", async () => {
