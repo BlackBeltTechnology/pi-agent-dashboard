@@ -12,6 +12,7 @@ that produced `docs/models/` from [@theAIsearch](https://www.youtube.com/@theAIs
 
 - `yt-dlp` on PATH (`pipx install yt-dlp`; if pipx complains about uv: `pipx install --backend pip yt-dlp`).
 - `python3` (stdlib only) for stage 2. No API keys — YouTube captions are free.
+- Node for the optional hardware step; its first run may download `tsx`.
 
 ## Stage 1 — fetch subtitles
 
@@ -47,6 +48,12 @@ from the archive and the script prints `WARN: N video(s) without subtitles` → 
 4. Render: `python3 $S/build-catalog.py <out>/extract docs/models` → `README.md`, one `<category>.md`
    per function, `local-hardware.md` (tiers T0–T5), `models.jsonl` (merged, one model per line).
    Hand-curated `picks.md` is never touched by the renderer — refresh it via DocScribe when data changes.
+5. Optional, prototype — hardware fit, speed and rent price for the local-runnable models:
+   `npx --yes tsx $S/enrich-hardware.ts docs/models/models.jsonl <out-dir> [--aliases aliases.json]`
+   → `<out-dir>/hardware-perf.md` + `.jsonl`. Joins the catalog with the public localai4 dataset (GPU fit, tok/s)
+   and the SkyPilot price snapshot (vast, runpod, lambda). Write to a scratch dir; the output is not part of `docs/models/`.
+   Only models known upstream match, and forks are rejected; map a missed name with `--aliases` (`{"Our Name": "upstream-slug"}`).
+   `est.` speeds are estimates and prices are not live — keep both caveats when quoting.
 
 ### Extraction schema (one JSON object per model per video)
 
