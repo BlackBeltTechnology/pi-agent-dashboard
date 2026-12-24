@@ -112,15 +112,18 @@ export function fakeBlender(step: FakeBlenderStep = {}, env: NodeJS.ProcessEnv =
   const cfg = path.join(dir, "step.json");
   const log = path.join(dir, "log.jsonl");
   const bin = path.join(dir, "blender");
+  const pidFile = path.join(dir, "pid");
   const setStep = (s: FakeBlenderStep): void => fs.writeFileSync(cfg, JSON.stringify({ envelope: okEnvelope(), ...s }));
   setStep(step);
   // Paths are baked into the wrapper: the child's environment is allowlisted.
-  fs.writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_BLENDER}" "${cfg}" "${log}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(bin, `#!/bin/sh\necho $$ > "${pidFile}"\nexec "${process.execPath}" "${FAKE_BLENDER}" "${cfg}" "${log}" "$@"\n`, { mode: 0o755 });
   const render = defaultRenderDeps({ PATH: process.env.PATH, HOME: dir, BLENDER_BIN: bin, ...env });
   return {
     bin,
     render,
     setStep,
+    /** Pid of the last child, known before the fake itself has booted (`exec` keeps it). */
+    pid: (): number => Number(fs.readFileSync(pidFile, "utf8")),
     log: (): { pid: number; argv: string[]; cwd: string; env: Record<string, string>; config: Record<string, unknown> }[] =>
       fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [],
   };

@@ -119,7 +119,7 @@ posix("native child", () => {
     expect((await mcp.call("blender_scene")).isError).toBe(false);
     const r = await mcp.call("blender_craft", { skill: "demo", script: "run", backend: "native", timeoutSec: 1 });
     expect(r.data).toMatchObject({ code: "timeout", sessionReset: false });
-    const { pid } = b.log()[0];
+    const pid = b.pid();
     expect(await waitUntil(() => !isAlive(pid), 5000)).toBe(true);
     expect((await mcp.call("blender_scene")).data.sessionReset).toBe(false);
   });
