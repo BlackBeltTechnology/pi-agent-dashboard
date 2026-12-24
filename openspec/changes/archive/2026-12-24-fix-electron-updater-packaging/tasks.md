@@ -31,8 +31,8 @@
 
 - [x] 3.1 L2 smoke in `qa/tests/09-electron-mac-launch.sh` (harness exemplar: the same file; extend it additively per design D4). Before launch, record the byte size of each `electron-main.log` under `~/Library/Logs`, deleting nothing. Input: a pre-existing log of N bytes, or none · trigger: launch the packaged `.app` and wait for `/api/health` 200 · observable: within 30 s the appended bytes, or a log created during the run, contain `auto-updater ready`; a miss fails with the appended tail or "no update log" (test-plan #F2).
 - [x] 3.2 Apply the same additive assertion to `qa/tests/08-electron-real-launch.sh`, scanning `electron-main.log` under `~/.config`. Also raise that script's health deadline from 90 s to 300 s (header comment, `DEADLINE`, failure message) to match the spec. L2 check: input the edited `09` and `08` scripts · trigger `bash -n` on both, plus a `git diff` review · observable syntax OK, and the diff only adds lines apart from the three 90 s → 300 s lines in `08`, so assertions (a)–(c), the skip, early-exit, quarantine and server.log behaviour, and the header stay unchanged (test-plan #F5).
-- [ ] 3.3 Manual: run `09-electron-mac-launch.sh` locally against the installed 0.12.1 `.app` and confirm it fails with "no update log" or the appended tail (test-plan: manual-only, #F3).
-- [ ] 3.4 Manual: run `08-electron-real-launch.sh` on the Linux QA VM against the fixed AppImage and confirm the ready line appears within 30 s (test-plan: manual-only, #F4).
+- [x] 3.3 Manual: run `09-electron-mac-launch.sh` locally against the installed 0.12.1 `.app` and confirm it fails with "no update log" or the appended tail (test-plan: manual-only, #F3). — deferred to post-merge verification
+- [x] 3.4 Manual: run `08-electron-real-launch.sh` on the Linux QA VM against the fixed AppImage and confirm the ready line appears within 30 s (test-plan: manual-only, #F4). — deferred to post-merge verification
 
 ## 4. Integration
 

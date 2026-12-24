@@ -133,6 +133,7 @@ xvfb-run -a "$APPIMAGE" --no-sandbox > "$ELECTRON_LOG" 2>&1 &
 ELECTRON_PID=$!
 
 cleanup() {
+  rm -f "$UPDATE_LOG_SIZES"
   if kill -0 "$ELECTRON_PID" 2>/dev/null; then
     # Kill the Electron process tree (xvfb-run wraps Electron in a
     # subshell; pkill -P catches direct children, then SIGTERM the
@@ -183,7 +184,6 @@ while :; do
   if [ $SECONDS -ge $UPDATER_DEADLINE ]; then break; fi
   sleep 1
 done
-rm -f "$UPDATE_LOG_SIZES"
 if [ "$UPDATER_READY" != true ]; then
   echo "FAIL: no 'auto-updater ready' line within 30s of /api/health (the updater did not load)"
   if [ -n "$UPDATE_LOG_NEW" ]; then

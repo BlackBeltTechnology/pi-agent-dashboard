@@ -266,6 +266,7 @@ async function importAutoUpdater(): Promise<AppUpdater | null> {
   try {
     if (_testLoadError) throw _testLoadError;
     const { default: electronUpdater } = await import("electron-updater");
+    if (!electronUpdater?.autoUpdater) throw new Error("electron-updater exported no autoUpdater");
     loadedAutoUpdater = electronUpdater.autoUpdater;
     return loadedAutoUpdater;
   } catch (err) {

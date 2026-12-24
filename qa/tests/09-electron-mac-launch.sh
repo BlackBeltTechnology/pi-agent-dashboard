@@ -207,6 +207,7 @@ update_log_since_launch() {
 ELECTRON_PID=$!
 
 cleanup() {
+  rm -f "$UPDATE_LOG_SIZES"
   if kill -0 "$ELECTRON_PID" 2>/dev/null; then
     pkill -P "$ELECTRON_PID" 2>/dev/null || true
     kill "$ELECTRON_PID" 2>/dev/null || true
@@ -259,7 +260,6 @@ while :; do
   if [ $SECONDS -ge $UPDATER_DEADLINE ]; then break; fi
   sleep 1
 done
-rm -f "$UPDATE_LOG_SIZES"
 if [ "$UPDATER_READY" != true ]; then
   echo "FAIL: no 'auto-updater ready' line within 30s of /api/health (the updater did not load)"
   if [ -n "$UPDATE_LOG_NEW" ]; then
