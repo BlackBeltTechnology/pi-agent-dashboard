@@ -77,6 +77,9 @@ const RELOAD_DEADLINE_MESSAGE =
 /** D4: a disconnected session that was working stays busy this long after the observed socket close. */
 export const DISCONNECTED_GRACE_MS = 120_000;
 
+/** A (re)connected session whose bridge has not reported its state stays busy at most this long. */
+export const RECONNECT_REPORT_GRACE_MS = 120_000;
+
 /** Module load ≈ server start; the D4 server-start rule measures from here. */
 const SERVER_STARTED_AT = Date.now();
 
@@ -123,7 +126,8 @@ export interface BusyEnv {
  *
  * Connected: streaming, compacting, settling (D2, capable bridges only),
  * `background:<kind>` (D3), `awaiting-fresh-heartbeat` (a capable bridge's
- * last live settle is newer than its last heartbeat sample, bridge clock).
+ * last live settle is newer than its last heartbeat sample, bridge clock; or
+ * any bridge that has not reported its state since it (re)connected, capped).
  * Any state: `reload-in-flight`. Disconnected: ONLY `bridge-down-recent`
  * (D4) — no stored latch counts past the window, so a dead bridge stays
  * reloadable. A headless session whose pi is gone is never busy.
@@ -142,11 +146,13 @@ export function busyReasons(
       const r = `background:${w.kind}` as const;
       if (w.count > 0 && !reasons.includes(r)) reasons.push(r);
     }
-    if (
-      liveness?.capable &&
+    const settledSinceBeat =
+      liveness?.capable === true &&
       liveness.lastSettleTs !== undefined &&
-      liveness.lastSettleTs > (liveness.sampledAt ?? Number.NEGATIVE_INFINITY)
-    ) {
+      liveness.lastSettleTs > (liveness.sampledAt ?? Number.NEGATIVE_INFINITY);
+    const unreported =
+      liveness?.awaitingReportSince !== undefined && env.now - liveness.awaitingReportSince < RECONNECT_REPORT_GRACE_MS;
+    if (settledSinceBeat || unreported) {
       reasons.push("awaiting-fresh-heartbeat");
     }
   }
