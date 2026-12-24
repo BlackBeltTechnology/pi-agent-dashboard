@@ -20,7 +20,7 @@ Files in this directory. One row per source file.
 | `scripts/assert-runnable-bundle.mjs` | Runnable-bundle assertion per electron leg. win32 requires `git/cmd/git.exe`, `git/usr/bin/sh.exe` +… → see `scripts/assert-runnable-bundle.mjs.AGENTS.md` |
 | `scripts/assert-packaged-preloads.mjs` | CLI + `missingPreloads(buildDir)`/`REQUIRED_PRELOADS`: exits 1 naming every missing `preload.js` /… → see `scripts/assert-packaged-preloads.mjs.AGENTS.md` |
 | `scripts/download-cli-tools.mjs` | Fetches pinned CLI tools into `resources/tools/` (hash before unpack, staging + swap, no-op when current); builds macOS `jq` from source. See change: bundle-agent-cli-tools. |
-| `scripts/lib/cli-tools.mjs` | Shared by the two scripts above: pin reader, folder layout, `resolveToolsArch`, `parseArgs`. See change: bundle-agent-cli-tools. |
+| `scripts/lib/cli-tools.mjs` | Shared by the two scripts above: pin reader, folder layout, `resolveToolsArch`. See change: bundle-agent-cli-tools. |
 | `scripts/main-bundle-guard.mjs` | Rollup plugin `mainBundleGuard()` (in `vite.main.config.ts`) + pure `findBundleViolations`: fails the main… → see `scripts/main-bundle-guard.mjs.AGENTS.md` |
 | `scripts/bundle-server.mjs` | Bundles the dashboard server into `resources/server` for the Electron app: copies workspace +… → see `scripts/bundle-server.mjs.AGENTS.md` |
 | `scripts/build-installer.sh` | Local installer build. Bundle freshness: rebundles when `.bundle-stamp` missing or any path printed by… → see `scripts/build-installer.sh.AGENTS.md` |

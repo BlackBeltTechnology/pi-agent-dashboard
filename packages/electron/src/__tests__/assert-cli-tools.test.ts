@@ -114,6 +114,7 @@ describe("macOS minimum (E7)", () => {
   it.each([
     ["10.12", true],
     ["13.0", true],
+    ["13.0.1", false],
     ["13.1", false],
     ["14.0", false],
     ["n/a", false],

@@ -18,7 +18,7 @@ function isRunnable(file: string): boolean {
 
 /** First runnable `name` in `dirs`, or null. Windows adds the executable extensions of PATHEXT. */
 export function findExecutable(name: string, dirs: readonly string[]): string | null {
-  const suffixes = process.platform === "win32" ? (process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";") : [""];
+  const suffixes = process.platform === "win32" ? (process.env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
   for (const dir of dirs) {
     for (const suffix of suffixes) {
       const file = path.join(dir, name + suffix);

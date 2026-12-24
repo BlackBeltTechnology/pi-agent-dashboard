@@ -52,13 +52,9 @@ export function readExecutableTarget(buf) {
 /** Problem text when a tool needs a newer macOS than the app, or does not say; else null. */
 export function macosMinimumProblem(tool, minimums, floor = MACOS_FLOOR_MARKETING) {
   if (minimums.length === 0) return `${tool}: cannot read its minimum macOS version`;
-  const parse = (v) => v.split(".").map(Number);
-  const [floorMajor, floorMinor = 0] = parse(floor);
-  const above = minimums.find((value) => {
-    const [major, minor = 0] = parse(value);
-    // `!(<=)` so that a value that is not a number counts as above.
-    return !(major < floorMajor || (major === floorMajor && minor <= floorMinor));
-  });
+  // One comparable number; a value that is not a version gives NaN, which `!(<=)` counts as above.
+  const rank = (v) => v.split(".").reduce((sum, part, i) => sum + Number(part) * 1000 ** (2 - i), 0);
+  const above = minimums.find((value) => !(rank(value) <= rank(floor)));
   return above === undefined ? null : `${tool}: needs macOS ${above}, the app supports ${floor}`;
 }
 
@@ -79,7 +75,8 @@ function teamOf(runCommand, target) {
 }
 
 function isFilled(file) {
-  return existsSync(file) && statSync(file).size > 0;
+  const stat = statSync(file, { throwIfNoEntry: false });
+  return Boolean(stat?.isFile() && stat.size > 0);
 }
 
 function manifestProblem(toolsDir, pinned) {
