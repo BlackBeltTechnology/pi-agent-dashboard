@@ -5920,7 +5920,11 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
           ),
         }));
       if (pluginsWithBridges.length) {
-        syncPluginBridges(pluginsWithBridges);
+        try {
+          syncPluginBridges(pluginsWithBridges);
+        } catch (err) {
+          console.warn("[plugin-bridge] Registration failed (non-fatal):", err);
+        }
       }
 
       // One-shot reconciliation: heal pre-existing installs where the bridge

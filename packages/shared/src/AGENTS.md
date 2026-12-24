@@ -124,6 +124,7 @@ Files in this directory. One row per source file.
 | `pi-settings-keys.ts` | `PI_MANAGED_SETTINGS_KEYS` pi settings key list. → see `pi-settings-keys.ts.AGENTS.md` |
 | `pi-path-compare.ts` | Mirror of pi 1.5 `pathsEqual` (resolve; case-insensitive on win32), injectable path module. → see `pi-path-compare.ts.AGENTS.md` |
 | `pi-settings-schema.ts` | Typed key schema of pi `settings.json` (52 keys); `migrateLegacyNotices` = pi replica:… → see `pi-settings-schema.ts.AGENTS.md` |
+| `pi-settings-sync-write.ts` | NODE-ONLY sync read-modify-write of pi `settings.json` for startup writers: `updatePiSettingsSync(path, mutate)` → `written`/`unchanged`/`unreadable`. pi's lock dir (`.lock`, stale 10 s, waits 2 s then warns + continues), keeps symlink + mode, no `proper-lockfile` import (Electron main bundle). See change: preserve-settings-file-identity. |
 | `pi-trust-live-query.ts` | Browser-safe wire types for `POST /api/pi-trust/query`. `validatePiTrustQueryBody` (body ≤8 KiB, cwd… → see `pi-trust-live-query.ts.AGENTS.md` |
 | `pi-trust-mirror-snapshot.ts` | Snapshot + trust-store readers shared by bridge and server. → see `pi-trust-mirror-snapshot.ts.AGENTS.md` |
 | `pi-trust-mirror-types.ts` | Browser-safe types: `MirrorSourceKind`, `MirrorIgnoreReason`, `MirrorWithheldReason`, `MIRROR_REASON_LABELS`,… → see `pi-trust-mirror-types.ts.AGENTS.md` |
