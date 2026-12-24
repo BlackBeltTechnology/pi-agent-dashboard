@@ -304,8 +304,9 @@ export class ToolResolver {
     }
 
     // Common user bin directories (desktop launchers miss these)
+    const currentEntries = currentPath.split(delimiter);
     for (const dir of getUserBinDirs()) {
-      if (!currentPath.includes(dir)) {
+      if (!currentEntries.includes(dir)) {
         parts.push(dir);
       }
     }
@@ -456,6 +457,7 @@ function getUserBinDirs(): string[] {
   return [
     path.join(home, ".local", "bin"),
     path.join(home, ".npm-global", "bin"),
-    "/usr/local/bin",
+    "/opt/homebrew/bin", // Homebrew on Apple Silicon
+    "/usr/local/bin", // Homebrew on Intel Macs
   ].filter(d => existsSync(d));
 }

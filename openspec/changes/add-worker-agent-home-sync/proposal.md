@@ -41,6 +41,7 @@ A session delegated to a remote worker (`add-remote-worker-delegation`) starts w
   - The last 5 merges per store can be rolled back (mirror commits for text, an undo journal for SQLite).
 - **Protocol (additive).** Hello capability `agentHome: 1` with `agentHomeCache` (mirror heads, held snapshot ids). `worker_spawn.agentHome`. `worker_task_status` phase `agent_home`. Frames `worker_agent_home_checkpoint` / `worker_agent_home_checkpoint_ack`. Task-scoped worker-bearer routes under `/api/worker/tasks/:taskId/agent-home/*`. Operator routes under `/api/agent-home/*`, outside the worker-bearer allowlist.
 - **UI.** Settings → Workers memory access. An agent-home sync badge on the task card. An "Agent home merges" review panel (provenance, conflicts, quarantine approve/reject, rollback).
+- **Model subscriptions.** The host keeps the login and refreshes it. An opted-in worker receives only the short-lived access token, keeps it in memory and adds it to model requests in its relay, so the agent never sees it and long sessions keep working.
 - **Feature flag** `worker.agentHome.enabled` (server, default `false`). When it is off, change 3's exclusions apply unchanged.
 
 Non-Goals:
@@ -48,7 +49,7 @@ Non-Goals:
 - Rewriting paths inside session entries. Only the header `cwd` is translated; provenance holds the path map.
 - Path-identical worker layout (worktree at the host path). Boundary translation was chosen; this stays a possible future option.
 - A dashboard "continue locally" action for finished worker sessions (plain `pi --fork` works; the UI action is a follow-up).
-- OAuth / subscription credentials (`auth.json` OAuth entries, `mcp-auth.json` tokens). Refresh-token rotation on two machines would invalidate the host's tokens.
+- Delivering OAuth refresh tokens or `mcp-auth.json` tokens. Refresh-token rotation on two machines would invalidate the host's tokens.
 - Merging worker edits to global instructions, subagent definitions, prompts, themes or config back into the host.
 - Merging derived caches: context-mode `sources`/`chunks` content index, the kb index (change 3 D7), `pi-web-access`, `web-search-cache`, `pi-blackhole`.
 - Live, bidirectional, sub-minute memory replication between concurrently running tasks. Tasks see the host snapshot taken at their start.

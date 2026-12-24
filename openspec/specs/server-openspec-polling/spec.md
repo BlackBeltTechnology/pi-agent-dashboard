@@ -474,6 +474,10 @@ change-level `isComplete` from local files and the `openspec list --json`
 entry, WITHOUT spawning `openspec status` per change. The CLI `openspec status`
 spawn is reserved for user-initiated force-refresh (`force === true`).
 
+The change's schema SHALL be resolved in the CLI's order: the `schema` in the
+change's `.openspec.yaml`, then the project default in `openspec/config.yaml`
+(`config.yml` when that file is absent).
+
 Net openspec CLI spawns on the periodic path SHALL be at most one per
 directory per tick (`openspec list`), independent of the number of changes.
 
@@ -493,6 +497,12 @@ directory per tick (`openspec list`), independent of the number of changes.
 - **WHEN** the periodic poll derives status
 - **THEN** the `tasks`, `design`, `specs`, and `proposal` artifacts are
   reported `done` and the change `isComplete` is `true`
+
+#### Scenario: Change without `.openspec.yaml` follows the project default
+
+- **GIVEN** `openspec/config.yaml` names `pi-spec-driven` and a change has no `.openspec.yaml`
+- **WHEN** the periodic poll derives status
+- **THEN** the change's artifacts SHALL include `dependencies`, as the CLI reports them
 
 #### Scenario: Force-refresh remains CLI-authoritative
 

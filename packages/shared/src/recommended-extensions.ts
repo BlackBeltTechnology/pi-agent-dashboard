@@ -400,7 +400,8 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 			"Pi skills: a mechanical, countable anti-slop suite for " +
 			"AI-generated frontend. AI-tell checklist with surface profiles " +
 			"(product UI, marketing, new site) and theme parity, a redesign " +
-			"protocol, plus opt-in image-direction and brand-kit skills. " +
+			"protocol, opt-in image-direction and brand-kit skills, and a logo, " +
+			"font and brand identity skill. " +
 			"Advisory; pairs with frontend-mockup-loop. Works in any " +
 			"React/Tailwind/HTML project.",
 		status: "optional",

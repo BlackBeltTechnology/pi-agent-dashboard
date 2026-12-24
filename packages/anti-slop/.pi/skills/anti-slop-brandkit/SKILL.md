@@ -103,7 +103,8 @@ text-only `brand.md`.
 ## Pitfalls
 
 - Do NOT run for `marketing` or `product-ui`, or when a brand already exists.
-- Do NOT present a generated logo as final, or vectorise it unasked.
+- Do NOT present a generated logo as final, or vectorise it unasked. For a real
+  logo use `anti-slop-logo-identity`.
 - Do NOT edit `index.css`, a tokens file or `ui-contract.md`.
 
 ## Verification

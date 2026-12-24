@@ -3851,7 +3851,9 @@ Untrusted hook → no auto-run. Use manual Initialize button (grants TOFU trust 
 
 Pref stored in `preferences.json` key `autoInitWorktreeOnSpawn`.
 
-Project `worktreeInit` run.command pre-warms kb index: `npm ci` → `npx openspec init --tools pi --force` → build `@blackbelt-technology/pi-dashboard-kb` → `NODE_OPTIONS=--experimental-sqlite npx kb index`.
+Project `worktreeInit` run.command pre-warms kb index: `npm ci` → `npx openspec init --tools pi --force` → build `@blackbelt-technology/pi-dashboard-kb` → `NODE_OPTIONS=--experimental-sqlite node packages/kb/bin/kb.mjs index`.
+
+Never `npx kb`: `kb` bin not linked at root, npx fetches unrelated npm package `kb`. See change: fix-worktree-init-hooks.
 
 kb build step mandatory. `packages/kb/dist/` gitignored, no prepare script → `npm ci` never builds `dist/cli.js`.
 

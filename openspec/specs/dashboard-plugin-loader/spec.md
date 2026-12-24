@@ -233,9 +233,9 @@ The plugin loader SHALL extend the existing `~/.pi/agent/settings.json` writer (
 
 The loader SHALL NEVER write or delete entries in `packages[]` that lack the `_dashboardOwned` marker (or equivalent ownership mechanism). User-added entries SHALL remain untouched on plugin disable.
 
-On server start the loader SHALL run a one-shot reconciliation: for each entry in `dashboardPluginBridges`, ensure a matching `packages[]` entry exists with the same ownership marker; missing entries SHALL be added with a log line. This heals existing installs that pre-date this change without requiring plugin reinstall.
+On server start the loader SHALL run a one-shot reconciliation: for each entry in `dashboardPluginBridges`, ensure a matching `packages[]` entry exists with the same ownership marker; missing entries SHALL be added with a log line. This heals existing installs that pre-date this change without requiring plugin reinstall. An entry whose bridge file does not exist SHALL be skipped with a warning naming the plugin id and path.
 
-The loader SHALL detect when a `dashboard-<plugin-id>` entry already exists with a path that does not match the plugin's resolved bridge path; in that case the loader SHALL log a warning, skip the registration for that plugin, and surface the conflict via `/api/health.plugins[].error`.
+When a `dashboard-<plugin-id>` entry already exists with a path that does not match the plugin's resolved bridge path, the booting server SHALL take it over: log an info line naming both paths and replace the entry and its ownership-marked `packages[]` entry with the resolved path, even when the old path still exists on disk. One server runs per HOME, so the booting server owns these keys.
 
 The atomic write helper used by the existing dashboard-bridge entry SHALL be reused — the loader SHALL NOT re-implement file writes.
 
@@ -257,6 +257,16 @@ An environment variable `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` SH
 
 - **WHEN** the server starts and `dashboardPluginBridges` contains an entry without a matching `packages[]` entry
 - **THEN** the loader SHALL add the missing `packages[]` entry with the same ownership marker and log an info line naming the plugin id
+
+#### Scenario: Reconciliation skips a missing bridge file
+
+- **WHEN** the server starts and `dashboardPluginBridges` contains an entry whose file does not exist and which has no matching `packages[]` entry
+- **THEN** the loader SHALL NOT add a `packages[]` entry for it and SHALL log a warning naming the plugin id and path
+
+#### Scenario: Booting server takes over a mismatched path
+
+- **WHEN** `dashboardPluginBridges["dashboard-flows"]` points at an installed app's bridge and a server from a dev checkout starts with plugin "flows" enabled
+- **THEN** the key and its ownership-marked `packages[]` entry SHALL point at the dev checkout's bridge path
 
 #### Scenario: User-owned entries preserved
 
@@ -2757,6 +2767,20 @@ A plugin manifest MAY declare `platforms: ("darwin" | "linux" | "win32")[]` (non
 #### Scenario: No platforms field
 - **WHEN** a manifest omits `platforms`
 - **THEN** the plugin loads on every OS as before
+
+### Requirement: Registering the dashboard extension keeps plugin bridge entries
+
+Registering the dashboard's own extension in `packages[]` SHALL keep every entry whose path is an existing file, including plugin bridge files. It SHALL still remove dashboard paths that do not exist and dashboard directories without a `package.json`.
+
+#### Scenario: Plugin bridges survive an extension registration
+- **GIVEN** `packages[]` contains the bridge file of an installed plugin
+- **WHEN** the dashboard extension is registered
+- **THEN** the bridge entry SHALL remain in `packages[]`
+
+#### Scenario: Missing bridge file is removed
+- **GIVEN** `packages[]` contains a dashboard bridge path that no longer exists
+- **WHEN** the dashboard extension is registered
+- **THEN** that entry SHALL be removed
 
 ## Related Capabilities
 

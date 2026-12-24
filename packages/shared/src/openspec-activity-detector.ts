@@ -141,7 +141,7 @@ export function detectOpenSpecActivity(
     return null;
   }
 
-  if (tool === "write") {
+  if (tool === "write" || tool === "edit") {
     const path = args.path as string | undefined;
     if (!path) return null;
 

@@ -1,0 +1,15 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: centralize-notification-center
+    reason: the Team messages section extends the bell built there, and this change modifies two of its notification-center requirements
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-ntfy-push-transport
+    reason: both edit the push payload type, the dispatcher and the requirement "Push trigger gating and cadence"; either can land first, the second one merges that text
+  - change: add-plugin-connector-kit
+    reason: both bump the plugin host API; this connector does not use the kit
+# Changes that are related but impose no order.
+related:
+  - change: add-ntfy-push-transport
+  - change: add-plugin-connector-kit
+  - change: add-oauth-key-sync-service

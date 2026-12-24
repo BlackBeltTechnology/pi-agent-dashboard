@@ -94,6 +94,8 @@ export default defineConfig({
       "packages/path-containment-guard",
       "packages/mockup-loop",
       "packages/nano-banana",
+      // anti-slop: the logo tool behind the anti-slop-logo-identity skill.
+      "packages/anti-slop",
       "packages/craft-apps",
       // blender (change: add-blender-wasm-mcp): headless Blender WASM MCP server; real-runtime suites gated by BLENDER_WASM_E2E=1.
       "packages/blender",

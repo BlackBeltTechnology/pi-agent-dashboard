@@ -90,7 +90,7 @@ describe("list_models registry-readiness discriminator", () => {
     const parsed = parseContent(res);
     expect(parsed.registryReady).toBe(true);
     expect(parsed.models).toHaveLength(1);
-    expect(parsed.models[0].ref).toBe("anthropic/claude-x");
+    expect(parsed.models[0][parsed.columns.indexOf("ref")]).toBe("anthropic/claude-x");
     expect(parsed.reason ?? null).toBeNull();
   });
 

@@ -157,6 +157,40 @@ export function buildModelsResult(
   return { models: rows, registryReady: true };
 }
 
+// ── list_models text format ─────────────────────────────────────────────────
+
+const costOf = (r: ModelRow) => r.cost as Record<string, unknown> | undefined;
+
+/** Text columns, in order. `provider`/`id` are omitted: `ref` is `provider/id`. */
+const TEXT_COLUMNS: Record<string, (r: ModelRow) => unknown> = {
+  ref: (r) => r.ref,
+  contextWindow: (r) => r.contextWindow,
+  reasoning: (r) => r.reasoning,
+  input: (r) => r.input?.join(","),
+  costInput: (r) => costOf(r)?.input,
+  costOutput: (r) => costOf(r)?.output,
+  costCacheRead: (r) => costOf(r)?.cacheRead,
+  costCacheWrite: (r) => costOf(r)?.cacheWrite,
+  costTiers: (r) => costOf(r)?.tiers,
+  custom: (r) => r.custom,
+  excludedReason: (r) => r.excludedReason,
+};
+
+/**
+ * Render the result as compact columnar JSON, one model per line. Pretty-printed
+ * rows cost ~48 KB of context for ~120 models; this form costs about a quarter.
+ * context-mode still replaces any tool output over 4096 B, so with it installed
+ * `list_models` must also be in the `contextMode.excludeTools` pi setting. A column no row defines is dropped; a value missing
+ * from one row is `null`. The tool's `details` keeps the full `ModelRow` objects.
+ */
+export function formatModelsResult(result: ModelsResult): string {
+  const { models, ...envelope } = result;
+  const columns = Object.entries(TEXT_COLUMNS).filter(([, get]) => models.some((r) => get(r) !== undefined));
+  const head = JSON.stringify({ ...envelope, columns: columns.map(([name]) => name) }).slice(0, -1);
+  const rows = models.map((r) => JSON.stringify(columns.map(([, get]) => get(r))));
+  return `${head},"models":[${rows.length > 0 ? `\n${rows.join(",\n")}\n` : ""}]}`;
+}
+
 // ── Registration ─────────────────────────────────────────────────────────────
 
 export function registerRoleModelTools(pi: ExtensionAPI, deps: RoleModelToolsDeps): void {
@@ -165,7 +199,7 @@ export function registerRoleModelTools(pi: ExtensionAPI, deps: RoleModelToolsDep
     name: "list_models",
     label: "List Models",
     description:
-      "List the assignable model catalogue from this session's registry (including custom providers). Before reading, it automatically resyncs the registry from global config (~/.pi/agent/providers.json, models.json, stored credentials) so out-of-band changes are seen; it never writes config. This matches the human Model Selector except that the Selector also applies settings `enabledModels`. Each row carries a `ref` (\"provider/id\") assignable via update_roles. Pass `annotated: true` to also include models excluded for lack of credentials (each with an `excludedReason`). Independent of roles — works even when no roles are configured. The result also carries `registryReady`: when `false` the in-process registry is not yet hydrated (empty `models` + a `reason`) — retry shortly, do NOT conclude no models exist. When `registryReady` is `true` and `models` is unexpectedly empty, try `annotated: true` to reveal `no-credential`/`oauth-incompatible` exclusions. An optional `refreshErrors` ([{provider, message}]) names providers whose catalogue refresh failed; their models may be stale or missing.",
+      "List the assignable model catalogue from this session's registry (including custom providers). Before reading, it automatically resyncs the registry from global config (~/.pi/agent/providers.json, models.json, stored credentials) so out-of-band changes are seen; it never writes config. This matches the human Model Selector except that the Selector also applies settings `enabledModels`. The text result is columnar JSON: `columns` names the fields and each `models` entry is an array in that order (costs are USD per million tokens). The `ref` column (\"provider/id\") is assignable via update_roles. Pass `annotated: true` to also include models excluded for lack of credentials (adds an `excludedReason` column). Independent of roles — works even when no roles are configured. The result also carries `registryReady`: when `false` the in-process registry is not yet hydrated (empty `models` + a `reason`) — retry shortly, do NOT conclude no models exist. When `registryReady` is `true` and `models` is unexpectedly empty, try `annotated: true` to reveal `no-credential`/`oauth-incompatible` exclusions. An optional `refreshErrors` ([{provider, message}]) names providers whose catalogue refresh failed; their models may be stale or missing.",
     parameters: Type.Object({
       annotated: Type.Optional(
         Type.Boolean({
@@ -204,7 +238,7 @@ export function registerRoleModelTools(pi: ExtensionAPI, deps: RoleModelToolsDep
         if (refreshErrors.length > 0) result.refreshErrors = refreshErrors;
       }
       return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        content: [{ type: "text", text: formatModelsResult(result) }],
         details: result,
       };
     },

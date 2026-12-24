@@ -6,7 +6,7 @@ Blocked by: none
 
 - [ ] 1.1 Add `packages/shared/src/extension-manifest.ts` (`ExtKind`, `ManifestEntry`, `ExtensionManifest`, `ExclusionReason`, `canonicalManifestJson`, `computeManifestHash`) with unit tests proving hash stability under entry reordering and hash change on pin/filter/containerPath change; verify `npm test -- extension-manifest` passes
 - [ ] 1.2 Extend `packages/shared/src/worker-protocol.ts` additively: `worker_hello.capabilities.extensionProvisioning`, `worker_hello.extensionCache {artifacts ≤512, sets ≤64}`, `worker_spawn.extensionManifest?` + `worktreeInitTrustedHash?`, `worker_task_status` phase `provisioning` with `entries[]` and `startupStderr?`; validator tests (seam: worker-protocol validators) prove old frames without these fields still parse and over-long lists are rejected
-- [ ] 1.3 Add `resource_provenance` bridge→server message type to `packages/shared/src/protocol.ts` and register routes `GET /api/worker/tasks/:taskId/extensions/:artifactId` (worker device) and `POST /api/worker/extension-manifest` (tier `control`) in `packages/shared/src/route-tiers.ts`; verify route-tier tests cover both entries
+- [ ] 1.3 Add `resource_provenance` bridge→server message type to `packages/shared/src/protocol.ts` and register routes `GET /api/worker/tasks/:taskId/extensions/:artifactId` (worker device) and `POST /api/worker-tasks/extension-manifest` (tier `control`) in `packages/shared/src/route-tiers.ts`; verify route-tier tests cover both entries
 - [ ] 1.4 Update `packages/shared/src/AGENTS.md` rows for the new/changed files and verify `kb dox lint` is clean
 
 ## 2. Server extension manifest resolver and preview endpoint
@@ -16,7 +16,7 @@ Blocked by: 1
 - [ ] 2.1 Implement `packages/server/src/worker/extension-manifest-resolver.ts` `resolveExtensionManifest(cwd, opts)`: reads both settings scopes (string + object `source`, filters, top-level `extensions`/`skills`/`prompts`, `dashboardPluginBridges`, `_dashboardManagedPackages`), auto-discovered user dirs, applies pi identity/precedence via `sourcesMatch` + realpath; fixture tests (seam: `resolveExtensionManifest`) cover project-replaces-user, relative user path, `-builtin:mcp`, filter verbatim preservation
 - [ ] 2.2 Classify kinds (`npm` pin from installed `package.json`, `git` commit, `local-in-repo` by realpath containment in the cwd's git toplevel, `local-external` grouped by enclosing toplevel, `dir`, `skill`, `image-provided` for `@blackbelt-technology/pi-dashboard-extension`) and detect `containsNative`; fixture tests assert one artifact for many packages from one external repo and bridge marked `image-provided`
 - [ ] 2.3 Apply exclusions `platform_unsupported` (npm `os` field), `unresolvable`; content-hash memo keyed by (realpath, mtime, size) / (`HEAD`, index mtime, porcelain hash); test proves unchanged re-resolve does no hashing and no network, and a benchmark test asserts ≤ 300 ms p95 on a fixture of 50 entries
-- [ ] 2.4 Add `POST /api/worker/extension-manifest` handler returning manifest + `manifestHash` (no contents); route tests prove control tier allowed, observe tier 403, and no worker contact
+- [ ] 2.4 Add `POST /api/worker-tasks/extension-manifest` handler returning manifest + `manifestHash` (no contents); route tests prove control tier allowed, observe tier 403, and no worker contact
 - [ ] 2.5 Update `packages/server/src/worker/AGENTS.md` rows and verify `kb dox lint` clean
 
 ## 3. Secret and state exclusion policy

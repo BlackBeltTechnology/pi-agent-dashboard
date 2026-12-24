@@ -18,7 +18,7 @@ The anti-slop package SHALL ship an upstream provenance record naming the source
 - **THEN** the provenance record is incomplete and verification fails
 
 ### Requirement: Package declares every shipped skill
-The package manifest SHALL list exactly the skill directories it ships: `anti-slop-frontend`, `anti-slop-redesign`, `anti-slop-image-direction`, `anti-slop-brandkit`. Each SHALL have frontmatter that passes the repository skill-frontmatter guard.
+The package manifest SHALL list exactly the skill directories it ships: `anti-slop-frontend`, `anti-slop-redesign`, `anti-slop-image-direction`, `anti-slop-brandkit`, `anti-slop-logo-identity`. Each SHALL have frontmatter that passes the repository skill-frontmatter guard.
 
 #### Scenario: Manifest and directories agree
 - **WHEN** the package manifest's skill list is compared with the skill directories on disk

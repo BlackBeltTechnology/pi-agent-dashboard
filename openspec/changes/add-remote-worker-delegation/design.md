@@ -122,11 +122,12 @@ One line: `GET/POST /api/worker/tasks/:taskId/{bundle,return}` with worker beare
 - Rejected: tar/rsync (no delta, slow), OCI layers (heavy, no merge story), pushing to a shared remote (needs remote credentials on workers and leaks dirty state).
 
 ### D5 Device kind `worker` confines the bearer
-One line: optional `kind?: "worker"` on `PairedDevice` (absent = ordinary); the auth plugin refuses a worker bearer outside `/api/ws-ticket` (scopes `worker`,`bridge`), `/api/worker/*` and `POST /api/pair/challenge` with 403 `worker_route_not_allowed`, so a stolen worker token cannot spawn or read sessions.
+One line: optional `kind?: "worker"` on `PairedDevice` (absent = ordinary); the auth plugin refuses a worker bearer outside `/api/ws-ticket` (scopes `worker`,`bridge`), `/api/worker/*` and `POST /api/pair/challenge` with 403 `worker_route_not_allowed`, so a stolen worker token cannot spawn, read sessions, merge or push. The prefix is reserved: `/api/worker/*` holds ONLY routes a worker calls for its own tasks. Every operator action on a task lives under `/api/worker-tasks/*`, which refuses worker bearers. A route-table test fails when a route under `/api/worker/*` accepts a non-worker device or skips the owner check.
 
 ### D6 Relay endpoint per task; container holds `relay-placeholder`
-- macOS/Windows (Docker Desktop): per-task loopback TCP listener reached as `host.docker.internal:<port>`.
-- Linux: per-task user-defined network `pi-task-<taskId>`; relay listens on that network's gateway IP; container `--add-host pi-relay:<gw>`. Only that task's container is on the network.
+- macOS/Windows (OrbStack, Docker Desktop): the daemon listens on a loopback TCP port. Only the sidecar dials it, as `host.docker.internal:<port>`; the task container dials `pi-relay`.
+- Linux: per-task network `pi-task-<taskId>` without a host-side gateway address (D15). A forwarder sidecar named `pi-relay` is the only other member and pipes to the daemon over a mounted unix socket. The daemon applies the allowlist and holds the bearer; the sidecar holds no secret.
+- The sidecar binds only its address on the task network, never `0.0.0.0`. On OrbStack and Docker Desktop it also sits on the default bridge, and a wildcard listener was reachable from unrelated containers there.
 - Deviation from the contract's "unix-socket relay on Linux": the bridge treats `ws+unix:` and loopback endpoints as local and uses the local-credential path, not tickets (`isRemoteEndpoint`), so a socket relay would need a bridge change; the per-task network gives the same per-task isolation with an unchanged bridge.
 - Residual exposure (Docker Desktop loopback) is bounded by D5 + the register gate: a stray local process can at most mint bridge tickets that cannot register without a live task's spawn token.
 - Allowlist: `POST /api/ws-ticket` (body scope must be `bridge`) + WS upgrade; else 403 `relay_path_not_allowed`. No identity endpoint is needed: the container bridge has no pin store (cause `unpinned-legacy`, logged), the worker is the pinning party (D7).
@@ -144,7 +145,7 @@ One line: arm `armSpawnWatchdog` with the same config read when `worker_task_sta
 One line: `worker-task-store` writes `~/.pi/dashboard/workers/tasks.json` atomically (tmp + rename) on every state change; on hello the server diffs reported task ids vs stored: unknown-on-server → `worker_stop`; missing-on-worker → `lost`; reconnect grace default 120 s before `disconnected` → `lost`.
 
 ### D11 Review on refs, not host worktrees
-One line: add ref-mode variants in `git-operations.ts` (diff-stat `snap..worker`, push `refs/worker/<id>:refs/heads/<branch>`, PR via `gh` with that head, merge = `git merge` of the ref in the source checkout with the existing dirty-tree guards) exposed as `/api/worker/tasks/:taskId/{diff-stat,merge,push,pr}` with the tiers of `/api/git/worktree/*` (observe/control).
+One line: add ref-mode variants in `git-operations.ts` (diff-stat `snap..worker`, push `refs/worker/<id>:refs/heads/<branch>`, PR via `gh` with that head, merge = `git merge` of the ref in the source checkout with the existing dirty-tree guards) exposed as `/api/worker-tasks/:taskId/{diff-stat,merge,push,pr}` (operator prefix, D5) with the tiers of `/api/git/worktree/*` (observe/control).
 
 ### D12 Scheduler
 One line: filter online ∧ free slot ∧ runtime; sort by (has base sha in heads) desc, used/total asc, worker id; named target never falls back.
@@ -154,6 +155,30 @@ One line: `--init -u pi --cpus/--memory` from worker config (default 2 / 4g), `-
 
 ### D14 Session placement
 One line: the session's reported cwd is the worker path; the server links session ↔ task on register and the client groups it under `task.hostCwd` with a worker badge.
+
+### D15 Default-deny egress through the worker (durable)
+- Context: S6 ran next to production services. From Docker's default network the container reached the node's SSH port, cluster ports and the internet. From an isolated network it reached only the worker.
+- Choice:
+  - The task container joins only its task network, which is internal and has no host-side gateway address (Docker, OrbStack: `--internal` plus `com.docker.network.bridge.gateway_mode_ipv4=isolated`).
+  - Outbound HTTPS goes through a CONNECT proxy in the daemon, reached over the same sidecar as the relay. It matches exact `host:port` entries, refuses IP literals, and refuses names that resolve to loopback, private or link-local addresses.
+  - The default list is the hosts of the configured model providers. An operator extends it on the worker (`start --allow-egress <host:port>`). Neither the repository nor the server can extend it.
+  - At start the daemon runs a probe container against the host and the default gateway. A reachable target means zero slots and `egress_not_isolated`.
+  - OrbStack and Docker Desktop: the sidecar also joins the default bridge to reach the daemon's loopback port. The task container does not.
+- Evidence: on OrbStack 2.2.5 (Docker 29.8.2) a task container reached only `pi-relay`; the Mac (including `host.orb.internal`), its LAN address, the internet, external DNS and another task's sidecar were unreachable. Echo p50 0.12 ms, 1.9 GB/s, a 90 s idle connection survived. Docker Desktop 29.1.3: host and internet blocked and relay reachable; cross-task and idle not measured. S6 proved the isolated network on Linux with a containerized worker, not a sidecar.
+- Unproven: the unix-socket sidecar on Linux, podman, and the egress proxy through a sidecar (task 10.0).
+- Rejected: host firewall rules (need root, differ per distribution, risky on shared hosts); a plain `--internal` network (its gateway address still exposes host services); open egress with a warning.
+
+### D16 Project toolchain = operator-chosen image (durable)
+- Context: in S6 the agent fixed a Python bug but could not run the test, because the image has no `python3`.
+- Choice:
+  - The server keeps an operator-set `{image, requiredTools[]}` per `repoKey` (Settings › Workers) and sends it in `worker_spawn`. Absent means the worker's default image.
+  - The worker runs only its default image or one named by `start --allow-image <ref>`; else `image_not_allowed`.
+  - Before `running` the worker checks that `pi` and the bridge file exist (`image_incompatible`) and that every required tool resolves (`toolchain_missing`).
+  - Project images derive from the default image. The docs page shows a short example.
+- Rejected: building the repository's Dockerfile on the worker (runs repo code with network access and build privileges; follow-up); one large image with every toolchain; letting the agent install tools (non-root, read-only, no package-mirror egress).
+
+### D17 Worker files must be writable by the agent user
+One line: the container user (uid 1000 in the default image) must own the worktree and cache, so `start` checks write access to `<workerHome>` with a probe container and exits with `worker_home_not_writable` instead of failing at the first commit (S6: a work folder below `/root` failed with `EACCES`).
 
 ## Failure modes
 
@@ -167,11 +192,14 @@ One line: the session's reported cwd is the worker path; the server links sessio
 | Slot leak | Slot authority = worker hello (truth on reconnect) + server task state; prepare timeout, stop timeout (default 30 s → `lost`) and reconcile all free slots; worker sweeps labelled orphan containers at start. |
 | Host repo moved/deleted | Return ingest answers 410 `source_repo_missing`; worker keeps worktree until stop. |
 | Return not descendant | 422 `return_not_descendant`. |
+| Egress isolation probe fails | Worker advertises zero slots with `egress_not_isolated`; no task starts. |
+| Image not allowed or unusable | `failed` with `image_not_allowed`, `image_incompatible` or `toolchain_missing` (names the tools); slot freed. |
 
 ## Risks / Trade-offs
 
 - [Container escape → worker machine] → non-root, no socket, no-new-privileges, cgroup limits; VM backend is a follow-up; worker machines should be dedicated.
-- [YOLO agent exfiltrates mounted model key] → accepted: keys are worker-local and scoped by the operator; container never sees dashboard credentials.
+- [YOLO agent exfiltrates mounted model key] → reduced: default-deny egress (D15) leaves only the relay and allowed hosts, but the agent can still write the key into a commit or transcript. Keys are worker-local and scoped by the operator; the container never sees dashboard credentials.
+- [Allowed host used as an exfiltration channel] → accepted: the proxy filters by host and port, not content. The operator owns the list.
 - [Docker Desktop loopback relay reachable by other local processes] → register gate + worker-confined bearer (D5/D6).
 - [Untrusted return bundles] → verify, size cap, ancestry check, fetch only one ref into `refs/worker/*`, never checkout, hooks irrelevant (fetch runs no hooks).
 - [Worktree add dominates warm time (4.1–4.9 s)] → budget 5 s is tight; measured as a task gate; sparse checkout / pre-warmed pool are follow-ups if it regresses.
@@ -187,6 +215,7 @@ One line: the session's reported cwd is the worker path; the server links sessio
 
 ## Seams under test
 
+- Egress proxy and image check on the runtime adapter seam, plus a real-container probe — catches allowlist, IP-literal and private-address bypass, missing tools; misses exfiltration through allowed hosts.
 - `POST /api/ws-ticket` + `/ws/worker` upgrade (server HTTP/WS via fastify inject + ws client) — catches scope/kind gating and wrong-scope refusal; misses tunnel/TLS behaviour.
 - `worker-protocol.ts` frame codec (new: single typed definition shared by server and worker) — catches version/shape drift; misses timing.
 - `worker-ws-handler` driven by a fake worker socket — catches hello/ack, heartbeat expiry, reconcile, stop queueing; misses real containers.

@@ -12,6 +12,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **Logo and brand identity skill** (`anti-slop-logo-identity` in `@blackbelt-technology/anti-slop-frontend`): takes a logo from brief to final files with a blind reading test and a decision point before colour, and covers brand font choice and the brand guide.
 - **Git-native ticket format** (add-ticket-common-format): new package `@blackbelt-technology/tix-api` with the JSON Schemas, repo templates and a pure format core (`checkTree`, `regenerate`, `readFolderState`, …) for a `tickets/` folder committed next to the code. Published by hand, not by CI.
 - **Board reads in `tix-api`** (add-ticket-api-board-reads): `board({ keys? })` returns the workflow config and one record per ticket from one read, `preview(key)` a shortened ticket for one too large to show. Whole-tree reads run 32 at a time. A search snippet no longer cuts an emoji in half.
 - **`ticket_handling` agent tool** (add-ticket-handling-tool): new package `@blackbelt-technology/pi-dashboard-ticket-cycle-extension`. Its submodule `ticket_search` finds tickets of a `tickets/` tree by words or key, with filters on their current state. No kb setup needed; `TIX_ROOT` selects a tree outside git.
@@ -25,6 +26,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Automation run sessions are named after the automation and its start time** (`nightly 2026-01-05 07:03`, server-local time), so runs of the same automation can be told apart.
 - **Google accounts: nothing is preselected when you connect an account.** Gmail, Calendar and Drive used to be ticked; now you tick the products the agent may use, and **Continue with Google** stays disabled until you do.
 - **BREAKING (REST):** package routes no longer answer the busy `409`. `/api/packages/{install,remove,update}` answer `202 { operationId, position, deduped? }`; `move` / `reset-to-npm` add `operationId` and `position`. `/api/pi-core/update`, `/api/packages/cleanup`, `/api/addons/:id/toggle` and `/api/runtime/update` wait in the queue instead of failing busy. (rework-addons-browse-tab)
 - **BREAKING (WS):** `package_operation_complete` no longer carries `sessionsReloaded` (the drain reload reports through `package_queue_drained`) and gains `cancelled?`. `pi_core_update_complete` is unchanged. (rework-addons-browse-tab)
@@ -47,6 +49,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- With an `openspec` CLI too old for `status --all`, a change without `.openspec.yaml` now follows the project's default schema, so its `dependencies` artifact is no longer missing.
 - AgentControl wait card: a running agent row with a long title (an agent's full description) now truncates with a tooltip instead of overflowing the card and adding a horizontal scrollbar.
 - Path gate: a session resumed from outside its default folder (pi 1.8.0 reports the cwd's default session directory) can read its own transcript folder without a prompt; the gate's roots refresh once pi lazily creates the session directory. (update-pi-core-1-8-adopt-apis)
 - **macOS update ZIP packaging.** Each macOS build now ships a per-arch update ZIP (`PI-Dashboard-<version>-<arch>.zip`) next to the DMG, and `latest-mac.yml` lists it. Before, Macs found new releases but could never install them (`ERR_UPDATER_ZIP_FILE_NOT_FOUND`). In-app installation on macOS still needs Developer-ID-signed builds (the separate `macos-notarization` change); until then Squirrel.Mac rejects the update and the new dialog says so. The release fails before publishing if the macOS metadata misses a ZIP or carries a wrong hash, size or version. A failed update after you click **Download** now shows a dialog with the cause, the log path and a link to the Releases page instead of doing nothing.

@@ -80,6 +80,39 @@ The container SHALL receive `PI_DASHBOARD_TOKEN=relay-placeholder` and dashboard
 - **WHEN** `docker inspect` (or `podman inspect`) is run on a task container
 - **THEN** no environment variable or argument SHALL contain the worker bearer or a provider key
 
+### Requirement: Task containers have default-deny egress
+A task container SHALL reach only its relay and its egress proxy. The proxy SHALL allow only exact `host:port` entries from the worker's allowlist, which defaults to the configured model provider hosts and which only the worker's operator can extend. It SHALL refuse IP literals and names that resolve to loopback, private or link-local addresses.
+
+#### Scenario: Host and local network blocked
+- **WHEN** a task container connects to the worker machine, its local network or an internet host directly
+- **THEN** the connection SHALL fail
+
+#### Scenario: Only listed hosts through the proxy
+- **WHEN** a task container asks the proxy for a host that is not listed
+- **THEN** the proxy SHALL answer 403 and the daemon SHALL log the host
+
+#### Scenario: Isolation not proven
+- **WHEN** the start-up probe container can reach the worker machine
+- **THEN** the daemon SHALL advertise zero slots with reason `egress_not_isolated`
+
+### Requirement: Worker checks the project image before the agent starts
+The worker SHALL run only its default image or an image its operator allowed. Before reporting `running` it SHALL check that the image provides `pi`, the bridge and every required tool of the task.
+
+#### Scenario: Image not allowed
+- **WHEN** a spawn names an image the worker's operator did not allow
+- **THEN** the task SHALL fail with `image_not_allowed` and nothing SHALL be pulled
+
+#### Scenario: Missing tool
+- **WHEN** a task requires `python3` and the image has none
+- **THEN** the task SHALL fail with `toolchain_missing` naming `python3`, before any prompt is sent
+
+### Requirement: Worker home is writable by the agent user
+On `start` the daemon SHALL verify that the container user can write under `<workerHome>`, and SHALL exit with `worker_home_not_writable` when it cannot.
+
+#### Scenario: Work folder not reachable
+- **WHEN** `<workerHome>` lies below a directory the container user cannot enter
+- **THEN** `start` SHALL exit non-zero with `worker_home_not_writable`
+
 ### Requirement: Relay forwards only the bridge's dashboard calls
 Each task SHALL get its own relay endpoint (on Linux reachable only from that task's container network, elsewhere a loopback TCP port). The relay SHALL forward `POST /api/ws-ticket` with the worker bearer substituted and forward the bridge WebSocket to the dashboard's `/ws/bridge`. Every other request SHALL be answered 403 `relay_path_not_allowed`.
 
@@ -133,7 +166,7 @@ The daemon SHALL persist its identity, server pin, slots and live tasks under `<
 - **THEN** the daemon SHALL remove it and its worktree
 
 ### Requirement: Worker CLI
-`pi-dashboard-worker` SHALL provide `pair <url>`, `start [--slots N] [--runtime docker|podman]` and `status`. `status` SHALL print pairing target and fingerprint, connection state, slots, tasks and cached repo keys, and SHALL work while the daemon is stopped.
+`pi-dashboard-worker` SHALL provide `pair <url>`, `start [--slots N] [--runtime docker|podman] [--allow-egress <host:port>] [--allow-image <ref>]` and `status`. `status` SHALL print pairing target and fingerprint, connection state, slots, tasks and cached repo keys, and SHALL work while the daemon is stopped.
 
 #### Scenario: Status without daemon
 - **WHEN** `pi-dashboard-worker status` runs and no daemon is running

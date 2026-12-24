@@ -3,17 +3,18 @@
  * reconciliation behaviour added by change `fix-pi-flows-end-to-end`
  * Group 1.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  registerPluginBridge,
   deregisterPluginBridge,
-  reconcilePluginBridgePackages,
   ensurePackageEntry,
-  removePackageEntry,
   listManagedPackageOwnership,
+  reconcilePluginBridgePackages,
+  registerPluginBridge,
+  removePackageEntry,
 } from "../plugin-bridge-register.js";
 
 let tmpDir: string;
@@ -167,55 +168,97 @@ describe("deregisterPluginBridge dual-remove", () => {
 });
 
 describe("reconcilePluginBridgePackages", () => {
+  /** Reconcile only adds bridges whose file exists. */
+  function bridgeFile(name: string): string {
+    const p = path.join(tmpDir, name);
+    fs.writeFileSync(p, "// bridge");
+    return p;
+  }
+
   it("adds missing packages[] entry for pre-existing dashboardPluginBridges key", () => {
+    const bridge = bridgeFile("bridge.js");
     writeSettings({
-      dashboardPluginBridges: { "dashboard-demo": "/abs/bridge.js" },
+      dashboardPluginBridges: { "dashboard-demo": bridge },
       packages: ["/user/pkg"],
     });
     const summary = reconcilePluginBridgePackages({ homedir });
     expect(summary).toEqual([
-      { pluginId: "demo", bridgePath: "/abs/bridge.js", action: "added" },
+      { pluginId: "demo", bridgePath: bridge, action: "added" },
     ]);
     const s = readSettings();
-    expect(s.packages).toContain("/abs/bridge.js");
+    expect(s.packages).toContain(bridge);
     expect(
-      (s._dashboardManagedPackages as Record<string, string>)["/abs/bridge.js"],
+      (s._dashboardManagedPackages as Record<string, string>)[bridge],
     ).toBe("dashboard-demo");
   });
 
   it("is idempotent — second run produces no mutation", () => {
+    const bridge = bridgeFile("bridge.js");
     writeSettings({
-      dashboardPluginBridges: { "dashboard-demo": "/abs/bridge.js" },
+      dashboardPluginBridges: { "dashboard-demo": bridge },
     });
     reconcilePluginBridgePackages({ homedir });
     const summary = reconcilePluginBridgePackages({ homedir });
     expect(summary).toEqual([
-      { pluginId: "demo", bridgePath: "/abs/bridge.js", action: "already" },
+      { pluginId: "demo", bridgePath: bridge, action: "already" },
     ]);
   });
 
   it("env escape hatch produces empty summary and no writes", () => {
+    const bridge = bridgeFile("bridge.js");
     process.env.PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE = "1";
     writeSettings({
-      dashboardPluginBridges: { "dashboard-demo": "/abs/bridge.js" },
+      dashboardPluginBridges: { "dashboard-demo": bridge },
     });
     const summary = reconcilePluginBridgePackages({ homedir });
     expect(summary).toEqual([]);
     const s = readSettings();
-    expect(s.packages ?? []).not.toContain("/abs/bridge.js");
+    expect(s.packages ?? []).not.toContain(bridge);
   });
 
   it("preserves user packages while reconciling multiple managed bridges", () => {
+    const x = bridgeFile("x.js");
+    const y = bridgeFile("y.js");
     writeSettings({
       dashboardPluginBridges: {
-        "dashboard-x": "/abs/x.js",
-        "dashboard-y": "/abs/y.js",
+        "dashboard-x": x,
+        "dashboard-y": y,
       },
       packages: ["/user/a", { source: "/user/b" }],
     });
     reconcilePluginBridgePackages({ homedir });
     const s = readSettings();
-    expect(s.packages).toEqual(["/user/a", { source: "/user/b" }, "/abs/x.js", "/abs/y.js"]);
+    expect(s.packages).toEqual(["/user/a", { source: "/user/b" }, x, y]);
+  });
+
+  it("skips a bridge whose file is missing, warns, and still heals the others", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const live = bridgeFile("live.js");
+    const gone = path.join(tmpDir, "gone.js");
+    writeSettings({
+      dashboardPluginBridges: { "dashboard-gone": gone, "dashboard-live": live },
+      packages: ["/user/pkg"],
+    });
+    const summary = reconcilePluginBridgePackages({ homedir });
+    expect(summary).toEqual([
+      { pluginId: "gone", bridgePath: gone, action: "missing" },
+      { pluginId: "live", bridgePath: live, action: "added" },
+    ]);
+    const s = readSettings();
+    expect(s.packages).toEqual(["/user/pkg", live]);
+    expect(s._dashboardManagedPackages).toEqual({ [live]: "dashboard-live" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(gone);
+    warn.mockRestore();
+  });
+
+  it("does not write settings.json when the only bridge is missing", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeSettings({ dashboardPluginBridges: { "dashboard-gone": path.join(tmpDir, "gone.js") } });
+    const before = fs.readFileSync(settingsPath(), "utf-8");
+    reconcilePluginBridgePackages({ homedir });
+    expect(fs.readFileSync(settingsPath(), "utf-8")).toBe(before);
+    warn.mockRestore();
   });
 });
 

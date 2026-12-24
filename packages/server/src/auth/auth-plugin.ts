@@ -145,6 +145,9 @@ const STATE_COOKIE = "pi_dash_oauth_state";
 /** The only sink paths that skip the OAuth gate (exact match; see the `onRequest` hook). */
 const CSP_SINK_PATHS: ReadonlySet<string> = new Set(CSP_REPORT_POLICIES.map(cspReportPath));
 
+/** The MCP endpoints (mcp-server plugin): each verifies its own bearer token on every request. */
+const MCP_PATHS: ReadonlySet<string> = new Set(["/mcp", "/mcp/observe", "/mcp/control"]);
+
 /** Domain-separated key for the OAuth state cookie (never the JWT key). */
 function stateKey(secret: string): Buffer {
   return crypto.createHmac("sha256", secret).update("pi-dashboard/oauth-state/v1").digest();
@@ -679,6 +682,18 @@ export async function registerAuthPlugin(
     // Exactly `POST` on the three policy paths (query ignored) — no prefix match, nothing else widens.
     // See change: harden-cors-and-csp-reporting (D8).
     if (request.method === "POST" && CSP_SINK_PATHS.has(request.url.split("?", 1)[0] ?? "")) return;
+
+    // Skip the MCP endpoints for a genuinely-local caller: a pi session presents a per-session token that
+    // only the plugin can verify, not local proof (hence no `localTrust` here). Exactly `POST` on the exact paths; a relayed or off-box caller stays
+    // behind sign-in (a paired device already passed the bearer hook). The request stays UNauthenticated.
+    // See change: fix-mcp-oauth-gate.
+    if (
+      request.method === "POST" &&
+      MCP_PATHS.has(request.url.split("?", 1)[0] ?? "") &&
+      isLocallyTrusted({ ip: request.ip, headers: request.headers as Record<string, unknown> })
+    ) {
+      return;
+    }
 
     // Skip PUBLIC device-facing pairing routes (a pairing device has no
     // credential yet; these are gated by the one-time code + approval).
