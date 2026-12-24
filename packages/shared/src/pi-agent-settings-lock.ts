@@ -24,7 +24,8 @@ const _lockfile = _require("proper-lockfile") as typeof import("proper-lockfile"
 /** Async fs surface of the locked write path; injectable so failure paths are testable. */
 export interface PiSettingsFs {
   readFile: (path: string) => Promise<string>;
-  writeFile: (path: string, data: string) => Promise<void>;
+  /** `mode` applies when the file is created. */
+  writeFile: (path: string, data: string, mode?: number) => Promise<void>;
   rename: (from: string, to: string) => Promise<void>;
   chmod: (path: string, mode: number) => Promise<void>;
   stat: (path: string) => Promise<{ mode: number }>;
@@ -37,7 +38,7 @@ export interface PiSettingsFs {
 
 const defaultFs: PiSettingsFs = {
   readFile: (p) => fsp.readFile(p, "utf-8"),
-  writeFile: (p, d) => fsp.writeFile(p, d, "utf-8"),
+  writeFile: (p, d, mode) => fsp.writeFile(p, d, { encoding: "utf-8", mode }),
   rename: (a, b) => fsp.rename(a, b),
   chmod: (p, m) => fsp.chmod(p, m),
   stat: (p) => fsp.stat(p),
@@ -257,12 +258,12 @@ async function readCurrent(path: string, fs: PiSettingsFs): Promise<string | nul
   }
 }
 
-/** tmp file in the target's directory + chmod to the target's mode + `rename`. */
+/** Owner-only tmp file in the target's directory + chmod to the target's mode + `rename`. */
 async function replaceAtomically(path: string, text: string, existed: boolean, fs: PiSettingsFs): Promise<void> {
   const target = await resolveWriteTarget(path, fs);
   const tmp = join(dirname(target), `.${randomBytes(6).toString("hex")}.settings.tmp`);
   try {
-    await fs.writeFile(tmp, text);
+    await fs.writeFile(tmp, text, existed ? 0o600 : undefined);
     if (existed) {
       try {
         await fs.chmod(tmp, (await fs.stat(target)).mode & 0o7777);

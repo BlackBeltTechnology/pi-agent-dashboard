@@ -532,6 +532,25 @@ describe("pi-agent-settings", () => {
       expect(JSON.parse(readFileSync(real, "utf-8"))).toEqual({ steeringMode: "all" });
     });
 
+    // See change: harden-settings-temp-file.
+    it.skipIf(process.platform === "win32")("the temp file is owner-only before it gets the target's mode", async () => {
+      seed({ a: 1 });
+      chmodSync(file, 0o644);
+      const modes: number[] = [];
+      const res = await withPiSettingsLock(() => ({ value: 0, write: "{}\n" }), {}, {
+        ...deps,
+        fs: {
+          chmod: async (p, m) => {
+            modes.push(statSync(p).mode & 0o777);
+            chmodSync(p, m);
+          },
+        },
+      });
+      expect(res.ok).toBe(true);
+      expect(modes).toEqual([0o600]);
+      expect(statSync(file).mode & 0o777).toBe(0o644);
+    });
+
     it("E32 file mode is preserved", async () => {
       seed({});
       chmodSync(file, 0o600);
