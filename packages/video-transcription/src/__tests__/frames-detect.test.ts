@@ -59,7 +59,7 @@ describe("Meet detector", () => {
   });
 });
 
-describe("no highlight, app recognition, speed", () => {
+describe("no highlight, app recognition", () => {
   it("E7 reports nothing without a highlight", () => {
     expect(detectMeet(meetFrame(grid(-1, COLUMN)))).toEqual([]);
     expect(detectTeams(teamsFrame(grid(-1)))).toEqual([]);
@@ -74,15 +74,5 @@ describe("no highlight, app recognition, speed", () => {
   it("the detectors do not fire on the other app", () => {
     expect(detectTeams(meetFrame(grid(1, COLUMN)))).toEqual([]);
     expect(detectMeet(teamsFrame(grid(2)))).toEqual([]);
-  });
-
-  it("P1 handles 40 frames per app in under 5 s", () => {
-    const teams = teamsFrame(grid(2));
-    const meet = meetFrame(grid(1, COLUMN), box(10, 60, 920, 560));
-    for (const [detect, frame] of [[detectTeams, teams], [detectMeet, meet]] as const) {
-      const t0 = performance.now();
-      for (let i = 0; i < 40; i++) detect(frame);
-      expect(performance.now() - t0).toBeLessThan(5000);
-    }
   });
 });

@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runVoiceId } from "../voiceid.js";
 import {
   addRecordingContributions,
   centre,
@@ -26,7 +27,6 @@ import {
   saveLibrary,
   withStoreLock,
 } from "../voiceprint.js";
-import { runVoiceId } from "../voiceid.js";
 
 const tmpDirs: string[] = [];
 function tmp(): string {
