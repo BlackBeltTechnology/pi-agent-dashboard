@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config";
-import { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";
+// Dependency-free root budget-lane module: this project is serial (E16).
+import { BUDGET_TEST_EXCLUDE } from "../../vitest.budget-exclude";
 
 export default defineConfig({
   test: {
