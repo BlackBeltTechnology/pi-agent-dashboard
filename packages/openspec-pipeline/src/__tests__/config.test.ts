@@ -6,21 +6,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { IN_PLACE_BASE_REF_MARKER, commandsHashOf } from "../config.ts";
+import { commandsHashOf, IN_PLACE_BASE_REF_MARKER } from "../config.ts";
 import { CONFIG_SCHEMA, toJsonSchema } from "../schema.ts";
 import {
   BASE,
-  HASH_RE,
-  type Json,
-  type Project,
   cfg,
+  HASH_RE,
   installEngDisciplines,
+  type Json,
   makeProject,
   merge,
+  type Project,
   resolved,
   tmpDir,
 } from "./helpers/config-fixture.ts";
-import { PKG_DIR, ensureDist, runCli } from "./helpers/dist.ts";
+import { ensureDist, PKG_DIR, runCli } from "./helpers/dist.ts";
 import { makeGitShim } from "./helpers/git-shim.ts";
 
 const projects: Project[] = [];
