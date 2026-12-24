@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-unknown-key@1.json",
+  "title": "Details of the error unknown-key",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "key": {
+      "type": "string"
+    }
+  }
+}

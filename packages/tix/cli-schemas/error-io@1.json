@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-io@1.json",
+  "title": "Details of the error io",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "errno": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    }
+  }
+}

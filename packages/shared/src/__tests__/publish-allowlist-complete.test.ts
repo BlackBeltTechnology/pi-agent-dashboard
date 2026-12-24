@@ -33,9 +33,9 @@ const WORKFLOW_PATH = path.join(REPO_ROOT, ".github", "workflows", "publish.yml"
 /**
  * Public packages a maintainer publishes by hand (`npm publish` from the
  * package directory); CI never publishes them, so they must NOT be in PACKAGES.
- * See change: add-ticket-common-format (design D1).
+ * See change: add-ticket-common-format (design D1), ticket-handler-cli.
  */
-const MANUAL_PUBLISH = ["@blackbelt-technology/tix-api"];
+const MANUAL_PUBLISH = ["@blackbelt-technology/tix-api", "@blackbelt-technology/tix"];
 
 interface WorkspacePkg {
   dir: string;

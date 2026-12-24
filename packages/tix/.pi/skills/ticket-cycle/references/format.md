@@ -1,8 +1,3 @@
----
-name: ticket-cycle
-description: 'The git-native ticket format under tickets/: layout, events.jsonl, derived files, schemas, config.yaml, validity rules. Use when reading or editing files under tickets/ or explaining a validation diagnostic. Triggers: "ticket format", "events.jsonl", "derived-mismatch", "rename a ticket state".'
----
-
 # Ticket cycle: the format
 
 `tickets/` lives in the repository root only. The package `@blackbelt-technology/tix-api` holds its schemas, templates and the format core that checks it.

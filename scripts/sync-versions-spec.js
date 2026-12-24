@@ -25,3 +25,9 @@ export function isRewritableSemverSpec(spec) {
 	if (typeof spec !== "string" || spec === "") return false;
 	return /^[\^~]?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(spec);
 }
+
+/**
+ * The specifier after the bump. An exact pin stays exact: `@blackbelt-technology/tix` runs with exactly its own
+ * version of `tix-api`. Everything else becomes a caret range. See change: ticket-handler-cli (D1).
+ */
+export const bumpedSpec = (spec, version) => (/^\d/.test(spec) ? version : `^${version}`);

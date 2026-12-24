@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-not-found@1.json",
+  "title": "Details of the error not-found",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "path": {
+      "type": "string"
+    },
+    "change": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

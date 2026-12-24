@@ -89,11 +89,11 @@ describe.skipIf(!CI_SCENARIOS)("tix-api package", () => {
     }
   });
 
-  it("ships every schema, template and skill file, and no source, test or AGENTS.md (E3)", () => {
-    const tracked = execFileSync("git", ["ls-files", "schemas", "templates", ".pi/skills"], { cwd: PKG, encoding: "utf8" })
+  it("ships every schema and template, and no source, test or AGENTS.md (E3)", () => {
+    const tracked = execFileSync("git", ["ls-files", "schemas", "templates"], { cwd: PKG, encoding: "utf8" })
       .split("\n")
       .filter((p) => p && !p.endsWith("AGENTS.md"));
-    expect(tracked).toEqual(expect.arrayContaining(["templates/config.yaml", "templates/frontmatter-binding.yaml", "templates/tickets-guide.md", "templates/gitattributes", "templates/lfsconfig", ".pi/skills/ticket-cycle/SKILL.md"]));
+    expect(tracked).toEqual(expect.arrayContaining(["templates/config.yaml", "templates/frontmatter-binding.yaml", "templates/tickets-guide.md", "templates/gitattributes", "templates/lfsconfig"]));
     expect(files).toEqual(expect.arrayContaining([...tracked, "dist/format/index.js", "dist/format/index.d.ts", "dist/api/index.js", "dist/api/index.d.ts"]));
     expect(files.filter((f) => /AGENTS\.md$|__tests__|^src\/|test-support/.test(f))).toEqual([]);
   });
@@ -103,7 +103,8 @@ describe.skipIf(!CI_SCENARIOS)("tix-api package", () => {
     expect(Object.keys(manifest.dependencies).sort()).toEqual(["ajv", "ajv-formats", "yaml"]);
     expect(manifest.dependencies.yaml).toMatch(/^\d+\.\d+\.\d+$/);
     expect(manifest.peerDependencies).toBeUndefined();
-    expect(manifest.pi.extensions).toBeUndefined();
+    // The skill is in `packages/tix`. See change: ticket-handler-cli.
+    expect(manifest.pi).toBeUndefined();
     const list = execFileSync("npm", ["ls", "--omit=dev", "--all", "--parseable"], { cwd: scratch, env, encoding: "utf8" });
     expect(list).not.toMatch(/pi-dashboard-kb|pi-coding-agent/);
   });
@@ -122,6 +123,6 @@ describe.skipIf(!CI_SCENARIOS)("tix-api package", () => {
     expect(guide).not.toContain("SHALL");
     expect(guide.split("\n").some((l) => l.startsWith("|") && l.includes("ticket_handling") && l.includes("ticket_search"))).toBe(true);
     expect(guide).not.toMatch(/^\| *File *\| *Purpose *\|/m);
-    for (const text of [guide, read(".pi/skills/ticket-cycle/SKILL.md")]) expect(text).toMatch(/DOX[\s\S]*--fix[\s\S]*tickets\//);
+    expect(guide).toMatch(/DOX[\s\S]*--fix[\s\S]*tickets\//);
   });
 });

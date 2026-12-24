@@ -145,6 +145,20 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/tix": {
+      "entry": [
+        "bin/tix.mjs",
+        "src/cli/main.ts",
+        "src/cli/update-check.ts",
+        "test-support/build.ts",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}",
+        "test-support/**/*.ts"
+      ]
+    },
     "packages/ticket-cycle-extension": {
       "entry": [
         "src/index.ts",

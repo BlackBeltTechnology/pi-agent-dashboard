@@ -1,6 +1,6 @@
 # packages/tix-api
 
-Git-native tickets: format core (`src/format/`) + operations (`src/api/`). Library + skill, no pi extension, no kb dependency. Published by hand only.
+Git-native tickets: format core (`src/format/`) + operations (`src/api/`). Library, no skill (moved to `packages/tix`), no pi extension, no kb dependency. Published by hand only.
 Follow-up: DOX must skip `tickets/` trees — https://github.com/BlackBeltTechnology/pi-agent-dashboard/issues/1379.
 
 | File | Purpose |

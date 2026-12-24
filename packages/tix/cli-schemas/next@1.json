@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "next@1.json",
+  "title": "Result of tix next",
+  "type": "object",
+  "required": [
+    "ticket",
+    "warnings"
+  ],
+  "properties": {
+    "ticket": {
+      "anyOf": [
+        {
+          "$ref": "common@1.json#/$defs/ticket"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    }
+  }
+}

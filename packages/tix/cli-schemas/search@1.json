@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "search@1.json",
+  "title": "Result of tix search",
+  "type": "object",
+  "required": [
+    "hits",
+    "notices",
+    "warnings"
+  ],
+  "properties": {
+    "hits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "status",
+          "statusCategory",
+          "assignee",
+          "rank",
+          "field",
+          "snippet"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusCategory": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "enum": [
+              "title",
+              "description",
+              "comments"
+            ]
+          },
+          "snippet": {
+            "type": "string",
+            "description": "Text of the ticket, so untrusted."
+          }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "common@1.json#/$defs/warning"
+      }
+    }
+  }
+}

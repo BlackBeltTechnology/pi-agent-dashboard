@@ -10352,6 +10352,21 @@ No kb dependency. No pi extension.
 Published by hand; not in `publish.yml` `PACKAGES`.
 Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-format.
 
+## CLI Package: tix
+
+`packages/tix` (`@blackbelt-technology/tix`). Bin `tix` → `bin/tix.mjs`. Thin CLI over `tix-api`; no ticket logic. Node `>=22.19.0`.
+- One command = one `tix-api/api` operation. Imports only `tix-api` + `tix-api/api`.
+- `child_process` only in `src/cli/exec.ts` (`interactive` editor, `background` detached Node script). Guard: `src/cli/__tests__/boundary.test.ts`.
+- `main.ts`: `main(line, ctx)` → exit code. `commands.ts` `COMMANDS` table. `context.ts` injects API, env, exec, cwd, clock, streams.
+- `--json`: one envelope per command, `{"v":1,"ok","command","result"|"error"}`. Warnings → stderr.
+- Exit codes: 0 ok, 1 domain error, 2 `usage`, 3 `lock-busy`, 4 `external-tool`, 5 `io`.
+- Result/error JSON Schemas: `cli-schemas/<name>@1.json` (export `./cli-schemas/*`); `common@1.json` beside them. Version 1 adds optional fields only.
+- Root mode: `--root <dir>` / `TIX_ROOT` → `<dir>/tickets/`, no git. `init`, `resolve`, `fetch`, `--base` need git.
+- Outdated check: `update.ts` `outdatedWarning` reads per-user cache, refreshes once per 24 h, never waited for. `update-check.ts` runs as background process: one GET npm dist-tags, 5 s limit, cache file written. Off with `TIX_NO_UPDATE_CHECK=1`, `--root`, CI.
+- Skill `ticket-cycle` lives here: `packages/tix/.pi/skills/ticket-cycle/` (`SKILL.md`, `references/commands.md`, `references/format.md`).
+- Publish: manual, after `tix-api`, same version. `tix-api` dep pinned exact; `scripts/sync-versions.js` keeps pin.
+- See change: ticket-handler-cli.
+
 ## Bundled Package: deck3d
 
 `packages/deck3d` (`@blackbelt-technology/pi-dashboard-deck3d`) — deterministic Markdown → one self-contained offline 3D `deck.html`. Independent CLI + pi skill; not part of dashboard runtime.

@@ -2314,6 +2314,25 @@ importers:
         specifier: ^1.3.6
         version: 1.3.27
 
+  packages/tix:
+    dependencies:
+      '@blackbelt-technology/tix-api':
+        specifier: 0.12.1
+        version: link:../tix-api
+    devDependencies:
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.12.1
+        version: link:../shared
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
+
   packages/tix-api:
     dependencies:
       ajv:

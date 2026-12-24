@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common@1.json",
+  "title": "Parts of the other schemas",
+  "$defs": {
+    "ticket": {
+      "type": "object",
+      "required": [
+        "key",
+        "title",
+        "type",
+        "priority",
+        "status",
+        "statusCategory",
+        "resolution",
+        "assignee",
+        "reporter",
+        "parent",
+        "rank",
+        "components",
+        "modules",
+        "labels",
+        "fixVersions",
+        "created",
+        "updated",
+        "resolved"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "priority": {
+          "type": "string",
+          "description": "Empty when none."
+        },
+        "status": {
+          "type": "string"
+        },
+        "statusCategory": {
+          "enum": [
+            "todo",
+            "in-progress",
+            "done",
+            ""
+          ]
+        },
+        "resolution": {
+          "type": "string"
+        },
+        "assignee": {
+          "type": "string"
+        },
+        "reporter": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fixVersions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "created": {
+          "type": "string"
+        },
+        "updated": {
+          "type": "string"
+        },
+        "resolved": {
+          "type": "string"
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Stable. Other fields depend on it."
+        },
+        "message": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": [
+        "rule",
+        "severity",
+        "file",
+        "message"
+      ],
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "A rule of schemas/rules.json of @blackbelt-technology/tix-api, or `event-future`, `key-collision`."
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "eventId": {
+          "type": "string"
+        },
+        "relatedLines": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "warningOrDiagnostic": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/warning"
+        },
+        {
+          "$ref": "#/$defs/diagnostic"
+        }
+      ]
+    },
+    "attachment": {
+      "type": "object",
+      "required": [
+        "id",
+        "file",
+        "location",
+        "size",
+        "type",
+        "sha256",
+        "author",
+        "created"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "size": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        }
+      }
+    },
+    "eventRef": {
+      "type": "object",
+      "required": [
+        "key",
+        "id"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "conflict": {
+      "type": "object",
+      "required": [
+        "key",
+        "message"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "eventId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "Id of a clashing comment or attachment."
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "followUp": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value",
+        "message"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "command",
+            "branch",
+            "commit",
+            "pull-request",
+            "proposal"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error-create-done@1.json",
+  "title": "Details of the error create-done",
+  "type": "object",
+  "required": [],
+  "properties": {
+    "status": {
+      "type": "string"
+    },
+    "resolution": {
+      "type": "string"
+    }
+  }
+}
