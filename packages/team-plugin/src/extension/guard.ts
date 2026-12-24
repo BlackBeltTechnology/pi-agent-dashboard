@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import { parseSkillBlock, parseSkillCommand } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
-import { canonicalizeTarget, isPathWithinRoots } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
+import { canonicalizeTarget, isPathWithinRoots, resolveToolTargets } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 
 export type Preset = "chat" | "files" | "full";
 
@@ -93,19 +93,44 @@ function inside(root: string, p: string): boolean {
   return isPathWithinRoots(p, [root]);
 }
 
-/** Mirror pi's path normalisation (`@` prefix, unicode spaces) before resolving. */
-function normalise(raw: string): string | null {
-  if (raw.includes("\0")) return null;
-  let p = raw.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ");
-  if (p.startsWith("@")) p = p.slice(1);
-  if (p.startsWith("~")) return null; // pi expands ~ to the home dir: never confine-able lexically
-  // pi turns `file://…` into a real filesystem path; any `scheme:` prefix (≥ 2 chars, so a drive letter
-  // stays legal) is refused instead of mirroring every conversion pi might add.
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]+:/.test(p)) return null;
-  return p;
+/**
+ * Paths refused outright, as written or behind the `@` an older pi strips: NULs, `~` (never confine-able
+ * lexically) and any `scheme:` prefix (≥ 2 chars, so a drive letter stays legal) instead of mirroring every
+ * conversion pi might add.
+ */
+const isRefusedPath = (raw: string): boolean => raw.includes("\0") || /^@?(?:~|[a-zA-Z][a-zA-Z0-9+.-]+:)/.test(raw);
+
+/**
+ * Canonical targets of a path argument under both pi path readings (`resolveToolTargets`); `null` = refuse.
+ * See change: update-pi-core-1-11-adopt-apis (D8).
+ */
+function pathTargets(raw: string, root: string, toolName: string): string[] | null {
+  if (isRefusedPath(raw)) return null;
+  const targets: string[] = [];
+  for (const abs of resolveToolTargets(raw, root, toolName)) {
+    const target = canonicalize(abs);
+    if (target === null) return null;
+    targets.push(target);
+  }
+  return targets;
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: many small independent branches (field / state rendering); splitting would scatter one linear flow
+/** Why `target` is off limits for `toolName`, or `undefined`. `root` is canonical. */
+function targetRefusal(target: string, root: string, toolName: string, skills: readonly SkillRoot[]): string | undefined {
+  if (!inside(root, target)) {
+    // D9: outside the target root, a read-only tool may still reach into an effective skill root.
+    const inSkillRoot =
+      READONLY_TOOLS.has(toolName) &&
+      skills.some((s) => {
+        const sr = canonicalize(s.root);
+        return sr !== null && inside(sr, target);
+      });
+    if (!inSkillRoot) return "path_outside_root";
+  }
+  const protectedSegment = path.relative(root, target).split(path.sep).some((seg) => PROTECTED_SEGMENTS.has(seg));
+  return WRITE_TOOLS.has(toolName) && protectedSegment ? "protected_path" : undefined;
+}
+
 export function decideToolCall(toolName: unknown, input: unknown, policy: TeamPolicy | null): Decision {
   if (!policy) return { allow: false, reason: "policy_unavailable" };
   if (typeof toolName !== "string" || !PRESET_TOOLS[policy.preset].includes(toolName)) {
@@ -115,27 +140,11 @@ export function decideToolCall(toolName: unknown, input: unknown, policy: TeamPo
   const args = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const root = canonicalize(policy.root);
   if (root === null) return { allow: false, reason: "policy_unavailable" };
-  for (const key of ["path", "file_path"]) {
-    const v = args[key];
-    if (v === undefined) continue;
-    if (typeof v !== "string") return { allow: false, reason: "invalid_path" };
-    const n = normalise(v);
-    if (n === null) return { allow: false, reason: "invalid_path" };
-    const target = canonicalize(path.isAbsolute(n) ? n : path.join(root, n));
-    if (target === null) return { allow: false, reason: "invalid_path" };
-    if (!inside(root, target)) {
-      // D9: outside the target root, a read-only tool may still reach into an effective skill root.
-      const inSkillRoot =
-        READONLY_TOOLS.has(toolName) &&
-        policy.skills.some((s) => {
-          const sr = canonicalize(s.root);
-          return sr !== null && inside(sr, target);
-        });
-      if (!inSkillRoot) return { allow: false, reason: "path_outside_root" };
-    }
-    if (WRITE_TOOLS.has(toolName) && path.relative(root, target).split(path.sep).some((seg) => PROTECTED_SEGMENTS.has(seg))) {
-      return { allow: false, reason: "protected_path" };
-    }
+  for (const v of [args.path, args.file_path].filter((arg) => arg !== undefined)) {
+    const targets = typeof v === "string" ? pathTargets(v, root, toolName) : null;
+    if (targets === null) return { allow: false, reason: "invalid_path" };
+    const refusal = targets.map((t) => targetRefusal(t, root, toolName, policy.skills)).find(Boolean);
+    if (refusal) return { allow: false, reason: refusal };
   }
   return { allow: true };
 }

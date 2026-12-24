@@ -9,7 +9,9 @@ import os from "node:os";
 import path from "node:path";
 import { buildSkillBlock } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
 import { describe, expect, it } from "vitest";
+import { FakePi } from "../../__tests__/harness/fake-pi.js";
 import { createTeamsEnv, linkBridge } from "../../__tests__/harness/index.js";
+import { createChildWorld } from "../../__tests__/harness/inproc-child-env.js";
 import { ENV_OPENSPEC_PROFILE } from "../../shared/openspec-profile.js";
 import { ENV_MEMBER, ENV_POLICY, ENV_TEAM_ID, parsePolicy, policyHash, serializePolicy, type TeammatePolicy } from "../../shared/policy.js";
 import { TEAM_TOOLS_BY_ROLE } from "../../shared/protocol.js";
@@ -209,6 +211,64 @@ describe("skill layers (S49)", () => {
   });
 });
 
+// See change: update-pi-core-1-11-adopt-apis (test-plan #E17).
+describe("reading a SKILL.md is judged by the real file, under both pi path readings (E17)", () => {
+  const setup = () => {
+    const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "at-real-skill-")));
+    const deploy = path.join(cwd, "deploy");
+    const mine = path.join(cwd, "mine");
+    for (const dir of [deploy, mine]) {
+      fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(dir, "SKILL.md"), "x");
+    }
+    fs.mkdirSync(path.join(cwd, "@s"));
+    fs.symlinkSync(path.join(deploy, "SKILL.md"), path.join(cwd, "@s", "SKILL.md"));
+    fs.symlinkSync(path.join(deploy, "SKILL.md"), path.join(cwd, "notes.md"));
+    fs.writeFileSync(path.join(cwd, "plain.md"), "x");
+    return { cwd, deploy, mine, granted: policy({ skills: [{ name: "mine", root: mine }] }) };
+  };
+
+  it("blocks every spelling of an ungranted skill file and nothing else", () => {
+    const { cwd, deploy, mine, granted } = setup();
+    const read = (p: string) => decideToolCall("read", { path: p }, granted, { cwd });
+    for (const p of [`@${deploy}/SKILL.md`, "@s/SKILL.md", `file://${deploy}/SKILL.m%64`, "notes.md", "@notes.md", "deploy/SKILL.md"]) {
+      expect(blocked(read(p)), p).toBe(true);
+    }
+    for (const p of [path.join(mine, "SKILL.md"), "mine/SKILL.md", "plain.md", "missing.md"]) expect(read(p).allow, p).toBe(true);
+    // a URL or `~` path that ends in a skill file stays refused, granted or not
+    expect(blocked(read(`file://${mine}/SKILL.md`))).toBe(true);
+  });
+
+  it("`~/notes.md` linked to an ungranted skill file is blocked", () => {
+    const { deploy, granted } = setup();
+    const link = path.join(os.homedir(), "at-e17-notes.md"); // HOME is a temp dir in tests
+    fs.symlinkSync(path.join(deploy, "SKILL.md"), link);
+    try {
+      expect(blocked(decideToolCall("read", { path: "~/at-e17-notes.md" }, granted))).toBe(true);
+    } finally {
+      fs.rmSync(link);
+    }
+  });
+
+  it("both registered handlers resolve against the session's cwd, not the process cwd", async () => {
+    const { cwd, granted } = setup();
+    const event = { toolName: "read", input: { path: "notes.md" } };
+    const block = [{ block: true, reason: expect.stringContaining("skill_not_granted") }];
+
+    const session = linkBridge(createTeamsEnv(), "alice", { cwd, env: { [ENV_TEAM_ID]: "t1", [ENV_MEMBER]: "alice", [ENV_POLICY]: serializePolicy(granted) } });
+    session.pi.cwd = cwd;
+    expect((await session.pi.fire("tool_call", event)).filter(Boolean)).toEqual(block);
+
+    const w = await createChildWorld();
+    await w.spawn("bob", { skills: [] });
+    const child = new FakePi();
+    child.cwd = cwd;
+    const extension = w.extensionOf("bob");
+    (typeof extension === "function" ? extension : (extension as { factory: (pi: never) => void }).factory)(child as never);
+    expect((await child.fire("tool_call", event)).filter(Boolean)).toEqual(block);
+  });
+});
+
 describe("guard bypass boundary (S99)", () => {
   it("pins what the advisory guard does NOT catch while bash is allowed, and what it does", () => {
     const p = policy();
@@ -316,6 +376,20 @@ describe("apply teammates do not edit tasks.md or spec deltas (9.35 #S7)", () =>
     expect(call("write", "link-dir/proposal.md", root).allow).toBe(true); // below the symlink but not protected
   });
 
+  // See change: update-pi-core-1-11-adopt-apis (test-plan #E17).
+  it("E17 a link whose name starts with @ does not bypass the guard", () => {
+    const { root } = repo();
+    fs.symlinkSync(path.join(root, "openspec/changes/x/tasks.md"), path.join(root, "@t"));
+    for (const p of ["@t", "@openspec/changes/x/tasks.md"]) expect(call("edit", p, root).allow, p).toBe(false);
+  });
+
+  it("a relative path is resolved against the member's own cwd, the protected files against the lead's", () => {
+    const { root } = repo();
+    const from = (cwd: string, p: string) => decideToolCall("edit", { path: p }, policy(), { ...apply(root), cwd });
+    expect(from(path.join(root, "packages/foo"), "../../openspec/changes/x/tasks.md").allow).toBe(false);
+    expect(from(path.join(root, "packages/foo"), "openspec/changes/x/tasks.md").allow).toBe(true); // a different file
+  });
+
   it("a dangling symlink whose target is tasks.md-to-be is judged on where a write would land", () => {
     const { root } = repo();
     fs.mkdirSync(path.join(root, "openspec/changes/y"), { recursive: true });
@@ -336,10 +410,10 @@ describe("apply teammates do not edit tasks.md or spec deltas (9.35 #S7)", () =>
     const { root } = repo();
     // A change directory that does not exist, so no on-disk spelling can correct the case: a pure comparison.
     for (const ci of [true, false]) {
-      expect(isProtectedOpenspecPath("openspec/changes/zzz/TASKS.MD", root, { caseInsensitive: ci }), `tasks ${ci}`).toBe(ci);
-      expect(isProtectedOpenspecPath("openspec/changes/zzz/SPECS/a/spec.md", root, { caseInsensitive: ci }), `specs ${ci}`).toBe(ci);
+      expect(isProtectedOpenspecPath("openspec/changes/zzz/TASKS.MD", root, "edit", { caseInsensitive: ci }), `tasks ${ci}`).toBe(ci);
+      expect(isProtectedOpenspecPath("openspec/changes/zzz/SPECS/a/spec.md", root, "edit", { caseInsensitive: ci }), `specs ${ci}`).toBe(ci);
     }
-    expect(isProtectedOpenspecPath("openspec/changes/zzz/tasks.md", root, { caseInsensitive: false })).toBe(true);
+    expect(isProtectedOpenspecPath("openspec/changes/zzz/tasks.md", root, "edit", { caseInsensitive: false })).toBe(true);
   });
 
   const probeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "at-os-ci-"));

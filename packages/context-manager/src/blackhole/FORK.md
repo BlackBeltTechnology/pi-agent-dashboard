@@ -19,7 +19,7 @@ asserted by `__tests__/provenance.test.ts`.
 
 ## Pi version
 
-Design text says pi 1.7.0 (the floor when the design was written). The installed pi is **1.8.0** (`node_modules/@earendil-works/pi-coding-agent`), and the repo floor in every package peer is `>=1.8.0`. This fork uses 1.8.0 everywhere: peers `>=1.8.0`, `pi-vendor/` headers name 1.8.0, `NOTICE` names 1.8.0. Task 4.27 diffs 1.8.0 (not 1.7.0) against 1.3.0.
+Design text says pi 1.7.0 (the floor when the design was written). The vendored files were copied from pi **1.8.0**, so the `pi-vendor/` headers and `NOTICE` name 1.8.0. The installed pi and the repo floor in every package peer are now 1.11.0 (`>=1.11.0`); the copied code is byte-identical there (change: update-pi-core-1-11-adopt-apis). Task 4.27 diffs 1.8.0 (not 1.7.0) against 1.3.0.
 
 ## LOC per upstream directory (`wc -l`, tests excluded)
 

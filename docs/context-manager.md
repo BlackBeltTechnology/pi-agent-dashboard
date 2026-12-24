@@ -356,7 +356,7 @@ Threshold compaction = boundary consumer `om/compaction-trigger.ts`. Draft = `bu
 
 #### Vendored `prepareCompaction`
 
-- pi does not export `prepareCompaction`. Copy in `blackhole/pi-vendor/` (`prepare-compaction.ts`, `file-ops.ts`, `compaction-settings.ts`). Source: installed pi 1.8.0 `dist/`.
+- pi does not export `prepareCompaction`. Copy in `blackhole/pi-vendor/` (`prepare-compaction.ts`, `file-ops.ts`, `compaction-settings.ts`). Source: installed pi 1.8.0 `dist/`. Byte-identical in pi 1.11.0. Floor 1.11.0. See change: update-pi-core-1-11-adopt-apis.
 - Summary builder receives exactly the `preparation` pi would pass.
 - Drift guard: `__tests__/preparation-parity.contract.test.ts` deep-equals vendored result vs pi's real `session_before_compact` preparation (six branch shapes). Runs on every pi bump.
 - Parity fail after bump → re-vendor (procedure in `FORK.md`), update headers + `NOTICE` version, rerun parity test.

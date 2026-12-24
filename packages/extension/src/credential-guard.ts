@@ -11,7 +11,7 @@
  *
  * Two rule families, decided before the interactive path gate prompts:
  *  - path rules (`read`/`edit`/`write`/`ls`/`find`/`grep`): the canonical target
- *    (shared `tool-path-resolve` resolver, follows symlinks) is a protected file
+ *    (shared `tool-path-resolve` resolver, both pi readings, follows symlinks) is a protected file
  *    or a sibling `<name>.*`; `grep` is also blocked on a directory that DIRECTLY
  *    contains a protected file (rg reads hidden files). A missing/empty `path` on
  *    `grep`/`find`/`ls` is the session cwd, as in pi.
@@ -35,8 +35,8 @@ import {
   canonicalizeTarget,
   defaultResolveEnv,
   type ResolveEnv,
-  resolveReadTarget,
   resolveToolPath,
+  resolveToolTargets,
 } from "./path-gate/resolve.js";
 
 /** Rule ids carried by the `match=` token of the block log line. */
@@ -231,11 +231,11 @@ export function createCredentialGuard(deps: CredentialGuardDeps) {
     if (raw === undefined) return undefined;
     const env = resolveEnv();
     const protectedCanon = canonicalProtected(env);
-    const resolved = resolveToolPath(raw, cwd, env);
-    const targets = [canonicalize(resolved, env)];
-    if (tool === "read") targets.push(canonicalize(resolveReadTarget(resolved, env), env));
+    // Both pi readings of the path, plus the older one before `read`'s filename fallback.
+    // See change: update-pi-core-1-11-adopt-apis (D8).
+    const targets = new Set([...resolveToolTargets(raw, cwd, tool, env), resolveToolPath(raw, cwd, env)]);
     for (const t of targets) {
-      const rule = pathRule(t, protectedCanon, tool === "grep");
+      const rule = pathRule(canonicalize(t, env), protectedCanon, tool === "grep");
       if (rule) return rule;
     }
     return undefined;

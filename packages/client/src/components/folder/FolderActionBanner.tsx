@@ -40,7 +40,7 @@ import {
   mdiTextBoxCheckOutline,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { WorktreeInitStatus } from "../../lib/git/git-api.js";
 import { type ClientInitRun, useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
@@ -126,6 +126,25 @@ const CHIP_LABEL: Record<BannerRung, () => string> = {
   setup: () => i18nT("folders.chipSetup", undefined, "Setup needed"),
 };
 
+/**
+ * Per-tab reveal for the compact chip. Any change of state (incl. failed →
+ * retrust) re-collapses to the chip; entering Focus (chip suppressed) also drops
+ * a revealed banner, so nothing stale reappears when Focus turns off.
+ *
+ * Reset while rendering, not in an effect: an effect runs after the chip is in
+ * the DOM and would undo a click that landed first.
+ * See change: fix-folder-banner-chip-lost-click.
+ */
+function useChipReveal(rung: BannerRung | null, suppressChip: boolean): [boolean, () => void] {
+  const [revealed, setRevealed] = useState(false);
+  const [seen, setSeen] = useState({ rung, suppressChip });
+  if (seen.rung !== rung || seen.suppressChip !== suppressChip) {
+    setSeen({ rung, suppressChip });
+    setRevealed(false);
+  }
+  return [revealed, () => setRevealed(true)];
+}
+
 export function FolderActionBanner({
   cwd,
   status,
@@ -137,15 +156,7 @@ export function FolderActionBanner({
 }: Props) {
   const run = useInitRun(cwd);
   const rung = computeBannerRung(status, run, isProjectRoot);
-  // Per-tab reveal for the compact chip; resets once the folder leaves the state.
-  const [revealed, setRevealed] = useState(false);
-  // Any change of state (incl. failed → retrust) re-collapses to the chip.
-  // Entering Focus (chip suppressed) also drops a revealed banner, so nothing
-  // stale reappears when Focus turns off.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `rung`/`suppressChip` are triggers, not read values
-  useEffect(() => {
-    setRevealed(false);
-  }, [rung, suppressChip]);
+  const [revealed, reveal] = useChipReveal(rung, suppressChip);
 
   if (!rung) return null;
   if (compact && suppressChip) return null;
@@ -156,7 +167,7 @@ export function FolderActionBanner({
         type="button"
         data-testid={`folder-banner-chip-${cwd}`}
         data-card-part="folder-banner"
-        onClick={(e) => { e.stopPropagation(); setRevealed(true); }}
+        onClick={(e) => { e.stopPropagation(); reveal(); }}
         className={`focus-ring mt-1 inline-flex min-h-[44px] md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium ${SEVERITY_CLASS[RUNG_SEVERITY[rung]]}`}
       >
         <Icon path={RUNG_GLYPH[rung]} size={0.5} className="shrink-0" />

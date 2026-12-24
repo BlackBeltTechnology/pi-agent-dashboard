@@ -5,3 +5,5 @@ OAuth provider registry built from the server's SINGLE `ModelRuntime`, injected 
 `resolveVersionFallback()` = `readPiPackageVersion() ?? "unknown"` (registry-resolved pi, no node_modules walk). See change: package-registered-provider-loading.
 
 `setPackageProviderIdsSource({loaderOwned(), all()})` — injected by `server.ts` (`auth/` never imports `model-proxy/`). `getOAuthRegistry()` drops loader-owned ids on every read via `withoutPackageProviders(entries)` (covers a provider loaded after the registry built). `getPackageProviderIds()` → loader-owned ∪ session-reported ids (empty when unwired). See change: package-registered-provider-loading (D4.8, D6).
+
+`google-ai-ultra` → `auth_code` in `FLOW_TYPE_HINT`; `mapProviders` sets `apiKeyLogin` (pi `auth.apiKey` present; false for `openai-codex`, `google-ai-ultra`). See change: update-pi-core-1-11-adopt-apis.

@@ -7,7 +7,8 @@
  *  - tool name gate (backstop for `scope.tools`; team tools always allowed)
  *  - skill layer 2 `before_agent_start`: in-place `systemPromptOptions.skills` filter
  *  - skill layer 3 `input`: refuse ungranted `/skill:<name>` and out-of-root envelopes
- *  - skill layer 4 `tool_call`: `read` of a `SKILL.md` outside the granted roots
+ *  - skill layer 4 `tool_call`: `read` of a `SKILL.md` outside the granted roots, judged by the real
+ *    file under both pi path readings (change: update-pi-core-1-11-adopt-apis, D8)
  *  - sleep-poll guard and git-write guard on `bash` (advisory: see `shell-guard.ts`)
  *
  * Layer 1 (spawn scope `noSkills` + resolved `skills`) is server side. With `bash`
@@ -16,7 +17,7 @@
  */
 import path from "node:path";
 import { parseSkillBlock, parseSkillCommand } from "@blackbelt-technology/pi-dashboard-shared/skill-block-parser.js";
-import { canonicalizeTarget, isPathWithinRoots } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
+import { canonicalizeTarget, isPathWithinRoots, resolveToolTargets } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 import { policyHash as hashPolicyString, type TeammatePolicy } from "../shared/policy.js";
 import { TEAM_TOOLS_BY_ROLE } from "../shared/protocol.js";
 import { openspecWriteBlock } from "./openspec-guard.js";
@@ -40,6 +41,8 @@ export interface GuardState {
 /** Optional extra layers of `decideToolCall` (absent ⇒ the core guard only). */
 export interface DecideExtras {
   openspecApply?: { cwd: string };
+  /** The calling session's working directory (relative paths resolve there). Default: the process cwd. */
+  cwd?: string;
 }
 
 const TEAM_TOOL_NAMES: ReadonlySet<string> = new Set(TEAM_TOOLS_BY_ROLE.member);
@@ -57,15 +60,8 @@ function canonicalize(p: string): string | null {
   }
 }
 
-/** Mirror pi's path normalisation (`@` prefix, unicode spaces); `~`, URLs and NULs cannot be confined lexically. */
-function normalise(raw: string): string | null {
-  if (raw.includes("\0")) return null;
-  let p = raw.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ");
-  if (p.startsWith("@")) p = p.slice(1);
-  if (p.startsWith("~")) return null;
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]+:/.test(p)) return null;
-  return p;
-}
+/** `~`, URLs and NULs, as written or behind the `@` an older pi strips: a skill file named that way is refused, granted or not. */
+const isUnconfinable = (raw: string): boolean => raw.includes("\0") || /^@?(?:~|[a-zA-Z][a-zA-Z0-9+.-]+:)/.test(raw);
 
 function insideRoot(root: string, target: string): boolean {
   const r = canonicalize(root);
@@ -74,21 +70,33 @@ function insideRoot(root: string, target: string): boolean {
 
 const isSkillFile = (p: string): boolean => path.basename(p).toLowerCase() === "skill.md";
 
-/** Layer 4: may the model `read` this path? Only `SKILL.md` files are restricted, and only when a skill allowlist exists. */
-function readsUngrantedSkill(input: unknown, policy: TeammatePolicy): boolean {
-  if (!policy.skills) return false;
-  const args = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
-  for (const key of ["path", "file_path"]) {
-    const v = args[key];
-    if (typeof v !== "string") continue;
-    const n = normalise(v);
-    if (n === null) return path.basename(v).toLowerCase() === "skill.md"; // unconfinable path to a skill file: refuse
-    if (!isSkillFile(n)) continue;
-    const target = canonicalize(n);
-    if (target === null) return true;
-    if (!policy.skills.some((s) => insideRoot(s.root, target))) return true;
+/** Is `raw` a `SKILL.md` (by name or by the real file behind it, under either pi reading) outside the granted roots? */
+function isUngrantedSkillPath(raw: string, cwd: string, skills: NonNullable<TeammatePolicy["skills"]>): boolean {
+  let targets: string[];
+  try {
+    targets = resolveToolTargets(raw, cwd, "read");
+  } catch {
+    return true; // cannot be placed: pi cannot open it either
   }
-  return false;
+  const unconfinable = isUnconfinable(raw);
+  if (unconfinable && isSkillFile(raw)) return true;
+  return targets.some((abs) => {
+    const target = canonicalize(abs);
+    if (target === null) return true;
+    if (!isSkillFile(abs) && !isSkillFile(target)) return false;
+    return unconfinable || !skills.some((s) => insideRoot(s.root, target));
+  });
+}
+
+/** Layer 4: may the model `read` this path? Only `SKILL.md` files are restricted, and only when a skill allowlist exists. */
+function readsUngrantedSkill(input: unknown, policy: TeammatePolicy, cwd: string): boolean {
+  const { skills } = policy;
+  if (!skills) return false;
+  const args = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  return ["path", "file_path"].some((key) => {
+    const v = args[key];
+    return typeof v === "string" && isUngrantedSkillPath(v, cwd, skills);
+  });
 }
 
 /** The sleep-poll and git-write guards of one `bash` command; `undefined` = allowed. */
@@ -100,7 +108,7 @@ function bashDecision(command: string, policy: TeammatePolicy): Decision | undef
 
 /** Layers that only apply to some members (today: the apply-team sole-writer guard). */
 function extraDecision(toolName: string, input: unknown, extras: DecideExtras): Decision {
-  const reason = extras.openspecApply ? openspecWriteBlock(toolName, input, extras.openspecApply.cwd) : undefined;
+  const reason = extras.openspecApply ? openspecWriteBlock(toolName, input, extras.openspecApply.cwd, { sessionCwd: extras.cwd }) : undefined;
   return reason ? { allow: false, reason } : { allow: true };
 }
 
@@ -113,7 +121,7 @@ export function decideToolCall(toolName: unknown, input: unknown, policy: Teamma
   const args = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const shell = toolName === "bash" && typeof args.command === "string" ? bashDecision(args.command, policy) : undefined;
   if (shell) return shell;
-  if (toolName === "read" && readsUngrantedSkill(input, policy)) return { allow: false, reason: "skill_not_granted: read of a SKILL.md outside the granted skill roots" };
+  if (toolName === "read" && readsUngrantedSkill(input, policy, extras.cwd ?? process.cwd())) return { allow: false, reason: "skill_not_granted: read of a SKILL.md outside the granted skill roots" };
   return extraDecision(toolName, input, extras);
 }
 
@@ -156,9 +164,9 @@ function isRefusedInput(text: unknown, policy: TeammatePolicy | null): boolean {
 // ── pi event handlers ────────────────────────────────────────────────────────
 
 export function createToolCallHandler(state: GuardState) {
-  return (event: { toolName?: unknown; input?: unknown } | undefined): { block: true; reason: string } | undefined => {
+  return (event: { toolName?: unknown; input?: unknown } | undefined, ctx?: { cwd?: string }): { block: true; reason: string } | undefined => {
     if (!state.enabled) return undefined;
-    const d = decideToolCall(event?.toolName, event?.input, state.policy, state.openspecApply ? { openspecApply: state.openspecApply } : {});
+    const d = decideToolCall(event?.toolName, event?.input, state.policy, { openspecApply: state.openspecApply, cwd: ctx?.cwd });
     return d.allow ? undefined : { block: true, reason: `agent-teams: ${d.reason}` };
   };
 }

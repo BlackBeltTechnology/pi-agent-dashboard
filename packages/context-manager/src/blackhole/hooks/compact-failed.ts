@@ -48,7 +48,7 @@ function notifySafely(
 }
 
 export function registerCompactFailedHook(pi: ExtensionAPI, runtime: Runtime): void {
-  // `session_compact_failed` is a typed pi event at the fork's floor (1.8.0), so
+  // `session_compact_failed` is a typed pi event at the fork's floor (1.11.0), so
   // the subscription needs no widened signature (task 3.5).
   pi.on("session_compact_failed", (event, ctx) => {
     try {

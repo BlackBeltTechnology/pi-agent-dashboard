@@ -138,6 +138,59 @@ const start = (payload: Record<string, unknown>) =>
 const getFlowStatus = (flowId: string) =>
   app.inject({ method: "GET", url: `/api/provider-auth/flow/${flowId}` });
 
+// ── A credential's private fields (update-pi-core-1-11-adopt-apis, test-plan #X1) ──
+
+describe("X1: a DPoP private key is stored and never shown", () => {
+  it("keeps dpopKey / dpopNonce in auth.json and out of every response, broadcast and log line", async () => {
+    const id = "google-ai-ultra";
+    const sentinel = "SENTINEL-DPOP";
+    const dpopKey = { kty: "EC", crv: "P-256", x: "x", y: "y", d: sentinel };
+    const signedIn = { type: "oauth" as const, access: "a1", refresh: "r1", expires: Date.now() - 1, dpopKey };
+    const logged: unknown[] = [];
+    for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args) => void logged.push(...args));
+    }
+    piGateway.broadcast.mockClear();
+    piGateway.sendToSession.mockClear();
+    browserGateway.broadcastToAll.mockClear();
+    try {
+      app = await buildApp(registryFrom({ [id]: () => createFakeOAuthFlow([{ kind: "resolve", credential: signedIn }]) }));
+      const started = await start({ provider: id });
+      const { flowId } = JSON.parse(started.payload);
+      await waitForTerminal(flowId);
+      const stored = () => JSON.parse(fs.readFileSync(authPath, "utf-8"))[id];
+      expect(stored()).toEqual(signedIn);
+
+      const status = () => app.inject({ method: "GET", url: "/api/provider-auth/status" });
+      const seen = [started, await getFlowStatus(flowId), await status()];
+
+      const { piModelsOver } = await import("./helpers/pi-models-fixture.js");
+      const refreshed = { ...signedIn, access: "a2", expires: Date.now() + 3_600_000, dpopNonce: "n1" };
+      const ok = piModelsOver({ oauth: { [id]: async (current) => ({ ...current, access: "a2", expires: refreshed.expires, dpopNonce: "n1" }) } });
+      await ok.models.getAuth({ provider: id, id: "m" }, {});
+      expect(stored()).toEqual(refreshed);
+      seen.push(await status());
+
+      fs.writeFileSync(authPath, JSON.stringify({ [id]: { ...refreshed, expires: Date.now() - 1 } }));
+      const failing = piModelsOver({ oauth: { [id]: async () => { throw new Error("invalid_grant"); } } });
+      const failure = await failing.models.getAuth({ provider: id, id: "m" }, {}).catch((e: Error) => e);
+      expect(failure).toBeInstanceOf(Error);
+      seen.push(await status());
+
+      const visible = [
+        ...seen.map((r) => r.payload),
+        String((failure as Error).stack),
+        JSON.stringify([piGateway.broadcast.mock.calls, piGateway.sendToSession.mock.calls, browserGateway.broadcastToAll.mock.calls]),
+        ...logged.map((l) => (l instanceof Error ? `${l.stack}` : typeof l === "string" ? l : JSON.stringify(l))),
+      ];
+      expect(seen.every((r) => r.statusCode === 200)).toBe(true);
+      expect(visible.filter((text) => text.includes(sentinel))).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
 // ── X1: a bound callback port ────────────────────────────────────────────────
 
 describe("X1: start failure before any event", () => {

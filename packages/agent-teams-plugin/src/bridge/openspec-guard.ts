@@ -5,7 +5,8 @@
  * `<lead cwd>/openspec/changes/<name>/specs/`. The runtime ticks checkboxes; spec deltas are the lead's.
  *
  * The decision is made on the path the tool will really open:
- *  - pi's own path normalisation (`resolveToolPath`: `@`, `~`, unicode spaces, `..`), then
+ *  - pi's own path rules, as pi 1.11.0 reads the path and as an older pi does (`resolveToolTargets`;
+ *    either target being protected blocks the call; change: update-pi-core-1-11-adopt-apis, D8), then
  *  - `realpath.native` of the nearest existing ancestor with the missing tail re-appended (a symlinked file or
  *    directory, or a not-yet-existing target below a symlinked parent, resolves to its real place),
  *  - component-wise comparison under the canonical `openspec/changes` root, case-folded when the volume is
@@ -19,7 +20,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { canonicalizeTarget, defaultResolveEnv, defaultVolumeProbe, type ResolveEnv, resolveToolPath } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
+import { canonicalizeTarget, defaultResolveEnv, defaultVolumeProbe, type ResolveEnv, resolveToolTargets } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 
 export const OPENSPEC_SOLE_WRITER_REASON = "openspec_sole_writer: tasks.md and spec deltas under openspec/changes/<name>/specs/ are written by the runtime only (sole-writer rule); do not edit them";
 
@@ -35,6 +36,8 @@ export interface OpenspecGuardOptions {
   env?: ResolveEnv;
   /** Force the volume case sensitivity (tests); default: probed from the volume of the changes root. */
   caseInsensitive?: boolean;
+  /** The calling session's own working directory, when it is not the lead's. */
+  sessionCwd?: string;
 }
 
 const fold = (s: string, ci: boolean): string => (ci ? s.normalize("NFC").toLowerCase() : s.normalize("NFC"));
@@ -101,15 +104,20 @@ function isHardlinkOfProtected(target: string, changesRoot: string): boolean {
   return false;
 }
 
-/** Is `rawPath` (as the tool received it, relative to `cwd`) a protected OpenSpec file? Throws when it cannot be resolved. */
-export function isProtectedOpenspecPath(rawPath: string, cwd: string, opts: OpenspecGuardOptions = {}): boolean {
+/**
+ * Is `rawPath` (as `tool` received it, relative to `opts.sessionCwd`, default `cwd`) a protected OpenSpec file of
+ * the lead's `cwd`? Throws when it cannot be resolved.
+ */
+export function isProtectedOpenspecPath(rawPath: string, cwd: string, tool: "write" | "edit", opts: OpenspecGuardOptions = {}): boolean {
   const env = opts.env ?? nativeResolveEnv();
-  const target = canonicalizeTarget(resolveToolPath(rawPath, cwd, env), env);
   const changesRoot = canonicalizeTarget(path.resolve(cwd, "openspec", "changes"), env);
   const ci = opts.caseInsensitive ?? defaultVolumeProbe(changesRoot, env);
-  const rel = path.relative(fold(changesRoot, ci), fold(target, ci));
-  if (rel !== "" && !path.isAbsolute(rel) && protectedRelative(rel.split(path.sep))) return true;
-  return isHardlinkOfProtected(target, changesRoot);
+  return resolveToolTargets(rawPath, opts.sessionCwd ?? cwd, tool, env).some((abs) => {
+    const target = canonicalizeTarget(abs, env);
+    const rel = path.relative(fold(changesRoot, ci), fold(target, ci));
+    if (rel !== "" && !path.isAbsolute(rel) && protectedRelative(rel.split(path.sep))) return true;
+    return isHardlinkOfProtected(target, changesRoot);
+  });
 }
 
 /** The guard decision for one tool call of an apply-team member; `undefined` = no opinion (allow). */
@@ -120,7 +128,7 @@ export function openspecWriteBlock(toolName: unknown, input: unknown, cwd: strin
     const v = args[key];
     if (typeof v !== "string") continue;
     try {
-      if (isProtectedOpenspecPath(v, cwd, opts)) return OPENSPEC_SOLE_WRITER_REASON;
+      if (isProtectedOpenspecPath(v, cwd, toolName, opts)) return OPENSPEC_SOLE_WRITER_REASON;
     } catch {
       return `${OPENSPEC_SOLE_WRITER_REASON} (the path could not be resolved)`;
     }

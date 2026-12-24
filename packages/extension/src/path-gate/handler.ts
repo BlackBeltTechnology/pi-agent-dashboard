@@ -7,7 +7,10 @@
  * repeat suppression and a fail-closed settlement table. A live YOLO session is
  * asked first (grantable, non-sensitive paths): its verdict precedes the
  * recent-denial short-circuit, which still applies when YOLO is skipped or
- * declines. Any internal error
+ * declines. A call whose path pi 1.11.0 and an older pi read differently has two
+ * targets: each is decided, prompted, suppressed and logged on its own, all prompts
+ * share one mutex slot and one time budget, and the call runs only when both pass
+ * (change: update-pi-core-1-11-adopt-apis, D8). Any internal error
  * blocks — this handler is deliberately NOT wrapped in the fail-open `safe()`.
  *
  * Not OS confinement: `bash` and custom/MCP tools are out of scope.
@@ -17,13 +20,13 @@ import type { AgentPathGateConfig } from "@blackbelt-technology/pi-dashboard-sha
 import {
   buildOptions,
   type Decision,
-  decidePathAccess,
+  decidePathTargets,
   type GateRoots,
   OPT_ALLOW_ONCE,
   OPT_DENY,
   type PathAccess,
 } from "./decide.js";
-import { defaultResolveEnv, type ResolveEnv } from "./resolve.js";
+import { defaultResolveEnv, isPathWithinRoots, type ResolveEnv } from "./resolve.js";
 import { Suppression } from "./suppression.js";
 
 export type GateOutcome =
@@ -87,6 +90,29 @@ export interface GateCtx {
   cwd: string;
 }
 
+type AskDecision = Extract<Decision, { verdict: "ask" }>;
+
+/** The facts of one gated call that every one of its targets shares. */
+interface GatedCall {
+  tool: string;
+  access: PathAccess;
+  input: Record<string, unknown>;
+  toolCallId: string | undefined;
+  cwd: string;
+  sid: string;
+}
+
+/** One time budget for all prompts and confirmations of a call. */
+interface Budget {
+  timeoutMs: number;
+  expired: boolean;
+  /** Settles with "expired" when the budget has run out. */
+  expiry: Promise<"expired">;
+  /** The prompt to cancel on expiry. */
+  openId: string | null;
+  close: () => void;
+}
+
 function block(code: string, detail?: string): GateResult {
   return { block: true, reason: `path-gate: ${code}${detail ? ` — ${detail}` : ""}` };
 }
@@ -109,35 +135,69 @@ export function createPathGateHandler(deps: PathGateDeps) {
     );
   };
 
-  async function ask(
-    tool: string,
-    access: PathAccess,
-    d: Extract<Decision, { verdict: "ask" }>,
-    input: Record<string, unknown>,
-    toolCallId: string | undefined,
-    cwd: string,
-    sid: string,
-  ): Promise<GateResult> {
-    // Suppression is scoped to the session that was ASKED (captured at call start): an
-    // outstanding prompt of session S that settles after T started still denies under S.
-    const supKey = `${sid}\u0000${d.suppressionKey}`;
-    // Re-check inside the mutex: an earlier sibling may have been denied meanwhile.
-    if (suppression.isSuppressed(supKey)) {
-      log("recently-denied", tool, access, d.canonical, d.sensitive, sid);
-      return block("recently-denied", `access under ${d.suppressionKey} was denied moments ago`);
-    }
-    const timeoutMs = Math.max(1, deps.getConfig().timeoutSeconds) * 1000;
-    let openId: string | null = null;
-    let expired = false;
+  // Suppression is scoped to the session that was ASKED (captured at call start): an
+  // outstanding prompt of session S that settles after T started still denies under S.
+  const supKeyOf = (call: GatedCall, d: AskDecision): string => `${call.sid}\u0000${d.suppressionKey}`;
+  const logCall = (outcome: GateOutcome, call: GatedCall, d: AskDecision): void =>
+    log(outcome, call.tool, call.access, d.canonical, d.sensitive, call.sid);
+
+  function recentDenial(call: GatedCall, d: AskDecision): GateResult {
+    if (!suppression.isSuppressed(supKeyOf(call, d))) return undefined;
+    logCall("recently-denied", call, d);
+    return block("recently-denied", `access under ${d.suppressionKey} was denied moments ago`);
+  }
+
+  /** The grants as they are now (plus those this call just saved) cover the target. */
+  const grantedMeanwhile = (d: AskDecision, saved: readonly string[]): boolean =>
+    !d.sensitive && isPathWithinRoots(d.canonical, [...deps.getGrants(), ...saved], { env });
+
+  function openBudget(timeoutMs: number): Budget {
     let onExpire: () => void = () => {};
-    const expiry = new Promise<"expired">((resolve) => {
-      onExpire = () => resolve("expired");
-    });
+    const budget: Budget = {
+      timeoutMs,
+      expired: false,
+      expiry: new Promise<"expired">((resolve) => {
+        onExpire = () => resolve("expired");
+      }),
+      openId: null,
+      close: () => clearTimer(timer),
+    };
     const timer = setTimer(() => {
-      expired = true;
-      if (openId) deps.prompter.cancel(openId);
+      budget.expired = true;
+      if (budget.openId) deps.prompter.cancel(budget.openId);
       onExpire();
     }, timeoutMs);
+    return budget;
+  }
+
+  /** Asks about every target in order, inside ONE mutex slot and ONE time budget. */
+  async function askAll(call: GatedCall, targets: readonly AskDecision[]): Promise<GateResult> {
+    // Re-check inside the mutex: an earlier sibling may have been denied meanwhile.
+    const denied = targets.find((d) => suppression.isSuppressed(supKeyOf(call, d)));
+    if (denied) return recentDenial(call, denied);
+    const budget = openBudget(Math.max(1, deps.getConfig().timeoutSeconds) * 1000);
+    const saved: string[] = [];
+    try {
+      for (const [i, d] of targets.entries()) {
+        if (i > 0 && grantedMeanwhile(d, saved)) continue;
+        if (budget.expired) {
+          // Never shown to the operator, so nothing is remembered as refused.
+          logCall("timeout", call, d);
+          return block("timeout", `no answer within ${Math.round(budget.timeoutMs / 1000)}s`);
+        }
+        const result = await ask(call, d, budget, saved);
+        if (result) return result;
+      }
+      return undefined;
+    } finally {
+      budget.close();
+    }
+  }
+
+  async function ask(call: GatedCall, d: AskDecision, budget: Budget, saved: string[]): Promise<GateResult> {
+    const { tool, access, input, toolCallId, cwd, sid } = call;
+    const { timeoutMs, expiry } = budget;
+    const supKey = supKeyOf(call, d);
     const settleDeny = (): GateResult => {
       suppression.deny(supKey);
       log("denied", tool, access, d.canonical, d.sensitive, sid);
@@ -148,117 +208,154 @@ export function createPathGateHandler(deps: PathGateDeps) {
       log("timeout", tool, access, d.canonical, d.sensitive, sid);
       return block("timeout", `no answer within ${Math.round(timeoutMs / 1000)}s`);
     };
-    try {
-      const offer = buildOptions({
-        grantable: d.grantable,
-        sensitive: d.sensitive,
-        storeMatch: deps.grantStoreMatch(),
-        subject: d.subject,
-      });
-      const detail =
-        access === "write" && tool === "edit"
-          ? `${Array.isArray(input.edits) ? input.edits.length : 0} edit(s)`
-          : access === "write" && typeof input.content === "string"
-            ? `${Buffer.byteLength(input.content)} bytes`
-            : undefined;
-      const message = [
-        `Path: \`${d.canonical}\``,
-        `Tool: ${tool}${detail ? ` (${detail})` : ""}`,
-        `Session cwd: \`${cwd}\``,
-        d.sensitive ? "⚠ **Sensitive location** (credentials or the agent's own control plane)." : "",
-        offer.note ?? "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
-      // Plain-text twin of `message` for a terminal (no markdown) — see tui-prompt-adapter.
-      const plainMessage = [
-        `Path: ${d.canonical}`,
-        `Tool: ${tool}${detail ? ` (${detail})` : ""}`,
-        `Session cwd: ${cwd}`,
-        d.sensitive ? "⚠ Sensitive location (credentials or the agent's own control plane)." : "",
-        offer.note ?? "",
-      ]
-        .filter(Boolean)
-        .join("\n")
-        .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, "?");
-      const id1 = newId();
-      openId = id1;
-      deps.counters && deps.counters.asked++;
-      log("asked", tool, access, d.canonical, d.sensitive, sid);
-      const answer = await Promise.race([
-        deps.prompter.select({
-          id: id1,
-          // The TUI shows only title + options (metadata is dashboard-card detail),
-          // so the title itself names the target and flags a sensitive location.
-          title: `Agent wants to ${tool} outside its workspace: ${d.canonical.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, "?")}${d.sensitive ? "  ⚠ sensitive location" : ""}`,
-          options: offer.options,
-          metadata: {
-            kind: KIND_SELECT,
-            path: d.canonical,
-            subject: d.subject,
-            access,
-            sensitive: d.sensitive,
-            tool,
-            message,
-            plainMessage,
-            ...(offer.note ? { note: offer.note } : {}),
-            ...(toolCallId ? { toolCallId } : {}),
-          },
-        }),
-        expiry,
-      ]);
-      openId = null;
-      if (answer === "expired" || expired) return settleTimeout();
-      if (answer === undefined || answer === OPT_DENY) {
-        // Remember the operator's Deny / dismiss (select step only), best effort.
-        if (deps.reportRefusal && deps.yoloSupported?.() && deps.grantStoreMatch()) {
-          try {
-            deps.reportRefusal({ promptId: id1, path: d.canonical, subject: d.subject });
-          } catch {
-            /* never changes the outcome */
-          }
+    const offer = buildOptions({
+      grantable: d.grantable,
+      sensitive: d.sensitive,
+      storeMatch: deps.grantStoreMatch(),
+      subject: d.subject,
+    });
+    const detail =
+      access === "write" && tool === "edit"
+        ? `${Array.isArray(input.edits) ? input.edits.length : 0} edit(s)`
+        : access === "write" && typeof input.content === "string"
+          ? `${Buffer.byteLength(input.content)} bytes`
+          : undefined;
+    const message = [
+      `Path: \`${d.canonical}\``,
+      `Tool: ${tool}${detail ? ` (${detail})` : ""}`,
+      `Session cwd: \`${cwd}\``,
+      d.sensitive ? "⚠ **Sensitive location** (credentials or the agent's own control plane)." : "",
+      offer.note ?? "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    // Plain-text twin of `message` for a terminal (no markdown) — see tui-prompt-adapter.
+    const plainMessage = [
+      `Path: ${d.canonical}`,
+      `Tool: ${tool}${detail ? ` (${detail})` : ""}`,
+      `Session cwd: ${cwd}`,
+      d.sensitive ? "⚠ Sensitive location (credentials or the agent's own control plane)." : "",
+      offer.note ?? "",
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, "?");
+    const id1 = newId();
+    budget.openId = id1;
+    deps.counters && deps.counters.asked++;
+    log("asked", tool, access, d.canonical, d.sensitive, sid);
+    const answer = await Promise.race([
+      deps.prompter.select({
+        id: id1,
+        // The TUI shows only title + options (metadata is dashboard-card detail),
+        // so the title itself names the target and flags a sensitive location.
+        title: `Agent wants to ${tool} outside its workspace: ${d.canonical.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, "?")}${d.sensitive ? "  ⚠ sensitive location" : ""}`,
+        options: offer.options,
+        metadata: {
+          kind: KIND_SELECT,
+          path: d.canonical,
+          subject: d.subject,
+          access,
+          sensitive: d.sensitive,
+          tool,
+          message,
+          plainMessage,
+          ...(offer.note ? { note: offer.note } : {}),
+          ...(toolCallId ? { toolCallId } : {}),
+        },
+      }),
+      expiry,
+    ]);
+    budget.openId = null;
+    if (answer === "expired" || budget.expired) return settleTimeout();
+    if (answer === undefined || answer === OPT_DENY) {
+      // Remember the operator's Deny / dismiss (select step only), best effort.
+      if (deps.reportRefusal && deps.yoloSupported?.() && deps.grantStoreMatch()) {
+        try {
+          deps.reportRefusal({ promptId: id1, path: d.canonical, subject: d.subject });
+        } catch {
+          /* never changes the outcome */
         }
-        return settleDeny();
       }
-      if (answer === OPT_ALLOW_ONCE) {
-        log("allowed-once", tool, access, d.canonical, d.sensitive, sid);
-        return undefined;
-      }
-      if (answer !== offer.alwaysLabel) return settleDeny(); // unknown answer fails closed
-      // Always allow → confirm naming the exact directory.
-      const id2 = newId();
-      openId = id2;
-      const confirmed = await Promise.race([
-        deps.prompter.confirm({
-          id: id2,
-          title: `Always allow the agent to access ${d.subject}?`,
-          message: `This persists for the directory ${d.subject} (and everything inside it). Revoke it any time in Settings ▸ Access.`,
-          metadata: { kind: KIND_CONFIRM, path: d.canonical, subject: d.subject, message: `Directory: ${d.subject}`, ...(toolCallId ? { toolCallId } : {}) },
-        }),
-        expiry,
-      ]);
-      const confirmId = id2;
-      openId = null;
-      if (confirmed === "expired" || expired) return settleTimeout();
-      if (confirmed !== true) return settleDeny();
-      let result: { ok: boolean; error?: string };
-      try {
-        result = await Promise.race([
-          deps.requestGrant({ promptId: confirmId, path: d.canonical, subject: d.subject }),
-          expiry.then(() => ({ ok: false, error: "timeout" })),
-        ]);
-      } catch (err) {
-        result = { ok: false, error: err instanceof Error ? err.message : "error" };
-      }
-      log("allowed-always", tool, access, d.canonical, d.sensitive, sid);
-      if (!result.ok) {
-        emit(`[path-gate] grant-not-saved error=${result.error ?? "unknown"} path=${d.canonical}`);
-        deps.notify?.(`Path access allowed once — not saved: ${result.error ?? "unknown error"}`);
-      }
-      return undefined; // operator approved this call either way
-    } finally {
-      clearTimer(timer);
+      return settleDeny();
     }
+    if (answer === OPT_ALLOW_ONCE) {
+      log("allowed-once", tool, access, d.canonical, d.sensitive, sid);
+      return undefined;
+    }
+    if (answer !== offer.alwaysLabel) return settleDeny(); // unknown answer fails closed
+    // Always allow → confirm naming the exact directory.
+    const id2 = newId();
+    budget.openId = id2;
+    const confirmed = await Promise.race([
+      deps.prompter.confirm({
+        id: id2,
+        title: `Always allow the agent to access ${d.subject}?`,
+        message: `This persists for the directory ${d.subject} (and everything inside it). Revoke it any time in Settings ▸ Access.`,
+        metadata: { kind: KIND_CONFIRM, path: d.canonical, subject: d.subject, message: `Directory: ${d.subject}`, ...(toolCallId ? { toolCallId } : {}) },
+      }),
+      expiry,
+    ]);
+    const confirmId = id2;
+    budget.openId = null;
+    if (confirmed === "expired" || budget.expired) return settleTimeout();
+    if (confirmed !== true) return settleDeny();
+    let result: { ok: boolean; error?: string };
+    try {
+      result = await Promise.race([
+        deps.requestGrant({ promptId: confirmId, path: d.canonical, subject: d.subject }),
+        expiry.then(() => ({ ok: false, error: "timeout" })),
+      ]);
+    } catch (err) {
+      result = { ok: false, error: err instanceof Error ? err.message : "error" };
+    }
+    log("allowed-always", tool, access, d.canonical, d.sensitive, sid);
+    if (result.ok) {
+      saved.push(d.subject);
+    } else {
+      emit(`[path-gate] grant-not-saved error=${result.error ?? "unknown"} path=${d.canonical}`);
+      deps.notify?.(`Path access allowed once — not saved: ${result.error ?? "unknown error"}`);
+    }
+    return undefined; // operator approved this call either way
+  }
+
+  /**
+   * The server's YOLO verdict for one target; `decline` when YOLO does not apply. Asked only for a
+   * grantable, non-sensitive path, against a server that advertised `path-yolo` AND writes the same
+   * grant store (same host).
+   */
+  async function yoloVerdict(call: GatedCall, d: AskDecision): Promise<"auto-allow" | "refused" | "decline"> {
+    const applies = !d.sensitive && d.grantable && deps.yoloSupported?.() && deps.grantStoreMatch();
+    if (!deps.yoloDecide || !applies) return "decline";
+    try {
+      return await deps.yoloDecide({ path: d.canonical, access: call.access === "read" ? "r" : "w", tool: call.tool });
+    } catch {
+      return "decline";
+    }
+  }
+
+  /**
+   * YOLO, then the recent-denial short-circuit, for one target. `undefined` = YOLO admitted it, "ask" =
+   * the operator must be asked, anything else = refused.
+   *
+   * YOLO is asked before the mutex so in-scope calls never queue behind an open out-of-scope prompt,
+   * and BEFORE the recent-denial short-circuit: a live YOLO session overrides a Deny/timeout that left
+   * no remembered refusal, while a remembered refusal still answers `refused`.
+   * See change: harden-path-and-process-guards (#1115).
+   */
+  async function settleWithoutPrompt(call: GatedCall, d: AskDecision): Promise<GateResult | "ask"> {
+    const verdict = await yoloVerdict(call, d);
+    if (verdict === "auto-allow") {
+      logCall("yolo-allowed", call, d);
+      if (deps.counters) deps.counters.yoloAllowed = (deps.counters.yoloAllowed ?? 0) + 1;
+      return undefined;
+    }
+    if (verdict === "refused") {
+      logCall("yolo-refused", call, d);
+      return block("yolo-refused", `${d.subject} was denied earlier; clear it in Settings ▸ Access`);
+    }
+    // Reached when YOLO was skipped or declined: the recent denial still applies unconditionally there.
+    return recentDenial(call, d) ?? "ask";
   }
 
   return async function onToolCall(
@@ -283,62 +380,36 @@ export function createPathGateHandler(deps: PathGateDeps) {
       const cwd = ctx.cwd;
       const grants = deps.getGrants();
       const sensitiveDirs = deps.getSensitiveDirs();
-      const decide = (roots: GateRoots): Decision =>
-        decidePathAccess({ access, rawPath, cwd, roots, sensitiveDirs, isUngrantable: deps.isUngrantable, env });
-      let decision = decide(await deps.getRoots(grants, false, cwd));
-      if (decision.verdict === "ask") decision = decide(await deps.getRoots(grants, true, cwd));
-      if (decision.verdict === "in-root") {
+      const decide = (roots: GateRoots): Decision[] =>
+        decidePathTargets({ access, tool, rawPath, cwd, roots, sensitiveDirs, isUngrantable: deps.isUngrantable, env });
+      const outside = (all: Decision[]): AskDecision[] => all.filter((d) => d.verdict === "ask");
+      let targets = outside(decide(await deps.getRoots(grants, false, cwd)));
+      if (targets.length > 0) targets = outside(decide(await deps.getRoots(grants, true, cwd)));
+      if (targets.length === 0) {
         if (deps.counters) deps.counters.inRoot++;
         return undefined;
       }
-      const d = decision;
       const sid = deps.sessionId();
+      const call: GatedCall = { tool, access, input, toolCallId: event.toolCallId, cwd, sid };
       if (!ctx.hasUI) {
-        log("no-ui", tool, access, d.canonical, d.sensitive, sid);
+        logCall("no-ui", call, targets[0]);
         if (deps.counters) deps.counters.blocked++;
         return block("no-ui", "no interactive UI is attached to approve out-of-workspace access");
       }
-      // YOLO (server-owned): asked before the mutex so in-scope calls never queue behind
-      // an open out-of-scope prompt, and BEFORE the recent-denial short-circuit: a live
-      // YOLO session overrides a Deny/timeout that left no remembered refusal, while a
-      // remembered refusal still answers `refused`. Only for a grantable, non-sensitive
-      // path, against a server that advertised `path-yolo` AND writes the same grant
-      // store (same host). See change: harden-path-and-process-guards (#1115).
-      if (
-        deps.yoloDecide &&
-        !d.sensitive &&
-        d.grantable &&
-        deps.yoloSupported?.() &&
-        deps.grantStoreMatch()
-      ) {
-        let verdict: "auto-allow" | "refused" | "decline" = "decline";
-        try {
-          verdict = await deps.yoloDecide({ path: d.canonical, access: access === "read" ? "r" : "w", tool });
-        } catch {
-          verdict = "decline";
-        }
-        if (verdict === "auto-allow") {
-          log("yolo-allowed", tool, access, d.canonical, d.sensitive, sid);
-          if (deps.counters) deps.counters.yoloAllowed = (deps.counters.yoloAllowed ?? 0) + 1;
-          return undefined;
-        }
-        if (verdict === "refused") {
-          log("yolo-refused", tool, access, d.canonical, d.sensitive, sid);
+      const toAsk: AskDecision[] = [];
+      for (const d of targets) {
+        const settled = await settleWithoutPrompt(call, d);
+        if (settled === "ask") toAsk.push(d);
+        else if (settled) {
           if (deps.counters) deps.counters.blocked++;
-          return block("yolo-refused", `${d.subject} was denied earlier; clear it in Settings ▸ Access`);
+          return settled;
         }
       }
-      // Recent-denial short-circuit: reached when YOLO was skipped (no link, sensitive,
-      // ungrantable) or declined, so it still applies unconditionally there.
-      if (suppression.isSuppressed(`${sid}\u0000${d.suppressionKey}`)) {
-        log("recently-denied", tool, access, d.canonical, d.sensitive, sid);
-        if (deps.counters) deps.counters.blocked++;
-        return block("recently-denied", `access under ${d.suppressionKey} was denied moments ago`);
-      }
+      if (toAsk.length === 0) return undefined;
       // Per-session mutex: at most one gate prompt open per session; another session of
       // the same pi process is never queued behind it.
       const prior = chains.get(sid) ?? Promise.resolve();
-      const run = prior.then(() => ask(tool, access, d, input, event.toolCallId, cwd, sid));
+      const run = prior.then(() => askAll(call, toAsk));
       const tail = run.catch(() => undefined);
       chains.set(sid, tail);
       void tail.catch(() => undefined).then(() => {

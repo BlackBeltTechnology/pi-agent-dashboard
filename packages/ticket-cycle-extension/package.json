@@ -43,7 +43,7 @@
     "@blackbelt-technology/tix-api": "^0.12.1"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
     "typebox": ">=1.3.6"
   },
   "peerDependenciesMeta": {
@@ -55,7 +55,7 @@
     }
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.8.0",
+    "@earendil-works/pi-coding-agent": "^1.11.0",
     "typebox": "^1.3.6"
   }
 }

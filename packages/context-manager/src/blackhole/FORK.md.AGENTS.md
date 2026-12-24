@@ -17,7 +17,7 @@ Pull-only condensed map. Source: packages/context-manager/src/blackhole/FORK.md.
 
 ## Pi version
 
-- Installed + floor: pi 1.8.0. Design text said 1.7.0.
+- Installed + floor: pi 1.11.0. Vendored copies taken from 1.8.0, byte-identical in 1.11.0. Design text said 1.7.0. See change: update-pi-core-1-11-adopt-apis.
 
 ## Dropped
 

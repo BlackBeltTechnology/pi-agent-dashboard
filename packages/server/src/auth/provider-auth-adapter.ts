@@ -69,10 +69,19 @@ export interface OAuthFlow {
   cancelled: boolean;
   /** Sticky: set by the first `auth_url` notify, never cleared. */
   authUrl?: string;
-  /** Last `progress` / `info` text; cleared when the login asks its next prompt. */
+  /**
+   * Last `progress` / `info` text; cleared when the login asks its next prompt, except an `info`
+   * text kept beside a `manual_code` prompt (`noticeHeld`).
+   */
   message?: string;
   /** Kind of `message`. See change: package-provider-setup (D7). */
   messageKind?: "progress" | "info";
+  /**
+   * `message` is an `info` notice kept beside the pending `manual_code` prompt (e.g. Google's terms
+   * notice); it goes when that prompt settles or the flow ends, unless a newer message replaced it.
+   * See change: update-pi-core-1-11-adopt-apis (D3).
+   */
+  noticeHeld?: boolean;
   /** Sticky `auth_url.instructions`. See change: settings-fixes-r2 (D17). */
   authInstructions?: string;
   /** Last `info` links. */
@@ -283,6 +292,12 @@ export function startFlowPruneTimer(): () => void {
 
 // ── Interaction adapter ──────────────────────────────────────────────────────
 
+function clearMessage(flow: OAuthFlow): void {
+  flow.message = undefined;
+  flow.messageKind = undefined;
+  flow.noticeHeld = false;
+}
+
 /** Resolve a pending prompt, clearing `pending` first so a later status read
  * can never echo the submitted value. */
 function clearPending(flow: OAuthFlow): void {
@@ -408,6 +423,7 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
     // leading `progress` cannot end `/start`'s wait with nothing to render.
     flow.message = event.message;
     flow.messageKind = event.type;
+    flow.noticeHeld = false;
     if (event.type === "info" && event.links !== undefined) {
       flow.links = event.links.map((l) => (l.label === undefined ? { url: l.url } : { url: l.url, label: l.label }));
     }
@@ -430,9 +446,10 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
 
     const pending = toPending(p);
     const promptSignal = p.signal;
-    // A prompt supersedes the last progress / info message (D7).
-    flow.message = undefined;
-    flow.messageKind = undefined;
+    // A prompt supersedes the last progress / info message (D7); a `manual_code` prompt waits
+    // beside a browser sign-in, so an `info` notice still applies while it is pending.
+    if (p.type === "manual_code" && flow.messageKind === "info" && !flow.noticeHeld) flow.noticeHeld = true;
+    else clearMessage(flow);
 
     return new Promise<string>((resolve, reject) => {
       let done = false;
@@ -461,6 +478,7 @@ function createFlowInteraction(flow: OAuthFlow, hooks: InteractionHooks): LoginI
         if (flow.resolveInput === settleResolve) flow.resolveInput = undefined;
         if (flow.rejectInput === settleReject) flow.rejectInput = undefined;
         if (flow.pending === pending) flow.pending = undefined;
+        if (flow.noticeHeld) clearMessage(flow);
         promptSignal?.removeEventListener("abort", onPromptAbort);
       }
 
@@ -661,6 +679,7 @@ export function startFlow(params: StartFlowParams): StartedFlow {
     // immediate cancel or a rejected link).
     if (flow.status !== "pending") return;
     flow.status = status;
+    if (flow.noticeHeld) clearMessage(flow);
     if (error !== undefined) {
       flow.error = withholdEchoedInput(scrubDisplay(flow, error), flow.submitted);
     }

@@ -10,8 +10,7 @@ import {
   defaultResolveEnv,
   isPathWithinRoots,
   type ResolveEnv,
-  resolveReadTarget,
-  resolveToolPath,
+  resolveToolTargets,
 } from "@blackbelt-technology/pi-dashboard-shared/tool-path-resolve.js";
 import type { GuardConfig } from "./config.js";
 import { captureFaults } from "./strict-env.js";
@@ -63,17 +62,19 @@ export function decideGuard(
 
   const env = opts.env ?? defaultResolveEnv();
   const cap = captureFaults(env);
-  const lexical = resolveToolPath(target, cwd, cap.env);
-  // `read` opens pi's filename-variant fallback, not necessarily the literal name.
-  const abs = toolName === "read" ? resolveReadTarget(lexical, cap.env) : lexical;
-  const canonical = canonicalizeTarget(abs, cap.env);
+  // pi 1.11.0 and older pi read some paths differently: every file the call may open must be inside.
+  // See change: update-pi-core-1-11-adopt-apis (D8).
+  const targets = resolveToolTargets(target, cwd, toolName, cap.env).map((abs) => canonicalizeTarget(abs, cap.env));
   const fault = cap.fault();
   if (fault !== undefined) throw fault instanceof Error ? fault : new Error(String(fault));
 
-  const inside = isPathWithinRoots(canonical, config.roots, {
-    env,
-    caseInsensitive: opts.caseInsensitive,
-    volumeCaseProbe: opts.volumeCaseProbe,
-  });
-  return inside ? { allow: true } : reject("path_outside_roots", toolName, canonical);
+  const outside = targets.find(
+    (canonical) =>
+      !isPathWithinRoots(canonical, config.roots, {
+        env,
+        caseInsensitive: opts.caseInsensitive,
+        volumeCaseProbe: opts.volumeCaseProbe,
+      }),
+  );
+  return outside === undefined ? { allow: true } : reject("path_outside_roots", toolName, outside);
 }
