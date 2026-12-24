@@ -24,6 +24,7 @@ import time
 import traceback
 
 import bpy
+from bx import io          # the loader has the shared scripts on sys.path while it imports this module
 
 _FACTORY = {
     "Cube": ("MESH", (0.0, 0.0, 0.0)),
@@ -84,10 +85,6 @@ def watch_parent(pid):
     threading.Thread(target=loop, daemon=True).start()
 
 
-def _inside(path, *roots):
-    return any(path == r or path.startswith(r + os.sep) for r in roots)
-
-
 def _packer(areas):
     @bpy.app.handlers.persistent
     def pack_staged(*_):
@@ -96,19 +93,42 @@ def _packer(areas):
             if img.source != "FILE" or img.packed_file or not img.filepath:
                 continue
             full = os.path.normpath(bpy.path.abspath(img.filepath))
-            if _inside(full, *areas) and os.path.isfile(full):
+            if io.inside(full, *areas) and os.path.isfile(full):
                 img.pack()
                 img.filepath_raw = "//" + os.path.basename(full)
     return pack_staged
 
 
-def _replace_prefix(value, table):
-    for prefix, repl in table:
-        if value == prefix:
-            return repl.rstrip("/") or "."
-        if prefix in value:       # only a path start: "a/in/b" must not match the "/in" area
-            value = re.sub(r"(?<![\w./~-])" + re.escape(prefix) + r"[/\\]", lambda _m, r=repl: r, value)
-    return value
+def _spellings(area):
+    """An area as the runner sends it (forward slashes) and as ``os.path`` writes it (backslashes on Windows)."""
+    return list(dict.fromkeys((area, os.path.normpath(area))))
+
+
+def _tail(text, area):
+    """The part of the path ``text`` below ``area`` with forward slashes; ``None`` when it does not start there."""
+    if text.startswith((area + "/", area + os.sep)):
+        return text[len(area) + 1:].replace(os.sep, "/")
+    return None
+
+
+def _converter(areas):
+    """``str -> str``: replace staged areas (``(area, replacement directory)``) by their project paths.
+
+    Only a path start matches: ``a/in/b`` must not match the ``/in`` area.
+    """
+    table = [(spelling, repl) for area, repl in areas for spelling in _spellings(area)]
+
+    def convert(text):
+        for area, repl in table:
+            if text == area:
+                return repl or "."
+            tail = _tail(text, area)
+            if tail is not None:
+                return posixpath.normpath(posixpath.join(repl, tail))
+            if area in text:
+                text = re.sub(r"(?<![\w./~-])" + re.escape(area) + r"[/\\]", lambda _m, r=repl: r + "/" if r else "", text)
+        return text
+    return convert
 
 
 def _rewrite(value, convert):
@@ -129,13 +149,13 @@ def _clean_json_outputs(cfg):
     out, label = cfg["out"], cfg["output_label"]
     for folder, _dirs, names in os.walk(out):
         here = os.path.relpath(folder, out).replace(os.sep, "/")
+        up = posixpath.relpath(".", here)
         home = posixpath.relpath(".", posixpath.normpath(posixpath.join(label or ".", here)))
-        table = [(out, "" if here == "." else posixpath.relpath(".", here) + "/"), (cfg["in"], "" if home == "." else home + "/")]
+        convert = _converter([(out, up), (cfg["in"], home)])
 
-        def convert(text, here=here, table=table):
-            if text.startswith(out + "/"):
-                return posixpath.relpath(text[len(out) + 1:], here)
-            return _replace_prefix(text, table)
+        def relative(text, here=here, convert=convert):
+            tails = [t for t in (_tail(text, area) for area in _spellings(out)) if t is not None]
+            return posixpath.relpath("/" + tails[0], "/" + here) if tails else convert(text)     # siblings: "a.png", not "../ref/a.png"
 
         for name in names:
             if not name.lower().endswith(".json"):
@@ -143,18 +163,17 @@ def _clean_json_outputs(cfg):
             path = os.path.join(folder, name)
             with open(path, encoding="utf-8", errors="surrogateescape") as f:
                 text = f.read()
-            if cfg["in"] not in text and out not in text:
-                continue
             try:
                 doc = json.loads(text)
             except ValueError:
                 continue
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(_rewrite(doc, convert), f, indent=2)
+            clean = _rewrite(doc, relative)
+            if clean != doc:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(clean, f, indent=2)
 
 
 def _execute(cfg):
-    from bx import io
     io.configure(cfg["in"], cfg["out"])
     message = None
     code = 0
@@ -199,8 +218,6 @@ def run(cfg):
             bpy.app.handlers.save_pre.remove(handler)
         for name, mod in list(sys.modules.items()):
             origin = getattr(mod, "__file__", None)
-            if name != "__main__" and isinstance(origin, str) and origin.startswith(cfg["closure"]):
+            if name != "__main__" and isinstance(origin, str) and io.inside(origin, cfg["closure"]):
                 del sys.modules[name]
-    label = cfg["output_label"]
-    table = [(cfg["out"], label + "/" if label else ""), (cfg["in"], "")]
-    return _rewrite(envelope, lambda text: _replace_prefix(text, table))
+    return _rewrite(envelope, _converter([(cfg["out"], cfg["output_label"]), (cfg["in"], "")]))

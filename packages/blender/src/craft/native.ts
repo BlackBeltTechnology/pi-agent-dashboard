@@ -81,6 +81,7 @@ export async function runNative(command: string, run: NativeRun, deps: RenderDep
   // Realpath: scripts resolve their paths, and the staged prefix must still match (macOS /var → /private/var).
   const dir = fs.realpathSync(await deps.mkdtemp(path.join(deps.tmpdir(), "pi-craft-")));
   try {
+    if (run.signal.aborted) return { kind: "cancelled" }; // cancelled while the directory was made: no listener yet
     const areas: Areas = { in: posix(path.join(dir, "in")), out: posix(path.join(dir, "out")) };
     const m = run.materialise(areas);
     for (const d of m.dirs) fs.mkdirSync(d, { recursive: true });

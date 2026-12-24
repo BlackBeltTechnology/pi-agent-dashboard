@@ -8,11 +8,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { nativeEnv } from "../craft/native.js";
+import { startCraft } from "../craft/runner.js";
 import { ChildRegistry } from "../mcp/children.js";
 import { resolveLimits } from "../mcp/workspace.js";
 import { defaultRenderDeps } from "../render/render.js";
-import { craftKit, entry, fakeBlender, okEnvelope, skillsWith, write } from "./helpers/craft-kit.js";
-import { cleanupAll, makeHarness, makeRoot, settlesWithin } from "./helpers/fake-host-kit.js";
+import { craftKit, entry, fakeBlender, okEnvelope, request, skillsWith, write } from "./helpers/craft-kit.js";
+import { cleanupAll, makeHarness, makeRoot, settlesWithin, sleep } from "./helpers/fake-host-kit.js";
 import { isAlive, waitUntil } from "./helpers/mcp-client.js";
 import { endAllMcp, startMcp } from "./helpers/mcp-stdio.js";
 
@@ -103,6 +104,24 @@ posix("native child", () => {
     const o = await k.run(native);
     expect(o).toMatchObject({ ok: false, code: "script-failed", message: expect.stringContaining("139"), output: expect.stringContaining("Segmentation fault in depsgraph") });
     expect(fs.existsSync(path.join(k.root, "blender-out"))).toBe(false);
+  });
+
+  it("a cancel that lands while the temp directory is being made spawns nothing and leaves no directory", async () => {
+    const b = fakeBlender();
+    let made = "";
+    let cancel = (): void => {};
+    const mkdtemp = async (prefix: string): Promise<string> => {
+      made = fs.mkdtempSync(prefix);
+      await sleep(1); // let the caller take its handle
+      cancel();
+      return made;
+    };
+    const k = craftKit(skillsWith({ run: [entry()] }), { render: { ...b.render, mkdtemp } });
+    const run = startCraft(request(native), k.deps);
+    cancel = run.cancel;
+    expect(await run.promise).toEqual({ cancelled: true });
+    expect(b.log()).toHaveLength(0);
+    expect(fs.existsSync(made)).toBe(false);
   });
 
   const server = (b: ReturnType<typeof fakeBlender>) => {

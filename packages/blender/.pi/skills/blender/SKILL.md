@@ -40,7 +40,7 @@ is needed for Cycles, renders, baking, Subsurf and MPFB. **Use one backend per w
 | | MCP server `blender-wasm` | CLI `pi-blender` |
 |---|---|---|
 | State | persistent Sculta parts + Blender scene per server | one-shot, nothing kept |
-| Files | confined to the registered root | any path the shell can reach |
+| Files | confined to the registered root | any path the shell can reach (`craft`: below the current directory) |
 | Setup | `pi-blender mcp --register` in the project root, then a trusted pi session started there | none, any shell |
 
 MCP example — model, then hand to Blender:

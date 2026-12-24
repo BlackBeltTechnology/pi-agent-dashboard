@@ -18,7 +18,8 @@ _STATE = {"in": None, "out": None, "result": None}
 
 def configure(in_dir=None, out_dir=None):
     """Set the staged input / output areas (bootstrap only) and forget any earlier result."""
-    _STATE.update({"in": in_dir, "out": out_dir, "result": None})
+    areas = {k: os.path.normpath(v) if v else None for k, v in (("in", in_dir), ("out", out_dir))}
+    _STATE.update({**areas, "result": None})
 
 
 def recorded():
@@ -31,6 +32,12 @@ def out_dir():
     return _STATE["out"] or os.getcwd()
 
 
+def inside(path, *roots):
+    """Whether ``path`` is one of ``roots`` or below it, compared the way this platform compares paths."""
+    norm = [os.path.normcase(os.path.normpath(p)) for p in (path, *(r for r in roots if r))]
+    return any(norm[0] == r or norm[0].startswith(r + os.sep) for r in norm[1:])
+
+
 def safe_path(path):
     """Absolute path of ``path``. Under ``blender_craft`` a ``~`` path, a ``..`` part or a location outside the
     staged areas fails ``spec-invalid``; a relative path resolves below the output area."""
@@ -40,7 +47,7 @@ def safe_path(path):
     if raw.startswith("~") or ".." in raw.replace("\\", "/").split("/"):
         fail("spec-invalid", "path %r leaves the staged areas" % raw)
     full = os.path.normpath(raw if os.path.isabs(raw) else os.path.join(_STATE["out"], raw))
-    if not any(full == root or full.startswith(root + os.sep) for root in (_STATE["in"], _STATE["out"]) if root):
+    if not inside(full, _STATE["in"], _STATE["out"]):
         fail("spec-invalid", "path %r leaves the staged areas" % raw)
     return full
 

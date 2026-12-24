@@ -3,13 +3,16 @@
  *
  * See change: port-blender-craft-skills (test-plan E9, E14, E15, E17, E18, E26, E27, E41, X4).
  */
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import { createRequire } from "node:module";
 import * as path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, expect, it } from "vitest";
 import { entry, write } from "./helpers/craft-kit.js";
 import { callTool, cleanupAll, toolCtx } from "./helpers/fake-host-kit.js";
 import { closeRealCraft, realCraft } from "./helpers/real-craft.js";
-import { describeReal } from "./helpers/runtime.js";
+import { describeReal, REAL_TIMEOUT_MS, TEST_CACHE } from "./helpers/runtime.js";
 
 afterAll(async () => {
   await closeRealCraft();
@@ -143,6 +146,13 @@ describeReal("blender_craft on the WebAssembly runtime", () => {
     await fresh.call("blender_import", { path: "t.blend" });
     const py = await fresh.call("blender_python", { code: 'import bpy\ni = bpy.data.images["wood.png"]\nprint("PACKED", bool(i.packed_file), tuple(i.size), i.filepath)' });
     expect(py.output).toContain("PACKED True (1, 1) //wood.png");
+  });
+
+  it("the Python tests listed in python-tests/wasm-tests.txt pass inside the runtime", () => {
+    const runner = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../python-tests/run-wasm.ts");
+    const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+    const r = spawnSync(process.execPath, ["--import", tsx, runner], { encoding: "utf8", env: { ...process.env, BLENDER_WASM_HOME: TEST_CACHE }, timeout: REAL_TIMEOUT_MS });
+    expect(r.status, r.stdout.split("\n").filter((l) => !l.startsWith("PASS")).join("\n")).toBe(0);
   });
 
   it("X4: an endless script times out, its session ends, and the next call reports the reset", async () => {

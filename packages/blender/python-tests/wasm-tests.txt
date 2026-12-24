@@ -30,3 +30,4 @@ blender-materials-texturing/test_audit_albedo.py
 blender-object-animation/test_motion_qa_perf.py
 blender-object-animation/test_wheel_slip_fast.py
 blender-reference-modeling/test_proportions.py
+blender/test_craft_boot.py
