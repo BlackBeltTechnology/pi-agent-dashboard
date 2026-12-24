@@ -134,7 +134,7 @@ Each sentence appears only when its tool is present. Proposed text with all four
 - [Sessions can outlive the app, and an AppImage's folder disappears when it closes] → Accepted. The commands then report "not found", as they do today.
 - [Sessions of other agents (ACP) and pi sessions with the dashboard extension turned off do not get the tools] → Accepted. ACP agents run without the extension and with an allowlisted environment; adding them is separate work.
 - [In-process subagents get the tools but not the prompt section] → Accepted; the parent's task text can name them.
-- [A Windows Terminal that is already open may not pass the variable to a new tab] → Not verified. Those sessions would simply lack the tools; the packaged Windows check covers it.
+- [A Windows Terminal that is already open may not pass the variable to a new tab] → It did pass it on a Windows CI runner (task 6.6). If another setup does not, those sessions simply lack the tools.
 - [pi pins fd 10.3.0 on macOS x64 and we do not know why] → 10.5.2 has the right architecture and minimum version there. The Intel CI leg must run it before release (task 6.2).
 - [Only the macOS arm64 executables have been run] → The version check runs on every CI leg that can execute its target. Windows arm64 is packaged on an x64 machine, so a separate job runs those tools on an arm64 runner whenever that target is selected (task 2.6).
 
