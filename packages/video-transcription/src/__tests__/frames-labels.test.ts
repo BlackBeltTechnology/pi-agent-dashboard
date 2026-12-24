@@ -49,6 +49,13 @@ describe("label grouping", () => {
     expect(new Set(letters).size).toBe(2);
   });
 
+  it("does not judge a name by its beginning only", () => {
+    const { letters } = group([...times(3, 0, "ALEXANDER WILLIAMS"), ...times(3, 0, "ALEXANDER WILLISON")]);
+    expect(new Set(letters).size).toBe(2);
+    // Longer than the compared strip: unreadable rather than cut.
+    expect(group(times(2, 0, "ALEXANDER WILLIAMS WITH COMPANY")).letters).toEqual([null, null]);
+  });
+
   it("E13 gives an empty label no letter", () => {
     expect(group([{ tile: 0 }, { tile: 1 }]).letters).toEqual([null, null]);
   });

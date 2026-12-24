@@ -8,7 +8,7 @@
 import type { Box, Frame } from "./frames-detect.js";
 
 /** Compared part of the tile's bottom left corner; the gaps keep its border out. */
-const STRIP_WIDTH = 176;
+const STRIP_WIDTH = 228;
 const STRIP_HEIGHT = 21;
 const LEFT_GAP = 6;
 const BOTTOM_GAP = 5;
@@ -35,7 +35,7 @@ const MIN_PART_SHARE = 0.04;
 /** Pictures kept per group while scanning. */
 const MAX_SAMPLES = 12;
 
-export const SAMPLE_WIDTH = 200;
+export const SAMPLE_WIDTH = 240;
 export const SAMPLE_HEIGHT = 34;
 
 export interface RankedGroup {
@@ -111,6 +111,8 @@ function textStrip(f: Frame, tile: Box): Float32Array | null {
     return stroke < MIN_STROKE_CONTRAST || v < MIN_TEXT_BRIGHTNESS ? 0 : Math.min(stroke, 100);
   });
   const end = nameEnd(text);
+  // A name running out of the strip could be anyone's with the same beginning.
+  if (width === STRIP_WIDTH && end > STRIP_WIDTH - NAME_END_GAP) return null;
   let count = 0;
   for (let i = 0; i < text.length; i++) {
     if (i % STRIP_WIDTH >= end) text[i] = 0;

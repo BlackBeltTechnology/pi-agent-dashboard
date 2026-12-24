@@ -497,6 +497,16 @@ function dropEmptyRecordings(lib: Library): void {
   lib.contributedRecordings = lib.contributedRecordings.filter((r) => held.has(r));
 }
 
+/** True when a contribution belongs to `name`, by enrollment or by its label in the transcript. */
+function carriesName(c: Contribution, name: string): boolean {
+  return c.name === undefined ? c.speakerKey === name && !isAnonymousLabel(name) : c.name === name;
+}
+
+/** True when the library holds anything under `name`. */
+export function knowsName(lib: Library, name: string): boolean {
+  return lib.voiceprints[name] !== undefined || lib.contributions.some((c) => carriesName(c, name));
+}
+
 /**
  * Forget a name: drop its voiceprint, the contributions carrying the name, and
  * every anonymous contribution of the recordings it was enrolled from.
@@ -512,7 +522,7 @@ export function forgetByName(lib: Library, name: string): ForgetReport {
   };
   delete lib.voiceprints[name];
   lib.contributions = lib.contributions.filter((c) => {
-    if ((c.name ?? c.speakerKey) === name) {
+    if (carriesName(c, name)) {
       report.named++;
       return false;
     }

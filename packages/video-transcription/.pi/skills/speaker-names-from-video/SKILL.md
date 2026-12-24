@@ -50,7 +50,8 @@ pi-voiceid frames --srt talk.srt --names "K7F2: A=Anna Kiss; B=John Smith"
 
 This writes `talk.video.srt`; the source stays as it is. An existing output is
 never replaced: use `--output <path>`. If the SRT, the video or the picture
-changed since, the command asks for a new scan.
+changed since, the command asks for a new scan. A new scan replaces the picture and
+has a new scan code, so read the letters again.
 
 ### 4. Check three lines
 
@@ -80,10 +81,15 @@ See the [speaker-id skill](../speaker-id/SKILL.md) for enrollment, thresholds an
 
 ## Limits
 
-- **Teams never highlights the person who recorded the meeting.** Their lines stay
-  anonymous. Teams lines are named only when the same person also covers at least
-  half of that speaker's talking time, so a speaker the transcriber merged from
-  several people often stays anonymous, too.
+- **Teams never highlights the person who recorded the meeting**, and the border of
+  the previous speaker lingers. A second check keeps most of the recorder's lines
+  anonymous, but they can still get the name of somebody who talks right before
+  them. If you know who recorded, check a few lines around their turns.
+- Teams lines are named only when the same person also covers at least half of that
+  speaker's talking time, so a speaker the transcriber merged from several people
+  often stays anonymous.
+- A label that Meet or Teams itself cuts off ("Alexander Wi…") may stand for two
+  people.
 - Two people whose labels differ in a single letter may end up under one letter.
   Compare the three samples.
 - Meet on a single tile wider than half the picture is never named.

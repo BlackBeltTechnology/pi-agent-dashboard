@@ -59,6 +59,7 @@ import {
   type ForgetReport,
   forgetByName,
   forgetRecording,
+  knowsName,
   type Library,
   l2,
   loadLibrary,
@@ -744,12 +745,10 @@ async function forget(p: ParsedArgs, deps: VoiceIdDeps): Promise<number> {
   const { name, recording } = p.values;
   const { removed, report } = await withStoreLock(store, () => {
     const lib = loadLibrary(store);
+    if (name && !knowsName(lib, name)) throw new Error(`nothing is stored under the name '${name}'`);
     // The recording first: forgetting a person may empty it and take it off the list.
     const removed = recording ? forgetRecording(lib, recording) : undefined;
     const report = name ? forgetByName(lib, name) : undefined;
-    if (report && !report.voiceprint && report.named === 0) {
-      throw new Error(`nothing is stored under the name '${name}'`);
-    }
     saveLibrary(store, lib);
     return { removed, report };
   });

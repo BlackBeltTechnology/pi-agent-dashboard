@@ -98,8 +98,8 @@ export function judgeCues(
   names: Map<string, string>,
 ): (string | undefined)[] {
   const named = new Set(names.values());
-  // A letter without a name must not collide with a person called, say, "B".
-  const strong = frames.map((f) => strongPerson(f, (letter) => names.get(letter) ?? `letter:${letter}`));
+  // No name holds a control character, so an unnamed letter never equals a name.
+  const strong = frames.map((f) => strongPerson(f, (letter) => names.get(letter) ?? `\0${letter}`));
   const confirmed = app === "teams" ? confirmedInTeams(cues, strong) : () => true;
   return cues.map((c, i) => {
     const person = strong[i];

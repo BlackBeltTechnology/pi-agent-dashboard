@@ -168,7 +168,8 @@ pi-voiceid frames --srt talk.srt --names "K7F2: A=Anna Kiss; B=John Smith"   # w
 The first step groups the highlighted name labels under letters; you read the names
 from the picture. The scan is local, needs `ffmpeg` and `ffprobe`, and takes a few
 percent of the recording's length. Lines without strong evidence keep their label,
-and no existing file is replaced. Procedure and limits:
+and an existing transcript is never replaced. Scanning again does replace the
+picture and the saved scan, and gives them a new scan code. Procedure and limits:
 [`.pi/skills/speaker-names-from-video/SKILL.md`](.pi/skills/speaker-names-from-video/SKILL.md).
 
 ## Development

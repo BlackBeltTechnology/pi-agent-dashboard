@@ -228,6 +228,8 @@ describe("frames step two", () => {
     const hint = s.logs.find((l) => l.includes("enroll --name")) ?? "";
     expect(hint).toContain("--audio");
     expect(hint).toContain(path.basename(ws.media));
+    const label = s.logs.find((l) => l.includes("pi-voiceid label")) ?? "";
+    expect(label).toContain(`--audio=${quote(ws.media)}`);
   });
 
   it("E33 writes nothing when no line qualifies", async () => {

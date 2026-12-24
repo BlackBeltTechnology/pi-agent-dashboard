@@ -222,6 +222,23 @@ describe("partly named transcripts", () => {
     expect(h.errors.join()).toContain("Nobody");
   });
 
+  it("forgets a transcript name and its recording in one call", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Anna", "John"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Anna")).toBe(0);
+    const [id] = loadLibrary(h.store).contributedRecordings;
+    expect(await h.run(["forget", "--name", "John", "--recording", id, "--store", h.store])).toBe(0);
+    expect(stored(h)).toEqual([]);
+  });
+
+  it("does not take the number of an anonymous speaker for a name", async () => {
+    const h = makeHarness();
+    writeSrt(h, parts("Speaker 1", "Speaker 2"));
+    expect(await enroll(h, "Anna", "--srt", h.srt, "--label", "Speaker 1")).toBe(0);
+    expect(await h.run(["forget", "--name", "2", "--store", h.store])).toBe(1);
+    expect(stored(h)).toEqual(["1=Anna", "2"]);
+  });
+
   it("E42 lets an emptied recording contribute again", async () => {
     const h = makeHarness();
     writeSrt(h, parts("Speaker 1", "Speaker 2"));

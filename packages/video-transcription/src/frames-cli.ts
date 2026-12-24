@@ -325,7 +325,7 @@ function applyNames(options: Record<string, string>, io: FramesIo): number {
       `  pi-voiceid enroll --name=${quote(name)} --label=${quote(name)} --srt=${quote(output)} --audio=${quote(saved.video)}`,
     );
   }
-  io.log(`then run: pi-voiceid label --srt=${quote(options.srt)}`);
+  io.log(`then run: pi-voiceid label --srt=${quote(options.srt)} --audio=${quote(saved.video)}`);
   return 0;
 }
 

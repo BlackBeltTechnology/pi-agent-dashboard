@@ -59,6 +59,11 @@ describe("line evidence", () => {
   });
 });
 
+it("never uses an unnamed letter as a name", () => {
+  const names = new Map([["A", "letter:B"]]);
+  expect(judgeMeet(seen(10, { B: 10 }), names)).toBeUndefined();
+});
+
 describe("Teams check", () => {
   it("E21 needs half of the speaker's talking time", () => {
     expect(judge("teams", [{ speaker: 1, seconds: 49, who: "A" }, { speaker: 1, seconds: 51 }])).toEqual([undefined, undefined]);
