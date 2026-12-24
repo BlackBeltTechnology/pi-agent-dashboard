@@ -32,7 +32,7 @@ These writes SHALL replace the content atomically, SHALL preserve a symbolic lin
 - **THEN** the link SHALL remain and its target SHALL hold the new entry with mode `0600`
 
 ### Requirement: Startup writes take pi's settings lock
-These writes SHALL read and write while holding the lock pi takes on the settings path. A lock whose age reaches 10 seconds SHALL be taken over. When the lock stays held for 2 seconds, the write SHALL go on without it and log a warning, so that a dead holder cannot keep sessions from loading the dashboard extension. Later writes of the same process SHALL NOT wait again while that lock stays held.
+These writes SHALL read and write while holding the lock pi takes on the settings path. A lock whose age reaches 10 seconds SHALL be taken over. When the lock stays held for 2 seconds, the write SHALL go on without it and log a warning, so that a dead holder cannot keep sessions from loading the dashboard extension. Later writes of the same process SHALL NOT wait again while that lock stays held. A write whose lock was taken over in the meantime SHALL fail without writing and SHALL leave the new holder's lock in place.
 
 #### Scenario: Lock left by a crash
 - **GIVEN** a lock directory older than 10 seconds

@@ -38,26 +38,47 @@ function removeIfStale(lock: string): boolean {
 /** Paths whose lock was still held after a full wait: a start makes many writes and must wait only once. */
 const gaveUp = new Set<string>();
 
-/** Returns the release function, or `null` without the lock. Never throws: registration must not depend on it. */
-function acquireLock(settingsPath: string, waitMs: number): (() => void) | null {
+interface HeldLock {
+  /** False once another process took the lock over, e.g. after this one was suspended past the stale limit. */
+  isOurs: () => boolean;
+  release: () => void;
+}
+
+function holdLock(lock: string): HeldLock {
+  const mtimeOf = () => fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
+  const ours = mtimeOf();
+  const isOurs = () => ours !== undefined && mtimeOf() === ours;
+  return {
+    isOurs,
+    release: () => {
+      try {
+        if (isOurs()) fs.rmdirSync(lock);
+      } catch (err) {
+        console.warn(`[pi-settings] could not remove ${lock} (${codeOf(err)})`);
+      }
+    },
+  };
+}
+
+/** `null` = go on without the lock. Never waits past `waitMs`: registration must not depend on the lock. */
+function acquireLock(settingsPath: string, waitMs: number): HeldLock | null {
   const lock = `${settingsPath}.lock`;
   const deadline = Date.now() + (gaveUp.has(settingsPath) ? 0 : waitMs);
+  let removedStale = false;
   for (;;) {
     try {
       fs.mkdirSync(lock);
       gaveUp.delete(settingsPath);
-      return () => {
-        try {
-          fs.rmSync(lock, { recursive: true, force: true });
-        } catch (err) {
-          console.warn(`[pi-settings] could not remove ${lock} (${codeOf(err)})`);
-        }
-      };
+      return holdLock(lock);
     } catch (err) {
       // Read-only directory and the like: a write reports its own error.
       if (codeOf(err) !== "EEXIST") return null;
     }
-    if (removeIfStale(lock)) continue;
+    // Retry at once, but only the first time: a dangling link at the lock path looks gone forever.
+    if (!removedStale && removeIfStale(lock)) {
+      removedStale = true;
+      continue;
+    }
     if (Date.now() >= deadline) {
       if (!gaveUp.has(settingsPath)) console.warn(`[pi-settings] ${settingsPath} is still locked; continuing without the lock`);
       gaveUp.add(settingsPath);
@@ -82,18 +103,19 @@ function readObject(settingsPath: string, locked: boolean): Record<string, unkno
   }
 }
 
-/** The file a symlink points to (also when it does not exist yet), else the path itself. */
+/** The end of the symlink chain (which may not exist yet), else the path itself. */
 function writeTarget(settingsPath: string): string {
-  try {
-    if (!fs.lstatSync(settingsPath).isSymbolicLink()) return settingsPath;
-  } catch {
-    return settingsPath;
+  let target = settingsPath;
+  for (let hop = 0; hop < 40; hop++) {
+    let link: string;
+    try {
+      link = fs.readlinkSync(target);
+    } catch {
+      return target; // not a link, or absent
+    }
+    target = path.resolve(path.dirname(target), link);
   }
-  try {
-    return fs.realpathSync(settingsPath);
-  } catch {
-    return path.resolve(path.dirname(settingsPath), fs.readlinkSync(settingsPath));
-  }
+  throw new Error(`${settingsPath} is a symbolic link loop`);
 }
 
 function renameWithRetry(from: string, to: string): void {
@@ -141,14 +163,15 @@ export function updatePiSettingsSync(
   opts: { waitMs?: number } = {},
 ): "written" | "unchanged" | "unreadable" {
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-  const release = acquireLock(settingsPath, opts.waitMs ?? WAIT_MS);
+  const lock = acquireLock(settingsPath, opts.waitMs ?? WAIT_MS);
   try {
-    const settings = readObject(settingsPath, release !== null);
+    const settings = readObject(settingsPath, lock !== null);
     if (!settings) return "unreadable";
     if (!mutate(settings)) return "unchanged";
+    if (lock && !lock.isOurs()) throw new Error(`${settingsPath}: the settings lock was taken over; nothing written`);
     replaceFile(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
     return "written";
   } finally {
-    release?.();
+    lock?.release();
   }
 }

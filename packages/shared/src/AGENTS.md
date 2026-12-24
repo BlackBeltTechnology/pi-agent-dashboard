@@ -47,7 +47,7 @@ Files in this directory. One row per source file.
 | `archive-types.ts` | `ArchiveEntry` interface — OpenSpec archive dir row (name, date, done artifacts). Shared server↔client. |
 | `bind-reachability.ts` | Bind-vs-trust reachability: the ONE predicate + well-known-range table, imported by both client and server so… → see `bind-reachability.ts.AGENTS.md` |
 | `boot-state.ts` | Exit-intent vocabulary for the server boot record. Exports `ExitIntent`… → see `boot-state.ts.AGENTS.md` |
-| `bridge-register.ts` | Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExtension(path)`;… → see `bridge-register.ts.AGENTS.md` |
+| `bridge-register.ts` | Shared bridge extension registration. → see `bridge-register.ts.AGENTS.md` |
 | `browser-protocol.ts` | Server↔Browser WebSocket message contracts… → see `browser-protocol.ts.AGENTS.md` |
 | `btw.ts` | `/btw` → see `btw.ts.AGENTS.md` |
 | `canonical-subject.ts` | Access-subject canonical form + containment (moved from server). → see `canonical-subject.ts.AGENTS.md` |
@@ -119,7 +119,7 @@ Files in this directory. One row per source file.
 | `pairing-refusal.ts` | Pairing-approval 401 wire types (`PairingRefusalBody`, `PAIRING_REMEDY_ORDER`). → see `pairing-refusal.ts.AGENTS.md` |
 | `path-containment-guard-name.ts` | `PATH_CONTAINMENT_GUARD_EXT_NAME = "path-containment-guard"`: single spelling for the guard's… → see `path-containment-guard-name.ts.AGENTS.md` |
 | `path-containment.ts` | Boundary-correct `isPathInside(parent, child, platform?)` (sibling prefix `/repo-other` is NOT inside… → see `path-containment.ts.AGENTS.md` |
-| `pi-agent-settings-lock.ts` | NODE-ONLY pi `settings.json` lock + atomic write (`withPiSettingsLock`, `FsDeps.settingsPath`)… → see `pi-agent-settings-lock.ts.AGENTS.md` |
+| `pi-agent-settings-lock.ts` | NODE-ONLY pi `settings.json` lock + atomic write. → see `pi-agent-settings-lock.ts.AGENTS.md` |
 | `pi-package-resolver.ts` | Walks `~/.pi/agent/settings.json#packages[]` + per-workspace `<cwd>/.pi/settings.json`. → see `pi-package-resolver.ts.AGENTS.md` |
 | `pi-settings-keys.ts` | `PI_MANAGED_SETTINGS_KEYS` pi settings key list. → see `pi-settings-keys.ts.AGENTS.md` |
 | `pi-path-compare.ts` | Mirror of pi 1.5 `pathsEqual` (resolve; case-insensitive on win32), injectable path module. → see `pi-path-compare.ts.AGENTS.md` |

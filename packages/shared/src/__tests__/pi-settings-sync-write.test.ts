@@ -136,6 +136,39 @@ describe("updatePiSettingsSync", () => {
     release();
   });
 
+  it("neither writes nor releases once another process took the lock over", () => {
+    fs.writeFileSync(file, "{}");
+    const lock = `${file}.lock`;
+    expect(() =>
+      updatePiSettingsSync(file, (s) => {
+        // Suspended past the stale limit: the next holder replaced the lock.
+        fs.rmdirSync(lock);
+        fs.mkdirSync(lock);
+        const later = new Date(Date.now() + 5_000);
+        fs.utimesSync(lock, later, later);
+        return add(s);
+      }),
+    ).toThrow(/lock was taken over/);
+    expect(json()).toEqual({});
+    expect(leftovers()).toEqual(["settings.json.lock"]);
+  });
+
+  it.skipIf(process.platform === "win32")("follows a chain of links to a file that does not exist yet", () => {
+    const middle = path.join(home, "middle.json");
+    const target = path.join(home, "missing.json");
+    fs.symlinkSync("missing.json", middle);
+    fs.symlinkSync(middle, file);
+    expect(updatePiSettingsSync(file, add)).toBe("written");
+    expect(fs.lstatSync(file).isSymbolicLink() && fs.lstatSync(middle).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(target, "utf-8"))).toEqual({ added: true });
+  });
+
+  it.skipIf(process.platform === "win32")("a dangling link in place of the lock does not loop forever", () => {
+    fs.writeFileSync(file, "{}");
+    fs.symlinkSync(path.join(home, "nowhere"), `${file}.lock`);
+    expect(updatePiSettingsSync(file, add, { waitMs: 60 })).toBe("written");
+  });
+
   it("takes over a lock left by a crashed process", () => {
     fs.writeFileSync(file, "{}");
     fs.mkdirSync(`${file}.lock`);
