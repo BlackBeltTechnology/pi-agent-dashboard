@@ -25,7 +25,7 @@ echo "test" > README.md
 git add . && git commit -m "init"
 
 # Query branches via the API
-ENCODED_DIR=$(echo -n "$TEST_DIR" | base64 | tr '+/' '-_' | tr -d '=')
+ENCODED_DIR=$(echo -n "$TEST_DIR" | base64 | tr '+/' '-_' | tr -d '=\r\n')
 RESPONSE=$(curl -s "http://localhost:8000/api/git/branches?dir=${ENCODED_DIR}" 2>/dev/null || echo "")
 
 # Check we got branches back

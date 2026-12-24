@@ -46,7 +46,7 @@ Open these in a browser (an agent's browser pane) to show the dashboard UI. Pref
 **`:encodedCwd`.** base64url of the UTF-8 absolute path, with no `=` padding. In a POSIX shell:
 
 ```bash
-printf %s "$CWD" | base64 | tr '+/' '-_' | tr -d '=\n'
+printf %s "$CWD" | base64 | tr '+/' '-_' | tr -d '=\r\n'
 ```
 
 `:changeName`, `:artifactId`, `:entry` and `:artifact` are `encodeURIComponent`-encoded.
