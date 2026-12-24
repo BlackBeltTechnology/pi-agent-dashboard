@@ -364,7 +364,7 @@ reload itself.
 - **AND** no reload SHALL run for it
 
 ### Requirement: Server knows when a session is busy
-While its bridge is connected, the server SHALL treat a session as busy when it streams, compacts, has a run ended but not settled (bridges that report settling), reports background work, or has a settle newer than its last heartbeat's sample time (bridges that report settling). A session with a forwarded reload in flight is busy in any state. A disconnected session is busy only per the disconnected-session rule. Every dashboard reload trigger SHALL use this one rule.
+While its bridge is connected, the server SHALL treat a session as busy when it streams, compacts, has a run ended but not settled (bridges that report settling), reports background work, or has a settle newer than its last heartbeat's sample time (bridges that report settling). It SHALL also treat a session as busy from each bridge connect until the bridge reports an idle agent or a live lifecycle event arrives, for at most 120 seconds. A session with a forwarded reload in flight is busy in any state. A disconnected session is busy only per the disconnected-session rule. Every dashboard reload trigger SHALL use this one rule.
 
 #### Scenario: Retry backoff between agent_end and agent_settled
 - **WHEN** a session's bridge reports settling after `agent_end` while pi waits to retry, and no `agent_settled` has arrived
@@ -396,12 +396,28 @@ While its bridge is connected, the server SHALL treat a session as busy when it 
 - **WHEN** a session's bridge disconnected more than 120 seconds ago while its last heartbeat reported a running flow and its compaction flag was set
 - **THEN** neither the stored flow nor the compaction flag SHALL make the session busy
 
+#### Scenario: Reload right after a server restart, bridge already back
+- **WHEN** the dashboard server restarted, a session's bridge reconnected mid-turn, and a reload arrives before the bridge has reported its state
+- **THEN** the reload SHALL be deferred, and no pi process SHALL be killed
+
+#### Scenario: Reload right after a socket blip during a run
+- **WHEN** a session's bridge dropped and reconnected during a run, and a reload arrives before the bridge has reported its state again
+- **THEN** the reload SHALL be deferred
+
+#### Scenario: Running report while history replays
+- **WHEN** a reconnected bridge's heartbeat reports a running agent while its history is still replaying
+- **THEN** the session SHALL stay busy until a live lifecycle event or an idle report arrives
+
+#### Scenario: Bridge that never reports
+- **WHEN** a connected bridge has reported no state for 120 seconds since it connected
+- **THEN** the missing report SHALL NOT make the session busy
+
 #### Scenario: Old bridge without settling or background-work reporting
 - **WHEN** a session's heartbeats never carry the settling or background-work fields
 - **THEN** settling, background work and heartbeat freshness SHALL NOT make that session busy, and the other busy conditions SHALL still apply
 
 ### Requirement: A briefly disconnected session that was working stays busy
-A session whose bridge disconnected less than 120 seconds ago, headless with a live pi PID or terminal-hosted, SHALL stay busy when its last known state (latest heartbeat or lifecycle event) was a running agent, a settling run or background work. It SHALL also stay busy while no bridge connection for it has been seen since server start and the server started less than 120 seconds ago. After that, its last-known state SHALL NOT make it busy, so a session whose bridge died stays reloadable.
+A session whose bridge disconnected less than 120 seconds ago, headless with a live pi PID or terminal-hosted, SHALL stay busy when its last known state (latest heartbeat or lifecycle event) was a running agent, a settling run or background work, or when the bridge dropped before reporting its state. It SHALL also stay busy while no bridge connection for it has been seen since server start and the server started less than 120 seconds ago. After that, its last-known state SHALL NOT make it busy, so a session whose bridge died stays reloadable.
 
 #### Scenario: WebSocket blip during a run
 - **WHEN** a session's bridge disconnected 50 seconds ago and its last heartbeat reported a running flow
