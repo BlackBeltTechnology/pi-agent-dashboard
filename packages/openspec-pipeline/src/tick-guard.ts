@@ -237,15 +237,20 @@ interface VisibleTicks {
   block: boolean;
 }
 
+/** The open tasks a substitution selects, or `null` when that cannot be told from its text. */
+function selected(sub: TickSub, open: TaskLine[]): TaskLine[] | null {
+  if (sub.every) return open.filter((t) => sub.every === "all" || !t.nested);
+  return sub.ids.length ? open.filter((t) => t.id !== null && sub.ids.includes(t.id)) : null;
+}
+
 function addTicks(seen: VisibleTicks, w: Watched, subs: TickSub[]): void {
   const open = parseTaskLines(readText(w.file) ?? "").filter((t) => !t.done);
   for (const sub of subs) {
-    if (sub.every && !open.length) continue;
+    const tasks = selected(sub, open);
+    if (!(tasks ?? open).length) continue;
     seen.any = true;
     seen.block ||= w.mode === "block";
-    for (const id of sub.ids) seen.tasks.set(`${w.file}\0${id}`, id);
-    // Tasks without an id may share a label; the line keeps them apart.
-    if (sub.every) for (const t of open) seen.tasks.set(`${w.file}\0${t.id ?? `line ${t.line}`}`, label(t));
+    for (const t of tasks ?? []) seen.tasks.set(`${w.file}\0${t.line}`, label(t));
   }
 }
 
@@ -286,6 +291,10 @@ function shellCall(scripts: string[], cwd: string, file = ""): Inspection | null
   return { files, refuse: refuseShell(visibleTicks(commands), commits), commits, foreign };
 }
 
+/** Entries are strings, or `{label, command}` in older context-mode versions (`ctx_batch_execute`). */
+const batchScripts = (entries: unknown[]): string[] =>
+  entries.map((e) => (typeof e === "object" && e !== null ? (e as { command?: unknown }).command : e)).filter((c) => typeof c === "string");
+
 /** `ctx_execute`: shell code is read like a `bash` command, other languages are only compared afterwards. */
 function codeCall(code: string, args: Record<string, unknown>, cwd: string): Inspection | null {
   const file = typeof args.file === "string" ? args.file : "";
@@ -300,7 +309,7 @@ export function inspectCall(tool: string, input: unknown, cwd: string): Inspecti
   const args = input as Record<string, unknown>;
   if (tool === "edit" || tool === "write") return fileEdit(tool, args, cwd);
   if (tool === "bash" && typeof args.command === "string") return shellCall([args.command], cwd);
-  if (tool === "ctx_batch" && Array.isArray(args.commands)) return shellCall(args.commands.filter((c) => typeof c === "string"), cwd);
+  if ((tool === "ctx_batch" || tool === "ctx_batch_execute") && Array.isArray(args.commands)) return shellCall(batchScripts(args.commands), cwd);
   if (tool === "ctx_execute" && typeof args.code === "string") return codeCall(args.code, args, cwd);
   return null;
 }

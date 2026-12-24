@@ -8,6 +8,8 @@ export interface TaskLine {
   /** 0-based index of the line in the text split on `\n`. */
   line: number;
   done: boolean;
+  /** The box is indented (a sub-task). */
+  nested: boolean;
   /** Leading task number (`2.4`), or `null`. */
   id: string | null;
   /** Task text without the box and without the id. */
@@ -48,7 +50,7 @@ export function parseTaskLines(text: string): TaskLine[] {
     if (!m) return [];
     const body = (m[2] as string).trim();
     const id = ID_RE.exec(body);
-    return [{ line, done: m[1] !== " ", id: id ? (id[1] as string) : null, text: id ? body.slice(id[0].length).trim() : body }];
+    return [{ line, done: m[1] !== " ", nested: !l.startsWith("-"), id: id ? (id[1] as string) : null, text: id ? body.slice(id[0].length).trim() : body }];
   });
 }
 

@@ -126,6 +126,16 @@ describe("#E12 context-mode tools", () => {
   it.each([
     ["(a) ctx_execute shell loop", "ctx_execute", { language: "shell", code: `for i in 2.4 2.5; do ${tickCmd("$i")}; done` }],
     ["(b) ctx_batch, one tick per command", "ctx_batch", { commands: [tickCmd("2.4"), tickCmd("2.5")], queries: ["x"] }],
+    [
+      "ctx_batch_execute (older context-mode) with labelled commands",
+      "ctx_batch_execute",
+      {
+        commands: [
+          { label: "a", command: tickCmd("2.4") },
+          { label: "b", command: tickCmd("2.5") },
+        ],
+      },
+    ],
   ])("%s is blocked", async (_n, tool, input) => {
     const r = await (await session(LIST2)).call(tool, input);
     expect(r.blocked).toContain("2.4");

@@ -229,6 +229,20 @@ function deferKeywords(tasksFile: string): readonly string[] {
   }
 }
 
+/** Write through a temporary sibling and a rename, so a failed write leaves the file as it was. */
+function replaceFile(file: string, text: string): void {
+  const target = fs.realpathSync(file);
+  const tmp = `${target}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, { flag: "wx" });
+    fs.chmodSync(tmp, fs.statSync(target).mode);
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+
 /** CLI entry. Returns the exit code: 0 ok/defer, 1 stop, 2 usage or unreadable input. */
 export function main(argv: string[]): number {
   const [cmd, ...rest] = argv;
@@ -245,7 +259,7 @@ export function main(argv: string[]): number {
       const tasksText = fs.readFileSync(tasksFile, "utf8");
       const result = deferDecision(leftoverTasks(tasksText), plan, deferKeywords(tasksFile));
       if (rest.includes("--write") && result.action === "defer" && result.deferred.length > 0) {
-        fs.writeFileSync(tasksFile, tickOpenTasks(tasksText));
+        replaceFile(tasksFile, tickOpenTasks(tasksText));
       }
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       return result.action === "defer" ? 0 : 1;

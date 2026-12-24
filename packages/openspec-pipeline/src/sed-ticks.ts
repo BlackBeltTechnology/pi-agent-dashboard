@@ -10,8 +10,8 @@ import type { Arg } from "./shell-reader.ts";
 export interface TickSub {
   /** Literal task ids it selects (empty when it selects by something else). */
   ids: string[];
-  /** It ticks every open task of the file. */
-  every: boolean;
+  /** It ticks every open task of the file (`all`), or every one that is not indented (`top`). */
+  every: "all" | "top" | null;
 }
 
 /** An argument with exactly one known value. */
@@ -159,8 +159,10 @@ function substitutions(s: string): Substitution[] {
   return out;
 }
 
-/** An open box in a regex: `\[ \]`, `\[\s\]`, `\[.\]`, `\[[ x]\]`. */
-const OPEN_BOX = /\\?\[(?:\\? |\\s|\.|\[:space:\]|\[[^\] ]* [^\]]*\]|\[\[:space:\]\])\\?\]/;
+/** An open box in a regex: `\[ \]`, `\[\s\]`, `\[.\]`, `\[[ x]\]`, `\[[[:space:]]\]`. */
+const OPEN_BOX = /\\\[(?:\\? |\\s|\.|\[[^\] ]* [^\]]*\]|\[\[:space:\]\])\\?\]/;
+/** Unescaped it is a character class, except in quoted text such as perl's `\Q…\E`. */
+const QUOTED_BOX = /\[ \]/;
 const DONE_BOX = /\\?\[[xX]\\?\]/;
 /** A complete literal id: not followed by more digits or by a regex operator. */
 const ID = String.raw`\d+(?:\.\d+)*[a-z]?(?!\w|\.(?!\s|$)|[*+?{[]|\\[dw])`;
@@ -171,13 +173,23 @@ const dots = (re: string): string => re.replaceAll("\\.", ".").replaceAll("[.]",
 /** Regex text that names nothing: only punctuation, spaces and escapes. */
 const generic = (re: string): boolean => !/[A-Za-z0-9]/.test(re.replace(/\\[A-Za-z]|\[:space:\]/g, ""));
 
+/** Which tasks a pattern reaches when `prefix` is what it wants before the box. */
+function reach(prefix: string): TickSub["every"] {
+  const lead = prefix.replace(/\\?[()]/g, "").replace(/^\^/, "");
+  const space = /^(?:\\[st]|\[\[:space:\]\]|[ .])(\*?)/.exec(lead);
+  if (space && lead !== " ") return space[1] ? "all" : null; // needs an indentation
+  return /^(?:\\?\()*\^/.test(prefix) ? "top" : "all";
+}
+
 function tickSub({ where, from, to }: Substitution): TickSub | null {
-  const box = OPEN_BOX.exec(from);
+  const box = OPEN_BOX.exec(from) ?? QUOTED_BOX.exec(from);
   if (!box || !DONE_BOX.test(to) || DONE_BOX.test(from)) return null;
   const after = dots(from.slice(box.index + box[0].length));
   const own = FIRST_IDS.exec(after)?.[1]?.split(/\\?\|/) ?? [];
   const ids = own.length ? own : (dots(where).replace(/\\[bBsS<>]/g, " ").match(ANY_ID) ?? []);
-  return { ids, every: !ids.length && where === "" && generic(from.slice(0, box.index)) && generic(after) };
+  const prefix = from.slice(0, box.index);
+  const unrestricted = !ids.length && where === "" && generic(prefix) && generic(after);
+  return { ids, every: unrestricted ? reach(prefix) : null };
 }
 
 /** The ticking substitutions of a command and the files it edits in place. */

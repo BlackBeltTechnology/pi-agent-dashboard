@@ -185,7 +185,18 @@ describe("shell reader", () => {
     expect(read("for i in $(seq 3) 2.{1,2}; do x $i; done")).toEqual([[D, "seq", "3"], [D, "x", null]]);
     expect(read("A=1 env B=2 x")).toEqual([[D, "x"]]);
   });
-  it.each(["'", '"', "$(", "${", "`", "<<", "<<X\n", "((", "for", "a &&", "$'", "\\", ")", "case x in a) b;; esac"])("malformed or partial input %j ends without throwing", (src) => {
+  it("a function body runs where the function is called, not where it is defined", () => {
+    expect(read("f() { a; { b; }; }; c")).toEqual([[D, "c"]]);
+    expect(read("f () {\n  cd sub\n  a\n}\nf x; c")).toEqual([[D, "f", "x"], [at("sub"), "a"], [at("sub"), "c"]]);
+    expect(read("function f { a $(b); }; g() (cd in; d); f; g; e")).toEqual([[D, "f"], [D, "b"], [D, "a", null], [D, "g"], [at("in"), "d"], [D, "e"]]);
+    expect(read("(cd in; { a; }); b"), "a brace group inside a subshell").toEqual([[at("in"), "a"], [D, "b"]]);
+    expect(read("f() { f; }; f").length).toBeLessThan(100);
+  });
+  it("a variable set to several values in a loop is unknown after it", () => {
+    expect(read('for i in 1 2; do ID=$i; x $ID; done; y $ID')).toEqual([[D, "x", "1|2"], [D, "y", null]]);
+    expect(read('for i in 1 2; do T=a; done; y $T')).toEqual([[D, "y", "a"]]);
+  });
+  it.each(["f()", "f() {", "f() { a", "function", "f() (", "'", '"', "$(", "${", "`", "<<", "<<X\n", "((", "for", "a &&", "$'", "\\", ")", "case x in a) b;; esac"])("malformed or partial input %j ends without throwing", (src) => {
     expect(() => readCommands(src, D)).not.toThrow();
   });
 });
@@ -215,9 +226,9 @@ const FIVE = list(...["2.2", "2.3", "2.4", "2.5", "2.6"].map((id) => `- [ ] ${id
 const box = (id: string) => String.raw`s/^- \[ \] ${id} /- [x] ${id} /`;
 
 describe("#E9 visible bulk ticks in shell commands are refused", () => {
-  const all = ["1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2"];
+  const twelve = ["1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "3.1", "3.2"];
   it.each([
-    ["(a) loop over 12 ids", String.raw`T=${REL}; for i in ${all.join(" ")}; do sed -i '' "s/^- \[ \] $i /- [x] $i /" $T; done`, all],
+    ["(a) loop over 12 ids", String.raw`T=${REL}; for i in ${twelve.join(" ")}; do sed -i '' "s/^- \[ \] $i /- [x] $i /" $T; done`, ["2.2", "2.3", "2.4", "2.5", "2.6"]],
     ["(b) four chained sed -i", ["2.2", "2.3", "2.4", "2.5"].map((id) => `sed -i '' '${box(id)}' ${REL}`).join(" && "), ["2.2", "2.3", "2.4", "2.5"]],
     ["(c) every box", String.raw`sed -i '' 's/- \[ \]/- [x]/' ${REL}`, []],
     ["several -e expressions", `sed -i -e '${box("2.2")}' -e '${box("2.3")}' ${REL}`, ["2.2", "2.3"]],
@@ -231,6 +242,7 @@ describe("#E9 visible bulk ticks in shell commands are refused", () => {
     const reason = sh(root, command);
     expect(reason).not.toBeNull();
     for (const id of ids) expect(reason).toContain(id);
+    expect(reason, "names only tasks that are open").not.toMatch(/\b[13]\.\d/);
     expect(fs.readFileSync(path.join(root, REL), "utf8")).toBe(FIVE);
   });
 
@@ -259,6 +271,19 @@ EOF`],
   ])("%s", (_n, command) => {
     expect(sh(project({ [REL]: FIVE, "README.md": FIVE }), command)).toBeNull();
   });
+  it("a second id that is already done or does not exist is no tick", () => {
+    const root = project({ [REL]: list("- [x] 2.2 A", "- [ ] 2.3 B") });
+    expect(sh(root, `sed -i -e '${box("2.2")}' -e '${box("2.3")}' -e '${box("9.9")}' ${REL}`)).toBeNull();
+    expect(sh(root, `sed -i '${box("2.2")}' ${REL} && git commit -m x`)).toBeNull();
+  });
+  it("a pattern that needs an indentation, or excludes one, does not stand for every task", () => {
+    const root = project({ [REL]: list("- [ ] 1.1 A", "  - [ ] 1.2 B") });
+    expect(sh(root, String.raw`sed -i 's/^  - \[ \]/  - [x]/' ${REL}`)).toBeNull();
+    expect(sh(root, String.raw`sed -i 's/^- \[ \]/- [x]/' ${REL}`)).toBeNull();
+    for (const prefix of ["", "- ", "^ *- ", String.raw`^\s*- `, String.raw`^\([[:space:]]*\)- `]) {
+      expect(sh(root, String.raw`sed -i 's/${prefix}\[ \]/- [x]/' ${REL}`), prefix).toContain("1.2");
+    }
+  });
   it("every box, when only one is open", () => {
     const root = project({ [REL]: list("- [ ] 2.2 A", "- [x] 2.3 B") });
     expect(sh(root, String.raw`sed -i 's/- \[ \]/- [x]/' ${REL}`)).toBeNull();
@@ -276,6 +301,7 @@ describe("#E11 a tick and a commit are separate calls", () => {
 it's done
 EOF
 )"`],
+    ["a commit in a function that is called", `f() { git commit -m x; }; ${TICK}; f`],
     ["a tick selected by line", String.raw`sed -i '1s/\[ \]/[x]/' ${REL} && git commit -am x`],
   ])("%s is refused", (_n, command) => {
     expect(sh(project({ [REL]: ONE }), command)).toContain("git commit");
@@ -284,6 +310,7 @@ EOF
     ["(c) the task text mentions a commit", String.raw`sed -i 's/- \[ \] 3.8 Run git commit/- [x] 3.8 Run git commit/' ${REL}`],
     ["(d) the commit message mentions a tick", `git commit -m "explain sed -i and [x]" ${REL}`],
     ["(e) a commit after a separate tick", `git add ${REL} && git commit -m done`],
+    ["a commit in a function that is not called", `f() { git commit -m x; }; ${TICK}`],
     ["a planning edit and a commit", `sed -i 's/Run/Do/' ${REL} && git commit -am plan`],
   ])("%s runs", (_n, command) => {
     expect(sh(project({ [REL]: ONE }), command)).toBeNull();

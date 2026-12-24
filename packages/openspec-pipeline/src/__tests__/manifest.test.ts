@@ -280,6 +280,33 @@ describe('manifest defer --write', () => {
     expect(c.read()).toBe('- [x] 1.1 Manual smoke\n');
   });
 
+  // Directory permissions do not stop root, and Windows ignores them.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('a write that cannot complete → exit 2, file unchanged, nothing left behind', () => {
+    const before = '- [ ] 1.1 Manual smoke\n';
+    const c = change(before);
+    const dir = path.dirname(c.tasks);
+    fs.chmodSync(dir, 0o555); // no new file can be created next to tasks.md
+    try {
+      expect(c.defer().status).toBe(2);
+    } finally {
+      fs.chmodSync(dir, 0o755);
+    }
+    expect(c.read()).toBe(before);
+    expect(fs.readdirSync(dir)).toEqual(['tasks.md']);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps the file mode and writes through a symlink', () => {
+    const c = change('- [ ] 1.1 Manual smoke\n');
+    const real = path.join(c.root, 'real-tasks.md');
+    fs.renameSync(c.tasks, real);
+    fs.chmodSync(real, 0o640);
+    fs.symlinkSync(real, c.tasks);
+    expect(c.defer().status).toBe(0);
+    expect(fs.lstatSync(c.tasks).isSymbolicLink()).toBe(true);
+    expect(fs.readFileSync(real, 'utf8')).toBe('- [x] 1.1 Manual smoke\n');
+    expect(fs.statSync(real).mode & 0o777).toBe(0o640);
+  });
+
   it('#X4 invalid config → exit 2, file unchanged', () => {
     const before = '- [ ] 1.1 Manual smoke\n';
     const c = change(before, { config: '{' });

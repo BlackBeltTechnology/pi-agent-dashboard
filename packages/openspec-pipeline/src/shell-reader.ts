@@ -22,13 +22,15 @@ interface Word {
   /** Holds an unquoted variable, whose value the shell splits at spaces. */
   splits: boolean;
 }
-type Op = { op: "enter" | "leave" } | { op: "run"; words: Word[]; afterOr: boolean };
+type Op = { op: "enter" | "leave" } | { op: "define"; name: string; body: Op[] } | { op: "run"; words: Word[]; afterOr: boolean };
 
 /** Text of a word without expansions, else `null`. */
 const plain = (w: Word | undefined): string | null => (w?.parts.every((p) => typeof p === "string") ? w.parts.join("") : null);
 
 /** Cap on the values of one word, against nested loops multiplying. */
 const MAX_VALUES = 500;
+/** Cap on function calls that are followed, against recursion. */
+const MAX_CALLS = 50;
 
 // ---------------------------------------------------------------- text → operations
 
@@ -38,10 +40,17 @@ class CommandLine {
   cur: Word | null = null;
   /** The next word is a redirection target, not an argument. */
   dropNext = false;
+  /** Open `{` groups. */
+  braces = 0;
   private afterOr = false;
   private readonly ops: Op[];
   constructor(ops: Op[]) {
     this.ops = ops;
+  }
+
+  /** At the start of a command. */
+  get empty(): boolean {
+    return !this.cur && !this.words.length;
   }
 
   word(): Word {
@@ -66,7 +75,7 @@ class CommandLine {
 }
 
 class Reader {
-  readonly ops: Op[] = [];
+  ops: Op[] = [];
   private i = 0;
   private readonly heredocs: { end: string; tabs: boolean }[] = [];
   private readonly s: string;
@@ -74,20 +83,32 @@ class Reader {
     this.s = s;
   }
 
-  /** Read commands up to the end of the text, or to the `)` that closes a subshell. */
-  list(nested: boolean): void {
+  /** Read commands up to the end of the text, or to the `)` / `}` that closes a subshell or function body. */
+  list(close: ")" | "}" | null): void {
     const line = new CommandLine(this.ops);
     while (this.i < this.s.length) {
       const c = this.s[this.i] as string;
-      if (c === ")") {
+      if (c === ")" || (c === "}" && close === "}" && line.empty)) {
         line.end(c);
         this.i++;
-        if (nested) return;
-      } else if (!(this.blank(c, line) || this.separator(c, line) || this.paren(c, line) || this.redirect(c, line))) {
-        this.piece(line.word());
+        if (c === close && line.braces-- === 0) return;
+        continue;
       }
+      if (c === "{" && close === "}" && line.empty) line.braces++;
+      const read =
+        this.blank(c, line) || this.separator(c, line) || this.paren(c, line) || this.redirect(c, line) || this.keywordFunction(c, line);
+      if (!read) this.piece(line.word());
     }
     line.end("");
+  }
+
+  /** `function name {`; the `name()` form is read by `paren`. */
+  private keywordFunction(c: string, line: CommandLine): boolean {
+    const [keyword, name] = line.words.map(plain);
+    if (c !== "{" || line.cur || line.words.length !== 2 || keyword !== "function" || !name) return false;
+    line.words = [];
+    this.define(name);
+    return true;
   }
 
   private blank(c: string, line: CommandLine): boolean {
@@ -120,11 +141,33 @@ class Reader {
       this.skipBalanced("(", ")"); // arithmetic
       return true;
     }
-    line.cur?.parts.push(null); // array assignment or function name
+    const parens = /^\(\s*\)/.exec(this.s.slice(this.i, this.i + 20));
+    line.endWord();
+    const name = parens && plain(line.words.at(-1));
+    if (parens && name) {
+      this.i += parens[0].length;
+      line.words = [];
+      this.define(name);
+      return true;
+    }
+    line.words.at(-1)?.parts.push(null); // array assignment
     line.end(c);
     this.i++;
     this.subshell();
     return true;
+  }
+
+  /** Read a function body aside: it runs where the function is called. */
+  private define(name: string): void {
+    this.i += (/^\s*/.exec(this.s.slice(this.i)) as RegExpExecArray)[0].length;
+    const outer = this.ops;
+    this.ops = [];
+    const open = this.s[this.i];
+    if (open === "{" || open === "(") this.i++;
+    if (open === "{") this.list("}");
+    if (open === "(") this.subshell();
+    outer.push({ op: "define", name, body: this.ops });
+    this.ops = outer;
   }
 
   private redirect(c: string, line: CommandLine): boolean {
@@ -143,7 +186,7 @@ class Reader {
 
   private subshell(): void {
     this.ops.push({ op: "enter" });
-    this.list(true);
+    this.list(")");
     this.ops.push({ op: "leave" });
   }
 
@@ -300,7 +343,9 @@ class Evaluator {
   private env = new Map<string, Arg>([["HOME", [os.homedir()]]]);
   private readonly scopes: { dir: string | null; env: Map<string, Arg> }[] = [];
   /** Variable of each open loop, `null` for `while` / `until`. */
-  private readonly loops: (string | null)[] = [];
+  private readonly loops: { name: string | null; assigned: Set<string> }[] = [];
+  private readonly functions = new Map<string, Op[]>();
+  private calls = 0;
   private dir: string | null;
   constructor(dir: string) {
     this.dir = dir;
@@ -308,6 +353,7 @@ class Evaluator {
 
   step(op: Op): void {
     if (op.op === "run") this.run([...op.words], op.afterOr);
+    else if (op.op === "define") this.functions.set(op.name, op.body);
     else if (op.op === "enter") this.scopes.push({ dir: this.dir, env: new Map(this.env) });
     else {
       const s = this.scopes.pop();
@@ -329,7 +375,7 @@ class Evaluator {
   private strip(words: Word[]): void {
     while (words[0]) {
       const head = plain(words[0]);
-      if (head === "while" || head === "until") this.loops.push(null);
+      if (head === "while" || head === "until") this.loops.push({ name: null, assigned: new Set() });
       const wrapper = head !== null && PREFIXES.has(head);
       if (!wrapper && !(assignment(words[0]) && words.some((w) => !assignment(w)))) return;
       words.shift();
@@ -346,30 +392,43 @@ class Evaluator {
     else if (name === "done") this.endLoop();
     else if (name === "cd") this.cd(rest, afterOr);
     else if (name === "pushd" || name === "popd") this.dir = null;
-    else this.out.push({ argv: words.map((w) => this.expand(w)), dir: this.dir });
+    else this.call(name, words);
+  }
+
+  /** A plain command; when it is a function defined earlier, its body runs too. */
+  private call(name: string, words: Word[]): void {
+    this.out.push({ argv: words.map((w) => this.expand(w)), dir: this.dir });
+    const body = this.functions.get(name);
+    if (!body || this.calls >= MAX_CALLS) return;
+    this.calls++;
+    for (const op of body) this.step(op);
   }
 
   private assign(words: Word[]): void {
     for (const w of words) {
       const a = assignment(w);
-      if (a) this.env.set(a.name, this.expand(a.value));
+      if (!a) continue;
+      this.env.set(a.name, this.expand(a.value));
+      this.loops.at(-1)?.assigned.add(a.name);
     }
   }
 
   private loop(rest: Word[]): void {
     const name = plain(rest[0]);
-    this.loops.push(name);
+    this.loops.push({ name, assigned: new Set() });
     if (name === null) return;
     const items = plain(rest[1]) === "in" ? rest.slice(2).map((w) => ({ w, v: this.expand(w) })) : [];
     const known = items.length > 0 && items.every(({ v }) => v !== null);
     this.env.set(name, known ? items.flatMap(({ w, v }) => (w.splits ? (v as string[]).flatMap((x) => x.split(/\s+/).filter(Boolean)) : (v as string[]))) : null);
   }
 
-  /** After the loop its variable keeps the last value. */
+  /** After the loop its variable keeps the last value; others set to several values are unknown. */
   private endLoop(): void {
-    const name = this.loops.pop();
-    const values = name ? this.env.get(name) : null;
-    if (name && values) this.env.set(name, values.slice(-1));
+    const loop = this.loops.pop();
+    if (!loop) return;
+    for (const v of loop.assigned) if ((this.env.get(v)?.length ?? 0) > 1) this.env.set(v, null);
+    const values = loop.name ? this.env.get(loop.name) : null;
+    if (loop.name && values) this.env.set(loop.name, values.slice(-1));
   }
 
   private cd(rest: Word[], afterOr: boolean): void {
@@ -385,7 +444,7 @@ class Evaluator {
 /** The commands `src` runs when started in `dir`, in order. */
 export function readCommands(src: string, dir: string): ShellCommand[] {
   const reader = new Reader(src);
-  reader.list(false);
+  reader.list(null);
   const ev = new Evaluator(dir);
   for (const op of reader.ops) ev.step(op);
   return ev.out;
