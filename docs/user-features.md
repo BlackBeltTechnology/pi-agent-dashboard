@@ -107,6 +107,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 - Convert PDF/DOCX/PPTX/XLSX/HTML to markdown and summarize them
 - Transcribe meeting recordings to speaker-labelled subtitles
+- Put participant names on Google Meet / Microsoft Teams transcripts from the highlighted tile in the video, locally
 - Generate images (Gemini) and video storyboards (Veo)
 - UI mockup design loop with accessibility scoring
 - Optional grammar/spell check in the composer

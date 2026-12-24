@@ -24,7 +24,8 @@ identical by a test):
 - `forge`: `kind` (`github|gitlab|none`), `cli`, `pr`, `mergeStrategy`, `deleteBranch`, `ciTools` (`listRuns`, `showFailedRun`);
 - `mockups`: `enabled`, `indexFile`, `cli`;
 - `docs`: `enabled`, `path`;
-- `dashboard`: `url`; `interactive`: `minBriefChars`; `defer`: `legacyKeywords[]`; `postShip`: `faqMine` (`envFlag`).
+- `dashboard`: `url`; `interactive`: `minBriefChars`; `defer`: `legacyKeywords[]`; `postShip`: `faqMine` (`envFlag`);
+- `tasks`: `tickGuard` (`block|warn|off`).
 
 A `tests.levels.<name>.category` is one of `L1|L2|L3|electron|ci` and defaults to
 the level name when that is one of those five, else `unit`→`L1`, `smoke`→`L2`,
@@ -111,7 +112,7 @@ config (`{change}` templates unexpanded, no checkout-specific absolute paths; a
 **minus** a fixed
 non-executable allowlist (`version`, `review.local.maxRounds`,
 `review.local.timeoutMs`, `forge.deleteBranch`, `interactive.minBriefChars`,
-`defer.legacyKeywords`), so a change to any other key requires new trust.
+`defer.legacyKeywords`, `tasks.tickGuard`), so a change to any other key requires new trust.
 Granting trust (`openspec-pipeline trust --grant`) SHALL require an interactive
 terminal, print every command and value being trusted and require typed
 confirmation; a non-interactive call SHALL exit 4 and grant nothing. Trust MAY
@@ -194,6 +195,11 @@ write `SHIP_IT_BLOCKED.md` and run nothing.
 - **GIVEN** the config changed after the hash was trusted
 - **WHEN** `openspec-pipeline exec verify.test` runs
 - **THEN** it exits 4 and runs no command
+
+#### Scenario: Tick guard mode does not affect trust
+- **GIVEN** a trusted config
+- **WHEN** `tasks.tickGuard` is added, changed or removed, or the package is updated to a version that knows the key
+- **THEN** `commandsHash` is unchanged and the config stays trusted
 
 ### Requirement: Config values are validated before substitution
 

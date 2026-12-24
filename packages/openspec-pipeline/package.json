@@ -30,6 +30,9 @@
     "./package.json": "./package.json"
   },
   "pi": {
+    "extensions": [
+      "src/extension.ts"
+    ],
     "skills": [
       ".pi/skills/plan-proposal",
       ".pi/skills/ship-it",

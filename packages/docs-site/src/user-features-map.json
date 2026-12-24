@@ -27,6 +27,7 @@
   "Approve OpenSpec pipeline trust from the dashboard or the desktop app, without a terminal": "openspec",
   "Convert PDF/DOCX/PPTX/XLSX/HTML to markdown and summarize them": "bundled-tools",
   "Transcribe meeting recordings to speaker-labelled subtitles": "bundled-tools",
+  "Put participant names on Google Meet / Microsoft Teams transcripts from the highlighted tile in the video, locally": "bundled-tools",
   "Generate images (Gemini) and video storyboards (Veo)": "bundled-tools",
   "UI mockup design loop with accessibility scoring": "bundled-tools",
   "Optional grammar/spell check in the composer": "grammar-check",

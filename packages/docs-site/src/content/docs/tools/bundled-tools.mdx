@@ -14,7 +14,7 @@ The dashboard ships with extra tools your agent can use. They have no screen of 
 ## What you can ask for
 
 - **Documents:** convert PDF, Word, PowerPoint, Excel and HTML files to markdown and summarize them.
-- **Meetings:** turn a recording into subtitles that say who is speaking.
+- **Meetings:** turn a recording into subtitles that say who is speaking. For a Google Meet or Microsoft Teams video, the agent can also put the participants' names on the lines, by looking at which tile is highlighted.
 - **Images and video:** generate images with Gemini, and plan video storyboards with Veo. These need your own Google API key.
 - **UI mockups:** design a screen, view it live in the dashboard and score it for accessibility. In a session, the `/mockup-loop` command starts this.
 
@@ -27,3 +27,4 @@ The dashboard ships with extra tools your agent can use. They have no screen of 
 ## Good to know
 
 - Some tools need credentials of their own, such as a transcription or Google key. The agent tells you when one is missing.
+- Names are only added where the video is clear, so some lines keep a label like "Speaker 1". The video is scanned on your computer, and the agent asks before it shows the name labels to its AI model.

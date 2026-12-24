@@ -9,7 +9,8 @@ TBD - created by archiving change add-portable-openspec-pipeline. Update Purpose
 
 `@blackbelt-technology/pi-dashboard-openspec-pipeline` SHALL register the skills
 `plan-proposal`, `ship-it`, `ship-change` and `setup-openspec-pipeline`, the agent
-definition `CodeReviewer` (shipped in `agents/`, no `pi.agents` manifest key), and a
+definition `CodeReviewer` (shipped in `agents/`, no `pi.agents` manifest key), one pi
+extension (the task tick guard, shipped as source and loadable without the dashboard), and a
 bin `openspec-pipeline` whose subcommands run the compiled scripts without `tsx` and
 without importing any other workspace package at runtime. The skills SHALL invoke the
 bin as `node "<skill directory>/../../../dist/cli.js"` and SHALL NOT use `npx`.
@@ -33,6 +34,11 @@ generated and guarded by a drift test.
 #### Scenario: Vendored copy drift
 - **WHEN** `packages/shared/src/openspec-dependencies.ts` changes without regenerating the package's copy
 - **THEN** the drift test fails
+
+#### Scenario: Extension ships in the tarball
+- **GIVEN** the packed tarball installed into an empty temp project
+- **WHEN** the file named in `pi.extensions` is loaded
+- **THEN** it exists, loads without importing another workspace package, and registers its handlers
 
 ### Requirement: The pipeline works without the dashboard
 

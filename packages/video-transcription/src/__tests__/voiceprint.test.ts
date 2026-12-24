@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { runVoiceId } from "../voiceid.js";
 import {
   addRecordingContributions,
   centre,
@@ -395,6 +396,54 @@ describe("erasure", () => {
     // the unnamed contribution survives a by-name forget
     forgetByName(lib, "Someone");
     expect(lib.contributions).toHaveLength(1);
+  });
+
+  const meta = (recordingIdValue: string) => ({
+    dim: 4,
+    model: "m",
+    enrollSeconds: 5,
+    coherence: 1,
+    recordingId: recordingIdValue,
+  });
+  function anonymousIn(...ids: string[]): Library {
+    const lib = emptyLibrary();
+    for (const id of ids) addRecordingContributions(lib, id, [makeContribution(id, "1", [unit(4, 0)], 5, "m")]);
+    return lib;
+  }
+
+  it("E39 remembers the recordings of a replaced voiceprint", () => {
+    const lib = anonymousIn("R1", "R2", "R3");
+    const first = mergeVoiceprint(undefined, unit(4, 1), 1, "a.mp4", meta("R1"));
+    lib.voiceprints.John = mergeVoiceprint(first, unit(4, 1), 1, "b.mp4", meta("R2"), true);
+    const report = forgetByName(lib, "John");
+    expect(lib.contributions.map((c) => c.recordingId)).toEqual(["R3"]);
+    expect(report.incomplete).toBe(false);
+  });
+
+  it("E40 reports what an older version could not record", async () => {
+    const lib = anonymousIn("R1", "R2");
+    lib.contributions[0].name = "John";
+    const old = { vector: Array.from(unit(4, 0)), dim: 4, model: "m", nSegments: 1, enrollSeconds: 5, coherence: 1, sources: ["a.mp4"] };
+    lib.voiceprints.John = mergeVoiceprint(old, unit(4, 0), 1, "b.mp4", meta("R2"));
+    const store = path.join(tmp(), "store.json");
+    saveLibrary(store, lib);
+    expect(loadLibrary(store)).toEqual(lib);
+    const logs: string[] = [];
+    const log = (m: string) => logs.push(m);
+    const unused = async () => {
+      throw new Error("forget needs no model");
+    };
+    const deps = { env: {}, home: "/", log, warn: log, error: log, resolveModel: unused, loadEmbedder: unused, decodeAudio: unused, getDuration: unused };
+    expect(await runVoiceId(["forget", "--name", "John", "--store", store], deps)).toBe(0);
+    expect(loadLibrary(store).contributions).toEqual([]);
+    expect(logs.join("\n")).toMatch(/may remain[\s\S]*forget --recording/);
+  });
+
+  it("refuses an ambiguous recording prefix", () => {
+    const lib = anonymousIn("abcdefgh1", "abcdefgh2");
+    expect(() => forgetRecording(lib, "abcdefgh")).toThrow(/more than one/);
+    expect(() => forgetRecording(lib, "a")).toThrow(/no stored recording/);
+    expect(lib.contributions).toHaveLength(2);
   });
 
   it("a forgotten recording may contribute again", () => {

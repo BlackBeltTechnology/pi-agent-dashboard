@@ -19,7 +19,7 @@ export const MEDIA_EXTENSIONS = [".mkv", ".mp4", ".mov", ".m4a", ".mp3"] as cons
 const DURATION_TOLERANCE_SECONDS = 2;
 
 /** SRT suffixes stripped to recover the media basename. */
-const SRT_SUFFIXES = [".diarize.srt", ".named.srt", ".srt"];
+const SRT_SUFFIXES = [".diarize.video.srt", ".video.srt", ".diarize.srt", ".named.srt", ".srt"];
 
 /** The media basename for an SRT path: `talk.diarize.srt` -> `talk`. */
 export function mediaStem(srtPath: string): string {
@@ -33,8 +33,12 @@ export function mediaStem(srtPath: string): string {
 /** Candidate sibling media paths for an SRT, in precedence order. */
 export function mediaCandidates(srtPath: string): string[] {
   const dir = path.dirname(srtPath);
-  const stem = mediaStem(srtPath);
-  return MEDIA_EXTENSIONS.map((ext) => path.join(dir, `${stem}${ext}`));
+  const base = path.basename(srtPath);
+  // `talk.video.srt` may be the plain transcript of `talk.video.mp4`.
+  const literal = base.endsWith(".video.srt") ? [base.slice(0, -".srt".length)] : [];
+  return [...literal, mediaStem(srtPath)].flatMap((stem) =>
+    MEDIA_EXTENSIONS.map((ext) => path.join(dir, `${stem}${ext}`)),
+  );
 }
 
 /** First existing sibling media path, or null. */

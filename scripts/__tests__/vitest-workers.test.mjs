@@ -242,9 +242,9 @@ const PARALLEL_SPREADERS = [
   'mcp-client-plugin', 'mcp-server-plugin', 'memory-eval', 'path-containment-guard', 'roles-plugin',
   'subagents-plugin', 'system-one', 'untrusted-content-guard',
 ];
-/** The 4 serial configs: spread from `vitest.budget-exclude.ts` only (task 2.2). */
-const SERIAL_SPREADERS = ['deck3d', 'kb-extension', 'mockup-loop', 'electron'];
-/** 20 parallel + 4 serial + client jsdom + client node = 26 (task 2.3). */
+/** The 5 serial configs: spread from `vitest.budget-exclude.ts` only (task 2.2). */
+const SERIAL_SPREADERS = ['deck3d', 'kb-extension', 'mockup-loop', 'electron', 'video-transcription'];
+/** 20 parallel + 5 serial + client jsdom + client node = 27 (task 2.3). */
 const LANE_CONFIGS = [
   ...PARALLEL_SPREADERS.map((p) => ({ label: p, rel: `packages/${p}/vitest.config.ts` })),
   ...SERIAL_SPREADERS.map((p) => ({ label: p, rel: `packages/${p}/vitest.config.ts` })),
@@ -268,8 +268,8 @@ describe('every collecting config spreads the budget exclusion (L-1, L-2, L-3)',
     vi.resetModules();
   });
 
-  it('the lane list is the 26 configs of the inventory', () => {
-    expect(LANE_CONFIGS).toHaveLength(26);
+  it('the lane list is the 27 configs of the inventory', () => {
+    expect(LANE_CONFIGS).toHaveLength(27);
   });
 
   it.each(LANE_CONFIGS)('L-1: $label excludes the budget glob AND keeps every vitest default exclusion', async ({ rel }) => {

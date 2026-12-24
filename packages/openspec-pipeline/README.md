@@ -8,6 +8,9 @@ without the pi dashboard. Contributor architecture: [`docs/openspec-pipeline.md`
 node dist/cli.js <config|deps-gate|review-prompt|stale-dirs|manifest|ledger|exec|trust|isolate|review|detect|spec-collateral> [--help]
 ```
 
+The package also registers one pi extension, the task tick guard: an agent may tick one task of an active
+change's `tasks.md` per tool call, and not in the call that commits (`tasks.tickGuard`, see [Config reference](#config-reference)).
+
 Runtime dependency: `yaml` only. Skills reference the CLI by the installed
 package path (`node "<skill directory>/../../../dist/cli.js"`); they never use `npx`.
 
@@ -62,6 +65,7 @@ Skills read it only via `openspec-pipeline config --json`, never directly. `{cha
 | `interactive` | `minBriefChars` (`240`) |
 | `defer` | `legacyKeywords[]` (`qa`, `manual`, `verify`, `smoke`, `e2e`, `acceptance`, `test by hand`) |
 | `postShip` | `faqMine.envFlag` (`null`) |
+| `tasks` | `tickGuard` `block\|warn\|off` (`block`; the pi extension that holds agents to one ticked task per call. Package versions that do not know this key reject the config, so set it only once every machine has the newer version) |
 
 `in-place` mode implies `forge.pr=false`, `review.remote.engine=none`, `git.integrate=none`,
 `gates.staleChangeDirs=false`: unset keys are filled, an explicit opposite is an error.
@@ -93,7 +97,7 @@ Config holds shell commands, so a pulled config must not run unreviewed.
 - `openspec-pipeline config --json` prints `commandsHash`: sha256 of the canonical resolved config
   (`{change}` unexpanded, default rubric hashed symbolically) minus a non-executable allowlist
   (`version`, `review.local.maxRounds`, `review.local.timeoutMs`, `forge.deleteBranch`,
-  `interactive.minBriefChars`, `defer.legacyKeywords`). Any other edit changes it.
+  `interactive.minBriefChars`, `defer.legacyKeywords`, `tasks.tickGuard`). Any other edit changes it.
 - Trust lives in `~/.pi/openspec-pipeline-trust.json`, keyed by the main worktree root + `commandsHash`;
   every worktree of one repo shares a grant, and an edited executable key re-prompts.
 - `openspec-pipeline trust --check` prints `{trusted,mainRoot,commandsHash}`; exit 0 trusted, 4 not.
