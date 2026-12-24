@@ -8019,8 +8019,15 @@ path source                → resolved absolute path
 #### Package health cleanup (settings.json rot)
 
 - Scanner: `scanPackageHealth` (`packages/server/src/package/package-health-scanner.ts`). Scans global `packages[]` only. Statuses `ok` | `stale-npm` | `missing-path` | `duplicate`.
-- Routes: `GET /api/packages/health` → `{entries, summary}`; `POST /api/packages/cleanup {drop}` (`packages/server/src/routes/package-health-routes.ts`). Backup `settings.json.<ISO-ts>.bak` before write. Server never auto-removes.
+- Routes: `GET /api/packages/health` → `{entries, summary, missingBridges}`; `POST /api/packages/cleanup {drop}`; `POST /api/packages/restore-bridges` (no body) → `{restored, backupPath}` (`packages/server/src/routes/package-health-routes.ts`). Backup `settings.json.<ISO-ts>.bak` before write. Server never auto-removes.
+- `missingBridges: {pluginId, path}[]` — bridge in `dashboardPluginBridges`, file exists, absent from global `packages[]`. Empty under `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`.
+- `POST /api/packages/restore-bridges` — tier `operate`. Adds missing bridge entries back to `packages[]`. Nothing missing → no write. Invalid JSON → 500, file unchanged.
+- UI: Settings → Add-ons → Needs attention → Restore. Then reload sessions.
+- Doctor row "Plugin bridges" (`packages/server/src/package/plugin-bridge-doctor.ts`).
+- No automatic repair while server runs; startup reconcile unchanged.
 - Boot: one log line `[package-health] …` to `server.log` when issues exist. Log-only.
+
+See change: warn-missing-plugin-bridges.
 
 See FAQ: How do I clean up stale entries from settings.json?
 

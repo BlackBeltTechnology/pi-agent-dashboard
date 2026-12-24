@@ -14,10 +14,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { findMissingPluginBridges, restoreMissingPluginBridges } from "@blackbelt-technology/pi-dashboard-shared/plugin-bridge-register.js";
 import type {
   PackageCleanupRequest,
   PackageCleanupResponse,
   PackageHealthListResponse,
+  RestoreBridgesResponse,
 } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 import { atomicWriteJson } from "@blackbelt-technology/pi-dashboard-shared/runtime-overlay/state.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -25,6 +27,7 @@ import type { FastifyInstance } from "fastify";
 import { holdRequestSignal } from "../access/hold-request.js";
 import { scanPackageHealth } from "../package/package-health-scanner.js";
 import type { PackageManagerWrapper } from "../package/package-manager-wrapper.js";
+import { readPiSettings } from "../package/plugin-bridge-doctor.js";
 
 /** Verbatim source of a `packages[]` entry (string, or object `.source`). */
 function entrySource(entry: unknown): string | null {
@@ -66,9 +69,28 @@ export function registerPackageHealthRoutes(
   fastify.get("/api/packages/health", async () => {
     try {
       const rows = await packageManagerWrapper.listInstalled("global");
-      return { success: true, data: scanPackageHealth(rows) } satisfies PackageHealthListResponse;
+      const missingBridges = findMissingPluginBridges(readPiSettings(settingsPath));
+      return { success: true, data: { ...scanPackageHealth(rows), missingBridges } } satisfies PackageHealthListResponse;
     } catch (err) {
       return { success: false, error: errorMessage(err) } satisfies ApiResponse;
+    }
+  });
+
+  // See change: warn-missing-plugin-bridges.
+  fastify.post("/api/packages/restore-bridges", async (request, reply) => {
+    const hold = holdRequestSignal(request, reply);
+    try {
+      const data = await packageManagerWrapper.runExclusive(async () => restoreBridges(settingsPath, now()), {
+        label: "restore-bridges",
+        signal: hold.signal,
+      });
+      if (data.restored.length > 0) packageManagerWrapper.invalidateAllPackageManagers();
+      return { success: true, data } satisfies ApiResponse<RestoreBridgesResponse>;
+    } catch (err) {
+      reply.code(500);
+      return { success: false, error: errorMessage(err) } satisfies ApiResponse;
+    } finally {
+      hold.release();
     }
   });
 
@@ -99,28 +121,46 @@ export function registerPackageHealthRoutes(
   });
 }
 
-/** Validate → backup → atomic rewrite. Throws before any write on invalid input. */
-function cleanupSettings(settingsPath: string, drop: string[], ts: Date): PackageCleanupResponse {
+/** Parsed settings (`{}` when absent/empty). Throws on anything that is not a JSON object. */
+function readSettingsForRewrite(settingsPath: string): Record<string, unknown> {
   let raw: string | null = null;
   try {
     raw = fs.readFileSync(settingsPath, "utf-8");
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
-  let settings: Record<string, unknown> = {};
-  if (raw?.trim()) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      throw new Error(`Refusing to rewrite ${settingsPath}: it is not valid JSON`);
-    }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error(`Refusing to rewrite ${settingsPath}: top level is not an object`);
-    }
-    settings = parsed as Record<string, unknown>;
+  if (!raw?.trim()) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Refusing to rewrite ${settingsPath}: it is not valid JSON`);
   }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Refusing to rewrite ${settingsPath}: top level is not an object`);
+  }
+  return parsed as Record<string, unknown>;
+}
 
+/** Copy the file aside. ISO timestamp, ':' and '.' → '-' so the name is valid on Windows too. */
+function backupSettings(settingsPath: string, ts: Date): string {
+  const backupPath = `${settingsPath}.${ts.toISOString().replace(/[:.]/g, "-")}.bak`;
+  fs.copyFileSync(settingsPath, backupPath, fs.constants.COPYFILE_EXCL);
+  return backupPath;
+}
+
+/** Put missing plugin bridges back. No backup and no write when nothing is missing. */
+function restoreBridges(settingsPath: string, ts: Date): RestoreBridgesResponse {
+  const { settings, restored } = restoreMissingPluginBridges(readSettingsForRewrite(settingsPath));
+  if (restored.length === 0) return { restored, backupPath: "" };
+  const backupPath = backupSettings(settingsPath, ts);
+  atomicWriteJson(settingsPath, settings);
+  return { restored, backupPath };
+}
+
+/** Validate → backup → atomic rewrite. Throws before any write on invalid input. */
+function cleanupSettings(settingsPath: string, drop: string[], ts: Date): PackageCleanupResponse {
+  const settings = readSettingsForRewrite(settingsPath);
   const packages = Array.isArray(settings.packages) ? settings.packages : [];
   const known = new Set(packages.map(entrySource).filter((s): s is string => s !== null));
   const dropSet = new Set(drop);
@@ -129,9 +169,7 @@ function cleanupSettings(settingsPath: string, drop: string[], ts: Date): Packag
 
   if (dropSet.size === 0) return { before: packages.length, after: packages.length, dropped: [], backupPath: "" };
 
-  // ISO timestamp, ':' and '.' → '-' so the name is valid on Windows too.
-  const backupPath = `${settingsPath}.${ts.toISOString().replace(/[:.]/g, "-")}.bak`;
-  fs.copyFileSync(settingsPath, backupPath, fs.constants.COPYFILE_EXCL);
+  const backupPath = backupSettings(settingsPath, ts);
 
   const next = packages.filter((e) => {
     const src = entrySource(e);

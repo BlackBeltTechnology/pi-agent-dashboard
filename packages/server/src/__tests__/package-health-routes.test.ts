@@ -8,6 +8,7 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildPluginBridgeDoctorCheck } from "../package/plugin-bridge-doctor.js";
 import { registerPackageHealthRoutes } from "../routes/package-health-routes.js";
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
@@ -72,6 +73,57 @@ describe("package-health-routes", () => {
       wrapper.listInstalled.mockRejectedValue(new Error("pi unavailable"));
       const res = await app.inject({ method: "GET", url: "/api/packages/health" });
       expect(JSON.parse(res.body)).toMatchObject({ success: false, error: "pi unavailable" });
+    });
+  });
+
+  // See change: warn-missing-plugin-bridges.
+  describe("missing plugin bridges", () => {
+    const restore = () => app.inject({ method: "POST", url: "/api/packages/restore-bridges" });
+    let bridge: string;
+    let lost: Record<string, unknown>;
+    beforeEach(() => {
+      bridge = path.join(dir, "bridge.ts");
+      fs.writeFileSync(bridge, "");
+      lost = { theme: "dark", packages: ["npm:a"], dashboardPluginBridges: { "dashboard-flows": bridge } };
+    });
+    const health = async () => JSON.parse((await app.inject({ method: "GET", url: "/api/packages/health" })).body).data;
+
+    it("health lists them; restore adds them back once, after a backup", async () => {
+      writeSettings(lost);
+      const before = fs.readFileSync(settingsPath, "utf-8");
+      expect((await health()).missingBridges).toEqual([{ pluginId: "flows", path: bridge }]);
+
+      const res = await restore();
+      expect(res.statusCode).toBe(200);
+      const { data } = JSON.parse(res.body);
+      expect(data.restored).toEqual([{ pluginId: "flows", path: bridge }]);
+      expect(fs.readFileSync(data.backupPath, "utf-8")).toBe(before);
+      expect(readSettings()).toMatchObject({ theme: "dark", packages: ["npm:a", bridge] });
+      expect(wrapper.invalidateAllPackageManagers).toHaveBeenCalledTimes(1);
+      expect(wrapper.runExclusive.mock.calls[0][1].label).toBe("restore-bridges");
+      expect((await health()).missingBridges).toEqual([]);
+
+      const again = JSON.parse((await restore()).body).data;
+      expect(again).toEqual({ restored: [], backupPath: "" });
+      expect(backups()).toHaveLength(1);
+    });
+
+    it("unparseable settings: health still answers, restore refuses to write", async () => {
+      fs.writeFileSync(settingsPath, "{ not json");
+      expect((await health()).missingBridges).toEqual([]);
+      expect((await restore()).statusCode).toBe(500);
+      expect(fs.readFileSync(settingsPath, "utf-8")).toBe("{ not json");
+      expect(backups()).toHaveLength(0);
+    });
+
+    it("doctor row warns while a bridge is missing and is ok afterwards", async () => {
+      writeSettings(lost);
+      const row = buildPluginBridgeDoctorCheck(settingsPath);
+      expect(row).toMatchObject({ name: "Plugin bridges", status: "warning" });
+      expect(row?.detail).toContain("flows");
+      expect(row?.suggestion).toBeTruthy();
+      await restore();
+      expect(buildPluginBridgeDoctorCheck(settingsPath)).toMatchObject({ status: "ok" });
     });
   });
 

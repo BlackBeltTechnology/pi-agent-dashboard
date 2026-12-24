@@ -53,6 +53,25 @@ describe("PackageHealthPanel", () => {
 		expect(screen.queryByTestId("pkg-health-row-npm-fine")).toBeNull();
 	});
 
+	// See change: warn-missing-plugin-bridges.
+	it("missing plugin bridges alone show the panel with a restore button and no cleanup button", async () => {
+		const onRestoreBridges = vi.fn().mockRejectedValue(new Error("disk full"));
+		const missingBridges = [{ pluginId: "flows", path: "/x/flows/bridge/index.ts" }];
+		render(
+			<PackageHealthPanel
+				report={{ ...report([ok]), missingBridges }}
+				onApply={vi.fn()}
+				onRestoreBridges={onRestoreBridges}
+				onRefresh={vi.fn()}
+			/>,
+		);
+		expect(screen.getByTestId("pkg-health-bridges").textContent).toContain("flows");
+		expect(screen.queryByTestId("pkg-health-apply")).toBeNull();
+		fireEvent.click(screen.getByTestId("pkg-health-restore-bridges"));
+		expect(onRestoreBridges).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(screen.getByTestId("pkg-health-error").textContent).toContain("disk full"));
+	});
+
 	it("omits sub-sections with no members", () => {
 		render(<PackageHealthPanel report={report([stale])} onApply={vi.fn()} onRefresh={vi.fn()} />);
 		expect(screen.queryByTestId("pkg-health-missing")).toBeNull();

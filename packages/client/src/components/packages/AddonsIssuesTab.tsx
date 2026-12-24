@@ -17,7 +17,7 @@ import { useCallback } from "react";
 import { useLocation } from "wouter";
 import type { useAddonIssues } from "../../hooks/useAddonIssues.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
-import { applyPackageCleanup } from "../../lib/package/package-health-api.js";
+import { applyPackageCleanup, restorePluginBridges } from "../../lib/package/package-health-api.js";
 import type { PluginRow } from "../../lib/package/plugins-api.js";
 import { logRejection } from "../../lib/report-error.js";
 import { Section } from "../settings/kit/index.js";
@@ -41,10 +41,10 @@ export function AddonsIssuesTab({ issues, onCleaned, restartRequired, onRestartR
 	const [, navigate] = useLocation();
 	const { health, pluginIssues, count, refresh } = issues;
 
-	const apply = useCallback(
-		async (drop: string[]) => {
+	const rewrite = useCallback(
+		async (request: () => Promise<unknown>) => {
 			try {
-				await applyPackageCleanup(drop);
+				await request();
 				onRestartRequired();
 			} catch (err) {
 				// A dropped held request is "unknown: refreshing"; a server answer is a real failure.
@@ -100,7 +100,8 @@ export function AddonsIssuesTab({ issues, onCleaned, restartRequired, onRestartR
 			{health && (
 				<PackageHealthPanel
 					report={health}
-					onApply={apply}
+					onApply={(drop) => rewrite(() => applyPackageCleanup(drop))}
+					onRestoreBridges={() => rewrite(restorePluginBridges)}
 					onRefresh={() => refresh().catch(logRejection("AddonsIssuesTab.refresh"))}
 				/>
 			)}
