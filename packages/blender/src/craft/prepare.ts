@@ -114,6 +114,7 @@ function resolveRef(root: string, specDir: string, raw: string, where: string): 
 function checkSpec(root: string, doc: unknown, specDir: string, pointers: readonly string[], label: string): SpecDoc {
   const split = pointers.map((p) => p.split("/").slice(1).map((s) => s.replaceAll("~1", "/").replaceAll("~0", "~")));
   const refs: SpecRef[] = [];
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one recursive walk: listed field, path-like string, children.
   const walk = (v: unknown, at: (string | number)[]): void => {
     const where = `${label}#/${at.join("/")}`;
     if (matches(split, at)) {
@@ -172,7 +173,6 @@ export interface PrepareOptions {
   limits: Limits;
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one branch per manifest argument type.
 export function prepareArgs(o: PrepareOptions): PreparedArgs {
   const wanted = new Set<string>(o.inputs.map(relative));
   const specs = new Map<string, SpecDoc>();
@@ -192,6 +192,7 @@ export function prepareArgs(o: PrepareOptions): PreparedArgs {
     wanted.add(rel);
     return { in: rel };
   };
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one branch per manifest argument type.
   const typed = (type: ArgType, flag: string, value: string): Token => {
     if (value === "" || type === "value") return { raw: value };
     if (type === "spec") {

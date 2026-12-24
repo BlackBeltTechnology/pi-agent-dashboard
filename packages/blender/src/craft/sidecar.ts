@@ -32,18 +32,18 @@ function readSidecar(root: string, rel: string): { backend?: unknown; sha256?: u
   }
 }
 
+/** Why `backend` must not open this `.blend`; `undefined` when it may. */
+function refusal(side: ReturnType<typeof readSidecar>, bytes: Uint8Array, backend: CraftBackend): string | undefined {
+  if (backend === "wasm") return side?.backend === "native" ? "it was written by the native backend" : undefined;
+  if (!side) return "its origin is unknown (no sidecar)";
+  if (side.backend !== "native") return "it was written by the wasm backend";
+  return side.sha256 === sha256(bytes) ? undefined : "it changed since blender_craft wrote it";
+}
+
 /** Refuse `.blend` inputs of the other backend (or, on native, of unknown origin). */
 export function checkSidecars(root: string, inputs: Record<string, Uint8Array>, backend: CraftBackend): void {
-  for (const [rel, bytes] of Object.entries(inputs)) {
-    if (!isBlend(rel)) continue;
-    const side = readSidecar(root, rel);
-    if (backend === "wasm") {
-      if (side?.backend === "native") throw new ToolError("backend-mismatch", `${rel} was written by the native backend; use backend "native", or hand over a GLB`);
-      continue;
-    }
-    if (side?.backend !== "native" || side.sha256 !== sha256(bytes)) {
-      const why = !side ? "its origin is unknown (no sidecar)" : side.backend !== "native" ? "it was written by the wasm backend" : "it changed since blender_craft wrote it";
-      throw new ToolError("backend-mismatch", `${rel}: the native backend only opens .blend files written by a native blender_craft call; ${why}. Hand over a GLB instead`);
-    }
+  for (const [rel, bytes] of Object.entries(inputs).filter(([name]) => isBlend(name))) {
+    const why = refusal(readSidecar(root, rel), bytes, backend);
+    if (why) throw new ToolError("backend-mismatch", `${rel}: the ${backend} backend cannot open this .blend, ${why}. Stay on one backend per workflow, or hand over a GLB`);
   }
 }

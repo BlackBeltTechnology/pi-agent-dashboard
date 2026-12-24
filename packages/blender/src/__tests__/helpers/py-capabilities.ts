@@ -45,6 +45,7 @@ const moduleName = (rel: string): string => {
   return base === "__init__" ? "bx" : `bx.${base}`;
 };
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one line scanner for definitions and the two import forms.
 function parseModule(src: string, self: string): Module {
   // `main` is visited for the entry script only; an imported module's `__main__` block does not run.
   const code = stripPython(src).replace(/^if __name__ == "__main__":.*\n(?:[ \t]+.*\n|\n)*/gm, "");
@@ -82,6 +83,7 @@ export function reachedCapabilities(dir: string, file: string, closure: readonly
   }
   const found = new Set<Capability>();
   const seen = new Set<string>();
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one reachability step: definition, primitives, references.
   const visit = (mod: string, name: string): void => {
     const key = `${mod}:${name}`;
     const m = modules.get(mod);

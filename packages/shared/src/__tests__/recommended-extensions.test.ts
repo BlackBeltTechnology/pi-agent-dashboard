@@ -281,7 +281,10 @@ describe("blender entry", () => {
 		expect(unlocks.some((u) => /\bblender skill\b/.test(u))).toBe(true);
 		const cli = unlocks.find((u) => u.startsWith("pi-blender CLI")) ?? "";
 		for (const sub of ["sculta", "jolteon", "render"]) expect(cli, sub).toMatch(new RegExp(`\\b${sub}\\b`));
+		expect(cli).toMatch(/\bcraft\b/);
+		expect(unlocks.find((u) => u.startsWith("craft skills")) ?? "").toMatch(/blender-hard-surface-modeling.*blender-character-animation/);
 		const mcp = unlocks.find((u) => u.startsWith("blender-wasm MCP server")) ?? "";
+		expect(mcp).toMatch(/\bblender_craft\b/);
 		expect(mcp).toMatch(/\bsculta_eval\b/);
 		expect(mcp).toMatch(/\brender\b/);
 		expect(entry?.fallbackDescription).toMatch(/Sculta/);

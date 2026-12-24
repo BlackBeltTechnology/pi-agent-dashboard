@@ -3,3 +3,4 @@
 Full architecture reference (bridge + server + client, data flow, protocols; home frame + bridge protocol v1 (`.pi/home.json`, `/api/home/:dirId/*`, See change: add-welcome-tutorial); subagent dock background roster rows; bridge boundary strip + 64 MiB frame cap). → see `architecture.md.AGENTS.md`
 
 - add-plugin-capability-routes: architecture.md gains `#### Capability routes` (one onRequest stamp after host gate; five admission checks read `request.capability`; verifier once; log hygiene; trust; sweep; `/apps/<appId>/` mounts + CSP) and `#### Plugin-context network APIs` (`registerCapabilityRoute`, `requestPrincipal`, `serveApp`, `dataDir`).
+- port-blender-craft-skills: architecture.md gains `## Blender craft runner` (Python core + thin TS shell, uniform in/out path model, `_craft.zip` closure, manifest capability matrix, native backend rules incl. pid watchdog, sidecar one-backend-per-workflow; files `packages/blender/src/craft/*`, `_craft_boot.py`).

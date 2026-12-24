@@ -48,7 +48,7 @@ Each manifest entry SHALL type every path-valued flag as `in`, `indir`, `out`, `
 - **THEN** it SHALL write them through `bx.io.out_dir()` and they SHALL commit under `outputDir`
 
 ### Requirement: Spec files are checked field by field
-For an argument typed `spec`, the manifest SHALL list path-valued fields as JSON pointers that MAY use `*` for any array index or object key. The runner SHALL parse the staged spec and reject a listed field that is absolute, starts with `~` or escapes the root as `path-outside-root`, and SHALL stage and rewrite the referenced files. A string elsewhere in the spec that contains a path separator or a known asset extension SHALL be rejected as `invalid-arguments`.
+For an argument typed `spec`, the manifest SHALL list path-valued fields as JSON pointers that MAY use `*` for any array index or object key. The runner SHALL parse the staged spec and reject a listed field that is absolute, starts with `~` or escapes the root as `path-outside-root`, and SHALL stage and rewrite the referenced files. A reference SHALL be looked up next to the spec file first, then from the project root. A string elsewhere in the spec that contains a path separator or a known asset extension SHALL be rejected as `invalid-arguments`.
 
 #### Scenario: Escaping texture path in a spec
 - **GIVEN** a spec whose `/materials/0/texture` is `../../secret.png`
@@ -115,7 +115,7 @@ Every failing script exit SHALL go through `bx.io.fail(code, message, **fields)`
 - **THEN** no file SHALL be committed under `outputDir`
 
 ### Requirement: Capabilities are declared per script
-Each manifest entry SHALL declare its allowed backends, its needs (`mpfb`, `cycles`, `render`, `bake`, `subsurf`) and `wipesScene`. A call whose backend lacks a need SHALL fail with `backend-unsupported` naming it. A consistency test SHALL fail when a script's source, including calls through shared helpers (`bx.render`, `bx.scene.reset_scene`, `open_mainfile`, `read_homefile`), uses something its entry does not declare, or uses `subprocess`, `urllib` or `socket` at all.
+Each manifest entry SHALL declare its allowed backends, its needs (`mpfb`, `cycles`, `render`, `bake`, `subsurf`) and `wipesScene`; a need that only one flag brings in MAY be declared for that flag alone. A call whose backend lacks a need SHALL fail with `backend-unsupported` naming it. A consistency test SHALL fail when a script's source, including calls through shared helpers (`bx.render`, `bx.scene.reset_scene`, `open_mainfile`, `read_homefile`), uses something its entry does not declare, or uses `subprocess`, `urllib` or `socket` at all.
 
 #### Scenario: Native-only script on WASM
 - **GIVEN** `backend: wasm` and a script declared `native` (needs `mpfb`)
@@ -183,7 +183,7 @@ The native backend SHALL commit output files to `outputDir` only after a success
 - **THEN** the result SHALL be `limit-exceeded` and no file SHALL be committed
 
 ### Requirement: Committed outputs are self-contained
-A `.blend` committed by `blender_craft` SHALL have every image staged from inputs packed, and text outputs (JSON) SHALL NOT contain paths into the staging area; the bootstrap epilogue SHALL pack staged images and rewrite staging prefixes to output-relative paths.
+A `.blend` committed by `blender_craft` SHALL have every image staged from inputs packed, and text outputs (JSON) SHALL NOT contain paths into the staging area; the bootstrap epilogue SHALL pack staged images and rewrite staging prefixes to paths relative to the text file itself.
 
 #### Scenario: Staged texture survives the next call
 - **GIVEN** a script that saves a `.blend` referencing a staged `wood.png`

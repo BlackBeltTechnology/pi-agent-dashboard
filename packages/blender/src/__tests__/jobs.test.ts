@@ -290,3 +290,40 @@ describe("tailBytes", () => {
     expect(r.text).toBe("€".repeat(5461));
   });
 });
+
+// See change: port-blender-craft-skills (test-plan E19).
+describe("craft result file", () => {
+  const MIB = 1024 * 1024;
+  const response = (bytes: number): { output: string; files: Record<string, Uint8Array> } => ({
+    output: "",
+    files: {
+      "/out/report.json": enc({}),
+      [`/out/.status-${NONCE}.json`]: enc({ status: "ok", result: {} }),
+      [`/out/.craft-${NONCE}.json`]: enc({ status: "ok", result: { ok: true } }),
+      "/out/u/a.bin": new Uint8Array(bytes),
+    },
+  });
+
+  it("E19: the reserved result file is returned on its own, is no output and does not count against the limit", () => {
+    const at = interpretResponse("craft", NONCE, MIB, response(MIB));
+    expect(at).toMatchObject({ kind: "ok", craftResult: '{"status":"ok","result":{"ok":true}}' });
+    expect(at.kind === "ok" && Object.keys(at.files)).toEqual(["a.bin"]);
+    expect(interpretResponse("craft", NONCE, MIB, response(MIB + 1))).toMatchObject({ kind: "error", code: "limit-exceeded" });
+  });
+
+  it("a wrong nonce or another op never yields a craft result", () => {
+    const forged = response(1);
+    forged.files["/out/.craft-guess.json"] = forged.files[`/out/.craft-${NONCE}.json`];
+    delete forged.files[`/out/.craft-${NONCE}.json`];
+    const r = interpretResponse("craft", NONCE, MIB, forged);
+    expect(r.kind === "ok" && r.craftResult).toBeUndefined();
+    const py = interpretResponse("python", NONCE, MIB, response(1));
+    expect(py.kind === "ok" && py.craftResult).toBeUndefined();
+  });
+
+  it.skipIf(!python3)("the craft job script compiles", () => {
+    const script = buildJobScript("craft", { script: "a.py", path: [], argv: ["--x"], dirs: ["/out"], guardScene: true, reset: false, outputLabel: "o" }, NONCE, 1);
+    const r = spawnSync("python3", ["-c", "import sys; compile(sys.stdin.read(), 'job', 'exec')"], { input: script, encoding: "utf8" });
+    expect(r.stderr).toBe("");
+  });
+});

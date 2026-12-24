@@ -70,6 +70,7 @@ export function parseCraftArgs(argv: readonly string[]): Parsed {
   return out;
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: argument parsing, one run, one report per outcome.
 export async function craftCommand(argv: readonly string[], deps: CraftCliDeps): Promise<number> {
   const json = argv.slice(0, argv.includes("--") ? argv.indexOf("--") : undefined).includes("--json");
   const fail = (code: string, message: string, extra = ""): number => {

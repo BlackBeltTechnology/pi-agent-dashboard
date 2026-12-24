@@ -77,6 +77,7 @@ const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s)
 const within = (list: readonly string[], v: unknown): boolean => typeof v === "string" && list.includes(v);
 
 /** Problems of one manifest entry; empty when it is well-formed. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one guard per manifest field.
 function entryProblems(e: unknown): string[] {
   if (!isRecord(e)) return ["is not an object"];
   const bad: string[] = [];
