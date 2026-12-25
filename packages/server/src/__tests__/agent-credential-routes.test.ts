@@ -661,7 +661,6 @@ describe("E8 / E9 / P1 — grep", () => {
     if (name === "ripgrep" && !rg) return; // no ripgrep on this host: not observable here
     resetRipgrepCache();
     detectRipgrep(() => rg);
-    if (rg) vi.spyOn(process, "cwd").mockReturnValue(home); // parseRipgrepJson relativizes rg's `./x` against process.cwd() (pre-existing)
     sessionCwd = home;
     write(path.join(home, "ordinary.txt"), `${MARK} ordinary`);
     fs.symlinkSync(agent("auth.json"), path.join(home, "l"));

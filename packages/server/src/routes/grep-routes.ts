@@ -13,6 +13,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { containmentAllows } from "@blackbelt-technology/pi-dashboard-shared/containment-guard.js";
+import { bundledToolsDir } from "@blackbelt-technology/pi-dashboard-shared/platform/bundled-tools-path.js";
+import { findExecutable } from "@blackbelt-technology/pi-dashboard-shared/platform/find-executable.js";
+import { electronResourcesPath } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-runtime.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance } from "fastify";
 import { grantedSubjects } from "../access/access-grants.js";
@@ -28,6 +31,12 @@ import type { NetworkGuard } from "./route-deps.js";
 
 /** Minimum query length (mirrors the client min-3-char guard). */
 const MIN_QUERY_LEN = 3;
+
+/** The desktop app's own `rg`, used when the machine has no other. See change: bundle-agent-cli-tools. */
+function bundledRipgrep(): string | null {
+  const dir = bundledToolsDir(electronResourcesPath());
+  return dir ? findExecutable("rg", [dir]) : null;
+}
 
 export function registerGrepRoutes(
   fastify: FastifyInstance,
@@ -69,7 +78,7 @@ export function registerGrepRoutes(
 
       let matches: Awaited<ReturnType<typeof runGrep>>;
       try {
-        matches = await runGrep(admitted.cwd, q, { regex, rgPath: detectRipgrep(), ...deps.grep });
+        matches = await runGrep(admitted.cwd, q, { regex, rgPath: detectRipgrep() ?? bundledRipgrep(), ...deps.grep });
       } catch (err) {
         // A fallback scan that outlived its timeout (e.g. a catastrophic regexp) → 504; any other
         // scan failure (worker died) → 500. Never a 200 with stale or partial matches.

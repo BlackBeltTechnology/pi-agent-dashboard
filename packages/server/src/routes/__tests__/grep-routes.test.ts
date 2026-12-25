@@ -1,4 +1,4 @@
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import fsp from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -93,6 +93,53 @@ describe("GET /api/grep", () => {
     expect(body.success).toBe(true);
     expect(body.data.matches).toEqual([{ path: "src/a.ts", line: 1, col: 7, snippet: "const NEEDLE = 1" }]);
     await app.close();
+  });
+
+  // See change: bundle-agent-cli-tools (test-plan E24).
+  it.each([
+    [true, true, "host"],
+    [true, false, "host"],
+    [false, true, "bundled"],
+    [false, false, null],
+  ])("host rg %s, bundled rg %s → %s", async (host, bundled, used) => {
+    const root = makeTree({ "a.ts": "needle\n" });
+    const rg = join("tools", "bin", process.platform === "win32" ? "rg.exe" : "rg");
+    const resources = makeTree(bundled ? { [rg]: "" } : { "other.txt": "" });
+    if (bundled) chmodSync(join(resources, rg), 0o755);
+    vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
+    resetRipgrepCache();
+    detectRipgrep(() => (host ? "/host/rg" : null));
+    vi.mocked(runGrep).mockClear();
+    vi.mocked(runGrep).mockResolvedValueOnce([]);
+    const app = buildApp([root]);
+    try {
+      await app.inject({ method: "GET", url: `/api/grep?cwd=${encodeURIComponent(root)}&q=needle` });
+      const expected = { host: "/host/rg", bundled: join(resources, rg) };
+      expect(vi.mocked(runGrep).mock.calls[0]?.[2]?.rgPath).toBe(used && expected[used as keyof typeof expected]);
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("returns the bundled rg's `./` paths from a project that is not the server's cwd", async () => {
+    const root = makeTree({ "a.ts": "NEEDLE\n" });
+    const resources = makeTree({ "tools/bin/rg": `#!/bin/sh
+echo "$@" >"${root}/args"
+echo '{"type":"match","data":{"path":{"text":"./a.ts"},"lines":{"text":"NEEDLE"},"line_number":1,"submatches":[{"start":0}]}}'
+` });
+    chmodSync(join(resources, "tools/bin/rg"), 0o755);
+    vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
+    const app = buildApp([root]);
+    try {
+      const res = await app.inject({ method: "GET", url: `/api/grep?cwd=${encodeURIComponent(root)}&q=needle` });
+      expect(res.json().data.matches).toEqual([{ path: "a.ts", line: 1, col: 1, snippet: "NEEDLE" }]);
+      // The built-in scan it replaces ignores case.
+      expect(readFileSync(join(root, "args"), "utf8")).toContain("--ignore-case");
+    } finally {
+      await app.close();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("only returns matches contained within cwd", async () => {

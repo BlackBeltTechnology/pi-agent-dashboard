@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Synchronous spawn-env injection with bare-interpreter fallback
-`augmentEnvWithPythonSource` SHALL be a synchronous function wired into the same spawn-env injection points as the bundled-git seam (`ToolResolver.buildSpawnEnv` and the terminal PTY path). It SHALL prepend the platform-correct venv bindir when the overlay exists and its `.py-stamp` matches the bundled interpreter version; otherwise it SHALL prepend the bare bundled interpreter bindir (present in resources immediately) and fire a non-blocking materialization trigger. It SHALL never block on or await materialization.
+`augmentEnvWithPythonSource` SHALL be synchronous, SHALL never wait for materialization, and SHALL run at the same spawn-env points as the bundled-git seam (`ToolResolver.buildSpawnEnv` and the terminal PTY path). It SHALL prepend the overlay's bindir when the overlay's `.py-stamp` matches the bundled interpreter version. Otherwise it SHALL prepend the bare bundled interpreter's bindir and trigger materialization in the background.
 
 #### Scenario: python resolves before any venv exists
 - **WHEN** a bash tool call runs `python --version` before materialization has completed
