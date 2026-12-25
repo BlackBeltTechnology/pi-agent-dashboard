@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/unobserved-tail.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/unobserved-tail.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, test } from "vitest";
 import { buildOwnCut } from "../hooks/before-compact.js";
 import {

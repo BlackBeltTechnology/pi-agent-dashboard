@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/example-config-completeness.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/example-config-completeness.test.ts (MIT, © 2026 k0valik).
 /**
  * Guards example-config.json against drift from DEFAULTS.
  *

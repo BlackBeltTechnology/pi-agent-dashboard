@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/blackhole-command.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/blackhole-command.test.ts (MIT, © 2026 k0valik).
 /**
  * Tests for the /context compact command — compaction trigger, follow-up prompt, manual-mode pending flush.
  * (om-off/om-on/cleanup moved to /context memory: memory-command.test.ts; configure/settings/changelog and the

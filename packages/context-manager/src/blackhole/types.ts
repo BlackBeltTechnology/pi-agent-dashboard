@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/types.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/types.ts (MIT, © 2026 k0valik).
 /**
  * Normalized block types shared across pi-vcc pipeline.
  *

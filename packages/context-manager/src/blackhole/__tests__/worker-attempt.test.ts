@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/worker-attempt.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/worker-attempt.test.ts (MIT, © 2026 k0valik).
 import { getEventListeners } from "node:events";
 
 import { afterEach, describe, expect, it, vi } from "vitest";

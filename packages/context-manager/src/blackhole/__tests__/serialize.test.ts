@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/serialize.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/serialize.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, test } from "vitest";
 import {
   isDeliveredSourceEntry,

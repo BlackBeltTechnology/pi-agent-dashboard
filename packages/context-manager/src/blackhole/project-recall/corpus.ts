@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/project-recall/corpus.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/project-recall/corpus.ts (MIT, © 2026 k0valik).
 /**
  * Project memory corpus — walks past-session JSONL files + OM pending buffers
  * and extracts the observational-memory corpus for project-wide features

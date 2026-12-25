@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/context-pressure.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/context-pressure.test.ts (MIT, © 2026 k0valik).
 import { expect, test } from "vitest";
 import { selectPressureTail } from "../core/context-pressure.js";
 import { rawMessage } from "./fixtures/session.js";

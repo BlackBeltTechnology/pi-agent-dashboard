@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/worker-cache-key.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/worker-cache-key.test.ts (MIT, © 2026 k0valik).
 /**
  * Worker prompt-cache keys — port of upstream pi-observational-memory #114.
  *

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/om-reflection-retirement.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/om-reflection-retirement.test.ts (MIT, © 2026 k0valik).
 /**
  * Reflection retirement: with reflectionSupersedes on, a reflection named by a
  * newer reflection's `supersedes` leaves the compaction projection.

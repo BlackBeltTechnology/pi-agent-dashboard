@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/project-recall/format-timeline-export.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/project-recall/format-timeline-export.ts (MIT, © 2026 k0valik).
 /**
  * Chronological timeline renderer — the incremental-export alternative to
  * the distilled export in `format-export.ts`.

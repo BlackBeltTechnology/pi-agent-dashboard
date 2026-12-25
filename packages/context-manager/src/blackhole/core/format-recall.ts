@@ -1,9 +1,12 @@
-// Forked from pi-blackhole v0.5.20 src/core/format-recall.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/format-recall.ts (MIT, © 2026 k0valik).
 
 import { capRecallBlocks } from "./recall-budget.js";
 import type { FileMatch, SearchHit, TouchedFile } from "./search-entries.js";
 
 // ── Path shortening ───────────────────────────────────────────────────────
+
+export const plural = (count: number, singular: string, pluralForm = `${singular}s`): string =>
+  `${count} ${count === 1 ? singular : pluralForm}`;
 
 const CWD = process.cwd();
 
@@ -84,8 +87,8 @@ export function formatTouchedOutput(
 
   const header =
     totalPages > 1
-      ? `Page ${currentPage}/${totalPages} (${touched.length} total files)`
-      : `${touched.length} files touched`;
+      ? `Page ${currentPage}/${totalPages} (${plural(touched.length, "file", "files")} total)`
+      : `${plural(touched.length, "file", "files")} touched`;
 
   const footer = touchedPageFooter(currentPage, totalPages);
 
@@ -106,8 +109,13 @@ export function formatTouchedOutput(
 }
 
 export const formatRecallEntry = (e: SearchHit, query?: string): string => {
-  const body = query && e.snippet ? e.snippet : e.summary;
-  let line = `#${e.index} [${e.role}]`;
+  const rawBody = query && e.snippet ? e.snippet : e.summary;
+  const body = rawBody.trim() ? rawBody : "(empty entry)";
+  const coverage =
+    query && e.matchCount !== undefined && e.termCount !== undefined && e.matchCount < e.termCount
+      ? ` (${e.matchCount}/${e.termCount} terms)`
+      : "";
+  let line = `#${e.index} [${e.role}]${coverage}`;
 
   // Entry text on next line if it's long or has fileMatches
   if (e.fileMatches?.length) {
@@ -119,7 +127,8 @@ export const formatRecallEntry = (e: SearchHit, query?: string): string => {
       line += `\n${formatFileMatch(fm, e.index, isQuery)}`;
     }
     if (e.fileMatches.length > 3) {
-      line += `\n  ...(${e.fileMatches.length - 3} more file matches)`;
+      const more = e.fileMatches.length - 3;
+      line += `\n  ...(${more} more ${more === 1 ? "file match" : "file matches"})`;
     }
   } else if (e.files?.length) {
     // Fallback: entries without fileMatches (e.g. expand-only path) still have
@@ -147,8 +156,8 @@ export const formatRecallOutput = (
   const header = headerOverride
     ? `${headerOverride} for "${query}":`
     : query
-      ? `Found ${entries.length} matches for "${query}":`
-      : `Session history (${entries.length} entries):`;
+      ? `Found ${plural(entries.length, "match", "matches")} for "${query}":`
+      : `Session history (${plural(entries.length, "entry", "entries")}):`;
 
   const lines = entries.map((e) => formatRecallEntry(e, query));
 

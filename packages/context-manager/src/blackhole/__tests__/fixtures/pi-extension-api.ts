@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/fixtures/pi-extension-api.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/fixtures/pi-extension-api.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 import { createEventBus, type ExtensionAPI, type ExtensionEvent, type ExtensionHandler, type TurnEndEvent, type TurnEndEventResult, type SessionShutdownEvent, type AgentStartEvent, type SessionStartEvent } from "@earendil-works/pi-coding-agent";
 
@@ -47,6 +47,7 @@ export function createExtensionApiDouble(options: ExtensionApiDoubleOptions = {}
     appendEntry(customType: string, data: unknown) {
       options.appendEntry?.(customType, data);
     },
+    appendUsage: notImplemented("appendUsage"),
     registerTool: notImplemented("registerTool"),
     registerCommand: notImplemented("registerCommand"),
     registerShortcut: notImplemented("registerShortcut"),

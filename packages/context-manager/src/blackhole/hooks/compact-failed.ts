@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/hooks/compact-failed.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/hooks/compact-failed.ts (MIT, © 2026 k0valik).
 /**
  * Compact-failed hook — unified handling of the pi `session_compact_failed`
  * event (available from pi 0.84.3).

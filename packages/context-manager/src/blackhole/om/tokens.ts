@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/tokens.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/tokens.ts (MIT, © 2026 k0valik).
 /**
  * Token estimation for serialized entries.
  *

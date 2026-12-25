@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/load-messages.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/load-messages.ts (MIT, © 2026 k0valik).
 
 import type { Message } from "@earendil-works/pi-ai";
 import { statSync } from "fs";

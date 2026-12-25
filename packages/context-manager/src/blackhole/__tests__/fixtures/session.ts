@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/fixtures/session.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/fixtures/session.ts (MIT, © 2026 k0valik).
 /**
  * Test fixtures — helpers for building test observations, reflections, and session entries.
  *
@@ -158,7 +158,7 @@ export function reflection(
 
 export function observationsRecordedEntry(
 	id: string,
-	args: { observations: TestObservation[]; coversUpToId: string },
+	args: { observations: TestObservation[]; coversFromId?: string; coversUpToId: string },
 	overrides: Partial<TestEntry> = {},
 ): TestEntry {
 	return {

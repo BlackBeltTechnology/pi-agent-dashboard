@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/om-ledger-robust.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/om-ledger-robust.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { foldLedger } from "../om/ledger/fold.js";
 import {
@@ -463,7 +463,7 @@ describe("rendered observation budgets", () => {
     expect(selectPriorObservations(items, budget)).toEqual([items[1]]);
     const selected = selectPriorObservations(items, budget + 1);
     expect(selected).toEqual(items.slice(0, 2));
-    expect(estimateStringTokens(selected.map(observationToSummaryLine).join("\n"))).toBe(
+    expect(estimateStringTokens(selected.map((item) => observationToSummaryLine(item)).join("\n"))).toBe(
       budget + 1,
     );
   });

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/format-timeline-export.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/format-timeline-export.test.ts (MIT, © 2026 k0valik).
 /**
  * Timeline renderer tests (plan-extract-timeline Phase 3, §8 + §16).
  *

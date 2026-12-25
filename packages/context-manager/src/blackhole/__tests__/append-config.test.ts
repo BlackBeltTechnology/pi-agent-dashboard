@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/append-config.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/append-config.test.ts (MIT, © 2026 k0valik).
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

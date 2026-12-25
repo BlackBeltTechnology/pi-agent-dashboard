@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/agent-dir-guard.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/agent-dir-guard.test.ts (MIT, © 2026 k0valik).
 /**
  * Tests for the test-only agent-dir guard (tests/agent-dir-guard.ts) that
  * keeps suites from writing to or deleting a real ~/.pi/agent inherited from

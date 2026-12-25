@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/format.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/format.ts (MIT, © 2026 k0valik).
 
 import { wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { SectionData } from "../sections.js";

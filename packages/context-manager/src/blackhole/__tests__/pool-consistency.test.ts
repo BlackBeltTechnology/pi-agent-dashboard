@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/pool-consistency.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/pool-consistency.test.ts (MIT, © 2026 k0valik).
 /**
  * Observation-pool consistency harness for issue #120.
  *

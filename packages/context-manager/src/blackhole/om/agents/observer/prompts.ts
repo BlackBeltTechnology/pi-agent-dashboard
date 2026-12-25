@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/observer/prompts.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/observer/prompts.ts (MIT, © 2026 k0valik).
 export const OBSERVER_SYSTEM = `You are the observation agent for an assistant.
 
 These records are the ONLY information the assistant will have about past interactions once the raw conversation is compacted out of context. Anything you do not capture here will be forgotten. Anything you distort here will be remembered wrong. Take this seriously.

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/hooks/compaction-context.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/hooks/compaction-context.ts (MIT, © 2026 k0valik).
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { findLatestCompactionEntry, projectAppendOnlyContext } from "../core/compaction-chain.js";
 import {

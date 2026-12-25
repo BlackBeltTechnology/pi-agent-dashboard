@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/config-simplification.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/config-simplification.test.ts (MIT, © 2026 k0valik).
 /**
  * Config simplification — migration tests for new compaction/tailBehavior knobs.
  *

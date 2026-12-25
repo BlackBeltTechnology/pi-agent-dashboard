@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/retryable-error.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/retryable-error.ts (MIT, © 2026 k0valik).
 /**
  * Shared retryable-error regex and detection function.
  *

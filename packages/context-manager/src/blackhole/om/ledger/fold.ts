@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/ledger/fold.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/ledger/fold.ts (MIT, © 2026 k0valik).
 /**
  * Ledger folding — deduplicates observations/reflections and applies tombstones.
  *

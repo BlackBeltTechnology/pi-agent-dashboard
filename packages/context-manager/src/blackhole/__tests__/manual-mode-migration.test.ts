@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/manual-mode-migration.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/manual-mode-migration.test.ts (MIT, © 2026 k0valik).
 /**
  * Manual mode migration — verifies the noAutoCompact → compaction:"manual" parity fix.
  *

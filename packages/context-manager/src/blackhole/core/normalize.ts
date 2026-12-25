@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/normalize.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/normalize.ts (MIT, © 2026 k0valik).
 /**
  * Message normalization — converts raw messages to NormalizedBlock array.
  *

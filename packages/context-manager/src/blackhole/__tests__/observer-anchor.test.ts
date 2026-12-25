@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/observer-anchor.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/observer-anchor.test.ts (MIT, © 2026 k0valik).
 /**
  * Observer anchor on never-compacted sessions (issue #87).
  *

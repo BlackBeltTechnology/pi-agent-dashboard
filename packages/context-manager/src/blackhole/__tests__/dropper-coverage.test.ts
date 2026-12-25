@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/dropper-coverage.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/dropper-coverage.test.ts (MIT, © 2026 k0valik).
 /**
  * Dropper coverage tests — ported from upstream pi-observational-memory.
  *

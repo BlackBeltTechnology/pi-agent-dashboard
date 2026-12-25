@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/worker-usage.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/worker-usage.test.ts (MIT, © 2026 k0valik).
 /**
  * Worker usage diagnostics (#200): provider usage is captured from assistant
  * messages in each worker stream and aggregated per stage invocation. The

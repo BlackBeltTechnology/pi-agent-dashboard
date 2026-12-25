@@ -1,7 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
  * Registration follows the kernel (B3, test-plan E30/E31), on pi's real `AgentSession` with the
- * kernel + fork and, for the refusal cases, upstream `pi-blackhole@0.5.20` as a path extension:
+ * kernel + fork and, for the refusal cases, upstream `pi-blackhole@0.6.0` as a path extension:
  *   - E30: upstream registered + flag on → the kernel refuses at `session_start`; no fork consumer is
  *     called (spy on the fork `Runtime`, a class upstream's bundle does not share); no fork `recall`
  *     (the only `recall` is upstream's, and it answers).

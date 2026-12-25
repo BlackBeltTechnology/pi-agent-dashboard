@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/completion-abort-order.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/completion-abort-order.test.ts (MIT, © 2026 k0valik).
 /**
  * agentCompletionError abort/close ordering.
  *

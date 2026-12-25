@@ -1,7 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
- * The 162 upstream test files of kept modules at pi-blackhole v0.5.20
- * (188 total minus 26 of dropped modules; design B1/B2), as basenames of the
+ * The 167 upstream test files of kept modules at pi-blackhole v0.6.0
+ * (193 total minus 26 of dropped modules; design B1/B2), as basenames of the
  * flat `tests/` directory. `provenance.test.ts` compares this list with the
  * ported files and with the "Not ported" section of `FORK.md`.
  */
@@ -31,6 +31,7 @@ export const UPSTREAM_KEPT_TESTS: readonly string[] = [
   "consolidation-stale-runtime.test.ts",
   "consolidation.test.ts",
   "context-pressure.test.ts",
+  "context-window.test.ts",
   "cooldown-cause-policy.test.ts",
   "cooldown-local-errors-no-cooldown.test.ts",
   "cooldown-read-normalize.test.ts",
@@ -67,6 +68,7 @@ export const UPSTREAM_KEPT_TESTS: readonly string[] = [
   "observer-coverage.test.ts",
   "observer-custom-message-exclusion.test.ts",
   "observer-shrink.test.ts",
+  "observer-system-entry-exclusion.test.ts",
   "observer-terminate.test.ts",
   "observer.test.ts",
   "om-ledger-robust.test.ts",
@@ -85,7 +87,12 @@ export const UPSTREAM_KEPT_TESTS: readonly string[] = [
   "prompt-budget.test.ts",
   "provider-skip.test.ts",
   "provider-stream.test.ts",
+  "recall-alias-rendering.test.ts",
+  "recall-command-parity.test.ts",
+  "recall-refs.test.ts",
+  "recall-rerank.test.ts",
   "recall-response-budget.test.ts",
+  "recall-scoped-search.test.ts",
   "recall-search-robust.test.ts",
   "recall-session-cache.test.ts",
   "recall.test.ts",
@@ -151,8 +158,6 @@ export const UPSTREAM_KEPT_TESTS: readonly string[] = [
   "vcc-outstanding-context.test.ts",
   "vcc-own-cut-robust.test.ts",
   "vcc-recall-drilldown.test.ts",
-  "vcc-recall-expand.test.ts",
-  "vcc-recall-scope.test.ts",
   "vcc-recall-tool-scope.test.ts",
   "vcc-render-entries.test.ts",
   "vcc-sanitize.test.ts",

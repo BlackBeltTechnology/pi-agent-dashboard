@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/observer-coverage.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/observer-coverage.test.ts (MIT, © 2026 k0valik).
 /**
  * Observer coverage cursor — F1 of work_docs/plan-observer-coverage-completion.md.
  *

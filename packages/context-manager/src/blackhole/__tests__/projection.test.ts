@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/projection.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/projection.test.ts (MIT, © 2026 k0valik).
 /**
  * Ledger projection tests.
  *
@@ -661,13 +661,13 @@ describe("bounded compaction snapshots", () => {
       });
       expect(result.fullFold).toBe(false);
       expect(
-        estimateStringTokens(observations.map(observationToSummaryLine).join("\n")),
+        estimateStringTokens(observations.map((item) => observationToSummaryLine(item)).join("\n")),
       ).toBeGreaterThan(20000);
       expect(
-        estimateStringTokens(result.observations.map(observationToSummaryLine).join("\n")),
+        estimateStringTokens(result.observations.map((item) => observationToSummaryLine(item)).join("\n")),
       ).toBeLessThanOrEqual(budget);
       expect(
-        estimateStringTokens(result.reflections.map(reflectionToSummaryLine).join("\n")),
+        estimateStringTokens(result.reflections.map((item) => reflectionToSummaryLine(item)).join("\n")),
       ).toBeLessThanOrEqual(8000);
       expect(result.reflections).toEqual([refs[1]]);
       expect(result.details.observations).toEqual(result.observations);
@@ -679,7 +679,7 @@ describe("bounded compaction snapshots", () => {
       });
       expect(full.fullFold).toBe(stored > 0);
       expect(
-        estimateStringTokens(full.observations.map(observationToSummaryLine).join("\n")),
+        estimateStringTokens(full.observations.map((item) => observationToSummaryLine(item)).join("\n")),
       ).toBeLessThanOrEqual(100);
       expect(full.reflections).toEqual([refs[1]]);
       expect(fullProjection(entries).observations).toEqual(observations);
@@ -747,7 +747,7 @@ describe("buildCompactionProjection — priority reflection tiering", () => {
   async function lineTokens(reflections: Reflection[]): Promise<number> {
     const mod = await import("../om/ledger/render-summary.js");
     const tokens = await import("../om/tokens.js");
-    return tokens.estimateStringTokens(reflections.map(mod.reflectionToSummaryLine).join("\n"));
+    return tokens.estimateStringTokens(reflections.map((item) => mod.reflectionToSummaryLine(item)).join("\n"));
   }
 
   it("preserves a live user-restriction reflection when ordinary reflections fill the pool (#208 repro)", async () => {

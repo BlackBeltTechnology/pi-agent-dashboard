@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/provider-skip.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/provider-skip.ts (MIT, © 2026 k0valik).
 /**
  * EXPERIMENTAL COMPATIBILITY SHIM — pi-codex-compaction coexistence.
  *

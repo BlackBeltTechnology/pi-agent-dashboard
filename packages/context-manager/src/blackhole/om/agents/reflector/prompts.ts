@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/reflector/prompts.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/reflector/prompts.ts (MIT, © 2026 k0valik).
 /** Modified: opt-in reflection timestamp guidance and supersede proposals. */
 export const REFLECTOR_SYSTEM = `You are the reflection agent for an assistant.
 

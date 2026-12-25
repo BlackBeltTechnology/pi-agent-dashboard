@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/om-observation-supersedes.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/om-observation-supersedes.test.ts (MIT, © 2026 k0valik).
 /**
  * Observation supersession: a newer observation explicitly retires the stale
  * observation it replaces, so "unresolved X" never sits beside "resolved: X".

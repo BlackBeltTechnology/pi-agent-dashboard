@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/commands/memory.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/commands/memory.ts (MIT, © 2026 k0valik).
 /**
  * /context memory — shows memory pipeline status and content (upstream pi-blackhole's memory command),
  * and hosts the session-level `off|on` switch and `cleanup` (upstream: its om-off, om-on and cleanup subcommands).

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/dropper-stream-error.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/dropper-stream-error.test.ts (MIT, © 2026 k0valik).
 /**
  * Dropper failure guard — mirrors tests/observer.test.ts and
  * tests/reflector-stream-error.test.ts.

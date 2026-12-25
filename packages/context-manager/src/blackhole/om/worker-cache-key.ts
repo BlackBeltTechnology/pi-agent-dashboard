@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/worker-cache-key.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/worker-cache-key.ts (MIT, © 2026 k0valik).
 /**
  * Provider-neutral prompt-cache key for a memory worker run.
  *

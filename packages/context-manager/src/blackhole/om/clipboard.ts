@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/clipboard.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/clipboard.ts (MIT, © 2026 k0valik).
 import { spawn } from "node:child_process";
 
 export interface ClipboardCommand {

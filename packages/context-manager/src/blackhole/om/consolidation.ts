@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/consolidation.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/consolidation.ts (MIT, © 2026 k0valik).
 /**
  * Consolidation pipeline — observer → reflector → dropper with fallback retry.
  *
@@ -1230,7 +1230,9 @@ async function runObserverStageBody(
     renderReflection,
   ).map(renderReflection);
   let priorObservationRecords = selectPriorObservations(memory.observations, preambleMaxTokens);
-  let priorObservations = priorObservationRecords.map(observationToSummaryLine);
+  let priorObservations = priorObservationRecords.map((observation) =>
+    observationToSummaryLine(observation),
+  );
   if (isManualMode(runtime.config)) {
     const pendingCtx = readPendingState(sessionId);
     const accumulatedReflections = (pendingCtx.reflectionBatches ?? []).flatMap(
@@ -1239,7 +1241,9 @@ async function runObserverStageBody(
 
     const allObservations = livePoolObservations(entries, pendingCtx);
     priorObservationRecords = selectPriorObservations(allObservations, preambleMaxTokens);
-    priorObservations = priorObservationRecords.map(observationToSummaryLine);
+    priorObservations = priorObservationRecords.map((observation) =>
+      observationToSummaryLine(observation),
+    );
 
     const allReflections = [...memory.reflections, ...accumulatedReflections];
     priorReflections = selectPriorReflections(

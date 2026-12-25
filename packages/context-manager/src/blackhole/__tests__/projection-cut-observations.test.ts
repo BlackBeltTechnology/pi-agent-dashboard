@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/projection-cut-observations.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/projection-cut-observations.test.ts (MIT, © 2026 k0valik).
 /**
  * Ledger projection: compaction cut that falls inside a recorded run.
  * Shares its helper shapes with projection.test.ts.

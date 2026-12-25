@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/project-recall/session-dir.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/project-recall/session-dir.ts (MIT, © 2026 k0valik).
 /**
  * Project session-dir helpers — git-root anchored project identity.
  * plan-07 §13 risk 1 mitigation: attribution via session header cwd against

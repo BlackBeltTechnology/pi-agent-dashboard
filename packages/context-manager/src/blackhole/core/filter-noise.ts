@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/filter-noise.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/filter-noise.ts (MIT, © 2026 k0valik).
 import type { NormalizedBlock } from "../types.js";
 
 const NOISE_TOOLS = new Set([

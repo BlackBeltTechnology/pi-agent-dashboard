@@ -241,3 +241,23 @@ describe("other gates", () => {
     expect(await rig.settle({ context: { contextMessages: [...b.messages(), failed], canContinue: true } })).toBeUndefined();
   });
 });
+
+describe("the token estimate without provider usage (adopt-pi-blackhole-0-6 #E9)", () => {
+  /** pi's persisted system prompt (~5,000 tokens) in front of a small exchange (~100 tokens). */
+  const withSystemPrompt = (role: "system" | "user") => {
+    const b = new BranchBuilder();
+    const text = "s".repeat(20_000);
+    const prompt = b.user(text);
+    prompt.message = role === "system" ? { role, content: "", sections: { base: text }, timestamp: 0 } : prompt.message;
+    return b.exchanges(2, 40).entries;
+  };
+
+  it("excludes `role: \"system\"` entries: only a conversation of the same size reaches the threshold", async () => {
+    const rig = triggerRig({ config: { compactAfterTokens: 1_000 } });
+    rig.agentStart();
+    rig.setBranch(withSystemPrompt("system"));
+    expect(draftOf(await rig.settle())).toBeUndefined();
+    rig.setBranch(withSystemPrompt("user")); // control: the same size as conversation does compact
+    expect(draftOf(await rig.settle())).toBeDefined();
+  });
+});

@@ -772,8 +772,8 @@ importers:
         specifier: 1.11.0
         version: 1.11.0
       pi-blackhole:
-        specifier: 0.5.20
-        version: 0.5.20(@earendil-works/pi-agent-core@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-tui@1.11.0)(jiti@2.7.0)(postcss@8.5.34)(tsx@4.23.12)(typebox@1.3.27)(yaml@2.9.1)
+        specifier: 0.6.0
+        version: 0.6.0(@earendil-works/pi-agent-core@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-tui@1.11.0)(jiti@2.7.0)(postcss@8.5.34)(tsx@4.23.12)(typebox@1.3.27)(yaml@2.9.1)
       typebox:
         specifier: ^1.3.6
         version: 1.3.27
@@ -10339,8 +10339,8 @@ packages:
     engines: {node: '>= 8'}
     deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
-  pi-blackhole@0.5.20:
-    resolution: {integrity: sha512-0euLznMAsNgsr2a++0jpkHj9RGSfCXjM8DNGObw+qpVrN8U8nNDdL/qgcTozwpOKgCJAfSJzXUOtnGdJSvSVNg==}
+  pi-blackhole@0.6.0:
+    resolution: {integrity: sha512-N3LfWq551dxjDa6yoFHbVtscGVcfFXLGlBzV7a2ZVgXVGr4diMWbwckxfOgrnzRtqmk55kdxyviWkz5rGLmSzA==}
     peerDependencies:
       '@earendil-works/pi-agent-core': 1.11.0
       '@earendil-works/pi-ai': 1.11.0
@@ -18616,7 +18616,7 @@ snapshots:
     dependencies:
       magic-string: 0.30.21
       mlly: 1.8.2
-      rollup: 4.63.1
+      rollup: 4.70.0
 
   flattie@1.1.1: {}
 
@@ -21292,7 +21292,7 @@ snapshots:
       - debug
     optional: true
 
-  pi-blackhole@0.5.20(@earendil-works/pi-agent-core@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-tui@1.11.0)(jiti@2.7.0)(postcss@8.5.34)(tsx@4.23.12)(typebox@1.3.27)(yaml@2.9.1):
+  pi-blackhole@0.6.0(@earendil-works/pi-agent-core@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-ai@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.21.3)(zod@4.6.7))(@earendil-works/pi-tui@1.11.0)(jiti@2.7.0)(postcss@8.5.34)(tsx@4.23.12)(typebox@1.3.27)(yaml@2.9.1):
     dependencies:
       '@earendil-works/pi-agent-core': 1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7)
       '@earendil-works/pi-ai': 1.11.0(@modelcontextprotocol/sdk@1.30.0(supports-color@8.1.1)(zod@4.6.7))(@smithy/signature-v4@5.7.3)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(undici@8.12.4)(ws@8.21.3)(zod@4.6.7)

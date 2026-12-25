@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/export-options.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/export-options.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import type { BlackholeExportOptions } from "../project-recall/export-options.js";
 import { parseBlackholeExportArgs } from "../project-recall/export-options.js";

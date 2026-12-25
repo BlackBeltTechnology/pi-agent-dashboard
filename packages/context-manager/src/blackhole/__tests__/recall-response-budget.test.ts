@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/recall-response-budget.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/recall-response-budget.test.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 /**
  * Recall response budget (issue #83) — bounded recall output.
@@ -15,15 +15,16 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
 import { parseDrillDown } from "../core/drill-down.js";
-import {capDrillDownText, 
+import {
+  capDrillDownText,
   capRecallBlocks,
   EXPAND_FLOOR_CHARS,
-  expandAllocation
+  expandAllocation,
 } from "../core/recall-budget.js";
 import type { RenderedEntry } from "../core/render-entries.js";
 import { searchEntriesDetailed } from "../core/search-entries.js";
 import { formatRelatedObservations } from "../om/reverse-recall.js";
-import { clipExpandedEntry, registerRecallTool } from "../tools/recall.js";
+import { registerRecallTool } from "../tools/recall.js";
 
 // ── fixture helpers ───────────────────────────────────────────────────────
 
@@ -118,7 +119,7 @@ const hintQuery = (text: string): string => {
   return m[1];
 };
 
-// ── expandAllocation / clipExpandedEntry unit ─────────────────────────────
+// ── expandAllocation unit ────────────────────────────────────────────────
 
 describe("expandAllocation", () => {
   it("gives a single entry the whole budget (bounded, never verbatim-unbounded)", () => {
@@ -139,21 +140,6 @@ describe("expandAllocation", () => {
   it("returns 0 for empty/zero inputs", () => {
     expect(expandAllocation(0, 48_000)).toBe(0);
     expect(expandAllocation(3, 0)).toBe(0);
-  });
-});
-
-describe("clipExpandedEntry", () => {
-  it("passes short entries through unchanged", () => {
-    const e: RenderedEntry = { index: 1, id: "a", role: "user", summary: "hello" };
-    expect(clipExpandedEntry(e, 100)).toBe(e);
-  });
-
-  it("clips a long entry and adds a continuation marker", () => {
-    const e: RenderedEntry = { index: 4, id: "a", role: "user", summary: "x".repeat(10_000) };
-    const out = clipExpandedEntry(e, 1_000);
-    expect(out.summary.length).toBeLessThan(10_000);
-    expect(out.summary).toContain("#4:text:full");
-    expect(out.summary).toContain("truncated");
   });
 });
 
@@ -197,6 +183,40 @@ describe("recall tool response budget", () => {
     }
   });
 
+  it("rejects a ref already in the current context window", async () => {
+    const entries = [
+      {
+        id: "m0",
+        type: "message",
+        message: { role: "user", content: [{ type: "text", text: "older" }] },
+      },
+      {
+        id: "m1",
+        type: "message",
+        message: { role: "assistant", content: [{ type: "text", text: "live" }] },
+      },
+    ];
+    const { dir, file } = makeSession(entries as any);
+    try {
+      const tool = register(48_000);
+      const result = await tool.execute("tool-call", { refs: ["#1"] }, undefined, undefined, {
+        sessionManager: {
+          getSessionFile: () => file,
+          getBranch: () => entries,
+          getEntries: () => entries,
+          buildSessionProjection: () => ({
+            entries: [{ sourceEntry: { id: "m1" }, messages: [{ role: "assistant" }] }],
+          }),
+        },
+      });
+      const text = result.content[0].text as string;
+      expect(text).toContain("This context is already in the current window (#1)");
+      expect(text).not.toContain("#1 [assistant] live");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads the budget live per call, so settings edits apply without reload", async () => {
     const { dir, file } = makeSession(bigEntries);
     try {
@@ -210,11 +230,11 @@ describe("recall tool response budget", () => {
         } as any,
         runtime,
       );
-      const small = await invoke(tool, file, { expand: [0] }, bigEntries);
+      const small = await invoke(tool, file, { refs: ["#0"] }, bigEntries);
       expect(small.length).toBeLessThan(5_000);
       expect(small).toContain("payload-0");
       runtime.config.recallResponseMaxChars = 48_000;
-      const large = await invoke(tool, file, { expand: [0] }, bigEntries);
+      const large = await invoke(tool, file, { refs: ["#0"] }, bigEntries);
       expect(large.length).toBeGreaterThan(small.length);
       expect(large.length).toBeLessThan(48_000);
     } finally {
@@ -224,19 +244,14 @@ describe("recall tool response budget", () => {
 
   it("bounds a 12-entry expansion to the budget with every entry present", async () => {
     // toolResult entries at indices 0..49 (all messages preceded by none).
-    // First entry is index 0 (user-less session), so expand indices 0..11.
+    // The refs-only page holds 10 items.
     const { dir, file } = makeSession(bigEntries);
     try {
       const tool = register(48_000);
-      const text = await invoke(
-        tool,
-        file,
-        { expand: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-        bigEntries,
-      );
+      const text = await invoke(tool, file, { refs: ["#0-9"] }, bigEntries);
       expect(text.length).toBeLessThan(48_000);
       // All requested indices present (as excerpts) — none silently dropped.
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 10; i++) {
         expect(text).toContain(`payload-${i}`);
       }
     } finally {
@@ -244,11 +259,11 @@ describe("recall tool response budget", () => {
     }
   });
 
-  it("bounds a single expand to the budget with a continuation marker", async () => {
+  it("bounds a single refs entry to the budget with a continuation marker", async () => {
     const { dir, file } = makeSession(bigEntries);
     try {
       const tool = register(48_000);
-      const text = await invoke(tool, file, { expand: [0] }, bigEntries);
+      const text = await invoke(tool, file, { refs: ["#0"] }, bigEntries);
       expect(text.length).toBeLessThan(48_000);
       expect(text).toContain("payload-0");
       expect(text).toContain("#0:text:full");
@@ -385,6 +400,27 @@ describe("drill-down cap hint resumes where the cap stopped", () => {
       const lastShown = capped.trimEnd().split("\n").at(-1) ?? "";
       expect(lastShown).toMatch(/^L\d{4}$/);
       expect(resume!.offset!).toBe(Number(lastShown.slice(1)));
+
+      const second = await invoke(tool, file, { query }, session);
+      expect(second).toContain(`Lines ${resume!.offset! + 1}-`);
+      expect(second).toContain(`\n${lineToken(resume!.offset! + 1)}\n`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps #N:file paging aligned after the auto-select header", async () => {
+    const session = [writeEntry("huge.ts", numberedBody(500))];
+    const { dir, file } = makeSession(session as any);
+    try {
+      const tool = register(300);
+      const first = await invoke(tool, file, { query: "#0:file" }, session);
+      expect(first).toContain("has 1 file operation");
+
+      const query = hintQuery(first);
+      const resume = parseDrillDown(query);
+      expect(resume).toMatchObject({ index: 0, pathPattern: "file" });
+      expect(resume?.offset).toBeGreaterThan(0);
 
       const second = await invoke(tool, file, { query }, session);
       expect(second).toContain(`Lines ${resume!.offset! + 1}-`);

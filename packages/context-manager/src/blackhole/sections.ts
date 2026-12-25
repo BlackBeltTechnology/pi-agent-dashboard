@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/sections.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/sections.ts (MIT, © 2026 k0valik).
 /**
  * Pi-vcc section types.
  *

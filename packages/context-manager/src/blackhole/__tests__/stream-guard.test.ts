@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/stream-guard.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/stream-guard.test.ts (MIT, © 2026 k0valik).
 /**
  * Never-throw stream guard — F2b of work_docs/plan-observer-coverage-completion.md.
  *

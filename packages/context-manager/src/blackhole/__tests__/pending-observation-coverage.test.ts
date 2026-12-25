@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/pending-observation-coverage.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/pending-observation-coverage.test.ts (MIT, © 2026 k0valik).
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

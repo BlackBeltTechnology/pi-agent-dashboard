@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/cooldown-cause-policy.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/cooldown-cause-policy.test.ts (MIT, © 2026 k0valik).
 /** Per-cause cooldown duration and persistence policy. */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

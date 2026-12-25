@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/provider-stream.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/provider-stream.ts (MIT, © 2026 k0valik).
 /**
  * Bridge streamSimple to support custom providers via global Symbol.for().
  *

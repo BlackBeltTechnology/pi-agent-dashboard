@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/subagent-detector.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/subagent-detector.test.ts (MIT, © 2026 k0valik).
 /**
  * Runner-agnostic subagent detection.
  *

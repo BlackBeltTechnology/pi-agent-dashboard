@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/review-medium-fixes.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/review-medium-fixes.test.ts (MIT, © 2026 k0valik).
 /**
  * Review follow-ups: every medium finding, one passing criterion each.
  *

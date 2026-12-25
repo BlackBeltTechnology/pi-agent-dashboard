@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/extract/files.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/extract/files.ts (MIT, © 2026 k0valik).
 import path from "node:path";
 import { extractPath } from "../core/tool-args.js";
 import type { FileOps, NormalizedBlock } from "../types.js";
