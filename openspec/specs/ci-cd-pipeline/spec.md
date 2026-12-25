@@ -812,6 +812,12 @@ The reusable smoke workflow `_smoke.yml` SHALL include a job that installs npm 1
 - **WHEN** the packed workspace tarballs are installed with `allow-remote=none`
 - **THEN** the install completes without `EALLOWREMOTE` and pi-dashboard bootstrap reaches ready
 
+#### Scenario: Separately published package depends on a sibling not yet on npm
+
+- **WHEN** a non-private package outside the root dependency closure depends on another such workspace package whose version is not on the npm registry
+- **THEN** the smoke SHALL install that dependency from its packed tarball, because the same release publishes it
+- **AND** a dependency on a private workspace package SHALL NOT be supplied from a tarball
+
 ### Requirement: Release runtime assets are built by one reusable workflow
 
 The repository SHALL define the per-platform runtime-asset build once, in `.github/workflows/_runtime-asset.yml` (`on: workflow_call`, top-level `permissions: contents: read`, inputs `ref`, `version` and `registry_url`, the last defaulting to empty). Its single matrix SHALL list exactly the `{platform, arch}` pairs of `RUNTIME_ASSET_TARGETS`, each on a native runner. No step SHALL carry a cache-enabling key. This covers the dashboard runtime asset only. Third-party tool archives built by `jolteon-runtime.yml` follow their own requirement.

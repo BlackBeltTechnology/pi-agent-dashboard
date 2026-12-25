@@ -103,11 +103,6 @@ Frontmatter needs a YAML 1.2 reader. PyYAML reads YAML 1.1 and turns `NO` into `
 
 ## Publishing
 
-This package is published by hand, never by CI. It is not in `PACKAGES` of `.github/workflows/publish.yml` and has no npm trusted publisher. A maintainer publishes the current lockstep version from the release commit:
+Every dashboard release publishes this package from `.github/workflows/publish.yml`, before `tix` and `pi-dashboard-ticket-cycle-extension`, which depend on it. The first version of a new package must still be published by hand, because npm only allows a Trusted Publisher on a package that exists: see `docs/publishing-plugins.md`.
 
-```sh
-cd packages/tix-api
-npm publish --access public
-```
-
-`prepack` builds `dist/`. A release of the dashboard does not publish a new version of this package.
+`prepack` builds `dist/`.

@@ -112,31 +112,15 @@ echo "[smoke] packed ${#TGZS[@]} tarballs"
 # package.json (dependencies + optionalDependencies, same edges npm follows).
 CLOSURE_TGZS=()
 OPTIONAL_TGZS=()
+# Same index as OPTIONAL_TGZS: tab-separated tarballs of its workspace dependencies
+# outside the closure, which the same release publishes.
+OPTIONAL_SIBLINGS=()
 # Captured first so a node/tar failure stops the script under `set -e` (a failed
 # process substitution would silently leave both arrays empty).
-SPLIT=$(node -e '
-const { execFileSync } = require("node:child_process");
-const m = {};
-for (const f of process.argv.slice(1)) {
-  const j = JSON.parse(execFileSync("tar", ["-xzOf", f, "package/package.json"], { encoding: "utf8" }));
-  m[j.name] = { f, j };
-}
-const seen = new Set();
-const q = ["@blackbelt-technology/pi-agent-dashboard"];
-while (q.length) {
-  const n = q.pop();
-  if (seen.has(n) || !m[n]) continue;
-  seen.add(n);
-  for (const k of ["dependencies", "optionalDependencies"]) q.push(...Object.keys(m[n].j[k] ?? {}));
-}
-for (const n of Object.keys(m).sort()) {
-  if (m[n].j.private === true && !seen.has(n)) continue;
-  console.log((seen.has(n) ? "closure" : "optional") + "\t" + m[n].f);
-}
-' "${TGZS[@]}")
-while IFS=$'\t' read -r KIND FILE; do
+SPLIT=$(node "$REPO_ROOT/scripts/lib/split-publish-tarballs.mjs" "${TGZS[@]}")
+while IFS=$'\t' read -r KIND FILE SIBLINGS; do
   [[ -n "$KIND" ]] || continue
-  if [[ "$KIND" == "closure" ]]; then CLOSURE_TGZS+=("$FILE"); else OPTIONAL_TGZS+=("$FILE"); fi
+  if [[ "$KIND" == "closure" ]]; then CLOSURE_TGZS+=("$FILE"); else OPTIONAL_TGZS+=("$FILE"); OPTIONAL_SIBLINGS+=("$SIBLINGS"); fi
 done <<< "$SPLIT"
 echo "[smoke] ${#CLOSURE_TGZS[@]} tarballs in the root dependency closure, ${#OPTIONAL_TGZS[@]} published separately (non-private)"
 if [[ "$CLOSURE_ONLY" -eq 1 ]]; then
@@ -259,12 +243,14 @@ if [[ "$RESOLVE_OPTIONAL" -eq 1 ]]; then
     exit 1
   fi
   FAILED=()
-  for OPT in "${OPTIONAL_TGZS[@]}"; do
+  for I in "${!OPTIONAL_TGZS[@]}"; do
+    OPT="${OPTIONAL_TGZS[$I]}"
+    IFS=$'\t' read -r -a SIBS <<< "${OPTIONAL_SIBLINGS[$I]}"
     RDIR="$TMP/resolve-$(basename "$OPT" .tgz)"
     mkdir -p "$RDIR"
     ( cd "$RDIR" && npm init -y >/dev/null )
     if ( cd "$RDIR" && npm install --ignore-scripts --no-audit --no-fund \
-          "${CLOSURE_TGZS[@]}" "$OPT" ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} > "$RDIR/npm.log" 2>&1 ); then
+          "${CLOSURE_TGZS[@]}" ${SIBS[@]+"${SIBS[@]}"} "$OPT" ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} > "$RDIR/npm.log" 2>&1 ); then
       echo "[smoke] ✓ installs alone: $(basename "$OPT")"
     else
       echo "[smoke] FAIL: $(basename "$OPT") does not install alone; npm output:" >&2

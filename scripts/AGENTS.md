@@ -58,6 +58,7 @@ Files in this directory. One row per file. Non-source area (migrated from `docs/
 | `lib/plugin-boundary-env.mjs` | `gateArgsFromEnv`: `PLUGIN_BOUNDARY_STRICT`/`PLUGIN_BOUNDARY_BASE` → plugin-boundary gate args (fail closed). → see `lib/plugin-boundary-env.mjs.AGENTS.md` |
 | `lib/runtime-release.mjs` | Runtime release shared helpers. → see `lib/runtime-release.mjs.AGENTS.md` |
 | `lib/smoke-spawn-session.mjs` | Test helper: connects dashboard browser WS (`/ws`), sends spawn_session for cwd, waits for… → see `lib/smoke-spawn-session.mjs.AGENTS.md` |
+| `lib/split-publish-tarballs.mjs` | Splits packed tarballs for the standalone smoke: root dependency closure vs separately published packages, each with its non-private workspace deps outside the closure (`siblings`). |
 | `knip-config.mjs` | Derives Knip entry points from the project's own manifest conventions and fails when `knip.json` does not… → see `knip-config.mjs.AGENTS.md` |
 | `knip-ratchet.mjs` | Per-class dead-code ratchet for `ship-it` step 4.4 and the nightly job. → see `knip-ratchet.mjs.AGENTS.md` |
 | `tsc7-context-manager.mjs` | Type-checks `packages/context-manager` (kernel + blackhole fork + tests) against real pi types via `tsc7.mjs -p packages/context-manager/tsconfig.check.json`. Root program cannot: `packages/extension/src/pi-env.d.ts` shadows pi types. Run by `npm run lint` and `quality:changed`. Prints `tsc7-context-manager: ok`. See change: context-manager-blackhole-fork. |
