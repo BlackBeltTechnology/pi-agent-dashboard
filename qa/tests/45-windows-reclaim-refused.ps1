@@ -19,7 +19,7 @@
 # No space in the -e program: Start-Process joins -ArgumentList unquoted, so a space would
 # split it and node would exit on a syntax error.
 $ErrorActionPreference = "Stop"
-$repo = if ($env:QA_REPO_ROOT) { $env:QA_REPO_ROOT } else { (Get-Location).Path }
+$repo = if ($env:QA_REPO_ROOT) { (Resolve-Path $env:QA_REPO_ROOT).Path } else { (Get-Location).Path }
 Set-Location $repo
 
 Write-Host "=== Test: unattended reclaim is verified and kills on Windows ==="
