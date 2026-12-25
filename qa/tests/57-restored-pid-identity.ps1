@@ -23,7 +23,7 @@ Write-Host "=== Test: restored headless pid identity (Windows) ==="
 
 function Probe($case) {
   $env:QA_CASE = $case
-  $out = (npx --yes tsx qa/tests/lib/restored-pid-identity-probe.ts) | Where-Object { $_ -like "{*" } | Select-Object -Last 1
+  $out = (node --import tsx qa/tests/lib/restored-pid-identity-probe.ts) | Where-Object { $_ -like "{*" } | Select-Object -Last 1
   Write-Host $out
   if (-not $out) { Write-Host "FAIL: probe printed no verdict for '$case'"; exit 1 }
   return ($out | ConvertFrom-Json)
