@@ -1,0 +1,31 @@
+{
+ "profile": "bvh_collar_style",
+ "description": "BVH skeletons that call the clavicle Collar, the upper arm Shoulder and the forearm Elbow (100STYLE-style: Hips/Chest..Chest4/Neck/Head/Collar/Shoulder/Elbow/Wrist/Hip/Knee/Ankle/Toe). Names recalled from the dataset's layout; confirm with env/--show-map on the real files.",
+ "note": "verify names on the real download",
+ "translate": "Hips",
+ "bones": {
+  "hips": "Hips",
+  "spine.1": "Chest",
+  "spine.2": "Chest2",
+  "spine.3": "Chest3",
+  "spine.4": "Chest4",
+  "neck.1": "Neck",
+  "head": "Head",
+  "shoulder.L": "LeftCollar",
+  "upperarm.L": "LeftShoulder",
+  "forearm.L": "LeftElbow",
+  "hand.L": "LeftWrist",
+  "thigh.L": "LeftHip",
+  "shin.L": "LeftKnee",
+  "foot.L": "LeftAnkle",
+  "toe.L": "LeftToe",
+  "shoulder.R": "RightCollar",
+  "upperarm.R": "RightShoulder",
+  "forearm.R": "RightElbow",
+  "hand.R": "RightWrist",
+  "thigh.R": "RightHip",
+  "shin.R": "RightKnee",
+  "foot.R": "RightAnkle",
+  "toe.R": "RightToe"
+ }
+}

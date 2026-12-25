@@ -4,6 +4,7 @@
  * `pi-blender` from a plain shell with no TypeScript loader.
  *
  * See change: add-blender-wasm-mcp (test-plan E67, E56; tasks 5.3, 5.14).
+ * See change: port-blender-craft-skills (test-plan E1, E3, P2).
  */
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -24,6 +25,17 @@ const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"
   bin: Record<string, string>;
   files: string[];
 };
+
+const CRAFT_SKILLS = [
+  "blender-hard-surface-modeling",
+  "blender-reference-modeling",
+  "blender-materials-texturing",
+  "blender-lighting-render",
+  "blender-camera-cinematography",
+  "blender-object-animation",
+  "blender-human-character",
+  "blender-character-animation",
+];
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -71,8 +83,9 @@ function packOnce() {
 describe("blender packaging", () => {
   it("E67/5.3: the manifest declares the pi-blender bin, the skill, dist and no test/desktop leakage", () => {
     expect(pkg.bin["pi-blender"]).toBe("bin/pi-blender");
-    expect(pkg.pi.skills).toEqual([".pi/skills/blender"]);
-    expect(pkg.files).toEqual(expect.arrayContaining(["bin/", "dist/", ".pi/skills/", "README.md", "!src/__tests__", "!**/AGENTS.md", "!**/*.AGENTS.md"]));
+    // E1 (port-blender-craft-skills): the router skill plus the eight craft skills.
+    expect(pkg.pi.skills).toEqual([".pi/skills/blender", ...CRAFT_SKILLS.map((s) => `.pi/skills/${s}`)]);
+    expect(pkg.files).toEqual(expect.arrayContaining(["bin/", "dist/", ".pi/skills/", "README.md", "!src/__tests__", "!**/AGENTS.md", "!**/*.AGENTS.md", "!**/__pycache__", "!**/python-tests", "NOTICE.md"]));
     const front = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(pkgDir, pkg.pi.skills[0], "SKILL.md"), "utf8").replace(/\r\n/g, "\n"))?.[1] ?? "";
     expect(front).toMatch(/^name: blender$/m);
   });
@@ -84,6 +97,40 @@ describe("blender packaging", () => {
     }
     expect(files.some((f) => f.includes("__tests__") || /(^|\/)AGENTS\.md$/.test(f) || f.endsWith(".AGENTS.md"))).toBe(false);
     expect(files.filter((f) => f.startsWith("src/") && f.endsWith(".test.ts"))).toEqual([]);
+  }, 200_000);
+
+  it("E3 (port-blender-craft-skills): python-tests/ and __pycache__/ stay out of the tarball; manifests, scripts, data and NOTICE are in", () => {
+    expect(fs.existsSync(path.join(pkgDir, "python-tests", "run.sh"))).toBe(true);
+    const cache = path.join(pkgDir, ".pi/skills/blender/scripts/__pycache__");
+    fs.mkdirSync(cache, { recursive: true });
+    const stray = path.join(cache, "packaging-test.cpython-313.pyc");
+    fs.writeFileSync(stray, "x");
+    let files: string[];
+    try {
+      const listed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+        cwd: pkgDir,
+        encoding: "utf8",
+        env: { ...process.env, npm_config_cache: path.join(scratchDir("blender-dry-"), "npm-cache") },
+        timeout: 120_000,
+        shell: process.platform === "win32",
+      });
+      expect(listed.status, listed.stderr).toBe(0);
+      const parsed = JSON.parse(listed.stdout) as { files: { path: string }[] }[] | Record<string, { files: { path: string }[] }>;
+      files = (Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0]).files.map((f) => f.path);
+    } finally {
+      fs.rmSync(stray, { force: true });
+    }
+    expect(files.filter((f) => /(^|\/)(python-tests|__pycache__)\//.test(f) || f.endsWith(".pyc"))).toEqual([]);
+    for (const s of CRAFT_SKILLS) expect(files).toEqual(expect.arrayContaining([`.pi/skills/${s}/SKILL.md`, `.pi/skills/${s}/manifest.json`]));
+    expect(files).toEqual(expect.arrayContaining(["NOTICE.md", ".pi/skills/blender/scripts/_craft_boot.py", ".pi/skills/blender/scripts/common/material_presets.py"]));
+  }, 150_000);
+
+  it("P2 (port-blender-craft-skills): the shipped skills (scripts, references, data) total under 2 MB", () => {
+    const { files } = packOnce();
+    const skills = files.filter((f) => f.startsWith(".pi/skills/"));
+    const bytes = skills.reduce((n, f) => n + fs.statSync(path.join(pkgDir, f)).size, 0);
+    expect(skills.length).toBeGreaterThan(100);
+    expect(bytes).toBeLessThan(2 * 1000 * 1000);
   }, 200_000);
 
   it("E50: the packed tarball carries no Sculta or Jolteon runtime — no `sculta`, `sculta-mcp`, `jolteon` executable and no `*.wasm` file", () => {
@@ -173,6 +220,11 @@ describe("blender packaging", () => {
     expect(help.stderr).not.toMatch(MODULE_ERRORS);
     expect(help.status).toBe(0);
     expect(help.stderr).toContain("usage: pi-blender");
+
+    // The bundle finds the craft skills next to dist/ (port-blender-craft-skills): an unknown script lists the known ones.
+    const craft = spawnSync(cmd, [...argv, "craft", "blender-hard-surface-modeling", "nope", "--json"], { cwd, encoding: "utf8", env: cleanEnv(home), timeout: 120_000 });
+    expect(craft.status, craft.stderr).toBe(1);
+    expect(JSON.parse(craft.stdout)).toMatchObject({ code: "script-not-found", message: expect.stringContaining("build_part") });
 
     const bad = spawnSync(cmd, [...argv, "render"], { cwd, encoding: "utf8", env: cleanEnv(home), timeout: 120_000 });
     expect(bad.status).toBe(1);

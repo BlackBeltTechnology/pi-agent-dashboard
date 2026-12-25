@@ -1,0 +1,330 @@
+{
+  "blender-camera-cinematography/test_clearance.py": {
+    "status": "kept",
+    "test": "blender-camera-cinematography/test_clearance.py"
+  },
+  "blender-camera-cinematography/test_frame_objects.py": {
+    "status": "kept",
+    "test": "blender-camera-cinematography/test_frame_objects.py"
+  },
+  "blender-camera-cinematography/test_instance_subject.py": {
+    "status": "wasm",
+    "test": "blender-camera-cinematography/test_instance_subject.py"
+  },
+  "blender-camera-cinematography/test_instances.py": {
+    "status": "wasm",
+    "test": "blender-camera-cinematography/test_instances.py"
+  },
+  "blender-camera-cinematography/test_occlusion.py": {
+    "status": "wasm",
+    "test": "blender-camera-cinematography/test_occlusion.py"
+  },
+  "blender-camera-cinematography/test_occlusion_per_subject.py": {
+    "status": "kept",
+    "test": "blender-camera-cinematography/test_occlusion_per_subject.py"
+  },
+  "blender-camera-cinematography/test_path_rigs.py": {
+    "status": "kept",
+    "test": "blender-camera-cinematography/test_path_rigs.py"
+  },
+  "blender-camera-cinematography/test_shots.py": {
+    "status": "kept",
+    "test": "blender-camera-cinematography/test_shots.py"
+  },
+  "blender-character-animation/test_arm_clearance.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_arm_clearance.py"
+  },
+  "blender-character-animation/test_arm_points_bip01.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_arm_points_bip01.py"
+  },
+  "blender-character-animation/test_cycle.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_cycle.py"
+  },
+  "blender-character-animation/test_cycle_along_path.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_cycle_along_path.py"
+  },
+  "blender-character-animation/test_cycle_path_laps_sole.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_cycle_path_laps_sole.py"
+  },
+  "blender-character-animation/test_import_keeps_actions.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_import_keeps_actions.py"
+  },
+  "blender-character-animation/test_lower_arms.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_lower_arms.py"
+  },
+  "blender-character-animation/test_max_biped.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_max_biped.py"
+  },
+  "blender-character-animation/test_mpfb_rig.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_mpfb_rig.py"
+  },
+  "blender-character-animation/test_resample_recentre.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_resample_recentre.py"
+  },
+  "blender-character-animation/test_retarget.py": {
+    "status": "kept",
+    "test": "blender-character-animation/test_retarget.py"
+  },
+  "blender-character-animation/test_rigify.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_rigify.py"
+  },
+  "blender-character-animation/test_roles.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_roles.py"
+  },
+  "blender-character-animation/test_shoulder_retarget.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_shoulder_retarget.py"
+  },
+  "blender-character-animation/test_source_rest_frame.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_source_rest_frame.py"
+  },
+  "blender-character-animation/test_toe_box_sole.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_toe_box_sole.py"
+  },
+  "blender-character-animation/test_toe_followers.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_toe_followers.py"
+  },
+  "blender-character-animation/test_vertical_ground.py": {
+    "status": "wasm",
+    "test": "blender-character-animation/test_vertical_ground.py"
+  },
+  "blender-character-animation/test_walk.py": {
+    "status": "kept",
+    "test": "blender-character-animation/test_walk.py"
+  },
+  "blender-hard-surface-modeling/test_hard_surface.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hard_surface.py"
+  },
+  "blender-hard-surface-modeling/test_hs_connector.py": {
+    "status": "wasm",
+    "test": "blender-hard-surface-modeling/test_hs_connector.py"
+  },
+  "blender-hard-surface-modeling/test_hs_fasteners.py": {
+    "status": "wasm",
+    "test": "blender-hard-surface-modeling/test_hs_fasteners.py"
+  },
+  "blender-hard-surface-modeling/test_hs_fixes.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hs_fixes.py"
+  },
+  "blender-hard-surface-modeling/test_hs_pallet_rack.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hs_pallet_rack.py"
+  },
+  "blender-hard-surface-modeling/test_hs_perforation.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hs_perforation.py"
+  },
+  "blender-hard-surface-modeling/test_hs_rack_reference.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hs_rack_reference.py"
+  },
+  "blender-hard-surface-modeling/test_hs_shapes.py": {
+    "status": "kept",
+    "test": "blender-hard-surface-modeling/test_hs_shapes.py"
+  },
+  "blender-human-character/test_detail_mpfb.py": {
+    "status": "wasm",
+    "test": "blender-human-character/test_detail_mpfb.py"
+  },
+  "blender-human-character/test_detail_nompfb.py": {
+    "status": "kept",
+    "test": "blender-human-character/test_detail_nompfb.py"
+  },
+  "blender-human-character/test_folds_nompfb.py": {
+    "status": "kept",
+    "test": "blender-human-character/test_folds_nompfb.py"
+  },
+  "blender-human-character/test_garment_material_nompfb.py": {
+    "status": "kept",
+    "test": "blender-human-character/test_garment_material_nompfb.py"
+  },
+  "blender-human-character/test_human_mpfb.py": {
+    "status": "wasm",
+    "test": "blender-human-character/test_human_mpfb.py"
+  },
+  "blender-human-character/test_human_nompfb.py": {
+    "status": "kept",
+    "test": "blender-human-character/test_human_nompfb.py",
+    "note": "install status part dropped: install_mpfb is not shipped"
+  },
+  "blender-human-character/test_import_character_nompfb.py": {
+    "status": "kept",
+    "test": "blender-human-character/test_import_character_nompfb.py"
+  },
+  "blender-human-character/test_vest_layers_nompfb.py": {
+    "status": "wasm",
+    "test": "blender-human-character/test_vest_layers_nompfb.py"
+  },
+  "blender-lighting-render/test_lighting_render.py": {
+    "status": "kept",
+    "test": "blender-lighting-render/test_lighting_render.py",
+    "note": "Poly Haven parsing part dropped: the download path of world_hdri is not shipped"
+  },
+  "blender-materials-texturing/test_audit.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_audit.py"
+  },
+  "blender-materials-texturing/test_audit_albedo.py": {
+    "status": "wasm",
+    "test": "blender-materials-texturing/test_audit_albedo.py"
+  },
+  "blender-materials-texturing/test_audit_only.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_audit_only.py"
+  },
+  "blender-materials-texturing/test_bake.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_bake.py"
+  },
+  "blender-materials-texturing/test_cli.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_cli.py"
+  },
+  "blender-materials-texturing/test_decal.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_decal.py"
+  },
+  "blender-materials-texturing/test_pattern_deform.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_pattern_deform.py"
+  },
+  "blender-materials-texturing/test_pbr_set.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_pbr_set.py",
+    "note": "offline fetch-planning part dropped: fetch_pbr is not shipped (no network scripts)"
+  },
+  "blender-materials-texturing/test_presets.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_presets.py"
+  },
+  "blender-materials-texturing/test_presets_organic.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_presets_organic.py"
+  },
+  "blender-materials-texturing/test_presets_workwear.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_presets_workwear.py"
+  },
+  "blender-materials-texturing/test_tri_guard.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_tri_guard.py"
+  },
+  "blender-materials-texturing/test_wear.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_wear.py"
+  },
+  "blender-materials-texturing/test_wear_caps.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_wear_caps.py"
+  },
+  "blender-materials-texturing/test_wear_chips.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_wear_chips.py"
+  },
+  "blender-materials-texturing/test_wear_eevee.py": {
+    "status": "kept",
+    "test": "blender-materials-texturing/test_wear_eevee.py"
+  },
+  "blender-object-animation/test_motion_qa_perf.py": {
+    "status": "wasm",
+    "test": "blender-object-animation/test_motion_qa_perf.py"
+  },
+  "blender-object-animation/test_object_animation.py": {
+    "status": "kept",
+    "test": "blender-object-animation/test_object_animation.py"
+  },
+  "blender-object-animation/test_object_animation_fixes.py": {
+    "status": "kept",
+    "test": "blender-object-animation/test_object_animation_fixes.py"
+  },
+  "blender-object-animation/test_object_animation_v3.py": {
+    "status": "kept",
+    "test": "blender-object-animation/test_object_animation_v3.py"
+  },
+  "blender-object-animation/test_wheel_slip_fast.py": {
+    "status": "wasm",
+    "test": "blender-object-animation/test_wheel_slip_fast.py"
+  },
+  "blender-reference-modeling/test_assembly_dims.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_assembly_dims.py"
+  },
+  "blender-reference-modeling/test_cli_chain.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_cli_chain.py"
+  },
+  "blender-reference-modeling/test_cli_gates.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_cli_gates.py"
+  },
+  "blender-reference-modeling/test_fit_camera_silhouette.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_fit_camera_silhouette.py"
+  },
+  "blender-reference-modeling/test_flip_masks.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_flip_masks.py"
+  },
+  "blender-reference-modeling/test_fscore.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_fscore.py"
+  },
+  "blender-reference-modeling/test_import_fit.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_import_fit.py"
+  },
+  "blender-reference-modeling/test_mask_auto.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_mask_auto.py"
+  },
+  "blender-reference-modeling/test_perspective.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_perspective.py"
+  },
+  "blender-reference-modeling/test_proportions.py": {
+    "status": "wasm",
+    "test": "blender-reference-modeling/test_proportions.py"
+  },
+  "blender-reference-modeling/test_ref_mask.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_ref_mask.py"
+  },
+  "blender-reference-modeling/test_reference_loop.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_reference_loop.py"
+  },
+  "blender-reference-modeling/test_solve_camera.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_solve_camera.py"
+  },
+  "blender-reference-modeling/test_visual_hull.py": {
+    "status": "kept",
+    "test": "blender-reference-modeling/test_visual_hull.py"
+  },
+  "blender/test_bx.py": {
+    "status": "kept",
+    "test": "blender/test_bx.py",
+    "note": "env_report and run.py checks dropped: neither helper is shipped (blender_craft and pi-blender status replace them); fail, gate, report and safe_path checks added"
+  },
+  "blender/test_cross_skill_imports.py": {
+    "status": "wasm",
+    "test": "blender/test_cross_skill_imports.py"
+  }
+}

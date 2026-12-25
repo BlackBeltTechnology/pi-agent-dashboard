@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "anim_qa": {
+      "summary": "Numeric QA of a humanoid animation: foot slip, penetration, joint pops, loop seam",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--frames": "value",
+        "--ground-z": "value",
+        "--contact-height": "value",
+        "--min-frames": "value",
+        "--pop-deg": "value",
+        "--vspeed": "value",
+        "--treadmill": "value",
+        "--trim": "value",
+        "--seam": "value",
+        "--strict": "switch",
+        "--blend-file": "in",
+        "--sole-mesh": "value",
+        "--sole-ground-z": "value"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "arm_clearance": {
+      "summary": "Keep hands and forearms outside the torso (plus garment) by upper-arm abduction",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--frames": "value",
+        "--radius": "value",
+        "--garment": "value",
+        "--margin": "value",
+        "--smooth": "value",
+        "--max-deg": "value",
+        "--blend-file": "in",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json",
+        "blender-character-animation/scripts/foot_lock.py"
+      ]
+    },
+    "cycle_along_path": {
+      "summary": "Play an in-place locomotion cycle along a path with stride-matched speed and locked feet",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--curve": "value",
+        "--points": "value",
+        "--closed": "switch",
+        "--stride": "value",
+        "--speed": "value",
+        "--fps": "value",
+        "--loop-frames": "value",
+        "--cycles": "value",
+        "--start-offset": "value",
+        "--lean": "value",
+        "--max-lat-acc": "value",
+        "--max-accel": "value",
+        "--min-speed-ratio": "value",
+        "--no-lock": "switch",
+        "--name": "value",
+        "--out-start": "value",
+        "--blend-file": "in",
+        "--laps": "value",
+        "--frames": "value",
+        "--cyclic": "switch",
+        "--sole-mesh": "value",
+        "--ground-z": "value",
+        "--max-pelvis-drop": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json",
+        "blender-character-animation/scripts/foot_lock.py",
+        "blender-character-animation/scripts/walk_along_path.py"
+      ]
+    },
+    "foot_lock": {
+      "summary": "Plant feet: contact detection, leg IK, soles on the floor",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--height": "value",
+        "--vspeed": "value",
+        "--min-frames": "value",
+        "--max-hspeed": "value",
+        "--blend": "value",
+        "--frames": "value",
+        "--blend-file": "in",
+        "--out": "out",
+        "--vertical": "value",
+        "--ground-z": "value",
+        "--sole-mesh": "value",
+        "--no-pelvis": "switch",
+        "--max-pelvis-drop": "value",
+        "--anchor": "value"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "import_mocap": {
+      "summary": "Import a mocap clip (BVH / FBX / glTF / GLB) and report what arrived: armature, frames, fps, height, hips travel, detected bone-map profile",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--file": "in",
+        "--scale": "value",
+        "--target-height": "value",
+        "--axis-forward": "value",
+        "--axis-up": "value",
+        "--fps": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "lipsync_keys": {
+      "summary": "Viseme cue JSON (for example Rhubarb mouthCues) to shape-key keyframes",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--object": "value",
+        "--cues": "in",
+        "--map": "spec",
+        "--attack": "value",
+        "--release": "value",
+        "--fps": "value",
+        "--offset": "value",
+        "--blend-file": "in",
+        "--out": "out"
+      },
+      "closure": []
+    },
+    "lower_arms": {
+      "summary": "Lower the arms of an A-/T-posed humanoid to the sides in the FRONTAL plane",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--abduction-deg": "value",
+        "--key-frame": "value",
+        "--blend": "in",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "make_cycle": {
+      "summary": "Cut a seamless loop out of a baked humanoid action: find the period, trim, cross-fade the seam, handle root travel",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--auto": "switch",
+        "--start": "value",
+        "--end": "value",
+        "--min-period": "value",
+        "--max-period": "value",
+        "--blend": "value",
+        "--root": "value",
+        "--name": "value",
+        "--exclusive-range": "switch",
+        "--out-start": "value",
+        "--blend-file": "in",
+        "--out": "out",
+        "--no-recentre": "switch"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "nla_blend": {
+      "summary": "Chain actions on the NLA with cross-fade transitions (walk -> run -> idle ...)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--clips": "value",
+        "--blend": "value",
+        "--start": "value",
+        "--blend-file": "in",
+        "--out": "out"
+      },
+      "closure": []
+    },
+    "retarget": {
+      "summary": "Retarget a humanoid animation onto another humanoid armature (constraint-free, bakes to a slotted action)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--source": "value",
+        "--target": "value",
+        "--source-profile": "value",
+        "--target-profile": "value",
+        "--map": "spec",
+        "--source-map": "spec",
+        "--frames": "value",
+        "--in-place": "switch",
+        "--name": "value",
+        "--show-map": "switch",
+        "--vertical": "value",
+        "--yaw-deg": "value",
+        "--out": "out",
+        "--blend": "in",
+        "--source-rest-frame": "value",
+        "--target-rest-frame": "value",
+        "--solve": "value",
+        "--toes": "value",
+        "--shoulder-align": "value"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "secondary_motion": {
+      "summary": "Secondary motion / follow-through for a bone chain (tail, hair, antenna, cloth strap, ears, belly) by critically- damped-spring lag on baked rotations",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--bones": "value",
+        "--freq": "value",
+        "--damping": "value",
+        "--lag-per-bone": "value",
+        "--gain": "value",
+        "--frames": "value",
+        "--blend-file": "in",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    },
+    "walk_along_path": {
+      "summary": "Procedural, distance-driven walk with planted feet along a curve or points",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--armature": "value",
+        "--profile": "value",
+        "--map": "spec",
+        "--curve": "value",
+        "--points": "value",
+        "--speed": "value",
+        "--stride": "value",
+        "--fps": "value",
+        "--cycle": "switch",
+        "--name": "value",
+        "--ground-offset": "value",
+        "--step-ratio": "value",
+        "--stance": "value",
+        "--blend-file": "in",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-character-animation/scripts/_chanim_lib.py",
+        "blender-character-animation/scripts/bone_maps/bvh_collar_style.json",
+        "blender-character-animation/scripts/bone_maps/cmu_bvh.json",
+        "blender-character-animation/scripts/bone_maps/max_biped.json",
+        "blender-character-animation/scripts/bone_maps/mixamo.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_default.json",
+        "blender-character-animation/scripts/bone_maps/mpfb_game_engine.json",
+        "blender-character-animation/scripts/bone_maps/rigify_def.json",
+        "blender-character-animation/scripts/bone_maps/rigify_fk.json",
+        "blender-character-animation/scripts/bone_maps/smpl.json"
+      ]
+    }
+  }
+}

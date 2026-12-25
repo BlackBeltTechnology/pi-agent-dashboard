@@ -1,0 +1,20 @@
+{
+  "_comment": "dims_mm are WORLD-axis extents (x width, y depth, z height) of the evaluated bbox. tol_mm or tol_pct per object. An entry with members, collection or root (+exclude, free name) checks the UNION bbox of an assembly. Views use cameras made by ref_setup (mask defaults to the camera's bx_ref_mask); gate = auto|iou|f|both (auto: F@tol for thin or skeletal silhouettes, IoU otherwise); tol_mm or tol_px = boundary tolerance; a perspective photo view uses camera_from_points instead of camera.",
+  "objects": [
+    {"name": "Body", "dims_mm": {"x": 600, "y": 400, "z": 300}, "tol_mm": 1.5, "source": "datasheet p.2"},
+    {"name": "Cab",  "dims_mm": {"x": 200, "y": 200, "z": 200}, "tol_pct": 2.0, "source": "measured from side photo (assumed)"},
+    {"name": "Overall", "members": ["Body", "Cab"], "dims_mm": {"x": 600, "y": 400, "z": 500}, "tol_mm": 3.0, "source": "datasheet p.1 (overall L x W x H)"}
+  ],
+  "views": [
+    {"camera": "REF_CAM_front", "objects": ["Body", "Cab"], "iou_min": 0.95},
+    {"camera": "REF_CAM_side",  "objects": ["Body", "Cab"], "iou_min": 0.95},
+    {"camera": "REF_CAM_top",   "objects": ["Body", "Cab"], "iou_min": 0.93, "res_cap": 768},
+    {"camera_from_points": {"points": "pts.json", "image_size": [1600, 1200], "focal_mm": 35}, "mask": "photo_mask.png",
+     "objects": ["Body", "Cab"], "tol_px": 3, "gate": "f", "f_min": 0.93}
+  ],
+  "iou_min": 0.95,
+  "f_min": 0.95,
+  "gate": "auto",
+  "tol_mm": 2.0,
+  "grid": [3, 3]
+}

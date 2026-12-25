@@ -5,6 +5,7 @@ Files in this directory. One row per source file.
 | File | Purpose |
 |------|---------|
 | `companion/` | Companion runtime provisioning (Sculta, Jolteon): pin shape + resolution, download/extract/cache/verify/repair. → see `companion/AGENTS.md`. See change: add-sculta-modelling. |
+| `craft/` | `blender_craft` runner: manifests, argument + spec checks, WASM and native backends, sidecars, tool, CLI. → see `craft/AGENTS.md`. See change: port-blender-craft-skills. |
 | `errors.ts` | `ToolError(code, message)`: the one error type carrying a machine tool code (design D8). Thrown below the MCP layer; `mcp/server.ts` turns it into an `isError` result. See change: add-blender-wasm-mcp. |
 | `jolteon/` | `JOLTEON_PIN` (empty assets until the post-merge pin, task 4.3; until then `JOLTEON_BIN` or `unsupported-platform`). → see `jolteon/AGENTS.md`. See change: add-sculta-modelling. |
 | `mcp-register.ts` | `registerMcp(deps)`: read-modify-write `<cwd>/.pi/mcp.json` `mcpServers["blender-wasm"]` = `{command: execPath, args: [launcher, "mcp", …"--root", <realpath>]}`. MERGES an existing entry (replaces `command`/`args`, keeps `enabled`/`env`/others). Refuses symlinked `.pi`/`mcp.json`; invalid JSON, non-object root or `mcpServers` untouched, exit 1; atomic temp + rename; 4 notes + not-a-project-root warning. `SERVER_NAME`, `defaultLauncherPath`. See change: add-blender-wasm-mcp. Strips one leading UTF-8 BOM before `JSON.parse` (pi 1.4+). See change: update-pi-core-1-5-adopt-apis. |

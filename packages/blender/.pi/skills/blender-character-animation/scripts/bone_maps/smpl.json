@@ -1,0 +1,29 @@
+{
+ "profile": "smpl",
+ "description": "SMPL/SMPL-X body joints (smplx names; the 24-joint SMPL tree has hands/feet as single joints; 'left_foot' is the toe joint). Video-to-mocap tools (GVHMR, WHAM, 4DHumans) export SMPL parameters; convert to a BVH/FBX armature first.",
+ "translate": "pelvis",
+ "bones": {
+  "hips": "pelvis",
+  "spine.1": "spine1",
+  "spine.2": "spine2",
+  "spine.3": "spine3",
+  "neck.1": "neck",
+  "head": "head",
+  "shoulder.L": "left_collar",
+  "upperarm.L": "left_shoulder",
+  "forearm.L": "left_elbow",
+  "hand.L": "left_wrist",
+  "thigh.L": "left_hip",
+  "shin.L": "left_knee",
+  "foot.L": "left_ankle",
+  "toe.L": "left_foot",
+  "shoulder.R": "right_collar",
+  "upperarm.R": "right_shoulder",
+  "forearm.R": "right_elbow",
+  "hand.R": "right_wrist",
+  "thigh.R": "right_hip",
+  "shin.R": "right_knee",
+  "foot.R": "right_ankle",
+  "toe.R": "right_foot"
+ }
+}

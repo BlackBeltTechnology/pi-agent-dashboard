@@ -68,6 +68,12 @@ export const FEATURES: FeatureNode[] = [
     shots: [pluginSettings("chat-gateway-settings", "chat-gateway", "chat-gateway", ["plugin-page:chat-gateway"])],
   },
   {
+    id: "blender-craft-skills", title: "Blender craft skills", category: "tools",
+    specs: ["blender-runtime-provisioning"],
+    blurb: "Model, texture, light, animate and render in Blender with eight craft skills your agent runs for you.",
+    shots: [],
+  },
+  {
     id: "bundled-tools", title: "Built-in extras", category: "tools",
     specs: ["document-converter", "video-transcription", "nano-banana-image-generation-client", "video-production-storyboard", "mockup-live-component-site"],
     blurb: "Document conversion, meeting transcripts, image and video generation and a UI mockup loop that your agent can use out of the box.",

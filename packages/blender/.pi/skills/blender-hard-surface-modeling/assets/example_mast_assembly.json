@@ -1,0 +1,19 @@
+{
+  "_comment": "Generic fork-lift mast assembly, mm, ONE assembly frame (X width, Y depth and fork direction, Z up, floor z=0). 3 telescoping box-section stages with 1.5 mm clearance (stage k is parented to k-1), a lightened carriage plate on the innermost stage and two L-section forks on the carriage. parent + pivot = rig-ready hierarchy; world placement is preserved at build time.",
+  "parts": [
+    {"id": "base", "type": "rounded_box", "size": [900, 700, 120], "radius": {"z": 40, "top": 8}, "radius_segments": 4,
+     "location": [0, 0, 60], "bevel": null, "expect_dims_mm": [900, 700, 120]},
+    {"id": "mast", "type": "profile", "shape": "box", "width": 160, "height": 120, "wall": 6, "corner_radius": 10,
+     "fillet_segments": 4, "axis": "Z", "span": [0, 2400], "location": [0, -150, 120], "bevel": {"width": 0.8},
+     "parent": "base",
+     "nested": {"count": 3, "clearance": 1.5, "offsets": [0, 100, 200], "lengths": [2400, 2300, 2200], "chain": true}},
+    {"id": "carriage", "type": "prism", "axis": "Y", "depth": 40, "fillet": 8, "fillet_segments": 4,
+     "profile": [[0, -300], [0, 300], [500, 300], [500, -300]],
+     "holes": [[[100, -200], [100, 200], [400, 200], [400, -200]]], "hole_fillet": 20,
+     "location": [0, -83, 420], "pivot": [0, -83, 420], "bevel": {"width": 1.0}, "parent": "mast_3"},
+    {"id": "fork_L", "type": "profile", "shape": "L", "width": 1000, "height": 500, "wall": 40, "axis": "X",
+     "span": [-60, 60], "location": [-250, 437, 670], "bevel": {"width": 1.5}, "parent": "carriage"},
+    {"id": "fork_R", "type": "profile", "shape": "L", "width": 1000, "height": 500, "wall": 40, "axis": "X",
+     "span": [-60, 60], "location": [250, 437, 670], "bevel": {"width": 1.5}, "parent": "carriage"}
+  ]
+}
