@@ -67,11 +67,15 @@ When the copy is taken while the main agent is streaming, the thread SHALL recor
 - **AND** the side-thread turn SHALL complete without a provider error about unmatched tool calls
 
 ### Requirement: Bounded copy size
-When the copy plus the thread and question exceeds the model's context window minus an answer reserve (the model's maximum output tokens, capped at 8192; sizes estimated as characters / 4), the system SHALL drop the oldest part of the copy, keep every side-thread exchange, and mark the thread as truncated. If the thread alone cannot fit, the question SHALL be refused with no model request.
+When the copy plus the thread and question exceeds the model's context window minus an answer reserve (the model's maximum output tokens, capped at 8192 and at half the context window; sizes estimated as characters / 4), the system SHALL drop the oldest part of the copy, keep every side-thread exchange, and mark the thread as truncated. If the thread alone cannot fit, the question SHALL be refused with no model request.
 
 #### Scenario: Oversized session is truncated from the oldest end
 - **WHEN** the main conversation exceeds the model's context window
 - **THEN** the side-thread request SHALL fit the window, its oldest copied entries SHALL be omitted, and the surface SHALL show that the copy was truncated
+
+#### Scenario: Small context window
+- **WHEN** the model's context window is 8192 tokens and its maximum output tokens are 16384
+- **THEN** the answer reserve SHALL be 4096 tokens, and a short question SHALL be sent
 
 #### Scenario: Thread longer than the window
 - **WHEN** the side-thread exchanges alone exceed the model's context window minus the answer reserve

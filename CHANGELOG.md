@@ -56,6 +56,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- `/btw` works on models with a small context window (#1415): the space reserved for the answer is now at most half the window, so a model with a window of 8k or less no longer refuses every question as too long.
 - Session metadata is no longer lost when the disk is full (harden-log-retention-and-meta-writes): a failed `.meta.json` write is retried, up to 60 s apart, until it succeeds, and no longer aborts the save of other sessions.
 - A provider quota failure is logged when it starts, changes or ends, not on every poll (harden-log-retention-and-meta-writes).
 - **Security: path guards follow pi 1.11.0's path rules** (update-pi-core-1-11-adopt-apis): pi now opens `@link` and names with Unicode spaces as written, and `edit`/`ls`/`find`/`grep` also try the filename variants only `read` tried. The path gate, the containment guard, the credential guard and both teammate guards judge a path as pi 1.11.0 and as an older pi read it, and the stricter answer wins. A teammate's skill allowlist now looks at the real file, so a link with another name no longer reads an ungranted `SKILL.md`.
