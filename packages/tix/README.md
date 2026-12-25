@@ -105,11 +105,6 @@ When `git` is stopped by the limit on Windows, it may leave `.git/index.lock` be
 
 ## Publishing
 
-Published by hand, never by CI, after `tix-api` and at the same version:
-
-```sh
-cd packages/tix-api && npm publish --access public
-cd ../tix && npm publish --access public
-```
+Every dashboard release publishes `tix` from `.github/workflows/publish.yml`, after `tix-api` and at the same version. The first version of a new package must still be published by hand, because npm only allows a Trusted Publisher on a package that exists: see `docs/publishing-plugins.md`.
 
 `prepack` builds `dist/`. The dependency on `tix-api` is an exact version; the release bump keeps it exact (`scripts/sync-versions.js`).
