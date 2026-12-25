@@ -76,3 +76,17 @@ await t('vendor: a pinned version missing from VENDORED.md fails, naming the pac
     assertFails(verifyCopy((dir) => editManifest(dir, `| \`${pkg}\` | ${versionOf(pkg)} |`, `| \`${pkg}\` | 0.0.0 |`)), pkg);
   }
 });
+await t('vendor: a leftover VENDORED.md file row fails, naming the file', () => {
+  assertFails(verifyCopy((dir) => editManifest(dir, '## Licences', `| \`assets/lib/gone.mjs\` | \`${'0'.repeat(64)}\` |\n\n## Licences`)), 'assets/lib/gone.mjs');
+});
+await t('vendor: a stale HASHES.nodeInputs entry fails, naming the package', () => {
+  assertFails(verifyCopy((dir) => {
+    const p = join(dir, 'scripts/vendor.mjs');
+    writeFileSync(p, readFileSync(p, 'utf8').replace('  nodeInputs: {\n', "  nodeInputs: {\n    'dropped-pkg': 'sha512-x',\n"));
+  }), 'dropped-pkg');
+});
+await t('vendor: a missing VENDORED.md fails without a stack trace', () => {
+  const r = verifyCopy((dir) => rmSync(join(dir, 'assets/VENDORED.md')));
+  assertFails(r, 'VENDORED.md');
+  assert.doesNotMatch(r.out, /ENOENT/);
+});

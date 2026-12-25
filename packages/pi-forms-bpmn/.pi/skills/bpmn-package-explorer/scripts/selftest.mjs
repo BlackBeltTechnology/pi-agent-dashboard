@@ -6,8 +6,8 @@
 //   node scripts/selftest.mjs
 
 import assert from 'node:assert/strict';
-import { t, report } from './harness.mjs';
 import { checkAuthored } from './envelope.mjs';
+import { report, t } from './harness.mjs';
 
 const D = 'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"';
 const codes = (xml) => checkAuthored(xml).diagnostics.map((d) => d.code);

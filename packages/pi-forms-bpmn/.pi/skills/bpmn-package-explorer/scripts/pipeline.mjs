@@ -3,7 +3,7 @@
 // Wraps the vendored self-contained Node bundle. No install / bundler / network
 // at use time.
 
-import { layoutProcess, BpmnModdle } from '../assets/lib/bpmn-pipeline.mjs';
+import { BpmnModdle, layoutProcess } from '../assets/lib/bpmn-pipeline.mjs';
 
 export { BpmnModdle };
 

@@ -156,36 +156,55 @@ function vendoredFiles() {
     .sort();
 }
 
-function verify() {
+/** Disk vs HASHES.files, both directions. */
+function checkFiles(onDisk) {
   const failures = [];
-  const onDisk = vendoredFiles();
   for (const [rel, expected] of Object.entries(HASHES.files)) {
     if (!onDisk.includes(rel)) { failures.push(`${rel}: missing`); continue; }
     const got = sha256(join(SKILL, rel));
     if (got === expected) console.log(`OK   ${rel}`);
     else failures.push(`${rel}: expected ${expected}, got ${got}`);
   }
-  for (const rel of onDisk) {
-    if (!(rel in HASHES.files)) failures.push(`${rel}: not recorded in HASHES.files`);
-  }
+  const unrecorded = onDisk.filter((rel) => !(rel in HASHES.files));
+  return [...failures, ...unrecorded.map((rel) => `${rel}: not recorded in HASHES.files`)];
+}
 
-  // VENDORED.md must name every pin and every recorded hash, on the right row.
-  const manifest = readFileSync(join(ASSETS, 'VENDORED.md'), 'utf8');
-  const need = (text, what) => { if (!manifest.includes(text)) failures.push(`VENDORED.md: ${what} (expected \`${text}\`)`); };
-  for (const [pkg, version] of Object.entries({ ...PINS.browser, ...PINS.node })) {
-    need(`| \`${pkg}\` | ${version} |`, `no row for ${pkg} ${version}`);
-  }
-  need(`esbuild@${PINS.esbuild}`, 'esbuild version');
-  need(`Minimum host Node version: \`${PINS.nodeFloor}\``, 'node floor');
-  for (const [rel, hash] of Object.entries(HASHES.files)) need(`| \`${rel}\` | \`${hash}\` |`, `hash of ${rel}`);
-  for (const pkg of Object.keys(PINS.node)) {
-    const integrity = HASHES.nodeInputs[pkg];
-    if (!integrity) { failures.push(`${pkg}: no integrity recorded in HASHES.nodeInputs`); continue; }
-    if (!manifest.split('\n').some((l) => l.startsWith(`| \`${pkg}\` |`) && l.includes(`\`${integrity}\``))) {
-      failures.push(`VENDORED.md: integrity of ${pkg} (expected \`${integrity}\`)`);
-    }
-  }
+/** PINS.node vs HASHES.nodeInputs, both directions. */
+function checkNodeInputs() {
+  const pinned = Object.keys(PINS.node);
+  const recorded = Object.keys(HASHES.nodeInputs);
+  return [
+    ...pinned.filter((pkg) => !recorded.includes(pkg)).map((pkg) => `${pkg}: no integrity recorded in HASHES.nodeInputs`),
+    ...recorded.filter((pkg) => !pinned.includes(pkg)).map((pkg) => `${pkg}: in HASHES.nodeInputs but not pinned`),
+  ];
+}
 
+/** VENDORED.md must name every pin and every recorded hash, on the right row, and no other file. */
+function checkManifest() {
+  const path = join(ASSETS, 'VENDORED.md');
+  if (!existsSync(path)) return ['assets/VENDORED.md: missing'];
+  const manifest = readFileSync(path, 'utf8');
+  const lines = manifest.split('\n');
+  const pins = Object.entries({ ...PINS.browser, ...PINS.node });
+  const required = [
+    ...pins.map(([pkg, version]) => [`version of ${pkg}`, `| \`${pkg}\` | ${version} |`]),
+    ['esbuild version', `esbuild@${PINS.esbuild}`],
+    ['node floor', `Minimum host Node version: \`${PINS.nodeFloor}\``],
+    ...Object.entries(HASHES.files).map(([rel, hash]) => [`hash of ${rel}`, `| \`${rel}\` | \`${hash}\` |`]),
+  ];
+  const hasIntegrity = ([pkg, integrity]) =>
+    lines.some((l) => l.startsWith(`| \`${pkg}\` |`) && l.includes(`\`${integrity}\``));
+  const fileRows = [...manifest.matchAll(/^\| `([^`]+)` \| `[0-9a-f]{64}` \|$/gm)].map((m) => m[1]);
+  return [
+    ...required.filter(([, text]) => !manifest.includes(text)).map(([what, text]) => `VENDORED.md: ${what} (expected \`${text}\`)`),
+    ...Object.entries(HASHES.nodeInputs).filter((e) => !hasIntegrity(e)).map(([pkg, i]) => `VENDORED.md: integrity of ${pkg} (expected \`${i}\`)`),
+    ...fileRows.filter((rel) => !(rel in HASHES.files)).map((rel) => `VENDORED.md: row for ${rel}, which is not in HASHES.files`),
+  ];
+}
+
+function verify() {
+  const onDisk = vendoredFiles();
+  const failures = [...checkFiles(onDisk), ...checkNodeInputs(), ...checkManifest()];
   if (failures.length) {
     for (const f of failures) console.error(`FAIL ${f}`);
     console.error(`\n${failures.length} vendoring check(s) failed`);
@@ -201,7 +220,15 @@ function rebuild() {
   if (found !== PINS.esbuild) throw new Error(`repo esbuild is ${found}, PINS.esbuild is ${PINS.esbuild}`);
 
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'bpmn-vendor.')));
-  console.log(`vendor workspace: ${tmp}`);
+  try {
+    rebuildIn(tmp, esbuild);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Install, bundle and copy, using `tmp` as the npm workspace. */
+function rebuildIn(tmp, esbuild) {
   const spec = Object.entries({ ...PINS.browser, ...PINS.node }).map(([n, v]) => `${n}@${v}`);
   writeFileSync(join(tmp, 'package.json'), '{ "private": true }\n');
   execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-exact', ...spec], { cwd: tmp, stdio: 'inherit' });

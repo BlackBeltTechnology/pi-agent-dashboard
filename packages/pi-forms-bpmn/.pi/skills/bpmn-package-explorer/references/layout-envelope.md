@@ -120,6 +120,7 @@ One entry per re-vendor: the baseline diff taken before accepting it.
 | laid-out XML of the 18 fixtures without DI | none | — |
 | parse → serialise round-trip of all 24 fixtures, plus two namespace-heavy documents | none | — |
 | demo package from `generate-cli.mjs`, and its `package.yaml` through `parse` → `stringify` | `generatedAt` only | timestamp |
-| BPMN and DRD render | none visible | — |
+| BPMN render | none, pixel-identical | — |
+| DRD render | about 100 pixels at the edges of the drill-down markers and the definitions box | `dmn-js` stylesheet (upstream design change) |
 | decision-table render | lighter table borders | `dmn-js` theme tokens (upstream design change) |
 | browser console | the Inferno development-build notice is gone | `dmn-js` 18 bundle |
