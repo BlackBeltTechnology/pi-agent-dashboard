@@ -8,6 +8,8 @@
  *   - done    → `mdiCheckCircleOutline Initialized · {elapsed}` flash (parent collapses it).
  *   - failed  → `mdiAlertCircleOutline Init failed` + the failure code on a second
  *     line + Retry on its own row + opt-in log; sticky (never auto-dismiss).
+ *     A failed APPROVAL (`run.approval`) keeps that shape with the shield glyph,
+ *     its own title and one plain sentence instead of the code.
  *
  * Fits its banner: block-level `w-full` column capped at 420/460 px, long
  * tokens wrap (`[overflow-wrap:anywhere]`), the ghost line ellipsizes.
@@ -19,9 +21,10 @@
  * Purely presentational; the run state + timers live in `worktree-init-store`.
  * See change: friendlier-worktree-init, fix-folder-card-pill-contrast, fix-worktree-init-chip-overflow.
  */
-import { mdiAlertCircleOutline, mdiCheckCircleOutline, mdiChevronRight, mdiReplay } from "@mdi/js";
+import { mdiAlertCircleOutline, mdiCheckCircleOutline, mdiChevronRight, mdiReplay, mdiShieldAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { useEffect, useState } from "react";
+import { approvalFailureTitle } from "../../lib/git/worktree-init-approval.js";
 import type { ClientInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
@@ -117,10 +120,10 @@ export function WorktreeInitChip({ run, variant = "manual", onRetry }: Props) {
     <div className="flex flex-col gap-1 w-full max-w-[460px]" data-testid="worktree-init-chip">
       <div className="flex flex-col gap-0.5" data-testid="worktree-init-error">
         <div className="flex items-center gap-1.5 text-[12px]">
-          <Icon path={mdiAlertCircleOutline} size={0.6} className="shrink-0" />
-          <span className="font-semibold">{failedLabel}</span>
+          <Icon path={run.approval ? mdiShieldAlertOutline : mdiAlertCircleOutline} size={0.6} className="shrink-0" />
+          <span className="font-semibold">{run.approval ? approvalFailureTitle(run.approval) : failedLabel}</span>
         </div>
-        <div className="font-mono text-[11px] text-[var(--text-secondary)] [overflow-wrap:anywhere]" data-testid="worktree-init-message">{shortSummary(run)}</div>
+        <div className={`${run.approval ? "text-[12px]" : "font-mono text-[11px]"} text-[var(--text-secondary)] [overflow-wrap:anywhere]`} data-testid="worktree-init-message">{shortSummary(run)}</div>
       </div>
       {onRetry && (
         <div>

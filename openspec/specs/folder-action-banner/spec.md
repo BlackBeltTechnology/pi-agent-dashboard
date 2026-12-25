@@ -300,7 +300,7 @@ Glyphs:
 |---|---|---|
 | project setup | `mdiTextBoxCheckOutline` | replaces `mdiFolderPlusOutline`, which read as "add a folder" beside the card's own `mdiFolderOpen` |
 | run init hook | `mdiScriptTextPlayOutline` | replaces `mdiCogPlayOutline`, which collided with `mdiCog` |
-| hook re-trust | `mdiShieldAlertOutline` | |
+| hook re-trust, setup script not approved | `mdiShieldAlertOutline` | one meaning: the script lacks your approval |
 | init done | `mdiCheckCircleOutline` | |
 | init failed | `mdiAlertCircleOutline` | |
 | init retry | `mdiReplay` | |
@@ -385,7 +385,7 @@ The `retrust` and `init-needed` rungs SHALL render the rung glyph, a short messa
 
 ### Requirement: Init run outcomes in the banner keep their shape
 
-A failed run SHALL show "Init failed" with its failure code and message on a second line, a `Retry` button using the outlined inherited-colour recipe, and the log disclosure. During its brief success confirmation (before the banner clears per `worktree-init-feedback`), a completed run SHALL stay on the info rung showing "Initialized" and its elapsed time.
+A failed run SHALL show "Init failed" with its failure code and message on a second line, a `Retry` button using the outlined inherited-colour recipe, and the log disclosure. An approval that was refused, or that got no answer, SHALL keep that shape at error severity but show "Script not approved", or "Approval not confirmed" when no answer arrived, and one plain sentence instead of the code and message; its compact chip SHALL carry the same title and glyph. During its brief success confirmation (before the banner clears per `worktree-init-feedback`), a completed run SHALL stay on the info rung showing "Initialized" and its elapsed time.
 
 #### Scenario: Failure detail on its own line
 
@@ -399,3 +399,17 @@ A failed run SHALL show "Init failed" with its failure code and message on a sec
 - **WHEN** an init run completes and its success confirmation is showing
 - **THEN** the banner SHALL be at `--severity-info-*` showing "Initialized" and the elapsed seconds
 - **AND** the banner SHALL still clear once init-status reports no further need
+
+#### Scenario: Refused approval is not an init failure
+
+- **GIVEN** the user approved a setup script and the server answered `not_operator`
+- **WHEN** the banner renders, expanded or compact
+- **THEN** it SHALL say "Script not approved" with the `mdiShieldAlertOutline` glyph
+- **AND** the expanded banner SHALL give one plain sentence and a `Retry` button, without the code `not_operator`
+- **AND** "Init failed" SHALL NOT appear
+
+#### Scenario: Unanswered approval does not claim a refusal
+
+- **GIVEN** the user approved a setup script and no answer arrived, or the connection was lost first
+- **WHEN** the banner renders, expanded or compact
+- **THEN** it SHALL say "Approval not confirmed" and SHALL NOT say "Script not approved"
