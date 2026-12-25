@@ -34,6 +34,7 @@ type Session = FixtureSession & { appendCompaction(summary: string, firstKeptEnt
 type Execute = (id: string, params: unknown, signal: undefined, onUpdate: undefined, ctx: unknown) => Promise<{ content: { text: string }[] }>;
 
 const p95 = (times: number[]): number => [...times].sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1] ?? 0;
+const median = (times: number[]): number => [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0;
 const BODY = "the quick brown fox jumps over the lazy dog while the parser reads another token\n".repeat(20);
 
 let root: string;
@@ -54,15 +55,19 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-async function measure(run: () => unknown): Promise<number> {
-  for (let i = 0; i < 5; i++) await run(); // warm
+async function timings(call: () => unknown, count: number): Promise<number[]> {
   const times: number[] = [];
-  for (let i = 0; i < CALLS; i++) {
+  for (let i = 0; i < count; i++) {
     const t0 = performance.now();
-    await run();
+    await call();
     times.push(performance.now() - t0);
   }
-  return p95(times);
+  return times;
+}
+
+async function measure(call: () => unknown): Promise<number> {
+  await timings(call, 5); // warm
+  return p95(await timings(call, CALLS));
 }
 
 const run = (params: unknown) => execute("t", params, undefined, undefined, { sessionManager: session });
@@ -78,10 +83,9 @@ describe("recall latency (P1)", () => {
 
 describe("regex stall (X1)", () => {
   it("a catastrophic pattern adds less than 100 ms to a search of the same session", async () => {
-    const plain = await measure(() => run({ query: "nosuchterm" })); // no hits either: the same work without the regex
-    const t0 = performance.now();
+    const plain = median(await timings(() => run({ query: "nosuchterm" }), 10)); // no hits either: the same work without the regex
     const text = (await run({ query: "(a+)+$" })).content[0]?.text;
-    const stall = performance.now() - t0 - plain;
+    const stall = median(await timings(() => run({ query: "(a+)+$" }), 10)) - plain;
     expect(text).toContain("searched as literal text");
     expect(stall).toBeLessThan(100);
   });

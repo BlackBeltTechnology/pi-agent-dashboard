@@ -636,7 +636,7 @@ function searchPage(
 
 /** Fork: see `literalFallback` in search-entries.ts. */
 const LITERAL_FALLBACK_NOTE =
-  "The pattern was too slow to match as a regex on this session; searched as literal text.";
+  "The pattern is too long, or too slow to match on this session; searched as literal text.";
 
 function relatedBlock(branchEntries: Entry[], hits: SearchHit[]): string | undefined {
   const ids = hits.map((hit) => hit.id).filter(Boolean);
