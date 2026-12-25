@@ -1,0 +1,14 @@
+{
+  "_doc": "Pixel landmarks measured by hand on two Wikimedia Commons photos (reference only, not redistributed; CC BY-SA 4.0). Pixel frames differ per image: only ratios WITHIN one image are meaningful.",
+  "images": {
+    "pallet_racking": {"file": "Pallet_Racking_full.jpg (700 x 436)", "source": "https://commons.wikimedia.org/wiki/File:Pallet_Racking.jpg", "licence": "CC BY-SA 4.0",
+      "landmarks": {"plate_top": [493, 252], "plate_bottom": [493, 378], "beam_top": [460, 288], "beam_bottom": [460, 335],
+                    "slot1": [522, 240], "slot8": [522, 418], "slot_face_left": [508, 300], "slot_face_right": [548, 300],
+                    "side_face_left": [484, 300], "side_face_right": [508, 300]}},
+    "kaubaaluste": {"file": "Kaubaaluste_paarisriiulid_full.jpg (4367 x 2911)", "source": "https://commons.wikimedia.org/wiki/File:Kaubaaluste_paarisriiulid.jpg", "licence": "CC BY-SA 4.0",
+      "landmarks": {"face_left": [652, 2236], "face_right": [907, 2236], "hole_col_a": [709, 2236], "hole_col_b": [854, 2236],
+                    "hole_top": [709, 2212], "hole_bottom": [709, 2252]}}
+  },
+  "tolerances_pct": {"plate_over_beam": 30, "slot_pitch_over_slot_face": 8, "hole_spacing_over_face": 8, "hole_d_over_face": 15},
+  "notes": "plate_over_beam: the brief asks for ~2x; the photo measures ~2.7x (perspective on a 3/4 view), so the gate is loose and the deviation is reported, not hidden."
+}

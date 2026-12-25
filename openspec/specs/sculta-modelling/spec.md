@@ -10,7 +10,7 @@ The `blender-wasm` server SHALL list `sculta_eval`, `sculta_inspect`, `sculta_tx
 
 #### Scenario: Tools listed
 - **WHEN** a client sends `tools/list`
-- **THEN** the list holds the five `blender_*` tools, `sculta_eval`, `sculta_inspect`, `sculta_tx`, `sculta_export` and `render`
+- **THEN** the list holds the five `blender_*` tools, `blender_craft`, `sculta_eval`, `sculta_inspect`, `sculta_tx`, `sculta_export` and `render`
 
 #### Scenario: Eval writes a GLB
 - **WHEN** `sculta_eval` runs `flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))` with `out: ["parts/flange.glb"]`

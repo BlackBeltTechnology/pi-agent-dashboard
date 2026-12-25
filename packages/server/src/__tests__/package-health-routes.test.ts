@@ -204,6 +204,17 @@ describe("package-health-routes", () => {
       expect(backups()).toHaveLength(0);
     });
 
+    it.skipIf(process.platform === "win32")("keeps a symlinked settings file and its permissions", async () => {
+      const target = path.join(dir, "dotfiles.json");
+      fs.writeFileSync(target, JSON.stringify(base));
+      fs.chmodSync(target, 0o600);
+      fs.symlinkSync(target, settingsPath);
+      expect((await cleanup({ drop: ["/c"] })).statusCode).toBe(200);
+      expect(fs.lstatSync(settingsPath).isSymbolicLink()).toBe(true);
+      expect(JSON.parse(fs.readFileSync(target, "utf-8")).packages).not.toContain("/c");
+      expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+    });
+
     it("refuses to overwrite an unparseable settings.json", async () => {
       fs.writeFileSync(settingsPath, "{ not json");
       const res = await cleanup({ drop: ["/c"] });

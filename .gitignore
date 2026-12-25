@@ -121,3 +121,6 @@ packages/server/runtime-lock.json
 
 # CodeGraph code-plane index (per worktree; CodeGraph also self-ignores via .codegraph/.gitignore)
 .codegraph/
+
+# Python bytecode (Blender writes it next to the craft scripts under test)
+__pycache__/

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { createRequire } from "node:module";
+import { updatePiSettingsSync } from "./pi-settings-sync-write.js";
 
 /**
  * Check that a candidate path is a valid, stable extension directory.
@@ -142,18 +143,6 @@ export function registerBridgeExtension(
     ?? process.env.USERPROFILE
     ?? os.homedir();
   const settingsPath = path.join(home, ".pi", "agent", "settings.json");
-  const settingsDir = path.dirname(settingsPath);
-  fs.mkdirSync(settingsDir, { recursive: true });
-
-  let settings: Record<string, unknown> = {};
-  try {
-    if (fs.existsSync(settingsPath)) {
-      const raw = fs.readFileSync(settingsPath, "utf-8").trim();
-      if (raw) settings = JSON.parse(raw);
-    }
-  } catch { /* start fresh */ }
-
-  const packages = Array.isArray(settings.packages) ? settings.packages as string[] : [];
 
   // Compute the identity (package.json#name) of the new entry. We use it
   // to dedupe across install layouts (dev / .app / npm-global / legacy
@@ -161,54 +150,55 @@ export function registerBridgeExtension(
   // absolute paths.
   const newIdentity = readPackageName(extensionPath);
 
-  // Non-destructive cleanup: drop stale dashboard paths AND drop any
-  // local entry with the same package.json#name as the new one
-  // (most-recently-asserted path wins). npm:-scheme entries pass through
-  // untouched.
-  const cleaned = packages.filter((p) => {
-    if (typeof p !== "string") return true;
-    const isLocalPath = p.startsWith("/") || /^[a-zA-Z]:[/\\]/.test(p);
-    if (!isLocalPath) return true;
+  const withExtension = (packages: string[]): string[] => {
+    // Non-destructive cleanup: drop stale dashboard paths AND drop any
+    // local entry with the same package.json#name as the new one
+    // (most-recently-asserted path wins). npm:-scheme entries pass through
+    // untouched.
+    const cleaned = packages.filter((p) => {
+      if (typeof p !== "string") return true;
+      const isLocalPath = p.startsWith("/") || /^[a-zA-Z]:[/\\]/.test(p);
+      if (!isLocalPath) return true;
 
-    // Identity dedup: same package name as the incoming entry?
-    if (newIdentity) {
-      const existingIdentity = readPackageName(p);
-      if (existingIdentity && existingIdentity === newIdentity) return false;
-    }
+      // Identity dedup: same package name as the incoming entry?
+      if (newIdentity) {
+        const existingIdentity = readPackageName(p);
+        if (existingIdentity && existingIdentity === newIdentity) return false;
+      }
 
-    // Only consider dashboard-related paths for path-based cleanup
-    // Normalize: lowercase + collapse spaces/hyphens so "PI Dashboard" matches "pi-dashboard"
-    const normalized = p.toLowerCase().replace(/[\s_-]/g, "");
-    if (!normalized.includes("pidashboard") && !normalized.includes("piagentdashboard")) return true;
-    // Keep existing files (plugin bridges are registered as `…/bridge/index.ts`)
-    // and existing directories with a package.json.
-    // See change: fix-plugin-bridge-entry-loss.
-    try {
-      return fs.statSync(p).isFile() || fs.existsSync(path.join(p, "package.json"));
-    } catch {
-      return false; // Missing or can't check — treat as stale
-    }
-  });
+      // Only consider dashboard-related paths for path-based cleanup
+      // Normalize: lowercase + collapse spaces/hyphens so "PI Dashboard" matches "pi-dashboard"
+      const normalized = p.toLowerCase().replace(/[\s_-]/g, "");
+      if (!normalized.includes("pidashboard") && !normalized.includes("piagentdashboard")) return true;
+      // Keep existing files (plugin bridges are registered as `…/bridge/index.ts`)
+      // and existing directories with a package.json.
+      // See change: fix-plugin-bridge-entry-loss.
+      try {
+        return fs.statSync(p).isFile() || fs.existsSync(path.join(p, "package.json"));
+      } catch {
+        return false; // Missing or can't check — treat as stale
+      }
+    });
 
-  // Keep the target's position when already registered; append otherwise.
-  if (!cleaned.includes(extensionPath)) cleaned.push(extensionPath);
-  // Unchanged → no write (the pre-existing "no-op if registered" contract).
-  if (cleaned.length === packages.length && cleaned.every((p, i) => p === packages[i])) return;
-  settings.packages = cleaned;
+    // Keep the target's position when already registered; append otherwise.
+    if (!cleaned.includes(extensionPath)) cleaned.push(extensionPath);
+    return cleaned;
+  };
 
   try {
-    const tmp = settingsPath + ".tmp";
     // Durable write: a runtime switch spawns right after re-pointing, and a
-    // bridge that reloads at any later point must read the new path. fsync
-    // before rename. See change: electron-runtime-overlay-updates (D8).
-    const fd = fs.openSync(tmp, "w");
-    try {
-      fs.writeSync(fd, JSON.stringify(settings, null, 2) + "\n");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(tmp, settingsPath);
+    // bridge that reloads at any later point must read the new path.
+    // See change: electron-runtime-overlay-updates (D8).
+    const result = updatePiSettingsSync(settingsPath, (settings) => {
+      const packages = Array.isArray(settings.packages) ? settings.packages as string[] : [];
+      const next = withExtension(packages);
+      // Unchanged → no write (the pre-existing "no-op if registered" contract).
+      if (next.length === packages.length && next.every((p, i) => p === packages[i])) return false;
+      settings.packages = next;
+      return true;
+    });
+    if (result === "unreadable") throw new Error(`${settingsPath} cannot be read as a JSON object; left untouched`);
+    if (result === "unchanged") return;
     console.log(`[dashboard] Registered bridge extension in pi settings: ${extensionPath}`);
   } catch (err) {
     console.error("[dashboard] Failed to register bridge extension:", err);

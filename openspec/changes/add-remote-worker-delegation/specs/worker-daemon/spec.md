@@ -32,6 +32,21 @@ The daemon SHALL mint a `worker` ticket, open `/ws/worker`, send `worker_hello`,
 - **WHEN** ticket minting answers 401 or 403 because the device was revoked
 - **THEN** the daemon SHALL stop reconnecting and report `device_revoked`
 
+#### Scenario: Expired worker asks for pairing
+- **WHEN** ticket minting answers 401 `device_expired`
+- **THEN** the daemon SHALL stop reconnecting and `status` SHALL report `device_expired` and say to pair again
+
+### Requirement: Credential-carrying requests refuse redirects
+The daemon and its relay SHALL NOT follow a redirect on any request that carries a credential. A 3xx response SHALL fail with `redirect_refused`, and the credential SHALL NOT be sent to the redirect target. A WebSocket upgrade answered with any status other than 101 SHALL fail.
+
+#### Scenario: Ticket mint redirected
+- **WHEN** `POST /api/ws-ticket` is answered with 307 to another origin
+- **THEN** the daemon SHALL report `redirect_refused` and the other origin SHALL receive no request
+
+#### Scenario: Bundle transfer redirected
+- **WHEN** a bundle download or return upload is answered with a 3xx
+- **THEN** the daemon SHALL fail that transfer and SHALL NOT send the bearer or the bundle to the target
+
 ### Requirement: Worker advertises capacity, runtimes and cache heads
 `worker_hello` SHALL report configured slots, available runtimes detected at start (`docker`, `podman`), OS/arch, live task ids, and per repo cache at most 64 heads ordered by most recent committer date.
 

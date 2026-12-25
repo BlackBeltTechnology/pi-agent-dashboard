@@ -1,0 +1,5 @@
+blocked_by: []
+not_blocked_by: []
+# Both help users move around a session; trajectory adds a separate tab, this one stays in the chat.
+related:
+  - change: add-session-trajectory-view

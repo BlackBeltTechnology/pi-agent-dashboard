@@ -35,6 +35,8 @@ export interface OpStep {
   outputTruncated?: boolean;
   /** Output files keyed verbatim (unconfined, e.g. `../../x`), string contents or `{base64}` for binary. */
   files?: Record<string, string | { base64: string }>;
+  /** Text of the reserved `craft` result file. See change: port-blender-craft-skills. */
+  craftResult?: string;
   error?: { code: HostErrorCode; message: string };
   /** Exit mid-call with this code (no result). */
   exitCode?: number;

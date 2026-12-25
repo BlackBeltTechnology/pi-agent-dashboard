@@ -1,0 +1,11 @@
+{
+  "bolt_hex":   {"type": "hex", "radius": 5, "depth": 4, "anchor": "bottom", "bevel": {"width": 0.4, "segments": 2}},
+  "rivet":      {"type": "cylinder", "radius": 2, "depth": 1.2, "segments": 16, "anchor": "bottom", "bevel": {"width": 0.5, "segments": 3}},
+  "vent_slots": {"type": "box", "size": [60, 30, 3], "anchor": "bottom",
+                 "bevel": {"width": 0.4, "segments": 1},
+                 "cuts": [{"type": "box", "size": [50, 2, 4], "location": [0, -10, 1.5], "array": {"count": 6, "offset": [0, 4, 0]}}]},
+  "handle":     {"type": "box", "size": [10, 10, 18], "location": [-35, 0, 0], "anchor": "bottom",
+                 "bevel": {"width": 1, "segments": 2},
+                 "cuts": [{"type": "box", "size": [10, 10, 18], "location": [35, 0, 9], "op": "UNION"},
+                          {"type": "cylinder", "radius": 4, "depth": 80, "segments": 16, "axis": "X", "location": [0, 0, 15], "op": "UNION"}]}
+}

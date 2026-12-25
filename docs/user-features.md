@@ -80,6 +80,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Connect several Google accounts, choose products per account, apply several access changes with one sign-in
 - Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)
 - Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init
+- Blender craft skills: eight agent-run Blender skills for modelling from specs or photos, materials, lighting, cameras, humans and animation
 
 ## OpenSpec workflow
 

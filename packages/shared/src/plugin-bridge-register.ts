@@ -18,7 +18,8 @@
  * - Only touches entries under managed keys / paths.
  * - NEVER modifies user-owned `packages[]` entries (those without an entry
  *   in `_dashboardManagedPackages`).
- * - Uses atomic write (tmp + rename) for all updates.
+ * - Every update goes through `updatePiSettingsSync` (pi's lock, atomic, keeps
+ *   symlink + mode, never replaces an unreadable file).
  * - A mismatched `dashboard-<id>` path is taken over by the running server.
  *
  * Escape hatch: setting `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1`
@@ -28,6 +29,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BridgeLoadSource } from "./dashboard-plugin/plugin-status.js";
+import { updatePiSettingsSync } from "./pi-settings-sync-write.js";
 
 export interface PluginBridgeRegisterOptions {
   homedir?: string;
@@ -37,6 +39,8 @@ export interface PluginBridgeRegisterOptions {
 
 export type PluginBridgeConflict =
   | { type: "ok" }
+  /** settings.json cannot be read as a JSON object; nothing was written. */
+  | { type: "unreadable" }
   | { type: "conflict"; existingPath: string; newPath: string };
 
 const MANAGED_PREFIX = "dashboard-";
@@ -59,11 +63,8 @@ function readSettings(settingsPath: string): Record<string, unknown> {
   }
 }
 
-function writeSettings(settingsPath: string, settings: Record<string, unknown>): void {
-  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-  const tmp = settingsPath + ".tmp." + process.pid;
-  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n");
-  fs.renameSync(tmp, settingsPath);
+function logUnreadable(settingsPath: string, action: string): void {
+  console.error(`[plugin-bridge] ${settingsPath} cannot be read as a JSON object; left untouched, ${action} skipped`);
 }
 
 function getManagedBridges(
@@ -177,48 +178,52 @@ export function registerPluginBridge(
   opts: PluginBridgeRegisterOptions = {},
 ): PluginBridgeConflict {
   const settingsPath = getSettingsPath(opts.homedir);
-  const settings = readSettings(settingsPath);
-  const managed = getManagedBridges(settings);
-  const ownership = getOwnershipMap(settings);
-  const packages = getPackages(settings);
-  const key = MANAGED_PREFIX + pluginId;
-  const ownerMarker = key;
+  const result = updatePiSettingsSync(settingsPath, (settings) => {
+    const managed = getManagedBridges(settings);
+    const ownership = getOwnershipMap(settings);
+    const packages = getPackages(settings);
+    const key = MANAGED_PREFIX + pluginId;
+    const ownerMarker = key;
 
-  const existing = managed[key];
-  if (existing && existing !== bridgePath) {
-    // Take over: only one dashboard server runs per HOME, so the server
-    // booting now owns the `dashboard-<id>` key — even when the previous path
-    // still exists (dev checkout ↔ installed app switch).
-    console.info(
-      `[plugin-bridge] Taking over bridge for plugin "${pluginId}": ${existing} → ${bridgePath}`,
-    );
-    delete managed[key];
-  }
-
-  let mutated = false;
-  if (!managed[key]) {
-    managed[key] = bridgePath;
-    settings.dashboardPluginBridges = managed;
-    mutated = true;
-  }
-
-  if (!shouldSkipPackagesWrite(opts)) {
-    // Drop entries this plugin owns under a previous path. Kept inside the guard:
-    // the escape hatch must leave packages[] untouched.
-    const hasStale = Object.entries(ownership).some(([p, o]) => o === ownerMarker && p !== bridgePath);
-    if (hasStale) removePackageEntry(packages, ownership, ownerMarker);
-
-    const ownershipBefore = ownership[bridgePath];
-    const added = ensurePackageEntry(packages, ownership, bridgePath, ownerMarker);
-    if (added || ownershipBefore !== ownerMarker) {
-      mutated = true;
-      settings.packages = packages;
-      settings[OWNERSHIP_KEY] = ownership;
+    const existing = managed[key];
+    if (existing && existing !== bridgePath) {
+      // Take over: only one dashboard server runs per HOME, so the server
+      // booting now owns the `dashboard-<id>` key — even when the previous path
+      // still exists (dev checkout ↔ installed app switch).
+      console.info(
+        `[plugin-bridge] Taking over bridge for plugin "${pluginId}": ${existing} → ${bridgePath}`,
+      );
+      delete managed[key];
     }
-  }
 
-  if (mutated) {
-    writeSettings(settingsPath, settings);
+    let mutated = false;
+    if (!managed[key]) {
+      managed[key] = bridgePath;
+      settings.dashboardPluginBridges = managed;
+      mutated = true;
+    }
+
+    if (!shouldSkipPackagesWrite(opts)) {
+      // Drop entries this plugin owns under a previous path. Kept inside the guard:
+      // the escape hatch must leave packages[] untouched.
+      const hasStale = Object.entries(ownership).some(([p, o]) => o === ownerMarker && p !== bridgePath);
+      if (hasStale) removePackageEntry(packages, ownership, ownerMarker);
+
+      const ownershipBefore = ownership[bridgePath];
+      const added = ensurePackageEntry(packages, ownership, bridgePath, ownerMarker);
+      if (added || ownershipBefore !== ownerMarker) {
+        mutated = true;
+        settings.packages = packages;
+        settings[OWNERSHIP_KEY] = ownership;
+      }
+    }
+    return mutated;
+  });
+  if (result === "unreadable") {
+    logUnreadable(settingsPath, `registering plugin "${pluginId}"`);
+    return { type: "unreadable" };
+  }
+  if (result === "written") {
     console.info(`[plugin-bridge] Registered bridge for plugin "${pluginId}": ${bridgePath}`);
   }
   return { type: "ok" };
@@ -235,29 +240,30 @@ export function deregisterPluginBridge(
   opts: PluginBridgeRegisterOptions = {},
 ): void {
   const settingsPath = getSettingsPath(opts.homedir);
-  const settings = readSettings(settingsPath);
-  const managed = getManagedBridges(settings);
-  const ownership = getOwnershipMap(settings);
-  const packages = getPackages(settings);
-  const key = MANAGED_PREFIX + pluginId;
-  const ownerMarker = key;
+  const result = updatePiSettingsSync(settingsPath, (settings) => {
+    const managed = getManagedBridges(settings);
+    const ownership = getOwnershipMap(settings);
+    const packages = getPackages(settings);
+    const key = MANAGED_PREFIX + pluginId;
+    const ownerMarker = key;
 
-  let mutated = false;
+    let mutated = false;
 
-  if (key in managed) {
-    delete managed[key];
-    settings.dashboardPluginBridges = managed;
-    mutated = true;
-  }
+    if (key in managed) {
+      delete managed[key];
+      settings.dashboardPluginBridges = managed;
+      mutated = true;
+    }
 
-  if (removePackageEntry(packages, ownership, ownerMarker)) {
-    settings.packages = packages;
-    settings[OWNERSHIP_KEY] = ownership;
-    mutated = true;
-  }
-
-  if (mutated) {
-    writeSettings(settingsPath, settings);
+    if (removePackageEntry(packages, ownership, ownerMarker)) {
+      settings.packages = packages;
+      settings[OWNERSHIP_KEY] = ownership;
+      mutated = true;
+    }
+    return mutated;
+  });
+  if (result === "unreadable") logUnreadable(settingsPath, `deregistering plugin "${pluginId}"`);
+  if (result === "written") {
     console.info(`[plugin-bridge] Deregistered bridge for plugin "${pluginId}"`);
   }
 }
@@ -316,38 +322,42 @@ export function reconcilePluginBridgePackages(
 ): Array<{ pluginId: string; bridgePath: string; action: "added" | "already" | "missing" }> {
   if (shouldSkipPackagesWrite(opts)) return [];
   const settingsPath = getSettingsPath(opts.homedir);
-  const settings = readSettings(settingsPath);
-  const managed = getManagedBridges(settings);
-  const ownership = getOwnershipMap(settings);
-  const packages = getPackages(settings);
-
   const summary: Array<{ pluginId: string; bridgePath: string; action: "added" | "already" | "missing" }> = [];
-  let mutated = false;
+  const result = updatePiSettingsSync(settingsPath, (settings) => {
+    const managed = getManagedBridges(settings);
+    const ownership = getOwnershipMap(settings);
+    const packages = getPackages(settings);
 
-  for (const [key, bridgePath] of Object.entries(managed)) {
-    if (!key.startsWith(MANAGED_PREFIX)) continue;
-    const pluginId = key.slice(MANAGED_PREFIX.length);
-    if (!fs.existsSync(bridgePath)) {
-      console.warn(`[plugin-bridge] Skipping plugin "${pluginId}": bridge file not found: ${bridgePath}`);
-      summary.push({ pluginId, bridgePath, action: "missing" });
-      continue;
+    let mutated = false;
+
+    for (const [key, bridgePath] of Object.entries(managed)) {
+      if (!key.startsWith(MANAGED_PREFIX)) continue;
+      const pluginId = key.slice(MANAGED_PREFIX.length);
+      if (!fs.existsSync(bridgePath)) {
+        console.warn(`[plugin-bridge] Skipping plugin "${pluginId}": bridge file not found: ${bridgePath}`);
+        summary.push({ pluginId, bridgePath, action: "missing" });
+        continue;
+      }
+      const ownershipBefore = ownership[bridgePath];
+      const added = ensurePackageEntry(packages, ownership, bridgePath, key);
+      summary.push({ pluginId, bridgePath, action: added ? "added" : "already" });
+      if (added) mutated = true;
+      // `ensurePackageEntry` already wrote `ownership[bridgePath] = key`
+      // unconditionally. Compare the previous value (`ownershipBefore`) to
+      // detect whether persistence is needed for the ownership marker. This
+      // fixes a bug where the marker was set in memory but the file write
+      // was skipped because the *current* ownership equalled `key`.
+      if (ownershipBefore !== key) mutated = true;
     }
-    const ownershipBefore = ownership[bridgePath];
-    const added = ensurePackageEntry(packages, ownership, bridgePath, key);
-    summary.push({ pluginId, bridgePath, action: added ? "added" : "already" });
-    if (added) mutated = true;
-    // `ensurePackageEntry` already wrote `ownership[bridgePath] = key`
-    // unconditionally. Compare the previous value (`ownershipBefore`) to
-    // detect whether persistence is needed for the ownership marker. This
-    // fixes a bug where the marker was set in memory but the file write
-    // was skipped because the *current* ownership equalled `key`.
-    if (ownershipBefore !== key) mutated = true;
-  }
 
-  if (mutated) {
-    settings.packages = packages;
-    settings[OWNERSHIP_KEY] = ownership;
-    writeSettings(settingsPath, settings);
+    if (mutated) {
+      settings.packages = packages;
+      settings[OWNERSHIP_KEY] = ownership;
+    }
+    return mutated;
+  });
+  if (result === "unreadable") logUnreadable(settingsPath, "reconciliation");
+  if (result === "written") {
     for (const { pluginId, bridgePath, action } of summary) {
       if (action === "added") {
         console.info(

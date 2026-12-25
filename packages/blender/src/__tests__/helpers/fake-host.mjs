@@ -67,7 +67,7 @@ process.on("message", async (req) => {
     process.send({ ...base, ok: false, code: step.error.code, message: step.error.message });
   } else {
     const files = Object.fromEntries(Object.entries(step.files ?? {}).map(([k, v]) => [k, new Uint8Array(typeof v === "string" ? Buffer.from(v) : Buffer.from(v.base64, "base64"))]));
-    process.send({ ...base, ok: true, result: step.result ?? {}, files });
+    process.send({ ...base, ok: true, result: step.result ?? {}, files, ...(step.craftResult === undefined ? {} : { craftResult: step.craftResult }) });
   }
   record({ type: "sent", n, id: req.id });
 });

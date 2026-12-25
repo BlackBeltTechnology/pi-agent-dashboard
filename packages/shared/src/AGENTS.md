@@ -47,7 +47,7 @@ Files in this directory. One row per source file.
 | `archive-types.ts` | `ArchiveEntry` interface — OpenSpec archive dir row (name, date, done artifacts). Shared server↔client. |
 | `bind-reachability.ts` | Bind-vs-trust reachability: the ONE predicate + well-known-range table, imported by both client and server so… → see `bind-reachability.ts.AGENTS.md` |
 | `boot-state.ts` | Exit-intent vocabulary for the server boot record. Exports `ExitIntent`… → see `boot-state.ts.AGENTS.md` |
-| `bridge-register.ts` | Shared bridge registration: `findBundledExtension(baseDir)` + `registerBridgeExtension(path)`;… → see `bridge-register.ts.AGENTS.md` |
+| `bridge-register.ts` | Shared bridge extension registration. → see `bridge-register.ts.AGENTS.md` |
 | `browser-protocol.ts` | Server↔Browser WebSocket message contracts… → see `browser-protocol.ts.AGENTS.md` |
 | `btw.ts` | `/btw` → see `btw.ts.AGENTS.md` |
 | `canonical-subject.ts` | Access-subject canonical form + containment (moved from server). → see `canonical-subject.ts.AGENTS.md` |
@@ -119,18 +119,19 @@ Files in this directory. One row per source file.
 | `pairing-refusal.ts` | Pairing-approval 401 wire types (`PairingRefusalBody`, `PAIRING_REMEDY_ORDER`). → see `pairing-refusal.ts.AGENTS.md` |
 | `path-containment-guard-name.ts` | `PATH_CONTAINMENT_GUARD_EXT_NAME = "path-containment-guard"`: single spelling for the guard's… → see `path-containment-guard-name.ts.AGENTS.md` |
 | `path-containment.ts` | Boundary-correct `isPathInside(parent, child, platform?)` (sibling prefix `/repo-other` is NOT inside… → see `path-containment.ts.AGENTS.md` |
-| `pi-agent-settings-lock.ts` | NODE-ONLY pi `settings.json` lock + atomic write (`withPiSettingsLock`, `FsDeps.settingsPath`)… → see `pi-agent-settings-lock.ts.AGENTS.md` |
+| `pi-agent-settings-lock.ts` | NODE-ONLY pi `settings.json` lock + atomic write. → see `pi-agent-settings-lock.ts.AGENTS.md` |
 | `pi-package-resolver.ts` | Walks `~/.pi/agent/settings.json#packages[]` + per-workspace `<cwd>/.pi/settings.json`. → see `pi-package-resolver.ts.AGENTS.md` |
 | `pi-settings-keys.ts` | `PI_MANAGED_SETTINGS_KEYS` pi settings key list. → see `pi-settings-keys.ts.AGENTS.md` |
 | `pi-path-compare.ts` | Mirror of pi 1.5 `pathsEqual` (resolve; case-insensitive on win32), injectable path module. → see `pi-path-compare.ts.AGENTS.md` |
 | `pi-settings-schema.ts` | Typed key schema of pi `settings.json` (52 keys); `migrateLegacyNotices` = pi replica:… → see `pi-settings-schema.ts.AGENTS.md` |
+| `pi-settings-sync-write.ts` | Startup writer of pi settings. → see `pi-settings-sync-write.ts.AGENTS.md` |
 | `pi-trust-live-query.ts` | Browser-safe wire types for `POST /api/pi-trust/query`. `validatePiTrustQueryBody` (body ≤8 KiB, cwd… → see `pi-trust-live-query.ts.AGENTS.md` |
 | `pi-trust-mirror-snapshot.ts` | Snapshot + trust-store readers shared by bridge and server. → see `pi-trust-mirror-snapshot.ts.AGENTS.md` |
 | `pi-trust-mirror-types.ts` | Browser-safe types: `MirrorSourceKind`, `MirrorIgnoreReason`, `MirrorWithheldReason`, `MIRROR_REASON_LABELS`,… → see `pi-trust-mirror-types.ts.AGENTS.md` |
 | `pi-trust-mirror.ts` | Dashboard-trust → pi mirror shared core. → see `pi-trust-mirror.ts.AGENTS.md` |
 | `pi-trust-resource-digest.ts` | Remote folder proof, Node-only. → see `pi-trust-resource-digest.ts.AGENTS.md` |
 | `pid-namespace.ts` | `buildPidNamespace(opts)`: single builder of pi pid-namespace report. → see `pid-namespace.ts.AGENTS.md` |
-| `plugin-bridge-register.ts` | Dual-write contract. `registerPluginBridge` writes BOTH `dashboardPluginBridges["dashboard-<id>"]` AND… → see `plugin-bridge-register.ts.AGENTS.md` |
+| `plugin-bridge-register.ts` | Registers plugin bridges in `dashboardPluginBridges` AND `packages[]`. → see `plugin-bridge-register.ts.AGENTS.md` |
 | `plugin-ws-message-scope.ts` | → see `plugin-ws-message-scope.ts.AGENTS.md` |
 | `plugin-route-cwd.ts` | `admitRouteCwdParam` plugin-route cwd boundary. → see `plugin-route-cwd.ts.AGENTS.md` |
 | `preview-egress.ts` | → `preview-egress.ts.AGENTS.md` |

@@ -51,7 +51,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `point2part-mesh-part-editor.md` | No impl. Point2Part (arXiv 2609.38180, CMU) point-prompted 3D part partition → 3D mesh editor… → see `point2part-mesh-part-editor.md.AGENTS.md` |
 | `querymt-agent-backend.md` | No impl. Can query.mt (`qmtcode`) replace pi under dashboard?… → see `querymt-agent-backend.md.AGENTS.md` |
 | `qwen-audio-and-omni-models.md` | Qwen cloud audio/omni landscape + measured transcription test. → see `qwen-audio-and-omni-models.md.AGENTS.md` |
-| `remote-worker-delegation.md` | Explore-mode, spike S1/S2 done, no impl. Adapt cloudroom model: `pi-dashboard-worker` daemon per machine, outbound WS, git-bundle delta transport, YOLO containers. → see `remote-worker-delegation.md.AGENTS.md` |
+| `remote-worker-delegation.md` | Explore-mode, spike S1–S8 done, no impl. Adapt cloudroom model: `pi-dashboard-worker` daemon per machine, outbound WS, git-bundle delta transport, YOLO containers. Includes t3code credential-delegation prior art + adoption table (rows 1–5 in OpenSpec changes, not implemented). → see `remote-worker-delegation.md.AGENTS.md` |
 | `reverse-engineering-for-rebuild.md` | Web research: code→spec→clean-room rebuild (MirrorCode, AgentModernize, Reversa,… → see `reverse-engineering-for-rebuild.md.AGENTS.md` |
 | `reverse-engineering-gap-analysis.md` | Gap matrix: `reverse-spec-from-code` vs greenfield vs rebuild target; nobody verifies… → see `reverse-engineering-gap-analysis.md.AGENTS.md` |
 | `reverse-spec-from-code-session.md` | Method playbook. HOW `reverse-spec-from-code` skill + 102-spec backfill built in one pi session. → see `reverse-spec-from-code-session.md.AGENTS.md` |

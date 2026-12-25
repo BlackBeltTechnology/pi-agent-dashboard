@@ -51,7 +51,7 @@ Context: S5 checked limits only after the snapshot and upload. Bundles must not 
 
 Choice: new frames in `worker-protocol.ts`:
 
-- `worker_delegate_reserve {requestId, parentTaskId, prompt, target, model?, thinking?}` (worker → server)
+- `worker_delegate_reserve {requestId, parentTaskId, prompt, target, model?, thinking?}` (worker → server; `requestId` is the retry key of D12)
 - `worker_delegate_reserved {requestId, childTaskId, targetWorkerId, parentHead?, expiresAt}` (server → worker)
 - `worker_delegate_rejected {requestId, code, message}` (server → worker)
 
@@ -124,6 +124,37 @@ The worker image already ships `/app/packages/extension/src/bridge.ts`, so the t
 - Cascade and detach log the affected task ids.
 - Caps and prompts are never logged; only prompt byte length is.
 
+### D11 A child never gets more than its parent (durable)
+
+Context: the limits in this change bound how many children exist, not what they may use. Workers are configured separately, so a child sent to another worker could gain network hosts or credential deliveries that its parent did not have.
+
+Choice:
+- Each task record stores `policy {egress: string[], grants: string[]}`. `egress` holds exact `host:port` entries. `grants` names credential deliveries. It is empty in this change; later changes register their own names, such as `modelSubscription` and `vaultDelivery`.
+- A worker reports its operator-set policy and capability `taskPolicy: 1` in `worker_hello`. A root task, and a depth-1 child of a host session, gets its worker's policy.
+- The server computes the policy of any deeper child as stored parent policy ∩ target worker policy, at reservation, and sends it in `worker_spawn.policy`. No delegate request has a policy field, so an agent cannot ask for more.
+- The worker enforces `worker_spawn.policy` ∩ its own current settings, in the egress proxy and in every relay route that adds a credential. The server can therefore only narrow; core D15 (only the operator extends the egress list) still holds.
+- Fail closed: a target without `taskPolicy: 1`, or with no egress host in common with the parent, is not eligible. `any` skips it. A named target is refused with 409 `policy_not_satisfiable` and a `reason` of `capability_missing` or `no_common_egress`.
+- A grant name the worker does not know is ignored, which means not granted.
+
+Rejected:
+- Policy in the request body: an untrusted agent would choose it.
+- Enforcement on the server only: egress and model requests do not pass through the server.
+- Running the child with a warning when the worker cannot enforce the policy: the limit would be silent and false.
+
+### D12 Delegation is safe to retry (durable)
+
+Context: a lost reply leaves the agent unsure whether a child exists. Retrying blindly starts the work twice; not retrying may lose it.
+
+Choice:
+- The `delegate` tool creates one `requestId` (UUID) per `spawn` call. The relay body and `delegate_request` carry it, and the worker passes it on in `worker_delegate_reserve`. If a caller sends none, the relay creates one.
+- The server dedupes on (parent task or parent session, `requestId`). The parent is proven by the connection (D3), so parents cannot collide or read each other's results.
+- A repeat returns the same child and uses no further slot, budget or rate. The same id with a different prompt, target, model or thinking is refused with 409 `request_id_conflict`; the server compares a stored hash, not the prompt.
+- The key is stored on the reservation, then on the child task record, so it survives a server restart once the child exists. An expired reservation answers `reservation_expired`, and a new attempt needs a new id.
+- The relay joins a repeat to the pipeline still running for that id. A repeated snapshot upload for a child that already exists returns the first result.
+- On a lost connection the tool retries once with the same id. Every failure it returns has `outcome: "not_run"` (refused, or nothing was sent) or `"unknown"` (sent, no reply). For `unknown` the text tells the agent to run `list` before it delegates again.
+
+Rejected: dedupe on prompt text (two equal prompts can be intended); retries without an id.
+
 ```mermaid
 sequenceDiagram
     participant C as Parent container (delegate tool)
@@ -134,7 +165,7 @@ sequenceDiagram
     C->>W: POST /worker/delegate (x-pi-worker-cap, JSON prompt)
     W->>W: cap to taskId, depth pre-check
     W->>S: worker_delegate_reserve (WS)
-    S->>S: ownership, parent running, depth, tree budget, rate, pick target (locality)
+    S->>S: ownership, retry key, parent running, depth, tree budget, rate, pick target (locality, policy)
     S-->>W: worker_delegate_reserved (childTaskId, target)
     W->>S: force return parent (POST .../return)
     W->>W: temp-index snapshot, bundle childSnap ^parentHead
@@ -167,14 +198,16 @@ sequenceDiagram
 - [Cascade stops work the operator wanted kept] → final return before stop preserves commits in `refs/worker/*`. The Stop confirmation shows the descendant count. Detach is available beforehand.
 - [Worker restart loses caps] → re-adopted tasks cannot delegate until recreated. This is visible as `bad_capability` in the tool result. Accepted: caps are never persisted (D1).
 - [Reservation leak if a worker disconnects mid-pipeline] → TTL expiry releases the slot and budget. A disconnect also releases all of that worker's pending reservations.
+- [Child on another worker lacks the host of its own model provider] → the intersection can leave hosts the child's model does not use, and its first turn then fails. Locality-first scheduling makes this rare, and the task shows its effective policy.
 - [Host-session root snapshot reads the host worktree while the agent edits it] → same temp-index technique as the core root snapshot; the snapshot is atomic per `write-tree`.
 
 ## Migration Plan
 
-- **State migration**: task JSON gains optional `parentId`, `rootId`, `depth`, `parentSessionId`. The loader defaults missing fields to the root shape. No rewrite at startup: fields are written on the next save.
+- **State migration**: task JSON gains optional `parentId`, `rootId`, `depth`, `parentSessionId`, `policy`, `requestId` and `requestHash`. A running task without `policy` cannot delegate to another worker (`policy_not_satisfiable`); on its own worker the child gets that worker's policy. The loader defaults missing fields to the root shape. No rewrite at startup: fields are written on the next save.
 - **Compatibility**:
   - New `/ws/worker` frames are additive. A server that receives an unknown frame from a newer worker ignores it, and the worker times out the reserve and maps it to `no_worker_available`.
   - A worker without nested support never sends reserve frames.
+  - A worker without `taskPolicy: 1` still runs root tasks but receives no children.
   - `worker_hello_ack.limits` is optional. A worker missing it skips the pre-check and relies on the server.
   - The pi-gateway `delegate_request` is additive. An older server ignores it, so the bridge tool times out after 30 s with `delegation_unsupported`.
   - REST `parentSessionId` is optional.
@@ -182,4 +215,5 @@ sequenceDiagram
 
 ## Open Questions
 
+- Whether a host session that runs with restricted permissions should give its worker children a narrower policy than the worker's own. This change does not do that: the container is the boundary, as for any "Run on" spawn.
 - Whether `GET /worker/children` should include the last report text or only state and head. This can be decided during implementation without changing the specs, since the spec only requires that `list` exists.

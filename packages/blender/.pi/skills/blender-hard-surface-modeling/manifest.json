@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "bevel_pass": {
+      "summary": "Bevel + shading pass over existing meshes (Bevel modifier -> smooth-by-angle -> Weighted Normal)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--width-mm": "value",
+        "--segments": "value",
+        "--angle": "value",
+        "--harden": "switch",
+        "--no-weighted": "switch",
+        "--keep-modifiers": "switch",
+        "--auto-width": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "boolean_cut": {
+      "summary": "Boolean cut/union/intersect with cleanup and a before/after audit",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--target": "value",
+        "--tools": "value",
+        "--operation": "value",
+        "--solver": "value",
+        "--dissolve": "value",
+        "--keep-tools": "switch",
+        "--hole-tolerant": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "build_part": {
+      "summary": "Build parametric hard-surface parts / multi-part assemblies from a JSON spec in millimetres",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": {
+        "unless": [
+          "--keep-scene"
+        ]
+      },
+      "args": {
+        "--spec": "spec",
+        "--out": "out",
+        "--audit": "switch",
+        "--tris-max": "value",
+        "--keep-scene": "switch",
+        "--strict": "switch"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "gn_scatter": {
+      "summary": "Seeded Geometry Nodes scatter on faces or along a curve",
+      "backends": [
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "nativeReason": "the WebAssembly build has no Geometry Nodes modifier inputs",
+      "args": {
+        "--blend": "in",
+        "--target": "value",
+        "--source": "value",
+        "--collection": "value",
+        "--mode": "value",
+        "--density": "value",
+        "--poisson-mm": "value",
+        "--spacing-mm": "value",
+        "--seed": "value",
+        "--scale-min": "value",
+        "--scale-max": "value",
+        "--no-align": "switch",
+        "--vgroup": "value",
+        "--keep-base": "switch",
+        "--realize": "switch",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "kitbash": {
+      "summary": "Place library parts, panel grooves and decal quads on a target mesh",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--target": "value",
+        "--layout": "spec",
+        "--library": "spec",
+        "--join": "switch",
+        "--groove-bevel-mm": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/assets/parts_library.json",
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "lod_chain": {
+      "summary": "Generate a LOD chain (LOD0..n) of a hard-surface mesh with decimation and silhouette-IoU gates",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--object": "value",
+        "--ratios": "value",
+        "--tris": "value",
+        "--method": "value",
+        "--planar-deg": "value",
+        "--min-iou": "value",
+        "--res": "value",
+        "--out": "out",
+        "--shade-angle": "value"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "mesh_audit": {
+      "summary": "Mesh health / detail audit -> JSON",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--evaluated": "switch",
+        "--dims-mm": "value",
+        "--dims-tol-mm": "value",
+        "--max-tris": "value",
+        "--open-ok": "switch",
+        "--no-ngons": "switch",
+        "--max-razor-ratio": "value",
+        "--hard-angle": "value",
+        "--strict": "switch"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    },
+    "pallet_rack": {
+      "summary": "Build a parametric pallet rack from a JSON spec: ONE frame object + ONE beam-pair object (multi-material, instanceable) and a hall of collection instances",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": true,
+      "args": {
+        "--spec": "spec",
+        "--out": "out",
+        "--audit": "switch",
+        "--no-materials": "switch"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsrack_lib.py",
+        "blender/scripts/common/_mat_lib.py",
+        "blender/scripts/common/material_presets.py"
+      ]
+    },
+    "trim_uv": {
+      "summary": "Map strip faces to trim-sheet bands and box-project the rest",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--objects": "value",
+        "--strips": "spec",
+        "--tile-mm": "value",
+        "--box-tile-mm": "value",
+        "--out": "out"
+      },
+      "closure": [
+        "blender-hard-surface-modeling/assets/trim_strips.json",
+        "blender-hard-surface-modeling/scripts/_hs_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsfast_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsp_lib.py",
+        "blender-hard-surface-modeling/scripts/_hsperf_lib.py"
+      ]
+    }
+  }
+}

@@ -30,7 +30,7 @@ The worker relay SHALL serve `POST /worker/delegate`, `POST /worker/fetch-child`
 - **THEN** the relay responds 403 `relay_path_not_allowed`
 
 ### Requirement: Delegate request carries the prompt in a JSON body
-`POST /worker/delegate` SHALL accept a JSON body `{prompt, target?, model?, thinking?}`. `prompt` SHALL be required and non-empty. `target` SHALL be a worker id or `any` (the default). The relay SHALL reject a body over 64 KiB with 413 and a malformed body with 400. Query-string parameters SHALL NOT be read as the prompt.
+`POST /worker/delegate` SHALL accept a JSON body `{prompt, target?, model?, thinking?, requestId?}`. `prompt` SHALL be required and non-empty. `target` SHALL be a worker id or `any` (the default). The relay SHALL reject a body over 64 KiB with 413 and a malformed body with 400. Query-string parameters SHALL NOT be read as the prompt.
 
 #### Scenario: Missing prompt
 - **WHEN** a container posts `{}` to `/worker/delegate`
@@ -93,6 +93,52 @@ The server SHALL enforce `maxDepth` (default 2, root = 0), `maxTreeTasks` (defau
 #### Scenario: Configured limits propagate
 - **WHEN** an operator sets `maxDepth` to 3 and a worker reconnects
 - **THEN** that worker's `worker_hello_ack` carries `maxDepth` 3
+
+### Requirement: A child task never exceeds its parent's policy
+Every task SHALL have a policy that lists its allowed egress hosts and its credential grants. A root task, and a child of a host session, SHALL get the policy of its worker. Any other child SHALL get the intersection of its parent's policy and the target worker's policy, computed by the server. A delegate request SHALL NOT be able to set or widen a policy. The worker SHALL enforce the intersection of the received policy and its own settings.
+
+#### Scenario: Child on a more permissive worker
+- **WHEN** a parent limited to `api.anthropic.com:443` delegates to a worker that also allows `registry.npmjs.org:443`
+- **THEN** the child's egress proxy SHALL refuse `registry.npmjs.org:443`
+
+#### Scenario: Child on a stricter worker
+- **WHEN** the parent has a credential grant that the target worker does not offer
+- **THEN** the child SHALL NOT have that grant
+
+#### Scenario: Request tries to widen the policy
+- **WHEN** a container posts a delegate body with a `policy` field
+- **THEN** the field SHALL have no effect on the child's policy
+
+#### Scenario: Server sends more than the worker allows
+- **WHEN** `worker_spawn.policy` names a host outside the worker's own allowlist
+- **THEN** the worker SHALL refuse connections to that host
+
+### Requirement: Children run only on workers that can enforce their policy
+The server SHALL place a child only on a worker that advertises `taskPolicy` support and shares at least one allowed egress host with the parent. Target `any` SHALL skip other workers. A named target that does not qualify SHALL be refused with 409 `policy_not_satisfiable` and a reason, before any snapshot or upload.
+
+#### Scenario: Outdated worker named as target
+- **WHEN** a child is requested on a worker without `taskPolicy` support
+- **THEN** the reservation SHALL be rejected with `policy_not_satisfiable` and reason `capability_missing`
+- **AND** the parent's worker SHALL create no snapshot
+
+#### Scenario: Any target skips an outdated worker
+- **WHEN** target is `any` and only one of two free workers supports `taskPolicy`
+- **THEN** the child SHALL run on the supporting worker
+
+### Requirement: Repeated delegate requests create one child
+A delegate request SHALL carry a `requestId`; the relay SHALL create one when the caller sends none. For the same parent and `requestId`, the server SHALL return the same child and SHALL NOT use another slot, budget unit or rate unit. The same `requestId` with different content SHALL be refused with 409 `request_id_conflict`. This SHALL hold across a server restart once the child task exists.
+
+#### Scenario: Reply lost after the child started
+- **WHEN** the reply to a delegate request is lost and the tool repeats it with the same `requestId`
+- **THEN** the same `childTaskId` SHALL be returned and one child SHALL exist
+
+#### Scenario: Same id from another parent
+- **WHEN** two parents use the same `requestId`
+- **THEN** each SHALL get its own child
+
+#### Scenario: Id reused for other work
+- **WHEN** a parent repeats a `requestId` with a different prompt
+- **THEN** the request SHALL be refused with `request_id_conflict` and no child SHALL be created
 
 ### Requirement: Child starts from the parent's complete worktree state
 Before snapshotting, the worker SHALL return the parent's commits to the server. The child snapshot SHALL be one commit whose tree includes the parent's uncommitted and untracked non-ignored files, with the parent HEAD as its parent commit, built without modifying the parent's real index. The worker SHALL upload it as a bundle `childSnap ^parentHead`. The server SHALL verify it and fetch it into `refs/worker-snap/<childTaskId>` in the host repo.
@@ -193,6 +239,13 @@ The bridge SHALL register a pi tool `delegate` with actions `spawn` (prompt, tar
 #### Scenario: Budget error surfaced to agent
 - **WHEN** a `delegate` spawn is refused with `tree_budget_exceeded`
 - **THEN** the tool result contains the error code `tree_budget_exceeded`
+
+### Requirement: Failed delegation states its outcome
+Every failed `delegate` spawn SHALL state whether the child did not run (`not_run`) or may have started (`unknown`). After a lost connection the tool SHALL retry once with the same `requestId`.
+
+#### Scenario: Unknown outcome surfaced to agent
+- **WHEN** a `spawn` request was sent and neither it nor its one retry got a reply
+- **THEN** the tool result SHALL have outcome `unknown` and tell the agent to run `list` before delegating again
 
 ### Requirement: REST spawn accepts a parent session
 `POST /api/session/spawn` SHALL accept an optional `parentSessionId` when the request targets a worker. The resulting task SHALL be a depth-1 child of that host session, subject to the same limits, cascade and reports. Using `parentSessionId` with a local (non-worker) spawn target SHALL be rejected with 400.

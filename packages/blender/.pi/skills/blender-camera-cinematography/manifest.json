@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "camera_rig": {
+      "summary": "Camera move rigs: orbit, crane, push, dolly, rail",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--kind": "value",
+        "--name": "value",
+        "--target": "value",
+        "--frames": "value",
+        "--ease": "value",
+        "--focal": "value",
+        "--sensor": "value",
+        "--radius": "value",
+        "--r1": "value",
+        "--az0": "value",
+        "--az1": "value",
+        "--el": "value",
+        "--el1": "value",
+        "--from": "value",
+        "--to": "value",
+        "--yaw-offset": "value",
+        "--points": "value",
+        "--look": "value"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py",
+        "blender-camera-cinematography/scripts/path_constant_speed.py"
+      ]
+    },
+    "frame_objects": {
+      "summary": "Place a camera so objects fill the frame with an exact margin (solves distance for a focal length, or focal length for a fixed distance)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--objects": "value",
+        "--collection": "value",
+        "--camera": "value",
+        "--azimuth": "value",
+        "--elevation": "value",
+        "--margin": "value",
+        "--focal": "value",
+        "--distance": "value",
+        "--sensor": "value",
+        "--res": "value",
+        "--frames": "value",
+        "--no-recenter": "switch",
+        "--no-avoid": "switch",
+        "--clearance": "value",
+        "--max-occluded": "value",
+        "--min-focal": "value",
+        "--fixed-focal": "switch",
+        "--obstacles": "value",
+        "--max-occluded-per": "value",
+        "--allow-mutual-occlusion": "switch"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py",
+        "blender-camera-cinematography/scripts/_clr_lib.py"
+      ]
+    },
+    "framing_check": {
+      "summary": "Numeric framing QA for a camera: margins, coverage, occlusion, clearance",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--camera": "value",
+        "--objects": "value",
+        "--collection": "value",
+        "--frames": "value",
+        "--min-margin": "value",
+        "--coverage": "value",
+        "--clearance": "value",
+        "--max-occluded": "value",
+        "--strict": "switch",
+        "--max-occluded-per": "value",
+        "--allow-mutual-occlusion": "switch"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py",
+        "blender-camera-cinematography/scripts/_clr_lib.py"
+      ]
+    },
+    "handheld": {
+      "summary": "Handheld / shake via F-curve Noise modifiers (additive on top of any keyed move; deterministic by seed)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--preset": "value",
+        "--seed": "value",
+        "--object": "value",
+        "--on": "value",
+        "--frames": "value",
+        "--loc-scale": "value",
+        "--rot-scale": "value"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py"
+      ]
+    },
+    "path_constant_speed": {
+      "summary": "Move a camera (or any object) along a curve at CONSTANT speed (arc-length parametrised)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--curve": "value",
+        "--points": "value",
+        "--polyline": "switch",
+        "--cyclic": "switch",
+        "--object": "value",
+        "--frames": "value",
+        "--mode": "value",
+        "--ease": "value",
+        "--look": "value",
+        "--target": "value",
+        "--roll": "value",
+        "--focal": "value",
+        "--export-json": "out",
+        "--yup": "switch"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py"
+      ]
+    },
+    "previs_sheet": {
+      "summary": "Contact sheet with stamped stills of every marker-bound shot",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "cycles",
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--out": "out",
+        "--res": "value",
+        "--at": "value",
+        "--engine": "value",
+        "--samples": "value",
+        "--keep-dir": "outdir",
+        "--no-stamp": "switch"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py"
+      ]
+    },
+    "rack_focus": {
+      "summary": "Depth of field and a keyed rack focus between two subjects",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--camera": "value",
+        "--from": "value",
+        "--to": "value",
+        "--frames": "value",
+        "--fstop": "value",
+        "--ease": "value"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py"
+      ]
+    },
+    "shot_list": {
+      "summary": "JSON shot list -> cameras + timeline markers bound to cameras (cut list), DOF, moves, handheld",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--save": "out",
+        "--shots": "spec"
+      },
+      "closure": [
+        "blender-camera-cinematography/scripts/_cam_lib.py",
+        "blender-camera-cinematography/scripts/camera_rig.py",
+        "blender-camera-cinematography/scripts/handheld.py",
+        "blender-camera-cinematography/scripts/path_constant_speed.py"
+      ]
+    }
+  }
+}
