@@ -531,10 +531,9 @@ describe("no CI retry or rerun outside the nightly (E107)", () => {
       const doc = parseYaml(raw) as Workflow;
       const trigger = doc.on?.workflow_run as { workflows?: string[] } | undefined;
       if (trigger) expect(trigger.workflows, `${f} workflow_run`).toEqual(["Nightly tests"]);
-      for (const j of Object.values(doc.jobs ?? {})) {
-        for (const s of j.steps ?? []) {
-          if (/gh run rerun/.test(s.run ?? "")) expect(`${f}: ${s.run}`, "gh run rerun must not target ci.yml").not.toMatch(/ci\.yml|workflow=CI/);
-        }
+      const scripts = Object.values(doc.jobs ?? {}).flatMap((j) => (j.steps ?? []).map((s) => s.run ?? ""));
+      for (const script of scripts.filter((s) => /gh run rerun/.test(s))) {
+        expect(`${f}: ${script}`, "gh run rerun must not target ci.yml").not.toMatch(/ci\.yml|workflow=CI/);
       }
     }
   });

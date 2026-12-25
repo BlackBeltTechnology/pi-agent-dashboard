@@ -4,12 +4,13 @@
  * Spins up a tmp dir with a fixture pi-extension source, runs grep-tui-surface.ts,
  * asserts the JSON output names every callsite category.
  */
-import { runSkillScript } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-skill-script.js";
-import { describe, it, expect, beforeAll } from "vitest";
+
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as url from "node:url";
+import { runSkillScript } from "@blackbelt-technology/pi-dashboard-shared/test-support/run-skill-script.js";
+import { beforeAll, describe, expect, it } from "vitest";
 import { findCallsites } from "../scripts/grep-tui-surface.js";
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
@@ -78,7 +79,7 @@ describe("grep-tui-surface.ts", () => {
   it("is deterministic — second invocation produces identical JSON", () => {
     const second = runSkillScript(SCRIPT, [], { cwd: workdir });
     expect(second.status).toBe(0);
-    expect(second.stdout).toBe(JSON.stringify(output) + "\n");
+    expect(second.stdout).toBe(`${JSON.stringify(output)}\n`);
   });
 });
 

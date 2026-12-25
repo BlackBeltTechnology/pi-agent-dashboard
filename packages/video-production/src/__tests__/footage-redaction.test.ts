@@ -101,7 +101,6 @@ describe("spec validation (E14)", () => {
     const spec = validSpec();
     const keys = dotted.split(".");
     const last = keys.pop() as string;
-    // biome-ignore lint/suspicious/noExplicitAny: walks an arbitrary path of the literal above
     const parent = keys.reduce<any>((node, key) => node[key], spec);
     parent[last] = value;
     return spec;
