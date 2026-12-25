@@ -4,7 +4,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../../lib/chat/event-reducer.js";
 import { createHistoryGapRow } from "../../../lib/chat/history-gap.js";
-import { derivePromptRail, type PromptRailModel, promptPreview, type RailView } from "../../../lib/chat/prompt-rail.js";
+import { derivePromptRail, type PromptRailModel, type RailView } from "../../../lib/chat/prompt-rail.js";
 import { PromptRail } from "../PromptRail.js";
 
 // See change: add-chat-prompt-rail (test-plan F1, F2, F3, F5, P2).
@@ -32,13 +32,13 @@ function Harness({ rows, model, onJump }: { rows: ChatMessage[]; model: PromptRa
   const getView = React.useCallback(() => view, []);
   const rowsRef = React.useRef(rows);
   rowsRef.current = rows;
-  const getPreview = React.useCallback((i: number) => promptPreview(rowsRef.current, model, i), [model]);
+  const getRows = React.useCallback(() => rowsRef.current, []);
   const onUserScroll = React.useCallback(() => {}, []);
   return (
     <>
       <div ref={scroller} />
       <textarea aria-label="composer" />
-      <PromptRail model={model} scrollerRef={scroller} getView={getView} getPreview={getPreview} onJump={onJump as never} onUserScroll={onUserScroll} />
+      <PromptRail model={model} scrollerRef={scroller} getView={getView} getRows={getRows} onJump={onJump as never} onUserScroll={onUserScroll} />
     </>
   );
 }

@@ -64,7 +64,7 @@ Requirement names are shortened from `specs/chat-prompt-rail/spec.md`. "Choosing
 
 - Requirements covered: 8/8, plus the `token-stats-bar` delta
 - Scenarios by class: edge 11 · perf 2 · frontend 19 · error 2
-- Scenarios by level: L1 19 · L2 0 · L3 14
+- Scenarios by level: L1 20 · L2 0 · L3 13
 - Scenarios by disposition: automated 33 · manual-only 1
 
 ## New infra needed

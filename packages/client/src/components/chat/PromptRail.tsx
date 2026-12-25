@@ -3,17 +3,9 @@ import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/Lay
 import { mdiChevronDown, mdiChevronUp } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import React, { type RefObject, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import {
-  type PromptPreview,
-  type PromptRailItem,
-  type PromptRailModel,
-  type RailPosition,
-  type RailView,
-  railIndexFromPointer,
-  railMarkCount,
-  railMarkOf,
-  resolveRailPosition,
-} from "../../lib/chat/prompt-rail.js";
+import type { BurstItem } from "../../lib/chat/group-tool-bursts.js";
+import type { PromptRailItem, PromptRailModel, RailView } from "../../lib/chat/prompt-rail.js";
+import { type PromptPreview, promptPreview, type RailPosition, railIndexFromPointer, railMarkCount, railMarkOf, resolveRailPosition } from "../../lib/chat/prompt-rail-view.js";
 import { t } from "../../lib/i18n/i18n.js";
 
 /**
@@ -30,11 +22,12 @@ export interface PromptRailHandle {
   refresh: () => void;
 }
 
-interface Props {
+export interface PromptRailProps {
   model: PromptRailModel;
   scrollerRef: RefObject<HTMLElement | null>;
   getView: () => RailView | null;
-  getPreview: (index: number) => PromptPreview | null;
+  /** Current display rows; read only when a preview opens. */
+  getRows: () => readonly BurstItem[];
   onJump: (key: string, kind: PromptRailItem["kind"]) => void;
   /** The wheel over the rail scrolls the transcript, like a wheel over the text. */
   onUserScroll: () => void;
@@ -149,7 +142,7 @@ function PreviewText({ item, preview, replyId, number, count }: { item: PromptRa
 }
 
 /** Where the reader is among the prompts. At most one read per frame; state only when it changed. */
-function useRailPosition(model: PromptRailModel, scrollerRef: Props["scrollerRef"], getView: Props["getView"]) {
+function useRailPosition(model: PromptRailModel, scrollerRef: PromptRailProps["scrollerRef"], getView: PromptRailProps["getView"]) {
   const [position, setPosition] = useState<RailPosition>(NOWHERE);
   const modelRef = useRef(model);
   modelRef.current = model;
@@ -177,7 +170,7 @@ function useRailPosition(model: PromptRailModel, scrollerRef: Props["scrollerRef
   return { position, refresh };
 }
 
-function usePaneHeight(scrollerRef: Props["scrollerRef"]): number {
+function usePaneHeight(scrollerRef: PromptRailProps["scrollerRef"]): number {
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -192,7 +185,7 @@ function usePaneHeight(scrollerRef: Props["scrollerRef"]): number {
   return height;
 }
 
-function PromptRailInner({ model, scrollerRef, getView, getPreview, onJump, onUserScroll, ref }: Props & { ref?: React.Ref<PromptRailHandle> }) {
+function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserScroll, ref }: PromptRailProps & { ref?: React.Ref<PromptRailHandle> }) {
   const { items } = model;
   const id = useId();
   const navRef = useRef<HTMLElement>(null);
@@ -260,7 +253,7 @@ function PromptRailInner({ model, scrollerRef, getView, getPreview, onJump, onUs
   };
 
   const activeItem = open && active !== null ? items[active] : null;
-  const preview = activeItem?.kind === "prompt" && active !== null ? getPreview(active) : null;
+  const preview = activeItem?.kind === "prompt" && active !== null ? promptPreview(getRows(), model, active) : null;
   const promptNumber = active === null ? 0 : items.slice(0, active + 1).filter((i) => i.kind === "prompt").length;
   const promptCount = items.filter((i) => i.kind === "prompt").length;
   const activeTop = active === null || items.length < 2 ? 0 : (active / (items.length - 1)) * height;

@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "../event-reducer.js";
 import { createHistoryGapRow } from "../history-gap.js";
-import {
-  derivePromptRail,
-  holdsPlace,
-  promptPreview,
-  promptRowKey,
-  railIndexFromPointer,
-  railMarkCount,
-  railMarkOf,
-  resolveRailPosition,
-} from "../prompt-rail.js";
+import { derivePromptRail, holdsPlace, promptRowKey } from "../prompt-rail.js";
+import { promptPreview, railIndexFromPointer, railMarkCount, railMarkOf, resolveRailPosition } from "../prompt-rail-view.js";
 
 // See change: add-chat-prompt-rail (test-plan E1-E9).
 

@@ -42,7 +42,7 @@ import {
 import { JumpLoop, type JumpTarget } from "../../lib/chat/jump-loop.js";
 import { type ArrivalInput, type ArrivalToolRow, ArrivalTracker, BULK_ARRIVAL_LIMIT, NO_ARRIVALS, sameDecision } from "../../lib/chat/live-arrival.js";
 import { derivePendingFreeFloating } from "../../lib/chat/pending-free-floating.js";
-import { derivePromptRail, findPromptRow, holdsPlace, type PromptRailModel, promptPreview, promptRowKey, type RailView } from "../../lib/chat/prompt-rail.js";
+import { derivePromptRail, findPromptRow, holdsPlace, type PromptRailModel, promptRowKey, type RailView } from "../../lib/chat/prompt-rail.js";
 import { computeAnchorCorrection } from "../../lib/chat/selection-anchor.js";
 import { splitTopLevelBlocks } from "../../lib/chat/split-markdown-blocks.js";
 import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
@@ -73,8 +73,9 @@ import { Toast, useToast } from "../primitives/Toast.js";
 import { RetriedErrorBadge } from "../session/RetriedErrorBadge.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { ChatEnter } from "./ChatEnter.js";
+import { LazyPromptRail } from "./lazy-prompt-rail.js";
 import { normalizeSteering, PendingSteerCard, PendingSteerClearAll } from "./PendingSteerCard.js";
-import { PromptRail, type PromptRailHandle } from "./PromptRail.js";
+import type { PromptRailHandle } from "./PromptRail.js";
 import { TrailingEdge } from "./TrailingEdge.js";
 
 // D2/D3b (change: add-lazy-terminal-diff-bootstrap): the inline terminal card is
@@ -1760,10 +1761,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
   const onRailJump = useCallback((key: string, kind: "prompt" | "gap") => {
     jumpToRowRef.current(key, kind === "gap" ? GAP_ROW_TOP_GAP : PROMPT_TOP_GAP);
   }, []);
-  const getRailPreview = useCallback((index: number) => {
-    const model = railModelRef.current;
-    return model ? promptPreview(displayRowsRef.current, model, index) : null;
-  }, []);
+  const getRailRows = useCallback(() => displayRowsRef.current, []);
 
   // Rail visibility. Measured on the wrapper, not the padded scroller, so the
   // gutter cannot toggle itself; the wrapper remounts on a session switch.
@@ -3141,7 +3139,9 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
       </button>
     )}
     {showRail && railModel && (
-      <PromptRail ref={railRef} model={railModel} scrollerRef={scrollRef} getView={getRailView} getPreview={getRailPreview} onJump={onRailJump} onUserScroll={cancelDescent} />
+      <Suspense fallback={null}>
+        <LazyPromptRail ref={railRef} model={railModel} scrollerRef={scrollRef} getView={getRailView} getRows={getRailRows} onJump={onRailJump} onUserScroll={cancelDescent} />
+      </Suspense>
     )}
     {showScrollTopButton && (
       <button
