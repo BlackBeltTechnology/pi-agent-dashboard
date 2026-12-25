@@ -39,9 +39,9 @@ jobs:
     outputs:
       has_real_process: ${{ steps.select.outputs.has_real_process }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -51,7 +51,7 @@ jobs:
         run: node scripts/select-affected-tests.mjs --full --include-slow-tier --shards 8 --reason "nightly ${{ github.event_name }}" --out selection.json
       - name: Upload test selection
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-selection
           overwrite: true
@@ -68,17 +68,17 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: test-selection
       - name: Read shard assignment
         id: shard
         run: node scripts/test-selection/assigned.mjs selection.json "unit-${{ matrix.shard }}" assigned.txt
       - if: steps.shard.outputs.empty != 'true'
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
       - if: steps.shard.outputs.empty != 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -106,13 +106,13 @@ jobs:
         if: steps.pool.outputs.chromium == 'true'
         run: npx playwright install chromium --with-deps
       - if: steps.pool.outputs.pytest == 'true'
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v7
       - name: Install ffmpeg (pytest wrappers)
         if: steps.pool.outputs.pytest == 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # `run-pytest.ts` points UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR under os.tmpdir()/pi-uv-cache (HOME is per-run).
       - if: steps.pool.outputs.pytest == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.pool.outputs.uv_cache }}
           key: pi-uv-${{ runner.os }}-${{ hashFiles('packages/music-production/requirements-core.txt', 'packages/omni-embed/requirements-core.txt') }}
@@ -124,7 +124,7 @@ jobs:
         run: |
           node -e "const fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto');const m=/integrity:\s*\x22(sha512-[^\x22]+)\x22/.exec(fs.readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}fs.appendFileSync(process.env.GITHUB_OUTPUT,'dir='+path.join(os.tmpdir(),'pi-blender-wasm-test-cache')+'\n'+'key='+crypto.createHash('sha256').update(m[1]).digest('hex').slice(0,16)+'\n')"
       - if: steps.pool.outputs.blender == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ steps.blender-cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
@@ -154,7 +154,7 @@ jobs:
         run: node scripts/test-selection/verify-executed.mjs selection.json "unit-${{ matrix.shard }}" test-results/vitest.json
       - name: Upload vitest JSON report
         if: always() && steps.shard.outputs.empty != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-report-unit-${{ matrix.shard }}
           overwrite: true
@@ -168,15 +168,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: test-selection
       - name: Read assignment
         id: files
         run: node scripts/test-selection/assigned.mjs selection.json real-process assigned.txt
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -189,7 +189,7 @@ jobs:
         run: node scripts/test-selection/verify-executed.mjs selection.json real-process test-results/vitest-real-process.json
       - name: Upload vitest JSON report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-report-real-process
           overwrite: true
@@ -204,12 +204,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: test-selection
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -220,7 +220,7 @@ jobs:
         run: node scripts/test-selection/verify-executed.mjs selection.json ci-scenarios test-results/vitest.json
       - name: Upload vitest JSON report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-report-ci-scenarios
           overwrite: true
@@ -250,15 +250,15 @@ jobs:
     env:
       PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: test-selection
       - name: Read assignment
         id: files
         run: node scripts/test-selection/assigned.mjs selection.json budget assigned.txt
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -274,7 +274,7 @@ jobs:
         run: |
           echo "dir=$(node -p "require('path').join(require('os').tmpdir(), 'pi-blender-wasm-test-cache')")" >> "$GITHUB_OUTPUT"
           node -e "const m=/integrity:\s*\"(sha512-[^\"]+)\"/.exec(require('fs').readFileSync('packages/blender/src/pin.ts','utf8'));if(!m){console.error('pin integrity not found');process.exit(1)}console.log('key='+require('crypto').createHash('sha256').update(m[1]).digest('hex').slice(0,16))" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.blender-cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
@@ -288,7 +288,7 @@ jobs:
         run: node scripts/test-selection/verify-executed.mjs selection.json budget test-results/vitest.json
       - name: Upload vitest JSON report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vitest-report-budget
           overwrite: true
@@ -307,22 +307,22 @@ jobs:
     timeout-minutes: 10
     steps:
       # Full history: the anchor must be an ancestor of this commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
       # A night where every job died before uploading has NO report artifact;
       # the reporter must still run and name each job as "no report".
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: vitest-report-*
           path: reports
       # Attempt >= 2 reads the first attempt's record. A failed download leaves
       # no file, which the reporter turns into a red run (D7).
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: github.run_attempt > 1
         continue-on-error: true
         with:
@@ -338,7 +338,7 @@ jobs:
       # and by attempt 2. Kept 30 days to cover a late manual re-run.
       - name: Upload the first-attempt record
         if: always() && github.run_attempt == 1
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nightly-attempt-1
           overwrite: true
@@ -347,7 +347,7 @@ jobs:
           if-no-files-found: ignore
       - name: Upload refreshed timings
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-timings
           overwrite: true

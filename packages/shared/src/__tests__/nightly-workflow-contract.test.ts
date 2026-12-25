@@ -371,9 +371,9 @@ describe("nightly.yml — release-rehearsal contract (schedule-release-rehearsal
   it("RRAM #E27: a callee upload without the exact release-mode if fails naming the upload step", () => {
     const { nightly, callees } = real();
     const callee = callees["_runtime-asset.yml"];
-    const gate = "        if: inputs.registry_url == ''\n        uses: actions/upload-artifact@v4\n";
-    fires(nightly, withCallee(callees, mut(callee, gate, "        if: always()\n        uses: actions/upload-artifact@v4\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
-    fires(nightly, withCallee(callees, mut(callee, gate, "        uses: actions/upload-artifact@v4\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
+    const gate = "        if: inputs.registry_url == ''\n        uses: actions/upload-artifact@v7\n";
+    fires(nightly, withCallee(callees, mut(callee, gate, "        if: always()\n        uses: actions/upload-artifact@v7\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
+    fires(nightly, withCallee(callees, mut(callee, gate, "        uses: actions/upload-artifact@v7\n")), /Upload runtime asset \(release\)\): upload step must be gated/);
   });
 
   it("RRAM #E28: continue-on-error or any shell override in the callee fails naming the step", () => {

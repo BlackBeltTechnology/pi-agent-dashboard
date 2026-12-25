@@ -460,9 +460,8 @@ describe("workflow token + cache contract", () => {
 
 // ── Node version pin (change: raise-node-floor-to-26, test-plan #E17) ─────────
 // Every workflow `node-version` (setup-node `with:` keys AND matrix values) is
-// 26 or 26.x. The marketing-site workflows never run the dashboard and keep
-// their own pin.
-const NODE_PIN_EXEMPT = new Set(["deploy-site.yml", "sync-release-version.yml"]);
+// 26 or 26.x, marketing-site workflows included: deploy-site installs the root
+// workspace, whose `engines.node` is >=26.
 
 /** Every literal `node-version` value in a workflow source (expressions skipped, `[a, b]` flattened). */
 function nodeVersionPins(src: string): string[] {
@@ -477,11 +476,10 @@ function nodeVersionPins(src: string): string[] {
 }
 
 describe("workflow node-version pins (Node 26 only)", () => {
-  it("every non-exempt workflow pins node-version 26 or 26.x", () => {
+  it("every workflow pins node-version 26 or 26.x", () => {
     const bad: string[] = [];
     let seen = 0;
     for (const f of fs.readdirSync(WORKFLOWS_DIR).filter((n) => /\.ya?ml$/.test(n))) {
-      if (NODE_PIN_EXEMPT.has(f)) continue;
       for (const v of nodeVersionPins(fs.readFileSync(path.join(WORKFLOWS_DIR, f), "utf8"))) {
         seen++;
         if (!/^26(\.\d+){0,2}$/.test(v)) bad.push(`${f}: node-version ${v}`);

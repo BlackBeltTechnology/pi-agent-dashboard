@@ -53,7 +53,7 @@ jobs:
       # poisoning path (workflow-token-cache-contract). check-frames.mjs below
       # fails on any un-hydrated pointer, leaked value or over-budget frame.
       # See changes: add-end-user-docs, add-public-docs-animated-tutorials.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: false
 
@@ -61,15 +61,15 @@ jobs:
         working-directory: .
         run: git lfs pull --include "packages/docs-site/frames/**"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: "22"
+          node-version: 26
 
       # pnpm for the ROOT workspace install below (the neutral shell). site/
       # itself has NO dependencies since it became a hand-written static page:
       # no npm ci, no astro build, no type check, no bundle budget (there is
       # no bundle). `npm run build` is a copy + reference check.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
 
       # --strict: a [[placeholder]] left in privacy.html / terms.html fails the
       # deploy (Google verification reads the live policy pages).
@@ -142,14 +142,14 @@ jobs:
         run: echo "${{ github.sha }}" > site/dist/deploy-sha.txt
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
         with:
           # Auto-enable Pages on first run if not already configured in
           # repo settings. Requires `permissions: pages: write` (already set).
           enablement: true
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist
 
@@ -162,4 +162,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -192,12 +192,12 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           # '' disables setup-node restore AND save (main.ts: `cache && ...`).
@@ -1131,7 +1131,7 @@ jobs:
         run: node packages/electron/scripts/verify-update-gate-scope.mjs packages/electron/out/make ${{ matrix.platform }}
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: electron-${{ matrix.platform }}-${{ matrix.arch }}${{ inputs.artifact_name_suffix }}
           path: packages/electron/out/make/**/*
