@@ -69,8 +69,7 @@ function runScript(fx, env = process.env) {
   return sh(fx, process.execPath, [SCRIPT], { ...env, NIGHTLY_VERSION: fx.version, REGISTRY: fx.registry });
 }
 
-/** Every workspace cross-ref specifier recorded under pnpm-lock.yaml `importers:`. */
-function workspaceCrossRefs(fx) {
+function workspaceNames(fx) {
   const names = new Set();
   for (const d of readdirSync(join(fx.dir, "packages"), { withFileTypes: true })) {
     if (!d.isDirectory()) continue;
@@ -80,18 +79,33 @@ function workspaceCrossRefs(fx) {
       // not a package
     }
   }
+  return names;
+}
+
+/** Every workspace cross-ref specifier recorded under pnpm-lock.yaml `importers:`. */
+function workspaceCrossRefs(fx) {
+  const names = workspaceNames(fx);
   const refs = [];
   let inImporters = false;
+  let importer = null;
   let dep = null;
   for (const line of readFileSync(join(fx.dir, "pnpm-lock.yaml"), "utf8").split("\n")) {
     if (/^\S/.test(line)) inImporters = line.startsWith("importers:");
     if (!inImporters) continue;
+    const i = /^ {2}'?([^':\s]+)'?:\s*$/.exec(line);
+    if (i) importer = i[1];
     const d = /^ {6}'?([^':]+)'?:\s*$/.exec(line);
     if (d) dep = d[1];
     const s = /^ {8}specifier:\s*(.+?)\s*$/.exec(line);
-    if (s && dep && names.has(dep)) refs.push({ dep, specifier: s[1] });
+    if (s && dep && names.has(dep)) refs.push({ importer, dep, specifier: s[1] });
   }
   return refs;
+}
+
+/** `^version`, except `tix`, which pins exactly its own version of `tix-api`. See change: ticket-handler-cli (D1). */
+function expectedSpecifier(ref, version) {
+  const exact = ref.importer === "packages/tix" && ref.dep === "@blackbelt-technology/tix-api";
+  return exact ? version : `^${version}`;
 }
 
 afterAll(() => {
@@ -120,7 +134,7 @@ describe("nightly-verdaccio-publish standalone (real run)", () => {
       expect(out).toContain(`${GATE_LINE} ^${fx.version}`);
       const refs = workspaceCrossRefs(fx);
       expect(refs.length).toBeGreaterThan(0);
-      for (const ref of refs) expect(ref.specifier, ref.dep).toBe(`^${fx.version}`);
+      for (const ref of refs) expect(ref.specifier, `${ref.importer} → ${ref.dep}`).toBe(expectedSpecifier(ref, fx.version));
       // Step (e) targets a closed port: fails there, after the gate.
       expect(r.status).not.toBe(0);
       expect(out).not.toContain("✓ Published");
@@ -142,7 +156,7 @@ describe("nightly-verdaccio-publish standalone (real run)", () => {
       }
       const r = runScript(fx);
       expect(`${r.stdout}${r.stderr}`).toContain(`${GATE_LINE} ^${fx.version}`);
-      for (const ref of workspaceCrossRefs(fx)) expect(ref.specifier, ref.dep).toBe(`^${fx.version}`);
+      for (const ref of workspaceCrossRefs(fx)) expect(ref.specifier, `${ref.importer} → ${ref.dep}`).toBe(expectedSpecifier(ref, fx.version));
     },
     TIMEOUT_MS,
   );
