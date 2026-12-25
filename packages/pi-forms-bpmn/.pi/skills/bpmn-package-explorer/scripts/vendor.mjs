@@ -27,7 +27,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
+  cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -233,7 +233,7 @@ function rebuildIn(tmp, esbuild) {
   writeFileSync(join(tmp, 'package.json'), '{ "private": true }\n');
   execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--save-exact', ...spec], { cwd: tmp, stdio: 'inherit' });
 
-  // Bundle in the workspace first, so a failed build leaves the assets untouched.
+  // Bundle and stage in the workspace first, so a failure leaves the assets untouched.
   const bundle = (name, source, ...extra) => {
     writeFileSync(join(tmp, `${name}.entry.mjs`), source);
     execFileSync(esbuild, [`${name}.entry.mjs`, '--bundle', '--format=esm', '--platform=node', `--target=node${PINS.nodeFloor}`,
@@ -249,12 +249,8 @@ function rebuildIn(tmp, esbuild) {
   bundle('yaml.mjs', "export { parse, parseDocument, Document, stringify } from 'yaml';\n",
     '--banner:js=import { createRequire as __cr } from "module"; const require = __cr(import.meta.url);');
 
-  // Clear first, so files dropped upstream do not linger.
-  for (const d of VENDORED_DIRS) {
-    rmSync(join(ASSETS, d), { recursive: true, force: true });
-    mkdirSync(join(ASSETS, d));
-  }
-  const copy = (from, to) => cpSync(join(tmp, 'node_modules', from), join(ASSETS, to), { recursive: true });
+  const stage = join(tmp, 'stage');
+  const copy = (from, to) => cpSync(join(tmp, 'node_modules', from), join(stage, to), { recursive: true });
   copy('bpmn-js/dist/bpmn-navigated-viewer.production.min.js', 'bpmn-js/bpmn-navigated-viewer.production.min.js');
   copy('bpmn-js/dist/assets/diagram-js.css', 'bpmn-js/diagram-js.css');
   copy('bpmn-js/dist/assets/bpmn-js.css', 'bpmn-js/bpmn.css');
@@ -265,7 +261,12 @@ function rebuildIn(tmp, esbuild) {
     copy(`dmn-js/dist/assets/${css}`, `dmn-js/${css}`);
   }
   copy('dmn-js/dist/assets/dmn-font', 'dmn-js/dmn-font');
-  for (const lib of ['bpmn-pipeline.mjs', 'yaml.mjs']) copyFileSync(join(tmp, lib), join(ASSETS, 'lib', lib));
+  for (const lib of ['bpmn-pipeline.mjs', 'yaml.mjs']) cpSync(join(tmp, lib), join(stage, 'lib', lib));
+  // Replace whole dirs, so files dropped upstream do not linger.
+  for (const d of VENDORED_DIRS) {
+    rmSync(join(ASSETS, d), { recursive: true, force: true });
+    cpSync(join(stage, d), join(ASSETS, d), { recursive: true });
+  }
 
   const lock = JSON.parse(readFileSync(join(tmp, 'package-lock.json'), 'utf8')).packages;
   const nodeInputs = Object.fromEntries(Object.keys(PINS.node).map((pkg) => [pkg, lock[`node_modules/${pkg}`].integrity]));

@@ -83,7 +83,7 @@ await t('vendor: a stale HASHES.nodeInputs entry fails, naming the package', () 
   assertFails(verifyCopy((dir) => {
     const p = join(dir, 'scripts/vendor.mjs');
     writeFileSync(p, readFileSync(p, 'utf8').replace('  nodeInputs: {\n', "  nodeInputs: {\n    'dropped-pkg': 'sha512-x',\n"));
-  }), 'dropped-pkg');
+  }), 'dropped-pkg: in HASHES.nodeInputs but not pinned');
 });
 await t('vendor: a missing VENDORED.md fails without a stack trace', () => {
   const r = verifyCopy((dir) => rmSync(join(dir, 'assets/VENDORED.md')));
