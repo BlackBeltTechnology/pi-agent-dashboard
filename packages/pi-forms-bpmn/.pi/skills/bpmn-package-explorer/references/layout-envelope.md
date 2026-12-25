@@ -103,3 +103,24 @@ straddling its host border, and artifact shapes (`textAnnotation`, `group`,
 A DI-less file read from disk is laid out and then verified **strict**, because
 the geometry about to exist is this run's own; if it contains a rejected
 construct it is refused rather than laid out.
+
+## Re-vendor record
+
+One entry per re-vendor: the baseline diff taken before accepting it.
+
+### `revendor-bpmn-assets`
+
+`bpmn-moddle` 10.1.0 → 10.4.0, `moddle-xml` 12.1.0 → 13.0.0, `saxen` 11.1.1 →
+11.2.0, `yaml` 2.9.0 → 2.9.1, `esbuild` 0.24.0 → 0.28.2, `bpmn-js` 18.24.0 →
+18.33.1, `dmn-js` 17.10.1 → 18.2.0. `bpmn-auto-layout` stays at 1.3.0.
+
+| compared, before vs after | difference | cause |
+|---|---|---|
+| `fixtures.mjs` output (24 fixtures + 17 allow-listed constructs) | none | — |
+| laid-out XML of the 18 fixtures without DI | none | — |
+| parse → serialise round-trip of all 24 fixtures, plus two namespace-heavy documents | none | — |
+| demo package from `generate-cli.mjs`, and its `package.yaml` through `parse` → `stringify` | `generatedAt` only | timestamp |
+| BPMN render | none, pixel-identical | — |
+| DRD render | about 100 pixels at the edges of the drill-down markers and the definitions box | `dmn-js` stylesheet (upstream design change) |
+| decision-table render | lighter table borders | `dmn-js` theme tokens (upstream design change) |
+| browser console | the Inferno development-build notice is gone | `dmn-js` 18 bundle |

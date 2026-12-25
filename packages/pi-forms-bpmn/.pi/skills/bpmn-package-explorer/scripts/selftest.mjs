@@ -6,8 +6,8 @@
 //   node scripts/selftest.mjs
 
 import assert from 'node:assert/strict';
-import { t, report } from './harness.mjs';
 import { checkAuthored } from './envelope.mjs';
+import { report, t } from './harness.mjs';
 
 const D = 'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"';
 const codes = (xml) => checkAuthored(xml).diagnostics.map((d) => d.code);
@@ -54,4 +54,5 @@ await import('./selftest-manifest.mjs');
 await import('./selftest-guard.mjs');
 await import('./selftest-workflow.mjs');
 await import('./selftest-e2e.mjs');
+await import('./selftest-vendor.mjs');
 report();

@@ -701,14 +701,23 @@ function getter(getFn) {
     "enumerable": true
   };
 }
-function cloneNsMatrix(nsMatrix) {
-  var clone = /* @__PURE__ */ Object.create(null), key;
-  for (key in nsMatrix) {
-    clone[key] = nsMatrix[key];
+function setNsEntry(nsMatrix, changes, key, value) {
+  if (!(key in changes)) {
+    changes[key] = key in nsMatrix ? nsMatrix[key] : null;
   }
-  return clone;
+  nsMatrix[key] = value;
 }
-var NAME_CACHE = Symbol("nameCache");
+function restoreNsMatrix(nsMatrix, changes) {
+  var key, value;
+  for (key in changes) {
+    value = changes[key];
+    if (value === null) {
+      delete nsMatrix[key];
+    } else {
+      nsMatrix[key] = value;
+    }
+  }
+}
 function uriPrefix(prefix2) {
   return prefix2 + "$uri";
 }
@@ -741,7 +750,7 @@ function Parser(options) {
   var isNamespace = false;
   var returnError = null;
   var parseStop = false;
-  var nsMatrixStack, nsMatrix, nodeStack;
+  var nsChangesStack, nsMatrix, nodeStack;
   var nsUriToPrefix;
   function handleError(err) {
     if (!(err instanceof Error)) {
@@ -814,7 +823,7 @@ function Parser(options) {
     return this;
   };
   function resetState() {
-    nsMatrixStack = isNamespace ? [] : null;
+    nsChangesStack = isNamespace ? [] : null;
     nsMatrix = isNamespace ? buildNsMatrix(nsUriToPrefix) : null;
     nodeStack = [];
     getContext = noopGetContext;
@@ -866,8 +875,8 @@ function Parser(options) {
     parseStop = true;
   };
   function parse(xml2, streaming2 = false) {
-    var elNameCache = null, elNameCacheMatrix = null;
-    var _nsMatrix, anonymousNsCount = 0, tagStart = false, tagEnd = false, i = 0, j = 0, x, y, q, w, v, xmlns, elementName, _elementName, elementProxy;
+    var elNameCache = null;
+    var nsChanges, nsSnapshot, anonymousNsCount = 0, tagStart = false, tagEnd = false, i = 0, j = 0, x, y, q, w, v, xmlns, elementName, _elementName, elementProxy;
     var attrsString = "", attrsStart = 0, cachedAttrs;
     function normalizeAttrName(name2, defaultAlias) {
       var w2 = name2.indexOf(":");
@@ -885,7 +894,7 @@ function Parser(options) {
       if (cachedAttrs !== null) {
         return cachedAttrs;
       }
-      var nsUri, nsUriPrefix, defaultAlias = isNamespace && nsMatrix["xmlns"], attrList = isNamespace && maybeNS ? [] : null, i2 = attrsStart, s = attrsString, l = s.length, hasNewMatrix, newalias, value, alias, name2, attrs = {}, seenAttrs = /* @__PURE__ */ new Set(), skipAttr, w2, j2;
+      var nsUri, nsUriPrefix, defaultAlias = isNamespace && nsMatrix["xmlns"], attrList = isNamespace && maybeNS ? [] : null, i2 = attrsStart, s = attrsString, l = s.length, newalias, value, alias, name2, attrs = {}, seenAttrs = /* @__PURE__ */ new Set(), skipAttr, w2, j2;
       parseAttr:
         for (; i2 < l; i2++) {
           skipAttr = false;
@@ -959,6 +968,9 @@ function Parser(options) {
           if (!skipAttr) {
             value = s.substring(i2, j2);
           }
+          if (name2 === "xmlns:xml" && value !== "http://www.w3.org/XML/1998/namespace") {
+            handleError("illegal value of xmlns:xml");
+          }
           i2 = j2;
           for (; j2 + 1 < l; j2++) {
             w2 = s.charCodeAt(j2 + 1);
@@ -1000,16 +1012,17 @@ function Parser(options) {
                 nsUriToPrefix[nsUri] = alias;
               }
               if (nsMatrix[newalias] !== alias) {
-                if (!hasNewMatrix) {
-                  nsMatrix = cloneNsMatrix(nsMatrix);
-                  hasNewMatrix = true;
+                if (!nsChanges) {
+                  nsChanges = /* @__PURE__ */ Object.create(null);
                 }
-                nsMatrix[newalias] = alias;
+                elNameCache = null;
+                nsSnapshot = null;
+                setNsEntry(nsMatrix, nsChanges, newalias, alias);
                 if (newalias === "xmlns") {
-                  nsMatrix[uriPrefix(alias)] = nsUri;
+                  setNsEntry(nsMatrix, nsChanges, uriPrefix(alias), nsUri);
                   defaultAlias = alias;
                 }
-                nsMatrix[nsUriPrefix] = nsUri;
+                setNsEntry(nsMatrix, nsChanges, nsUriPrefix, nsUri);
               }
               attrs[name2] = value;
               continue;
@@ -1081,7 +1094,10 @@ function Parser(options) {
         }),
         "attrs": getter(getAttrs),
         "ns": getter(function() {
-          return nsMatrix;
+          if (!nsSnapshot) {
+            nsSnapshot = Object.assign(/* @__PURE__ */ Object.create(null), nsMatrix);
+          }
+          return nsSnapshot;
         })
       });
     }
@@ -1262,11 +1278,8 @@ function Parser(options) {
         }
       }
       if (isNamespace) {
-        _nsMatrix = nsMatrix;
         if (tagStart) {
-          if (!tagEnd) {
-            nsMatrixStack.push(_nsMatrix);
-          }
+          nsChanges = null;
           if (cachedAttrs === null) {
             if (maybeNS = x.indexOf("xmlns", q) !== -1) {
               attrsStart = q;
@@ -1275,14 +1288,13 @@ function Parser(options) {
               maybeNS = false;
             }
           }
+          if (!tagEnd) {
+            nsChangesStack.push(nsChanges);
+          }
         }
         _elementName = elementName;
-        if (elNameCacheMatrix !== nsMatrix) {
-          elNameCache = nsMatrix[NAME_CACHE];
-          if (elNameCache === void 0) {
-            elNameCache = nsMatrix[NAME_CACHE] = /* @__PURE__ */ Object.create(null);
-          }
-          elNameCacheMatrix = nsMatrix;
+        if (elNameCache === null) {
+          elNameCache = /* @__PURE__ */ Object.create(null);
         }
         var _cachedName = elNameCache[elementName];
         if (_cachedName !== void 0) {
@@ -1327,9 +1339,13 @@ function Parser(options) {
         }
         if (isNamespace) {
           if (!tagStart) {
-            nsMatrix = nsMatrixStack.pop();
-          } else {
-            nsMatrix = _nsMatrix;
+            nsChanges = nsChangesStack.pop();
+          }
+          if (nsChanges) {
+            restoreNsMatrix(nsMatrix, nsChanges);
+            nsChanges = null;
+            elNameCache = null;
+            nsSnapshot = null;
           }
         }
       }
@@ -1387,7 +1403,7 @@ function getModdleDescriptor(element) {
 }
 function Context(options) {
   assign(this, options);
-  this.elementsById = {};
+  this.elementsById = /* @__PURE__ */ Object.create(null);
   this.references = [];
   this.warnings = [];
   this.addReference = function(reference) {
@@ -1874,8 +1890,27 @@ Namespaces.prototype.mapDefaultPrefixes = function(defaultPrefixMap) {
 Namespaces.prototype.defaultUriByPrefix = function(prefix2) {
   return this.defaultPrefixMap[prefix2];
 };
+Namespaces.prototype.resolve = function(fn) {
+  var scope = this;
+  while (scope) {
+    var resolved = fn(scope);
+    if (resolved) {
+      return resolved;
+    }
+    scope = scope.parent;
+  }
+};
+Namespaces.prototype.eachScope = function(fn) {
+  var scope = this;
+  while (scope) {
+    fn(scope);
+    scope = scope.parent;
+  }
+};
 Namespaces.prototype.byUri = function(uri2) {
-  return this.uriMap[uri2] || this.parent && this.parent.byUri(uri2);
+  return this.resolve(function(scope) {
+    return scope.uriMap[uri2];
+  });
 };
 Namespaces.prototype.add = function(ns, isWellknown) {
   this.uriMap[ns.uri] = ns;
@@ -1887,7 +1922,10 @@ Namespaces.prototype.add = function(ns, isWellknown) {
   this.mapPrefix(ns.prefix, ns.uri);
 };
 Namespaces.prototype.uriByPrefix = function(prefix2) {
-  return this.prefixMap[prefix2 || "xmlns"] || this.parent && this.parent.uriByPrefix(prefix2);
+  var key = prefix2 || "xmlns";
+  return this.resolve(function(scope) {
+    return scope.prefixMap[key];
+  });
 };
 Namespaces.prototype.mapPrefix = function(prefix2, uri2) {
   this.prefixMap[prefix2 || "xmlns"] = uri2;
@@ -1898,10 +1936,10 @@ Namespaces.prototype.getNSKey = function(ns) {
 Namespaces.prototype.logUsed = function(ns) {
   var uri2 = ns.uri;
   var nsKey = this.getNSKey(ns);
-  this.used[nsKey] = this.byUri(uri2);
-  if (this.parent) {
-    this.parent.logUsed(ns);
-  }
+  var resolved = this.byUri(uri2);
+  this.eachScope(function(scope) {
+    scope.used[nsKey] = resolved;
+  });
 };
 Namespaces.prototype.getUsed = function(ns) {
   var allNs = [].concat(this.wellknown, this.custom);
@@ -1943,7 +1981,7 @@ function getNsAttrs(namespaces) {
     return ns.prefix !== "xml";
   }).map(function(ns) {
     var name2 = "xmlns" + (ns.prefix ? ":" + ns.prefix : "");
-    return { name: name2, value: ns.uri };
+    return { name: name2, value: escapeAttr(ns.uri) };
   });
 }
 function getElementNs(ns, descriptor) {
@@ -2020,7 +2058,7 @@ ReferenceSerializer.prototype.build = function(element) {
   return this;
 };
 ReferenceSerializer.prototype.serializeTo = function(writer) {
-  writer.appendIndent().append("<" + this.tagName + ">" + this.element.id + "</" + this.tagName + ">").appendNewLine();
+  writer.appendIndent().append("<" + this.tagName + ">" + escapeBody(this.element.id) + "</" + this.tagName + ">").appendNewLine();
 };
 function BodySerializer() {
 }
@@ -2050,16 +2088,20 @@ function ElementSerializer(parent, propertyDescriptor) {
   this.attrs = [];
   this.parent = parent;
   this.propertyDescriptor = propertyDescriptor;
+  this.context = parent && parent.context;
 }
 ElementSerializer.prototype.build = function(element) {
+  buildTree(this, element);
+  return this;
+};
+ElementSerializer.prototype.enter = function(element) {
   this.element = element;
   var elementDescriptor = element.$descriptor, propertyDescriptor = this.propertyDescriptor;
-  var otherAttrs, properties;
   var isGeneric = elementDescriptor.isGeneric;
   if (isGeneric) {
-    otherAttrs = this.parseGenericNsAttributes(element);
+    this.otherAttrs = this.parseGenericNsAttributes(element);
   } else {
-    otherAttrs = this.parseNsAttributes(element);
+    this.otherAttrs = this.parseNsAttributes(element);
   }
   if (propertyDescriptor) {
     this.ns = this.nsPropertyTagName(propertyDescriptor);
@@ -2068,14 +2110,14 @@ ElementSerializer.prototype.build = function(element) {
   }
   this.tagName = this.addTagName(this.ns);
   if (isGeneric) {
-    this.parseGenericContainments(element);
-  } else {
-    properties = getSerializableProperties(element);
-    this.parseAttributes(filterAttributes(properties));
-    this.parseContainments(filterContained(properties));
+    return this.collectGenericContainments(element);
   }
-  this.parseGenericAttributes(element, otherAttrs);
-  return this;
+  var properties = getSerializableProperties(element);
+  this.parseAttributes(filterAttributes(properties));
+  return this.collectContainments(filterContained(properties));
+};
+ElementSerializer.prototype.exit = function() {
+  this.parseGenericAttributes(this.element, this.otherAttrs);
 };
 ElementSerializer.prototype.nsTagName = function(descriptor) {
   var effectiveNs = this.logNamespaceUsed(descriptor.ns);
@@ -2113,17 +2155,28 @@ ElementSerializer.prototype.parseGenericNsAttributes = function(element) {
     ([key, value]) => ({ name: key, value })
   );
 };
-ElementSerializer.prototype.parseGenericContainments = function(element) {
-  var body = element.$body;
-  if (body) {
-    this.body.push(new BodySerializer().build({ type: "String" }, body));
-  }
-  var children = element.$children;
-  if (children) {
-    forEach(children, (child) => {
-      this.body.push(new ElementSerializer(this).build(child));
+ElementSerializer.prototype.collectGenericContainments = function(element) {
+  var self = this, children = [];
+  var bodyText = element.$body;
+  if (bodyText) {
+    children.push({
+      create: function() {
+        return new BodySerializer().build({ type: "String" }, bodyText);
+      }
     });
   }
+  var genericChildren = element.$children;
+  if (genericChildren) {
+    forEach(genericChildren, function(child) {
+      children.push({
+        create: function() {
+          return new ElementSerializer(self);
+        },
+        element: child
+      });
+    });
+  }
+  return children;
 };
 ElementSerializer.prototype.parseNsAttribute = function(element, name2, value) {
   var model = element.$model;
@@ -2165,54 +2218,70 @@ ElementSerializer.prototype.parseGenericAttributes = function(element, attribute
   forEach(attributes, function(attr) {
     try {
       self.addAttribute(self.nsAttributeName(attr.name), attr.value);
-    } catch (e) {
-      typeof console !== "undefined" && console.warn(
-        `missing namespace information for <${attr.name}=${attr.value}> on`,
+    } catch (error3) {
+      self.context.addWarning({
+        message: "missing namespace information for <" + attr.name + "=" + attr.value + ">",
         element,
-        e
-      );
+        property: attr.name,
+        value: attr.value,
+        error: error3
+      });
     }
   });
 };
-ElementSerializer.prototype.parseContainments = function(properties) {
-  var self = this, body = this.body, element = this.element;
+ElementSerializer.prototype.collectContainments = function(properties) {
+  var self = this, element = this.element, children = [];
   forEach(properties, function(p) {
     var value = element.get(p.name), isReference = p.isReference, isMany = p.isMany;
     if (!isMany) {
       value = [value];
     }
     if (p.isBody) {
-      body.push(new BodySerializer().build(p, value[0]));
+      children.push({
+        create: function() {
+          return new BodySerializer().build(p, value[0]);
+        }
+      });
     } else if (isSimple(p.type)) {
       forEach(value, function(v) {
-        body.push(new ValueSerializer(self.addTagName(self.nsPropertyTagName(p))).build(p, v));
+        children.push({
+          create: function() {
+            return new ValueSerializer(self.addTagName(self.nsPropertyTagName(p))).build(p, v);
+          }
+        });
       });
     } else if (isReference) {
       forEach(value, function(v) {
-        body.push(new ReferenceSerializer(self.addTagName(self.nsPropertyTagName(p))).build(v));
+        children.push({
+          create: function() {
+            return new ReferenceSerializer(self.addTagName(self.nsPropertyTagName(p))).build(v);
+          }
+        });
       });
     } else {
       var serialization = getSerialization(p);
       forEach(value, function(v) {
-        var serializer;
-        if (serialization) {
-          if (serialization === SERIALIZE_PROPERTY) {
-            serializer = new ElementSerializer(self, p);
-          } else {
-            serializer = new TypeSerializer(self, p, serialization);
-          }
-        } else {
-          serializer = new ElementSerializer(self);
-        }
-        body.push(serializer.build(v));
+        children.push({
+          create: function() {
+            if (serialization) {
+              if (serialization === SERIALIZE_PROPERTY) {
+                return new ElementSerializer(self, p);
+              }
+              return new TypeSerializer(self, p, serialization);
+            }
+            return new ElementSerializer(self);
+          },
+          element: v
+        });
       });
     }
   });
+  return children;
 };
 ElementSerializer.prototype.getNamespaces = function(local) {
-  var namespaces = this.namespaces, parent = this.parent, parentNamespaces;
+  var namespaces = this.namespaces;
   if (!namespaces) {
-    parentNamespaces = parent && parent.getNamespaces();
+    var parentNamespaces = this.getParentNamespaces();
     if (local || !parentNamespaces) {
       this.namespaces = namespaces = new Namespaces(parentNamespaces);
     } else {
@@ -2220,6 +2289,24 @@ ElementSerializer.prototype.getNamespaces = function(local) {
     }
   }
   return namespaces;
+};
+ElementSerializer.prototype.getParentNamespaces = function() {
+  if (this.parentNamespaces !== void 0) {
+    return this.parentNamespaces;
+  }
+  var scope = null, ancestor = this.parent;
+  while (ancestor) {
+    if (ancestor.namespaces) {
+      scope = ancestor.namespaces;
+      break;
+    }
+    if (ancestor.parentNamespaces !== void 0) {
+      scope = ancestor.parentNamespaces;
+      break;
+    }
+    ancestor = ancestor.parent;
+  }
+  return this.parentNamespaces = scope;
 };
 ElementSerializer.prototype.logNamespace = function(ns, wellknown, local) {
   var namespaces = this.getNamespaces(local);
@@ -2307,24 +2394,44 @@ ElementSerializer.prototype.serializeAttributes = function(writer) {
   });
 };
 ElementSerializer.prototype.serializeTo = function(writer) {
-  var firstBody = this.body[0], indent = firstBody && firstBody.constructor !== BodySerializer;
-  writer.appendIndent().append("<" + this.tagName);
-  this.serializeAttributes(writer);
-  writer.append(firstBody ? ">" : " />");
-  if (firstBody) {
-    if (indent) {
-      writer.appendNewLine().indent();
+  serializeTree(this, writer);
+};
+function serializeTree(root, writer) {
+  var stack = [{ serializer: root, index: 0, opened: false, indent: false }];
+  while (stack.length) {
+    var frame = stack[stack.length - 1], serializer = frame.serializer;
+    if (!frame.opened) {
+      var firstBody = serializer.body[0];
+      frame.indent = firstBody && firstBody.constructor !== BodySerializer;
+      writer.appendIndent().append("<" + serializer.tagName);
+      serializer.serializeAttributes(writer);
+      writer.append(firstBody ? ">" : " />");
+      frame.opened = true;
+      if (!firstBody) {
+        writer.appendNewLine();
+        stack.pop();
+        continue;
+      }
+      if (frame.indent) {
+        writer.appendNewLine().indent();
+      }
     }
-    forEach(this.body, function(b) {
-      b.serializeTo(writer);
-    });
-    if (indent) {
+    if (frame.index < serializer.body.length) {
+      var child = serializer.body[frame.index++];
+      if (child instanceof ElementSerializer) {
+        stack.push({ serializer: child, index: 0, opened: false, indent: false });
+      } else {
+        child.serializeTo(writer);
+      }
+      continue;
+    }
+    if (frame.indent) {
       writer.unindent().appendIndent();
     }
-    writer.append("</" + this.tagName + ">");
+    writer.append("</" + serializer.tagName + ">").appendNewLine();
+    stack.pop();
   }
-  writer.appendNewLine();
-};
+}
 function TypeSerializer(parent, propertyDescriptor, serialization) {
   ElementSerializer.call(this, parent, propertyDescriptor);
   this.serialization = serialization;
@@ -2383,25 +2490,71 @@ function FormatingWriter(out, format) {
     return this;
   };
 }
+function SerializationContext() {
+  this.warnings = [];
+  this.addWarning = function(warning) {
+    this.warnings.push(warning);
+  };
+}
 function Writer(options) {
   options = assign({ format: false, preamble: true }, options || {});
   function toXML(tree, writer) {
     var internalWriter = writer || new SavingWriter();
     var formatingWriter = new FormatingWriter(internalWriter, options.format);
-    if (options.preamble) {
-      formatingWriter.append(XML_PREAMBLE);
-    }
+    var context = new SerializationContext();
     var serializer = new ElementSerializer();
-    var model = tree.$model;
-    serializer.getNamespaces().mapDefaultPrefixes(getDefaultPrefixMappings(model));
-    serializer.build(tree).serializeTo(formatingWriter);
-    if (!writer) {
-      return internalWriter.value;
+    serializer.context = context;
+    try {
+      if (options.preamble) {
+        formatingWriter.append(XML_PREAMBLE);
+      }
+      var model = tree.$model;
+      serializer.getNamespaces().mapDefaultPrefixes(getDefaultPrefixMappings(model));
+      serializer.build(tree).serializeTo(formatingWriter);
+    } catch (error3) {
+      if (error3 instanceof Error) {
+        error3.warnings = context.warnings;
+      }
+      throw error3;
     }
+    if (writer) {
+      return {
+        warnings: context.warnings
+      };
+    }
+    return {
+      xml: internalWriter.value,
+      warnings: context.warnings
+    };
   }
   return {
     toXML
   };
+}
+function buildTree(rootSerializer, rootElement) {
+  var stack = [{
+    serializer: rootSerializer,
+    children: rootSerializer.enter(rootElement),
+    index: 0
+  }];
+  while (stack.length) {
+    var frame = stack[stack.length - 1];
+    if (frame.index >= frame.children.length) {
+      frame.serializer.exit();
+      stack.pop();
+      continue;
+    }
+    var child = frame.children[frame.index++];
+    var childSerializer = child.create();
+    frame.serializer.body.push(childSerializer);
+    if (child.element) {
+      stack.push({
+        serializer: childSerializer,
+        children: childSerializer.enter(child.element),
+        index: 0
+      });
+    }
+  }
 }
 function getDefaultPrefixMappings(model) {
   const nsMap = model.config && model.config.nsMap || {};
@@ -2439,7 +2592,8 @@ BpmnModdle.prototype.toXML = function(element, options) {
     try {
       var result = writer.toXML(element);
       return resolve({
-        xml: result
+        xml: result.xml,
+        warnings: result.warnings
       });
     } catch (err) {
       return reject(err);

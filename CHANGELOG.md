@@ -69,6 +69,10 @@ see [`docs/release-process.md`](docs/release-process.md).
 - **Default model follows role changes live** (#1358, extract-roles-from-core): with an `@role` Default model, switching preset or reassigning the role updates the Default model page and pickers in every open tab without a reload; `defaultModel` stays `@role`.
 - Role writes against a corrupt `~/.pi/agent/providers.json` are refused (the file is quarantined, `409`) instead of overwriting it with only the role keys and wiping provider credentials. Every role write (REST route or `update_roles`) leaves the file `0600` and fsyncs it. (extract-roles-from-core)
 
+### Security
+
+- **BPMN/DMN viewers and parsers re-vendored** (revendor-bpmn-assets): the `bpmn-package-explorer` skill ships `dmn-js` 18.2.0 (ReDoS GHSA-827x-p4p3-vpw8), `moddle-xml` 13.0.0 (GHSA-x3vc-q6mj-47vp, GHSA-7f6h-27xg-f2fh) and `bpmn-js` 18.33.1. `scripts/vendor.mjs` now checks the hash of every vendored file.
+
 ## [0.12.1] - 2026-12-05
 
 ### Added
