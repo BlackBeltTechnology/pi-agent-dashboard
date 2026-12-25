@@ -72,12 +72,12 @@ function stateFor(prefix: string) {
 function setup() {
   const ref = React.createRef<ChatViewHandle>();
   const states = { a: stateFor("a"), b: stateFor("b") };
-  const view = (id: "a" | "b") => <ThemeProvider><ChatView ref={ref} sessionId={id} state={states[id]} toolContext={{}} /></ThemeProvider>;
+  const view = (id: "a" | "b", spliceRev = 0) => <ThemeProvider><ChatView ref={ref} sessionId={id} state={states[id]} toolContext={{}} historySpliceRev={spliceRev} /></ThemeProvider>;
   const r = render(view("a"));
   runFrames(5);
   const scroller = () => r.getByTestId("chat-scroll-container");
   geometry.writes = [];
-  return { ref, scroller, showSession: (id: "a" | "b") => r.rerender(view(id)), ...r };
+  return { ref, scroller, showSession: (id: "a" | "b") => r.rerender(view(id)), spliceAbove: () => r.rerender(view("a", 1)), ...r };
 }
 /** Bubble of turn 5 = row 10, 12px below the scroller top. */
 const TURN_5 = 10 * ROW - 12;
@@ -116,6 +116,29 @@ describe("jump path", () => {
     runFrames(3);
     act(() => { input(scroller()); });
     geometry.writes = [];
+    runFrames(30);
+    expect(geometry.writes).toEqual([]);
+  });
+
+  it("keeps jumping while the user types a space in the composer", () => {
+    const { ref } = setup();
+    const composer = document.body.appendChild(document.createElement("textarea"));
+    geometry.drift = 7;
+    act(() => ref.current?.scrollToTurn(5));
+    fireEvent.keyDown(composer, { key: " " });
+    composer.remove();
+    geometry.writes = [];
+    runFrames(3);
+    expect(geometry.writes).toHaveLength(3);
+  });
+
+  it("does not re-aim a finished jump once the user has started to scroll", () => {
+    const { ref, scroller, spliceAbove } = setup();
+    act(() => ref.current?.scrollToTurn(5));
+    runFrames(30);
+    fireEvent.wheel(scroller());
+    geometry.writes = [];
+    spliceAbove();
     runFrames(30);
     expect(geometry.writes).toEqual([]);
   });

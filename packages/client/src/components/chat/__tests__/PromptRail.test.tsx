@@ -90,6 +90,18 @@ describe("PromptRail", () => {
     expect(onJump.mock.calls).toEqual([[model.items[6].key, "gap"], [model.items[7].key, "prompt"]]);
   });
 
+  it("steps from the current model when older prompts were just inserted", () => {
+    view = { ...view, topRow: 0 }; // prompt 1
+    const { rerender, onJump } = setup();
+    const older: ChatMessage = { id: "old", role: "user", content: "older", timestamp: 0 };
+    const rows = [older, ...transcript(12)];
+    const model = derivePromptRail(rows, true);
+    view = { ...view, topRow: 1 }; // still prompt 1, one row further down
+    rerender(<Harness rows={rows} model={model} onJump={onJump} />);
+    fireEvent.click(screen.getByTestId("prompt-rail-next"));
+    expect(onJump.mock.calls).toEqual([[model.items[2].key, "prompt"]]);
+  });
+
   it("disables the step that has nowhere to go", () => {
     view = { ...view, topRow: 0 };
     const { onJump } = setup();

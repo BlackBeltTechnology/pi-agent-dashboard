@@ -170,19 +170,22 @@ function useRailPosition(model: PromptRailModel, scrollerRef: PromptRailProps["s
   return { position, refresh };
 }
 
-function usePaneHeight(scrollerRef: PromptRailProps["scrollerRef"]): number {
-  const [height, setHeight] = useState(0);
+function usePaneSize(scrollerRef: PromptRailProps["scrollerRef"]): { width: number; height: number } {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const measure = () => setHeight(scroller.clientHeight);
+    const measure = () => {
+      const next = { width: scroller.clientWidth, height: scroller.clientHeight };
+      setSize((prev) => (prev.width === next.width && prev.height === next.height ? prev : next));
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(scroller);
     return () => ro.disconnect();
   }, [scrollerRef]);
-  return height;
+  return size;
 }
 
 function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserScroll, ref }: PromptRailProps & { ref?: React.Ref<PromptRailHandle> }) {
@@ -197,8 +200,8 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
 
   const { position, refresh } = useRailPosition(model, scrollerRef, getView);
   useImperativeHandle(ref, () => ({ refresh }), [refresh]);
-  const paneHeight = usePaneHeight(scrollerRef);
-  const height = Math.min((items.length - 1) * SPACING, Math.max(SPACING, paneHeight - CHROME));
+  const pane = usePaneSize(scrollerRef);
+  const height = Math.min((items.length - 1) * SPACING, Math.max(SPACING, pane.height - CHROME));
 
   // Native listener: React's root wheel listener is passive, and the page behind must not scroll.
   useEffect(() => {
@@ -238,12 +241,25 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
 
   const choose = (index: number) => onJump(items[index].key, items[index].kind);
   const start = position.current ?? position.next ?? 0;
+  // `position` lags the model by a frame after older prompts were inserted; act on the current one.
+  const positionNow = (): RailPosition => {
+    const view = getView();
+    return view ? resolveRailPosition(model, view) : position;
+  };
+  const step = (direction: "previous" | "next") => {
+    const target = positionNow()[direction];
+    if (target !== null) choose(target);
+  };
+  const startNow = () => {
+    const now = positionNow();
+    return now.current ?? now.next ?? 0;
+  };
   const indexAt = (e: React.MouseEvent) => {
     const top = trackRef.current?.getBoundingClientRect().top ?? 0;
     return railIndexFromPointer(e.clientY - top - TRACK_PAD, height, items.length);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const from = active ?? start;
+    const from = active ?? startNow();
     const last = items.length - 1;
     const target = { ArrowDown: Math.min(last, from + 1), ArrowUp: Math.max(0, from - 1), Home: 0, End: last }[e.key];
     if (target !== undefined) show(target);
@@ -260,7 +276,7 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
 
   // Beside the track, centred on the mark, kept inside the window.
   const [place, setPlace] = useState({ left: 0, top: 0 });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `activeItem` changes the card's height
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `activeItem` changes the card's height, `pane` moves the track
   useLayoutEffect(() => {
     const track = trackRef.current;
     const card = previewRef.current;
@@ -270,12 +286,12 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
     const centred = box.top + TRACK_PAD + activeTop - h / 2;
     const next = { left: box.right + 4, top: Math.max(EDGE, Math.min(window.innerHeight - h - EDGE, centred)) };
     setPlace((prev) => (prev.left === next.left && prev.top === next.top ? prev : next));
-  }, [open, activeItem, activeTop]);
+  }, [open, activeItem, activeTop, pane]);
 
   return (
     <div className="pointer-events-none absolute inset-y-0 left-1 flex items-center">
       <nav ref={navRef} aria-label={t("chat.promptRail.label", undefined, "Prompts in this chat")} data-testid="prompt-rail" className="pointer-events-auto flex w-8 flex-col items-center gap-1">
-        <StepButton direction="previous" disabled={position.previous === null} onClick={() => position.previous !== null && choose(position.previous)} />
+        <StepButton direction="previous" disabled={position.previous === null} onClick={() => step("previous")} />
         <div
           ref={trackRef}
           role="listbox"
@@ -290,7 +306,7 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
           onMouseDown={(e) => e.preventDefault()}
           onPointerMove={(e) => show(indexAt(e))}
           onPointerLeave={closeSoon}
-          onFocus={() => show(start)}
+          onFocus={() => show(startNow())}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
           onClick={(e) => choose(indexAt(e))}
@@ -313,7 +329,7 @@ function PromptRailInner({ model, scrollerRef, getView, getRows, onJump, onUserS
             />
           ))}
         </div>
-        <StepButton direction="next" disabled={position.next === null} onClick={() => position.next !== null && choose(position.next)} />
+        <StepButton direction="next" disabled={position.next === null} onClick={() => step("next")} />
       </nav>
       {activeItem && (
         <LayerPortal>

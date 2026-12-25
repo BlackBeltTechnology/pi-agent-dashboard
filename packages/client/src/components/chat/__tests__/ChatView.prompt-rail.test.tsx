@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react";
+import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialState } from "../../../lib/chat/event-reducer.js";
 import { ThemeProvider } from "../../settings/ThemeProvider.js";
@@ -9,11 +10,23 @@ import { ChatView } from "../ChatView.js";
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock("../../../hooks/useMobile.js", async (original) => ({ ...(await original<object>()), useMobile: () => mobile.value }));
 
+const broken = vi.hoisted(() => ({ value: false }));
+vi.mock("../lazy-prompt-rail.js", async () => {
+  const { PromptRail } = await import("../PromptRail.js");
+  return {
+    LazyPromptRail: (props: React.ComponentProps<typeof PromptRail>) => {
+      if (broken.value) throw new TypeError("Failed to fetch dynamically imported module: /assets/PromptRail-x.js");
+      return <PromptRail {...props} />;
+    },
+  };
+});
+
 let pane = { width: 480, height: 240 };
 const observers = new Set<(entries: never[]) => void>();
 
 beforeEach(() => {
   mobile.value = false;
+  broken.value = false;
   pane = { width: 480, height: 240 };
   observers.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
@@ -72,5 +85,13 @@ describe("prompt rail visibility", () => {
       act(() => { for (const cb of [...observers]) cb([]); });
       expect(railOf(r)).toEqual({ rail: true, gutter: true });
     }
+  });
+
+  it("keeps the transcript when the rail cannot be loaded", () => {
+    broken.value = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = render(view(2));
+    expect(r.getByTestId("chat-scroll-container").textContent).toContain("p0");
+    expect(r.queryByTestId("prompt-rail")).toBeNull();
   });
 });

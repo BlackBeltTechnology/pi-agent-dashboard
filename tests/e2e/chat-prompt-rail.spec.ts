@@ -48,9 +48,10 @@ async function expectAtTop(page: Page, name: string): Promise<void> {
 
 async function buildSession(browser: Browser, prompts: string[]): Promise<string> {
   const page = await (await browser.newContext()).newPage();
+  let id = "";
   try {
     const card = await spawnFreshGitSession(page);
-    const id = (await card.getAttribute("data-session-id")) ?? "";
+    id = (await card.getAttribute("data-session-id")) ?? "";
     expect(id).toBeTruthy();
     await card.click();
     for (const text of prompts) {
@@ -62,6 +63,10 @@ async function buildSession(browser: Browser, prompts: string[]): Promise<string
       await page.waitForTimeout(text.includes("tool-write") || text.includes("long-transcript") ? 3_000 : 300);
     }
     return id;
+  } catch (err) {
+    // The caller never learns the id, so nothing else would end this session.
+    if (id) await page.request.post(`/api/session/${id}/shutdown`, { timeout: 20_000 }).catch(() => undefined);
+    throw err;
   } finally {
     await page.context().close();
   }
@@ -247,6 +252,7 @@ test.describe("prompt rail and missing history", () => {
 
   test("X1: after a failed load the break leads to a retry that works", async ({ page }) => {
     let refuse = true;
+    let delivered = 0;
     await page.routeWebSocket(/.*/, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((raw) => {
@@ -256,8 +262,13 @@ test.describe("prompt rail and missing history", () => {
           ws.send(JSON.stringify({ ...msg, type: "history_backfill_result", events: [], servedFrom: 0, servedTo: 0, remainingGapCount: 0, error: "in_flight" }));
         } else server.send(raw);
       });
-      server.onMessage((raw) => ws.send(raw));
+      server.onMessage((raw) => {
+        const msg = typeof raw === "string" ? (JSON.parse(raw) as { type?: string; events?: unknown[] }) : null;
+        if (msg?.type === "history_backfill_result") delivered += msg.events?.length ?? 0;
+        ws.send(raw);
+      });
     });
+    await window(page, "head-tail");
     await open(page, sessionId);
     await breakOption(page).dispatchEvent("click");
     await loadEarlier(page).click();
@@ -267,13 +278,14 @@ test.describe("prompt rail and missing history", () => {
     await expect(retry).not.toBeInViewport();
     await breakOption(page).dispatchEvent("click");
     await expect(retry).toBeInViewport({ timeout: 15_000 });
-    const before = await options(page).count();
     await retry.click();
-    await expect.poll(() => options(page).count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(before);
+    await expect.poll(() => delivered, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(retry).toHaveCount(0);
+    await expect(page.getByTestId("history-gap-loading")).toHaveCount(0);
   });
 
   test("F13: loaded prompts join next to the break, which goes away when nothing is left", async ({ page }) => {
+    await window(page, "head-tail");
     await open(page, sessionId);
     for (let i = 0; i < 6 && (await breakOption(page).count()) > 0; i++) {
       await breakOption(page).dispatchEvent("click");
@@ -311,6 +323,7 @@ test.describe("prompt rail and missing history", () => {
         else ws.send(raw);
       });
     });
+    await window(page, "tail-only");
     await open(page, sessionId);
     await climbToDivider(page);
     await expect(divider(page)).toBeVisible();

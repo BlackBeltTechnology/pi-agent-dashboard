@@ -504,6 +504,7 @@ export interface ChatViewHandle {
 /** Space left above a jumped-to prompt, and above the history divider (clear of the scroll-to-top button). */
 const PROMPT_TOP_GAP = 12;
 const GAP_ROW_TOP_GAP = 64;
+const KEY_CONSUMERS = "input, textarea, select, button, [contenteditable], [role=textbox], [role=listbox]";
 const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "]);
 /** Pane size below which the prompt rail costs more than it helps. */
 const RAIL_MIN_WIDTH = 480;
@@ -1966,21 +1967,30 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     [],
   );
 
-  /** The user takes over from a jump: their next scroll event counts at once. */
+  /**
+   * The user scrolls away from a jumped-to row: their next scroll event counts at
+   * once, and a history splice landing before that event must not re-aim the jump.
+   */
   const endJumpByUser = useCallback(() => {
     if (!heldRowRef.current) return;
-    if (jumpLoop.isActive()) releaseJump();
+    releaseJump();
     programmaticScrollUntilRef.current = 0;
-  }, [jumpLoop, releaseJump]);
+  }, [releaseJump]);
+  // Pressing (scrollbar, text) ends a running jump, but alone it moves nothing: a settled one keeps its prompt current.
+  const onScrollerPointerDown = useCallback(() => {
+    if (jumpLoop.isActive()) endJumpByUser();
+  }, [jumpLoop, endJumpByUser]);
   // Keyboard scrolling has no wheel / touch event of its own.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Keys the rail consumed step through prompts; they do not scroll.
-      if (!e.defaultPrevented && jumpLoop.isActive() && SCROLL_KEYS.has(e.key)) endJumpByUser();
+      if (!heldRowRef.current || e.defaultPrevented || !SCROLL_KEYS.has(e.key)) return;
+      // Typing in the composer, or pressing a button with Space, does not scroll.
+      if (e.target instanceof Element && e.target.closest(KEY_CONSUMERS)) return;
+      endJumpByUser();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [jumpLoop, endJumpByUser]);
+  }, [endJumpByUser]);
 
   // Real user input (wheel / touch) cancels an in-flight descent so the user
   // can always escape mid-flight.
@@ -2477,7 +2487,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         `scroll-behavior: smooth` here or on an ancestor — smooth would animate
         each synchronous measurement correction and race the next, reintroducing
         the scroll-to-top drift. See change: fix-chat-scroll-to-top-estimate-drift. */}
-    <div ref={scrollRef} onScroll={handleScroll} onWheel={cancelDescent} onTouchMove={cancelDescent} onPointerDown={endJumpByUser} style={{ overflowAnchor: "none" }} data-testid="chat-scroll-container" data-tour="I-transcript" data-selection-retain-cap={selectionCapRef.current} data-selection-copy-cap={copyCapRef.current} data-chat-motion-busy={motionBusy ? "" : undefined} className={`chat-cv h-full overflow-y-auto ${isMobile ? "p-2" : showRail ? "p-4 pl-11" : "p-4"}`}>
+    <div ref={scrollRef} onScroll={handleScroll} onWheel={cancelDescent} onTouchMove={cancelDescent} onPointerDown={onScrollerPointerDown} style={{ overflowAnchor: "none" }} data-testid="chat-scroll-container" data-tour="I-transcript" data-selection-retain-cap={selectionCapRef.current} data-selection-copy-cap={copyCapRef.current} data-chat-motion-busy={motionBusy ? "" : undefined} className={`chat-cv h-full overflow-y-auto ${isMobile ? "p-2" : showRail ? "p-4 pl-11" : "p-4"}`}>
       {/* Windowed historical rows (TanStack Virtual): only viewport + overscan
           are mounted. The spacer reserves getTotalSize(); each row is absolutely
           positioned + re-measured on mount. chat-cv-skip keeps Step A's
@@ -3142,9 +3152,12 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
       </button>
     )}
     {showRail && railModel && (
-      <Suspense fallback={null}>
-        <LazyPromptRail ref={railRef} model={railModel} scrollerRef={scrollRef} getView={getRailView} getRows={getRailRows} onJump={onRailJump} onUserScroll={cancelDescent} />
-      </Suspense>
+      // The rail is optional: failing to load or render it must not take the transcript down.
+      <ErrorBoundary fallback={<></>} fallbackForChunkErrors>
+        <Suspense fallback={null}>
+          <LazyPromptRail ref={railRef} model={railModel} scrollerRef={scrollRef} getView={getRailView} getRows={getRailRows} onJump={onRailJump} onUserScroll={cancelDescent} />
+        </Suspense>
+      </ErrorBoundary>
     )}
     {showScrollTopButton && (
       <button
