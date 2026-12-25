@@ -83,10 +83,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -128,7 +128,7 @@ jobs:
 
       - name: Upload blob report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-${{ matrix.shard }}
           path: blob-report
@@ -143,7 +143,7 @@ jobs:
       # cause. Without this the first red run was undiagnosable from the logs.
       - name: Upload harness boot log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-up-log-${{ matrix.shard }}
           path: test-results/test-up.log
@@ -157,7 +157,7 @@ jobs:
       # dispatches died with "container never became healthy" and no cause.
       - name: Upload harness failure bundle
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-failure-${{ matrix.shard }}
           path: test-results/harness-failure.log
@@ -205,10 +205,10 @@ jobs:
     timeout-minutes: 30
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -234,7 +234,7 @@ jobs:
 
       - name: Upload blob report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-relay
           path: blob-report
@@ -243,7 +243,7 @@ jobs:
 
       - name: Upload harness boot log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-up-log-relay
           path: test-results/test-up.log
@@ -252,7 +252,7 @@ jobs:
 
       - name: Upload harness failure bundle
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-failure-relay
           path: test-results/harness-failure.log
@@ -291,10 +291,10 @@ jobs:
     timeout-minutes: 45
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -319,7 +319,7 @@ jobs:
 
       - name: Upload blob report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-chat-gateway
           path: blob-report
@@ -328,7 +328,7 @@ jobs:
 
       - name: Upload harness boot log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-up-log-chat-gateway
           path: test-results/test-up.log
@@ -337,7 +337,7 @@ jobs:
 
       - name: Upload harness failure bundle
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-failure-chat-gateway
           path: test-results/harness-failure.log
@@ -374,10 +374,10 @@ jobs:
     timeout-minutes: 30
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -404,7 +404,7 @@ jobs:
       # Own HTML report (NOT a blob): this leg does not join `merge-report`.
       - name: Upload HTML report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-pair-mode
           path: playwright-report
@@ -413,7 +413,7 @@ jobs:
 
       - name: Upload harness boot log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-up-log-pair-mode
           path: test-results/test-up.log
@@ -422,7 +422,7 @@ jobs:
 
       - name: Upload harness failure bundle
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-failure-pair-mode
           path: test-results/harness-failure.log
@@ -479,10 +479,10 @@ jobs:
             cap: ""
             confinement: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -509,7 +509,7 @@ jobs:
 
       - name: Upload blob report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-${{ matrix.name }}
           path: blob-report
@@ -518,7 +518,7 @@ jobs:
 
       - name: Upload harness boot log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-up-log-${{ matrix.name }}
           path: test-results/test-up.log
@@ -527,7 +527,7 @@ jobs:
 
       - name: Upload harness failure bundle
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: harness-failure-${{ matrix.name }}
           path: test-results/harness-failure.log
@@ -567,10 +567,10 @@ jobs:
     timeout-minutes: 30
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -604,7 +604,7 @@ jobs:
 
       - name: Upload HTML report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-team
           path: playwright-report
@@ -626,10 +626,10 @@ jobs:
     timeout-minutes: 30
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -660,7 +660,7 @@ jobs:
 
       - name: Upload HTML report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report-identity-matrix
           path: playwright-report
@@ -684,9 +684,9 @@ jobs:
     # still fail loudly.
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
           cache: pnpm
@@ -698,7 +698,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download shard blob reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: all-blobs
           pattern: blob-report-*
@@ -709,7 +709,7 @@ jobs:
 
       - name: Upload merged report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report

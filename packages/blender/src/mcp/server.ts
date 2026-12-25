@@ -8,6 +8,7 @@
  */
 import * as readline from "node:readline";
 import type { Readable, Writable } from "node:stream";
+import { isNativeCraft } from "../craft/tool.js";
 import type { Supervisor } from "../host/supervisor.js";
 import { defaultRenderDeps, type RenderDeps } from "../render/render.js";
 import { defaultScultaDeps, ScultaSession, type ScultaSessionDeps } from "../sculta/session.js";
@@ -36,12 +37,15 @@ export interface ServerDeps {
   sculta?: Partial<ScultaSessionDeps>;
   /** Overrides of the render module deps (tests: fake renderer, env, Jolteon pin, fetch spy). See change: add-sculta-modelling. */
   render?: Partial<RenderDeps>;
+  /** Craft skills directory override (tests). See change: port-blender-craft-skills. */
+  craftSkillsDir?: string;
   /** Receives the Sculta session once created, so a signal/disconnect path can shut it down too. */
   onSculta?: (sculta: ScultaSession) => void;
 }
 
 /** Calls that need the Blender session: they hold its idle clock while queued (design D3). */
 function touchesBlender(name: string, args: unknown): boolean {
+  if (isNativeCraft(name, args)) return false;
   if (name.startsWith("blender_")) return true;
   return name === "render" && !(isObject(args) && args.input !== undefined);
 }
@@ -68,7 +72,7 @@ export async function runServer(deps: ServerDeps): Promise<number> {
   const gate = new SerialGate();
   // Renderer pids go through the registry (design D4): killed on teardown, refused after close.
   const render = defaultRenderDeps(process.env, { register: (pid) => children.register(pid), ...deps.render });
-  const ctx: ToolContext = { root: deps.root, supervisor: deps.supervisor as ToolContext["supervisor"], limits: deps.limits, sculta, render };
+  const ctx: ToolContext = { root: deps.root, supervisor: deps.supervisor as ToolContext["supervisor"], limits: deps.limits, sculta, render, craftSkillsDir: deps.craftSkillsDir };
   const pending = new Set<Promise<void>>();
 
   const write = (msg: unknown): void => {

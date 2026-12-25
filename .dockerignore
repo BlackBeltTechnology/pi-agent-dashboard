@@ -4,6 +4,8 @@ packages/electron/out
 packages/electron/resources/node
 packages/electron/resources/icons
 packages/electron/resources/server
+packages/electron/resources/tools
+packages/electron/resources/.tools-staging-*
 packages/electron/.vite
 # End-user docs screenshots (Git LFS, ~12 MB+) and capture fixtures never run in
 # the harness/production image. The package itself stays so `pnpm install

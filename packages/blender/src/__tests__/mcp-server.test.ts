@@ -26,12 +26,12 @@ afterEach(async () => {
   await cleanupAll();
 });
 
-// The 10 tools in `tools/list` order (add-sculta-modelling: Blender tools, Sculta tools, render).
-const TOOL_ORDER = ["blender_python", "blender_scene", "blender_import", "blender_export", "blender_reset", "sculta_eval", "sculta_inspect", "sculta_tx", "sculta_export", "render"];
+// The 11 tools in `tools/list` order (add-sculta-modelling: Blender tools, Sculta tools, render; port-blender-craft-skills: blender_craft).
+const TOOL_ORDER = ["blender_python", "blender_scene", "blender_import", "blender_export", "blender_reset", "blender_craft", "sculta_eval", "sculta_inspect", "sculta_tx", "sculta_export", "render"];
 const TOOL_NAMES = [...TOOL_ORDER].sort();
 
 describe("protocol subset", () => {
-  it("E19: initialize advertises the tools capability; tools/list returns exactly the 10 tools, each with an inputSchema", async () => {
+  it("E19: initialize advertises the tools capability; tools/list returns exactly the 11 tools, each with an inputSchema", async () => {
     const mcp = startMcp(new FakeSupervisor());
     const init = await mcp.send("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }).response;
     expect(init.result?.capabilities).toEqual({ tools: {} });
@@ -318,7 +318,7 @@ describe("lazy start and concurrency", () => {
     const mcp = startMcp(h.supervisor());
     expect((await mcp.send("initialize", { protocolVersion: "2025-06-18" }).response).result).toBeDefined();
     expect((await mcp.send("ping").response).result).toEqual({});
-    expect(((await mcp.send("tools/list").response).result as { tools: unknown[] }).tools).toHaveLength(10);
+    expect(((await mcp.send("tools/list").response).result as { tools: unknown[] }).tools).toHaveLength(11);
     // an argument-validation failure is also lazy
     expect((await mcp.call("blender_python", { code: 1 })).data.code).toBe("invalid-arguments");
     await sleep(100);
@@ -443,7 +443,7 @@ describe("startup root check", () => {
 });
 
 describe("Sculta tools on the shared server (add-sculta-modelling)", () => {
-  it("E1: offline with an empty cache, initialize / ping / tools/list succeed; the list is the 10 tools in order; nothing is fetched or spawned", async () => {
+  it("E1: offline with an empty cache, initialize / ping / tools/list succeed; the list is the 11 tools in order; nothing is fetched or spawned", async () => {
     const kit = scultaKit();
     const offline = vi.fn<typeof fetch>(async () => {
       throw new Error("offline");

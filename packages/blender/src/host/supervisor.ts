@@ -61,6 +61,7 @@ export interface OutcomeOk extends OutcomeBase {
   ok: true;
   result: Record<string, unknown>;
   files: HostResultOk["files"];
+  craftResult?: string;
   output: string;
   outputTruncated: boolean;
 }
@@ -384,7 +385,7 @@ export class Supervisor {
       const m = settled.msg;
       const durationMs = this.deps.now() - started;
       if (m.ok) {
-        return { ok: true, result: m.result, files: m.files, output: m.output, outputTruncated: m.outputTruncated, sessionReset: reset, durationMs };
+        return { ok: true, result: m.result, files: m.files, ...(m.craftResult === undefined ? {} : { craftResult: m.craftResult }), output: m.output, outputTruncated: m.outputTruncated, sessionReset: reset, durationMs };
       }
       return { ok: false, code: m.code, message: m.message, output: m.output, outputTruncated: m.outputTruncated, sessionReset: reset, durationMs };
     }

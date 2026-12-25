@@ -35,6 +35,8 @@ packages/*/src/**/*.d.ts
 packages/electron/resources/server
 packages/electron/resources/node
 packages/electron/resources/git
+packages/electron/resources/tools
+packages/electron/resources/.tools-staging-*
 packages/electron/resources/icons
 packages/electron/resources/offline-packages
 packages/electron/resources/bundled-extensions
@@ -121,3 +123,6 @@ packages/server/runtime-lock.json
 
 # CodeGraph code-plane index (per worktree; CodeGraph also self-ignores via .codegraph/.gitignore)
 .codegraph/
+
+# Python bytecode (Blender writes it next to the craft scripts under test)
+__pycache__/

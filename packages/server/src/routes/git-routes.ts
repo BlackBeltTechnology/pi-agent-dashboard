@@ -15,7 +15,6 @@ import { checkoutRootsAsync } from "@blackbelt-technology/pi-dashboard-shared/pl
 import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import type { ApiResponse } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { getPiTrustMirror } from "../access/pi-trust-mirror-service.js";
 import {
   addWorktree,
   addWorktreeFromPr,
@@ -51,7 +50,7 @@ import { repoLockKeyAsync, withRepoLock } from "../git-worktree/repo-lock.js";
 import { evaluateGateCached, startWorktreeInit } from "../git-worktree/start-worktree-init.js";
 import { hookDefHash, readInitHook } from "../git-worktree/worktree-init.js";
 import type { WorktreeInitRegistry } from "../git-worktree/worktree-init-registry.js";
-import { isTrusted, recordTrust } from "../git-worktree/worktree-init-trust.js";
+import { isTrusted } from "../git-worktree/worktree-init-trust.js";
 import { admitRouteCwd, sendAdmissionUnavailable } from "../lib/route-admission.js";
 import type { BrowserGateway } from "../pairing/browser-gateway.js";
 import { pluginProjectConfigFiles, type ServiceEntriesFn } from "../plugin-core-hooks.js";
@@ -625,7 +624,7 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
   //
   // Runs the declared hook for a checkout. TOFU-gated: an untrusted hook
   // returns `init_untrusted` carrying the def for the client to confirm.
-  fastify.post<{ Body: { cwd?: string; requestId?: string; confirmHash?: string; scope?: unknown; piTrust?: boolean } }>(
+  fastify.post<{ Body: { cwd?: string; requestId?: string; confirmHash?: unknown } }>(
     "/api/git/worktree/init",
     { preHandler: networkGuard },
     async (request, reply) => {
@@ -635,49 +634,16 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const body = request.body ?? {};
       const validated = await validateCwd(body.cwd, reply);
       if (!validated.ok) return validated.body;
-      // Config root without a git assumption; a `null` root means an
-      // unconfigured non-git dir — reuse the existing no-hook envelope, not
-      // `not_a_repo`. See change: support-non-git-init-hook.
-      const configRoot = await resolveConfigRootAsync(validated.cwd);
-      if (!configRoot) {
-        return { success: true, data: { ran: false, skippedReason: "no_hook" } } satisfies ApiResponse;
-      }
-      const hook = readInitHook(configRoot);
-      if (!hook) {
-        return { success: true, data: { ran: false, skippedReason: "no_hook" } } satisfies ApiResponse;
-      }
-      const hash = hookDefHash(hook);
-      if (typeof body.confirmHash === "string" && body.confirmHash === hash) {
-        // Strict scope validation (no upward coercion): omitted → project
-        // (backward compatible); exactly `session`|`project` honored; any other
-        // present value is rejected WITHOUT recording trust or running, so a
-        // malformed value can never escalate an ephemeral-intent confirm into a
-        // permanent on-disk grant. See change: add-session-scoped-init-trust.
-        const rawScope = body.scope;
-        if (rawScope !== undefined && rawScope !== "session" && rawScope !== "project") {
-          return { success: false, code: "bad_request", error: "invalid scope" } satisfies ApiResponse;
-        }
-        const scope = rawScope === "session" ? "session" : "project";
-        const mirror = scope === "project" ? getPiTrustMirror() : undefined;
-        if (mirror) {
-          // Choice → trust store (strict) → snapshot; a failure of the first two
-          // fails the grant. See change: mirror-dashboard-trust-to-pi.
-          try {
-            mirror.grant("worktreeInit", configRoot, typeof body.piTrust === "boolean" ? body.piTrust : undefined, () =>
-              recordTrust(configRoot, hash, "project", { strict: true }),
-            );
-          } catch (err) {
-            reply.code(500);
-            return { success: false, code: "trust_not_recorded", error: `trust not recorded: ${redactErr(err, String(err), configRoot)}` } satisfies ApiResponse;
-          }
-        } else {
-          // "Until the dashboard restarts": the "also trust in pi" choice is held in
-          // memory with the entry and never written. See change: mirror-dashboard-trust-live-remote.
-          if (scope === "session" && typeof body.piTrust === "boolean") {
-            getPiTrustMirror()?.live?.setChoice("worktreeInit", configRoot, body.piTrust);
-          }
-          recordTrust(configRoot, hash, scope);
-        }
+      // Trust is recorded over an operator WebSocket only (`worktree_init_confirm`), or any API caller
+      // could approve its own hook. Refused by presence, so `null` / "" never read as a plain run.
+      // See change: worktree-init-confirm-over-ws (D1).
+      if (body.confirmHash !== undefined) {
+        reply.code(400);
+        return {
+          success: false,
+          code: "confirm_over_ws",
+          error: "Setup scripts can only be approved in the dashboard. Reload the page and try again.",
+        } satisfies ApiResponse;
       }
       // Trust is checked (never granted) and the run is driven by the shared starter, which the
       // plugin-spawn hook also uses. No `skipIfRunning`: a click restarts a live run, as before.
@@ -686,8 +652,8 @@ export function registerGitRoutes(fastify: FastifyInstance, deps: GitRoutesDeps)
       const started = await startWorktreeInit(validated.cwd, { registry: worktreeInitRegistry, requestId });
       switch (started.status) {
         case "untrusted":
-          // Echo the hash so the client confirms with `confirmHash` without
-          // re-implementing the canonical hash. See change: generalize-worktree-init-hook.
+          // Echo the hash so the client can confirm it (`worktree_init_confirm`)
+          // without re-implementing the canonical hash. See change: generalize-worktree-init-hook.
           return { success: false, code: "init_untrusted", data: { hook: started.hook, hash: started.hash } } satisfies ApiResponse;
         case "no_hook":
           return { success: true, data: { ran: false, skippedReason: "no_hook" } } satisfies ApiResponse;

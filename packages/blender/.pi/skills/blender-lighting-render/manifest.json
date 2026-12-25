@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "shared": [
+    "blender/scripts/_craft_boot.py",
+    "blender/scripts/bx/__init__.py",
+    "blender/scripts/bx/checks.py",
+    "blender/scripts/bx/compat.py",
+    "blender/scripts/bx/io.py",
+    "blender/scripts/bx/render.py",
+    "blender/scripts/bx/scene.py"
+  ],
+  "scripts": {
+    "compare_to_reference": {
+      "summary": "Numeric render-vs-reference comparison (photo or earlier render): exposure, contrast, colour cast, histogram distance, 4x4 regional light layout",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--render": "in",
+        "--reference": "in",
+        "--tol-mean": "value",
+        "--tol-emd": "value",
+        "--tol-contrast": "value",
+        "--tol-stops": "value",
+        "--noise-pair": "in"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    },
+    "fog": {
+      "summary": "Fog slab by visibility or density, or mist-pass fog",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--mode": "value",
+        "--density": "value",
+        "--visibility": "value",
+        "--color": "value",
+        "--anisotropy": "value",
+        "--base-z": "value",
+        "--depth": "value",
+        "--extent": "value",
+        "--start": "value",
+        "--clear": "switch",
+        "--save": "out"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py",
+        "blender-lighting-render/scripts/post_fx.py"
+      ]
+    },
+    "light_rig": {
+      "summary": "Place a lighting rig around the subject, sized in real units (target irradiance in W/m^2 at the subject)",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--rig": "value",
+        "--subject": "value",
+        "--camera": "value",
+        "--key-irradiance": "value",
+        "--fill-ratio": "value",
+        "--key-kelvin": "value",
+        "--elevation": "value",
+        "--bearing": "value",
+        "--sun-angle": "value",
+        "--ceiling-height": "value",
+        "--panels": "value",
+        "--keep-world": "switch",
+        "--save": "out"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py",
+        "blender-lighting-render/scripts/world_hdri.py"
+      ]
+    },
+    "post_fx": {
+      "summary": "Compositor finish: bloom, lens dispersion, vignette, grade, grain, mist",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--bloom": "value",
+        "--glare-threshold": "value",
+        "--glare-type": "value",
+        "--ca": "value",
+        "--distortion": "value",
+        "--vignette": "value",
+        "--grain": "value",
+        "--grade": "value",
+        "--saturation": "value",
+        "--mist-fog": "value",
+        "--clear": "switch",
+        "--save": "out"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    },
+    "render_frames": {
+      "summary": "Render a frame range in budgeted, shardable chunks",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "render"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--out-dir": "outdir",
+        "--start": "value",
+        "--end": "value",
+        "--step": "value",
+        "--prefix": "value",
+        "--ext": "value",
+        "--overwrite": "switch",
+        "--budget-seconds": "value",
+        "--max-frames": "value",
+        "--shard": "value",
+        "--dry-run": "switch"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    },
+    "render_preset": {
+      "summary": "Apply a draft / preview / final render preset (Cycles or EEVEE) + colour management, DOF, motion blur, passes",
+      "backends": [
+        "native"
+      ],
+      "needs": [
+        "cycles"
+      ],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--engine": "value",
+        "--quality": "value",
+        "--res": "value",
+        "--percent": "value",
+        "--device": "value",
+        "--view": "value",
+        "--look": "value",
+        "--exposure": "value",
+        "--no-denoise": "switch",
+        "--seed": "value",
+        "--dof-fstop": "value",
+        "--focus-object": "value",
+        "--focus-distance": "value",
+        "--motion-blur": "value",
+        "--passes": "value",
+        "--exr-multilayer": "switch",
+        "--transparent": "switch",
+        "--save": "out"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    },
+    "scene_audit": {
+      "summary": "Lighting and render sanity audit; --measure adds luma numbers of a draft render",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "needsWhen": {
+        "--measure": [
+          "render"
+        ]
+      },
+      "args": {
+        "--blend": "in",
+        "--measure": "switch",
+        "--measure-percent": "value"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    },
+    "world_hdri": {
+      "summary": "World lighting: solid colour, procedural sky or a local HDRI with sun extraction",
+      "backends": [
+        "wasm",
+        "native"
+      ],
+      "needs": [],
+      "wipesScene": false,
+      "args": {
+        "--blend": "in",
+        "--mode": "value",
+        "--rgb": "value",
+        "--strength": "value",
+        "--elevation": "value",
+        "--bearing": "value",
+        "--sun-disc": "switch",
+        "--air": "value",
+        "--dust": "value",
+        "--hdri": "in",
+        "--rotation": "value",
+        "--backdrop": "value",
+        "--sun-from-hdri": "switch",
+        "--save": "out"
+      },
+      "closure": [
+        "blender-lighting-render/scripts/_lr_lib.py"
+      ]
+    }
+  }
+}

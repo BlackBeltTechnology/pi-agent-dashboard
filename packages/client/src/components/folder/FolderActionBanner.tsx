@@ -9,8 +9,9 @@
  *   init failure > running > hook re-trust > init needed > not a pi project
  *
  * The hook rungs (failed / running / retrust / init-needed) re-host
- * `WorktreeInitButton`, which owns the run store, the trust-confirm dialog and
- * the friendly chip. The setup rung ("not a pi project yet") spawns an
+ * `WorktreeInitButton`: the control and the friendly chip. The setup-script prompt
+ * is app-level (`WorktreeInitPromptHost`), so it survives this banner collapsing.
+ * An approval that did not go through is the failed rung with its own title. The setup rung ("not a pi project yet") spawns an
  * interactive project-init session. The banner does NOT track that session:
  * `useInitStatus` (owned by the row's `FolderInitScope`) re-probes whenever a
  * session in the row finishes a turn or ends, so the banner clears however
@@ -42,6 +43,7 @@ import {
 import { Icon } from "@mdi/react";
 import { useState } from "react";
 import type { WorktreeInitStatus } from "../../lib/git/git-api.js";
+import { approvalFailureTitle, useStatusRefetch } from "../../lib/git/worktree-init-approval.js";
 import { type ClientInitRun, useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { setupState } from "../../lib/init-setup-state.js";
@@ -126,6 +128,12 @@ const CHIP_LABEL: Record<BannerRung, () => string> = {
   setup: () => i18nT("folders.chipSetup", undefined, "Setup needed"),
 };
 
+/** Compact chip content. An approval that did not go through is named as such, not as a failed init. */
+function chipFace(rung: BannerRung, run: ClientInitRun | undefined): { glyph: string; label: string } {
+  if (run?.approval) return { glyph: RUNG_GLYPH.retrust, label: approvalFailureTitle(run.approval) };
+  return { glyph: RUNG_GLYPH[rung], label: CHIP_LABEL[rung]() };
+}
+
 /**
  * Per-tab reveal for the compact chip. Any change of state (incl. failed →
  * retrust) re-collapses to the chip; entering Focus (chip suppressed) also drops
@@ -155,6 +163,7 @@ export function FolderActionBanner({
   suppressChip = false,
 }: Props) {
   const run = useInitRun(cwd);
+  useStatusRefetch(cwd, onStatusChange);
   const rung = computeBannerRung(status, run, isProjectRoot);
   const [revealed, reveal] = useChipReveal(rung, suppressChip);
 
@@ -162,6 +171,7 @@ export function FolderActionBanner({
   if (compact && suppressChip) return null;
 
   if (compact && !revealed) {
+    const { glyph, label } = chipFace(rung, run);
     return (
       <button
         type="button"
@@ -170,8 +180,8 @@ export function FolderActionBanner({
         onClick={(e) => { e.stopPropagation(); reveal(); }}
         className={`focus-ring mt-1 inline-flex min-h-[44px] md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium ${SEVERITY_CLASS[RUNG_SEVERITY[rung]]}`}
       >
-        <Icon path={RUNG_GLYPH[rung]} size={0.5} className="shrink-0" />
-        {CHIP_LABEL[rung]()}
+        <Icon path={glyph} size={0.5} className="shrink-0" />
+        {label}
       </button>
     );
   }
@@ -209,7 +219,7 @@ export function FolderActionBanner({
       ) : (
         // Hook rungs (running / failed / retrust / init-needed): WorktreeInitButton
         // renders the chip while a run is live, otherwise the Initialize / Review
-        // control, and owns the trust-confirm dialog. retrust / init-needed lead
+        // control. retrust / init-needed lead
         // with a glyph + message that explain the block; the hosted action stays
         // colour-free and inherits this region's `--severity-*-fg`. A polite live
         // region carries the failure summary; it re-announces only when the

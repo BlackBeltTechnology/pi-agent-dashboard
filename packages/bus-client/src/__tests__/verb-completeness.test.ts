@@ -69,6 +69,12 @@ describe("verb completeness (S2)", () => {
     const missing = GENERATED_VERBS.filter((v) => !receivers.has(v));
     expect(missing).toEqual([]);
   });
+
+  // See change: worktree-init-confirm-over-ws (test-plan #E9).
+  it("#E9 worktree_init_confirm is generated and has a receiver", () => {
+    expect(GENERATED_VERBS).toContain("worktree_init_confirm");
+    expect(collectReceivers()).toContain("worktree_init_confirm");
+  });
 });
 
 /** E43: the retired flow verbs are not generated. See change: update-flows-plugin. */

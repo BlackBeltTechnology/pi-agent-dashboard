@@ -77,6 +77,7 @@ const WS_ROADS: Readonly<Record<string, readonly [HostAction, string]>> = {
   provision_response: ["access.write", "access"],
   pipeline_trust_open: ["access.write", "access"],
   pipeline_trust_response: ["access.write", "access"],
+  worktree_init_confirm: ["access.write", "access"],
   // system
   recovery_dismiss: ["system.write", "system"],
   // plugins (core management)

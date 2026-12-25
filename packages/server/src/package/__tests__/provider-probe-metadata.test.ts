@@ -137,6 +137,33 @@ describe("top-level scalar wins over its capabilities twin (E5, E6)", () => {
   });
 });
 
+describe("local OpenAI-compatible servers advertise the window under other names", () => {
+  it("adopts vLLM/SGLang max_model_len when context_length is absent", async () => {
+    // vLLM `/v1/models` shape: the served window is only in `max_model_len`.
+    const models = await discover({
+      data: [{ id: "Qwen/Qwen3-8B", object: "model", owned_by: "vllm", max_model_len: 32_768 }],
+    });
+    expect(models[0].advertised.contextWindow).toBe(32_768);
+  });
+
+  it("adopts context_window when context_length is absent", async () => {
+    const models = await discover({ data: [{ id: "m", context_window: 262_144 }] });
+    expect(models[0].advertised.contextWindow).toBe(262_144);
+  });
+
+  it("prefers context_window over max_model_len when both are present", async () => {
+    const models = await discover({ data: [{ id: "m", context_window: 65_536, max_model_len: 32_768 }] });
+    expect(models[0].advertised.contextWindow).toBe(65_536);
+  });
+
+  it("keeps context_length first, and ignores a malformed max_model_len", async () => {
+    const first = await discover({ data: [{ id: "m", context_length: 1_000_000, max_model_len: 8_192 }] });
+    expect(first[0].advertised.contextWindow).toBe(1_000_000);
+    const malformed = await discover({ data: [{ id: "m", max_model_len: "32768" }] });
+    expect(malformed[0].advertised.contextWindow).toBeUndefined();
+  });
+});
+
 describe("unrepresentable modalities are dropped (E7)", () => {
   it("maps vision to image and ignores pdf/audio/video/search", async () => {
     const models = await discover({

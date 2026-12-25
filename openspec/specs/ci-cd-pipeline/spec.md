@@ -770,18 +770,17 @@ A repo-lint test SHALL assert that both jobs exist, carry the shard matrix's gat
 - **THEN** the repo-lint test SHALL fail naming the missing job id
 
 ### Requirement: CI and publish workflows run on the supported Node line
-Every GitHub Actions workflow that installs, builds, tests or publishes the dashboard SHALL set up
-Node.js 26 with `actions/setup-node`, including the publish legs pinned to the Electron bundled
-Node major (which moves to 26 with `BUNDLED_NODE_VERSION`). Marketing-site workflows
-(`deploy-site.yml`, `sync-release-version.yml`) never install or start the dashboard and are out of
-scope.
+Every GitHub Actions workflow that sets up Node.js SHALL set up Node.js 26 with
+`actions/setup-node`, including the publish legs pinned to the Electron bundled Node major (which
+moves to 26 with `BUNDLED_NODE_VERSION`) and the marketing-site workflows (`deploy-site.yml`
+installs the root workspace, whose `engines.node` requires 26).
 
 #### Scenario: Node 26 used in CI
 - **WHEN** the CI workflow runs
 - **THEN** it SHALL set up Node.js 26 using `actions/setup-node`
 
 #### Scenario: No workflow sets up a refused Node line
-- **WHEN** the repo-lint scans `.github/workflows/*.yml` other than `deploy-site.yml` and `sync-release-version.yml` for `node-version:` values
+- **WHEN** the repo-lint scans `.github/workflows/*.yml` for `node-version:` values
 - **THEN** every value SHALL be `26` (or a `26.x` version)
 
 ### Requirement: Published packages carry no remote-tarball or git dependencies

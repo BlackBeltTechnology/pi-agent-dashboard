@@ -118,10 +118,10 @@ With an `appScope` other than `none` the renderer also writes `src/app/app.tsx` 
 ### 3a.3 Register the workspace
 
 ```bash
-"$SKILL_PKG/src/scripts/register-workspace.sh" "<id>-plugin"
+npx --yes tsx "$SKILL_PKG/src/scripts/register-workspace.ts" "<id>-plugin"
 ```
 
-This is idempotent — re-running on an already-registered workspace is a no-op.
+This is idempotent — re-running on an already-registered workspace is a no-op. The first `npx --yes tsx` run may download tsx (network needed).
 
 ### 3a.3b Final summary confirm, then write the project id (scope `project-specific` only)
 
@@ -179,11 +179,11 @@ PEER=$(jq -r '[(.peerDependencies // {}), (.dependencies // {})] | add | keys[] 
 
 ```bash
 SKILL_PKG=$(node -e "console.log(require.resolve('@blackbelt-technology/pi-dashboard-plugin-skill/package.json'))" | xargs dirname)
-"$SKILL_PKG/src/scripts/grep-tui-surface.sh" > /tmp/tui-callsites.json
+npx --yes tsx "$SKILL_PKG/src/scripts/grep-tui-surface.ts" > /tmp/tui-callsites.json
 cat /tmp/tui-callsites.json
 ```
 
-The output is a deterministic JSON list `{ "callsites": [...] }`. Each entry has `{ file, line, callsite, category }` where category is `tui-prompt`, `tui-custom`, `tool-register`, `extension-ui`, or `banned` (session-replacement calls).
+The first `npx --yes tsx` run may download tsx (network needed). The output is a deterministic JSON list `{ "callsites": [...] }`. Each entry has `{ file, line, callsite, category }` where category is `tui-prompt`, `tui-custom`, `tool-register`, `extension-ui`, or `banned` (session-replacement calls).
 
 ### 3b.3 Drive the analysis (LLM step)
 

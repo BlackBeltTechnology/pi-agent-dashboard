@@ -135,6 +135,22 @@
       "name": "Remote Workers",
       "color": "#14b8a6",
       "order": 22
+    },
+    {
+      "id": "unified-memory",
+      "name": "Unified Memory",
+      "color": "#8b5cf6",
+      "order": 23
+    },
+    {
+      "id": "dependency-upgrades",
+      "name": "Dependency Upgrades",
+      "order": 24
+    },
+    {
+      "id": "chat-shell-ux",
+      "name": "Chat & Shell UX",
+      "order": 25
     }
   ],
   "assignments": {
@@ -512,7 +528,26 @@
     "retest-plain-language-hard-battery": "next-phase",
     "port-blender-craft-skills": "queue",
     "bundle-agent-cli-tools": "queue",
-    "add-speaker-names-from-video": "queue"
+    "add-speaker-names-from-video": "queue",
+    "context-manager-lessons-and-cues": "unified-memory",
+    "context-manager-lesson-miner": "unified-memory",
+    "context-manager-session-index": "unified-memory",
+    "context-manager-web-and-codemode": "unified-memory",
+    "context-manager-plugin-cutover": "unified-memory",
+    "upgrade-typescript-7": "dependency-upgrades",
+    "upgrade-media-libs": "dependency-upgrades",
+    "upgrade-server-libs": "dependency-upgrades",
+    "upgrade-ai-sdks": "dependency-upgrades",
+    "upgrade-pdfjs-6": "dependency-upgrades",
+    "upgrade-mermaid-13": "dependency-upgrades",
+    "upgrade-openspec-cli-2": "dependency-upgrades",
+    "upgrade-build-toolchain": "dependency-upgrades",
+    "upgrade-electron-45": "dependency-upgrades",
+    "revendor-bpmn-assets": "dependency-upgrades",
+    "refresh-docker-ci-pins": "dependency-upgrades",
+    "add-app-bar-status-slot": "chat-shell-ux",
+    "add-chat-prompt-rail": "chat-shell-ux",
+    "adopt-pi-blackhole-0-6": "unified-memory"
   },
   "changeOrder": {
     "__ungrouped__": [],
@@ -545,6 +580,13 @@
       "copy-tool-state-on-write",
       "centralize-notification-center",
       "worktree-init-confirm-over-ws"
+    ],
+    "unified-memory": [
+      "context-manager-lessons-and-cues",
+      "context-manager-lesson-miner",
+      "context-manager-session-index",
+      "context-manager-web-and-codemode",
+      "context-manager-plugin-cutover"
     ]
   }
 }

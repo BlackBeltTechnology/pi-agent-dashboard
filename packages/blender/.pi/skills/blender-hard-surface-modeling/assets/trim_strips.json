@@ -1,0 +1,5 @@
+[
+  {"name": "bevel_fine",  "v0": 0.000,  "v1": 0.0625, "min_width_mm": 0.0, "max_width_mm": 1.5},
+  {"name": "bevel",       "v0": 0.0625, "v1": 0.125,  "min_width_mm": 1.5, "max_width_mm": 4.0},
+  {"name": "strap",       "v0": 0.125,  "v1": 0.25,   "min_width_mm": 4.0, "max_width_mm": 20.0}
+]

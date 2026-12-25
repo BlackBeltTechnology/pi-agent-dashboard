@@ -48,7 +48,7 @@ The on-demand workflow SHALL NOT execute any of: `npm publish`, `softprops/actio
 - **THEN** the app SHALL NOT surface an update prompt for the CI build, because no GitHub Release was created
 
 ### Requirement: Artifact upload and retention
-The workflow SHALL upload each leg's `packages/electron/out/make/**/*` via `actions/upload-artifact@v4` with a unique artifact name embedding platform, arch, and `sha7`, a retention of 14 days, and `if-no-files-found: error`. Artifacts SHALL be downloadable from the Actions run page by repo collaborators.
+The workflow SHALL upload each leg's `packages/electron/out/make/**/*` via `actions/upload-artifact` with a unique artifact name embedding platform, arch, and `sha7`, a retention of 14 days, and `if-no-files-found: error`. Artifacts SHALL be downloadable from the Actions run page by repo collaborators.
 
 #### Scenario: Artifact naming
 - **WHEN** the `linux-x64` leg uploads for commit `abc1234`

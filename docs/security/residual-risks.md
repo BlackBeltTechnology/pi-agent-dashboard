@@ -5,6 +5,7 @@
 > Post-map status (change `close-security-map-high-findings`): HTTP-01, DEP-01, TOOL-01 closed by close-security-map-high-findings. Register rows keep map-time severity; see [Closed findings](#closed-findings) and [Residuals added after the map](#residuals-added-after-the-map).
 > Post-map status (change `close-local-listener-and-egress-gaps`): DEP-02, ELEC-01, NET-02, NET-03, NET-04 closed by close-local-listener-and-egress-gaps (NET-02/03/04 re-rated Low). Closed statuses assume the change merges in the PR that carries this edit; see ship-time instruction in [Closed findings](#closed-findings). New residuals: DEP-18/19, NET-18…24, TOOL-22, ELEC-11.
 > Post-map status (change `harden-bridge-session-claim`): WS-02/03/05 closed at ship (see [Closed findings](#closed-findings)). New register row WS-05b (deferred). New residuals WS-19…22. Closed statuses assume the change ships in the PR carrying this edit; ship-time instruction in [Closed findings](#closed-findings).
+> Post-map status (change `worktree-init-confirm-over-ws`): DEP-08 closed (trust grant = WS `worktree_init_confirm`, operator socket + `operate`; HTTP `confirmHash` → 400 `confirm_over_ws`).
 > Post-map status 2 (change `harden-agent-tool-guards`): TOOL-04, TOOL-05, TOOL-07, TOOL-08 closed; TOOL-03 closed by documentation only (no code). TOOL-09 stays Medium (design limitation) with narrowed residuals TOOL-32…TOOL-35. New residuals TOOL-23…TOOL-31.
 > Index: [security-map.md](../security-map.md). Line numbers drift — re-verify against HEAD before relying.
 >
@@ -242,6 +243,12 @@ Change `close-security-map-high-findings` (design D1 DEP-01, D2 TOOL-01, D3 HTTP
 **Ship-time instruction (harden-agent-tool-guards).** Statuses above assume change `harden-agent-tool-guards` merges in the PR that carries this edit. At ship (`ship-change` archive): confirm merge. If the change did not ship, revert those statuses to "open" and drop this subsection. After archive, remove this paragraph.
 
 **TOOL-04 note.** Closed on the agent-tool side only. Server HTTP routes closed earlier by DEP-01. Behaviour is now: provider secrets hard-blocked, `models.json`/`mcp.json`/other sessions' transcripts ask on read. Legacy plain keys in `settings.json` / project `.pi/mcp.json` stay a residual (DEP-13). `bash` indirection still reads the files (TOOL-31).
+
+### Closed by worktree-init-confirm-over-ws
+
+| ID | Status | How |
+|---|---|---|
+| DEP-08 | closed by worktree-init-confirm-over-ws | D1/D2. Trust recorded only by WS `worktree_init_confirm` (`packages/server/src/git-worktree/worktree-init-confirm.ts`), operator socket (live prompt capability) + `operate` tier (`packages/shared/src/ws-message-tiers.ts`), gate re-checked before grant. HTTP `POST /api/git/worktree/init` answers 400 `confirm_over_ws` when `confirmHash !== undefined` (incl `null`, `""`), after cwd validation, before hook lookup. `control` runs an already-trusted hook, cannot trust one. See change: worktree-init-confirm-over-ws. |
 
 ### Change `close-local-listener-and-egress-gaps`
 

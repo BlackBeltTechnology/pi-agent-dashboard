@@ -102,7 +102,7 @@ It unsets every inherited `PI_*` / `DASHBOARD_STARTER` (the `12-agent-teams-open
 - **Stage 5:** the `launchSource` check stays. The manifest checks are:
   - it parses;
   - `origin === "bundled"`;
-  - `installMode` ∈ {`floating`, `release-lock`} (a `--source-only` bundle has no `installMode` and must fail);
+  - `installMode` ∈ {`floating`, `release-lock`} (a `--source-only` bundle has no `installMode`, or `source-only` once `add-bundle-mode-marker` lands; both must fail);
   - `piVersion` is non-empty.
 
   Health checks: `runtime.origin === "bundled"`. `runtime` is disclosed in full to loopback (`canDiscloseAccessPosture`); `redactRuntimeHealth` keeps `origin` either way.

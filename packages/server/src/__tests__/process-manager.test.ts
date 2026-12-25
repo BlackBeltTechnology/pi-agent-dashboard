@@ -145,7 +145,7 @@ describe("Process Manager", () => {
       expect(cmd).toContain("PI_DASHBOARD_SPAWN_TOKEN=tok-1");
       expect(cmd).toContain("NODE_OPTIONS=--max-old-space-size=512");
       // token + heap + the unconditional marker cancel (loopback-credential-proof) + the unconditional bridge stamp (add-bridge-env-opt-out D5).
-      expect(cmd.filter((a) => a === "-e")).toHaveLength(4);
+      expect(cmd.filter((a) => a === "-e")).toHaveLength(5);
     });
 
     it("emits no -e NODE_OPTIONS pair when no ceiling is configured", () => {
@@ -463,8 +463,10 @@ describe("Process Manager", () => {
           expect(cmd[eIdx + 1]).toBe(`PI_DASHBOARD_SPAWN_TOKEN=${spawnToken}`);
         } else {
           // Only the unconditional bridge stamp (add-bridge-env-opt-out D5) and the
-          // unconditional empty marker cancel (loopback-credential-proof D7).
-          expect(cmd.filter((a) => a === "-e")).toHaveLength(2);
+          // unconditional empty cancels of the server-proof marker (loopback-credential-proof
+          // D7) and the CLI tools folder (bundle-agent-cli-tools D6).
+          expect(cmd.filter((a) => a === "-e")).toHaveLength(3);
+          expect(cmd).toContain("PI_DASHBOARD_TOOLS_DIR=");
           expect(cmd).toContain("PI_DASHBOARD_BRIDGE=on");
           expect(cmd).toContain("PI_DASHBOARD_REQUIRE_SERVER_PROOF=");
           expect(cmd.filter(e => e.startsWith("PI_DASHBOARD_SPAWN_TOKEN=")).length).toBe(0);
@@ -638,12 +640,14 @@ describe("buildTmuxCommand: per-window spawn token", () => {
     expect(cmd).toContain(`PI_DASHBOARD_SPAWN_TOKEN=${TOKEN}`);
   });
 
-  it("emits only the bridge and marker-cancel -e pairs when there is no token", () => {
+  it("emits only the bridge, marker-cancel and tools-cancel -e pairs when there is no token", () => {
     // The bridge activation stamp is unconditional (add-bridge-env-opt-out D5);
     // so is the empty server-proof marker that cancels an inherited one
-    // (loopback-credential-proof D7).
+    // (loopback-credential-proof D7), and the empty CLI tools folder
+    // (bundle-agent-cli-tools D6).
     const cmd = buildTmuxCommand("/home/user/project", true);
-    expect(cmd.filter((a) => a === "-e")).toHaveLength(2);
+    expect(cmd.filter((a) => a === "-e")).toHaveLength(3);
+    expect(cmd).toContain("PI_DASHBOARD_TOOLS_DIR=");
     expect(cmd).toContain("PI_DASHBOARD_BRIDGE=on");
     expect(cmd).toContain("PI_DASHBOARD_REQUIRE_SERVER_PROOF=");
     expect(cmd.some((a) => a.startsWith("PI_DASHBOARD_SPAWN_TOKEN="))).toBe(false);
@@ -756,6 +760,40 @@ describe("spawn env: the server-proof marker (E19)", () => {
 // test-plan #E11 — PWD is host-owned: a contributed PWD never becomes a tmux
 // `-e PWD=` entry, while a valid sibling contribution still does.
 // See change: fix-spawned-session-pwd.
+// See change: bundle-agent-cli-tools (test-plan E19).
+describe("tmux argv names the bundled CLI tools folder (E19)", () => {
+  const toolsArgs = (cmd: string[]) => cmd.filter((a, i) => cmd[i - 1] === "-e" && a.startsWith("PI_DASHBOARD_TOOLS_DIR="));
+  const build = (toolsDir?: string) => buildTmuxCommand("/p", true, {}, ["pi"], "", undefined, {}, toolsDir);
+
+  it("with a folder, and an empty value that cancels a stale one without", () => {
+    expect(toolsArgs(build("/app/resources/tools/bin"))).toEqual(["PI_DASHBOARD_TOOLS_DIR=/app/resources/tools/bin"]);
+    expect(toolsArgs(build())).toEqual(["PI_DASHBOARD_TOOLS_DIR="]);
+    expect(build("/app/tools").at(-1)).toBe(build().at(-1));
+  });
+
+  it("a new session forgets the folder, so a pane opened by hand does not inherit it", () => {
+    const withTools = buildTmuxCommand("/p", false, {}, ["pi"], "", undefined, {}, "/app/tools");
+    const without = buildTmuxCommand("/p", false, {}, ["pi"]);
+    expect(withTools.slice(-6)).toEqual([";", "set-environment", "-t", "pi-dashboard", "-u", "PI_DASHBOARD_TOOLS_DIR"]);
+    expect(withTools.at(-7)).toBe(without.at(-1));
+    expect(without).not.toContain(";");
+  });
+
+  it("a WSL pane always gets the empty value", () => {
+    const resources = fs.mkdtempSync(path.join(os.tmpdir(), "wsl-tools-"));
+    fs.mkdirSync(path.join(resources, "tools", "bin"), { recursive: true });
+    vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
+    mockExecFileSync.mockClear();
+    try {
+      spawnWslTmux("/p", {});
+      expect(toolsArgs(mockExecFileSync.mock.calls.at(-1)?.[1] as string[])).toEqual(["PI_DASHBOARD_TOOLS_DIR="]);
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(resources, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("tmux argv carries no contributed PWD (E11)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

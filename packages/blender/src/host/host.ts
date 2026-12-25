@@ -121,6 +121,7 @@ async function serve(session: SessionLike, version: string, req: HostRequest): P
   const script = buildJobScript(req.op, req.args, req.nonce, req.outputLimit);
   let load: { kind: "factory" | "empty" } | { kind: "blend"; bytes: Uint8Array } | undefined;
   if (req.op === "reset") load = { kind: (req.args as { mode: "factory" | "empty" }).mode };
+  else if (req.op === "craft" && (req.args as { reset: boolean }).reset) load = { kind: "empty" };
   else if (req.op === "import" && req.blend) load = { kind: "blend", bytes: req.blend };
   const r = await session.request({
     job: { commands: [], script, known: {}, handlers: {}, reportGeometry: false },
@@ -133,7 +134,7 @@ async function serve(session: SessionLike, version: string, req: HostRequest): P
   if (out.kind === "corrupt") die(`corrupt session response (${out.message}); session killed`);
   if (out.kind === "error") return { ...base, ok: false, code: out.code, message: out.message };
   const result = req.op === "scene" ? { ...out.result, runtimeVersion: version } : out.result;
-  return { ...base, ok: true, result, files: out.files };
+  return { ...base, ok: true, result, files: out.files, ...(out.craftResult === undefined ? {} : { craftResult: out.craftResult }) };
 }
 
 async function main(): Promise<void> {

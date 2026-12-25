@@ -73,10 +73,10 @@ async function trustAndRun(page: Page, basename: string, action: "session" | "al
   const initBtn = group.getByTestId("worktree-init-btn");
   await expect(initBtn).toBeVisible({ timeout: 20_000 });
   await initBtn.click();
-  // Untrusted hook → two-action trust dialog (change: add-session-scoped-init-trust).
+  // Untrusted hook → the setup-script prompt.
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 10_000 });
-  const testId = action === "session" ? "worktree-init-trust-session" : "worktree-init-trust-always";
+  const testId = action === "session" ? "hook-session" : "hook-always";
   await dialog.getByTestId(testId).click();
   return group;
 }
@@ -84,26 +84,44 @@ async function trustAndRun(page: Page, basename: string, action: "session" | "al
 test.describe("worktree-init feedback", () => {
   // S14 (test-plan #S14): the untrusted dialog for sample-hook-ok is a one-shot
   // per container (trust is process-global; the gate flips once initialized), so
-  // the two-action-dialog + session-path assertion folds into THIS test rather
+  // the prompt + session-path assertion folds into THIS test rather
   // than a colliding standalone one.
-  test("S14 two-action dialog + session path streams a chip, survives a mid-run reload, then collapses", async ({ page }) => {
+  // Also #F11 (change: worktree-init-confirm-over-ws): the approval leaves over the
+  // WebSocket, and no run request carries it.
+  test("S14 setup prompt + session path streams a chip, survives a mid-run reload, then collapses", async ({ page }) => {
+    const confirms: Array<Record<string, unknown>> = [];
+    page.on("websocket", (ws) =>
+      ws.on("framesent", ({ payload }) => {
+        const text = String(payload);
+        if (text.includes("worktree_init_confirm")) confirms.push(JSON.parse(text) as Record<string, unknown>);
+      }),
+    );
+    const runBodies: Array<Record<string, unknown>> = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && new URL(req.url()).pathname === "/api/git/worktree/init") {
+        runBodies.push(req.postDataJSON() as Record<string, unknown>);
+      }
+    });
     await pinFixture(page, HOOK_OK);
 
-    // Untrusted hook → two-action trust dialog: Cancel + both honest labels.
+    // Untrusted hook → the setup-script prompt with its three choices.
     const group = folderGroup(page, "sample-hook-ok");
     const initBtn = group.getByTestId("worktree-init-btn");
     await expect(initBtn).toBeVisible({ timeout: 20_000 });
     await initBtn.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await expect(dialog.getByTestId("worktree-init-trust-cancel")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Trust until dashboard restarts" })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Always trust" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Don't run" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "This session" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Always for this folder" })).toBeVisible();
     // Session action drives the run (S14: clicking the session action → done).
-    await dialog.getByTestId("worktree-init-trust-session").click();
+    await dialog.getByTestId("hook-session").click();
 
     // Running feedback is a status chip, NOT a raw terminal <pre>.
     await expect(group.getByTestId("worktree-init-chip")).toBeVisible({ timeout: 15_000 });
+    expect(confirms).toEqual([expect.objectContaining({ type: "worktree_init_confirm", cwd: HOOK_OK, scope: "session" })]);
+    expect(runBodies).toHaveLength(2); // the refused first run, then the approved one
+    for (const body of runBodies) expect(body).not.toHaveProperty("confirmHash");
     // Full log is opt-in behind a collapsed disclosure (closed by default).
     const log = group.getByTestId("worktree-init-log");
     if (await log.count()) expect(await log.first().getAttribute("open")).toBeNull();
@@ -140,13 +158,13 @@ test.describe("worktree-init feedback", () => {
   });
 
   // S15 (test-plan #S15): sample-hook-fail is the untrusted-dialog consumer for
-  // the "Always trust" (project) path. Its gate always needsInit, so after the
+  // the "Always for this folder" (project) path. Its gate always needsInit, so after the
   // grant the row stays actionable — letting us prove the persisted grant holds
   // (re-run needs NO trust dialog) alongside the sticky-failure-chip assertion.
   test("S15 always-trust path runs, persists (no re-prompt), sticky retryable failure chip", async ({ page }) => {
     await pinFixture(page, HOOK_FAIL);
 
-    // Click "Always trust" (project scope) on the untrusted hook.
+    // Click "Always for this folder" (project scope) on the untrusted hook.
     const group = await trustAndRun(page, "sample-hook-fail", "always");
 
     // Failure: plain-language chip + Retry, log opt-in.
@@ -158,7 +176,7 @@ test.describe("worktree-init feedback", () => {
     await page.waitForTimeout(2_500);
     await expect(err).toBeVisible();
 
-    // Retry re-issues the run WITHOUT a trust dialog — the "Always trust" grant
+    // Retry re-issues the run WITHOUT a trust dialog — the "Always for this folder" grant
     // persisted (S15). Prove a NEW run started: the chip CLEARS then re-appears
     // on the next failure; assert no trust dialog surfaced in between.
     await group.getByTestId("worktree-init-retry").click();
@@ -168,23 +186,25 @@ test.describe("worktree-init feedback", () => {
   });
 
   // F4 (test-plan #F4, change: fix-folder-card-pill-contrast): the failed run on
-  // the error rung. Placed AFTER S15 — its "Always trust" grant persists, so this
+  // the error rung. Placed AFTER S15 — its "Always for this folder" grant persists, so this
   // run may or may not meet the trust dialog; it answers the dialog only if shown.
   test("F4 failed banner: text ≥ 4.5:1, log keeps code colours, toggle inherits, Retry on its own row", async ({ page }) => {
     await pinFixture(page, HOOK_FAIL);
     await setThemeMode(page, "light");
     const group = folderGroup(page, "sample-hook-fail");
-    const initBtn = group.getByTestId("worktree-init-btn");
-    await expect(initBtn).toBeVisible({ timeout: 20_000 });
-    await initBtn.click();
+    // Within a minute of S15 the server still reports its failed run, so the row offers Retry instead.
+    const runAgain = group.getByTestId("worktree-init-btn").or(group.getByTestId("worktree-init-retry"));
+    await expect(runAgain).toBeVisible({ timeout: 20_000 });
+    await runAgain.click();
     const dialog = page.getByRole("dialog");
     if (await dialog.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await dialog.getByTestId("worktree-init-trust-always").click();
+      await dialog.getByTestId("hook-always").click();
     }
 
     const region = group.getByTestId(`folder-banner-failed-${HOOK_FAIL}`);
     await expect(region).toBeVisible({ timeout: 20_000 });
     await expect(group.getByTestId("worktree-init-error")).toBeVisible();
+    await expect(group.getByTestId("worktree-init-log")).toBeVisible(); // only this run's failure carries a log
     expect(contrastFailures(await measureText(region), 4.5)).toEqual([]);
 
     // Open the log: the <pre> keeps `--text-secondary` on `--bg-code`; the

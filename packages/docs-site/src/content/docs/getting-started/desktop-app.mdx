@@ -7,6 +7,8 @@ description: "Run the dashboard as a native app that keeps itself up to date."
 
 The desktop app bundles everything the dashboard needs, so you do not have to install anything else. It is available for macOS, Windows and Linux, keeps itself up to date, and lives in your system tray.
 
+Agents in the desktop app can use `rg` (ripgrep), `fd`, `jq` and `uv` without you installing them. If you already have your own copy of one of these on your `PATH`, agents use yours. `uv` may download Python the first time an agent runs Python with it. This applies to pi sessions on your computer, not to sessions inside WSL or of other agents (ACP). The terminals you open in the dashboard are not changed.
+
 ## How to use it
 
 1. Download the app for your system and open it.
