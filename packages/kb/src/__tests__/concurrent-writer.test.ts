@@ -5,6 +5,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { indexSource } from "../indexer.js";
 import { SqliteFtsStore } from "../sqlite-store.js";
@@ -43,5 +44,49 @@ it("a batch survives another writer committing between its read and its write", 
   } finally {
     other.close();
     store.close();
+  }
+});
+
+// The last connection to close holds an exclusive lock while it checkpoints. `PRAGMA journal_mode=WAL` reads
+// the file, so without a busy timeout already set it fails at once. Seen live: a dashboard reindex opening
+// the index while a request closed its own handle.
+/** Another thread holds the database exclusively for `ms` from the returned promise's resolution. */
+async function holdExclusively(dbPath: string, ms: number): Promise<Worker> {
+  const worker = new Worker(
+    `const { workerData, parentPort } = require("node:worker_threads");
+     const db = new (require("node:sqlite").DatabaseSync)(workerData.dbPath);
+     db.exec("PRAGMA locking_mode=EXCLUSIVE; BEGIN IMMEDIATE; CREATE TABLE held(a); COMMIT");
+     parentPort.postMessage("held");
+     setTimeout(() => db.close(), workerData.ms);`,
+    { eval: true, workerData: { dbPath, ms } },
+  );
+  await new Promise<void>((resolve, reject) => {
+    worker.once("message", () => resolve());
+    worker.once("error", reject);
+  });
+  return worker;
+}
+
+it("opening waits for a connection that holds the file exclusively", async () => {
+  const dbPath = join(d, "kb.db");
+  new SqliteFtsStore(dbPath).close();
+  const holder = await holdExclusively(dbPath, 200);
+  try {
+    const store = new SqliteFtsStore(dbPath);
+    store.init();
+    store.close();
+  } finally {
+    await holder.terminate();
+  }
+});
+
+it("busyTimeoutMs 0 still fails at once instead of waiting", async () => {
+  const dbPath = join(d, "kb.db");
+  new SqliteFtsStore(dbPath).close();
+  const holder = await holdExclusively(dbPath, 60_000);
+  try {
+    expect(() => new SqliteFtsStore(dbPath, { busyTimeoutMs: 0 })).toThrow(/database is locked/);
+  } finally {
+    await holder.terminate();
   }
 });
