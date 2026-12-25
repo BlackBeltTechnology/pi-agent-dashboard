@@ -253,9 +253,7 @@ describe("redaction run with an injected runner", () => {
   it("X15: a process that outlives its time limit is killed", async () => {
     const pidFile = at("pid");
     const source = `process.on("SIGTERM", () => {}); require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
-    const started = Date.now();
     await expect(runProcess([process.execPath, "-e", source], { timeoutMs: 500 })).rejects.toThrow(/timed out after 0\.5s/);
-    expect(Date.now() - started).toBeLessThan(5_000);
     expect(isAlive(Number(fs.readFileSync(pidFile, "utf8")))).toBe(false);
   });
 });
@@ -325,10 +323,8 @@ describe("redact.ts command line with a fake ffmpeg", () => {
       });
       const exit = new Promise<number | null>((resolve) => child.on("exit", resolve));
       await vi.waitFor(() => expect(fs.existsSync(pidFile)).toBe(true), { timeout: 10_000 });
-      const started = Date.now();
       child.kill(signal);
-      const code = await exit;
-      expect(Date.now() - started, name).toBeLessThan(15_000);
+      const code = await exit; // the fake ffmpeg never ends by itself
       expect(isAlive(Number(fs.readFileSync(pidFile, "utf8"))), name).toBe(false);
       return code;
     };

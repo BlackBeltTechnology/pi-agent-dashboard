@@ -3,16 +3,16 @@
  * Node refuses to strip types below `node_modules`, and a "run only when executed directly" guard can be silently
  * false behind a symlink or without a `package.json`; only a launch from those layouts shows it.
  */
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { spawnSync } from "../platform/exec.js";
 
 /** tsx's command-line entry; start it with `process.execPath`. */
 export const TSX_CLI = createRequire(import.meta.url).resolve("tsx/cli");
 
 export function runSkillScript(script: string, args: string[], options: { cwd: string; env?: NodeJS.ProcessEnv }) {
-  return spawnSync(process.execPath, [TSX_CLI, script, ...args], { encoding: "utf8", ...options });
+  return spawnSync<string>(process.execPath, [TSX_CLI, script, ...args], { encoding: "utf8", ...options });
 }
 
 /** Writes an executable Node script `name` into `dir`, to stand in for a command on PATH. */

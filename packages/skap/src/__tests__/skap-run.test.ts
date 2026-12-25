@@ -79,18 +79,14 @@ describe("skap_run result line", () => {
 
   it("X5: a timeout ends the run although a grandchild keeps the output open", () => {
     const bin = fakeSkap(
-      `const { pid } = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "inherit" });
+      `const { pid } = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { stdio: "inherit" });
        require("node:fs").writeFileSync(${JSON.stringify(path.join(tmp, "grandchild"))}, String(pid));`,
     );
-    const started = Date.now();
-    try {
-      const { code, result } = skapRun(["check", "a.asset.js"], { bin, env: { SKAP_CLI_TIMEOUT: "1" } });
-      expect(Date.now() - started).toBeLessThan(10_000);
-      expect(code).toBe(1);
-      expect(result).toMatchObject({ ok: false, error: "skap timed out after 1 s" });
-    } finally {
-      process.kill(Number(fs.readFileSync(path.join(tmp, "grandchild"), "utf8")), "SIGKILL");
-    }
+    const { code, result } = skapRun(["check", "a.asset.js"], { bin, env: { SKAP_CLI_TIMEOUT: "1" } });
+    // Throws when the grandchild is gone, so the script did not wait the 10 s for it.
+    process.kill(Number(fs.readFileSync(path.join(tmp, "grandchild"), "utf8")), "SIGKILL");
+    expect(code).toBe(1);
+    expect(result).toMatchObject({ ok: false, error: "skap timed out after 1 s" });
   });
 
   it("X7: still runs skap when the asset does not exist", () => {
