@@ -30,7 +30,7 @@ import {
   fetchWorktreeInitStatus,
   type WorktreeInitStatus,
 } from "../../lib/git/git-api.js";
-import { initApproval, useApprovalNotice } from "../../lib/git/worktree-init-approval.js";
+import { initApproval, useApprovalNotice, useStatusRefetch } from "../../lib/git/worktree-init-approval.js";
 import { useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { logRejection } from "../../lib/report-error.js";
@@ -71,6 +71,9 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     return fetchWorktreeInitStatus(cwd).then(setInternalStatus);
   }, [cwd, onStatusChange]);
 
+  // A row that owns the probe registers its own re-read: it stays mounted when this control does not.
+  useStatusRefetch(cwd, rowOwnsProbe ? undefined : refetch);
+
   // Lazy per-row probe — skipped when the row owns the shared probe.
   useEffect(() => {
     if (rowOwnsProbe) return;
@@ -88,7 +91,7 @@ export function WorktreeInitButton({ cwd, status: externalStatus, onStatusChange
     if (!run || run.phase === "running") wasDone.current = false;
   }, [run, refetch]);
 
-  const start = () => initApproval.start(cwd, () => { void refetch(); });
+  const start = () => initApproval.start(cwd);
 
   // Show when init is needed, OR when a hook exists but isn't trusted yet.
   const showButton = shouldShowWorktreeInitButton(status);

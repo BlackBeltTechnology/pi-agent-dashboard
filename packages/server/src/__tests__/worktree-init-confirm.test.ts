@@ -290,6 +290,26 @@ describe("worktree_init_confirm over the browser gateway", () => {
     expectNothingStored();
   });
 
+  it("a socket the server is closing (device revoked) confirms nothing, on receipt or after admission", async () => {
+    const op = await operator();
+    op.readyState = 2; // CLOSING: `close()` was called, the capability is released only on the `close` event
+    post(op, { cwd: dir, hash: HASH_A, requestId: "r1" });
+    await until(() => outcomeLines().length > 0);
+    expect(outcomeLines()[0]).toContain("not_operator");
+
+    op.readyState = 1;
+    const real = guard.admitCwd;
+    vi.spyOn(guard, "admitCwd").mockImplementationOnce(async (...args) => {
+      const verdict = await real(...args);
+      op.readyState = 2;
+      return verdict;
+    });
+    post(op, { cwd: dir, hash: HASH_A, requestId: "r2" });
+    await until(() => outcomeLines().length > 1);
+    expect(outcomeLines()[1]).toContain("not_operator");
+    expectNothingStored();
+  });
+
   it("#X2 an undecided or throwing admission is cwd_admission_unavailable", async () => {
     const op = await operator();
     const unknown = makeFolder("unknown", HOOK_A);

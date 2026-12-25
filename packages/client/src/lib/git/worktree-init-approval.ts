@@ -8,7 +8,7 @@
  * Nothing runs, and nothing claims to be set to run, before the server answered that the trust is
  * recorded. Run state lives in `worktree-init-store`; a refused approval is a failed run there.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { t as i18nT } from "../i18n/i18n.js";
 import { runWorktreeInit, type WorktreeInitHook, type WorktreeInitResult } from "./git-api.js";
 import { type ConfirmFailureCode, worktreeInitConfirm } from "./worktree-init-confirm.js";
@@ -26,8 +26,6 @@ export interface ApprovalPrompt {
   readonly sending: boolean;
   /** Closed by the user while sending: the approval still settles. */
   readonly hidden: boolean;
-  /** Re-reads the init-status of the row that started this. */
-  readonly refetch: () => void;
 }
 
 /**
@@ -43,6 +41,8 @@ let prompts: readonly ApprovalPrompt[] = [];
 const notices = new Map<string, string>();
 /** Folders with a `POST /init` of this flow in flight. */
 const requested = new Set<string>();
+/** Status re-reads of the rows on screen, by folder. A row can remount while its prompt is open. */
+const statusRefetches = new Map<string, Set<() => void>>();
 /** Bumped by `reset`: an answer that belongs to an earlier server does nothing. */
 let epoch = 0;
 let nextId = 1;
@@ -67,6 +67,10 @@ function setNotice(cwd: string, notice: string | null): void {
   notify();
 }
 
+function refetchStatus(cwd: string): void {
+  for (const refetch of statusRefetches.get(cwd) ?? []) refetch();
+}
+
 const isLive = (cwd: string): boolean => initStore.getRun(cwd)?.phase === "running";
 
 /** Title of a failed run whose approval did not go through. */
@@ -76,21 +80,21 @@ export function approvalFailureTitle(approval: ApprovalFailure): string {
     : i18nT("worktree.approvalRefused", undefined, "Script not approved");
 }
 
-function applyRunResult(cwd: string, res: WorktreeInitResult, refetch: () => void): void {
+function applyRunResult(cwd: string, res: WorktreeInitResult): void {
   if (!res.ok && res.untrusted) {
     initStore.dismiss(cwd);
     notices.delete(cwd); // the script was changed again: it is not set to run
-    setPrompts([...prompts, { id: nextId++, cwd, hook: res.hook, hash: res.hash, sending: false, hidden: false, refetch }]);
+    setPrompts([...prompts, { id: nextId++, cwd, hook: res.hook, hash: res.hash, sending: false, hidden: false }]);
     return;
   }
   // ran:false (already_initialized / no_hook) has no ws terminal event: drop the optimistic run here.
   if (!res.ok) initStore.markFailed(cwd, res.code, res.error, res.stderr);
   else if (res.ran) initStore.markDone(cwd);
   else initStore.dismiss(cwd);
-  refetch();
+  refetchStatus(cwd);
 }
 
-async function requestRun(cwd: string, refetch: () => void): Promise<void> {
+async function requestRun(cwd: string): Promise<void> {
   const startedIn = epoch;
   initStore.startRun(cwd);
   requested.add(cwd);
@@ -102,7 +106,7 @@ async function requestRun(cwd: string, refetch: () => void): Promise<void> {
   }
   if (startedIn !== epoch) return;
   requested.delete(cwd);
-  applyRunResult(cwd, res, refetch);
+  applyRunResult(cwd, res);
 }
 
 async function sendApproval(
@@ -111,7 +115,7 @@ async function sendApproval(
   trust: boolean,
   describeFailure: DescribeFailure,
 ): Promise<void> {
-  const { id, cwd, hash, refetch } = prompt;
+  const { id, cwd, hash } = prompt;
   const startedIn = epoch;
   patchPrompt(id, { sending: true });
   const outcome = await worktreeInitConfirm.confirm({
@@ -128,22 +132,22 @@ async function sendApproval(
       const unanswered = outcome.code === "confirm_timeout" || outcome.code === "connection_lost";
       initStore.markApprovalFailed(cwd, unanswered ? "unconfirmed" : "refused", describeFailure(outcome.code));
     }
-    refetch();
+    refetchStatus(cwd);
     return;
   }
   if (outcome.ok && choice === "always") setNotice(cwd, ALWAYS_NOTICE);
   // `hash_mismatch` starts over: the run answers `init_untrusted` with the current script.
-  if (!isLive(cwd)) await requestRun(cwd, refetch);
+  if (!isLive(cwd)) await requestRun(cwd);
 }
 
 export const initApproval = {
   /** A click on the folder's control, or Retry. Ignored while the folder has a live run or an open prompt. */
-  start(cwd: string, refetch: () => void): void {
+  start(cwd: string): void {
     const open = prompts.find((p) => p.cwd === cwd);
     if (open?.hidden) patchPrompt(open.id, { hidden: false });
     if (open || isLive(cwd)) return;
     setNotice(cwd, null);
-    void requestRun(cwd, refetch);
+    void requestRun(cwd);
   },
 
   choose(id: number, choice: InitChoice, trust: boolean, describeFailure: DescribeFailure): void {
@@ -167,6 +171,7 @@ export const initApproval = {
   reset(): void {
     epoch++;
     for (const cwd of requested) initStore.dismiss(cwd);
+    for (const run of initStore.getAllSnapshot()) if (run.approval) initStore.dismiss(run.cwd);
     requested.clear();
     notices.clear();
     setPrompts([]);
@@ -188,4 +193,17 @@ export function useApprovalPrompt(): ApprovalPrompt | undefined {
 /** What the last choice for `cwd` led to, until the next start. */
 export function useApprovalNotice(cwd: string): string | undefined {
   return useSyncExternalStore(subscribe, () => notices.get(cwd));
+}
+
+/** Re-read this row's init-status whenever the flow settles for `cwd`. */
+export function useStatusRefetch(cwd: string, refetch: (() => void) | undefined): void {
+  useEffect(() => {
+    if (!refetch) return;
+    const rows = statusRefetches.get(cwd) ?? new Set();
+    statusRefetches.set(cwd, rows.add(refetch));
+    return () => {
+      rows.delete(refetch);
+      if (rows.size === 0) statusRefetches.delete(cwd);
+    };
+  }, [cwd, refetch]);
 }

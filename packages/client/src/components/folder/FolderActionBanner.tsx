@@ -43,7 +43,7 @@ import {
 import { Icon } from "@mdi/react";
 import { useState } from "react";
 import type { WorktreeInitStatus } from "../../lib/git/git-api.js";
-import { approvalFailureTitle } from "../../lib/git/worktree-init-approval.js";
+import { approvalFailureTitle, useStatusRefetch } from "../../lib/git/worktree-init-approval.js";
 import { type ClientInitRun, useInitRun } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { setupState } from "../../lib/init-setup-state.js";
@@ -163,6 +163,7 @@ export function FolderActionBanner({
   suppressChip = false,
 }: Props) {
   const run = useInitRun(cwd);
+  useStatusRefetch(cwd, onStatusChange);
   const rung = computeBannerRung(status, run, isProjectRoot);
   const [revealed, reveal] = useChipReveal(rung, suppressChip);
 

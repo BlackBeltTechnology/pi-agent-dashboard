@@ -442,4 +442,24 @@ describe("FolderActionBanner — approving the setup script", () => {
     expect(screen.queryByTestId(`folder-banner-chip-${CWD}`)).toBeNull();
     expect(screen.queryByRole("region")).toBeNull();
   });
+
+  it("the row on screen when the run ends re-reads its status, not the one that was clicked", async () => {
+    runs = [untrusted("npm ci"), { success: true, data: { ran: true, durationMs: 5 } }];
+    const clicked = vi.fn();
+    const current = vi.fn();
+    const ui = (key: string, refetch: () => void) => (
+      <>
+        <FolderActionBanner key={key} cwd={CWD} isProjectRoot compact status={RETRUST} onStatusChange={refetch} />
+        <WorktreeInitPromptHost />
+      </>
+    );
+    const { rerender } = render(ui("a", clicked));
+    await openChip();
+    await click("worktree-init-btn");
+    rerender(ui("b", current));
+    await click("hook-session");
+    await socket.answer();
+    expect(current).toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
+  });
 });

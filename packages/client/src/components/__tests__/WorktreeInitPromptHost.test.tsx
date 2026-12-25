@@ -145,7 +145,6 @@ describe("setup-script approval flow", () => {
     await socket.answer("not_operator");
     expect(screen.queryByText(ALWAYS_NOTICE)).toBeNull();
     expect(runWorktreeInit).toHaveBeenCalledTimes(1);
-    expect(refetch).toHaveBeenCalled();
   });
 
   it("an approval whose run asks for trust again drops the 'Always' notice", async () => {
@@ -208,6 +207,17 @@ describe("setup-script approval flow", () => {
       expect(screen.queryByTestId("worktree-init-error")).toBeNull();
       expect(runWorktreeInit).toHaveBeenCalledTimes(1);
       expect(socket.sent).toHaveLength(1);
+    });
+
+    it("clears a refused approval: the new server may hold the same path", async () => {
+      runWorktreeInit.mockResolvedValueOnce(untrusted("npm ci", "h1"));
+      mount();
+      await click("worktree-init-btn");
+      await click("hook-session");
+      await socket.answer("not_operator");
+      expect(screen.getByTestId("worktree-init-error")).toBeTruthy();
+      await switchServer();
+      expect(screen.queryByTestId("worktree-init-error")).toBeNull();
     });
 
     it("ignores a late `init_untrusted` and leaves no run chip behind", async () => {

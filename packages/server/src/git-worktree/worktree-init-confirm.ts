@@ -99,7 +99,9 @@ function grant(configRoot: string, hash: string, scope: TrustScope, piTrust: boo
 }
 
 export function createWorktreeInitConfirm({ gateway, admission }: WorktreeInitConfirmOptions) {
-  const accepts = (ws: WebSocket): boolean => gateway.holdsLiveCapability(ws) && gateway.isOperatorSocket(ws);
+  // An open socket only: one the server is closing (a revoked device) keeps its capability until `close` fires.
+  const accepts = (ws: WebSocket): boolean =>
+    ws.readyState === ws.OPEN && gateway.holdsLiveCapability(ws) && gateway.isOperatorSocket(ws);
 
   /** `canonCwd` was admitted: compare the hook the user was shown with the current one, then grant. */
   async function confirmAdmitted(canonCwd: string, { hash, scope, piTrust }: ConfirmRequest, ws: WebSocket): Promise<Outcome> {
