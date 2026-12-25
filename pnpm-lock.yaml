@@ -1084,9 +1084,15 @@ importers:
       sharp:
         specifier: ^0.33.5
         version: 0.33.5
+      tar:
+        specifier: ^7.5.22
+        version: 7.5.22
       vite:
         specifier: ^6.0.0
         version: 6.4.3(@types/node@26.4.0)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(tsx@4.23.12)(yaml@2.9.0)
+      yauzl:
+        specifier: ^3.4.0
+        version: 3.4.0
     optionalDependencies:
       electron-icon-builder:
         specifier: ^2.0.1

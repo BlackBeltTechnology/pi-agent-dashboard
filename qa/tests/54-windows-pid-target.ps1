@@ -56,7 +56,7 @@ try {
     @{ name = "native-unattended"; pid = $c7.Id; action = "terminate-unattended"; cwd = "C:\work" }
   )
   $env:QA_CASES = ConvertTo-Json -InputObject $cases -Depth 5 -Compress
-  $out = & npx --yes tsx qa/tests/lib/pid-target-probe.ts 2>&1 | Out-String
+  $out = & node --import tsx qa/tests/lib/pid-target-probe.ts 2>&1 | Out-String
   Write-Host $out
   $rows = $out -split "`n" | Where-Object { $_ -match '^\{"name"' } | ForEach-Object { $_ | ConvertFrom-Json }
   function Row($name, $action) { $rows | Where-Object { $_.name -eq $name -and $_.action -eq $action } | Select-Object -First 1 }

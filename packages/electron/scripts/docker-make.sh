@@ -153,6 +153,11 @@ fi
 
 cd /build
 
+# Agent CLI tools for the target. bundle-server.mjs --source-only (above) exits
+# before its own tools step. See change: bundle-agent-cli-tools.
+node "$ELECTRON_DIR/scripts/download-cli-tools.mjs" --platform "$PLATFORM" --arch "$ARCH"
+node "$ELECTRON_DIR/scripts/assert-cli-tools.mjs" "$ELECTRON_DIR/resources/tools" --platform "$PLATFORM" --arch "$ARCH"
+
 # ── Linux build via Forge ────────────────────────────────────────
 
 if [ "$PLATFORM" = "linux" ]; then
@@ -171,6 +176,7 @@ if [ "$PLATFORM" = "linux" ]; then
   if [ -z "$PKG_DIR" ]; then
     echo "::error:: Forge packaged dir not found under out/"; ls -la out || true; exit 1
   fi
+  node scripts/assert-cli-tools.mjs "out/PI-Dashboard-linux-$ARCH/resources/tools" --platform linux --arch "$ARCH"
   ../../node_modules/.bin/electron-builder --linux AppImage \
     --prepackaged "$PKG_DIR" \
     --config electron-builder.yml \
@@ -228,6 +234,7 @@ if [ "$PLATFORM" = "win32" ]; then
   fi
   echo "  ✓ Found: $PACKAGED_DIR"
   ls "$PACKAGED_DIR/" | head -10
+  node scripts/assert-cli-tools.mjs "$PACKAGED_DIR/resources/tools" --platform win32 --arch "$ARCH"
 
   # 1. ZIP archive (always works)
   echo "→ Creating ZIP archive..."

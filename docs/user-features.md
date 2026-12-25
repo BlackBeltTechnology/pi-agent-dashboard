@@ -101,6 +101,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 - Native app for macOS/Windows/Linux with setup wizard — no Node install needed
 - Tray icon, auto-update, window state, built-in Doctor diagnostics
+- pi sessions on the host can use ripgrep, fd, jq and uv without installing them; your own copies on `PATH` run first
 - Connect to a remote or Docker-hosted dashboard instead of running locally
 
 ## Extras you get for free

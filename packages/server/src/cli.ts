@@ -89,6 +89,7 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/bridge-register.js";
 import { parseDashboardStarter } from "@blackbelt-technology/pi-dashboard-shared/dashboard-starter.js";
 import { discoverDashboard } from "@blackbelt-technology/pi-dashboard-shared/mdns-discovery.js";
+import { removeBundledTools } from "@blackbelt-technology/pi-dashboard-shared/platform/bundled-tools-path.js";
 import { spawn } from "@blackbelt-technology/pi-dashboard-shared/platform/exec.js";
 import {
   piEntryFromArgv,
@@ -531,6 +532,7 @@ export interface ForegroundDeps {
  * See change: fix-cli-control-electron-server (design D5).
  */
 export async function cmdForeground(config: ServerConfig, injected?: Partial<ForegroundDeps>): Promise<void> {
+  removeBundledTools(process.env); // see cmdStart
   const d: ForegroundDeps = {
     runForeground,
     classify: (c) => classifyDashboardPort(c),
@@ -564,6 +566,9 @@ export async function cmdForeground(config: ServerConfig, injected?: Partial<For
  * spawned. See change: harden-dashboard-start-detection (D4).
  */
 export async function cmdStart(config: ServerConfig, injected?: Partial<StartDeps>): Promise<void> {
+  // Started from a pi session, this process has the session's bundled CLI tools on
+  // PATH. The server and everything it spawns must not. See change: bundle-agent-cli-tools (D6).
+  removeBundledTools(process.env);
   assertNodeVersionSupported();
   const d: StartDeps = {
     classify: (c) => classifyDashboardPort(c),
