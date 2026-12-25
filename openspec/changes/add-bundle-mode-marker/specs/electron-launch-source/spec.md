@@ -75,7 +75,7 @@ The Electron app SHALL resolve a single `LaunchSource` per launch via a pure res
 
 ### Requirement: Source-only bundle launch dialog
 
-The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledServerMissingError` and show a dialog titled "PI Dashboard — Source-Only Build" that states the cause and offers "Open Releases Page" and "Close". The first button SHALL open the existing `RELEASES_URL` through the same scheme allowlist as `safeOpenExternal`. After the dialog closes, and after any browser hand-off has settled, the app SHALL quit.
+The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledServerMissingError` and show a dialog titled "PI Dashboard — Source-Only Build" that states the cause and offers "Open Releases Page" and "Close". The first button SHALL open the existing `RELEASES_URL` through the same scheme allowlist as `safeOpenExternal`. After the dialog closes, and after any browser hand-off has settled or 5 seconds have passed, the app SHALL quit.
 
 #### Scenario: Dialog content
 
@@ -90,7 +90,7 @@ The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledSe
 
 - **WHEN** the user picks "Open Releases Page"
 - **THEN** `RELEASES_URL` from `packages/electron/src/lib/update-dialogs.ts` SHALL be opened through the scheme allowlist
-- **AND** the app SHALL quit only after the open request has settled, whether it succeeded or failed
+- **AND** the app SHALL quit only after the open request has settled, whether it succeeded or failed, or after 5 seconds if it has not settled
 
 #### Scenario: Close
 
@@ -99,6 +99,6 @@ The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledSe
 
 #### Scenario: Launch outside startup
 
-- **WHEN** a server launch after startup (loading page, tray, owned-server restart) fails with `SourceOnlyBundleError`
-- **THEN** the failure message SHALL be the error message, which SHALL name the cause and the fix (download a release, or rebuild without `--source-only`)
+- **WHEN** the loading page's "Start server" action fails with `SourceOnlyBundleError`
+- **THEN** the reason shown on the loading page SHALL be the error message, which SHALL name the cause and the fix (download a release, or rebuild without `--source-only`)
 - **AND** the startup dialog SHALL NOT be shown and the app SHALL keep running
