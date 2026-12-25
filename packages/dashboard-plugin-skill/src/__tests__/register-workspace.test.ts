@@ -53,6 +53,15 @@ describe("register-workspace.ts", () => {
     expect(fs.readFileSync(pkgPath(), "utf8")).toBe("{}");
   });
 
+  it("ignores a file named openspec on the way up", () => {
+    const cwd = monorepo('{"workspaces":[]}');
+    fs.writeFileSync(path.join(cwd, "openspec"), "");
+    fs.writeFileSync(path.join(cwd, "package.json"), "{}");
+    registerWorkspace(cwd, "acme-plugin");
+    expect(fs.readFileSync(path.join(cwd, "package.json"), "utf8")).toBe("{}");
+    expect(JSON.parse(fs.readFileSync(pkgPath(), "utf8")).workspaces).toEqual(["packages/acme-plugin"]);
+  });
+
   it("refuses a workspaces value that is not an array", () => {
     const cwd = monorepo('{"workspaces":{"packages":[]}}');
     expect(() => registerWorkspace(cwd, "acme-plugin")).toThrow(/not an array/);

@@ -46,11 +46,9 @@ function isExecutableFile(file: string): boolean {
 function findSkap(): string[] | null {
   if (process.env.SKAP_BIN) return [process.execPath, process.env.SKAP_BIN];
   const name = process.platform === "win32" ? "skap.exe" : "skap";
-  const onPath = (process.env.PATH ?? "")
-    .split(path.delimiter)
-    .filter(Boolean)
-    .map((dir) => path.resolve(dir, name))
-    .find(isExecutableFile);
+  // An empty entry in PATH stands for the current folder, an empty PATH for none.
+  const folders = process.env.PATH ? process.env.PATH.split(path.delimiter) : [];
+  const onPath = folders.map((dir) => path.resolve(dir, name)).find(isExecutableFile);
   if (onPath) return [onPath];
   const cached = path.join(os.homedir(), ".cache", "pi-skap", "bin", "skap.js");
   return fs.existsSync(cached) ? [process.execPath, cached] : null;

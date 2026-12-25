@@ -129,6 +129,11 @@ describe("grep-tui-surface.ts — file reading", () => {
     expect(findCallsites(dir)).toHaveLength(1);
   });
 
+  it("does not take a longer identifier with a non-ASCII letter for a callsite", () => {
+    const dir = project({ "a.ts": "registerExtensionUIé(1)\nregisterExtensionUI(1)" });
+    expect(findCallsites(dir).map((c) => c.line)).toEqual([2]);
+  });
+
   it("E3: writes non-ASCII characters as they are, identically on every run", () => {
     const dir = project({ "a.ts": 'ctx.ui.select("é—")\n' });
     const [first, second] = [1, 2].map(() => runSkillScript(SCRIPT, [], { cwd: dir }).stdout);

@@ -151,6 +151,13 @@ describe("skap_run lookup and working directory", () => {
     expect(result.error).toContain("setup_skap.sh");
   });
 
+  it("an empty PATH entry stands for the current folder", () => {
+    writeFakeCommand(tmp, "skap", 'process.stdout.write("status: ok");');
+    const { code, result } = skapRun(["check", "a.asset.js"], { env: { PATH: `${path.join(tmp, "nowhere")}${path.delimiter}` } });
+    expect(code).toBe(0);
+    expect(result.status).toBe("ok");
+  });
+
   it("reports a missing subcommand", async () => {
     const previous = process.env.SKAP_BIN;
     process.env.SKAP_BIN = printing(OK_OUTPUT);

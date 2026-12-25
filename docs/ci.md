@@ -65,9 +65,11 @@ Baseline before change (runs 36753089286, 36474511507): 44–50 min wall. Serial
 
 Wrapper files (vitest, run in unit shards):
 - `packages/music-production/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt` + ffmpeg; ignores `tests/test_analysis_deep.py`.
-- `packages/video-production/src/__tests__/footage-redaction.test.ts` — plain vitest, real ffmpeg encode, no Python. Stays in `scripts/test-selection/env-gated.json`: skipped real encode fails CI. Replaces removed pytest redaction wrapper.
 - `packages/document-converter/src/__tests__/pytest-engine.test.ts` — inline `--with python-docx pypandoc Pillow PyYAML`.
 - `packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt`.
+
+Not a pytest wrapper, not a D2 caller:
+- `packages/video-production/src/__tests__/footage-redaction.test.ts` — plain vitest, real ffmpeg encode, no Python. Skips real encode when `ffmpeg`/`ffprobe` absent. Uses neither `uv` nor `PI_PYTEST_REQUIRED`. CI strictness from `scripts/test-selection/env-gated.json` (D5). Replaces removed pytest redaction wrapper.
 
 Each wrapper calls shared helper D2. Command: `uv run --no-project --python 3.14 --with pytest … pytest -q -rs -p no:cacheprovider <abs tests dir> --ignore=<abs deep path>`, cwd repo root, env `PYTHONDONTWRITEBYTECODE=1`.
 - Timeout: uv `SIGKILL`ed at run timeout (default 10 min − 15 s). No pytest child outlives the vitest test.
@@ -80,7 +82,7 @@ Nothing written to tree, by three guards:
 ### D2 — Shared helper
 
 `packages/shared/src/test-support/run-pytest.ts`. Not under `scripts/test-selection/` (global input → full run on every edit).
-- Checks `uv`. `ffmpeg` + `ffprobe` too when asked (music + footage-redaction suites; missing → skip).
+- Checks `uv`. `ffmpeg` + `ffprobe` checked too when asked (music suite; missing → skip).
 - Missing toolchain → skip with reason. `PI_PYTEST_REQUIRED=1` → fail.
 - Fails on non-zero exit or any `SKIPPED` line.
 - `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR` → `os.tmpdir()/pi-uv-cache`. Stable across `test:parallel` `HOME` swaps. CI caches via `actions/cache`.
@@ -97,7 +99,7 @@ Nothing written to tree, by three guards:
 
 ### D5 — Strict executed-check
 
-`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 4 wrappers + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
+`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 3 pytest wrappers + `packages/video-production/src/__tests__/footage-redaction.test.ts` + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
 
 ## Selection layers
 

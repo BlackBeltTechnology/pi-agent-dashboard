@@ -31,11 +31,12 @@ interface Callsite {
   category: string;
 }
 
+// `\b` would accept a name that goes on with a non-ASCII letter.
 const PATTERNS: ReadonlyArray<readonly [category: string, regex: RegExp]> = [
-  ["tui-prompt", /ctx\.ui\.(?:select|input|confirm|editor|multiselect)\b/],
-  ["tui-custom", /ctx\.ui\.custom\b/],
-  ["tool-register", /pi\.registerTool\b/],
-  ["extension-ui", /registerExtensionUI\b|pi\.events\.emit\("ui:list-modules"/],
+  ["tui-prompt", /ctx\.ui\.(?:select|input|confirm|editor|multiselect)(?![\p{L}\p{N}_])/u],
+  ["tui-custom", /ctx\.ui\.custom(?![\p{L}\p{N}_])/u],
+  ["tool-register", /pi\.registerTool(?![\p{L}\p{N}_])/u],
+  ["extension-ui", /registerExtensionUI(?![\p{L}\p{N}_])|pi\.events\.emit\("ui:list-modules"/u],
   ["banned", /ctx\.fork\(|pi\.newSession\(|ctx\.switchSession\(/],
 ];
 

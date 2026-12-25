@@ -14,11 +14,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
+const hasOpenspecFolder = (dir: string): boolean =>
+  fs.statSync(path.join(dir, "openspec"), { throwIfNoEntry: false })?.isDirectory() ?? false;
+
 /** Closest folder at or above `from` that holds `openspec/`, when it also has a package.json. */
 function findMonorepoRoot(from: string): string {
   let dir = path.resolve(from);
-  while (!fs.existsSync(path.join(dir, "openspec")) && path.dirname(dir) !== dir) dir = path.dirname(dir);
-  if (!fs.existsSync(path.join(dir, "openspec")) || !fs.existsSync(path.join(dir, "package.json"))) {
+  while (!hasOpenspecFolder(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  if (!hasOpenspecFolder(dir) || !fs.existsSync(path.join(dir, "package.json"))) {
     throw new Error("Not inside the dashboard monorepo (no openspec/ + package.json found)");
   }
   return dir;

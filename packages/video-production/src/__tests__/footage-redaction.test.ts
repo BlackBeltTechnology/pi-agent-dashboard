@@ -257,6 +257,14 @@ describe("redaction run with an injected runner", () => {
     await expect(runProcess([process.execPath, "-e", source], { timeoutMs: 500 })).rejects.toThrow(/timed out after 0\.5s/);
     expect(isAlive(Number(fs.readFileSync(pidFile, "utf8")))).toBe(false);
   });
+
+  it("the time limit also holds when the process has exited but its output is still open", async () => {
+    const pidFile = at("pid");
+    const source = `const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { stdio: "inherit" });
+      require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(child.pid)); process.exit(0);`;
+    await expect(runProcess([process.execPath, "-e", source], { timeoutMs: 1000 })).rejects.toThrow(/timed out/);
+    process.kill(Number(fs.readFileSync(pidFile, "utf8")), "SIGKILL"); // throws when it is gone
+  });
 });
 
 function isAlive(pid: number): boolean {

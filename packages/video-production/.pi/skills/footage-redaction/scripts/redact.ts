@@ -105,34 +105,39 @@ export function runProcess(argv: string[], options: { timeoutMs?: number; signal
 
     let stopped: Error | undefined;
     let killTimer: NodeJS.Timeout | undefined;
-    const timer = setTimeout(() => {
-      stopped ??= new Error(`${argv[0]} timed out after ${timeoutMs / 1000}s`);
-      child.kill("SIGKILL");
-    }, timeoutMs);
-    const onAbort = () => {
-      stopped ??= new InterruptedError("interrupted");
-      child.kill("SIGTERM");
-      killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
     const release = () => {
       clearTimeout(timer);
       clearTimeout(killTimer);
       signal?.removeEventListener("abort", onAbort);
     };
+    /** Rejects once the process is gone, without waiting for its pipes: another process may still hold them. */
+    const rejectWhenExited = () => {
+      if (!stopped || (child.exitCode === null && child.signalCode === null)) return;
+      release();
+      child.stdout.destroy();
+      child.stderr.destroy();
+      reject(stopped);
+    };
+    const stop = (reason: Error, killSignal: NodeJS.Signals) => {
+      stopped ??= reason;
+      child.kill(killSignal);
+      rejectWhenExited();
+    };
+    const timer = setTimeout(
+      () => stop(new Error(`${argv[0]} timed out after ${timeoutMs / 1000}s`), "SIGKILL"),
+      timeoutMs,
+    );
+    const onAbort = () => {
+      killTimer = setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+      stop(new InterruptedError("interrupted"), "SIGTERM");
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     child.on("error", (error) => {
       release();
       reject(new Error(`cannot run ${argv[0]}: ${error.message}`));
     });
-    child.on("exit", () => {
-      if (!stopped) return;
-      release();
-      // Do not wait for the pipes: another process may still hold them.
-      child.stdout.destroy();
-      child.stderr.destroy();
-      reject(stopped);
-    });
+    child.on("exit", rejectWhenExited);
     child.on("close", (code) => {
       release();
       resolve({ code, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) });
