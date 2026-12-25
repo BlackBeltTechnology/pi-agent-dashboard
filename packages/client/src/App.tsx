@@ -97,7 +97,9 @@ import { maybeAutoInitWorktreeOnSpawn } from "./lib/git/auto-init-worktree.js";
 import { resolveWorktreeAvailability } from "./lib/git/folder-worktree-availability.js";
 import { fetchActiveInits } from "./lib/git/git-api.js";
 import { refreshGitStatus } from "./lib/git/git-status-cache.js";
+import { initApproval } from "./lib/git/worktree-init-approval.js";
 import { resendActiveCwdSubscriptions, setInitSender } from "./lib/git/worktree-init-bus.js";
+import { useWorktreeInitConfirmConnection } from "./lib/git/worktree-init-confirm.js";
 import { initStore } from "./lib/git/worktree-init-store.js";
 import { CHAT_HEADER_BOUND, CHAT_HEADER_WEIGHT } from "./lib/layout/chat-pane-row-class.js";
 import { useEditorTabOpenListener } from "./lib/layout/editor-tab-open.js";
@@ -204,6 +206,9 @@ const ProvisionPromptHost = lazy(() =>
 // See change: dashboard-grant-pipeline-trust.
 const PipelineTrustHost = lazy(() =>
   import("./components/access-grant/PipelineTrustHost.js").then((m) => ({ default: m.PipelineTrustHost })),
+);
+const WorktreeInitPromptHost = lazy(() =>
+  import("./components/worktree/WorktreeInitPromptHost.js").then((m) => ({ default: m.WorktreeInitPromptHost })),
 );
 const PairingApprovalHost = lazy(() =>
   import("./components/pairing-approval/PairingApprovalHost.js").then((m) => ({ default: m.PairingApprovalHost })),
@@ -1113,6 +1118,9 @@ export default function App() {
           // against server B. See change: fix-connect-snapshot-frame-loss.
           setEndedTotalsMap(new Map());
           setArchivedCountMap(new Map());
+          // An open setup-script prompt or a pending approval belongs to the old
+          // server. See change: worktree-init-confirm-over-ws (D9).
+          initApproval.reset();
           setPathKeyPlatform(undefined);
           setPagedCount(new Map());
           // Per-session refresh failures are scoped to one server's bridges;
@@ -1370,6 +1378,7 @@ export default function App() {
   useEffect(() => {
     if (ws === null) pipelineTrustStore.clear();
   }, [ws]);
+  useWorktreeInitConfirmConnection({ onMessage, send, ws, wsUrl });
 
   // Stale running-tool reconcile: heal a tool card whose terminal
   // `tool_execution_end` was dropped on the WS hop, via the independent HTTP
@@ -3333,6 +3342,12 @@ export default function App() {
       <PipelineTrustHost />
     </Suspense>
   );
+  // Setup-script prompt of any folder row. See change: worktree-init-confirm-over-ws.
+  const worktreeInitPromptHost = (
+    <Suspense fallback={null}>
+      <WorktreeInitPromptHost />
+    </Suspense>
+  );
   // Pairing approval dialog: mounted beside the grant host in BOTH returns.
   // See change: add-pairing-approval-dialog.
   const pairingApprovalHost = (
@@ -3533,6 +3548,7 @@ export default function App() {
         {grantPromptHost}
         {provisionPromptHost}
         {pipelineTrustHost}
+        {worktreeInitPromptHost}
         {pairingApprovalHost}
         <MobileShell
           depth={mobileDepth}
@@ -3592,6 +3608,7 @@ export default function App() {
       {grantPromptHost}
       {provisionPromptHost}
       {pipelineTrustHost}
+      {worktreeInitPromptHost}
       {pairingApprovalHost}
       {/* Concurrent worktree-init stack — fixed overlay, mounted in both shells
           (mobile branch above) so desktop also surfaces it. See change:

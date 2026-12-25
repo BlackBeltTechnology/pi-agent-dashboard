@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { isAdmissionLive } from "@blackbelt-technology/pi-dashboard-shared/cwd-guard.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserHandlerContext } from "../browser-handlers/handler-context.js";
@@ -113,6 +115,23 @@ describe("TerminalManager", () => {
     // a terminal; an operator's flag must survive. Provenance-gated by the
     // marker, never by sniffing the flag. See change:
     // guard-server-heap-and-store-coupling (D4, test-plan #X3 #X4 #X7 #X8).
+    // See change: bundle-agent-cli-tools (test-plan E22).
+    it("a dashboard terminal does not get the desktop app's CLI tools", async () => {
+      const pty = await import("node-pty");
+      const resources = tmpDir("term-tools-");
+      const toolsDir = path.join(resources, "tools", "bin");
+      fs.mkdirSync(toolsDir, { recursive: true });
+      vi.stubEnv("PI_DASHBOARD_RESOURCES_PATH", resources);
+      try {
+        manager.spawn("/tmp");
+        const env = vi.mocked(pty.spawn).mock.calls.at(-1)![2]!.env as Record<string, string>;
+        expect(env.PATH.split(path.delimiter)).not.toContain(toolsDir);
+        expect(env).not.toHaveProperty("PI_DASHBOARD_TOOLS_DIR");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     describe("heap flag strip", () => {
       const MARKER = "PI_DASHBOARD_HEAP_FLAG";
       const spawnEnv = async (vars: Record<string, string | undefined>) => {

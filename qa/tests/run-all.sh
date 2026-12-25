@@ -25,6 +25,7 @@ TESTS=(
   "18-server-port-hygiene.sh"   # a losing server leaves no port held (#E1, #E22). See change: fix-worktree-server-autostart-leak.
   "72-preview-pool-lazy-listeners.sh" # default tier-3 pool: zero listeners in 18600-18699 at boot (loopback + wildcard bind) and after a loopback mint; one lazy listener per LAN-IP capability, closed when it ends (#RE14). Skips without lsof/ss; wildcard half needs a non-loopback IPv4. See change: enable-remote-preview-origins-by-default.
   "19-tmux-spawn-injection.sh"  # adversarial workspace names do not execute; pane honours the resolved runtime (#X1-X3, #X6). Skips when tmux absent. See change: select-pi-runtime-install.
+  "20-bundled-cli-tools.sh"     # packaged app sessions find rg/fd/jq/uv last on PATH, headless + tmux (#E30, #E31, #E33, #X8). SKIPs without a packaged app, without tmux, or when the machine has its own copies. See change: bundle-agent-cli-tools.
   "21-gateway-rendezvous.sh"    # the HOME rendezvous record survives a SIGKILLed owner and a clean exit (#X5, #X6). Hermetic: own throwaway $HOME. See change: add-pi-gateway-transport-identity.
   "23-gateway-socket-fallback.sh" # an unrepresentable socket path falls back to loopback + token, never discovery (#X17). See change: add-pi-gateway-transport-identity.
   "24-gateway-where.sh"         # /dashboard-where reports endpoint + instance id + pinned (#F7); skips when pi absent. See change: add-pi-gateway-transport-identity.

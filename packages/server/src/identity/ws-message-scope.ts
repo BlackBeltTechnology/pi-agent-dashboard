@@ -136,6 +136,7 @@ export const NON_SESSION_MESSAGES: ReadonlySet<string> = new Set([
   "unpin_directory",
   "visible_transcripts",
   "watch_files",
+  "worktree_init_confirm",
   "worktree_init_subscribe",
   "worktree_init_unsubscribe",
 ]);

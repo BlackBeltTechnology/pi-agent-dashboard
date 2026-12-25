@@ -21,7 +21,7 @@ import { awaitInitRun, startWorktreeInit } from "../git-worktree/start-worktree-
 import * as worktreeInit from "../git-worktree/worktree-init.js";
 import { hookDefHash, type WorktreeInitHook } from "../git-worktree/worktree-init.js";
 import { createWorktreeInitRegistry } from "../git-worktree/worktree-init-registry.js";
-import { recordTrust } from "../git-worktree/worktree-init-trust.js";
+import { isTrusted, recordTrust } from "../git-worktree/worktree-init-trust.js";
 import type { ServiceEntriesFn } from "../plugin-core-hooks.js";
 import { registerGitRoutes } from "../routes/git-routes.js";
 
@@ -331,14 +331,11 @@ describe("POST /api/git/worktree/init", () => {
     expect(body.data.hash).toBe(hookDefHash(hook));
   });
 
-  it("confirm then run → script success ran:true", async () => {
+  it("trusted hook → script success ran:true", async () => {
     const hook = scriptHook("test ! -d node_modules", ":");
     repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook) },
-    });
+    recordTrust(repo, hookDefHash(hook));
+    const res = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
     const body = res.json();
     expect(body.success).toBe(true);
     expect(body.data.ran).toBe(true);
@@ -348,11 +345,8 @@ describe("POST /api/git/worktree/init", () => {
   it("trusted script failure → init_failed with stderr", async () => {
     const hook = scriptHook("test ! -d node_modules", "echo nope 1>&2; exit 4");
     repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook) },
-    });
+    recordTrust(repo, hookDefHash(hook));
+    const res = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
     expect(res.statusCode).toBe(500);
     const body = res.json();
     expect(body.success).toBe(false);
@@ -361,7 +355,7 @@ describe("POST /api/git/worktree/init", () => {
   });
 });
 
-// ── Trust scope on confirm (change: add-session-scoped-init-trust) ───────
+// ── Trust is never recorded over HTTP (change: worktree-init-confirm-over-ws) ───────
 function storeFile(): string {
   return join(getDashboardConfigDir(), "worktree-init-trust.json");
 }
@@ -373,61 +367,14 @@ function diskHasHash(hash: string): boolean {
   return Object.keys(map).some((k) => k.endsWith(`\u0000${hash}`));
 }
 
-describe("POST /api/git/worktree/init — trust scope", () => {
+describe("POST /api/git/worktree/init — records no trust", () => {
   let app: FastifyInstance;
   let repo: string;
-  let dir: string;
   beforeEach(async () => { app = await makeApp(); rmSync(storeFile(), { force: true }); });
   afterEach(async () => {
     if (repo) rmSync(repo, { recursive: true, force: true });
-    if (dir) rmSync(dir, { recursive: true, force: true });
     rmSync(storeFile(), { force: true });
     await app.close();
-  });
-
-  it("S8 unrecognized scope → bad_request, no trust recorded, hook NOT run", async () => {
-    const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    for (const scope of ["Session", "permanent", "", 5, null]) {
-      repo = makeHookRepo(hook);
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/git/worktree/init",
-        payload: { cwd: repo, confirmHash: hookDefHash(hook), scope },
-      });
-      const body = res.json();
-      expect(body.success).toBe(false);
-      expect(body.code).toBe("bad_request");
-      expect(existsSync(join(repo, "RAN_MARKER"))).toBe(false); // runInitHook NOT called
-      expect(diskHasHash(hookDefHash(hook))).toBe(false); // recordTrust NOT called
-      rmSync(repo, { recursive: true, force: true });
-    }
-    repo = "";
-  });
-
-  it("S9 valid session confirm → runs, nothing persisted to disk", async () => {
-    const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook), scope: "session" },
-    });
-    expect(res.json().data.ran).toBe(true);
-    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(true); // hook ran
-    expect(diskHasHash(hookDefHash(hook))).toBe(false); // JSON store unchanged
-  });
-
-  it("S10 omitted scope confirm → runs + persisted (project default)", async () => {
-    const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    repo = makeHookRepo(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook) },
-    });
-    expect(res.json().data.ran).toBe(true);
-    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(true);
-    expect(diskHasHash(hookDefHash(hook))).toBe(true); // persisted
   });
 
   it("S11 untrusted both stores, no confirmHash → init_untrusted, hook NOT run", async () => {
@@ -441,25 +388,33 @@ describe("POST /api/git/worktree/init — trust scope", () => {
     expect(existsSync(join(repo, "RAN_MARKER"))).toBe(false);
   });
 
-  it("S12 session scope on external non-git dir → runs, disk unchanged", async () => {
+  it("#E7 any `confirmHash` is refused with confirm_over_ws, trusted or not, and never runs", async () => {
     const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
-    dir = known(realpathSync(mkdtempSync(join(tmpdir(), "nongit-scope-"))));
-    mkdirSync(join(dir, ".pi"), { recursive: true });
-    writeFileSync(join(dir, ".pi", "settings.json"), JSON.stringify({ worktreeInit: hook }));
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: dir, confirmHash: hookDefHash(hook), scope: "session" },
-    });
-    expect(res.json().data.ran).toBe(true);
-    expect(existsSync(join(dir, "RAN_MARKER"))).toBe(true);
-    expect(diskHasHash(hookDefHash(hook))).toBe(false);
+    const hash = hookDefHash(hook);
+    repo = makeHookRepo(hook);
+    for (const trusted of [false, true]) {
+      if (trusted) recordTrust(repo, hash);
+      for (const confirmHash of [hash, "wrong", "", null]) {
+        const res = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo, confirmHash } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toMatchObject({ success: false, code: "confirm_over_ws" });
+        expect(res.json().error).toMatch(/reload the page/i);
+        expect(isTrusted(repo, hash)).toBe(trusted);
+      }
+    }
+    expect(existsSync(join(repo, "RAN_MARKER"))).toBe(false);
+  });
+
+  it("#E8 an unknown folder is refused before `confirmHash` is looked at", async () => {
+    repo = realpathSync(mkdtempSync(join(tmpdir(), "git-wt-stranger-")));
+    const res = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo, confirmHash: "x" } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe("cwd_unknown");
   });
 
   it("S13 auto-init cannot bypass — untrusted + no confirm never runs", async () => {
-    // The POST /init route grants trust ONLY via confirmHash===hash. It reads no
-    // "auto" flag, so an auto-on-spawn path (which carries no confirm) hits the
-    // same TOFU gate and cannot forge trust.
+    // The route records no trust at all, so an auto-on-spawn path hits the same
+    // TOFU gate and cannot forge it.
     const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
     repo = makeHookRepo(hook);
     const res = await app.inject({
@@ -541,14 +496,11 @@ describe("non-git dir — POST /api/git/worktree/init", () => {
     expect(body.data).toEqual({ ran: false, skippedReason: "no_hook" });
   });
 
-  it("confirm then run → trusted hook executes (marker written), ran:true", async () => {
+  it("trusted hook executes (marker written), ran:true", async () => {
     const hook = scriptHook("test ! -d node_modules", "touch RAN_MARKER");
     dir = makeHookDir(hook);
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: dir, confirmHash: hookDefHash(hook) },
-    });
+    recordTrust(dir, hookDefHash(hook));
+    const res = await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: dir } });
     const body = res.json();
     expect(body.success).toBe(true);
     expect(body.data.ran).toBe(true);
@@ -599,11 +551,8 @@ describe("GET /api/git/worktree/active-inits", () => {
     const app = await makeAppWithRegistry(reg);
     const hook = scriptHook("test ! -d node_modules", ":");
     repo = makeHookRepo(hook);
-    await app.inject({
-      method: "POST",
-      url: "/api/git/worktree/init",
-      payload: { cwd: repo, confirmHash: hookDefHash(hook) },
-    });
+    recordTrust(repo, hookDefHash(hook));
+    await app.inject({ method: "POST", url: "/api/git/worktree/init", payload: { cwd: repo } });
     const res = await app.inject({ method: "GET", url: "/api/git/worktree/active-inits" });
     const run = res.json().data.runs.find((r: { cwd: string }) => r.cwd === repo);
     expect(run?.phase).toBe("done");

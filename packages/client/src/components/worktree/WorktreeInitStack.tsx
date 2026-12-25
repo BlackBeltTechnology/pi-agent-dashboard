@@ -11,9 +11,10 @@
  * Reads the same store as the per-row chips, so stack + cards stay in sync.
  * See change: friendlier-worktree-init.
  */
-import { mdiAlertCircleOutline, mdiCheckCircleOutline } from "@mdi/js";
+import { mdiAlertCircleOutline, mdiCheckCircleOutline, mdiShieldAlertOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { initStore, useAllInitRuns } from "../../lib/git/worktree-init-store.js";
+import { approvalFailureTitle } from "../../lib/git/worktree-init-approval.js";
+import { type ClientInitRun, initStore, useAllInitRuns } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
 const MAX_ROWS = 4;
@@ -31,6 +32,12 @@ function Spinner() {
       aria-hidden
     />
   );
+}
+
+/** Text and glyph of a failed row. An approval that did not go through has a title, not a code. */
+function failedFace(r: ClientInitRun): { glyph: string; text: string; className: string } {
+  if (r.approval) return { glyph: mdiShieldAlertOutline, text: approvalFailureTitle(r.approval), className: "" };
+  return { glyph: mdiAlertCircleOutline, text: r.code ?? "failed", className: "font-mono" };
 }
 
 export function WorktreeInitStack() {
@@ -77,7 +84,7 @@ export function WorktreeInitStack() {
           )}
           {r.phase === "failed" && (
             <span className="w-3.5 flex-none inline-flex justify-center text-[var(--severity-error-fg)]" aria-hidden>
-              <Icon path={mdiAlertCircleOutline} size={0.6} />
+              <Icon path={failedFace(r).glyph} size={0.6} />
             </span>
           )}
           <span className="font-semibold text-[var(--text-primary)] min-w-[74px] truncate">{basename(r.cwd)}</span>
@@ -86,7 +93,9 @@ export function WorktreeInitStack() {
           )}
           {r.phase === "done" && <span className="flex-1 text-[var(--accent-green-text)]">{i18nT("worktree.initialized", undefined, "Initialized")}</span>}
           {r.phase === "failed" && (
-            <span className="flex-1 text-[var(--severity-error-fg)] font-mono text-[11px] truncate">{r.code ?? "failed"}</span>
+            <span className={`flex-1 text-[var(--severity-error-fg)] text-[11px] truncate ${failedFace(r).className}`}>
+              {failedFace(r).text}
+            </span>
           )}
           {r.phase === "failed" ? (
             <button

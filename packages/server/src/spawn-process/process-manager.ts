@@ -37,6 +37,7 @@ import { MANAGED_BIN } from "@blackbelt-technology/pi-dashboard-shared/managed-p
 import { prependSelectedNodeToPath } from "@blackbelt-technology/pi-dashboard-shared/node-installs/index.js";
 import { PATH_CONTAINMENT_GUARD_EXT_NAME } from "@blackbelt-technology/pi-dashboard-shared/path-containment-guard-name.js";
 import { ToolResolver } from "@blackbelt-technology/pi-dashboard-shared/platform/binary-lookup.js";
+import { bundledToolsDir, TOOLS_DIR_ENV } from "@blackbelt-technology/pi-dashboard-shared/platform/bundled-tools-path.js";
 import {
   spawnDetached,
   waitForNoCrash,
@@ -57,6 +58,7 @@ import {
   type UserSpawnStrategy,
 } from "@blackbelt-technology/pi-dashboard-shared/platform/spawn-mechanism.js";
 import {
+  electronResourcesPath,
   piEntryFromArgv,
   type ResolvedRuntime,
   validateResolvedRuntime,
@@ -377,6 +379,13 @@ export function buildSpawnEnv(
   // non-blocking finding — grandchild marker leak).
   delete env.PI_DASHBOARD_ELECTRON;
   delete env.PI_DASHBOARD_RESOURCES_PATH;
+  // Name the bundled CLI tools folder to the session; its bridge extension appends
+  // it to PATH. Not for tmux: this env would start a tmux server that hands the
+  // value to panes opened by hand, so it travels in `buildTmuxCommand`'s `-e` list.
+  // See change: bundle-agent-cli-tools (D6).
+  const toolsDir = opts?.mechanism === "headless" || opts?.mechanism === "wt" ? bundledToolsDir(electronResourcesPath()) : undefined;
+  if (toolsDir) env[TOOLS_DIR_ENV] = toolsDir;
+  else delete env[TOOLS_DIR_ENV];
   // Same class: the Electron runtime-overlay identity (D8). A leaked set makes
   // a server started from inside a session (e.g. a checkout dev server) claim
   // the Electron runtime, re-register ITS extension in settings.json and
@@ -639,6 +648,7 @@ export function buildTmuxCommand(
   heapNodeOptions = "",
   endpoint?: { url?: string; socket?: string; marker?: string },
   contributedEnv: Record<string, string> = {},
+  toolsDir = "",
 ): string[] {
   // `env -u` truly unsets context-mode's bridge-internal vars that the pane
   // would otherwise inherit from the long-lived tmux SERVER (an empty `-e`
@@ -691,14 +701,20 @@ export function buildTmuxCommand(
   // Bridge activation stamp rides `-e` for the same reason: the spawn env
   // never reaches the pane. See change: add-bridge-env-opt-out (D5).
   const bridgeEnv = ["-e", "PI_DASHBOARD_BRIDGE=on"];
+  // Bundled CLI tools folder, ALWAYS present: an empty value cancels a stale one in
+  // the tmux server's env. Always empty for WSL. See change: bundle-agent-cli-tools (D6).
+  const toolsEnv = ["-e", `${TOOLS_DIR_ENV}=${toolsDir}`];
   // Trusted-plugin contributions ride per-window `-e` too (the pane env comes
   // from the tmux server). Already validated by `applySpawnEnvContributors`.
   const contribEnv: string[] = Object.entries(contributedEnv).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
-  const envArgs = [...tokenEnv, ...endpointEnv, ...markerEnv, ...heapEnv, ...bridgeEnv, ...contribEnv];
+  const envArgs = [...tokenEnv, ...endpointEnv, ...markerEnv, ...heapEnv, ...bridgeEnv, ...toolsEnv, ...contribEnv];
   if (sessionExists) {
     return ["tmux", "new-window", "-t", "pi-dashboard", ...envArgs, "-c", cwd, paneCommand];
   }
-  return ["tmux", "new-session", "-d", "-s", "pi-dashboard", ...envArgs, "-c", cwd, paneCommand];
+  // `new-session -e` writes the SESSION environment, which panes opened by hand in
+  // it inherit. The first pane has its copy by now, so drop the folder there.
+  const forgetTools = toolsDir ? [";", "set-environment", "-t", "pi-dashboard", "-u", TOOLS_DIR_ENV] : [];
+  return ["tmux", "new-session", "-d", "-s", "pi-dashboard", ...envArgs, "-c", cwd, paneCommand, ...forgetTools];
 }
 
 /** The endpoint pin `buildSpawnEnv` set, for the tmux `-e` path (D6). */
@@ -972,7 +988,7 @@ export function spawnTmux(cwd: string, options?: SessionOptions): SpawnResult {
   // Built AFTER `env` so the per-window value merges over the ALREADY-STRIPPED
   // child environment — unrelated operator options survive into the pane, and
   // the dashboard's own flag is already gone.
-  const cmd = buildTmuxCommand(cwd, exists, options, piCmd, tmuxHeapNodeOptions(env), tmuxEndpoint(env), contributed);
+  const cmd = buildTmuxCommand(cwd, exists, options, piCmd, tmuxHeapNodeOptions(env), tmuxEndpoint(env), contributed, bundledToolsDir(electronResourcesPath()));
   try {
     const { argv, spawnOptions } = buildSafeArgv(cmd[0], cmd.slice(1));
     execFileSync(argv[0], argv.slice(1), { stdio: "ignore", env, ...spawnOptions });

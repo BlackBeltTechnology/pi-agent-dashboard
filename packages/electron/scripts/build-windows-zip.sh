@@ -170,11 +170,17 @@ if [ "$HOST_PLATFORM" = "win32" ]; then
   cp "/tmp/node-$NODE_VERSION-win-$ARCH/npx.cmd"    "$NODE_DIR/" 2>/dev/null || true
   echo "✓ Node.js bundled"
 
+  # Agent CLI tools for the installer's real arch. See change: bundle-agent-cli-tools.
+  cd "$ELECTRON_DIR"
+  node scripts/download-cli-tools.mjs --platform win32 --arch "$ARCH"
+  node scripts/assert-cli-tools.mjs resources/tools --platform win32 --arch "$ARCH"
+
   # ── Step 5 — electron-forge package ──────────────────────────────────────
   echo ""
   echo "▶ Step 5/7 — Packaging with electron-forge (win32-$ARCH)..."
   cd "$ELECTRON_DIR"
   ../../node_modules/.bin/electron-forge package --platform win32 --arch "$ARCH"
+  node scripts/assert-cli-tools.mjs "out/PI-Dashboard-win32-$ARCH/resources/tools" --platform win32 --arch "$ARCH"
   echo "✓ Packaged"
 
   # ── Step 6 — Create ZIP ───────────────────────────────────────────────────

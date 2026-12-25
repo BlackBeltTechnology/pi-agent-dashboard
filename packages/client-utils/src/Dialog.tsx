@@ -193,16 +193,18 @@ interface DialogCancelProps {
   testId?: string;
   /** Mark as the dialog's initial focus target (renders `data-autofocus`, read by `useFocusTrap`). */
   autoFocus?: boolean;
+  disabled?: boolean;
 }
 
-function DialogCancel({ onClick, children = "Cancel", testId, autoFocus }: DialogCancelProps) {
+function DialogCancel({ onClick, children = "Cancel", testId, autoFocus, disabled }: DialogCancelProps) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       data-testid={testId}
       data-autofocus={autoFocus ? "" : undefined}
-      className={`${ACTION_BASE} border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
+      className={`${ACTION_BASE} disabled:opacity-50 disabled:cursor-not-allowed border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
     >
       {children}
     </button>

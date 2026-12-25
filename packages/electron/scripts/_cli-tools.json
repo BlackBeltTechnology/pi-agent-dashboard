@@ -1,0 +1,194 @@
+{
+  "tools": {
+    "rg": {
+      "name": "ripgrep",
+      "version": "16.0.0",
+      "repository": "https://github.com/BurntSushi/ripgrep",
+      "releaseUrl": "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0",
+      "license": "Unlicense OR MIT",
+      "executables": [
+        "rg"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE-MIT",
+          "url": "https://raw.githubusercontent.com/BurntSushi/ripgrep/16.0.0/LICENSE-MIT",
+          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
+        },
+        {
+          "file": "UNLICENSE",
+          "url": "https://raw.githubusercontent.com/BurntSushi/ripgrep/16.0.0/UNLICENSE",
+          "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
+        }
+      ],
+      "targets": {
+        "darwin-arm64": {
+          "asset": "ripgrep-16.0.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1"
+        },
+        "darwin-x64": {
+          "asset": "ripgrep-16.0.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa"
+        },
+        "linux-arm64": {
+          "asset": "ripgrep-16.0.0-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110"
+        },
+        "linux-x64": {
+          "asset": "ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0"
+        },
+        "win32-arm64": {
+          "asset": "ripgrep-16.0.0-aarch64-pc-windows-msvc.zip",
+          "sha256": "3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a"
+        },
+        "win32-x64": {
+          "asset": "ripgrep-16.0.0-x86_64-pc-windows-msvc.zip",
+          "sha256": "f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931"
+        }
+      }
+    },
+    "fd": {
+      "name": "fd",
+      "version": "10.5.2",
+      "repository": "https://github.com/sharkdp/fd",
+      "releaseUrl": "https://github.com/sharkdp/fd/releases/download/v10.5.2",
+      "license": "Apache-2.0 OR MIT",
+      "executables": [
+        "fd"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE-MIT",
+          "url": "https://raw.githubusercontent.com/sharkdp/fd/v10.5.2/LICENSE-MIT",
+          "sha256": "322cfc7aa0c774d0eca3b2610f1d414de3ddbd7d8dd4b9dea941a13a6eb07455"
+        },
+        {
+          "file": "LICENSE-APACHE",
+          "url": "https://raw.githubusercontent.com/sharkdp/fd/v10.5.2/LICENSE-APACHE",
+          "sha256": "73c83c60d817e7df1943cb3f0af81e4939a8352c9a96c2fd00451b1116fa635c"
+        }
+      ],
+      "targets": {
+        "darwin-arm64": {
+          "asset": "fd-v10.5.2-aarch64-apple-darwin.tar.gz",
+          "sha256": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162"
+        },
+        "darwin-x64": {
+          "asset": "fd-v10.5.2-x86_64-apple-darwin.tar.gz",
+          "sha256": "0f02e6000a8c896cd254cf4dccc7da1e604e77a32c6783609eed5e4cb07785e3"
+        },
+        "linux-arm64": {
+          "asset": "fd-v10.5.2-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a"
+        },
+        "linux-x64": {
+          "asset": "fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694"
+        },
+        "win32-arm64": {
+          "asset": "fd-v10.5.2-aarch64-pc-windows-msvc.zip",
+          "sha256": "0ee570ad513e6e1909642dbd79bf7177cf3457652e912c27726582c0f49df86e"
+        },
+        "win32-x64": {
+          "asset": "fd-v10.5.2-x86_64-pc-windows-msvc.zip",
+          "sha256": "7edac75ef96b7e9a01ebb251a21ee86ea365a09adcfb865f1ec3346a906153b6"
+        }
+      }
+    },
+    "jq": {
+      "name": "jq",
+      "version": "1.8.2",
+      "repository": "https://github.com/jqlang/jq",
+      "releaseUrl": "https://github.com/jqlang/jq/releases/download/jq-1.8.2",
+      "license": "MIT, plus the notices in COPYING",
+      "executables": [
+        "jq"
+      ],
+      "licenses": [
+        {
+          "file": "COPYING",
+          "url": "https://raw.githubusercontent.com/jqlang/jq/jq-1.8.2/COPYING",
+          "sha256": "ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74"
+        }
+      ],
+      "targets": {
+        "darwin-arm64": {
+          "asset": "jq-1.8.2.tar.gz",
+          "sha256": "71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af",
+          "source": true
+        },
+        "darwin-x64": {
+          "asset": "jq-1.8.2.tar.gz",
+          "sha256": "71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af",
+          "source": true
+        },
+        "linux-arm64": {
+          "asset": "jq-linux-arm64",
+          "sha256": "8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309"
+        },
+        "linux-x64": {
+          "asset": "jq-linux-amd64",
+          "sha256": "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f"
+        },
+        "win32-arm64": {
+          "asset": "jq-windows-arm64.exe",
+          "sha256": "083b5377392bc57cf27052b6d20a2d927770683bca844632901ff38b4b7b0ac7"
+        },
+        "win32-x64": {
+          "asset": "jq-windows-amd64.exe",
+          "sha256": "a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627"
+        }
+      }
+    },
+    "uv": {
+      "name": "uv",
+      "version": "0.14.0",
+      "repository": "https://github.com/astral-sh/uv",
+      "releaseUrl": "https://github.com/astral-sh/uv/releases/download/0.14.0",
+      "license": "Apache-2.0 OR MIT",
+      "executables": [
+        "uv",
+        "uvx"
+      ],
+      "licenses": [
+        {
+          "file": "LICENSE-MIT",
+          "url": "https://raw.githubusercontent.com/astral-sh/uv/0.14.0/LICENSE-MIT",
+          "sha256": "1cc45f0d9906624c92d834f7890c75f1f6fc6e5216743a8a26cb089dd0ca72b3"
+        },
+        {
+          "file": "LICENSE-APACHE",
+          "url": "https://raw.githubusercontent.com/astral-sh/uv/0.14.0/LICENSE-APACHE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ],
+      "targets": {
+        "darwin-arm64": {
+          "asset": "uv-aarch64-apple-darwin.tar.gz",
+          "sha256": "9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1"
+        },
+        "darwin-x64": {
+          "asset": "uv-x86_64-apple-darwin.tar.gz",
+          "sha256": "07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45"
+        },
+        "linux-arm64": {
+          "asset": "uv-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "b2e6fd5c9810c7a510850c23d53b673c46c38cbdf88c20c20a4e2f2fcc6c699c"
+        },
+        "linux-x64": {
+          "asset": "uv-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08"
+        },
+        "win32-arm64": {
+          "asset": "uv-aarch64-pc-windows-msvc.zip",
+          "sha256": "8499027486706f43a068b484e8ff22cc2eafe84d9207da46de848832544ff404"
+        },
+        "win32-x64": {
+          "asset": "uv-x86_64-pc-windows-msvc.zip",
+          "sha256": "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
+        }
+      }
+    }
+  }
+}

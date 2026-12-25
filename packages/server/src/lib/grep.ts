@@ -125,7 +125,8 @@ export function parseRipgrepJson(stdout: string, cwd: string): GrepMatch[] {
     const d = rec.data;
     const text: string = d.path?.text ?? "";
     if (!text) continue;
-    const relPath = relative(cwd, text).replace(/\\/g, "/") || text;
+    // rg reports `./x`, relative to the folder it searched and not to the server's cwd.
+    const relPath = relative(cwd, resolve(cwd, text)).replace(/\\/g, "/") || text;
     const lineNo: number = typeof d.line_number === "number" ? d.line_number : 0;
     // rg submatch `start` is a 0-based byte offset into the line.
     const start: number = d.submatches?.[0]?.start ?? 0;
@@ -149,6 +150,8 @@ async function grepWithRipgrep(
     "--json",
     "--line-number",
     "--column",
+    // Same as the in-process scan, so a result does not depend on whether rg is present.
+    "--ignore-case",
     ...(opts.regex ? [] : ["--fixed-strings"]),
     "-e",
     query,

@@ -288,6 +288,10 @@ export const DENYLIST: readonly DenylistEntry[] = [
   { pattern: "unsubscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "visible_transcripts", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "watch_files", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
+  // The operator's approval of a repository's setup script (change:
+  // worktree-init-confirm-over-ws). Never an MCP tool, or an agent could approve
+  // the shell command it wants to run.
+  { pattern: "worktree_init_confirm", reason: "operator-only approval of a worktree setup script; self-approval risk" },
   { pattern: "worktree_init_subscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
   { pattern: "worktree_init_unsubscribe", reason: "not-advertised: UI-only, transport, or bridge-internal verb" },
 ];

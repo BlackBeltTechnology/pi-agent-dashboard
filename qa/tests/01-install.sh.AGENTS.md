@@ -1,0 +1,3 @@
+# 01-install.sh — index
+
+Unix install smoke. Sources nvm, `npm install -g @blackbelt-technology/pi-dashboard`, verify version + global node_modules dir present (`npm root -g`). Catches node-pty compile absence. Adapter version-floor + `mcp.json` provisioning blocks REMOVED (built-in MCP, no provisioning). See change: migrate-mcp-to-pi-builtin. Asserts every resolved pi-coding-agent/pi-ai/pi-tui/pi-agent-core copy is >= the 1.11.0 floor (`PI_FLOOR`). See changes: update-pi-core-1-1-adopt-apis, update-pi-core-1-3-adopt-apis, update-pi-core-1-5-adopt-apis, update-pi-core-1-6-adopt-apis, update-pi-core-1-7-adopt-apis, update-pi-core-1-8-adopt-apis, update-pi-core-1-11-adopt-apis.

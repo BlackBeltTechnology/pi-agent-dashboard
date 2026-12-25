@@ -47,10 +47,12 @@ A venv is **not relocatable**: `pyvenv.cfg home=` is an absolute path to the bas
 
 **Env scoping (corrected, #12).** `UV_*` vars (`UV_PYTHON_INSTALL_MIRROR`, `UV_CACHE_DIR`, `UV_MANAGED_PYTHON`, `UV_OFFLINE`, `UV_NO_CONFIG`) are passed ONLY to the `materializePyEnv` subprocess invocation — never merged into the general spawn env, or they'd leak into every child (pi sessions, terminals) and `UV_NO_CONFIG` would suppress host uv config globally. The spawn seam injects only `PATH` (+ `VIRTUAL_ENV`, + `SSL_CERT_FILE` for the interpreter).
 
-**Cost:** one more bundled binary (~30-40 MB) + a dependency on Astral resolver semantics + cache↔env coupling (see Risks).
+**Binary ownership:** `bundle-agent-cli-tools` (D8) owns the `uv` binary: pinned in `packages/electron/scripts/_cli-tools.json`, shipped at `resources/tools/bin/uv` (`uv.exe` on Windows), last on a session's `PATH`. `materializePyEnv` runs it by that absolute path. When the Python env is active its folder comes first on `PATH`, so `python` resolves there while `uv` still resolves to the shipped one or the user's own.
+
+**Cost:** a dependency on Astral resolver semantics + cache↔env coupling (see Risks).
 **Alternative:** hand-rolled `venv`+`pip` (zero new dep, clones git/node muscle) — rejected: slower first-run, offline requires a manual wheelhouse dance, you re-wire `--require-hashes` and certs yourself.
 
-### D3 — Tier 2 bundle shape (uv + per-arch interpreter tarball, no wheelhouse)
+### D3 — Tier 2 bundle shape (per-arch interpreter tarball beside the shipped uv, no wheelhouse)
 Each installer ships only its **own triple's** tarball (the build matrix already fans out `darwin-arm64/darwin-x64/linux-x64/win32-x64` — same triples as the node-pty GO/NO-GO), so Tier 2 = one ~40 MB tarball per installer, not six. Tier 2 fixes the scary failure mode (offline user can still bootstrap the interpreter + venv; only `pip install` degrades). Tier 3 (wheelhouse) explodes on scientific wheels (numpy/pandas/pyarrow, per-platform) and cannot cover arbitrary agent installs anyway.
 
 ### D4 — `py-base` (copy) + `py-overlay` (clone), overlay on PATH
@@ -109,8 +111,8 @@ If bash tool calls work, the agent already has arbitrary code execution (`curl|s
 - **[First-run/boot latency spend]** eager warm costs work on every boot even if Python is unused → **Mitigation:** non-blocking boot promise; the cost is background-only unless a call awaits it; uv CoW/hardlink keeps rebuilds fast.
 - **[Offline package installs fail]** Tier 2 needs network for `pip install` → **Mitigation:** graceful degradation (interpreter + venv still materialize offline); Doctor surfaces pip reachability; wheelhouse (Tier 3) is a future add-on if air-gapped becomes a requirement.
 - **[Arbitrary agent installs = RCE at user privilege]** → **Mitigation:** already the bash trust level (D7); baseline hash-pinned; defer approval to `add-supervised-tool-approval`.
-- **[Bundle size +~70-80 MB]** uv + one interpreter tarball per installer → **Mitigation:** accepted; per-arch targeting keeps it to one tarball, no wheelhouse.
-- **[Astral dependency/semantics drift]** → **Mitigation:** pin uv + interpreter versions (`_python-version.json`), GO/NO-GO build asserts, `UV_NO_CONFIG=1` to ignore stray user config.
+- **[Bundle size +~40 MB]** one interpreter tarball per installer (`uv` is already shipped by `bundle-agent-cli-tools`) → **Mitigation:** accepted; per-arch targeting keeps it to one tarball, no wheelhouse.
+- **[Astral dependency/semantics drift]** → **Mitigation:** pin uv (`_cli-tools.json`) and the interpreter (`_python-version.json`), GO/NO-GO build asserts, `UV_NO_CONFIG=1` to ignore stray user config.
 - **[Same-volume link rule]** cross-drive clone/hardlink fails on Windows → **Mitigation:** co-locate `uv-cache` + `py-*` under `~/.pi-dashboard/`.
 - **[#9 uv `file://` mirror layout unverified — HIGHEST BLAST RADIUS]** uv expects a python-build-standalone release-feed layout, not arbitrary tarballs → **Mitigation:** blocking verification spike (Open Q #9) before committing to `file://`; documented fallback = self-extract + `uv venv --python <path>`.
 - **[#10 pip cert failure]** agent `python -m pip` uses CPython's CA store, not uv's bundled roots → **Mitigation:** set `SSL_CERT_FILE`/`PIP_CERT` to the standalone interpreter's bundled `cacert.pem` in both the materialize subprocess and the spawn seam.
@@ -130,9 +132,9 @@ Additive — no existing behavior changes. Rollout:
 ## Open Questions
 
 - **#9 (BLOCKING SPIKE — resolve before implementation):** confirm uv's expected `UV_PYTHON_INSTALL_MIRROR` directory layout/manifest against real python-build-standalone tarballs on all target triples. `file://` mirror is the intended path *pending this spike*; fallback = self-extract + `uv venv --python <extracted-path>`. Also settle the standalone interpreter's on-disk layout per platform (bindir, `cacert.pem` path) that D8/#10 depend on.
-- Exact interpreter version + `uv` version to pin (and bump cadence — coordinate with `manage-node-runtime-updates`?).
+- Exact interpreter version to pin; the `uv` version follows `_cli-tools.json` (and bump cadence — coordinate with `manage-node-runtime-updates`?).
 - Exact package list for the small hash-pinned baseline `requirements.txt` (contents TBD; **shape decided:** a small pinned starter set materialized into `py-base` at first boot, not empty — scenario-design G2). Everything beyond the starter set is on-demand overlay install.
-- License attribution mechanics: `THIRD-PARTY-LICENSE.txt` for uv + python-build-standalone (verify exact texts) — mirror the git bundle's `writeLicense`.
+- License attribution mechanics: `THIRD-PARTY-LICENSE.txt` for python-build-standalone (verify exact text) — mirror the git bundle's `writeLicense`.
 
 **Resolved by scenario-design gate (2026-07-16):**
 - ~~Offline/failed `pip install` observable~~ → **pass pip's own non-zero exit + stderr straight through** to the tool call; no dashboard wrapper, no extra timeout (G1).

@@ -1,11 +1,12 @@
-import type { ForgeConfig } from "@electron-forge/shared-types";
-import path from "node:path";
 import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
+import type { ForgeConfig } from "@electron-forge/shared-types";
+// @ts-expect-error — plain .mjs module, no type declarations by design.
+import { assertToolsTarget } from "./scripts/lib/cli-tools.mjs";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { createAfterCopyExtraResources } from "./scripts/relativize-extra-resource-links.mjs";
+import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
 
 // fileURLToPath handles Windows drive-letter paths correctly (new URL().pathname gives /C:/... which is invalid)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -161,6 +162,10 @@ const config: ForgeConfig = {
       // win32 builds only). Lands at app resources/git/. Resolved at runtime
       // by resolveBundledGitDir(). See change: embed-git-bash-on-windows.
       ...(fs.existsSync(path.resolve(__dirname, "resources/git")) ? ["./resources/git"] : []),
+      // Agent CLI tools (created by scripts/download-cli-tools.mjs). Lands at app
+      // resources/tools/; optional here, required by scripts/assert-cli-tools.mjs on
+      // the packaged app. See change: bundle-agent-cli-tools.
+      ...(fs.existsSync(path.resolve(__dirname, "resources/tools")) ? ["./resources/tools"] : []),
       // bundled-extensions + offline-packages resources removed under change:
       // eliminate-electron-runtime-install (task 5.7). pi/openspec/tsx now
       // ship as regular npm deps of the bundled server tree at
@@ -182,6 +187,9 @@ const config: ForgeConfig = {
           ...(notarize ? { osxNotarize: notarize } : {}),
         }
       : {}),
+  },
+  hooks: {
+    prePackage: async (_config, platform, arch) => assertToolsTarget(platform, arch),
   },
   makers: [
     // macOS DMG + Linux AppImage are produced by electron-builder (config:
