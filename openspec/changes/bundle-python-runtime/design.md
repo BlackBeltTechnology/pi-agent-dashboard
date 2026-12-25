@@ -47,7 +47,7 @@ A venv is **not relocatable**: `pyvenv.cfg home=` is an absolute path to the bas
 
 **Env scoping (corrected, #12).** `UV_*` vars (`UV_PYTHON_INSTALL_MIRROR`, `UV_CACHE_DIR`, `UV_MANAGED_PYTHON`, `UV_OFFLINE`, `UV_NO_CONFIG`) are passed ONLY to the `materializePyEnv` subprocess invocation — never merged into the general spawn env, or they'd leak into every child (pi sessions, terminals) and `UV_NO_CONFIG` would suppress host uv config globally. The spawn seam injects only `PATH` (+ `VIRTUAL_ENV`, + `SSL_CERT_FILE` for the interpreter).
 
-**Binary ownership:** `bundle-agent-cli-tools` (D8) owns the `uv` binary: pinned in `packages/electron/scripts/_cli-tools.json`, shipped at `resources/tools/bin/uv`, last on a session's `PATH`. `materializePyEnv` runs it by that absolute path. When the Python env is active its folder comes first on `PATH`, so `python` resolves there while `uv` still resolves to the shipped one or the user's own.
+**Binary ownership:** `bundle-agent-cli-tools` (D8) owns the `uv` binary: pinned in `packages/electron/scripts/_cli-tools.json`, shipped at `resources/tools/bin/uv` (`uv.exe` on Windows), last on a session's `PATH`. `materializePyEnv` runs it by that absolute path. When the Python env is active its folder comes first on `PATH`, so `python` resolves there while `uv` still resolves to the shipped one or the user's own.
 
 **Cost:** a dependency on Astral resolver semantics + cache↔env coupling (see Risks).
 **Alternative:** hand-rolled `venv`+`pip` (zero new dep, clones git/node muscle) — rejected: slower first-run, offline requires a manual wheelhouse dance, you re-wire `--require-hashes` and certs yourself.

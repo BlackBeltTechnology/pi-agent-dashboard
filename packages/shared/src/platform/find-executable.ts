@@ -7,10 +7,9 @@ import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 function isRunnable(file: string): boolean {
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
   try {
     accessSync(file, constants.X_OK); // Windows: existence only; the extension decides
-    return true;
+    return statSync(file).isFile();
   } catch {
     return false;
   }

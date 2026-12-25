@@ -10,7 +10,7 @@
  *
  * See change: bundle-agent-cli-tools (design D2, D4, D5).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -63,4 +63,18 @@ export function pinnedManifest(pins, platform, arch) {
     };
   }
   return { platform, arch, tools };
+}
+
+/**
+ * Refuse to package tools of another target: `electron-forge make --arch` run by hand
+ * would otherwise ship whatever the last download left. No folder is fine here.
+ */
+export function assertToolsTarget(platform, arch, toolsDir = TOOLS_DIR) {
+  if (!existsSync(toolsDir)) return;
+  const found = JSON.parse(readFileSync(path.join(toolsDir, "manifest.json"), "utf8"));
+  if (found.platform === platform && found.arch === arch) return;
+  throw new Error(
+    `resources/tools holds ${found.platform}-${found.arch} tools, packaging ${platform}-${arch}: ` +
+      `run node scripts/download-cli-tools.mjs --platform ${platform} --arch ${arch}`,
+  );
 }

@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ForgeConfig } from "@electron-forge/shared-types";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
+import { assertToolsTarget } from "./scripts/lib/cli-tools.mjs";
+// @ts-expect-error — plain .mjs module, no type declarations by design.
 import { createAfterCopyExtraResources } from "./scripts/relativize-extra-resource-links.mjs";
 import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
 
@@ -185,6 +187,9 @@ const config: ForgeConfig = {
           ...(notarize ? { osxNotarize: notarize } : {}),
         }
       : {}),
+  },
+  hooks: {
+    prePackage: async (_config, platform, arch) => assertToolsTarget(platform, arch),
   },
   makers: [
     // macOS DMG + Linux AppImage are produced by electron-builder (config:

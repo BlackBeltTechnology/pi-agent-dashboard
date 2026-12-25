@@ -8,6 +8,7 @@
 # throwaway profile and ports. A probe extension runs a script through pi's own bash
 # operations at session start, so no model is needed.
 #
+# Exit 77 = precondition not met (run-all.ps1 reports SKIP).
 # Usage: 20-bundled-cli-tools.ps1 [-Resources <app resources dir>]
 # See change: bundle-agent-cli-tools.
 param([string]$Resources = "")
@@ -16,13 +17,13 @@ Write-Host "=== Test: bundled CLI tools in Windows sessions ==="
 
 if (-not $Resources) { $Resources = Join-Path $env:LOCALAPPDATA "Programs\PI Dashboard\resources" }
 if (-not (Test-Path (Join-Path $Resources "server"))) {
-    Write-Host "SKIP: packaged app resources not found at $Resources (pass -Resources)"; exit 0
+    Write-Host "SKIP: packaged app resources not found at $Resources (pass -Resources)"; exit 77
 }
 $Resources = (Resolve-Path $Resources).Path
 $Tools = Join-Path $Resources "tools\bin"
 if (-not (Test-Path $Tools)) { Write-Host "FAIL: no tools folder at $Tools"; exit 1 }
 foreach ($t in @("rg", "fd", "uv")) {
-    if (Get-Command $t -ErrorAction SilentlyContinue) { Write-Host "SKIP: this machine has its own $t"; exit 0 }
+    if (Get-Command $t -ErrorAction SilentlyContinue) { Write-Host "SKIP: this machine has its own $t"; exit 77 }
 }
 
 $Node = Join-Path $Resources "node\node.exe"

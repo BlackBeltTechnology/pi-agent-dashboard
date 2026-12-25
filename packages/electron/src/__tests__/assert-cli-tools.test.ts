@@ -12,7 +12,7 @@ import { parse as parseYaml } from "yaml";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { macosMinimumProblem, main, readExecutableTarget } from "../../scripts/assert-cli-tools.mjs";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
-import { executablePaths, licensePaths, pinnedManifest, readPins } from "../../scripts/lib/cli-tools.mjs";
+import { assertToolsTarget, executablePaths, licensePaths, pinnedManifest, readPins } from "../../scripts/lib/cli-tools.mjs";
 
 interface Tool {
   name: string;
@@ -151,6 +151,13 @@ it("fails when the whole folder is absent", () => {
   dir = path.join(dir, "gone");
   expect(check("linux-x64")).toBe(1);
   expect(output).toContain("bin/rg");
+});
+
+it("refuses to package tools of another target", () => {
+  toolsFolder("darwin-x64");
+  expect(() => assertToolsTarget("darwin", "x64", dir)).not.toThrow();
+  expect(() => assertToolsTarget("darwin", "arm64", dir)).toThrow(/holds darwin-x64 tools, packaging darwin-arm64/);
+  expect(() => assertToolsTarget("darwin", "arm64", path.join(dir, "gone"))).not.toThrow();
 });
 
 it("rejects a file that belongs to no tool", () => {

@@ -13,7 +13,8 @@
 # See change: bundle-agent-cli-tools.
 set -euo pipefail
 
-echo "=== Test: bundled CLI tools in sessions ==="
+# run-all.sh reports SKIP only when "SKIP:" is the first line, so the title comes later.
+TITLE="=== Test: bundled CLI tools in sessions ==="
 
 RES="${1:-${APP_RESOURCES:-}}"
 if [ -z "$RES" ]; then
@@ -131,6 +132,7 @@ check_session() {
   for tool in grep find sed python3 pip3; do
     [ "$(value "$name" "which-$tool")" = "$(PATH="$rest" command -v "$tool" || true)" ] || fail "$name: $tool changed to '$(value "$name" "which-$tool")'"
   done
+  if [ -n "$TITLE" ]; then echo "$TITLE"; TITLE=""; fi
   echo "  ok E30/E33 $name: 5 pinned versions, folder last on PATH, standard commands unchanged"
 }
 

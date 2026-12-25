@@ -19,7 +19,7 @@
 
 ## 4. Materialization module
 
-- [ ] 4.1 `materializePyEnv()` — runs `resources/tools/bin/uv`; eager non-blocking on boot, single-flight memoized promise, atomic tmp/versioned-dir writes (D5)
+- [ ] 4.1 `materializePyEnv()` — runs `resources/tools/bin/uv` (`uv.exe` on Windows); eager non-blocking on boot, single-flight memoized promise, atomic tmp/versioned-dir writes (D5)
 - [ ] 4.2 `py-base` build: `uv venv --link-mode copy` + `uv pip install --require-hashes -r requirements.txt` (small pinned starter set); UV_* confined to this subprocess only (#12)
 - [ ] 4.3 `py-overlay` build: `uv venv --system-site-packages` → py-base; versioned dir `py-overlay-<stamp>/` + repoint-not-rename for Win-safe rebuild (#7)
 - [ ] 4.4 `.py-stamp` runtime freshness (interpreter version); mismatch → rebuild base+overlay (distinct from build `.bundle-stamp`, #4)
@@ -33,7 +33,7 @@
 
 ## 6. Tests — edge-case (folded from test-plan.md)
 
-- [ ] 6.1 (test-plan #E1) per-arch bundle content — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: build for triple T · bundle completes · `resources/tools/bin/uv`+`resources/python-dist/` have T's artifacts and no other triple [electron]
+- [ ] 6.1 (test-plan #E1) per-arch bundle content — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: build for triple T · bundle completes · `resources/tools/bin/uv` (`uv.exe` on Windows)+`resources/python-dist/` have T's artifacts and no other triple [electron]
 - [ ] 6.2 (test-plan #E2) bare interpreter runnable cold — see `qa/tests/10-bundled-git.sh`. Triple: extracted bundle, no network/materialize · invoke interpreter `--version` · prints version, exit 0, zero network [L2]
 - [ ] 6.3 (test-plan #E3) checksum mismatch aborts — see `packages/electron/src/__tests__/docker-make-windows-bundle.test.ts`. Triple: wrong-sha256 tarball · download+verify · abort pre-extract, exit≠0 [L1]
 - [ ] 6.4 (test-plan #E4) GO/NO-GO missing triple — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: bundle missing required triple · GO/NO-GO · exit≠0 names triple [L1]
