@@ -221,6 +221,7 @@ function checkDetector(value: unknown, field: string, W: number, H: number): voi
   if (typeName(value) !== "object") throw new SpecError(field, "is required");
   const detect = value as Record<string, unknown>;
   checkBox(detect, field, W, H);
+  if ((detect.w as number) < 1 || (detect.h as number) < 1) throw new SpecError(field, "must be at least 1x1 px");
   const { rgb } = detect;
   const isChannel = (c: unknown) => Number.isInteger(c) && (c as number) >= 0 && (c as number) <= 255;
   if (!Array.isArray(rgb) || rgb.length !== 3 || !rgb.every(isChannel)) {

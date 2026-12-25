@@ -134,6 +134,7 @@ describe("spec validation (E14)", () => {
     ["blur_when.0.detect.rgb", [0, 0, 256], "blur_when[0].detect.rgb"],
     ["blur_when.0.detect.rgb", [1.5, 0, 0], "blur_when[0].detect.rgb"],
     ["blur_when.0.detect", undefined, "blur_when[0].detect"],
+    ["blur_when.0.detect.w", 0.5, "blur_when[0].detect"], // no whole pixel to compare
     ["blur_when.0.pad_s", null, "blur_when[0].pad_s"],
     ["delogo.0.x", 1721, "delogo[0]"],
     ["delogo.0.to", 1, "delogo[0]"], // from == to
