@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/search-entries.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/search-entries.ts (MIT, © 2026 k0valik).
 /**
  * Search entries — BM25 + regex search over session history.
  *
@@ -9,14 +9,9 @@
  * docs used to count as 1 word, voiding length normalization).
  */
 import type { Message } from "@earendil-works/pi-ai";
-import {
-  clip,
-  extractToolCallArgsText,
-  isContentBearing,
-  textOf,
-  toolCallArgsText,
-} from "./content.js";
-import type { RecallMode } from "./recall-scope.js";
+import { clip, extractToolCallArgsText, isContentBearing, textOf } from "./content.js";
+import type { RecallSource } from "./recall-refs.js";
+import { completesWithin, REGEX_MATCH_BUDGET_MS, REGEX_TERM_MAX_CHARS } from "./regex-budget.js";
 import type { RenderedEntry } from "./render-entries.js";
 import { estimateWordCount, hasCJK, isWordSegment, wordSegments } from "./segment.js";
 
@@ -38,7 +33,7 @@ export interface FileMatch {
   snippet?: string;
 }
 
-/** A file touched in one entry — used by mode:touched aggregation. */
+/** A file touched in one entry — used by the touched-file aggregate. */
 export interface FileTouch {
   index: number;
   toolName: string;
@@ -50,13 +45,26 @@ export interface TouchedFile {
   entries: FileTouch[];
 }
 
+export type RecallBlockKind = "user" | "assistant" | "thinking" | "tool_result";
+
+/** Metadata for one directly matched recall block, used to avoid duplicate drill-downs. */
+export interface RecallBlockMatch {
+  kind: RecallBlockKind;
+  toolCall: boolean;
+  path?: string;
+}
+
 export interface SearchHit extends RenderedEntry {
   /** Context snippet around the first matched term (only when query provided) */
   snippet?: string;
   /** Number of query terms matched (for ranking) */
   matchCount?: number;
+  /** Distinct query terms searched (coverage denominator) */
+  termCount?: number;
   /** Per-file match indicators from content-bearing tool calls */
   fileMatches?: FileMatch[];
+  /** Blocks that directly matched query terms; absent for document-only matches. */
+  matchedBlocks?: RecallBlockMatch[];
 }
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -80,6 +88,10 @@ const literalRegex = (term: string): RegExp => new RegExp(escapeRegex(term), "i"
  * still useful, and prose rarely leads/trails with them.
  */
 const REGEX_TERM_HINT = /[|*+?{}()[\]\\^$]/;
+
+/** Preserve regex syntax and case-sensitive escapes while folding plain terms. */
+const termIdentity = (term: string): string =>
+  REGEX_TERM_HINT.test(term) ? term : term.toLowerCase();
 
 /**
  * Compile one query term: operator-bearing terms stay regex patterns
@@ -355,42 +367,6 @@ const lineSnippet = (text: string, regex: RegExp, contextLines = 2): string | un
   return parts.join("\n");
 };
 
-/** Build full searchable text for a message, optionally filtered by mode. */
-const RECALL_TOOL_NAME = "recall";
-const TOOL_ARGS_BUDGET = 2000;
-
-const searchableToolCallArgs = (content: Message["content"]): string => {
-  if (!content || typeof content === "string") return "";
-  const raw = content
-    .filter((part) => part.type === "toolCall")
-    .filter((part) => part.name?.toLowerCase() !== RECALL_TOOL_NAME)
-    .map((part) => extractToolCallArgsText(part.arguments))
-    .filter(Boolean)
-    .join("\n");
-  return clip(raw, TOOL_ARGS_BUDGET);
-};
-
-const fullText = (msg: Message, mode?: RecallMode): string => {
-  if ((msg as any).role === "bashExecution") {
-    if (mode === "file") return ""; // bash is not file content
-    const bashMsg = msg as unknown as LocalBashExec;
-    return `${bashMsg.command ?? ""} ${bashMsg.output ?? ""}`;
-  }
-  if (mode === "file") {
-    return toolCallArgsText(msg.content);
-  }
-  if (
-    (msg as any).role === "toolResult" &&
-    (msg as any).toolName?.toLowerCase() === RECALL_TOOL_NAME
-  ) {
-    return "";
-  }
-  // hybrid (default): both transcript text + tool call args
-  const text = textOf(msg.content);
-  const toolArgs = searchableToolCallArgs(msg.content);
-  return toolArgs ? `${text}\n${toolArgs}` : text;
-};
-
 /**
  * Extract searchable text from tool call arguments (content, edits, oldText, newText).
  */
@@ -408,6 +384,101 @@ function extractToolCallText(args: Record<string, unknown>): string {
   if (typeof args.oldText === "string" && !Array.isArray(args.edits)) text += `${args.oldText}\n`;
   if (typeof args.newText === "string" && !Array.isArray(args.edits)) text += `${args.newText}\n`;
   return text;
+}
+
+/**
+ * Recallable conversation blocks and their rerank priority. A block is one
+ * independently searchable unit: a user message, an assistant text/tool-call
+ * block, an assistant thinking block, or a tool result/bash output.
+ */
+const BLOCK_PRIORITY: Record<RecallBlockKind, number> = {
+  user: 4,
+  assistant: 3,
+  thinking: 2,
+  tool_result: 1,
+};
+
+interface RecallBlock {
+  kind: RecallBlockKind;
+  text: string;
+  /** Assistant tool-call arguments are not part of the #N:text message body. */
+  toolCall?: boolean;
+  path?: string;
+}
+
+const RECALL_TOOL_NAME = "recall";
+const pathFromToolArgs = (args: Record<string, unknown>): string | undefined =>
+  ["path", "filePath", "file_path", "file"]
+    .map((key) => args[key])
+    .find((value): value is string => typeof value === "string");
+// Match file-mode toolCallArgsText: clip per call, not across the whole entry.
+const TOOL_ARGS_BUDGET = 10_240;
+
+const fallbackBlockKind = (role: string): RecallBlockKind => {
+  if (role === "user") return "user";
+  if (role === "assistant") return "assistant";
+  return "tool_result";
+};
+
+/** Build independently searchable blocks for a message, optionally file-only. */
+function extractRecallBlocks(msg: Message, source?: RecallSource): RecallBlock[] {
+  if ((msg as any).role === "bashExecution") {
+    if (source === "file") return []; // bash is not file content
+    const bashMsg = msg as unknown as LocalBashExec;
+    const text = [bashMsg.command ?? "", bashMsg.output ?? ""].filter(Boolean).join("\n");
+    return text ? [{ kind: "tool_result", text }] : [];
+  }
+  if (source === "file") {
+    if (typeof msg.content === "string" || !Array.isArray(msg.content)) return [];
+    const blocks: RecallBlock[] = [];
+    for (const part of msg.content) {
+      if (!part || typeof part !== "object" || part.type !== "toolCall") continue;
+      if (typeof part.name === "string" && part.name.toLowerCase() === RECALL_TOOL_NAME) continue;
+      const args = part.arguments as Record<string, unknown>;
+      if (!isContentBearing(args)) continue;
+      const text = clip(extractToolCallArgsText(args), TOOL_ARGS_BUDGET);
+      const path = pathFromToolArgs(args);
+      if (text) blocks.push({ kind: "assistant", text, toolCall: true, ...(path ? { path } : {}) });
+    }
+    return blocks;
+  }
+  if (msg.role === "toolResult") {
+    if (typeof msg.toolName === "string" && msg.toolName.toLowerCase() === RECALL_TOOL_NAME)
+      return [];
+    const text = textOf(msg.content);
+    return text ? [{ kind: "tool_result", text }] : [];
+  }
+  if (msg.role === "user") {
+    const text = textOf(msg.content);
+    return text ? [{ kind: "user", text }] : [];
+  }
+  if (msg.role === "assistant") {
+    if (typeof msg.content === "string") {
+      return msg.content ? [{ kind: "assistant", text: msg.content }] : [];
+    }
+    if (!Array.isArray(msg.content)) return [];
+    const blocks: RecallBlock[] = [];
+    for (const part of msg.content) {
+      if (!part || typeof part !== "object") continue;
+      if (part.type === "text") {
+        if (part.text) blocks.push({ kind: "assistant", text: part.text });
+      } else if (part.type === "thinking") {
+        if (part.redacted === true) continue;
+        if (part.thinking) blocks.push({ kind: "thinking", text: part.thinking });
+      } else if (part.type === "toolCall") {
+        if (typeof part.name === "string" && part.name.toLowerCase() === RECALL_TOOL_NAME) continue;
+        const args = part.arguments as Record<string, unknown>;
+        const text = clip(extractToolCallArgsText(args), TOOL_ARGS_BUDGET);
+        if (text) {
+          const path = isContentBearing(args) ? pathFromToolArgs(args) : undefined;
+          blocks.push({ kind: "assistant", text, toolCall: true, ...(path ? { path } : {}) });
+        }
+      }
+    }
+    return blocks;
+  }
+  // System/other runtime roles are provider state, not conversation.
+  return [];
 }
 
 /**
@@ -475,7 +546,7 @@ function computeFileMatches(msg: Message | undefined, terms: string[]): FileMatc
   return fileMatches;
 }
 
-/** Aggregate file operations across all entries for mode:touched. */
+/** Aggregate file operations across all entries for the touched-file aggregate. */
 export function getTouchedFiles(messages: Message[], rendered: RenderedEntry[]): TouchedFile[] {
   const map = new Map<string, TouchedFile>();
   for (let i = 0; i < messages.length; i++) {
@@ -496,32 +567,80 @@ export interface SearchResult {
   hits: SearchHit[];
   totalBeforeCap: number;
   truncated: boolean;
+  /** Number of entries the query was scored against. */
+  scanned: number;
+  /** Distinct terms searched (empty for an empty query). */
+  terms: string[];
+  /** Fork: the regex terms were too slow for this session and were searched as literal text. */
+  literalFallback?: boolean;
 }
 
 export interface SearchTuning {
   relativeFloor?: number;
   cap?: number;
+  /** Hits at these indices are returned but excluded from the relative-score floor. */
+  floorExcludeIndices?: ReadonlySet<number>;
+  /** Fork: search regex terms as literal text (an earlier search of the same query was too slow). */
+  literalTerms?: boolean;
 }
+
+/** A term with neither a quantifier nor a group cannot backtrack enough to need the budget. */
+const REGEX_CAN_BACKTRACK = /[*+?{(]/;
+
+/**
+ * Fork: dry-run every match the search below performs with its regex terms, on the same strings, within
+ * `REGEX_MATCH_BUDGET_MS`. False means at least one of them could stall the session thread.
+ */
+const regexTermsFitBudget = (
+  terms: string[],
+  regexTerms: string[],
+  docs: string[],
+  blocks: RecallBlock[][],
+  entries: RenderedEntry[],
+  messages: Message[],
+): boolean => {
+  if (regexTerms.some((term) => term.length > REGEX_TERM_MAX_CHARS)) return false;
+  if (!regexTerms.some((term) => REGEX_CAN_BACKTRACK.test(term))) return true;
+  return completesWithin(() => {
+    const patterns = regexTerms.map(compileTerm);
+    const anyTerm = snippetRegex(terms);
+    const testLines = (text: string): void => {
+      for (const line of text.split("\n")) anyTerm.test(line);
+    };
+    for (let i = 0; i < docs.length; i++) {
+      for (const pattern of patterns) {
+        termFreq(docs[i], pattern);
+        for (const block of blocks[i]) pattern.test(block.text);
+      }
+      for (const block of blocks[i]) testLines(block.text);
+      testLines(entries[i].summary);
+      const content = messages[i]?.content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        if (part?.type === "toolCall" && isContentBearing(part.arguments as Record<string, unknown>))
+          testLines(extractToolCallText(part.arguments as Record<string, unknown>));
+      }
+    }
+  }, REGEX_MATCH_BUDGET_MS);
+};
 
 const BM25_RELATIVE_FLOOR = 0.2;
 const SEARCH_RESULT_CAP = 50;
 
-const applyRelativeFloor = (
-  scored: Array<{ hit: SearchHit; score: number }>,
-  floor: number,
-): Array<{ hit: SearchHit; score: number }> => {
+const applyRelativeFloor = <T extends { score: number }>(scored: T[], floor: number): T[] => {
   if (scored.length === 0 || scored[0].score <= 0) return scored;
   const topScore = scored[0].score;
   return scored.filter(({ score }) => score >= topScore * floor);
 };
 
-const capHits = (hits: SearchHit[], cap: number): SearchResult => {
+const capHits = (hits: SearchHit[], cap: number, scanned: number): Omit<SearchResult, "terms"> => {
   const totalBeforeCap = hits.length;
   const capped = hits.slice(0, cap);
   return {
     hits: capped,
     totalBeforeCap,
     truncated: capped.length < totalBeforeCap,
+    scanned,
   };
 };
 
@@ -530,9 +649,12 @@ export const searchEntriesDetailed = (
   messages: Message[],
   query?: string,
   tuning?: SearchTuning,
-  mode?: RecallMode,
+  source?: RecallSource,
 ): SearchResult => {
-  if (!query?.trim()) return { hits: entries, totalBeforeCap: entries.length, truncated: false };
+  const scanned = entries.length;
+  if (!query?.trim()) {
+    return { hits: entries, totalBeforeCap: entries.length, truncated: false, scanned, terms: [] };
+  }
 
   const relativeFloor = tuning?.relativeFloor ?? BM25_RELATIVE_FLOOR;
   const cap = tuning?.cap ?? SEARCH_RESULT_CAP;
@@ -547,48 +669,129 @@ export const searchEntriesDetailed = (
   // Terms split above; CJK segments are word-segmented (see queryTerms)
   const rawTerms = queryTerms(rawQuery);
   const terms = filterStopwords(rawTerms);
-  const compiled = compileTerms(terms);
-  const snipRe = snippetRegex(terms);
+  // Duplicate terms would inflate matchCount past the coverage denominator.
+  const distinctTerms = [...new Map(terms.map((term) => [termIdentity(term), term])).values()];
 
-  // Build all docs for BM25 context (cache fullText to avoid recomputing)
+  // Build all docs for BM25 context, and cache the recallable blocks per entry
+  // so block-level coverage and priority drive the rerank.
   const docs: string[] = [];
-  const fullTextCache: string[] = [];
+  const blocksCache: RecallBlock[][] = [];
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     const msg = messages[i];
-    const text = msg ? fullText(msg, mode) : e.summary;
-    fullTextCache.push(text);
+    const blocks = msg ? extractRecallBlocks(msg, source) : [];
+    blocksCache.push(blocks);
+    const text = msg ? blocks.map((block) => block.text).join("\n") : e.summary;
     const filePart = e.files?.join(" ") ?? "";
     docs.push(`${e.role} ${text} ${filePart}`);
   }
 
-  const ctx = buildBM25Context(docs, compiled);
+  // Fork: a regex term that cannot finish within the match budget is searched as literal text.
+  const regexTerms = distinctTerms.filter((term) => REGEX_TERM_HINT.test(term));
+  const literalFallback =
+    regexTerms.length > 0 &&
+    (tuning?.literalTerms === true ||
+      !regexTermsFitBudget(distinctTerms, regexTerms, docs, blocksCache, entries, messages));
+  const searchTerms = literalFallback
+    ? distinctTerms.map((term) => (REGEX_TERM_HINT.test(term) ? escapeRegex(term) : term))
+    : distinctTerms;
+  const compiled = compileTerms(searchTerms);
+  const snipRe = snippetRegex(searchTerms);
 
-  const scored: Array<{ hit: SearchHit; score: number }> = [];
+  const ctx = buildBM25Context(docs, compiled);
+  const effectiveTermCount = new Set(compiled.map((c) => termIdentity(c.term))).size;
+
+  interface ScoredRecall {
+    hit: SearchHit;
+    score: number;
+    blockCoverage: number;
+    blockPriority: number;
+  }
+
+  const scored: ScoredRecall[] = [];
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     const hay = docs[i];
-    const mc = countMatches(hay, compiled);
-    if (mc === 0) continue;
+    const blocks = blocksCache[i];
+    let bestBlock: RecallBlock | undefined;
+    let bestCoverage = 0;
+    let bestPriority = 0;
+    const matchedBlocks: RecallBlockMatch[] = [];
+    for (const block of blocks) {
+      const coverage = countMatches(block.text, compiled);
+      if (coverage === 0) continue;
+      matchedBlocks.push({
+        kind: block.kind,
+        toolCall: block.toolCall === true,
+        ...(block.path ? { path: block.path } : {}),
+      });
+      const priority = BLOCK_PRIORITY[block.kind];
+      if (coverage > bestCoverage || (coverage === bestCoverage && priority > bestPriority)) {
+        bestBlock = block;
+        bestCoverage = coverage;
+        bestPriority = priority;
+      }
+    }
+    const blockCoverage = bestCoverage;
+    let priority = bestPriority;
+    if (blockCoverage === 0) {
+      if (countMatches(hay, compiled) === 0) continue;
+      const fallbackKind = fallbackBlockKind(e.role);
+      priority = BLOCK_PRIORITY[fallbackKind];
+      const fallbackText = messages[i]
+        ? blocks.map((block) => block.text).join("\n") || e.summary
+        : e.summary;
+      bestBlock = { kind: fallbackKind, text: fallbackText };
+    }
     const score = bm25Score(hay, compiled, ctx);
-    const text = fullTextCache[i];
-    const snip = lineSnippet(text, snipRe);
-    const fileMatches = computeFileMatches(messages[i], terms);
+    const snippetText = bestBlock?.text ?? e.summary;
+    const snip = lineSnippet(snippetText, snipRe);
+    const fileMatches = computeFileMatches(messages[i], searchTerms);
     const extra = fileMatches.length > 0 ? { fileMatches } : {};
     scored.push({
-      hit: { ...e, snippet: snip, matchCount: mc, ...extra },
+      hit: {
+        ...e,
+        snippet: snip,
+        matchCount: blockCoverage,
+        termCount: effectiveTermCount,
+        ...(matchedBlocks.length > 0 ? { matchedBlocks } : {}),
+        ...extra,
+      },
       score,
+      blockCoverage,
+      blockPriority: priority,
     });
   }
 
-  // Sort by BM25 score desc (term coverage flows through matchCount + score)
+  // Relative floor stays BM25-based; the final order reranks by coverage in a
+  // single block, then block kind priority, then BM25 score. Live-context hits
+  // are tracked separately so they cannot raise the floor for recallable hits.
   scored.sort((a, b) => b.score - a.score);
-  const effectiveTermCount = new Set(compiled.map((c) => c.term.toLowerCase())).size;
-  const floored = effectiveTermCount >= 2 ? applyRelativeFloor(scored, relativeFloor) : scored;
-  return capHits(
-    floored.map((s) => s.hit),
-    cap,
+  let floored = scored;
+  if (effectiveTermCount >= 2) {
+    const excluded = tuning?.floorExcludeIndices;
+    if (excluded && excluded.size > 0) {
+      const eligible = scored.filter((item) => !excluded.has(item.hit.index));
+      const kept = applyRelativeFloor(eligible, relativeFloor);
+      const keptSet = new Set(kept);
+      floored = scored.filter((item) => excluded.has(item.hit.index) || keptSet.has(item));
+    } else {
+      floored = applyRelativeFloor(scored, relativeFloor);
+    }
+  }
+  floored.sort(
+    (a, b) =>
+      b.blockCoverage - a.blockCoverage || b.blockPriority - a.blockPriority || b.score - a.score,
   );
+  return {
+    ...capHits(
+      floored.map((s) => s.hit),
+      cap,
+      scanned,
+    ),
+    terms: distinctTerms,
+    ...(literalFallback ? { literalFallback } : {}),
+  };
 };
 
 export const searchEntries = (
@@ -596,5 +799,5 @@ export const searchEntries = (
   messages: Message[],
   query?: string,
   _page?: number,
-  mode?: RecallMode,
-): SearchHit[] => searchEntriesDetailed(entries, messages, query, undefined, mode).hits;
+  source?: RecallSource,
+): SearchHit[] => searchEntriesDetailed(entries, messages, query, undefined, source).hits;

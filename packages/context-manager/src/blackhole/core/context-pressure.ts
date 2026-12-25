@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/context-pressure.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/context-pressure.ts (MIT, © 2026 k0valik).
 
 import type { Entry } from "../om/ledger/types.js";
 import { estimateEntryTokens } from "../om/tokens.js";

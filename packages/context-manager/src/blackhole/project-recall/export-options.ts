@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/project-recall/export-options.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/project-recall/export-options.ts (MIT, © 2026 k0valik).
 /**
  * Pure argument parser for /context export.
  *

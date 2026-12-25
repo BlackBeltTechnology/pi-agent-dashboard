@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/completion.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/completion.ts (MIT, © 2026 k0valik).
 /**
  * Completion strictness shared by the three consolidation workers (F2 of
  * work_docs/plan-observer-coverage-completion.md).

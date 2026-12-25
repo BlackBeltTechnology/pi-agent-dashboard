@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/blackhole-export.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/blackhole-export.test.ts (MIT, © 2026 k0valik).
 /**
  * Tests for the /context export command — distilled project-memory export.
  * Fixtures are inline JSONL v3 sessions + OM pending buffers under a temp

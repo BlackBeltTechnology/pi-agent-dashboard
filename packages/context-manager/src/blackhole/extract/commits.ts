@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/extract/commits.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/extract/commits.ts (MIT, © 2026 k0valik).
 import type { NormalizedBlock } from "../types.js";
 
 interface CommitInfo {

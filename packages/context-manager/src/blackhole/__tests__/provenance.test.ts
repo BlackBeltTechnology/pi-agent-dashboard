@@ -7,19 +7,21 @@
  * File-scan assertions over `src/blackhole/`: every `.ts` carries one of the
  * three headers, NOTICE names both sources, the kept-LOC total in `FORK.md`
  * matches a re-count, the dropped modules are absent, and the ported share of
- * the upstream kept-module tests is at least 95%.
+ * the upstream kept-module tests is at least 95%. Every upstream path changed since
+ * the previous tag has one disposition row (adopt-pi-blackhole-0-6 #E2).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { UPSTREAM_DELTA } from "./upstream-delta.js";
 import { UPSTREAM_KEPT_TESTS } from "./upstream-test-list.js";
 
 const BLACKHOLE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_ROOT = join(BLACKHOLE_ROOT, "..", "..");
 const TESTS_DIR = join(BLACKHOLE_ROOT, "__tests__");
 
-const FORKED_HEADER = /^\/\/ Forked from pi-blackhole v0\.5\.20 \S+ \(MIT, © 2026 k0valik\)\.$/;
+const FORKED_HEADER = /^\/\/ Forked from pi-blackhole v0\.6\.0 \S+ \(MIT, © 2026 k0valik\)\.$/;
 const PI_VENDORED_HEADER =
   /^\/\/ Copied from @earendil-works\/pi-coding-agent \d+\.\d+\.\d+ \S+ \(MIT\)\.$/;
 const NEW_FILE_HEADER = /^\/\/ Part of the pi-blackhole fork; not upstream code\.$/;
@@ -97,12 +99,12 @@ describe("upstream test port", () => {
   const ported = UPSTREAM_KEPT_TESTS.filter((name) => existsSync(join(TESTS_DIR, name)));
   const missing = UPSTREAM_KEPT_TESTS.filter((name) => !ported.includes(name));
 
-  it("lists 162 upstream kept-module tests", () => {
-    expect(UPSTREAM_KEPT_TESTS).toHaveLength(162);
+  it("lists 167 upstream kept-module tests", () => {
+    expect(UPSTREAM_KEPT_TESTS).toHaveLength(167);
   });
 
-  it("ports at least 95% (>= 154 of 162)", () => {
-    expect(ported.length).toBeGreaterThanOrEqual(154);
+  it("ports at least 95% (>= 159 of 167)", () => {
+    expect(ported.length).toBeGreaterThanOrEqual(159);
     expect(ported.length / UPSTREAM_KEPT_TESTS.length).toBeGreaterThanOrEqual(0.95);
   });
 
@@ -115,5 +117,31 @@ describe("upstream test port", () => {
       return reason.length < 10;
     });
     expect(unlisted).toEqual([]);
+  });
+});
+
+describe("upstream delta", () => {
+  const DISPOSITION = /^(adopted|adapted \(.{5,}\)|n\/a \(.{5,}\))$/;
+
+  /** Paths without exactly one table row that ends in a valid disposition. */
+  function unaccounted(markdown: string): string[] {
+    const section = markdown.split(/^## Upstream delta.*$/m)[1]?.split(/^## /m)[0] ?? "";
+    const rows = section.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
+    return UPSTREAM_DELTA.filter((path) => {
+      const own = rows.filter((cells) => cells[1] === `\`${path}\``);
+      return own.length !== 1 || !DISPOSITION.test(own[0]?.[3] ?? "");
+    });
+  }
+
+  it("every upstream path changed since the previous tag has one row with a valid disposition", () => {
+    expect(new Set(UPSTREAM_DELTA).size).toBe(64);
+    expect(unaccounted(forkMd)).toEqual([]);
+  });
+
+  it("a removed row or a bare `n/a` is reported by path", () => {
+    const target = "src/om/inline-compaction.ts";
+    const row = forkMd.split("\n").find((line) => line.startsWith(`| \`${target}\` | modified |`)) as string;
+    expect(unaccounted(forkMd.replace(`${row}\n`, ""))).toEqual([target]);
+    expect(unaccounted(forkMd.replace(row, `| \`${target}\` | modified | n/a |`))).toEqual([target]);
   });
 });

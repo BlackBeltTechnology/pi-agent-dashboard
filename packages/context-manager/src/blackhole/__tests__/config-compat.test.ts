@@ -1,6 +1,6 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
- * B8 / test-plan #E29: the plain config loader keeps upstream 0.5.20's sources,
+ * B8 / test-plan #E29: the plain config loader keeps upstream 0.6.0's sources,
  * precedence (env > project > global > default) and defaults, and never writes.
  */
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -84,7 +84,7 @@ describe("observeAfterTokens precedence (env > project > global > default)", () 
   });
 });
 
-describe("0.5.20 defaults without file or env", () => {
+describe("0.6.0 defaults without file or env", () => {
   it("subagentMemory is off and sessionFallback is false", () => {
     const cfg = loadUnifiedConfig(cwd);
     expect(cfg.subagentMemory).toBe("off");

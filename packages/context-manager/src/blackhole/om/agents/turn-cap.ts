@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/turn-cap.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/turn-cap.ts (MIT, © 2026 k0valik).
 /**
  * Cross-generation turn cap for the OM agent loops.
  *

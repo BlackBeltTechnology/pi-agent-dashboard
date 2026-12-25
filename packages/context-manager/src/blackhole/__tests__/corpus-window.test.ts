@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/corpus-window.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/corpus-window.test.ts (MIT, © 2026 k0valik).
 /**
  * Corpus time-window tests (plan-extract-timeline Phase 2, corpus side).
  *

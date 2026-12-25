@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-recall-tool-scope.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-recall-tool-scope.test.ts (MIT, © 2026 k0valik).
 
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { registerRecallTool } from "../tools/recall.js";
 
 const makeSession = () => {
-  const dir = mkdtempSync(join(tmpdir(), "pi-vcc-recall-scope-"));
+  const dir = mkdtempSync(join(tmpdir(), "pi-vcc-recall-surface-"));
   const file = join(dir, "session.jsonl");
   const lines = [
     JSON.stringify({
@@ -53,59 +53,123 @@ const invoke = async (
 };
 
 describe("recall tool schema", () => {
-  it("declares scope as a provider-safe string enum", () => {
+  it("exposes only query, refs, source, and page", () => {
     const tool = register();
-    expect(tool.parameters.properties.scope).toMatchObject({
-      type: "string",
-      enum: ["lineage", "all"],
-    });
+    expect(Object.keys(tool.parameters.properties).sort()).toEqual([
+      "page",
+      "query",
+      "refs",
+      "source",
+    ]);
   });
 
-  it("declares mode as a provider-safe string enum", () => {
+  it("declares source as a case-insensitive string", () => {
     const tool = register();
-    expect(tool.parameters.properties.mode).toMatchObject({
-      type: "string",
-      enum: ["hybrid", "file", "touched"],
-    });
+    expect(tool.parameters.properties.source).toMatchObject({ type: "string" });
+    expect(tool.parameters.properties.source.description.toLowerCase()).toContain(
+      "case-insensitive",
+    );
+  });
+
+  it("declares refs as a string or string array", () => {
+    const tool = register();
+    expect(tool.parameters.properties.refs).toBeDefined();
   });
 });
 
-describe("vcc_recall scope", () => {
-  it("defaults to active lineage and opts into all-session search explicitly", async () => {
+describe("recall scope is implicit lineage", () => {
+  it("does not leak off-lineage entries into a global search", async () => {
     const { dir, file } = makeSession();
     try {
       const tool = register();
-
       const lineage = await invoke(tool, file, { query: "secret" });
       expect(lineage).toContain("No matches");
-
-      const all = await invoke(tool, file, { query: "secret", scope: "all" });
-      expect(all).toContain("scope: all");
-      expect(all).toContain("off lineage secret");
+      expect(lineage).not.toContain("off lineage secret");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("keeps expand strict by default but allows off-lineage expand with scope all", async () => {
+  it("opens refs and searches within them", async () => {
     const { dir, file } = makeSession();
     try {
       const tool = register();
+      const opened = await invoke(tool, file, { refs: ["#0"] });
+      expect(opened).toContain("#0 [user] active lineage token");
 
-      const lineage = await invoke(tool, file, { expand: [1] });
-      expect(lineage).toContain("Cannot expand indices outside active lineage: 1");
+      const scoped = await invoke(tool, file, { refs: "#0", query: "token" });
+      expect(scoped).toContain("Scope: #0 (1 entry)");
+      expect(scoped).toContain("active lineage token");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
-      const all = await invoke(tool, file, { expand: [1], scope: "all" });
-      expect(all).toContain("Scope: all");
-      expect(all).toContain("#1 [user] off lineage secret");
+  it("accepts a refs array and a comma-separated string", async () => {
+    const { dir, file } = makeSession();
+    try {
+      const tool = register();
+      const array = await invoke(tool, file, { refs: ["#0", "#1"] }, ["m1"]);
+      expect(array).toContain("Invalid refs ignored: #1 (not on active lineage)");
+      expect(array).toContain("#0 [user] active lineage token");
+
+      const string = await invoke(tool, file, { refs: "#0" });
+      expect(string).toContain("#0 [user] active lineage token");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes source casing and rejects unknown values", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pi-vcc-recall-source-case-"));
+    const file = join(dir, "session.jsonl");
+    writeFileSync(
+      file,
+      `${JSON.stringify({
+        type: "message",
+        id: "m1",
+        message: {
+          role: "assistant",
+          content: [
+            {
+              type: "toolCall",
+              id: "tc1",
+              name: "write",
+              arguments: { path: "a.ts", content: "file token" },
+            },
+          ],
+        },
+      })}\n`,
+      "utf8",
+    );
+    try {
+      const tool = register();
+      const upper = await invoke(tool, file, { query: "file token", source: "FILE" });
+      expect(upper).toContain("file token");
+      const all = await invoke(tool, file, { query: "file token", source: "ALL" });
+      expect(all).toContain("file token");
+      const invalid = await invoke(tool, file, { query: "file token", source: "everything" });
+      expect(invalid).toContain('source accepts only "all" or "file"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("parses leading refs from query", async () => {
+    const { dir, file } = makeSession();
+    try {
+      const tool = register();
+      const out = await invoke(tool, file, { query: "#0 token" });
+      expect(out).toContain("Scope: #0 (1 entry)");
+      expect(out).toContain("active lineage token");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
-describe("drill-down scope", () => {
-  it("blocks #N:path on off-lineage entries by default, allows with scope all", async () => {
+describe("drill-down refs", () => {
+  it("rejects an off-lineage drill-down and accepts an on-lineage one", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pi-vcc-drilldown-scope-"));
     const file = join(dir, "session.jsonl");
     const lines = [
@@ -164,21 +228,12 @@ describe("drill-down scope", () => {
       const tool = register();
       const lineage = ["m0", "m2"];
 
-      // off-lineage entry blocked under default scope
       const blocked = await invoke(tool, file, { query: "#1:off.ts" }, lineage);
-      expect(blocked).toContain("Cannot expand indices outside active lineage: 1");
+      expect(blocked).toContain("No valid references.");
       expect(blocked).not.toContain("secret-old");
 
-      // on-lineage entry still drills under default scope
       const onOut = await invoke(tool, file, { query: "#0:on.ts" }, lineage);
       expect(onOut).toContain("src/on.ts");
-
-      // scope:'all' reaches the other branch
-      const allOut = await invoke(tool, file, {
-        query: "#1:off.ts",
-        scope: "all",
-      });
-      expect(allOut).toContain("src/off.ts");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

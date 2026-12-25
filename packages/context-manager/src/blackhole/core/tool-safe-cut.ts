@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/tool-safe-cut.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/tool-safe-cut.ts (MIT, © 2026 k0valik).
 import type { Entry } from "../om/ledger/types.js";
 
 /** Reject a cut when any retained result's call lies before it. Missing calls

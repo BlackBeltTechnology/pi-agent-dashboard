@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-summarize-robust.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-summarize-robust.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { compile } from "../core/summarize.js";
 import { formatFileList } from "../extract/files.js";

@@ -12,7 +12,7 @@ Once lessons, import, session search and web indexing work, the context manager 
 - **Guided switch.** A dashboard action backs up the settings, removes the three old packages after confirmation, enables the context manager and says which sessions to restart. A second action undoes it.
 - **One settings plugin.** The settings of hermes, blackhole, kb, skill search and SIM move into one page. The context-mode settings plugin is removed.
 - **Lesson review page.** Drafts, active, stale and muted lessons, with import and mining runs.
-- **Old tool names.** `kb_*`, `memory_*`, `session_search`, `recall` and `ctx_*` stay callable for one release without being advertised to the model.
+- **Old tool names.** `kb_*`, `memory_*`, `session_search`, `recall` and `ctx_*` stay callable for one release without being advertised to the model. The hidden `recall` alias forwards the pi-blackhole 0.6.0 parameter set: `query`, `refs`, `source`, `page` (change: adopt-pi-blackhole-0-6).
 - **SIM joins the shared delivery.** Its messages count against the same budget.
 - **Instructions and defaults.** Skills, `AGENTS.md` rules and recommended extensions name the new tools; `codemode` is offered during the switch.
 - **BREAKING (operator):** the three old packages are removed from the recommended set.

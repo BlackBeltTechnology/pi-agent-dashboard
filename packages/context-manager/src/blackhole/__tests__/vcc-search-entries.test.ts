@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-search-entries.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-search-entries.test.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 /**
  * Ported from upstream pi-vcc
@@ -51,6 +51,26 @@ describe("searchEntries", () => {
 
   it("returns empty for no match", () => {
     expect(searchEntries(entries, messages, "xyz123")).toEqual([]);
+  });
+
+  it("finds content beyond the old 2000-char tool-arg clip in default mode", () => {
+    const longEntries: RenderedEntry[] = [
+      { index: 0, role: "assistant", summary: "write path=a.ts" },
+    ];
+    const longMsgs: Message[] = [
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: "tc1",
+            name: "write",
+            arguments: { path: "a.ts", content: `${"A".repeat(5000)}\nhidden_needle` },
+          },
+        ],
+      } as any,
+    ];
+    expect(searchEntries(longEntries, longMsgs, "hidden_needle")).toHaveLength(1);
   });
 
   it("finds keyword beyond clip boundary in full content", () => {
@@ -164,6 +184,21 @@ describe("searchEntries", () => {
     const r = searchEntries(entries, messages, "root cause auth");
     // Top result has more terms matched = higher BM25 score
     expect(r[0].matchCount!).toBeGreaterThanOrEqual(r[r.length - 1].matchCount!);
+  });
+
+  it("reports per-hit term coverage for multi-term queries", () => {
+    const r = searchEntries(entries, messages, "root cause auth");
+    const partial = r.find((hit) => hit.index === 1);
+    const full = r.find((hit) => hit.index === 3);
+    expect(partial?.matchCount).toBe(1);
+    expect(partial?.termCount).toBe(3);
+    expect(full?.matchCount).toBe(3);
+    expect(full?.termCount).toBe(3);
+  });
+
+  it("reports how many entries were scanned", () => {
+    const result = searchEntriesDetailed(entries, messages, "root");
+    expect(result.scanned).toBe(entries.length);
   });
 
   it("filters stopwords from queries", () => {
@@ -433,6 +468,7 @@ describe("searchEntries", () => {
     expect(result.hits).toHaveLength(50);
     expect(result.totalBeforeCap).toBe(60);
     expect(result.truncated).toBe(true);
+    expect(result.scanned).toBe(60);
   });
 
   it("filters the low-score tail only for distinct multi-term queries", () => {

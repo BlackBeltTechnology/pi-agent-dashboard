@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/review-lengthcut-flag.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/review-lengthcut-flag.test.ts (MIT, © 2026 k0valik).
 /**
  * Review follow-up M6 (agent half): cut-off failures carry a length-cut flag.
  *

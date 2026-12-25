@@ -4,7 +4,7 @@
  *
  * Headless export (test-plan E34, tasks 5.7 and 5.10): the real pi binary of the repo (1.8.0) runs
  *   pi --context-export "days:7 mode:timeline out:<f>" --no-session -p
- * with the fork (kernel flag on) and the same export through upstream `pi-blackhole@0.5.20`
+ * with the fork (kernel flag on) and the same export through upstream `pi-blackhole@0.6.0`
  * (`--blackhole-export`) over the same three sessions in a temp project. Both exit 0 and the output
  * files are byte-equal. This is also the 5.10 check of the host assumptions the headless path relies
  * on (`session_start` awaited before exit, `ctx.shutdown()` a no-op in print mode, stdout taken over:

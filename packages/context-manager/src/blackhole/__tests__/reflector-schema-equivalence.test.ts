@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/reflector-schema-equivalence.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/reflector-schema-equivalence.test.ts (MIT, © 2026 k0valik).
 /**
  * Differential check: the composed reflector schemas must be structurally and
  * behaviorally identical to the pre-fix `.properties` read-back formulation,

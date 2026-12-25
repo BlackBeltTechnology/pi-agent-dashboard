@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/typebox-callable-host.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/typebox-callable-host.test.ts (MIT, © 2026 k0valik).
 /**
  * Hosts that shim typebox (omp's omptype) return callable schemas that expose
  * toJsonSchema() but no `.properties`. Module-level code must never read

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/worker-attempt.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/worker-attempt.ts (MIT, © 2026 k0valik).
 /** Hard elapsed deadlines for one background worker/model attempt. */
 
 export type WorkerStage = "observer" | "reflector" | "dropper";

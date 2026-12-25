@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/session-ledger-types.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/session-ledger-types.test.ts (MIT, © 2026 k0valik).
 /**
  * Session ledger type guards and builders — ported from upstream pi-observational-memory.
  *

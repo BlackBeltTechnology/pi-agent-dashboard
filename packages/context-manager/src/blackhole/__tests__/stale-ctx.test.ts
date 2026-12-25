@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/stale-ctx.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/stale-ctx.test.ts (MIT, © 2026 k0valik).
 /**
  * Stale extension ctx handling — ensure session replacement/reload errors
  * never leak into model cooldowns.

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/reflection-dedup.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/reflection-dedup.test.ts (MIT, © 2026 k0valik).
 /**
  * Failing-first tests for export dedup improvements:
  * fuzzy reflection clustering, hidden (non-rendered) variants,

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/hooks/cosmetic-output.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/hooks/cosmetic-output.ts (MIT, © 2026 k0valik).
 /**
  * Cosmetic pre-compaction output — display-only copy of the newest assistant
  * text that a successful Blackhole compaction removed from view.

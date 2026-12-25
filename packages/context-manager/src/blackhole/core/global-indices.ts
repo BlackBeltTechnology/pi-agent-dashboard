@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/global-indices.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/global-indices.ts (MIT, © 2026 k0valik).
 /**
  * Session-global message indices — the single definition of the `#N` index space.
  *

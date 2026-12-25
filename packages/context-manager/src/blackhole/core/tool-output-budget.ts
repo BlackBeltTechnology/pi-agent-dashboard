@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/tool-output-budget.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/tool-output-budget.ts (MIT, © 2026 k0valik).
 
 import { estimateStringTokens } from "../om/tokens.js";
 import { textOf } from "./content.js";
@@ -157,13 +157,20 @@ const matchesPersistedEntry = (message: any, persisted: any): boolean => {
   return JSON.stringify(message) === JSON.stringify(persisted);
 };
 
-/** Replay omission decisions frozen in the latest Blackhole compaction entry. */
-export function applyRetainedToolOutputProjection(
+export interface RetainedToolOutputReplay {
+  messages: any[];
+  /** Message indices whose bodies were actually replaced by replay. */
+  replacedIndices: Set<number>;
+}
+
+/** Replay omission decisions and report which projected messages changed. */
+export function replayRetainedToolOutputProjection(
   messages: any[],
   branchEntries: any[],
   projection: RetainedToolOutputProjection,
-): any[] {
+): RetainedToolOutputReplay {
   let output = messages;
+  const replacedIndices = new Set<number>();
   for (const omission of projection.omissions) {
     const entry = branchEntries.find(
       (candidate) => candidate?.type === "message" && candidate.id === omission.entryId,
@@ -180,8 +187,18 @@ export function applyRetainedToolOutputProjection(
     }
     if (output === messages) output = [...messages];
     output[matchIndex] = omitToolOutputText(output[matchIndex], omission.marker);
+    replacedIndices.add(matchIndex);
   }
-  return output;
+  return { messages: output, replacedIndices };
+}
+
+/** Replay omission decisions frozen in the latest Blackhole compaction entry. */
+export function applyRetainedToolOutputProjection(
+  messages: any[],
+  branchEntries: any[],
+  projection: RetainedToolOutputProjection,
+): any[] {
+  return replayRetainedToolOutputProjection(messages, branchEntries, projection).messages;
 }
 
 export function applyToolOutputBudget(

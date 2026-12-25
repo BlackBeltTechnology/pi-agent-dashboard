@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/render-summary.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/render-summary.test.ts (MIT, © 2026 k0valik).
 /**
  * Render-summary tests.
  *
@@ -185,11 +185,11 @@ describe("reflection output budget", () => {
       makeReflection(id, { content: "x", tokenCount: 0 }),
     );
     refs[3].content = "x".repeat(1000);
-    const budget = estimateStringTokens(refs.slice(1, 3).map(reflectionToSummaryLine).join("\n"));
+    const budget = estimateStringTokens(refs.slice(1, 3).map((item) => reflectionToSummaryLine(item)).join("\n"));
     const selected = selectPriorReflections(refs, budget);
     expect(selected).toEqual(refs.slice(1, 3));
     expect(
-      estimateStringTokens(selected.map(reflectionToSummaryLine).join("\n")),
+      estimateStringTokens(selected.map((item) => reflectionToSummaryLine(item)).join("\n")),
     ).toBeLessThanOrEqual(budget);
     expect(refs).toHaveLength(4);
   });
@@ -276,7 +276,7 @@ function poolLineTokens(
   tokens: typeof import("../om/tokens.js"),
   reflections: Reflection[],
 ): number {
-  return tokens.estimateStringTokens(reflections.map(mod.reflectionToSummaryLine).join("\n"));
+  return tokens.estimateStringTokens(reflections.map((item) => mod.reflectionToSummaryLine(item)).join("\n"));
 }
 
 describe("selectReflectionPool — support-relevance tiering", () => {

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/observer-terminate.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/observer-terminate.test.ts (MIT, © 2026 k0valik).
 /**
  * Integration: pi's real agent loop honors the terminate flag returned by
  * record_observations.

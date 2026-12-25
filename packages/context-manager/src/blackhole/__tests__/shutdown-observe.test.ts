@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/shutdown-observe.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/shutdown-observe.test.ts (MIT, © 2026 k0valik).
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

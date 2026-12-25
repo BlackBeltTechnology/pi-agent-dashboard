@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/blackhole-recall.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/blackhole-recall.test.ts (MIT, © 2026 k0valik).
 /**
  * Tests for the /context recall command — search session history.
  */
@@ -119,7 +119,7 @@ describe("/context recall command", () => {
     await handlerMap.get("context recall")!("login", ctx);
 
     expect(sentMessages).toHaveLength(1);
-    expect(sentMessages[0].content).toContain("1 matches");
+    expect(sentMessages[0].content).toContain("1 match in 2 entries");
     expect(sentMessages[0].content).toContain("login bug");
   });
 
@@ -166,7 +166,7 @@ describe("/context recall command", () => {
     expect(notifyCalls[0].level).toBe("error");
   });
 
-  it("scope:all includes off-lineage results", async () => {
+  it("does not include off-lineage results", async () => {
     const { pi, handlerMap, sentMessages, createSessionFile } = createMockEnvironment();
     registerVccRecallCommand(pi as any);
 
@@ -183,11 +183,38 @@ describe("/context recall command", () => {
       },
     };
 
-    await handlerMap.get("context recall")!("Secret scope:all", ctx);
+    await handlerMap.get("context recall")!("Secret", ctx);
 
     expect(sentMessages).toHaveLength(1);
-    expect(sentMessages[0].content).toContain("1 matches");
-    expect(sentMessages[0].content).toContain("Secret info");
+    expect(sentMessages[0].content).toContain("No matches");
+    expect(sentMessages[0].content).not.toContain("Secret info");
+  });
+
+  it("refuses content already in the current context window", async () => {
+    const { pi, handlerMap, sentMessages, createSessionFile } = createMockEnvironment();
+    registerVccRecallCommand(pi as any);
+
+    const msgs = [
+      { role: "user", content: "older content" },
+      { role: "assistant", content: "live content" },
+    ];
+    const sessionFile = createSessionFile(msgs);
+
+    const ctx: any = {
+      sessionManager: {
+        getSessionFile: vi.fn(() => sessionFile),
+        getBranch: vi.fn(() => msgs.map((_, i) => ({ id: `m${i}` }))),
+        getSessionId: vi.fn(() => "test-session"),
+        buildSessionProjection: vi.fn(() => ({
+          entries: [{ sourceEntry: { id: "m1" }, messages: [{ role: "assistant" }] }],
+        })),
+      },
+    };
+
+    await handlerMap.get("context recall")!("#1", ctx);
+
+    expect(sentMessages).toHaveLength(1);
+    expect(sentMessages[0].content).toContain("This context is already in the current window (#1)");
   });
 
   it("pagination via page:N works", async () => {
@@ -237,13 +264,11 @@ describe("/context recall command", () => {
 
     expect(sentMessages).toHaveLength(1);
     expect(sentMessages[0].content).toContain("outside the available range 1-2");
-    expect(sentMessages[0].content).toContain(
-      "Use /context recall needle page:N with N between 1 and 2, or refine your query.",
-    );
+    expect(sentMessages[0].content).toContain("Use a page between 1 and 2.");
     expect(sentMessages[0].content).not.toContain("No matches");
   });
 
-  it("names both the visible and real total when the hard cap truncates", async () => {
+  it("paginates past the old 50-hit search cap", async () => {
     const { pi, handlerMap, sentMessages, createSessionFile } = createMockEnvironment();
     registerVccRecallCommand(pi as any);
 
@@ -261,10 +286,37 @@ describe("/context recall command", () => {
       },
     };
 
-    await handlerMap.get("context recall")!("needle", ctx);
+    await handlerMap.get("context recall")!("needle page:11", ctx);
 
     expect(sentMessages).toHaveLength(1);
-    expect(sentMessages[0].content).toContain("showing 50 of 60 matches");
-    expect(sentMessages[0].content).not.toContain("capped at");
+    expect(sentMessages[0].content).toContain("Page 11/12");
+    expect(sentMessages[0].content).toContain("#50 [user] needle item 50");
+    expect(sentMessages[0].content).not.toContain("showing 50 of 60 matches");
+  });
+
+  it("paginates the no-query recent list", async () => {
+    const { pi, handlerMap, sentMessages, createSessionFile } = createMockEnvironment();
+    registerVccRecallCommand(pi as any);
+
+    const msgs: Array<{ role: string; content: string }> = [];
+    for (let i = 0; i < 30; i++) {
+      msgs.push({ role: "user", content: `recent item ${i}` });
+    }
+    const sessionFile = createSessionFile(msgs);
+
+    const ctx: any = {
+      sessionManager: {
+        getSessionFile: vi.fn(() => sessionFile),
+        getBranch: vi.fn(() => msgs.map((_, i) => ({ id: `m${i}` }))),
+        getSessionId: vi.fn(() => "test-session"),
+      },
+    };
+
+    await handlerMap.get("context recall")!("page:2", ctx);
+
+    expect(sentMessages).toHaveLength(1);
+    expect(sentMessages[0].content).toContain("#0 [user] recent item 0");
+    expect(sentMessages[0].content).toContain("#4 [user] recent item 4");
+    expect(sentMessages[0].content).not.toContain("#5 [user] recent item 5");
   });
 });

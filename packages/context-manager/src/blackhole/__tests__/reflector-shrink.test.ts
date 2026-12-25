@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/reflector-shrink.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/reflector-shrink.test.ts (MIT, © 2026 k0valik).
 /**
  * Reflector measured preflight + shrink-to-fit batching (follow-up to F1/F2).
  *

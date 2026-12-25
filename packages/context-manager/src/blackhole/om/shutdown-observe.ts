@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/shutdown-observe.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/shutdown-observe.ts (MIT, © 2026 k0valik).
 /** Best-effort observer-only flush, bounded across waiting and model work. */
 import type { ExtensionAPI, SessionShutdownEvent } from "@earendil-works/pi-coding-agent";
 import { matchesSkippedProvider } from "../core/provider-skip.js";

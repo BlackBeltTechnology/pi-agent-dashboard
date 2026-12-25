@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-filter-noise.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-filter-noise.test.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 import { describe, expect, it } from "vitest";
 import { filterNoise } from "../core/filter-noise.js";

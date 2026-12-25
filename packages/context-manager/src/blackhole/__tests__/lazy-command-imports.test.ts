@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/lazy-command-imports.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/lazy-command-imports.test.ts (MIT, © 2026 k0valik).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../hooks/before-compact.js", () => ({
