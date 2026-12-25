@@ -45,7 +45,7 @@ interface Props {
 type Ctx = NonNullable<ReturnType<typeof useOptionalSplitWorkspace>>;
 
 /** `ctx.setMode`, except that leaving for Chat (`closed`) from an open pane asks about unsaved buffers. */
-function setModeGuarded(ctx: Ctx, mode: SplitMode): void {
+export function setModeGuarded(ctx: Ctx, mode: SplitMode): void {
   if (mode !== "closed" || ctx.split.mode === "closed") return ctx.setMode(mode);
   guardPaneClose(ctx.sessionId, ctx.paneState.openFiles, () => ctx.setMode(mode));
 }

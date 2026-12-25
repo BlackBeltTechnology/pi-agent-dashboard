@@ -79,7 +79,8 @@ async function narrowChatPane(page: Page): Promise<void> {
   const box = await divider.boundingBox();
   const pane = await page.getByTestId("split-chat-pane").boundingBox();
   if (!box || !pane) return;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // Quarter height: the collapse knob sits at the center.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4);
   await page.mouse.down();
   // Drag toward the pane's left edge (leave a small min width).
   await page.mouse.move(pane.x + 220, box.y + box.height / 2, { steps: 8 });

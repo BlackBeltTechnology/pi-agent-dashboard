@@ -8,7 +8,7 @@
  *
  * The header is the container (`@container`), so its width is the sidebar width minus the sidebar's
  * 11 px (resize handle + border): sidebar 410 → container 399, sidebar 411 → container 400. The sidebar is clamped to
- * 180–500 px (`useSidebarState`); the width is seeded through its localStorage key before load.
+ * 180–800 px and half the window (`useSidebarState`, `ResizableSidebar`); the width is seeded through its localStorage key before load.
  *
  * Row-1 children = the items of the left group and of the right group (the YOLO link is out of flow).
  * "Same line" = every child's vertical centre within 3 px of the first child's (items differ in

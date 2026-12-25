@@ -1,12 +1,12 @@
-import { useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 
 const WIDTH_KEY = "dashboard:sidebar-width";
 const COLLAPSED_KEY = "dashboard:sidebar-collapsed";
 const DEFAULT_WIDTH = 500;
 const MIN_WIDTH = 180;
-const MAX_WIDTH = 500;
+const MAX_WIDTH = 800;
 
-function clamp(value: number): number {
+export function clampWidth(value: number): number {
   return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, value));
 }
 
@@ -39,11 +39,11 @@ export interface SidebarState {
 }
 
 export function useSidebarState(): SidebarState {
-  const [width, setWidthRaw] = useState(() => clamp(readNumber(WIDTH_KEY, DEFAULT_WIDTH)));
+  const [width, setWidthRaw] = useState(() => clampWidth(readNumber(WIDTH_KEY, DEFAULT_WIDTH)));
   const [collapsed, setCollapsed] = useState(() => readBoolean(COLLAPSED_KEY, false));
 
   const setWidth = useCallback((w: number) => {
-    const clamped = clamp(w);
+    const clamped = clampWidth(w);
     setWidthRaw(clamped);
     try { localStorage.setItem(WIDTH_KEY, String(clamped)); } catch { /* noop */ }
   }, []);
@@ -60,4 +60,4 @@ export function useSidebarState(): SidebarState {
 }
 
 // Exported for testing
-export { MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH, WIDTH_KEY, COLLAPSED_KEY };
+export { COLLAPSED_KEY, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, WIDTH_KEY };

@@ -303,6 +303,11 @@ test.describe("unsaved built-in buffer guard", () => {
     await expect(p).toBeVisible();
     await expect(p.getByRole("tab")).toHaveCount(3);
 
+    await robustClick(page, "editor-collapse");
+    await expect(dialog(page)).toBeVisible();
+    await page.getByTestId("unsaved-cancel").click();
+    await expect(p.getByRole("tab")).toHaveCount(3);
+
     await robustClick(page, "tab-search-toggle");
     await page.getByTestId("tab-search-bulk-all").click();
     const bulk = page.getByTestId("bulk-close-confirm");

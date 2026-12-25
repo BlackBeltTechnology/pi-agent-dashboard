@@ -9,11 +9,12 @@ Session-list rail: drag-to-resize width, collapse/restore control, first-run def
 The sidebar SHALL be resizable by dragging a seam on its right edge. The seam SHALL
 render an **always-visible dotted grip signifier** matching the split divider, so the
 two resize seams share one visual language. The width SHALL be constrained between
-180px minimum and 500px maximum.
+180px minimum and 800px maximum, and SHALL NOT exceed half the window width. Capping
+to a small window SHALL NOT change the saved width.
 
 #### Scenario: Drag to resize
 - **WHEN** user presses mouse down on the seam grip and moves horizontally
-- **THEN** the sidebar width updates to follow the cursor, clamped to 180–500px
+- **THEN** the sidebar width updates to follow the cursor, clamped to 180–800px and to half the window width
 
 #### Scenario: Grip is always visible
 - **GIVEN** the sidebar is expanded
@@ -24,8 +25,14 @@ two resize seams share one visual language. The width SHALL be constrained betwe
 - **THEN** the sidebar width remains at 180px
 
 #### Scenario: Width clamped at maximum
-- **WHEN** user drags the grip to more than 500px
-- **THEN** the sidebar width remains at 500px
+- **WHEN** user drags the grip to more than 800px in a window at least 1600px wide
+- **THEN** the sidebar width remains at 800px
+
+#### Scenario: Width capped at half the window
+- **GIVEN** a saved width of 800px
+- **WHEN** the window is 1200px wide
+- **THEN** the sidebar renders at 600px
+- **AND** the saved width stays 800px, so it applies again in a wider window
 
 ### Requirement: Sidebar collapse via toggle button
 
@@ -60,11 +67,11 @@ SHALL NOT render.
 - **WHEN** user presses mouse down on the seam outside the knob
 - **THEN** drag-to-resize SHALL work normally
 
-### Requirement: Sidebar default width is maximum
-The sidebar default width for first-time users (no localStorage value) SHALL be 500px, equal to the maximum width.
+### Requirement: Sidebar default width
+The sidebar default width for first-time users (no localStorage value) SHALL be 500px, subject to the half-window cap.
 
 #### Scenario: First-time user sidebar width
-- **WHEN** a user opens the dashboard for the first time (no saved sidebar width)
+- **WHEN** a user opens the dashboard for the first time (no saved sidebar width) in a window at least 1000px wide
 - **THEN** the sidebar SHALL render at 500px width
 
 #### Scenario: Existing user sidebar width preserved

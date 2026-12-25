@@ -113,10 +113,10 @@ test.describe("internal Monaco editor pane", () => {
 
 // Browser E2E — editor layout modes (change: editor-layout-modes).
 //
-// Drives the header `Chat│Split│Editor` segmented switch + on-divider collapse
-// chevrons + edge peeks through the real split workspace against the Docker
+// Drives the header `Chat│Split│Editor` segmented switch + the divider's editor
+// collapse knob + edge peeks through the real split workspace against the Docker
 // harness. Feature data-testids: layout-mode-switch, layout-mode-{closed,split,
-// full}, split-{chat,editor}-pane, split-divider, split-fold-{chat,editor},
+// full}, split-{chat,editor}-pane, split-divider, editor-collapse,
 // editor-peek, chat-peek.
 //
 // The harness emits recurring "Pi session started in tmux" toasts at
@@ -145,21 +145,6 @@ test.describe("editor layout modes", () => {
     await expect(page.getByTestId("split-divider")).toBeVisible();
     await expect(page.getByTestId("split-editor-pane")).toBeVisible();
     await expect(page.getByPlaceholder(/message/i).first()).toBeVisible();
-  });
-
-  test("E5: the divider carries no collapse control in any mode (chevrons removed)", async ({ page }) => {
-    await openSessionWithSwitch(page);
-    // Mode-agnostic invariant: the removed on-divider collapse chevrons never
-    // exist anywhere in the workspace — collapse is header-only now. This needs
-    // no mode-changing click, so it is immune to the harness's nondeterministic
-    // initial split mode (a fresh session may hydrate closed/split/full).
-    await expect(page.getByTestId("split-fold-chat")).toHaveCount(0);
-    await expect(page.getByTestId("split-fold-editor")).toHaveCount(0);
-    // F10's interactive half ("header drives collapse; restore tabs only
-    // re-open") is covered deterministically at L1 by SplitWorkspace.test.tsx
-    // — the same robustness call already made for F9/F11/F12 below, since the
-    // harness's nondeterministic initial mode makes an L3 mode-switch click
-    // flaky here even though the UI itself is correct.
   });
 
   test("F2/F3: full via switch keeps chat mounted; composer draft survives split→full→split", async ({ page }) => {
@@ -291,7 +276,8 @@ test.describe("split layout controls redesign", () => {
     const divider = page.getByTestId("split-divider");
     const dBox = await divider.boundingBox();
     if (!dBox) throw new Error("divider has no box");
-    await page.mouse.move(dBox.x + dBox.width / 2, dBox.y + dBox.height / 2);
+    // Quarter height: the collapse knob sits at the center.
+    await page.mouse.move(dBox.x + dBox.width / 2, dBox.y + dBox.height / 4);
     await page.mouse.down();
     await page.mouse.move(dBox.x - 500, dBox.y + dBox.height / 2, { steps: 6 });
     await page.mouse.up();
@@ -307,6 +293,40 @@ test.describe("split layout controls redesign", () => {
     const chatBox = await page.getByTestId("split-chat-pane").boundingBox();
     if (!tabBox || !chatBox) throw new Error("missing boxes");
     expect(chatBox.x + chatBox.width).toBeLessThanOrEqual(tabBox.x + 1);
+  });
+
+  test("the divider knob collapses the editor and the EDITOR tab restores it", async ({ page }) => {
+    await openSessionWithSwitch(page);
+    await robustClick(page, "layout-mode-split");
+    // The knob must not hide the resize grip.
+    const knob = await page.getByTestId("editor-collapse").boundingBox();
+    const grip = await page.getByTestId("split-divider-grip").boundingBox();
+    if (!knob || !grip) throw new Error("missing boxes");
+    expect(grip.y).toBeGreaterThanOrEqual(knob.y + knob.height);
+    await page.screenshot({ path: test.info().outputPath("editor-collapse-knob.png") });
+    await robustClick(page, "editor-collapse");
+    await expect(page.getByTestId("split-editor-pane")).toHaveCount(0);
+    await robustClick(page, "editor-peek");
+    await expect(page.getByTestId("split-editor-pane")).toBeVisible();
+  });
+
+  test("session rail resizes up to 800px and never past half the window", async ({ page }) => {
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await openSessionWithSwitch(page);
+    const seam = page.getByTestId("drag-handle");
+    const railWidth = async () => (await seam.locator("..").boundingBox())?.width;
+    const box = await seam.boundingBox();
+    if (!box) throw new Error("seam has no box");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 4);
+    await page.mouse.down();
+    await page.mouse.move(1200, box.y + box.height / 4, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(railWidth).toBe(800);
+    // A smaller window caps the rendered width; the saved width comes back after.
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect.poll(railWidth).toBe(600);
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await expect.poll(railWidth).toBe(800);
   });
 
   test("F6: EDITOR restore tab is keyboard accessible", async ({ page }) => {

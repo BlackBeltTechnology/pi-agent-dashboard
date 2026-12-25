@@ -1,12 +1,12 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
-  useSidebarState,
-  MIN_WIDTH,
-  MAX_WIDTH,
-  DEFAULT_WIDTH,
-  WIDTH_KEY,
   COLLAPSED_KEY,
+  DEFAULT_WIDTH,
+  MAX_WIDTH,
+  MIN_WIDTH,
+  useSidebarState,
+  WIDTH_KEY,
 } from "../useSidebarState.js";
 
 beforeEach(() => {
@@ -55,7 +55,7 @@ describe("useSidebarState", () => {
     const { result } = renderHook(() => useSidebarState());
     act(() => result.current.setWidth(100));
     expect(result.current.width).toBe(MIN_WIDTH);
-    act(() => result.current.setWidth(800));
+    act(() => result.current.setWidth(900));
     expect(result.current.width).toBe(MAX_WIDTH);
   });
 
@@ -72,8 +72,9 @@ describe("useSidebarState", () => {
     expect(localStorage.getItem(COLLAPSED_KEY)).toBe("false");
   });
 
-  it("DEFAULT_WIDTH equals MAX_WIDTH", () => {
-    expect(DEFAULT_WIDTH).toBe(MAX_WIDTH);
+  it("defaults to 500 and allows up to 800", () => {
+    expect(DEFAULT_WIDTH).toBe(500);
+    expect(MAX_WIDTH).toBe(800);
   });
 
   it("handles invalid localStorage values gracefully", () => {

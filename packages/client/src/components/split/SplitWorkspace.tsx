@@ -2,14 +2,14 @@
  * Content-area layout surface. Co-mounts the chat column and the editor pane and
  * arranges them per `mode`:
  *   - `closed` — chat fills the column; a right-edge EDITOR restore tab reopens `split`.
- *   - `split`  — chat | draggable resize-only `SplitDivider` | editor,
+ *   - `split`  — chat | draggable `SplitDivider` | editor,
  *                horizontal on desktop / stacked on mobile.
  *   - `full`   — editor fills the column; the chat pane is **kept mounted but
  *                hidden** (so composer draft + scroll survive a `split→full→split`
  *                round-trip) and a leading-edge CHAT restore tab restores `split`.
  *
- * Collapse is driven solely by the header `Chat│Split│Editor` switch; the
- * divider only resizes. On desktop (`orientation "h"`) the chat pane wears an
+ * The header `Chat│Split│Editor` switch selects any mode; on desktop the divider
+ * also carries a knob that collapses the editor. On desktop (`orientation "h"`) the chat pane wears an
  * always-visible CHAT caption and the collapsed panes restore via in-flow
  * rotated tabs (push, never overlay — kills the narrow-pane overlap bug). The
  * stacked mobile split (`orientation "v"`) keeps its existing edge-grabber peek.
@@ -28,6 +28,7 @@ import type { SplitMode, SplitOrientation } from "../../lib/layout/split-state.j
 import { type AxisRect, ratioFromPointer } from "../../lib/layout/useSplitRatio.js";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import { RestoreTab } from "./RestoreTab.js";
+import { SeamCollapseButton } from "./SeamCollapseButton.js";
 import { SplitDivider } from "./SplitDivider.js";
 
 interface SplitWorkspaceProps {
@@ -36,7 +37,7 @@ interface SplitWorkspaceProps {
   ratio: number;
   orientation: SplitOrientation;
   onRatioChange: (ratio: number) => void;
-  /** Set the layout mode (restore tabs only re-open; collapse is header-driven). */
+  /** Set the layout mode (header switch, divider knob, restore tabs). */
   onModeChange: (mode: SplitMode) => void;
   chat: React.ReactNode;
   editor: React.ReactNode;
@@ -144,7 +145,7 @@ export function SplitWorkspace({
         <PopoverBoundaryProvider value={chatPaneRef}>{chat}</PopoverBoundaryProvider>
       </div>
 
-      {/* Resize-only divider — `split` only, no collapse control. */}
+      {/* Divider — `split` only. Desktop adds the editor collapse knob. */}
       {isSplit && (
         <SplitDivider
           key="divider"
@@ -153,6 +154,16 @@ export function SplitWorkspace({
           onResizeEnd={commitRatio}
           data-testid="split-divider"
           title={i18nT("common.dragToResize", undefined, "Drag to resize")}
+          knob={
+            isDesktop && (
+              <SeamCollapseButton
+                icon={mdiChevronRight}
+                onClick={() => onModeChange("closed")}
+                title={i18nT("layout.foldEditor", undefined, "Collapse editor")}
+                data-testid="editor-collapse"
+              />
+            )
+          }
         />
       )}
 

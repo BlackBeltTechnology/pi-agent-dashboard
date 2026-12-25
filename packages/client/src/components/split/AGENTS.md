@@ -5,6 +5,7 @@ Files in this directory. One row per source file. See change: fold-oversized-age
 | File | Purpose |
 |------|---------|
 | `RestoreTab.tsx` | Rotated vertical restore tab — shared collapse/restore idiom for collapsed chat/editor pane peeks + collapsed session rail. In-flow Fluent SplitView `inline` flex sibling (PUSHES content aside, never overlays) — structural fix for the maximized-window overlap bug. See change: fold-oversized-agents-directories. |
+| `SeamCollapseButton.tsx` | Collapse knob centered on a vertical resize seam. Shared by session-list seam + chat/editor divider. Stops press propagation, so no resize starts. |
 | `SeamGrip.tsx` | Always-visible dotted resize grip — shared seam signifier for the split divider + session-list resize seam (NN/g: signifier always visible, not hover-only). Purely decorative `pointer-events-none` so it never swallows the seam's drag `mousedown`. See change: fold-oversized-agents-directories. |
 | `LayoutModeSwitch.tsx` | Header `Chat│Split│Editor` segmented switch. WAI-ARIA radiogroup (3 `role=radio`, roving tabindex,… → see `LayoutModeSwitch.tsx.AGENTS.md` |
 | `SessionSplitView.tsx` | Connects context → `SplitWorkspace` (editor slot=`LazyEditorPane`, lazy chunk), passing `mode`/`onModeChange`. → see `SessionSplitView.tsx.AGENTS.md` |

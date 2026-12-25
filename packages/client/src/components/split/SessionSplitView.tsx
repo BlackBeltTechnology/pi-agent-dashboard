@@ -14,11 +14,13 @@ import { isLoopbackUrl } from "@blackbelt-technology/pi-dashboard-shared/live-se
 import { useEffect, useRef } from "react";
 import { useCanvasTier } from "../../hooks/useCanvasTier.js";
 import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
+import { setModeGuarded } from "./LayoutModeSwitch.js";
 import { SplitWorkspace } from "./SplitWorkspace.js";
 import { useSplitWorkspace } from "./SplitWorkspaceContext.js";
 
 export function SessionSplitView({ chat }: { chat: React.ReactNode }) {
-  const { split, updateSplit } = useSplitWorkspace();
+  const workspace = useSplitWorkspace();
+  const { split, updateSplit } = workspace;
   // Tablet tier (768–1023w, ≥600h) replaces chat when the split is open:
   // full-width canvas, no side-by-side, no chip (auto-canvas Decision 1 / S24).
   const tier = useCanvasTier();
@@ -28,7 +30,7 @@ export function SessionSplitView({ chat }: { chat: React.ReactNode }) {
       ratio={split.ratio}
       orientation={split.orientation}
       onRatioChange={(ratio) => updateSplit({ ratio })}
-      onModeChange={(mode) => updateSplit({ mode })}
+      onModeChange={(mode) => setModeGuarded(workspace, mode)}
       chat={chat}
       editor={<LazyEditorPane />}
       replaceChat={tier === "tablet" && split.mode !== "closed"}

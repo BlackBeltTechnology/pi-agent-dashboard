@@ -15,7 +15,7 @@
   "packages/client/src/components/session/SessionList.tsx|z-[1]": 1,
   "packages/client/src/components/session/SessionList.tsx|z-1": 1,
   "packages/client/src/components/settings/ThemePicker.tsx|z-20": 1,
-  "packages/client/src/components/shell/ResizableSidebar.tsx|z-30": 1,
+  "packages/client/src/components/split/SeamCollapseButton.tsx|z-30": 1,
   "packages/client/src/components/split/SplitWorkspace.tsx|z-10": 2,
   "packages/client/src/components/tags/TagEditor.tsx|z-20": 1,
   "packages/client/src/components/worktree/BranchCombobox.tsx|z-10": 1,

@@ -107,9 +107,10 @@ On mobile the switch SHALL be a single 44 px button that shows the icon of the c
 ### Requirement: Divider SHALL resize the split and persist the ratio
 
 In `split` mode a draggable divider SHALL resize the two panes. The divider SHALL
-be **resize-only**: it SHALL carry an always-visible dotted grip signifier and SHALL
-NOT carry any collapse control. Collapsing a pane SHALL be driven solely by the
-header layout-mode switch (`Chat│Split│Editor`). The split ratio SHALL be stored as a
+carry an always-visible dotted grip signifier. On desktop it SHALL also carry a
+vertically centered collapse knob, matching the session-list seam, that collapses the
+editor pane (mode `closed`). The header layout-mode switch (`Chat│Split│Editor`) SHALL
+remain able to select every mode. The split ratio SHALL be stored as a
 fraction (0..1), clamped to `[0.25, 0.75]` so neither pane collapses below a usable
 minimum, and SHALL persist per session. The ratio SHALL apply only in `split` mode.
 
@@ -118,11 +119,25 @@ minimum, and SHALL persist per session. The ratio SHALL apply only in `split` mo
 - **THEN** the chat pane narrows and the editor pane widens by the same amount
 - **AND** the divider stops at the clamp boundary before either pane collapses
 
-#### Scenario: Divider carries no collapse control
-- **GIVEN** `split` mode
-- **THEN** the divider renders an always-visible dotted grip and no collapse chevrons
-- **AND** the header switch is the only control that collapses a pane; the pane
-  restore tabs only re-open a collapsed pane (they never collapse one)
+#### Scenario: Divider knob collapses the editor
+- **GIVEN** `split` mode on desktop
+- **WHEN** the user activates the collapse knob on the divider
+- **THEN** the editor pane collapses and the `EDITOR` restore tab appears
+- **AND** the restore tab re-opens `split` at the previous ratio
+
+#### Scenario: Divider knob asks about unsaved edits
+- **GIVEN** a built-in editor buffer has unsaved edits
+- **WHEN** the user activates the collapse knob
+- **THEN** the same Save / Discard / Cancel dialog as the header `Chat` segment appears
+- **AND** the editor stays open until the user chooses Save or Discard
+
+#### Scenario: Collapse knob does not start a resize
+- **WHEN** the user presses the collapse knob and moves the pointer
+- **THEN** the split ratio does not change
+
+#### Scenario: Stacked mobile split has no knob
+- **GIVEN** `split` mode in the stacked mobile layout
+- **THEN** the divider renders the dotted grip and no collapse knob
 
 #### Scenario: Grip is always visible, not hover-only
 - **GIVEN** `split` mode with no pointer over the divider

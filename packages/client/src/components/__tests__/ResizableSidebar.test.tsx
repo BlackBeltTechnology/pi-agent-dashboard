@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nextFrame, pointerDown, pointerMove, pointerUp } from "../../test-support/pointer.js";
 import type { SidebarState } from "../../hooks/useSidebarState.js";
+import { nextFrame, pointerDown, pointerMove, pointerUp } from "../../test-support/pointer.js";
 import { ResizableSidebar } from "../shell/ResizableSidebar.js";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   document.body.style.cursor = "";
   document.body.style.userSelect = "";
 });
@@ -114,7 +115,11 @@ describe("ResizableSidebar", () => {
     expect(sidebar.setWidth).toHaveBeenCalledWith(180);
   });
 
-  it("E4: drag past the max clamps the persisted width to 500", () => {
+  it.each([
+    { viewport: 2000, expected: 800 },
+    { viewport: 1200, expected: 600 },
+  ])("E4: drag past the max clamps to $expected in a $viewport px window", ({ viewport, expected }) => {
+    vi.stubGlobal("innerWidth", viewport);
     const sidebar = makeSidebar();
     render(
       <ResizableSidebar sidebar={sidebar}>
@@ -122,9 +127,22 @@ describe("ResizableSidebar", () => {
       </ResizableSidebar>,
     );
     pointerDown(screen.getByTestId("drag-handle"), { clientX: 256 });
-    pointerMove(window, { clientX: 640 });
-    pointerUp(window, { clientX: 640 });
-    expect(sidebar.setWidth).toHaveBeenCalledWith(500);
+    pointerMove(window, { clientX: 1100 });
+    pointerUp(window, { clientX: 1100 });
+    expect(sidebar.setWidth).toHaveBeenCalledWith(expected);
+  });
+
+  it("caps the rendered width at half the window without changing the saved width", () => {
+    const sidebar = makeSidebar({ width: 800 });
+    const { container } = render(
+      <ResizableSidebar sidebar={sidebar}>
+        <div>Content</div>
+      </ResizableSidebar>,
+    );
+    const rail = container.firstElementChild as HTMLElement;
+    expect(rail.style.width).toBe("800px");
+    expect(rail.style.maxWidth).toBe("50vw");
+    expect(sidebar.setWidth).not.toHaveBeenCalled();
   });
 
   it("collapse button does not trigger drag", () => {

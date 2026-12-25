@@ -34,7 +34,7 @@ import { AgentSelect } from "../AgentSelect.js";
 import { CommandInput } from "../chat/CommandInput.js";
 import { ComposerDock } from "../chat/ComposerDock.js";
 import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
-import { LayoutModeSwitch } from "../split/LayoutModeSwitch.js";
+import { LayoutModeSwitch, setModeGuarded } from "../split/LayoutModeSwitch.js";
 import { SplitWorkspace } from "../split/SplitWorkspace.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { LazyWorktreeSpawnDialog } from "../worktree/lazy-worktree-dialogs.js";
@@ -341,7 +341,7 @@ export function DirectoryHomeView({
           ratio={split.split.ratio}
           orientation={split.split.orientation}
           onRatioChange={(ratio) => split.updateSplit({ ratio })}
-          onModeChange={(mode) => split.updateSplit({ mode })}
+          onModeChange={(mode) => setModeGuarded(split, mode)}
           chat={pane}
           editor={<LazyEditorPane />}
         />

@@ -50,12 +50,14 @@ async function box(l: Locator) {
   return b;
 }
 const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+/** Grab point on the split divider away from its centered collapse knob. */
+const splitGrab = (b: Parameters<typeof centre>[0]) => ({ x: b.x + b.width / 2, y: b.y + b.height / 4 });
 const chatWidth = async (page: Page) => (await box(page.getByTestId("split-chat-pane"))).width;
 
 test.describe("divider drag over an iframe preview", () => {
   test("F1: split divider — release over the iframe ends the drag", async ({ page }) => {
     const { iframe } = await openPreview(page);
-    const d = centre(await box(page.getByTestId("split-divider")));
+    const d = splitGrab(await box(page.getByTestId("split-divider")));
     const f = await box(iframe);
     await page.mouse.move(d.x, d.y);
     await page.mouse.down();
@@ -88,7 +90,7 @@ test.describe("divider drag over an iframe preview", () => {
 
   test("F3: a shield covers the iframe for the length of the drag only", async ({ page }) => {
     const { iframe } = await openPreview(page);
-    const d = centre(await box(page.getByTestId("split-divider")));
+    const d = splitGrab(await box(page.getByTestId("split-divider")));
     const f = await box(iframe);
     const px = d.x + 120;
     const py = f.y + f.height / 2;
@@ -113,7 +115,7 @@ test.describe("divider drag over an iframe preview", () => {
     const composer = page.getByPlaceholder(/message/i).first();
     await composer.focus();
     await expect(composer).toBeFocused();
-    const d = centre(await box(page.getByTestId("split-divider")));
+    const d = splitGrab(await box(page.getByTestId("split-divider")));
     await page.mouse.move(d.x, d.y);
     await page.mouse.down();
     await page.mouse.up();

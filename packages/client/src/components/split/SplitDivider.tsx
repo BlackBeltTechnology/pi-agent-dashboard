@@ -5,12 +5,12 @@
  * single commit (`null` = nothing to commit); the parent decides how to
  * interpret the coordinate (ratio vs pixel width). Orientation-aware cursor.
  *
- * Resize-only: it carries an always-visible dotted grip (the shared seam
- * signifier) and NO collapse control — collapse is driven solely by the header
- * `Chat│Split│Editor` switch. See change: redesign-split-layout-controls
- * (was: split-editor-workspace).
+ * Carries an always-visible dotted grip (the shared seam signifier). An optional
+ * centered `knob` (collapse control) moves the grip just below it, so both show.
+ * See change: redesign-split-layout-controls (was: split-editor-workspace).
  */
 
+import type { ReactNode } from "react";
 import { useResizeDrag } from "../../hooks/useResizeDrag.js";
 import type { SplitOrientation } from "../../lib/layout/split-state.js";
 import { SeamGrip } from "./SeamGrip.js";
@@ -23,6 +23,8 @@ interface SplitDividerProps {
   onResizeStart?: () => void;
   /** Drag ended: final client coordinate to commit, or `null` for nothing to commit. */
   onResizeEnd?: (clientPos: number | null) => void;
+  /** Control centered on the divider, e.g. `SeamCollapseButton` (`h` only). */
+  knob?: ReactNode;
   /** Extra classes for size/color per divider (outer vs inner rail). */
   className?: string;
   title?: string;
@@ -34,6 +36,7 @@ export function SplitDivider({
   onResize,
   onResizeStart,
   onResizeEnd,
+  knob,
   className = "",
   title,
   "data-testid": testId,
@@ -63,7 +66,10 @@ export function SplitDivider({
       data-testid={testId}
       className={`relative flex shrink-0 items-center justify-center bg-[var(--border-primary)] transition-colors hover:bg-blue-500/40 active:bg-blue-500/60 ${base} ${className}`}
     >
-      <SeamGrip dots={4} data-testid={testId ? `${testId}-grip` : undefined} />
+      <div className={knob ? "translate-y-7" : undefined}>
+        <SeamGrip dots={4} data-testid={testId ? `${testId}-grip` : undefined} />
+      </div>
+      {knob}
     </div>
   );
 }

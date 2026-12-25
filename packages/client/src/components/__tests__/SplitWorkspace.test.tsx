@@ -40,7 +40,7 @@ describe("SplitWorkspace", () => {
     expect(onModeChange).toHaveBeenCalledWith("split");
   });
 
-  it("split: renders chat + resize-only divider + editor", () => {
+  it("split: renders chat + divider + editor", () => {
     render(
       <SplitWorkspace mode="split" ratio={0.5} orientation="h" onRatioChange={vi.fn()} onModeChange={noop} chat={chat} editor={editor} />,
     );
@@ -51,20 +51,41 @@ describe("SplitWorkspace", () => {
     expect(screen.queryByTestId("pane-caption-chat")).toBeNull();
   });
 
-  it("E5: divider carries no collapse control; the dotted grip is present", () => {
+  it("split: the divider knob collapses the editor; the dotted grip stays present", () => {
+    const onModeChange = vi.fn();
     render(
-      <SplitWorkspace mode="split" ratio={0.5} orientation="h" onRatioChange={vi.fn()} onModeChange={noop} chat={chat} editor={editor} />,
+      <SplitWorkspace mode="split" ratio={0.5} orientation="h" onRatioChange={vi.fn()} onModeChange={onModeChange} chat={chat} editor={editor} />,
     );
-    // No on-divider collapse chevrons (collapse is header-only now).
-    expect(screen.queryByTestId("split-fold-chat")).toBeNull();
-    expect(screen.queryByTestId("split-fold-editor")).toBeNull();
-    // Always-visible dotted grip inside the divider.
+    const knob = screen.getByRole("button", { name: "Collapse editor" });
+    expect(screen.getByTestId("split-divider").contains(knob)).toBe(true);
     expect(screen.getByTestId("split-divider-grip")).toBeTruthy();
+    fireEvent.click(knob);
+    expect(onModeChange).toHaveBeenCalledTimes(1);
+    expect(onModeChange).toHaveBeenCalledWith("closed");
   });
 
-  it("F10: collapse is header-only; restore tabs only re-open (never collapse)", () => {
+  it("pressing the collapse knob never starts a resize", () => {
+    const onRatioChange = vi.fn();
+    const { container } = render(
+      <SplitWorkspace mode="split" ratio={0.5} orientation="h" onRatioChange={onRatioChange} onModeChange={noop} chat={chat} editor={editor} />,
+    );
+    stubContainerBox(container, 0, 1000);
+    pointerDown(screen.getByTestId("editor-collapse"), { clientX: 500 });
+    pointerMove(window, { clientX: 600 });
+    expect(document.querySelector("[data-testid='resize-drag-shield']")).toBeNull();
+    pointerUp(window, { clientX: 600 });
+    expect(onRatioChange).not.toHaveBeenCalled();
+  });
+
+  it("stacked mobile split has no collapse knob", () => {
+    render(
+      <SplitWorkspace mode="split" ratio={0.5} orientation="v" onRatioChange={vi.fn()} onModeChange={noop} chat={chat} editor={editor} />,
+    );
+    expect(screen.queryByTestId("editor-collapse")).toBeNull();
+  });
+
+  it("F10: restore tabs only re-open split (never collapse)", () => {
     const onModeChange = vi.fn();
-    // Split has no control that drives closed/full — only resize.
     const { rerender } = render(
       <SplitWorkspace mode="split" ratio={0.5} orientation="h" onRatioChange={vi.fn()} onModeChange={onModeChange} chat={chat} editor={editor} />,
     );
