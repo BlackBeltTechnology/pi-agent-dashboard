@@ -42,7 +42,7 @@ import {
 import { JumpLoop, type JumpTarget } from "../../lib/chat/jump-loop.js";
 import { type ArrivalInput, type ArrivalToolRow, ArrivalTracker, BULK_ARRIVAL_LIMIT, NO_ARRIVALS, sameDecision } from "../../lib/chat/live-arrival.js";
 import { derivePendingFreeFloating } from "../../lib/chat/pending-free-floating.js";
-import { derivePromptRail, findPromptRow, holdsPlace, type PromptRailModel, promptRowKey, type RailView } from "../../lib/chat/prompt-rail.js";
+import { asMessage, derivePromptRail, findPromptRow, holdsPlace, type PromptRailModel, promptRowKey, type RailView } from "../../lib/chat/prompt-rail.js";
 import { computeAnchorCorrection } from "../../lib/chat/selection-anchor.js";
 import { splitTopLevelBlocks } from "../../lib/chat/split-markdown-blocks.js";
 import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
@@ -1725,7 +1725,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         stampProgrammaticScroll();
         const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_THRESHOLD;
         const rows = displayRowsRef.current;
-        const isLastPrompt = !rows.slice(held.index + 1).some((r) => !isBurst(r) && !isGroup(r) && (r as ChatMessage).role === "user");
+        const isPrompt = (row: BurstItem) => asMessage(row)?.role === "user";
+        const isLastPrompt = isPrompt(rows[held.index]) && !rows.slice(held.index + 1).some(isPrompt);
         // Follow resumes only on the last prompt: re-arming on an earlier one
         // would drag a reader stepping back through short turns down again.
         stickToBottomRef.current = nearBottom && isLastPrompt;
@@ -2393,6 +2394,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
       // Same jump semantics as `scrollToTurn`: leave the sticky bottom so the
       // stream does not pull the user off the command they asked to see.
       releaseJump();
+      cancelAnimationFrame(anchorRafRef.current);
+      anchorKeyRef.current = null;
       descendingRef.current = false;
       ascendingRef.current = false;
       stickToBottomRef.current = false;

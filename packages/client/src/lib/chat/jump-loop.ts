@@ -24,9 +24,11 @@ const STABLE_FRAMES = 3;
 
 export class JumpLoop {
   private raf: number | null = null;
+  /** Not derived from `raf`: a write can fire its scroll event before the next frame is scheduled. */
+  private active = false;
 
   isActive(): boolean {
-    return this.raf !== null;
+    return this.active;
   }
 
   start(run: JumpRun): void {
@@ -34,14 +36,19 @@ export class JumpLoop {
     let frames = 0;
     let stable = 0;
     let last = Number.NaN;
+    this.active = true;
+    const end = (): void => {
+      this.active = false;
+      run.onEnd();
+    };
     const step = (): void => {
       this.raf = null;
       const target = run.target();
-      if (!target) return run.onEnd();
+      if (!target) return end();
       stable = target.settled && Math.abs(target.top - last) <= 1 ? stable + 1 : 0;
       last = target.top;
       run.write(target.top);
-      if (stable >= STABLE_FRAMES || ++frames >= JUMP_MAX_FRAMES) return run.onEnd();
+      if (stable >= STABLE_FRAMES || ++frames >= JUMP_MAX_FRAMES) return end();
       this.raf = requestAnimationFrame(step);
     };
     step();
@@ -50,5 +57,6 @@ export class JumpLoop {
   cancel(): void {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this.active = false;
   }
 }
