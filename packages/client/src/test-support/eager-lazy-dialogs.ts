@@ -38,3 +38,8 @@ vi.mock("../components/session/lazy-session-menu.js", async () => ({
 vi.mock("../components/chat/lazy-dock-surfaced-rows.js", async () => ({
   LazyDockSurfacedRows: (await import("../components/chat/DockSurfacedRows.js")).DockSurfacedRows,
 }));
+
+// The chat's code-split prompt rail (`lazy-prompt-rail.ts`). See change: add-chat-prompt-rail.
+vi.mock("../components/chat/lazy-prompt-rail.js", async () => ({
+  LazyPromptRail: (await import("../components/chat/PromptRail.js")).PromptRail,
+}));

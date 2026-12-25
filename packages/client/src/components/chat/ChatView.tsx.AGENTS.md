@@ -102,3 +102,6 @@ Row gating passes `getClaimDisplayCategory(tool, slotRegistry)` to `toolCallPref
 - Tool-row visibility via `isToolCallKindVisible` (stored `toolCalls.<key>`, else declared category default). See change: externalize-flows-and-subagents (phase 7). Tour anchors: I-transcript (scroll container). Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.
 
 Registers `sessionId` in `lib/session/visible-transcripts.ts` while mounted (route view and `ui:chat-view`). See change: reduce-live-stream-bandwidth.
+
+- Prompt rail: `promptRail?: boolean` (set only by `App`) mounts `PromptRail` + `pl-11` gutter when desktop, pane ≥ 480x240, ≥ 2 prompts. See change: add-chat-prompt-rail.
+- `jumpToRow(key, gapAbove)`: the jump path of `scrollToTurn` + rail. `JumpLoop` + `virtualizer.scrollToOffset`; aligns `[data-prompt-bubble]`, not the row (row may start with the previous turn's change summary). `heldRowRef` = row jumped to; while it holds its place, `handleScroll` neither re-arms follow nor records load intent, and a history splice re-aims at it. Released by movement, session switch, `scrollToBottom`/`scrollToTop`/`scrollToTool`. See change: add-chat-prompt-rail (D3).

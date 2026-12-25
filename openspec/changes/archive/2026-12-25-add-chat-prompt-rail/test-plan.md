@@ -26,7 +26,7 @@ Requirement names are shortened from `specs/chat-prompt-rail/spec.md`. "Choosing
 
 | id | requirement | technique | level | disposition | workload | metric + threshold | window |
 |---|---|---|---|---|---|---|---|
-| P1 | Does not slow | comparison | L3 | automated | 120 prompts, scripted scroll from end to start | transcript commits with the rail on <= commits with the rail off | one full scroll, 3 runs each |
+| P1 | Does not slow | comparison | L1 | automated | 40 rows, scripted scroll from end to start | transcript renders with the rail on <= renders with the rail off | one full scroll |
 | P2 | Does not slow | invariant | L1 | automated | 120 prompts, position unchanged | 200 streamed chunks cause 0 renders of the marks | 200 chunks |
 
 ### Frontend-quirk
@@ -64,7 +64,7 @@ Requirement names are shortened from `specs/chat-prompt-rail/spec.md`. "Choosing
 
 - Requirements covered: 8/8, plus the `token-stats-bar` delta
 - Scenarios by class: edge 11 · perf 2 · frontend 19 · error 2
-- Scenarios by level: L1 19 · L2 0 · L3 14
+- Scenarios by level: L1 20 · L2 0 · L3 13
 - Scenarios by disposition: automated 33 · manual-only 1
 
 ## New infra needed

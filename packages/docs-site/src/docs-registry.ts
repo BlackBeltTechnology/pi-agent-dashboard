@@ -296,7 +296,7 @@ export const REGISTRY: FeatureNode[] = [
   // ── Chat & Prompts ─────────────────────────────────────────────────────
   {
     id: "live-chat", title: "Live chat view", category: "chat",
-    specs: ["chat-view", "chat-display-preferences"],
+    specs: ["chat-view", "chat-display-preferences", "chat-prompt-rail"],
     blurb: "Follow what an agent is doing as it happens.",
     shots: [
       {

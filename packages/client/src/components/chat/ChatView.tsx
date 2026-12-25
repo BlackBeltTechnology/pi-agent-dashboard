@@ -27,19 +27,22 @@ import { findActiveInteractiveToolResultIds, findRetriedErrorIds, findSurfaceSup
 // RetryBanner + ErrorBanner replaced by the unified SessionBanner mounted
 // in App.tsx (sticky above the command input). See change:
 // unify-status-banner-and-terminal-limit-stop.
-import type { ChatImage, InteractiveUiRequest, SessionState } from "../../lib/chat/event-reducer.js";
+import type { ChatImage, ChatMessage, InteractiveUiRequest, SessionState } from "../../lib/chat/event-reducer.js";
 import { FollowGlide, planBottomPin } from "../../lib/chat/follow-glide.js";
 import { type BurstItem, groupToolBursts, type ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
 import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
 import {
   HISTORY_GAP_ROW_ID,
   type HistoryGapState,
+  historyGapTerminus,
   isHeadFree,
   SETTLE_MS,
   shouldAutoLoadHistory,
 } from "../../lib/chat/history-gap.js";
+import { JumpLoop, type JumpTarget } from "../../lib/chat/jump-loop.js";
 import { type ArrivalInput, type ArrivalToolRow, ArrivalTracker, BULK_ARRIVAL_LIMIT, NO_ARRIVALS, sameDecision } from "../../lib/chat/live-arrival.js";
 import { derivePendingFreeFloating } from "../../lib/chat/pending-free-floating.js";
+import { asMessage, derivePromptRail, findPromptRow, holdsPlace, type PromptRailModel, promptRowKey, type RailView } from "../../lib/chat/prompt-rail.js";
 import { computeAnchorCorrection } from "../../lib/chat/selection-anchor.js";
 import { splitTopLevelBlocks } from "../../lib/chat/split-markdown-blocks.js";
 import { getClaimDisplayCategory, isToolCallKindVisible } from "../../lib/chat/tool-summary.js";
@@ -70,7 +73,9 @@ import { Toast, useToast } from "../primitives/Toast.js";
 import { RetriedErrorBadge } from "../session/RetriedErrorBadge.js";
 import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { ChatEnter } from "./ChatEnter.js";
+import { LazyPromptRail } from "./lazy-prompt-rail.js";
 import { normalizeSteering, PendingSteerCard, PendingSteerClearAll } from "./PendingSteerCard.js";
+import type { PromptRailHandle } from "./PromptRail.js";
 import { TrailingEdge } from "./TrailingEdge.js";
 
 // D2/D3b (change: add-lazy-terminal-diff-bootstrap): the inline terminal card is
@@ -109,6 +114,11 @@ interface Props {
    * links as before. See change: rich-chat-links (D1).
    */
   transcriptLinks?: boolean;
+  /**
+   * Show the prompt rail beside the transcript (desktop only). Set only by the dashboard `App`; embedders keep the
+   * plain transcript. See change: add-chat-prompt-rail (D6).
+   */
+  promptRail?: boolean;
   // onCancelPending removed — pi exposes no queue-mutation API, so the
   // cancel-pending callback was always a shadow-only lie. See change:
   // honest-mid-turn-queue-surface.
@@ -491,7 +501,17 @@ export interface ChatViewHandle {
   scrollToTool: (toolCallId: string) => void;
 }
 
-const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory }, ref) {
+/** Space left above a jumped-to prompt, and above the history divider (clear of the scroll-to-top button). */
+const PROMPT_TOP_GAP = 12;
+const GAP_ROW_TOP_GAP = 64;
+const KEY_CONSUMERS = "input, textarea, select, [contenteditable], [role=textbox], [role=listbox]";
+const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "]);
+/** Pane size below which the prompt rail costs more than it helps. */
+const RAIL_MIN_WIDTH = 480;
+const RAIL_MIN_HEIGHT = 240;
+const isRailGap = (gap: HistoryGapState | undefined) => !!gap && historyGapTerminus(gap) === null;
+
+const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, promptRail, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory }, ref) {
   // On screen = full-rate streaming for this session (route view and `ui:chat-view`).
   // See change: reduce-live-stream-bandwidth (D5).
   useEffect(() => (sessionId ? registerVisibleTranscript(sessionId) : undefined), [sessionId]);
@@ -578,6 +598,22 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
    * (`stampProgrammaticScroll`) can cancel an in-flight glide before writing.
    */
   const glideRef = useRef<FollowGlide | null>(null);
+  /**
+   * Jump path (change: add-chat-prompt-rail, D3). `heldRowRef` is the row the
+   * last jump went to: `top` is where it came to rest in the viewport (null
+   * while the loop runs), `index` a lookup hint. It is dropped as soon as the
+   * row moves on screen.
+   */
+  const jumpLoopRef = useRef<JumpLoop | null>(null);
+  if (jumpLoopRef.current === null) jumpLoopRef.current = new JumpLoop();
+  const jumpLoop = jumpLoopRef.current;
+  const heldRowRef = useRef<{ key: string; index: number; top: number | null } | null>(null);
+  const releaseJump = useCallback(() => {
+    jumpLoop.cancel();
+    heldRowRef.current = null;
+  }, [jumpLoop]);
+  useEffect(() => () => jumpLoop.cancel(), [jumpLoop]);
+  const railRef = useRef<PromptRailHandle>(null);
   const [glideBusy, setGlideBusy] = useState(false);
   /**
    * Suppress the scroll events a programmatic write is about to emit.
@@ -658,6 +694,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
    */
   const anchorKeyRef = useRef<string | null>(null);
   const anchorTopRef = useRef<number | null>(null);
+  /** Frame of the running anchor loop, so a jump can end it: one relocation at a time. */
+  const anchorRafRef = useRef(0);
 
   /**
    * The first previously-loaded row: the mounted virtual row with the smallest
@@ -1214,6 +1252,16 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
   // rebuild (task 2.1), so `estimateSize` stays O(1) per scroll pass and never
   // walks content blocks. Feeds the content-aware estimate (Decision 1).
   const rowTextChars = useMemo(() => displayRows.map(computeRowTextChars), [displayRows]);
+  const displayRowsRef = useRef(displayRows);
+  displayRowsRef.current = displayRows;
+  const railModelRef = useRef<PromptRailModel | undefined>(undefined);
+  const railGapLoadable = isRailGap(historyGap);
+  // Same object while no prompt was added, so the memoized rail sits out streamed chunks.
+  const railModel = useMemo(() => {
+    if (!promptRail || isMobile) return undefined;
+    railModelRef.current = derivePromptRail(displayRows, railGapLoadable, railModelRef.current);
+    return railModelRef.current;
+  }, [promptRail, isMobile, displayRows, railGapLoadable]);
   const turnToFirstRowIndex = useMemo(() => buildTurnToFirstRowIndex(displayRows), [displayRows]);
   const toolCallToRowIndex = useMemo(() => buildToolCallToRowIndex(displayRows), [displayRows]);
 
@@ -1611,6 +1659,139 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
   const virtualItems = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
 
+  /** Row index of a message key; `hint` avoids a scan while no rows were spliced in. */
+  const rowIndexOf = (key: string, hint: number): number => {
+    const rows = displayRowsRef.current;
+    const at = rows[hint];
+    return at && findPromptRow([at], key) === 0 ? hint : findPromptRow(rows, key);
+  };
+  /** Viewport offset of a mounted row, measured at the prompt bubble: the row may start with the previous turn's change summary. */
+  const mountedRowTop = (index: number): number | null => {
+    const el = scrollRef.current;
+    const row = el?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+    if (!el || !row) return null;
+    const target = row.querySelector("[data-prompt-bubble]") ?? row;
+    return target.getBoundingClientRect().top - el.getBoundingClientRect().top;
+  };
+  /** The view rests on the row the last jump went to. */
+  const holdsJumpedRow = (): boolean => {
+    const held = heldRowRef.current;
+    if (!held || held.top === null) return false;
+    held.index = rowIndexOf(held.key, held.index);
+    const top = mountedRowTop(held.index);
+    return top !== null && holdsPlace(held.top, top);
+  };
+  const holdsJumpedRowRef = useRef(holdsJumpedRow);
+  holdsJumpedRowRef.current = holdsJumpedRow;
+
+  /**
+   * Bring a row to `gapAbove` px below the top of the viewport and leave auto-follow.
+   * `scrollToOffset` (not `scrollToIndex`): its target is absolute, so TanStack
+   * replaces any pending target of its own and never re-aims behind our back.
+   * See change: add-chat-prompt-rail (D3).
+   */
+  const jumpToRow = (key: string, gapAbove = PROMPT_TOP_GAP): void => {
+    const held = { key, index: rowIndexOf(key, -1), top: null as number | null };
+    if (held.index < 0) return;
+    descendingRef.current = false;
+    ascendingRef.current = false;
+    stickToBottomRef.current = false;
+    // An anchor captured before this jump would pull the view back.
+    cancelAnimationFrame(anchorRafRef.current);
+    anchorKeyRef.current = null;
+    setShowScrollButton(true);
+    heldRowRef.current = held;
+    jumpLoop.start({
+      target: (): JumpTarget => {
+        const el = scrollRef.current;
+        held.index = rowIndexOf(key, held.index);
+        if (!el || held.index < 0) return null;
+        const mounted = mountedRowTop(held.index);
+        const rowTop = mounted ?? (virtualizer.measurementsCache[held.index]?.start ?? 0) - el.scrollTop;
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        return { top: Math.min(max, Math.max(0, el.scrollTop + rowTop - gapAbove)), settled: mounted !== null };
+      },
+      write: (top) => {
+        stampProgrammaticScroll();
+        virtualizer.scrollToOffset(top);
+      },
+      onEnd: () => {
+        const el = scrollRef.current;
+        held.top = mountedRowTop(held.index);
+        if (!el || held.top === null) {
+          heldRowRef.current = null;
+          return;
+        }
+        // The last write's scroll event is still to come.
+        stampProgrammaticScroll();
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_THRESHOLD;
+        const rows = displayRowsRef.current;
+        const isPrompt = (row: BurstItem) => asMessage(row)?.role === "user";
+        const isLastPrompt = isPrompt(rows[held.index]) && !rows.slice(held.index + 1).some(isPrompt);
+        // Follow resumes only on the last prompt: re-arming on an earlier one
+        // would drag a reader stepping back through short turns down again.
+        stickToBottomRef.current = nearBottom && isLastPrompt;
+        setShowScrollButton(!nearBottom);
+        railRef.current?.refresh();
+      },
+    });
+    railRef.current?.refresh();
+  };
+  const jumpToRowRef = useRef(jumpToRow);
+  jumpToRowRef.current = jumpToRow;
+
+  /** What the rail needs to know about the viewport. Read on demand, so scrolling renders nothing here. */
+  const getRailView = useCallback((): RailView | null => {
+    const el = scrollRef.current;
+    const items = virtualizer.getVirtualItems();
+    if (!el || items.length === 0) return null;
+    const line = el.scrollTop - Number.parseFloat(getComputedStyle(el).paddingTop || "0") + PROMPT_TOP_GAP + 1;
+    const top = items.find((vi) => vi.end > line) ?? items[items.length - 1];
+    const bottom = items.findLast((vi) => vi.start < line + el.clientHeight) ?? top;
+    // Still reading the change summary above the bubble: that is the previous turn.
+    const aboveBubble = (rowTopRef.current(top.index) ?? 0) > PROMPT_TOP_GAP + 24;
+    const held = heldRowRef.current;
+    return {
+      topRow: aboveBubble && top.start <= line ? top.index - 1 : top.index,
+      bottomRow: bottom.index,
+      atEnd: el.scrollHeight - el.scrollTop - el.clientHeight < 8,
+      chosenKey: held && (jumpLoop.isActive() || holdsJumpedRowRef.current()) ? held.key : null,
+    };
+  }, [virtualizer, jumpLoop]);
+  const rowTopRef = useRef(mountedRowTop);
+  rowTopRef.current = mountedRowTop;
+  const onRailJump = useCallback((key: string, kind: "prompt" | "gap") => {
+    jumpToRowRef.current(key, kind === "gap" ? GAP_ROW_TOP_GAP : PROMPT_TOP_GAP);
+  }, []);
+  const getRailRows = useCallback(() => displayRowsRef.current, []);
+
+  // Rail visibility. Measured on the wrapper, not the padded scroller, so the
+  // gutter cannot toggle itself; the wrapper remounts on a session switch.
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [railFits, setRailFits] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId re-attaches to the remounted wrapper
+  useLayoutEffect(() => {
+    const el = wrapperRef.current;
+    if (!promptRail || isMobile || !el) return;
+    const measure = () => setRailFits(el.clientWidth >= RAIL_MIN_WIDTH && el.clientHeight >= RAIL_MIN_HEIGHT);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [promptRail, isMobile, sessionId]);
+  const showRail = !!railModel && railFits && railModel.items.filter((i) => i.kind === "prompt").length >= 2;
+
+  // Every change that can move a row goes through a commit.
+  useLayoutEffect(() => {
+    railRef.current?.refresh();
+    // A growing reply moves the bottom away without a scroll event.
+    const el = scrollRef.current;
+    if (el && heldRowRef.current && !stickToBottomRef.current && !jumpLoop.isActive()) {
+      setShowScrollButton(el.scrollHeight - el.scrollTop - el.clientHeight >= SCROLL_THRESHOLD);
+    }
+  });
+
   /**
    * D7a — the `tail-only` splice anchor's CORRECTION half.
    *
@@ -1639,13 +1820,20 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
    * See change: add-tail-only-replay-window (D7a).
    */
   useLayoutEffect(() => {
-    if (!historySpliceRev || !headFreeGapRef.current) return;
+    if (!historySpliceRev) return;
+    // The user jumped to a row and is still on it: keep THAT row in place. A
+    // running jump finds its row by key and needs no help.
+    const held = heldRowRef.current;
+    if (held && !stickToBottomRef.current) {
+      if (held.top !== null) jumpToRow(held.key, held.top);
+      return;
+    }
+    if (!headFreeGapRef.current) return;
     const key = anchorKeyRef.current;
     const anchorTop = anchorTopRef.current;
     if (key === null || anchorTop === null) return;
 
     let frames = 0;
-    let raf = 0;
     /**
      * Resolved ONCE, not per frame. `displayRows` is deliberately captured for
      * the whole correction window, so the index cannot change across it; on a
@@ -1670,11 +1858,11 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           node.scrollTop = target;
         }
       }
-      if (++frames < 20) raf = requestAnimationFrame(correct);
+      if (++frames < 20) anchorRafRef.current = requestAnimationFrame(correct);
     };
-    raf = requestAnimationFrame(correct);
+    anchorRafRef.current = requestAnimationFrame(correct);
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(anchorRafRef.current);
     };
     // `displayRows` and `virtualizer` are deliberately NOT dependencies: this
     // effect must run once per SPLICE, and `displayRows` changes identity on
@@ -1779,6 +1967,32 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     [],
   );
 
+  /**
+   * The user scrolls away from a jumped-to row: their next scroll event counts at
+   * once, and a history splice landing before that event must not re-aim the jump.
+   */
+  const endJumpByUser = useCallback(() => {
+    if (!heldRowRef.current) return;
+    releaseJump();
+    programmaticScrollUntilRef.current = 0;
+  }, [releaseJump]);
+  // Pressing (scrollbar, text) ends a running jump, but alone it moves nothing: a settled one keeps its prompt current.
+  const onScrollerPointerDown = useCallback(() => {
+    if (jumpLoop.isActive()) endJumpByUser();
+  }, [jumpLoop, endJumpByUser]);
+  // Keyboard scrolling has no wheel / touch event of its own.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!heldRowRef.current || e.defaultPrevented || !SCROLL_KEYS.has(e.key)) return;
+      // Typing in the composer, or pressing a button with Space, does not scroll.
+      const consumers = e.key === " " ? `button, ${KEY_CONSUMERS}` : KEY_CONSUMERS;
+      if (e.target instanceof Element && e.target.closest(consumers)) return;
+      endJumpByUser();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [endJumpByUser]);
+
   // Real user input (wheel / touch) cancels an in-flight descent so the user
   // can always escape mid-flight.
   const cancelDescent = useCallback(() => {
@@ -1793,7 +2007,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     pinnedSnapshotRef.current = null;
     // Wheel / touch also ends a follow-glide: the user can always escape mid-flight.
     glideRef.current?.cancel();
-  }, []);
+    endJumpByUser();
+  }, [endJumpByUser]);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -1827,12 +2042,18 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     const glideHolds =
       lastProgrammaticScrollRef.current === "pin-bottom" && glideRef.current?.matches(el.scrollTop) === true;
     const pinHolds = suppressedPinHolds || clampHolds || glideHolds;
+    // The view is moving to, or resting on, a row the user jumped to. Events here
+    // come from the jump or from rows re-measuring: they must neither re-arm
+    // follow nor count as the user reaching the top.
+    // See change: add-chat-prompt-rail (D3).
+    const jumpHolds = jumpLoop.isActive() || holdsJumpedRowRef.current();
+    if (!jumpHolds) heldRowRef.current = null;
     // SINGLE-USE: the first event tested against the snapshot consumes it,
     // matched or not. Without this a stale snapshot could survive a whole
     // scrollbar-only session and be re-matched by an unrelated event that
     // happens to land on the same position while content grew.
     if (lastProgrammaticScrollRef.current === "pin-bottom") pinnedSnapshotRef.current = null;
-    if (suppressed && lastProgrammaticScrollRef.current === "jump") {
+    if (jumpHolds || (suppressed && lastProgrammaticScrollRef.current === "jump")) {
       // A relocating write owns this event. Moving the refs at all would fight
       // the writer — in particular `scrollToBottom`'s single event lands inside
       // the window and a position rule here could clear the pin it just ended
@@ -1887,12 +2108,12 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
      * restarted on every event, so the evaluation happens once, when motion
      * stops. See change: add-tail-only-replay-window (D7).
      */
-    if (Date.now() >= programmaticScrollUntilRef.current) {
+    if (!jumpHolds && Date.now() >= programmaticScrollUntilRef.current) {
       pendingUserIntentRef.current = true;
     }
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(evaluateAutoLoad, SETTLE_MS);
-  }, [sessionId, virtualizer, evaluateAutoLoad]);
+  }, [sessionId, virtualizer, evaluateAutoLoad, jumpLoop]);
 
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current;
@@ -1900,6 +2121,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     // Smooth when quiet, instant when streaming/tool output is active so the
     // animation cannot race with incoming chunks and re-introduce jumps.
     const isStreaming = Boolean(state.streamingText || state.streamingThinking || pendingSteering?.length);
+    releaseJump();
     descendingRef.current = true;
     stampProgrammaticScroll();
     el.scrollTo({ top: el.scrollHeight, behavior: isStreaming ? "instant" : "smooth" });
@@ -1908,7 +2130,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     if (sessionId) {
       scrollStateMap.set(sessionId, { anchorRowId: null, offset: 0, nearBottom: true });
     }
-  }, [sessionId, state.streamingText, state.streamingThinking, pendingSteering]);
+  }, [sessionId, state.streamingText, state.streamingThinking, pendingSteering, releaseJump]);
 
   // Scroll-to-top (Decision 3). Latch suppression FIRST, then scroll: escape
   // sticky-bottom so streaming can't pull the view back down, mark the ascent
@@ -1918,6 +2140,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
   const scrollToTop = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
+    releaseJump();
     descendingRef.current = false;
     ascendingRef.current = true;
     stickToBottomRef.current = false;
@@ -1935,7 +2158,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     virtualizer.scrollToIndex(0, { align: "start" });
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(evaluateAutoLoad, SETTLE_MS);
-  }, [virtualizer, stampProgrammaticScroll, evaluateAutoLoad]);
+  }, [virtualizer, stampProgrammaticScroll, evaluateAutoLoad, releaseJump]);
 
   // Save scroll state when leaving, restore when arriving. Layout effect keeps
   // the restored position synchronized with the first paint so there is no flash.
@@ -1957,8 +2180,9 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
       // switch that needs it most.
       lastProgrammaticScrollRef.current = null;
       pinnedSnapshotRef.current = null;
-      // A glide never outlives the session it was chasing.
+      // A glide or a jump never outlives the session it was chasing.
       glideRef.current?.cancel();
+      releaseJump();
 
       // Restore incoming session scroll state in virtual coordinates.
       const saved = sessionId ? scrollStateMap.get(sessionId) : undefined;
@@ -2169,33 +2393,28 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
 
   useImperativeHandle(ref, () => ({
     scrollToTurn(turnIndex: number) {
-      // Map the turn to its first display-row index and scroll there. Unlike
-      // the old querySelector([data-turn]) path this works for OFF-SCREEN
-      // (unmounted) turns — scrollToIndex scrolls, THEN the row mounts.
-      const rowIndex = turnToFirstRowIndex.get(turnIndex);
-      if (rowIndex == null) return;
-      // Escape sticky bottom so streaming does not pull the user off the turn.
-      descendingRef.current = false;
-      stickToBottomRef.current = false;
-      setShowScrollButton(true);
-      // `scrollToTurn` to an early turn drives the view near the top with no
-      // ascent latch of its own — the design's named unlatched ascent source.
-      // See change: add-tail-only-replay-window (D7, test-plan F19).
-      stampProgrammaticScroll();
-      virtualizer.scrollToIndex(rowIndex, { align: "start" });
+      // Works for OFF-SCREEN (unmounted) turns, and lands on the prompt bubble
+      // rather than the row, which can start with the previous turn's change
+      // summary. See change: add-chat-prompt-rail (D3).
+      const row = displayRowsRef.current[turnToFirstRowIndex.get(turnIndex) ?? -1];
+      if (row) jumpToRowRef.current(promptRowKey(row as ChatMessage));
     },
     scrollToTool(toolCallId: string) {
       const rowIndex = toolCallToRowIndex.get(toolCallId);
       if (rowIndex == null) return;
       // Same jump semantics as `scrollToTurn`: leave the sticky bottom so the
       // stream does not pull the user off the command they asked to see.
+      releaseJump();
+      cancelAnimationFrame(anchorRafRef.current);
+      anchorKeyRef.current = null;
       descendingRef.current = false;
+      ascendingRef.current = false;
       stickToBottomRef.current = false;
       setShowScrollButton(true);
       stampProgrammaticScroll();
       virtualizer.scrollToIndex(rowIndex, { align: "center" });
     },
-  }), [turnToFirstRowIndex, toolCallToRowIndex, virtualizer, stampProgrammaticScroll]);
+  }), [turnToFirstRowIndex, toolCallToRowIndex, virtualizer, stampProgrammaticScroll, releaseJump]);
 
   // ── Live-arrival detection (change: add-fluid-chat-motion, D2) ──────────────
   // The decision is a READ in render; the commit is recorded in a layout effect
@@ -2253,6 +2472,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     {/* The link provider wraps the transcript only: `FilePreviewHost` below (and every overlay) stays outside it. */}
     <TranscriptLinkScope enabled={transcriptLinks} sessionId={toolContext.sessionId ?? sessionId} toolCompletions={toolCompletions}>
     <div
+      ref={wrapperRef}
       style={{
         flex: `${CHAT_TRANSCRIPT_WEIGHT} ${CHAT_TRANSCRIPT_WEIGHT} ${CHAT_TRANSCRIPT_FLOOR}px`,
         minHeight: `${CHAT_TRANSCRIPT_BOUND}px`,
@@ -2268,7 +2488,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         `scroll-behavior: smooth` here or on an ancestor — smooth would animate
         each synchronous measurement correction and race the next, reintroducing
         the scroll-to-top drift. See change: fix-chat-scroll-to-top-estimate-drift. */}
-    <div ref={scrollRef} onScroll={handleScroll} onWheel={cancelDescent} onTouchMove={cancelDescent} style={{ overflowAnchor: "none" }} data-testid="chat-scroll-container" data-tour="I-transcript" data-selection-retain-cap={selectionCapRef.current} data-selection-copy-cap={copyCapRef.current} data-chat-motion-busy={motionBusy ? "" : undefined} className={`chat-cv h-full overflow-y-auto ${isMobile ? "p-2" : "p-4"}`}>
+    <div ref={scrollRef} onScroll={handleScroll} onWheel={cancelDescent} onTouchMove={cancelDescent} onPointerDown={onScrollerPointerDown} style={{ overflowAnchor: "none" }} data-testid="chat-scroll-container" data-tour="I-transcript" data-selection-retain-cap={selectionCapRef.current} data-selection-copy-cap={copyCapRef.current} data-chat-motion-busy={motionBusy ? "" : undefined} className={`chat-cv h-full overflow-y-auto ${isMobile ? "p-2" : showRail ? "p-4 pl-11" : "p-4"}`}>
       {/* Windowed historical rows (TanStack Virtual): only viewport + overscan
           are mounted. The spacer reserves getTotalSize(); each row is absolutely
           positioned + re-measured on mount. chat-cv-skip keeps Step A's
@@ -2343,7 +2563,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
             return (
               <React.Fragment key={msg.id}>
               {changeBlock}
-              <div className="mt-4 mb-4 flex flex-col items-end" {...(msg.turnIndex != null ? { "data-turn": msg.turnIndex } : {})}>
+              <div data-prompt-bubble="" className="mt-4 mb-4 flex flex-col items-end" {...(msg.turnIndex != null ? { "data-turn": msg.turnIndex } : {})}>
                 {msg.streamingBehavior && <StreamingBehaviorBadge behavior={msg.streamingBehavior} />}
                 <div className={bubbleMax}>
                   {msg.images && msg.images.length > 0 && (
@@ -2366,7 +2586,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           return (
             <React.Fragment key={msg.id}>
             {changeBlock}
-            <div className="mt-4 mb-4 flex flex-col items-end" {...(msg.turnIndex != null ? { "data-turn": msg.turnIndex } : {})}>
+            <div data-prompt-bubble="" className="mt-4 mb-4 flex flex-col items-end" {...(msg.turnIndex != null ? { "data-turn": msg.turnIndex } : {})}>
               {msg.streamingBehavior && <StreamingBehaviorBadge behavior={msg.streamingBehavior} />}
               <div className={`bg-blue-500/10 border border-blue-500/20 border-l-2 border-l-blue-400 rounded-xl shadow-md px-4 py-2 ${bubbleMax}`}>
                 {msg.images && msg.images.length > 0 && (
@@ -2931,6 +3151,14 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           {i18nT("status.promptDesyncResync", undefined, "Waiting for your answer — resync")}
         </span>
       </button>
+    )}
+    {showRail && railModel && (
+      // The rail is optional: failing to load or render it must not take the transcript down.
+      <ErrorBoundary fallback={<></>} fallbackForChunkErrors>
+        <Suspense fallback={null}>
+          <LazyPromptRail ref={railRef} model={railModel} scrollerRef={scrollRef} getView={getRailView} getRows={getRailRows} onJump={onRailJump} onUserScroll={cancelDescent} />
+        </Suspense>
+      </ErrorBoundary>
     )}
     {showScrollTopButton && (
       <button

@@ -265,7 +265,12 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // (SidebarSessionList), the session-state mirror behind two plugin hooks, the label clock and the event-following
 // slot gates all run on the cold landing. 640,673 B develop -> 641,508 B locally (+835 B), 484 B over; 627 KiB
 // (642,048 B) leaves 540 B. Owner-approved raise; not a general raise.
-const INDEX_GZ_CAP_BYTES = 627 * 1024;
+// add-chat-prompt-rail (2026-12-25): 627 -> 630 KiB. Size win first: the rail and its position / preview logic are a
+// lazy chunk (`lazy-prompt-rail.ts`, 647,497 B -> 644,455 B). Unavoidably eager: ChatView's jump path (shared with the
+// token bars), the prompt model that decides whether the rail shows, and the hu/zh-CN catalog rows. 641,896 B develop
+// (152 B under the old cap) -> 644,455 B locally (+2,559 B), 2,407 B over; 630 KiB (645,120 B) leaves 665 B.
+// Owner-approved raise; not a general raise.
+const INDEX_GZ_CAP_BYTES = 630 * 1024;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");

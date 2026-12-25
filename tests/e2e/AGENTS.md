@@ -27,6 +27,7 @@ One row per file.
 | `canvas-static-mockup.spec.ts` | L3 |
 | `changed-on-disk-content-gate.spec.ts` | L3 |
 | `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
+| `chat-prompt-rail.spec.ts` | → `chat-prompt-rail.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
 | `codegraph-surfaces.spec.ts` | → `codegraph-surfaces.spec.ts.AGENTS.md` |

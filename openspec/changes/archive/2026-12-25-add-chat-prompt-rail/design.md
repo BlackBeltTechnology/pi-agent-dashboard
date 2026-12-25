@@ -105,4 +105,4 @@ T3 Code is MIT licensed, but its component depends on its own list, UI and trans
 
 ## Migration Plan
 
-Client build only. Rollback of the rail: remove `promptRail` in `App.tsx`. The jump fix is a separate commit and can be reverted alone.
+Client build only. Rollback of the rail: remove `promptRail` in `App.tsx`. The jump path stays: the token bars use it without the rail.
