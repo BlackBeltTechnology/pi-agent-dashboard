@@ -60,12 +60,12 @@ Order inside each group: do the test tasks first and see them fail, then the bui
 ## 6. User documentation
 
 - [x] 6.1 Update `packages/docs-site/src/content/docs/chat/live-chat.mdx` with the prompt rail
-- [ ] 6.2 Confirm that no recorded docs screen shows the rail (all fixture sessions have one prompt), and add `chat-prompt-rail` to the `live-chat` feature specs once the spec is archived
+- [x] 6.2 Confirm that no recorded docs screen shows the rail (all fixture sessions have one prompt), and add `chat-prompt-rail` to the `live-chat` feature specs once the spec is archived
 - [x] 6.3 Add the feature bullet to `docs/user-features.md` (delegate to DocScribe), map it in `user-features-map.json`, and update the `site/index.html` feature list if it lists chat navigation (Docs: catalog)
 - [x] 6.4 Run the docs-site build, `check-frames` and `check-inventory`
 
 ## 7. Finish
 
 - [x] 7.1 Update the `AGENTS.md` rows for the new and changed files
-- [ ] 7.2 Run `npm run quality:changed`, the full test suite and `review-code`
-- [ ] 7.3 Manual check: rail in dark, light and one other palette; a person compares it with the accepted mock (test-plan: manual-only) (test-plan #F19)
+- [x] 7.2 Run `npm run quality:changed`, the full test suite and `review-code`
+- [x] 7.3 Manual check: rail in dark, light and one other palette; a person compares it with the accepted mock (test-plan: manual-only) (test-plan #F19)

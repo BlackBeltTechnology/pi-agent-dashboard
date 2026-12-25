@@ -165,10 +165,11 @@ Clicking a bar with `turnIndex >= 0` SHALL scroll the ChatView to the correspond
 #### Scenario: ChatView scrolls to turn
 - **WHEN** `scrollToTurn(turnIndex)` is called on ChatView
 - **THEN** the scroll container scrolls instantly to the element with `data-turn="${turnIndex}"`
+- **AND** content rendered above that element in the same row, such as the previous turn's change summary, does not take its place at the top
 
 #### Scenario: Scroll does not fight auto-scroll
-- **WHEN** `scrollToTurn` is called during streaming
-- **THEN** a programmatic scroll guard suppresses auto-scroll for 200ms
+- **WHEN** `scrollToTurn` is called during streaming for a turn that does not land at the end of the chat
+- **THEN** the view stays on that turn while the reply grows
 
 ### Requirement: Cursor feedback on clickable bars
 Bars with `turnIndex >= 0` SHALL indicate clickability.
