@@ -32,16 +32,17 @@ export const BTW_SUMMARY_SYSTEM_PROMPT =
 const SEED_HEADER = "Transcript of the main session (copy taken when this side thread started):\n\n";
 const TRUNCATION_NOTE = "[earlier part of the transcript omitted to fit the context window]\n\n";
 
-/** Reserve = the model's max output tokens, capped. */
-export function answerReserveTokens(maxTokens: number | undefined): number {
-  const m = typeof maxTokens === "number" && maxTokens > 0 ? maxTokens : BTW_ANSWER_RESERVE_CAP;
-  return Math.min(m, BTW_ANSWER_RESERVE_CAP);
+/** Reserve = the model's max output tokens, capped at 8192 and half the context window. */
+export function answerReserveTokens(maxTokens: number | undefined, contextWindow?: number): number {
+  const m = typeof maxTokens === "number" && Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : BTW_ANSWER_RESERVE_CAP;
+  const w = typeof contextWindow === "number" && Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : DEFAULT_CONTEXT_WINDOW;
+  return Math.min(m, BTW_ANSWER_RESERVE_CAP, Math.floor(w / 2));
 }
 
 /** Token bound a request must fit: context window minus the answer reserve. */
 export function requestBoundTokens(contextWindow: number | undefined, maxTokens: number | undefined): number {
-  const w = typeof contextWindow === "number" && contextWindow > 0 ? contextWindow : DEFAULT_CONTEXT_WINDOW;
-  return Math.max(0, w - answerReserveTokens(maxTokens));
+  const w = typeof contextWindow === "number" && Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : DEFAULT_CONTEXT_WINDOW;
+  return Math.max(0, w - answerReserveTokens(maxTokens, w));
 }
 
 function firstLine(s: string, max = SUMMARY_LINE_MAX): string {

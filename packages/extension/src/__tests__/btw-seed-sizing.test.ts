@@ -6,7 +6,7 @@
 import { BTW_ENTRY_TYPE, type BtwSeedRecord, type BtwTurnRecord } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { BTW_SYSTEM_PROMPT, buildBtwRequest, requestChars } from "../btw-seed.js";
+import { answerReserveTokens, BTW_SYSTEM_PROMPT, buildBtwRequest, requestBoundTokens, requestChars } from "../btw-seed.js";
 import { type BtwHarness, makeBtwHarness } from "./helpers/btw-harness.js";
 
 const MODEL = { provider: "faux", id: "faux-1", api: "faux-api" };
@@ -310,5 +310,42 @@ describe("bounded copy size (E20, E21, E46–E50)", () => {
     expect(h.records()).toEqual([]);
     expect(h.lastState().notice).toMatchObject({ code: "model_unavailable", message: "model 'x/y' not found in registry" });
     expect(h.lastState().thread).toBeNull();
+  });
+
+  it("caps answer reserve to half the context window on small-window models (<= 8k) and keeps sizing and streaming aligned", async () => {
+    expect(answerReserveTokens(16384, 8192)).toBe(4096);
+    expect(requestBoundTokens(8192, 16384)).toBe(4096);
+    expect(answerReserveTokens(2048, 8192)).toBe(2048);
+    expect(requestBoundTokens(8192, 2048)).toBe(6144);
+    expect(answerReserveTokens(undefined, 4096)).toBe(2048);
+    expect(requestBoundTokens(4096, undefined)).toBe(2048);
+    // Unchanged at >= 16384 and when contextWindow is unknown
+    expect(answerReserveTokens(16384, 16384)).toBe(8192);
+    expect(requestBoundTokens(16384, 16384)).toBe(8192);
+    expect(answerReserveTokens(32000, 128000)).toBe(8192);
+    expect(requestBoundTokens(128000, 32000)).toBe(119808);
+    expect(answerReserveTokens(16384, undefined)).toBe(8192);
+    expect(requestBoundTokens(undefined, 16384)).toBe(128000 - 8192);
+    expect(answerReserveTokens(4096, undefined)).toBe(4096);
+    expect(requestBoundTokens(undefined, 4096)).toBe(128000 - 4096);
+
+    const h = makeBtwHarness({ contextWindow: 8192, maxTokens: 16384 });
+    h.addMain("user", "hello main");
+    h.ctl.hydrate();
+    h.queue({ deltas: ["short answer"] }, { deltas: ["brief summary"] });
+    await h.ask("short question?");
+    expect(h.streamSimple).toHaveBeenCalledTimes(1);
+    const expectedReserve = answerReserveTokens(16384, 8192);
+    expect(expectedReserve).toBe(8192 - requestBoundTokens(8192, 16384));
+    expect(h.streamCalls[0].options.maxTokens).toBe(expectedReserve);
+    expect(h.lastState().notice).toBeUndefined();
+    const turn = h.records().find((r) => r.kind === "turn") as BtwTurnRecord;
+    expect(turn).toMatchObject({ status: "done", answer: "short answer" });
+
+    // Summarize hand-off also fits and uses the same window-bounded reserve.
+    await h.ctl.handleCommand({ op: "handoff_prepare", mode: "summarize" });
+    expect(h.streamSimple).toHaveBeenCalledTimes(2);
+    expect(h.streamCalls[1].options.maxTokens).toBe(expectedReserve);
+    expect(h.lastState().draft?.text).toContain("brief summary");
   });
 });
