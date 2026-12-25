@@ -100,6 +100,7 @@ export const GENERATED_VERBS = [
   "unsubscribe",
   "visible_transcripts",
   "watch_files",
+  "worktree_init_confirm",
   "worktree_init_subscribe",
   "worktree_init_unsubscribe"
 ] as const;
@@ -198,6 +199,7 @@ export const VERB_INTERFACE: Record<string, string> = {
   "unsubscribe": "UnsubscribeMessage",
   "visible_transcripts": "VisibleTranscriptsBrowserMessage",
   "watch_files": "WatchFilesBrowserMessage",
+  "worktree_init_confirm": "WorktreeInitConfirmMessage",
   "worktree_init_subscribe": "WorktreeInitSubscribeMessage",
   "worktree_init_unsubscribe": "WorktreeInitUnsubscribeMessage",
 };

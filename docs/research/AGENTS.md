@@ -41,6 +41,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `neutral-shell-deploy-and-pairing-durability.md` | Explore-only. Test shell pi-dashboard.dev/app/: no release needed… → see `neutral-shell-deploy-and-pairing-durability.md.AGENTS.md` |
 | `oci-cwd-delegation.md` | No impl. OCI image from CWD (crane/oras/umoci/buildah,… → see `oci-cwd-delegation.md.AGENTS.md` |
 | `omp-agent-parallel-support.md` | No impl. Parallel pi+omp agents, per-session selectable, both… → see `omp-agent-parallel-support.md.AGENTS.md` |
+| `open-design-integration.md` | Research / pre-planning, no impl. Maps Open Design (design product, `od mcp`, design systems, native pi runtime) → plugin-managed install + dashboard model-proxy credential reuse; recommends external product, no vendor → see `open-design-integration.md.AGENTS.md` |
 | `openspec-apply-checkbox-granularity.md` | No impl. OpenSpec apply batches `tasks.md` ticks per phase. → see `openspec-apply-checkbox-granularity.md.AGENTS.md` |
 | `oh-my-pi-feature-adaptation.md` | omp (oh-my-pi, pi-mono fork) → pi-dashboard feature adaptation. → see `oh-my-pi-feature-adaptation.md.AGENTS.md` |
 | `ovis-omni-embedding-kb-eval.md` | Local feasibility of `ATH-MaaS/Ovis-Omni-Embedding-3B` (omni embedding, not chat) + 3-question kb retrieval eval plan. → see `ovis-omni-embedding-kb-eval.md.AGENTS.md` |

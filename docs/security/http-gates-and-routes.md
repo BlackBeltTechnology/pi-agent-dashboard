@@ -296,7 +296,7 @@ Columns: Required tier = `ROUTE_TIERS` value (enforced only for device/session c
 | GET | `/api/git/worktrees` | `packages/server/src/routes/git-routes.ts:500` | observe + `networkGuard` | N | git |
 | GET | `/api/git/worktree/init-status` | `packages/server/src/routes/git-routes.ts:522` | observe + `networkGuard` | N | git |
 | GET | `/api/git/worktree/active-inits` | `packages/server/src/routes/git-routes.ts:567` | observe + `networkGuard` | N | git |
-| POST | `/api/git/worktree/init` | `packages/server/src/routes/git-routes.ts:580` | control + `networkGuard` | Y | git |
+| POST | `/api/git/worktree/init` | `packages/server/src/routes/git-routes.ts:580` | control + `networkGuard` (`confirmHash` present → 400 `confirm_over_ws`; trust grant = WS `worktree_init_confirm`, operator socket + `operate`) | Y | git |
 | POST | `/api/git/worktree` | `packages/server/src/routes/git-routes.ts:692` | control + `networkGuard` | Y | git |
 | POST | `/api/git/worktree/orphan-cleanup` | `packages/server/src/routes/git-routes.ts:754` | control + `networkGuard` | Y | git |
 | POST | `/api/git/worktree/remove` | `packages/server/src/routes/git-routes.ts:824` | control + `networkGuard` | Y | git |

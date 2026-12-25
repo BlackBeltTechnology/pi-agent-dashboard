@@ -54,7 +54,7 @@ Jobs:
 - `unit-macos` / `unit-windows` — OS pool. Job-level `if: needs.select.outputs.os_pool == 'true'`, 45 min. Node-native steps only, no composite action. Runs `assigned.mjs … os-pool` files via `node node_modules/vitest/vitest.mjs run --project <manifest pkg>`, then `verify-executed os-pool`. Uploads `vitest-report-unit-<os>` (always). Pool source: `scripts/test-selection/os-pool.json` (see Durable decisions D4).
   - `unit-windows` vitest runs under `scripts/test-selection/with-deadline.mjs 20`. Past 20 min: prints process list, kills tree, exits 124. Reason: job killed by own `timeout-minutes` loses its log. See change: fix-ci-hang-and-e95.
 - Pytest quick tiers run inside `unit` shards as vitest wrappers (see Durable decisions D1). No standalone pytest job.
-- `unit` toolchain gating (D3): `pool` step sets `pytest=true` when assigned names `pytest-*.test.ts` or selection unenumerated → `setup-uv`, apt `ffmpeg`, `actions/cache` `pi-uv-*`. `blender=true` when assigned names `packages/blender/` or unenumerated → Blender runtime cache. vitest env: `BLENDER_WASM_E2E=1`, `PI_PYTEST_REQUIRED=1`.
+- `unit` toolchain gating (D3): `pool` step sets `ffmpeg=true` when assigned names `pytest-*.test.ts` wrapper, `footage-redaction.test.ts`, or selection unenumerated → apt `ffmpeg`. `pytest=true` when assigned names `pytest-*.test.ts` or unenumerated → `setup-uv`, `actions/cache` `pi-uv-*`. `blender=true` when assigned names `packages/blender/` or unenumerated → Blender runtime cache. vitest env: `BLENDER_WASM_E2E=1`, `PI_PYTEST_REQUIRED=1`.
 - `ci-result` — aggregate. `needs` all above. Runs `scripts/test-selection/check-result.mjs`.
 
 Baseline before change (runs 36753089286, 36474511507): 44–50 min wall. Serial `pnpm test` 28–33 min. `test:ci-scenarios` 11–12 min. Full suite 32.3 file-min.
@@ -65,9 +65,11 @@ Baseline before change (runs 36753089286, 36474511507): 44–50 min wall. Serial
 
 Wrapper files (vitest, run in unit shards):
 - `packages/music-production/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt` + ffmpeg; ignores `tests/test_analysis_deep.py`.
-- `packages/video-production/src/__tests__/pytest-redaction.test.ts` — stdlib + ffmpeg.
 - `packages/document-converter/src/__tests__/pytest-engine.test.ts` — inline `--with python-docx pypandoc Pillow PyYAML`.
 - `packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts` — `requirements-core.txt`.
+
+Not a pytest wrapper, not a D2 caller:
+- `packages/video-production/src/__tests__/footage-redaction.test.ts` — plain vitest, real ffmpeg encode, no Python. Skips real encode when `ffmpeg`/`ffprobe` absent. Uses neither `uv` nor `PI_PYTEST_REQUIRED`. CI strictness from `scripts/test-selection/env-gated.json` (D5). Replaces removed pytest redaction wrapper.
 
 Each wrapper calls shared helper D2. Command: `uv run --no-project --python 3.14 --with pytest … pytest -q -rs -p no:cacheprovider <abs tests dir> --ignore=<abs deep path>`, cwd repo root, env `PYTHONDONTWRITEBYTECODE=1`.
 - Timeout: uv `SIGKILL`ed at run timeout (default 10 min − 15 s). No pytest child outlives the vitest test.
@@ -80,7 +82,7 @@ Nothing written to tree, by three guards:
 ### D2 — Shared helper
 
 `packages/shared/src/test-support/run-pytest.ts`. Not under `scripts/test-selection/` (global input → full run on every edit).
-- Checks `uv`. `ffmpeg` + `ffprobe` too when asked (music + redaction suites skip without either).
+- Checks `uv`. `ffmpeg` + `ffprobe` checked too when asked (music suite; missing → skip).
 - Missing toolchain → skip with reason. `PI_PYTEST_REQUIRED=1` → fail.
 - Fails on non-zero exit or any `SKIPPED` line.
 - `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR` → `os.tmpdir()/pi-uv-cache`. Stable across `test:parallel` `HOME` swaps. CI caches via `actions/cache`.
@@ -97,7 +99,7 @@ Nothing written to tree, by three guards:
 
 ### D5 — Strict executed-check
 
-`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 4 wrappers + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
+`scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 3 pytest wrappers + `packages/video-production/src/__tests__/footage-redaction.test.ts` + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
 
 ## Selection layers
 

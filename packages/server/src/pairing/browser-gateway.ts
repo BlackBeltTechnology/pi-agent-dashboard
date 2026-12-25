@@ -165,6 +165,10 @@ export function frameClassOf(
       return { cls: "state", key: `pipeline_trust:${msg.id}` };
     case "pipeline_trust_reply":
       return { cls: "state", key: `pipeline_trust_reply:${msg.clientRequestId ?? msg.id ?? ""}` };
+    // The answer to a setup-script approval: a shed one leaves the prompt waiting until its
+    // client timeout although the trust may be stored. See change: worktree-init-confirm-over-ws.
+    case "worktree_init_confirm_result":
+      return { cls: "state", key: `worktree_init_confirm_result:${msg.requestId}` };
     // The reply to a rejected archive click: coalesces per session (latest
     // wins) and is never shed — a shed one is a click with no feedback.
     // See change: fix-orphaned-ended-session-archive.

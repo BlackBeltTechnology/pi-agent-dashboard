@@ -90,7 +90,7 @@ jobs:
         if: steps.shard.outputs.empty != 'true'
         run: test -f packages/client/dist/index.html || { echo "::error::packages/client/dist/index.html missing — bundle-budget tests would pass vacuously"; exit 1; }
       # Pooled satellites, same gating as ci.yml `unit` (change: pool-satellite-ci-jobs, D3/D7): the Python toolchain only when this shard runs a
-      # `pytest-*.test.ts` wrapper, the Blender runtime cache only when it runs a `packages/blender/` test, Chromium only when it runs a
+      # `pytest-*.test.ts` wrapper, ffmpeg for those and the footage-redaction test, the Blender runtime cache only when it runs a `packages/blender/` test, Chromium only when it runs a
       # browser-driving package test, all whenever the selection is unenumerated (the `--shard` fallback may run anything).
       - name: Which pooled toolchains does this shard need?
         id: pool
@@ -98,6 +98,7 @@ jobs:
         run: |
           UNENUMERATED=${{ steps.shard.outputs.enumerated != 'true' }}
           if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '(/pytest-[^/]*|^packages/video-production/src/__tests__/footage-redaction)\.test\.ts$' assigned.txt; then echo "ffmpeg=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -qE '^packages/(deck3d|mockup-loop|browser-plugin|docs-site|welcome)/' assigned.txt; then echo "chromium=true" >> "$GITHUB_OUTPUT"; fi
           node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
@@ -107,8 +108,8 @@ jobs:
         run: npx playwright install chromium --with-deps
       - if: steps.pool.outputs.pytest == 'true'
         uses: astral-sh/setup-uv@v7
-      - name: Install ffmpeg (pytest wrappers)
-        if: steps.pool.outputs.pytest == 'true'
+      - name: Install ffmpeg (pytest wrappers, footage-redaction test)
+        if: steps.pool.outputs.ffmpeg == 'true'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       # `run-pytest.ts` points UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR under os.tmpdir()/pi-uv-cache (HOME is per-run).
       - if: steps.pool.outputs.pytest == 'true'

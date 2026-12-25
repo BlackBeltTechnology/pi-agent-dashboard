@@ -1,0 +1,10 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: context-manager-plugin-cutover
+    reason: no order; this change lands the 0.6.0 recall surface, and the cutover's hidden recall alias forwards it (note added by task 5.3)
+# Changes that are related but impose no order.
+related:
+  - change: bump-runtime-security-advisories
+    reason: same dependency-refresh sweep; excluded the pi-blackhole bump in favour of this change

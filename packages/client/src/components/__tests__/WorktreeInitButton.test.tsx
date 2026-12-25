@@ -15,10 +15,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorktreeInitHook } from "../../lib/git/git-api.js";
+import { initApproval } from "../../lib/git/worktree-init-approval.js";
 import { __resetInitBusForTests, dispatchInitEvent } from "../../lib/git/worktree-init-bus.js";
 import { type ClientInitRun, initStore } from "../../lib/git/worktree-init-store.js";
+import { connectFakeInitConfirmSocket, type FakeInitConfirmSocket } from "../../test-support/fake-init-confirm-socket.js";
 import { WorktreeInitButton } from "../worktree/WorktreeInitButton.js";
 import { WorktreeInitChip } from "../worktree/WorktreeInitChip.js";
+import { WorktreeInitPromptHost } from "../worktree/WorktreeInitPromptHost.js";
 
 const { fetchWorktreeInitStatus, runWorktreeInit } = vi.hoisted(() => ({
   fetchWorktreeInitStatus: vi.fn(),
@@ -32,7 +35,9 @@ vi.mock("../../lib/git/git-api.js", async () => {
 
 const hook: WorktreeInitHook = { gate: "test ! -d node_modules", run: { type: "script", command: "npm ci" } };
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); initStore.__resetForTests(); __resetInitBusForTests(); });
+let socket: FakeInitConfirmSocket;
+beforeEach(() => { socket = connectFakeInitConfirmSocket({ autoOk: true }); });
+afterEach(() => { cleanup(); initApproval.reset(); socket.disconnect(); vi.clearAllMocks(); initStore.__resetForTests(); __resetInitBusForTests(); });
 
 describe("WorktreeInitButton", () => {
   it("shows the button when needsInit is true", async () => {
@@ -69,12 +74,12 @@ describe("WorktreeInitButton", () => {
     expect(screen.queryByTestId("worktree-init-btn")).toBeNull();
   });
 
-  it("untrusted hook → setup-script prompt; 'Always for this folder' re-runs with confirmHash + project scope", async () => {
+  it("untrusted hook → setup-script prompt; 'Always for this folder' confirms project scope, then runs", async () => {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "abc123" })
       .mockResolvedValueOnce({ ok: true, ran: true, durationMs: 10 });
-    render(<WorktreeInitButton cwd="/repo" />);
+    render(<><WorktreeInitButton cwd="/repo" /><WorktreeInitPromptHost /></>);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
 
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
@@ -83,27 +88,27 @@ describe("WorktreeInitButton", () => {
     expect(screen.getByTestId("hook-session")).toBeTruthy();
     expect(screen.getByTestId("hook-always")).toBeTruthy();
     expect(runWorktreeInit).toHaveBeenCalledTimes(1);
-    expect(runWorktreeInit.mock.calls[0][0].confirmHash).toBeUndefined();
+    expect(socket.sent).toEqual([]);
 
     fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0].confirmHash).toBe("abc123");
-    expect(runWorktreeInit.mock.calls[1][0].scope).toBe("project");
+    expect(runWorktreeInit.mock.calls[1][0]).toEqual({ cwd: "/repo" });
+    expect(socket.sent).toEqual([expect.objectContaining({ cwd: "/repo", hash: "abc123", scope: "project" })]);
   });
 
-  it("untrusted hook → 'This session' re-runs with confirmHash + session scope", async () => {
+  it("untrusted hook → 'This session' confirms session scope, then runs", async () => {
     fetchWorktreeInitStatus.mockResolvedValue({ hasHook: true, needsInit: true, trusted: false });
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "abc123" })
       .mockResolvedValueOnce({ ok: true, ran: true, durationMs: 10 });
-    render(<WorktreeInitButton cwd="/repo" />);
+    render(<><WorktreeInitButton cwd="/repo" /><WorktreeInitPromptHost /></>);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
     await waitFor(() => screen.getByTestId("hook-session"));
     fireEvent.click(screen.getByTestId("hook-session"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0].confirmHash).toBe("abc123");
-    expect(runWorktreeInit.mock.calls[1][0].scope).toBe("session");
+    expect(runWorktreeInit.mock.calls[1][0]).toEqual({ cwd: "/repo" });
+    expect(socket.sent).toEqual([expect.objectContaining({ cwd: "/repo", hash: "abc123", scope: "session" })]);
   });
 
   it("renders a failure card when the run fails", async () => {

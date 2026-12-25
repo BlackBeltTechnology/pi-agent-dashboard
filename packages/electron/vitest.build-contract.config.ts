@@ -92,6 +92,10 @@ export default defineConfig({
 			// The packaged main bundle is self-contained ESM (pure: Rollup-shaped chunks).
 			// See change: fix-electron-updater-packaging (E1-E6).
 			"src/__tests__/main-bundle-guard.test.ts",
+			// Bundled agent CLI tools: pinned download against a loopback server and the
+			// completeness check (fake tools in a temp dir). See change: bundle-agent-cli-tools.
+			"src/__tests__/download-cli-tools.test.ts",
+			"src/__tests__/assert-cli-tools.test.ts",
 		],
 		environment: "node",
 		pool: "forks",

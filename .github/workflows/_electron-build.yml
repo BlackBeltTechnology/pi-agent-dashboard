@@ -137,6 +137,7 @@ jobs:
     outputs:
       matrix: ${{ steps.compute.outputs.matrix }}
       count: ${{ steps.compute.outputs.count }}
+      win32_arm64: ${{ steps.compute.outputs.win32_arm64 }}
     steps:
       - id: compute
         env:
@@ -174,8 +175,39 @@ jobs:
           MATRIX=$(jq -nc --argjson inc "$FILTERED" '{include:$inc}')
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "win32_arm64=$(echo "$FILTERED" | jq 'any(.[]; .platform == "win32" and .arch == "arm64")')" >> "$GITHUB_OUTPUT"
           echo "Resolved $COUNT leg(s) for legs='$LEGS':"
           echo "$FILTERED" | jq -r '.[] | "  - \(.platform)-\(.arch) on \(.os)"'
+
+  # The win32-arm64 installer is packaged on an x64 machine, which cannot run its
+  # arm64 CLI tools. This job runs them on arm64 hardware: five versions, none
+  # skipped. No `shell: bash` (Windows runner). Dependencies: only what the two
+  # scripts import, no install scripts. See change: bundle-agent-cli-tools (E14).
+  cli-tools-win32-arm64:
+    needs: resolve
+    if: ${{ needs.resolve.outputs.win32_arm64 == 'true' && inputs.source_only_bundle == false }}
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          architecture: arm64
+          cache: ${{ inputs.use_dependency_cache && 'pnpm' || '' }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter "@blackbelt-technology/pi-dashboard-electron"
+
+      - name: Download the CLI tools
+        run: node packages/electron/scripts/download-cli-tools.mjs --platform win32 --arch arm64
+
+      - name: Run the CLI tools
+        run: node packages/electron/scripts/assert-cli-tools.mjs packages/electron/resources/tools --platform win32 --arch arm64 --must-run
 
   build:
     needs: resolve
@@ -1082,6 +1114,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts\assert-packaged-preloads.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Packaged-app check of the agent CLI tools, on every leg: files, licences, header
+      # arch, reported version, macOS minimum. Same source-only guard as "Assert runnable
+      # bundle". Signed macOS builds also compare each tool's team with the app's.
+      # See change: bundle-agent-cli-tools (E13).
+      - name: Assert bundled CLI tools in the packaged app (macOS)
+        # The source-only guard sits in the script: no-bash-on-windows.test.ts reads
+        # only matrix/runner comparisons in an `if:`.
+        if: matrix.platform == 'darwin'
+        shell: bash
+        env:
+          APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.source_only_bundle }}" = "true" ]; then echo "source-only bundle: no CLI tools to check"; exit 0; fi
+          APP_PATH="packages/electron/out/PI-Dashboard-darwin-${{ matrix.arch }}/PI-Dashboard.app"
+          SIGNED=()
+          if [ -n "${SIGNING_KEYCHAIN:-}" ] && [ -n "$APPLE_IDENTITY" ]; then SIGNED=(--app "$APP_PATH"); fi
+          node packages/electron/scripts/assert-cli-tools.mjs "$APP_PATH/Contents/Resources/tools" \
+            --platform darwin --arch ${{ matrix.arch }} ${SIGNED[@]+"${SIGNED[@]}"}
+
+      - name: Assert bundled CLI tools in the packaged app (Linux, Windows)
+        if: ${{ inputs.source_only_bundle == false && matrix.platform != 'darwin' }}
+        run: node packages/electron/scripts/assert-cli-tools.mjs packages/electron/out/PI-Dashboard-${{ matrix.platform }}-${{ matrix.arch }}/resources/tools --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
       - name: Build Windows ZIP and NSIS Setup.exe
         if: matrix.platform == 'win32'

@@ -267,7 +267,8 @@ reg.revoke(added.device.id);
 console.log("minted token=" + (t ? "ok" : "empty") + " identity=ok paired=ok");
 '@
     Push-Location $repo
-    $mintOut = & npx tsx $mintPath 2>&1
+    # Not npx: npm 11.21 (Node 26.14) on Windows resolves .bin shim targets against cwd.
+    $mintOut = & node --import tsx $mintPath 2>&1
     $mintCode = $LASTEXITCODE
     Pop-Location
     Remove-Item $mintPath -Force -ErrorAction SilentlyContinue

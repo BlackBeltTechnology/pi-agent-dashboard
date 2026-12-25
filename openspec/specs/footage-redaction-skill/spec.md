@@ -12,7 +12,7 @@ The skill SHALL provide a redaction script invoked as `<in> <out> --spec <json>`
 - `delogo[] {x, y, w, h, from, to}` with times in seconds;
 - `blur_when[] {x, y, w, h, detect {x, y, w, h, rgb[3], tol, min_ratio}, pad_s}`.
 
-All box coordinates (`delogo`, `blur_when` target and detect boxes) SHALL be in source-frame pixels, before crop and scale, on the untrimmed source timeline; the script shifts every time window by `trim.from`. The filter order SHALL be: trim → delogo → blur → crop → speed → fps → encode. The script SHALL depend only on the Python standard library and ffmpeg/ffprobe, so it needs no venv.
+All box coordinates (`delogo`, `blur_when` target and detect boxes) SHALL be in source-frame pixels, before crop and scale, on the untrimmed source timeline; the script shifts every time window by `trim.from`. The filter order SHALL be: trim → delogo → blur → crop → speed → fps → encode. The script SHALL depend only on Node.js, the `tsx` runner that `npx` provides, and ffmpeg/ffprobe. It SHALL NOT need Python or any npm dependency of the skill package.
 
 Every numeric field SHALL be finite and non-negative. In addition:
 - `rgb` SHALL be three integers from 0 to 255;
@@ -37,6 +37,10 @@ Every numeric field SHALL be finite and non-negative. In addition:
 - **WHEN** a 1920×1080 input is processed with `crop {top: 100, bottom: 80}`
 - **THEN** the output is 1920×900
 
+#### Scenario: Host without Python
+- **WHEN** the script runs from an installed package with no `python3` on `PATH`
+- **THEN** it redacts the clip and exits 0
+
 ### Requirement: Conditional blur follows a detected UI element
 For each `blur_when` entry, the script SHALL sample the detect box every 0.25 s. The detect box is active when the ratio of pixels within `tol` of `rgb` is at least `min_ratio`. Active samples SHALL be merged into intervals padded by `pad_s`, and the blur SHALL be enabled only within those intervals.
 
@@ -55,6 +59,14 @@ When a `blur_when` entry resolves to no active window, the script SHALL print a 
 #### Scenario: ffmpeg failure leaves no partial output
 - **WHEN** ffmpeg fails mid-encode
 - **THEN** no file exists at the output path
+
+#### Scenario: Interrupted encode leaves no partial output
+- **WHEN** the script is interrupted while ffmpeg is encoding
+- **THEN** ffmpeg has exited, the script exits non-zero, and neither the output file nor the temporary file remains
+
+#### Scenario: Long clip is sampled completely
+- **WHEN** the detection pass of a clip produces more than 1 MB of raw frames
+- **THEN** every sample is evaluated and a detector active only near the end still produces a blur window
 
 ### Requirement: Safe process invocation and dry run
 The script SHALL invoke ffmpeg with an argument vector, never through a shell. `--dry-run` SHALL print the resolved blur windows and the complete filter graph without writing output.

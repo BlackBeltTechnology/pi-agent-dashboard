@@ -75,22 +75,30 @@ The Electron app SHALL resolve a single `LaunchSource` per launch via a pure res
 
 ### Requirement: Source-only bundle launch dialog
 
-The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledServerMissingError` and show a dialog titled "PI Dashboard — Source-Only Build" that states the cause and offers "Open Releases Page" and "Close". The first button SHALL open the existing `RELEASES_URL` through `safeOpenExternal`. After the dialog closes the app SHALL quit.
+The Electron main process SHALL handle `SourceOnlyBundleError` before `BundledServerMissingError` and show a dialog titled "PI Dashboard — Source-Only Build" that states the cause and offers "Open Releases Page" and "Close". The first button SHALL open the existing `RELEASES_URL` through the same scheme allowlist as `safeOpenExternal`. After the dialog closes, and after any browser hand-off has settled, the app SHALL quit.
 
 #### Scenario: Dialog content
 
 - **WHEN** startup fails with `SourceOnlyBundleError`
-- **THEN** the dialog SHALL be shown with `type: "error"`, title "PI Dashboard — Source-Only Build", the error message as `message`, and a `detail` naming `RELEASES_URL` and the fix (rebuild without `--source-only`, or download a release from the Releases page)
+- **THEN** the dialog SHALL be shown with `type: "error"`, title "PI Dashboard — Source-Only Build", `message` "This build cannot start the dashboard", and a `detail` naming the cause (packaged with `--source-only`, dependencies missing), the fix (download a release, or rebuild without `--source-only`) and `RELEASES_URL`
+- **AND** `detail` SHALL end with `Bundled: <bundledAt>` when `bundledAt` is known, and SHALL omit that line when it is `null`
 - **AND** buttons SHALL be `["Open Releases Page", "Close"]` with `defaultId: 0` and `cancelId: 1`
 - **AND** the "Bundled Server Missing / Reinstall" dialog SHALL NOT be shown
+- **AND** the error message SHALL be appended to the dashboard log with the `[launch-source]` prefix
 
 #### Scenario: Open Releases Page
 
 - **WHEN** the user picks "Open Releases Page"
-- **THEN** `RELEASES_URL` from `packages/electron/src/lib/update-dialogs.ts` SHALL be opened via `safeOpenExternal`
-- **AND** the app SHALL quit afterwards
+- **THEN** `RELEASES_URL` from `packages/electron/src/lib/update-dialogs.ts` SHALL be opened through the scheme allowlist
+- **AND** the app SHALL quit only after the open request has settled, whether it succeeded or failed
 
 #### Scenario: Close
 
 - **WHEN** the user picks "Close" or dismisses the dialog
 - **THEN** no URL SHALL be opened AND the app SHALL quit
+
+#### Scenario: Launch outside startup
+
+- **WHEN** a server launch after startup (loading page, tray, owned-server restart) fails with `SourceOnlyBundleError`
+- **THEN** the failure message SHALL be the error message, which SHALL name the cause and the fix (download a release, or rebuild without `--source-only`)
+- **AND** the startup dialog SHALL NOT be shown and the app SHALL keep running

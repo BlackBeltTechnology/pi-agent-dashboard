@@ -482,28 +482,33 @@ The `configured` field SHALL be present only on `hasHook: false` responses; it S
 
 ### Requirement: Worktree init endpoint
 
-The server SHALL expose `POST /api/git/worktree/init` (localhost-only) running the declared hook for a checkout. Request body carries `cwd`, optional `requestId` for progress streaming, and optional `confirmHash` to record trust.
+The server SHALL expose `POST /api/git/worktree/init` (localhost-only) running the declared hook for a checkout. Request body carries `cwd` and optional `requestId` for progress streaming. The endpoint SHALL NOT record trust: trust is recorded only over WebSocket (`worktree-init-hook`).
 
 The endpoint SHALL:
-1. Validate `cwd`; `readInitHook(repoRoot)`. When no hook → `{ success: true, data: { ran: false, skippedReason: "no_hook" } }`.
-2. Compute `hash(hook)`. When `confirmHash` matches, `recordTrust(repoRoot, hash)` before proceeding.
-3. When `repoRoot + hash` is not trusted, respond `{ success: false, code: "init_untrusted", data: { hook } }` WITHOUT executing.
+1. Validate `cwd`. When `confirmHash` is present with any value, respond 400 `{ success: false, code: "confirm_over_ws" }` before hook lookup, recording and running nothing. Then `readInitHook(repoRoot)`. When no hook → `{ success: true, data: { ran: false, skippedReason: "no_hook" } }`.
+2. Compute `hash(hook)`.
+3. When `repoRoot + hash` is not trusted, respond `{ success: false, code: "init_untrusted", data: { hook, hash } }` WITHOUT executing.
 4. When trusted, run the hook (script or detached agent), invalidate the gate cache for the checkout, stream `worktree_init_progress` to the requesting browser (when `requestId` + registry present), and respond with the run result.
 
-Stable codes: `init_untrusted`, `init_failed`, `no_hook`.
+Stable codes: `confirm_over_ws`, `init_untrusted`, `init_failed`, `no_hook`.
 
 #### Scenario: Untrusted run returns confirm payload
 
-- **WHEN** `POST /api/git/worktree/init` is called for an untrusted hook with no matching `confirmHash`
+- **WHEN** `POST /api/git/worktree/init` is called for an untrusted hook without `confirmHash`
 - **THEN** the hook SHALL NOT execute
-- **AND** the response SHALL be `{ success: false, code: "init_untrusted", data: { hook } }`
+- **AND** the response SHALL be `{ success: false, code: "init_untrusted", data: { hook, hash } }`
+
+#### Scenario: Confirm over HTTP is refused
+
+- **WHEN** the request for a valid `cwd` includes `confirmHash`, whether it equals the current hook hash, differs from it, or is empty or `null`
+- **THEN** the response SHALL be 400 with code `confirm_over_ws`
+- **AND** no trust SHALL be recorded and no hook SHALL run, even when the hook is already trusted
 
 #### Scenario: Confirm then run
 
-- **WHEN** the request includes `confirmHash` equal to the current hook hash
-- **THEN** the server SHALL record trust
-- **AND** SHALL execute the hook
-- **AND** SHALL respond with the run result
+- **GIVEN** the hook was trusted through `worktree_init_confirm`
+- **WHEN** the endpoint is called without `confirmHash`
+- **THEN** it SHALL execute the hook and respond with the run result
 
 #### Scenario: Script hook success
 

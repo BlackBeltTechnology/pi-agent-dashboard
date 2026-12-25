@@ -7,6 +7,7 @@
   "Pair a phone by scanning a QR; OAuth login (GitHub, Google, Keycloak, OIDC) with an allowlist": "network-access-settings",
   "Native app for macOS/Windows/Linux with setup wizard — no Node install needed": "desktop-app-tour",
   "Tray icon, auto-update, window state, built-in Doctor diagnostics": "desktop-app-tour",
+  "pi sessions on the host can use ripgrep, fd, jq and uv without installing them; your own copies on `PATH` run first": "desktop-app-tour",
   "Connect to a remote or Docker-hosted dashboard instead of running locally": "desktop-app-tour",
   "**Flows**: visual dashboard of multi-agent flows — agent cards, graph, live progress, abort, autonomous mode": "inspect-flows",
   "**Automations**: trigger sessions on a cron schedule or when a file appears": "automations",

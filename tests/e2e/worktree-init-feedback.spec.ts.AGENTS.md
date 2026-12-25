@@ -5,3 +5,5 @@ Playwright E2E for friendly worktree-init feedback (Level 1, change: friendlier-
 Test 1 reload is `setThemeMode(page,"light")`; adds #F3 (running banner text ≥4.5:1, spinner ≥3:1, ghost colour = region, "Initialized" on info rung, banner detaches). Adds `F4` after S15 (error rung ≥4.5:1, log `<pre>` = `--text-secondary` on `--bg-code`, toggle inherits, Retry own row; dialog answered only if shown). See change: fix-folder-card-pill-contrast.
 
 Adds stubbed-run scenarios on `/fixtures/kb-parent` (rehydration stub + injected `worktree_init_progress`/`worktree_init_failed` frames, long line + unbroken path): E6 running chip fits at 320/390/desktop, E7 failed chip wraps at 320/390, E8 Retry 44/32 px, Q1 `--text-secondary` body copy ≥4.5:1 in base/tokyo-night/catppuccin light. #F3 ghost colour now = `--text-secondary`. See change: fix-worktree-init-chip-overflow.
+
+Prompt test ids `hook-session` / `hook-always` / `hook-never`. S14 also asserts (#F11): page sends `worktree_init_confirm`, no `POST /init` body carries `confirmHash`. See change: worktree-init-confirm-over-ws.
