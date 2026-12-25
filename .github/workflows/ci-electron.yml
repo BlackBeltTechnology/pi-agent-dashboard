@@ -53,7 +53,7 @@ jobs:
       sha7:        ${{ steps.slug.outputs.sha7 }}
       branch_slug: ${{ steps.slug.outputs.branch_slug }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 

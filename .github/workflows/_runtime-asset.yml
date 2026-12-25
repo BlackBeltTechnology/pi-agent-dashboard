@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: ${{ inputs.registry_url != '' && 60 || 45 }}
     steps:
       # Root = the asset tree: a pristine inputs.ref checkout in both modes.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
@@ -64,13 +64,13 @@ jobs:
       # and pnpm-lock.yaml, so it never runs in the asset tree.
       - name: Check out the publisher tree (rehearsal)
         if: inputs.registry_url != ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           path: pub
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
         with:
           # Bundled Electron Node major (packages/electron/scripts/_node-version.sh):
           # the consumer installs the runtime under that Node.
@@ -142,7 +142,7 @@ jobs:
       # github-release `electron-*/**/*` glob attaches it.
       - name: Upload runtime asset (release)
         if: inputs.registry_url == ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: electron-runtime-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist-runtime/*
