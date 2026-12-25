@@ -117,6 +117,7 @@ export const WS_MESSAGE_TIERS: Readonly<Record<string, Tier>> = {
   plugin_config_write: "operate",
   provision_response: "operate",
   rename_terminal: "operate",
+  worktree_init_confirm: "operate",
 };
 
 /** Live dev-server preview (`/live/*` HTTP proxy + WS upgrade). */

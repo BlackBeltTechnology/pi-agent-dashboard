@@ -1877,6 +1877,7 @@ Init:
 - `startWorktreeInit` in `git-worktree/start-worktree-init.ts`. Also used by `POST /api/git/worktree/init`.
 - Failed → `init_failed`. No spawn. Worktree kept.
 - Untrusted hook → never run. Spawn proceeds. Init stays pending.
+- Trust grant over WS `worktree_init_confirm` only (operator socket + `operate` tier). HTTP `confirmHash` → 400 `confirm_over_ws`. See Pi trust mirror. See change: worktree-init-confirm-over-ws.
 - `already_running` → `awaitInitRun` polls registry.
 - Server-side trigger. Browser-side twin: `auto-init-worktree.ts`.
 
@@ -4678,7 +4679,8 @@ flowchart TD
 **Routes / WS.**
 - `GET /api/access/pi-trust`: `config`, `agentDir`, `piEntries`, `effective`, `entries`, `ignored` (reason + label), `sourcesNotInstalled`.
 - `PUT /api/access/pi-trust/choice` `{sourceKind, folder, choice: boolean|null}`.
-- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`. `POST /api/git/worktree/init` accepts `piTrust?`.
+- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`.
+- Worktree-init trust recorded over WebSocket only. `worktree_init_confirm` on operator socket (live prompt capability + `operate` tier); handler `packages/server/src/git-worktree/worktree-init-confirm.ts`, wired in `server.ts`. `POST /api/git/worktree/init` answers 400 `confirm_over_ws` whenever `confirmHash !== undefined` (incl `null` and `""`), after `cwd` validation, before hook lookup. Run-only callers send no hash; route stays tier `control`. `control` can run a trusted hook, cannot trust one. Rejected: require `X-Pi-Grant-Channel` on HTTP (client sends same-origin only; cross-origin shell + zrok lose prompt); ignore `confirmHash` (old tab loops prompt with no explanation); keep confirm at `control` (makes arbitrary repo shell easier to approve than folder grant). See change: worktree-init-confirm-over-ws.
 
 **MCP.** Effective view adds `trustSource`, `trustCoverInteractive`. Dashboard-only trust → project servers active, live state `not-checked-by-pi` + note. Config-writer global-write name collisions keep pi-only predicate (dashboard trust never changes them).
 
@@ -7161,6 +7163,21 @@ Residuals: process cwd searched first by `where.exe`. User pi `shellPath` wins f
 - Re-verify on pi version bump.
 
 See change: fix-windows-bundled-bash-exe.
+
+### Bundled CLI tools on session PATH (last)
+
+Desktop app ships `rg`, `fd`, `jq`, `uv`, `uvx` in `<resources>/tools/bin`. Pins in `packages/electron/scripts/_cli-tools.json`.
+
+- `buildSpawnEnv` (`packages/server/src/spawn-process/process-manager.ts`) sets `PI_DASHBOARD_TOOLS_DIR` for `headless` and `wt` spawns. Deletes variable for every other case.
+- tmux: variable travels only in per-window `-e` list of `buildTmuxCommand`. Dedicated parameter, always present. Empty value cancels stale one. Absent from tmux command's own env. `new-session -e` stores value in tmux session environment, so same command chains `set-environment -u`: panes opened by hand do not inherit it.
+- WSL: always empty.
+- Bridge extension calls `appendBundledTools(process.env)` at load, after activation check, before pi looks for `rg`/`fd`. Pi downloads nothing.
+- Folder appended LAST on `PATH`: user's own copy wins. Bundled git goes FIRST on Windows because pi needs known shell; these tools have no such need.
+- Dashboard server calls `removeBundledTools(process.env)` in `cmdStart` and `cmdForeground` (`packages/server/src/cli.ts`). Server started from session, terminals, ACP agents do not get folder.
+- `/api/grep` uses host `rg` first, bundled `rg` second, built-in scan third.
+- Rejected: append in `ToolResolver.buildSpawnEnv`. Reaches server, terminals, WSL; misses panes of older tmux server.
+
+See change: bundle-agent-cli-tools.
 
 ### Session spawn dispatch
 

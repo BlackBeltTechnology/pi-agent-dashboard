@@ -55,6 +55,7 @@ import {
 // GO/NO-GO for the OS-keychain binding (pure; fixture-tested). See change: encrypt-credentials-at-rest (D5, E88).
 import { checkKeyringBundle, codesignVerify } from "./assert-keyring-bundle.mjs";
 import { rewriteBundledManifest } from "./lib/bundled-manifest.mjs";
+import { resolveToolsArch } from "./lib/cli-tools.mjs";
 import { dropWorkspaceCopies, pruneBundle } from "./lib/prune-bundle.mjs";
 import {
   auditInstalledTree,
@@ -517,6 +518,23 @@ if (resolveTargetPlatformForGit() === "win32") {
     process.exit(1);
   }
   console.log(`  bundled git OK — git.exe + usr/bin/sh.exe + usr/bin/bash.exe + ${libDir}/ + license present`);
+}
+
+// ── Bundle the agent CLI tools (rg, fd, jq, uv) — every target ───────────
+// Download into resources/tools/ + GO/NO-GO. Arch follows the installer target
+// (GIT_TARGET_ARCH first), not the emulated server's on Windows arm64.
+// See change: bundle-agent-cli-tools.
+{
+  const target = ["--platform", resolveTargetPlatformForGit(), "--arch", resolveToolsArch()];
+  for (const args of [
+    [path.join(__dirname, "download-cli-tools.mjs"), ...target],
+    [path.join(__dirname, "assert-cli-tools.mjs"), path.join(ELECTRON_DIR, "resources", "tools"), ...target],
+  ]) {
+    if (spawnSync(process.execPath, args, { stdio: "inherit" }).status !== 0) {
+      console.error(`\u2717 ${path.basename(args[0])} failed \u2014 bundled CLI tools GO/NO-GO failed`);
+      process.exit(1);
+    }
+  }
 }
 
 // ── strip __tests__ from workspace source ────────────────────────────────

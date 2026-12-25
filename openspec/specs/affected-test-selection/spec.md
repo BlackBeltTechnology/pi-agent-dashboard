@@ -219,7 +219,7 @@ When the selector cannot compute a selection, the result SHALL be mode `full` wi
 - **THEN** the mode SHALL be `full` and the reason SHALL name the ref
 
 ### Requirement: Every shard proves it ran what it was assigned
-Each unit shard, the real-process job, the packaging-scenarios job, the macOS and Windows pool jobs, and the nightly budget job SHALL compare the test files its vitest run actually executed against the files the selector assigned to it. It SHALL fail when any assigned file did not execute. The budget job SHALL also fail when an assigned file reports no executed case or any skipped case, so that an environment gate cannot turn a budget file into a silent pass. Every job SHALL apply that same strict rule to any assigned file on the checked-in environment-gated list (the pytest wrappers and the Blender real-runtime suites). A shard with no assigned files SHALL skip vitest and succeed. The budget job SHALL instead run vitest also when no file is assigned to it, so that it always uploads a report and an empty lane is green.
+Each unit shard, the real-process job, the packaging-scenarios job, the macOS and Windows pool jobs, and the nightly budget job SHALL compare the test files its vitest run actually executed against the files the selector assigned to it. It SHALL fail when any assigned file did not execute. The budget job SHALL also fail when an assigned file reports no executed case or any skipped case, so that an environment gate cannot turn a budget file into a silent pass. Every job SHALL apply that same strict rule to any assigned file on the checked-in environment-gated list (the pytest wrappers, the footage-redaction suite and the Blender real-runtime suites). A shard with no assigned files SHALL skip vitest and succeed. The budget job SHALL instead run vitest also when no file is assigned to it, so that it always uploads a report and an empty lane is green.
 
 #### Scenario: Path mismatch is caught
 - **WHEN** an assigned file does not match vitest's collected file (e.g. a path-form mismatch)
@@ -245,6 +245,10 @@ Each unit shard, the real-process job, the packaging-scenarios job, the macOS an
 #### Scenario: A skipped pytest wrapper fails its shard
 - **WHEN** a pytest wrapper is assigned to a unit shard and it skips
 - **THEN** the shard SHALL fail naming the wrapper
+
+#### Scenario: A skipped footage-redaction encode fails its shard
+- **WHEN** the footage-redaction suite is assigned to a unit shard and its real-encode case skips because ffmpeg is missing
+- **THEN** the shard SHALL fail naming the suite
 
 ### Requirement: Maintainers can force a full run
 A pull request carrying the label `ci:full` when a commit is pushed to it SHALL run in `full` mode. A `workflow_dispatch` run of the CI workflow SHALL always run in `full` mode. The `ci:full` label path SHALL pass the pull request's base (`--base` with `--merge-base`) to the selector, which SHALL resolve the diff in `full` mode when `--base` is given, so slow-tier files the pull request edits are selected; a diff that cannot be resolved makes the selection failure-forced (fail open). A `workflow_dispatch` run SHALL pass `--include-slow-tier`.

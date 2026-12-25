@@ -5,5 +5,5 @@
  "packages/document-converter/src/__tests__/pytest-engine.test.ts",
  "packages/music-production/src/__tests__/pytest-quick-tier.test.ts",
  "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts",
- "packages/video-production/src/__tests__/pytest-redaction.test.ts"
+ "packages/video-production/src/__tests__/footage-redaction.test.ts"
 ]

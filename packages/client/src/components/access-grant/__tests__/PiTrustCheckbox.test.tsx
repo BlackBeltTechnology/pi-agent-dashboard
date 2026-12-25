@@ -10,11 +10,14 @@ import type { GrantRequestMessage } from "@blackbelt-technology/pi-dashboard-sha
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorktreeInitHook } from "../../../lib/git/git-api.js";
+import { initApproval } from "../../../lib/git/worktree-init-approval.js";
 import { __resetInitBusForTests } from "../../../lib/git/worktree-init-bus.js";
 import { initStore } from "../../../lib/git/worktree-init-store.js";
+import { connectFakeInitConfirmSocket, type FakeInitConfirmSocket } from "../../../test-support/fake-init-confirm-socket.js";
 import { AddFoldersDialog } from "../../workspace/AddFoldersDialog.js";
 import { PinDirectoryDialog } from "../../workspace/PinDirectoryDialog.js";
 import { WorktreeInitButton } from "../../worktree/WorktreeInitButton.js";
+import { WorktreeInitPromptHost } from "../../worktree/WorktreeInitPromptHost.js";
 import { GrantPromptDialog } from "../GrantPromptDialog.js";
 
 const { fetchWorktreeInitStatus, runWorktreeInit } = vi.hoisted(() => ({
@@ -27,11 +30,15 @@ vi.mock("../../../lib/git/git-api.js", async () => {
 });
 
 // Default settings: every config read fails closed to the shipped defaults.
+let socket: FakeInitConfirmSocket;
 beforeEach(() => {
+  socket = connectFakeInitConfirmSocket({ autoOk: true });
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: {} }) })));
 });
 afterEach(() => {
   cleanup();
+  initApproval.reset();
+  socket.disconnect();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   initStore.__resetForTests();
@@ -53,7 +60,7 @@ describe("#F1 per-entry pi-trust checkbox", () => {
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "h1" })
       .mockResolvedValueOnce({ ok: true, ran: true, durationMs: 1 });
-    render(<WorktreeInitButton cwd="/repo" />);
+    render(<><WorktreeInitButton cwd="/repo" /><WorktreeInitPromptHost /></>);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
     await waitFor(() => screen.getByTestId("hook-dialog"));
@@ -62,7 +69,7 @@ describe("#F1 per-entry pi-trust checkbox", () => {
     fireEvent.click(sw);
     fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h1", scope: "project", piTrust: true });
+    expect(socket.sent).toEqual([expect.objectContaining({ hash: "h1", scope: "project", piTrust: true })]);
   });
 
   it("19.120 AE120 pin dialog: the 'Trust this folder' switch is off by default", async () => {
@@ -110,7 +117,7 @@ describe("#F2 setup-script prompt: the 'Trust this folder' switch is off every t
     runWorktreeInit
       .mockResolvedValueOnce({ ok: false, untrusted: true, hook, hash: "h2" })
       .mockResolvedValueOnce({ ok: true, ran: true, durationMs: 1 });
-    render(<WorktreeInitButton cwd="/repo" />);
+    render(<><WorktreeInitButton cwd="/repo" /><WorktreeInitPromptHost /></>);
     await waitFor(() => screen.getByTestId("worktree-init-btn"));
     fireEvent.click(screen.getByTestId("worktree-init-btn"));
     await waitFor(() => screen.getByTestId("hook-dialog"));
@@ -124,6 +131,6 @@ describe("#F2 setup-script prompt: the 'Trust this folder' switch is off every t
     fireEvent.click(sw);
     fireEvent.click(screen.getByTestId("hook-always"));
     await waitFor(() => expect(runWorktreeInit).toHaveBeenCalledTimes(2));
-    expect(runWorktreeInit.mock.calls[1][0]).toMatchObject({ confirmHash: "h2", scope: "project", piTrust: true });
+    expect(socket.sent).toEqual([expect.objectContaining({ hash: "h2", scope: "project", piTrust: true })]);
   });
 });

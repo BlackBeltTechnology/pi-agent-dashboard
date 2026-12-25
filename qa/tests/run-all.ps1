@@ -12,6 +12,7 @@ $tests = @(
     "10-bundled-git.ps1",   # bundled dugite-native git+sh present + runnable. See change: embed-git-bash-on-windows.
     "12-openspec-shim.ps1",   # extensionless openspec shim resolves via Git Bash, no node on PATH. See change: provision-openspec-cli-in-sessions.
     "16-windows-path-casing.ps1",   # stub tool on inherited `Path` resolves via /api/tools (#720). See change: fix-windows-path-env-key-casing.
+    "20-bundled-cli-tools.ps1",   # packaged app sessions find rg/fd/uv; an earlier jq wins (#E32). SKIPs without a packaged app. See change: bundle-agent-cli-tools.
     "22-worktree-separator.ps1",   # `.worktrees/` entries classify in-tree on `\` separators. See change: manage-worktrees-filter-cleanup.
     "32-origin-gate.ps1"   # header-less mutation allowed, cross-site mutation 403 (#X5). See change: fix-ws-origin-cswsh.
     "35-plugin-install-load.ps1"   # clean prefix: discovery non-empty + browser enabled + no load error + no path outside the prefix (#X7–#X11). See change: fix-browser-plugin-vendor-specifier-resolution.

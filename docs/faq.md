@@ -3898,7 +3898,7 @@ Enable Settings → Sessions → "Initialize on worktree". Default off.
 
 After worktree spawn, trusted `worktreeInit` hook auto-runs when `needsInit` true.
 
-Untrusted hook → no auto-run. Use manual Initialize button (grants TOFU trust first).
+Untrusted hook → no auto-run. Manual Initialize opens approval prompt; confirm records TOFU trust over WebSocket then starts run. Trust grant needs operator socket + `operate` tier.
 
 Pref stored in `preferences.json` key `autoInitWorktreeOnSpawn`.
 
@@ -3911,6 +3911,8 @@ kb build step mandatory. `packages/kb/dist/` gitignored, no prepare script → `
 Gate covers all restored assets: `node_modules` + `.pi/skills/openspec-explore` + `.pi/dashboard/kb/index.db`. Gate must test every asset run restores, else run silently skipped.
 
 Editing `worktreeInit` rehashes hook → next run re-prompts TOFU trust.
+
+Trust recorded over WebSocket only (`worktree_init_confirm`, operator socket + `operate` tier). HTTP `POST /api/git/worktree/init` with `confirmHash` answers 400 `confirm_over_ws`; run-only callers send no hash. `control` can run a trusted hook, cannot trust one. Scripts/MCP: trust hook once in dashboard, then call endpoint without hash. See change: worktree-init-confirm-over-ws.
 
 Cross-refs:
 - packages/client/src/lib/auto-init-worktree.ts
@@ -3939,7 +3941,7 @@ Boot/refresh: client fetches `GET /api/git/worktree/active-inits`, rehydrates co
 
 Concurrent runs (N worktrees at once) collapse into one corner stack: header `Initializing N worktrees · M done · K failed` over ≤4 rows (`+N more` overflow). Any failed row holds it open.
 
-Manual control distinguishes label: `needsInit:true` → "Initialize"; `needsInit:false && trusted:false` (hook edited after last trust) → "Review & trust changes" (grants trust without re-running).
+Manual control distinguishes label: `needsInit:true` → "Initialize"; `needsInit:false && trusted:false` (hook edited after last trust) → "Review & trust changes" (opens approval prompt; confirm records trust without re-running).
 
 Cross-refs:
 - packages/server/src/worktree-init-registry.ts

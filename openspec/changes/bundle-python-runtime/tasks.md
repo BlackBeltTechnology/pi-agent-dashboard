@@ -2,13 +2,13 @@
 
 - [ ] 1.1 Confirm uv `UV_PYTHON_INSTALL_MIRROR` `file://` layout against real per-triple python-build-standalone tarballs; if layout can't be matched, adopt the self-extract + `uv venv --python <path>` fallback (design D2 / test-plan #9)
 - [ ] 1.2 Record the standalone interpreter's per-platform on-disk layout: bindir (`bin` vs `Scripts`/root `python.exe`) and `cacert.pem` path (feeds D8/#10, tasks 3.x/6.x)
-- [ ] 1.3 Pin uv version + interpreter version in `_python-version.json` with per-triple sha256
+- [ ] 1.3 Pin the interpreter version in `_python-version.json` with per-triple sha256 (`uv` is pinned in `_cli-tools.json`, change `bundle-agent-cli-tools`)
 
 ## 2. Build-time bundling
 
-- [ ] 2.1 Add `download-python.mjs` (sha256 verify + extract into `resources/python-dist/`, `resources/uv/`), mirroring `download-git-windows.mjs`
+- [ ] 2.1 Add `download-python.mjs` (sha256 verify + extract into `resources/python-dist/`), mirroring `download-git-windows.mjs`
 - [ ] 2.2 Wire the download + GO/NO-GO assert block into `bundle-server.mjs` (per-arch, same idiom as node-pty/koffi/git GO/NO-GO)
-- [ ] 2.3 Emit `THIRD-PARTY-LICENSE.txt` for uv + python-build-standalone (mirror bundled-git `writeLicense`)
+- [ ] 2.3 Emit `THIRD-PARTY-LICENSE.txt` for python-build-standalone (mirror bundled-git `writeLicense`)
 
 ## 3. Runtime source-selection seam
 
@@ -19,7 +19,7 @@
 
 ## 4. Materialization module
 
-- [ ] 4.1 `materializePyEnv()` — eager non-blocking on boot, single-flight memoized promise, atomic tmp/versioned-dir writes (D5)
+- [ ] 4.1 `materializePyEnv()` — runs `resources/tools/bin/uv` (`uv.exe` on Windows); eager non-blocking on boot, single-flight memoized promise, atomic tmp/versioned-dir writes (D5)
 - [ ] 4.2 `py-base` build: `uv venv --link-mode copy` + `uv pip install --require-hashes -r requirements.txt` (small pinned starter set); UV_* confined to this subprocess only (#12)
 - [ ] 4.3 `py-overlay` build: `uv venv --system-site-packages` → py-base; versioned dir `py-overlay-<stamp>/` + repoint-not-rename for Win-safe rebuild (#7)
 - [ ] 4.4 `.py-stamp` runtime freshness (interpreter version); mismatch → rebuild base+overlay (distinct from build `.bundle-stamp`, #4)
@@ -33,14 +33,14 @@
 
 ## 6. Tests — edge-case (folded from test-plan.md)
 
-- [ ] 6.1 (test-plan #E1) per-arch bundle content — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: build for triple T · bundle completes · `resources/uv/`+`resources/python-dist/` have T's artifacts and no other triple [electron]
+- [ ] 6.1 (test-plan #E1) per-arch bundle content — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: build for triple T · bundle completes · `resources/tools/bin/uv` (`uv.exe` on Windows)+`resources/python-dist/` have T's artifacts and no other triple [electron]
 - [ ] 6.2 (test-plan #E2) bare interpreter runnable cold — see `qa/tests/10-bundled-git.sh`. Triple: extracted bundle, no network/materialize · invoke interpreter `--version` · prints version, exit 0, zero network [L2]
 - [ ] 6.3 (test-plan #E3) checksum mismatch aborts — see `packages/electron/src/__tests__/docker-make-windows-bundle.test.ts`. Triple: wrong-sha256 tarball · download+verify · abort pre-extract, exit≠0 [L1]
 - [ ] 6.4 (test-plan #E4) GO/NO-GO missing triple — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: bundle missing required triple · GO/NO-GO · exit≠0 names triple [L1]
 - [ ] 6.5 (test-plan #E5) default=bundled all platforms — see `packages/shared/src/__tests__/platform-git.test.ts`. Triple: `pythonSource` unset, {darwin,linux,win32} · `selectPythonSource()` · `bundled` on all three [L1]
 - [ ] 6.6 (test-plan #E6) host opt-in — see `packages/shared/src/__tests__/platform-git.test.ts`. Triple: `pythonSource=host`, host python present · `selectPythonSource()` · `host`, no bundled prepend [L1]
 - [ ] 6.7 (test-plan #E7) per-platform bindir — see `packages/shared/src/__tests__/ensure-bundled-git.test.ts`. Triple: root R, win32 vs posix · `resolveVenvBinDir(R)` · `R/Scripts` vs `R/bin` [L1]
-- [ ] 6.8 (test-plan #E8) THIRD-PARTY license present — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: python bundled · inspect tree · license covers uv+pbs [electron]
+- [ ] 6.8 (test-plan #E8) THIRD-PARTY license present — see `packages/electron/src/__tests__/build-config-parity.test.ts`. Triple: python bundled · inspect tree · license covers pbs [electron]
 - [ ] 6.9 (test-plan #E9) Doctor readout — see `packages/shared/src/__tests__/platform-git.test.ts`. Triple: bundled python active · `getPythonSourceReadout()` · reports version/stamp/baseline/pip-reachability [L1]
 
 ## 7. Tests — state / lifecycle (folded)

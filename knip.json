@@ -11,7 +11,6 @@
     "examples/**",
     "**/__tests__/fixtures/**",
     "packages/pi-forms-bpmn/.pi/skills/**",
-    "packages/skap/.pi/skills/**",
     "**/.pi/skills/**/assets/**",
     "packages/browser-plugin/src/server/relay/vendor/**",
     "packages/server/vendor/**",
@@ -1034,6 +1033,16 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/skap": {
+      "entry": [
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}",
+        ".pi/skills/skap/scripts/*.ts"
+      ]
+    },
     "packages/video-production": {
       "entry": [
         "src/bin/veo.ts",
@@ -1041,7 +1050,8 @@
         "**/__tests__/**/*.test.{ts,tsx}"
       ],
       "project": [
-        "src/**/*.{ts,tsx,mjs}"
+        "src/**/*.{ts,tsx,mjs}",
+        ".pi/skills/footage-redaction/scripts/*.ts"
       ]
     },
     "packages/video-transcription": {

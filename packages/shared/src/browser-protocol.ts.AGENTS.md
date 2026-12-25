@@ -6,3 +6,5 @@ New server→browser frames `PackageQueueStateMessage` (`package_queue_state {ru
 P7: role WS verbs deleted (`RoleSet`/`RolePresetLoad`/`RolePresetSave`/`RolePresetDelete`/`RoleRemove`/`RequestRoles` `BrowserMessage` + union members); no `roles_list` row (plugin frame). See change: extract-roles-from-core (P7, D6).
 
 `VisibleTranscriptsBrowserMessage` (`visible_transcripts`, `sessionIds: string[]`; full on-screen set, opts the connection in to reduced live delivery, no reply). `EventMessage.coalescedFrom?`: lowest `seq` omitted on purpose before this frame; a `seq` jump without it is loss. See change: reduce-live-stream-bandwidth.
+
+`WorktreeInitConfirmMessage` / `WorktreeInitConfirmResultMessage` / `WorktreeInitConfirmCode`: setup-script approval, answered on the asking socket. See change: worktree-init-confirm-over-ws.

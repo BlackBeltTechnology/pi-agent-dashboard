@@ -63,6 +63,7 @@ Files in this directory. One row per source file.
 | `btw-seed.ts` | Pure seed serializer + request sizing for the side thread: `serializeSeed`, `buildBtwRequest`. → see `btw-seed.ts.AGENTS.md` |
 | `canvas-tool.ts` | Registers the `canvas` tool (file/url/server declare; fire-and-forget). → see `canvas-tool.ts.AGENTS.md` |
 | `context-breakdown/` | Pure measurement + wire bounds for the context breakdown view. → see `context-breakdown/AGENTS.md`. See change: add-context-breakdown-view. |
+| `cli-tools-prompt.ts` | System-prompt section `cli_tools`: names runnable rg/fd/jq/uv, looked up once per `session_start`; only with a visible `bash`/`powershell`. Exports `findCliTools`, `buildCliToolsSection`, `registerCliToolsPrompt`. See change: bundle-agent-cli-tools. |
 | `context-window.ts` | Pure bridge resolver `resolveBridgeContextWindow(ctx)` (getContextUsage → modelRegistry.find → ctx.model), `ctxModelString`, `contextWindowField`. See change: authoritative-context-window. |
 | `default-model-apply.ts` | `applyDefaultModel(deps)` → pending model string or `null`. → see `default-model-apply.ts.AGENTS.md` |
 | `command-handler.ts` | Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-handler.ts.AGENTS.md` |

@@ -15,14 +15,14 @@ no rendered-UI surface (Doctor readout data is L1-testable).
 
 | id | requirement | technique | level | disposition | input | trigger | expected observable |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------|
-| E1 | Bundle uv + per-arch interpreter | partition (per-triple) | electron | automated | build for target triple T | bundle step completes | `resources/uv/` has uv for T; `resources/python-dist/` has T's distro and no other triple |
+| E1 | Bundle uv + per-arch interpreter | partition (per-triple) | electron | automated | build for target triple T | bundle step completes | `resources/tools/bin/` has uv for T; `resources/python-dist/` has T's distro and no other triple |
 | E2 | Bare interpreter runnable | BVA (cold) | L2 | automated | freshly extracted bundle, no prior materialize, no network | invoke bundled interpreter `--version` | prints a Python version, exit 0, zero network calls |
 | E3 | sha256 pin | fault (corrupt) | L1 | automated | interpreter tarball with wrong sha256 | download+verify step | build aborts before extraction, exit ≠ 0, checksum-mismatch message |
 | E4 | GO/NO-GO missing triple | decision-table | L1 | automated | bundle output missing interpreter for a required triple | GO/NO-GO assert | exit ≠ 0, message names the missing triple |
 | E5 | Default pythonSource=bundled | decision-table | L1 | automated | `pythonSource` unset, platform ∈ {darwin,linux,win32} | `selectPythonSource()` | returns `bundled` on all three |
 | E6 | Host opt-in | decision-table | L1 | automated | `pythonSource=host`, host python present | `selectPythonSource()` | returns `host`; seam does not prepend bundled env |
 | E7 | Per-platform bindir | partition (os) | L1 | automated | root dir R, platform win32 vs posix | `resolveVenvBinDir(R)` | `R/Scripts` on win32, `R/bin` on posix |
-| E8 | THIRD-PARTY license | presence | electron | automated | Python runtime bundled | inspect resource tree | `THIRD-PARTY-LICENSE.txt` covers uv + python-build-standalone |
+| E8 | THIRD-PARTY license | presence | electron | automated | Python runtime bundled | inspect resource tree | `THIRD-PARTY-LICENSE.txt` covers python-build-standalone |
 | E9 | Doctor readout | partition | L1 | automated | bundled python active | `getPythonSourceReadout()` | reports source+setting, interp version, stamp-match, baseline N/N, pip reachability |
 
 ### Frontend-quirk (state / lifecycle — not UI)

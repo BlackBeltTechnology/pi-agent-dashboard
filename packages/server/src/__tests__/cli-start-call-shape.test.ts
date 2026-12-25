@@ -23,7 +23,7 @@ vi.mock("@blackbelt-technology/pi-dashboard-shared/server-launcher.js", async (o
   launchDashboardServer,
 }));
 
-import { cmdStart } from "../cli.js";
+import { cmdForeground, cmdStart } from "../cli.js";
 import { classifyDashboardPort, type PortClassification } from "../lifecycle/classify-dashboard-port.js";
 import type { ServerConfig } from "../server.js";
 
@@ -73,6 +73,29 @@ describe("pi-dashboard start → launchDashboardServer call shape (E16)", () => 
     expect(arg.starter).toBe("Standalone");
     expect(arg.port).toBe(8123);
     expect(arg).not.toHaveProperty("env");
+  });
+});
+
+// See change: bundle-agent-cli-tools (test-plan E21).
+describe("a server started from a pi session drops the session's CLI tools (E21)", () => {
+  const DIR = "/app/resources/tools/bin";
+  afterEach(() => vi.unstubAllEnvs());
+  const seen = () => ({ PATH: process.env.PATH, tools: process.env.PI_DASHBOARD_TOOLS_DIR });
+
+  it.each(["foreground", "launched"])("%s", async (mode) => {
+    vi.stubEnv("PATH", ["/usr/bin", "/bin", DIR].join(path.delimiter));
+    vi.stubEnv("PI_DASHBOARD_TOOLS_DIR", DIR);
+    let env: ReturnType<typeof seen> | undefined;
+    const observe = async () => {
+      env ??= seen();
+    };
+    if (mode === "foreground") await cmdForeground(config, { runForeground: observe });
+    else {
+      // The port check comes first and may already start a process.
+      await cmdStart(config, mk({ classify: async () => { await observe(); return FREE; } }));
+      expect(launchDashboardServer).toHaveBeenCalled();
+    }
+    expect(env).toEqual({ PATH: ["/usr/bin", "/bin"].join(path.delimiter), tools: undefined });
   });
 });
 

@@ -16,6 +16,7 @@ import * as gitOps from "../git-worktree/git-operations.js";
 import * as worktreeInit from "../git-worktree/worktree-init.js";
 import { hookDefHash } from "../git-worktree/worktree-init.js";
 import * as initErrors from "../git-worktree/worktree-init-errors.js";
+import { recordTrust } from "../git-worktree/worktree-init-trust.js";
 import { registerGitRoutes } from "../routes/git-routes.js";
 
 const KNOWN: string[] = [];
@@ -124,7 +125,8 @@ describe("SE15 — worktree init failure: hint and stderr redacted after mapping
       vi.spyOn(worktreeInit, "runInitHook").mockResolvedValue({ ok: false, code: "init_failed", stderr: rawStderr } as any);
       const rawHint = hintHasPath ? `Check ${join(repo, "node_modules")} and ${outside("y.ts")}` : "Install dependencies first";
       const mapper = vi.spyOn(initErrors, "mapInitStderrToHint").mockReturnValue(rawHint);
-      const res = await post("/api/git/worktree/init", { cwd: repo, confirmHash: hookDefHash(hookDef) });
+      recordTrust(repo, hookDefHash(hookDef));
+      const res = await post("/api/git/worktree/init", { cwd: repo });
       expect(res.statusCode).toBe(500);
       const body = res.json();
       // The mapper sees the RAW text.

@@ -68,7 +68,14 @@ function mapOpenAiEntry(m: Record<string, unknown>): DiscoveredModelRecord | nul
   const caps = isRecord(m.capabilities) ? m.capabilities : undefined;
 
   const advertised: AdvertisedModelMetadata = {};
-  const contextWindow = positiveNumber(m.context_length) ?? positiveNumber(caps?.contextWindow);
+  // `context_length` (OpenRouter-style proxies) first; local OpenAI-compatible
+  // servers publish the served window as `max_model_len` (vLLM, SGLang) and/or
+  // `context_window`, and are otherwise silent about it.
+  const contextWindow =
+    positiveNumber(m.context_length) ??
+    positiveNumber(m.context_window) ??
+    positiveNumber(m.max_model_len) ??
+    positiveNumber(caps?.contextWindow);
   if (contextWindow !== undefined) advertised.contextWindow = contextWindow;
   const maxTokens = positiveNumber(m.max_completion_tokens) ?? positiveNumber(caps?.maxOutput);
   if (maxTokens !== undefined) advertised.maxTokens = maxTokens;
