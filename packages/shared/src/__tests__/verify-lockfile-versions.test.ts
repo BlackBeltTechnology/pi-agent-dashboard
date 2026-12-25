@@ -69,7 +69,8 @@ function scaffold(opts: {
 
 function run(cwd: string): { code: number; out: string } {
 	try {
-		const out = execFileSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8" });
+		// Pipe stderr: inherited, the expected `::error::` lines become CI annotations.
+		const out = execFileSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8", stdio: "pipe" });
 		return { code: 0, out };
 	} catch (err) {
 		const e = err as { status: number; stdout?: string; stderr?: string };

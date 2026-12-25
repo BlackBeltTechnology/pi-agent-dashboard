@@ -6,7 +6,7 @@
 import { BTW_ENTRY_TYPE, type BtwSeedRecord, type BtwTurnRecord } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { BTW_SYSTEM_PROMPT, buildBtwRequest, requestChars } from "../btw-seed.js";
+import { answerReserveTokens, BTW_SYSTEM_PROMPT, buildBtwRequest, requestBoundTokens, requestChars } from "../btw-seed.js";
 import { type BtwHarness, makeBtwHarness } from "./helpers/btw-harness.js";
 
 const MODEL = { provider: "faux", id: "faux-1", api: "faux-api" };
@@ -279,6 +279,30 @@ describe("bounded copy size (E20, E21, E46–E50)", () => {
     expect(over.lastState().thread?.seed.truncated).toBe(true);
     expect(over.chars() / 4).toBeLessThanOrEqual(bound);
     expect(over.chars() / 4).toBeGreaterThan(128000 - 32000);
+  });
+
+  it("a small window keeps room for the question: the reserve is at most half the window (#1415)", async () => {
+    // 8k local model with no advertised output limit → maxTokens is the 16384 fallback.
+    const h = makeBtwHarness({ contextWindow: 8192, maxTokens: 16384 });
+    for (let i = 0; i < 400; i++) h.addMain(i % 2 === 0 ? "user" : "assistant", `LINE-${String(i).padStart(4, "0")} ${"x".repeat(110)}`);
+    h.ctl.hydrate();
+    await h.ask("short question");
+    expect(h.streamSimple).toHaveBeenCalledTimes(1);
+    expect(h.lastState().notice?.code).not.toBe("thread_too_long");
+    expect(h.streamCalls[0].options.maxTokens).toBe(4096);
+    expect(h.chars() / 4).toBeLessThanOrEqual(8192 - 4096);
+    expect(h.firstMessageText()).toContain("LINE-0399");
+  });
+
+  it.each([
+    { contextWindow: 8192, maxTokens: 2048, reserve: 2048 }, // smaller output limit wins
+    { contextWindow: 16383, maxTokens: 16384, reserve: 8191 },
+    { contextWindow: 16384, maxTokens: 16384, reserve: 8192 }, // cap applies from here up
+    { contextWindow: 128000, maxTokens: undefined, reserve: 8192 },
+    { contextWindow: undefined, maxTokens: 16384, reserve: 8192 }, // unknown window → 128k default
+  ])("reserve for window $contextWindow / maxTokens $maxTokens is $reserve, and sizing uses the same value", ({ contextWindow, maxTokens, reserve }) => {
+    expect(answerReserveTokens(contextWindow, maxTokens)).toBe(reserve);
+    expect(requestBoundTokens(contextWindow, maxTokens)).toBe((contextWindow ?? 128000) - reserve);
   });
 
   it("E21/E50: the thread alone exceeds the window — refused, no model request, no turn record, thread unchanged", async () => {

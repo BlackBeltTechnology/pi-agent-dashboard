@@ -19,7 +19,8 @@
 # No space in the -e program: Start-Process joins -ArgumentList unquoted, so a space would
 # split it and node would exit on a syntax error.
 $ErrorActionPreference = "Stop"
-$repo = if ($env:QA_REPO_ROOT) { $env:QA_REPO_ROOT } else { (Get-Location).Path }
+$repo = if ($env:QA_REPO_ROOT) { (Resolve-Path $env:QA_REPO_ROOT).Path } else { (Get-Location).Path }
+Set-Location $repo
 
 Write-Host "=== Test: unattended reclaim is verified and kills on Windows ==="
 
@@ -76,7 +77,8 @@ console.log(JSON.stringify({ phase: "operator", outcome: operator.outcome, goneA
 
   $env:QA_CHILD_PID = "$($child.Id)"
   $env:QA_CHILD2_PID = "$($child2.Id)"
-  $out = & npx tsx $probe 2>&1 | Out-String
+  # Not npx: npm 11.21 (Node 26.14) on Windows resolves .bin shim targets against cwd.
+  $out = & node --import tsx $probe 2>&1 | Out-String
   Write-Host $out
   $lines = $out -split "`n" | Where-Object { $_ -match '^\{"phase"' } | ForEach-Object { $_ | ConvertFrom-Json }
   $unattended = $lines | Where-Object { $_.phase -eq "unattended" } | Select-Object -First 1
