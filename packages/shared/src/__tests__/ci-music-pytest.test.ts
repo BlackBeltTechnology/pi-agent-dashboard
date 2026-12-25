@@ -1,9 +1,9 @@
 /**
- * Repo-lint (#E15, Python half): the quick-tier pytest suites of music-production, video-production
- * footage-redaction and the document-converter engine run as pooled vitest wrappers inside the `unit`
- * shards, not in a `music-pytest` job. A shard installs uv + ffmpeg (and restores the uv cache) only when it
- * runs a `pytest-*.test.ts` wrapper or the selection is unenumerated, and requires the toolchain
- * (`PI_PYTEST_REQUIRED=1`). See change: pool-satellite-ci-jobs (D1, D3); formerly add-music-production-skills D10.
+ * Repo-lint (#E15, Python half): the quick-tier pytest suites of music-production and the document-converter
+ * engine run as pooled vitest wrappers inside the `unit` shards, not in a `music-pytest` job. A shard installs uv
+ * (and restores the uv cache) only when it runs a `pytest-*.test.ts` wrapper or the selection is unenumerated, and
+ * requires the toolchain (`PI_PYTEST_REQUIRED=1`). ffmpeg has its own gate, because the footage-redaction test
+ * needs it without Python. See change: pool-satellite-ci-jobs (D1, D3); formerly add-music-production-skills D10.
  *
  * @structural-pin the wrappers' install arguments (requirements file, deep-tier ignore) are the contract; they live only as source literals
  */
@@ -12,6 +12,7 @@ import path from "node:path";
 import url from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { expectFfmpegGate } from "./helpers/ffmpeg-gate.js";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, "..", "..", "..", "..");
@@ -31,14 +32,19 @@ describe("ci.yml — pytest wrappers run in the unit shards", () => {
     expect(poolStep?.run).toContain('echo "pytest=true" >> "$GITHUB_OUTPUT"');
   });
 
-  it("setup-uv, ffmpeg and the pi-uv-cache restore are gated on the pool's pytest flag", () => {
+  it("setup-uv and the pi-uv-cache restore are gated on the pool's pytest flag", () => {
     const gated = (pred: (s: Step) => boolean) => unit.find(pred)?.if;
     expect(gated((s) => s.uses?.startsWith("astral-sh/setup-uv@") ?? false)).toBe("steps.pool.outputs.pytest == 'true'");
-    expect(gated((s) => /apt-get install[^\n]*ffmpeg/.test(s.run ?? ""))).toBe("steps.pool.outputs.pytest == 'true'");
     const cache = unit.find((s) => s.uses?.startsWith("actions/cache@") && s.with?.key?.startsWith("pi-uv-"));
     expect(cache?.if).toBe("steps.pool.outputs.pytest == 'true'");
     expect(cache?.with?.path).toBe("${{ steps.pool.outputs.uv_cache }}");
     expect(poolStep?.run).toContain("'pi-uv-cache'");
+  });
+
+  it("ffmpeg is installed for a pytest wrapper, the footage-redaction test or an unenumerated selection", () => {
+    const install = unit.find((s) => /apt-get install[^\n]*ffmpeg/.test(s.run ?? ""));
+    expect(install?.if).toBe("steps.pool.outputs.ffmpeg == 'true'");
+    expectFfmpegGate(poolStep?.run);
   });
 
   it("the vitest step requires the pytest toolchain", () => {
@@ -46,10 +52,10 @@ describe("ci.yml — pytest wrappers run in the unit shards", () => {
     expect(vitest?.env?.PI_PYTEST_REQUIRED).toBe("1");
   });
 
-  it("the music, video and document-converter wrappers exist", () => {
+  it("the music and document-converter wrappers and the footage-redaction test exist", () => {
     for (const f of [
       "packages/music-production/src/__tests__/pytest-quick-tier.test.ts",
-      "packages/video-production/src/__tests__/pytest-redaction.test.ts",
+      "packages/video-production/src/__tests__/footage-redaction.test.ts",
       "packages/document-converter/src/__tests__/pytest-engine.test.ts",
     ]) {
       expect(fs.existsSync(path.join(REPO_ROOT, f)), f).toBe(true);

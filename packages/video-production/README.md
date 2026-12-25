@@ -12,7 +12,7 @@ Exposed as:
 - **pi skills for real footage** — `hyperframes-showreel` (footage → HyperFrames
   showreel: sampling, edit script, redacted clips, generated composition, Veo as
   screen-blend FX only, music + punches, delivery render, export QA) and
-  `footage-redaction` (`redact.py`: JSON spec → crop / timed delogo / detector-gated
+  `footage-redaction` (`redact.ts`: JSON spec → crop / timed delogo / detector-gated
   blur in one ffmpeg pass, stdlib-only, contact-sheet verification). The music step
   uses `@blackbelt-technology/pi-dashboard-music-production`.
 - **CLI bin** — `pi-veo` (`parse` / `plan` / `render` / `storyboard` / `export` / `mux`).

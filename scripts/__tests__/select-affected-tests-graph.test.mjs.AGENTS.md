@@ -4,4 +4,4 @@ First vitest-Node-API test: builds the REAL index in a child process. `monaco-se
 
 E26 (enforce-plugin-boundary-in-ci): real data + real index — `docs/architecture.md` diff selects none of the 4 boundary wrappers; `packages/server/src/server.ts` selects all 4.
 
-E6/E7 (pool-satellite-ci-jobs): every `pytest-*.test.ts` wrapper has in-repo deps (never always-run); a music-production `.py` diff selects only the music wrapper; a footage-redaction `redact.py` diff selects the redaction wrapper; a docs diff selects none.
+E6/E7 (pool-satellite-ci-jobs): every `pytest-*.test.ts` wrapper has in-repo deps (never always-run); a music-production `.py` diff selects only the music wrapper; a `redact.ts` diff selects `footage-redaction.test.ts` through the import graph (port-skill-scripts-to-typescript); a docs diff selects none.
