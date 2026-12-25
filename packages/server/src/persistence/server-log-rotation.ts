@@ -77,9 +77,11 @@ export function startServerLogRotation(options: ServerLogRotationOptions): () =>
   const check = () => {
     if (running) return;
     running = true;
-    void rotateServerLog(options).finally(() => {
-      running = false;
-    });
+    void rotateServerLog(options)
+      .catch((err) => console.warn("[server-log] rotation check failed:", err))
+      .finally(() => {
+        running = false;
+      });
   };
   check();
   const timer = setInterval(check, options.intervalMs ?? CHECK_INTERVAL_MS);
