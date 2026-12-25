@@ -71,6 +71,7 @@
   "Per-session drafts survive navigation; ↑/↓ recalls your prompt history": "composer-shortcuts",
   "Grouped tool calls, per-turn change summary with line counts, clickable URLs in output": "tool-call-groups",
   "Smooth on huge transcripts — virtualized, no lag on long sessions": "tool-call-groups",
+  "Prompt rail beside the chat: one mark per prompt, hover to preview, click to jump, step with arrows": "live-chat",
   "Group sessions by project folder; pin folders, build workspaces, drag to reorder": "add-folders-workspaces",
   "4 themes, light/dark, MDI icons": "settings-themes",
   "Mobile-friendly: swipe drawer, touch targets, install as a PWA": "mobile-pwa",

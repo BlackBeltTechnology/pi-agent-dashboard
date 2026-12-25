@@ -41,7 +41,7 @@ Mockup: mockups/2026-12-25-chat-prompt-rail (in this change). Accepted: option A
 - No server, protocol, storage or dependency change. No migration. Rollback is removing the prop in `App.tsx`.
 - Desktop chat text loses 28px of width when the rail is shown.
 - Docs: packages/docs-site/src/content/docs/chat/live-chat.mdx
-- Docs: screens
+- Docs: no screens to re-record. Every recorded docs session has one prompt, so none shows the rail.
 - Docs: catalog
 
 ## Discipline Skills
