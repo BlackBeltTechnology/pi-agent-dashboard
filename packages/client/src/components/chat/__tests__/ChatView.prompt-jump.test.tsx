@@ -109,6 +109,7 @@ describe("jump path", () => {
     ["wheel", (s: HTMLElement) => fireEvent.wheel(s)],
     ["pointer-down", (s: HTMLElement) => fireEvent.pointerDown(s)],
     ["scroll key", () => fireEvent.keyDown(document.body, { key: "PageDown" })],
+    ["scroll key on a focused button", (s: HTMLElement) => fireEvent.keyDown(s.appendChild(document.createElement("button")), { key: "PageDown" })],
   ])("F9: %s ends a jump in progress", (_name, input) => {
     const { ref, scroller } = setup();
     geometry.drift = 7;

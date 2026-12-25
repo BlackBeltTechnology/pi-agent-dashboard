@@ -504,7 +504,7 @@ export interface ChatViewHandle {
 /** Space left above a jumped-to prompt, and above the history divider (clear of the scroll-to-top button). */
 const PROMPT_TOP_GAP = 12;
 const GAP_ROW_TOP_GAP = 64;
-const KEY_CONSUMERS = "input, textarea, select, button, [contenteditable], [role=textbox], [role=listbox]";
+const KEY_CONSUMERS = "input, textarea, select, [contenteditable], [role=textbox], [role=listbox]";
 const SCROLL_KEYS = new Set(["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "]);
 /** Pane size below which the prompt rail costs more than it helps. */
 const RAIL_MIN_WIDTH = 480;
@@ -1985,7 +1985,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     const onKey = (e: KeyboardEvent) => {
       if (!heldRowRef.current || e.defaultPrevented || !SCROLL_KEYS.has(e.key)) return;
       // Typing in the composer, or pressing a button with Space, does not scroll.
-      if (e.target instanceof Element && e.target.closest(KEY_CONSUMERS)) return;
+      const consumers = e.key === " " ? `button, ${KEY_CONSUMERS}` : KEY_CONSUMERS;
+      if (e.target instanceof Element && e.target.closest(consumers)) return;
       endJumpByUser();
     };
     document.addEventListener("keydown", onKey);
