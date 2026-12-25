@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-outstanding-context.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-outstanding-context.test.ts (MIT, © 2026 k0valik).
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";

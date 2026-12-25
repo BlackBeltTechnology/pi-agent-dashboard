@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/dropper/coverage.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/dropper/coverage.ts (MIT, © 2026 k0valik).
 import type { Observation, Reflection } from "../../ledger/index.js";
 
 export const REFLECTION_COVERAGE_TIERS = ["none", "partial", "strong"] as const;

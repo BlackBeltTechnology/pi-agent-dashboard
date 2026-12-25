@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/agent-dir-guard.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/agent-dir-guard.ts (MIT, © 2026 k0valik).
 import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";

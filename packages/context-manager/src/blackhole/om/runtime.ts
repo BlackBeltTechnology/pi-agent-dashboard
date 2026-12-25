@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/runtime.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/runtime.ts (MIT, © 2026 k0valik).
 /**
  * Observational memory runtime — model resolution, consolidation lifecycle,
  * cooldown integration, error tracking.

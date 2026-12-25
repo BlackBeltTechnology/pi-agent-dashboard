@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/observer-ask-user-rule.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/observer-ask-user-rule.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { OBSERVER_SYSTEM } from "../om/agents/observer/prompts.js";
 import { serializeSourceAddressedBranchEntries } from "../om/serialize.js";

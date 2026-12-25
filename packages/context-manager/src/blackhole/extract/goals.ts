@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/extract/goals.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/extract/goals.ts (MIT, © 2026 k0valik).
 
 import { clip, nonEmptyLines } from "../core/content.js";
 import { estimateWordCount } from "../core/segment.js";

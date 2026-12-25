@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-load-messages.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-load-messages.test.ts (MIT, © 2026 k0valik).
 
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";

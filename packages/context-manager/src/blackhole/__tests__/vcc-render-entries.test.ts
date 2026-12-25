@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-render-entries.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-render-entries.test.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 import { describe, expect, it } from "vitest";
 import { renderMessage } from "../core/render-entries.js";
@@ -61,6 +61,24 @@ describe("renderMessage", () => {
     const msg = { role: "assistant", content: undefined } as any;
     const r = renderMessage(msg, 3);
     expect(r.role).toBe("assistant");
+    expect(r.summary).toBe("");
+  });
+
+  it("renders non-redacted thinking in recall entry output", () => {
+    const msg = {
+      role: "assistant",
+      content: [{ type: "thinking", thinking: "hidden reasoning needle" }],
+    } as any;
+    const r = renderMessage(msg, 4, "m4", true);
+    expect(r.summary).toContain("hidden reasoning needle");
+  });
+
+  it("excludes redacted thinking from recall entry output", () => {
+    const msg = {
+      role: "assistant",
+      content: [{ type: "thinking", thinking: "secret thought", redacted: true }],
+    } as any;
+    const r = renderMessage(msg, 5, "m5", true);
     expect(r.summary).toBe("");
   });
 });

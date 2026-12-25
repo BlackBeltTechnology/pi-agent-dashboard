@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/commands/cleanup.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/commands/cleanup.ts (MIT, © 2026 k0valik).
 /**
  * Cleanup handler — TUI picker for orphaned pending files.
  *

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/compaction-trigger.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/compaction-trigger.test.ts (MIT, © 2026 k0valik).
 /**
  * Ported from upstream pi-observational-memory, then rewritten for the boundary consumer
  * (design B5, task 4.28). Upstream's trigger polled `ctx.isIdle()` after `agent_end` and called

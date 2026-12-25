@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/tokens-usage.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/tokens-usage.test.ts (MIT, © 2026 k0valik).
 /**
  * Ported from feat/token-rework@f4e915f (plan-01 measurement core).
  * Approach origin: tavasti@360f24a (pi-blackhole fork), pi-vcc upstream PR #40.

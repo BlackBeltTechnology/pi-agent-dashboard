@@ -1,6 +1,6 @@
 # Test Plan — add-remote-worker-delegation
 
-Stage: design   Generated: 2026-12-26
+Stage: design   Generated: 2026-12-25
 
 ## Scenarios
 

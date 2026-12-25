@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/cooldown-read-normalize.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/cooldown-read-normalize.test.ts (MIT, © 2026 k0valik).
 /**
  * Cooldown fold-on-read: files written before modelKey normalization keep
  * case-preserved keys. A still-active legacy entry must cool the folded

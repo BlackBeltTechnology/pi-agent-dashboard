@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/tool-output-budget-recall.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/tool-output-budget-recall.test.ts (MIT, © 2026 k0valik).
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,6 +80,12 @@ describe("tool-output budget recovery", () => {
         getBranch: () => branch,
         getEntries: () => branch,
         getSessionFile: () => sessionFile,
+        buildSessionProjection: () => ({
+          entries: entries.map((entry) => ({
+            sourceEntry: { id: entry.id, type: entry.type },
+            messages: [entry.message],
+          })),
+        }),
       };
       const masked = contextHandler!(
         {
@@ -114,6 +120,66 @@ describe("tool-output budget recovery", () => {
       expect(loadAllMessages(sessionFile, true).rawMessages[1].content).toEqual([
         { type: "text", text: fullOutput },
       ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps an untouched retained tool result as live context", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "blackhole-tool-budget-live-"));
+    const sessionFile = join(dir, "session.jsonl");
+    const fullOutput = "retained tool output that stays visible";
+    const entries = [
+      {
+        id: "u1",
+        type: "message",
+        message: { role: "user", content: "inspect it" },
+      },
+      {
+        id: "t1",
+        type: "message",
+        message: {
+          role: "toolResult",
+          toolCallId: "call-1",
+          toolName: "read",
+          content: [{ type: "text", text: fullOutput }],
+        },
+      },
+    ];
+    writeFileSync(
+      sessionFile,
+      `${entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`,
+      "utf8",
+    );
+    try {
+      let recallTool: any;
+      registerRecallTool({
+        registerTool: (tool: any) => {
+          recallTool = tool;
+        },
+      } as any);
+      const sessionManager = {
+        getBranch: () => entries,
+        getEntries: () => entries,
+        getSessionFile: () => sessionFile,
+        buildSessionProjection: () => ({
+          entries: entries.map((entry) => ({
+            sourceEntry: { id: entry.id, type: entry.type },
+            messages: [entry.message],
+          })),
+        }),
+      };
+      const recalled = await recallTool.execute(
+        "recall-call",
+        { query: "#1" },
+        undefined,
+        undefined,
+        { sessionManager },
+      );
+      expect(recalled.content[0].text).toContain(
+        "This context is already in the current window (#1)",
+      );
+      expect(recalled.content[0].text).not.toContain(fullOutput);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

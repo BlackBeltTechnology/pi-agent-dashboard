@@ -1,7 +1,7 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
  * Rig for the fork's real-`AgentSession` contract tests (B12): the kernel with the fork
- * (`createKernel({ blackhole: true })`) and/or upstream `pi-blackhole@0.5.20` (the devDependency,
+ * (`createKernel({ blackhole: true })`) and/or upstream `pi-blackhole@0.6.0` (the devDependency,
  * loaded from its published bundle as a path extension) in one temp agent dir, driven through the
  * kernel harness (`../../__tests__/helpers/agent-session.ts`) with pi-ai's faux provider.
  *
@@ -23,7 +23,7 @@ import { createKernel } from "../../kernel.js";
 import { REGISTRY_KEY } from "../../registry.js";
 import { resetSubagentDetectorState } from "../core/subagent-detector.js";
 
-/** Path of the published upstream bundle (`pi-blackhole@0.5.20`): a pi extension file. */
+/** Path of the published upstream bundle (`pi-blackhole@0.6.0`): a pi extension file. */
 export const upstreamExtension = (): string =>
   path.join(path.dirname(createRequire(import.meta.url).resolve("pi-blackhole/package.json")), "dist", "index.js");
 
@@ -175,7 +175,7 @@ export interface Side {
 
 /** The fork: the kernel with the blackhole fork loaded behind it. */
 export const forkSide = (): Side => ({ options: { extensionFactories: [createKernel({ blackhole: true })], extensionPaths: [] } });
-/** Upstream `pi-blackhole@0.5.20` alone. */
+/** Upstream `pi-blackhole@0.6.0` alone. */
 export const upstreamSide = (): Side => ({ options: { extensionFactories: [], extensionPaths: [upstreamExtension()] } });
 /** The fork's kernel with upstream installed too (the kernel must refuse). */
 export const forkWithUpstreamSide = (): Side => ({ options: { extensionFactories: [createKernel({ blackhole: true })], extensionPaths: [upstreamExtension()] } });
@@ -195,6 +195,7 @@ export interface FixtureSession {
   appendMessage(message: Record<string, unknown>): string;
   appendCustomMessageEntry(customType: string, content: string, display: boolean): string;
   appendCustomEntry(customType: string, data: unknown): string;
+  appendCompaction(summary: string, firstKeptEntryId: string, tokensBefore: number, details?: unknown): string;
   getSessionFile(): string | undefined;
 }
 

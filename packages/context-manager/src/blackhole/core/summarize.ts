@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/summarize.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/summarize.ts (MIT, © 2026 k0valik).
 /**
  * Pi-vcc compile entry — orchestrates normalization → noise filtering → section building.
  *

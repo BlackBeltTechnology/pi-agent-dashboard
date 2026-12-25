@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/cleanup.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/cleanup.ts (MIT, © 2026 k0valik).
 /**
  * Cleanup utility — scans pending JSON files and cross-references against
  * session JSONL files to find orphaned entries safe to delete.

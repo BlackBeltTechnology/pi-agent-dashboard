@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/agent-context.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/agent-context.ts (MIT, © 2026 k0valik).
 /**
  * `AgentContext` builder for the OM agent loops.
  *

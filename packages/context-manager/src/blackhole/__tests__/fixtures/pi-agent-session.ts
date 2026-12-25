@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/fixtures/pi-agent-session.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/fixtures/pi-agent-session.ts (MIT, © 2026 k0valik).
 // @ts-nocheck -- ported upstream test; pi 1.8 / vitest 4 typings are stricter than upstream's pinned pi 1.6.1 (see FORK.md "Test port")
 import { Agent, type AgentTool } from "@earendil-works/pi-agent-core";
 import { InMemoryCredentialStore, type FauxProviderRegistration, type FauxResponseStep } from "@earendil-works/pi-ai";

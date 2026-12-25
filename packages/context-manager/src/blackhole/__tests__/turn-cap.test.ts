@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/turn-cap.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/turn-cap.test.ts (MIT, © 2026 k0valik).
 /**
  * Turn-cap tests for the OM agent loops across Pi's turn-hook generations.
  *

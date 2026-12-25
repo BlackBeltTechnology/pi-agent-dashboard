@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/recall-budget.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/recall-budget.ts (MIT, © 2026 k0valik).
 /**
  * Recall response budget — bounds the total text of a single recall tool
  * response so one huge stored message cannot flood the agent's context
@@ -30,7 +30,7 @@ export const EXPAND_FLOOR_CHARS = 2_000;
 export const EXPAND_ENTRY_OVERHEAD = 200;
 
 /**
- * Per-entry character allocation when rendering `count` expanded entries
+ * Per-entry character allocation when rendering `count` ref entry bodies
  * within a `budget`-character response.
  *
  * - count = 1 → the whole budget (still bounded — never verbatim unbounded).

@@ -300,17 +300,19 @@ pi                                            # in this repo
 
 ## pi-blackhole fork
 
-Fork of pi-blackhole (MIT, © 2026 k0valik) lives in `packages/context-manager/src/blackhole/`. Flag on → kernel loads it. Replaces upstream's `AgentSession.compact` monkeypatch with pi's public boundary API. See change: context-manager-blackhole-fork.
+Fork of pi-blackhole (MIT, © 2026 k0valik) lives in `packages/context-manager/src/blackhole/`. Flag on → kernel loads it. Replaces upstream's `AgentSession.compact` monkeypatch with pi's public boundary API. See change: context-manager-blackhole-fork, adopt-pi-blackhole-0-6.
 
 ### Provenance
 
-- Upstream: `pi-blackhole` v0.5.20, git tag `v0.5.20`, commit `72f1d646`. Source = tag, not npm tarball (tarball ships no tests).
+- Upstream: `pi-blackhole` v0.6.0, git tag `v0.6.0`, commit `daea673c`. Source = tag, not npm tarball (tarball ships no tests).
+- History: first import `v0.5.20`, commit `72f1d646` (change: context-manager-blackhole-fork); re-based on `v0.6.0` (change: adopt-pi-blackhole-0-6).
+- Next re-base: `v0.6.1`, commit `8f2ac8db` (OM fixes #227, #228). GitHub only, not on npm — parity devDependency cannot follow yet.
 - `packages/context-manager/NOTICE` keeps upstream MIT notice + pi copies notice.
-- `packages/context-manager/src/blackhole/FORK.md` = full record: LOC table, drop list, per-file modifications, test port, not-ported tests, re-vendor procedure.
-- Header per file: `// Forked from pi-blackhole v0.5.20 <upstream path> (MIT, © 2026 k0valik).` Vendored pi code: `// Copied from @earendil-works/pi-coding-agent <version> <dist path> (MIT).` Fork-added file: `// Part of the pi-blackhole fork; not upstream code.`
+- `packages/context-manager/src/blackhole/FORK.md` = full record: LOC table, drop list, per-file modifications, test port, not-ported tests, re-base procedure. Also holds upstream-delta table (64 paths, one disposition each: `adopted` / `adapted (<why>)` / `n/a (<reason>)`), enforced by `__tests__/upstream-delta.ts` + `provenance.test.ts`.
+- Header per file: `// Forked from pi-blackhole v0.6.0 <upstream path> (MIT, © 2026 k0valik).` Vendored pi code: `// Copied from @earendil-works/pi-coding-agent <version> <dist path> (MIT).` Fork-added file: `// Part of the pi-blackhole fork; not upstream code.`
 - `__tests__/provenance.test.ts` asserts headers, NOTICE, FORK.md.
-- devDependency `pi-blackhole@0.5.20` for compatibility tests only. No runtime import.
-- Dropped at fork time (~10.6k LOC): `pi-base/` settings framework, `changelog/`, `om/status-bar.ts`, `om/inline-compaction.ts` (the monkeypatch), `core/settings.ts`. Kept ~30k LOC.
+- devDependency `pi-blackhole@0.6.0` for compatibility tests only. No runtime import.
+- Dropped at fork time (~10.7k LOC): `pi-base/` settings framework, `changelog/`, `om/status-bar.ts`, `om/inline-compaction.ts` (the monkeypatch), `core/settings.ts`. Kept ~32k LOC.
 - Peers added: `@earendil-works/pi-agent-core`, `pi-ai`, `pi-tui`, `typebox`.
 
 ### Commands and flag
@@ -330,6 +332,18 @@ Fork of pi-blackhole (MIT, © 2026 k0valik) lives in `packages/context-manager/s
 - Subcommands run only in `active` sessions. Other state → `[context-manager] state: <state>; /context <name> does nothing`.
 - `recall` tool goes through kernel tool lifecycle: registered only in `active` sessions.
 
+### `recall` tool and `/context recall`
+
+- Both run `core/recall-service.ts` `runRecall`. Same grammar, same response budget `recallResponseMaxChars` (env `PI_BLACKHOLE_RECALL_RESPONSE_MAX_CHARS`, `0` = unbounded).
+- Tool params: `query`, `refs` (string or array), `source` (`all`|`file`, case-insensitive), `page`. Former `expand`/`mode`/`scope` ignored, as upstream.
+- Command form: `/context recall [#refs...] [query] [source:file] [page:N]`. Old `scope:`/`mode:` tokens = literal search text.
+- Ref grammar (`core/recall-refs.ts`): `#N`, `#N-M`, `#N:text`, `#N:path`, sticky `mN` alias, 12-hex memory id. Only leading refs split out; once a non-ref token starts, rest = search text.
+- Leading refs + query = scoped search. Falls back to active lineage only when scope has no hit.
+- Entries already in model context window omitted from results, count reported. All live → teaching note. Window undeterminable → fail open (nothing omitted).
+- Compaction summaries render `[mN @ #…]` aliases with source anchors (`om/ledger/render-summary.ts`).
+- Live-context detection (`core/context-window.ts`) = pi `buildSessionProjection()` + retained-output replay (`isRetainedToolOutputProjection` / `replayRetainedToolOutputProjection`). Future chassis `context` consumer that drops or replaces messages must extend `context-window.ts`, else `recall` refuses entries the model sees.
+- Model regex terms: 75 ms match budget (`REGEX_MATCH_BUDGET_MS`, `node:vm` timeout), 512-character cap (`REGEX_TERM_MAX_CHARS`), `core/regex-budget.ts`. Over either limit → all regex terms of query = literal text, output says so (`literalFallback`, `literalTerms`).
+
 ### State and config compatibility
 
 - Same config files, env vars, pending + cooldown files, `om.*` custom entries, compaction `details` as upstream.
@@ -337,6 +351,16 @@ Fork of pi-blackhole (MIT, © 2026 k0valik) lives in `packages/context-manager/s
 - Fork never writes config. Dashboard blackhole-plugin writes it.
 - Switch upstream ↔ fork in either direction: observations kept.
 - `subagentMemory` default `"off"` (`core/unified-config.ts`). Matches upstream 0.5.17+.
+- Observer: pi persisted `role: "system"` message entries not delivered to observer (`om/serialize.ts`). Not counted toward observer threshold nor no-usage token estimate (`om/ledger/progress.ts`).
+
+### Rollback (one-way re-base)
+
+- Re-base to v0.6.0 is one-way per session. Reverting to `v0.5.20` after sessions ran on 0.6.0 breaks recovery:
+- `v0.5.20` delivers leading `role: "system"` entry to observer.
+- `v0.5.20` rejects every 0.6.0 coverage marker.
+- Consequence: re-observes whole observed history of each session — LLM cost + duplicate observations.
+- `mN` aliases not resolvable under `v0.5.20`; 12-hex memory ids only.
+- Safe revert = fresh sessions, or accept re-observation cost per session.
 
 ### Compaction modes
 

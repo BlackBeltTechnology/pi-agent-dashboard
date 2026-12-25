@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/debug-log.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/debug-log.ts (MIT, © 2026 k0valik).
 /**
  * Debug logging — writes JSONL to ~/.pi/agent/pi-blackhole/debug.ndjson.
  *

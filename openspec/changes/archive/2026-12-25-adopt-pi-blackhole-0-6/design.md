@@ -130,10 +130,33 @@ both tags.
     from byte-parity (parity scenarios use literal queries), and file it
     upstream.
   - Otherwise record the finding as accepted.
+  - Outcome: it stalls. `(a+)+$` against one line of 28 `a`s and a `!` takes 4 s and doubles with every
+    character. The fork modification is `core/regex-budget.ts` (75 ms match budget through `node:vm`, 512-character
+    cap); a term over either limit is searched as literal text and the output says so.
 - [`recall-service.ts` runs a full-session projection and rerank per call] →
   `performance-optimization`: compare p95 on a large session fixture for the
   calls both versions share (query search, recent list, `#N` drill-down via
   query in 0.5.20 vs refs in 0.6.0).
+  - Baseline on the 0.5.20 fork (3,000-message session, 50 calls per case, 3
+    runs, `recall-latency.perf.budget.test.ts`; "ratio" = p95 divided by the p95 of
+    one read + `JSON.parse` of the session file, 13–17 ms):
+
+    | Case | p95 | ratio |
+    |---|---:|---:|
+    | query search | 49–54 ms | 2.9–3.6 |
+    | recent list (no arguments) | 1.1–1.9 ms | 0.07–0.14 |
+    | `#N:text` drill-down (`query`) | 0.84–0.87 ms | 0.05–0.06 |
+  - After (0.6.0, `#N:text` via `refs`), both versions run alternately on the same busy host, median p95 of 3 runs:
+
+    | Case | 0.5.20 | 0.6.0 | factor |
+    |---|---:|---:|---:|
+    | query search | 110 ms | 113 ms | 1.0 |
+    | recent list | 2.2 ms | 4.4 ms | 2.0 |
+    | drill-down | 2.2 ms | 5.1 ms | 2.3 |
+
+    The drill-down exceeds 2x: explained and accepted. 0.6.0 adds a fixed 2–3 ms per call on 3,000
+    entries (session projection for the live-context guard, alias map, index map); it does not scale with the
+    result.
 - [Boundary compaction uses provider usage when present (system prompt
   included), else the raw estimate, which now excludes system entries] →
   boundary gating changes only when no provider usage exists: it fires

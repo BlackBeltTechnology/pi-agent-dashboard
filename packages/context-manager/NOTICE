@@ -3,12 +3,12 @@ context-manager forks pi-blackhole and copies parts of pi.
 == pi-blackhole ==
 
 Upstream:  pi-blackhole (https://github.com/k0valik/pi-blackhole)
-Version:   0.5.20 (tag v0.5.20, commit 72f1d646)
+Version:   0.6.0 (tag v0.6.0, commit daea673c)
 License:   MIT
 Copyright: (c) 2026 k0valik
 
 Forked files live under `src/blackhole/` with upstream relative paths; each
-carries the header `// Forked from pi-blackhole v0.5.20 <upstream path> (MIT,
+carries the header `// Forked from pi-blackhole v0.6.0 <upstream path> (MIT,
 © 2026 k0valik).` See `src/blackhole/FORK.md` for what was kept and dropped.
 
 MIT License

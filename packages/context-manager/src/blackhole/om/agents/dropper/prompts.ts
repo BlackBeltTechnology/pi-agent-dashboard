@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/agents/dropper/prompts.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/agents/dropper/prompts.ts (MIT, © 2026 k0valik).
 export const DROPPER_SYSTEM = `You are the dropper agent for an assistant.
 
 These records are the ONLY information the assistant will have about past interactions once the raw conversation is compacted out of context. Dropping the wrong observation can make future work repeat, contradict, or misremember the user. Take this seriously.

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/config-env.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/config-env.ts (MIT, © 2026 k0valik).
 /**
  * Declarative PI_BLACKHOLE_* environment overrides for the unified config.
  *

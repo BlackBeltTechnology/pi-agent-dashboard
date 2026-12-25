@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/serialize.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/serialize.ts (MIT, © 2026 k0valik).
 /**
  * Serialize branch entries and render source-addressed chunks.
  *
@@ -9,10 +9,15 @@
  * session model must not enter observer chunks or coverage (see
  * SOURCE_ENTRY_TYPES in om/ledger/progress.ts). Recall rendering
  * (renderRecallSourceEntry) still surfaces them.
+ *
+ * Amended: observer-side serialization also omits `role:"system"` message
+ * entries — Pi's persisted system prompt snapshots and patches are provider
+ * context, not conversation (#222).
  */
 import type { Message, TextContent, ToolResultMessage } from "@earendil-works/pi-ai";
 import { projectUserDecision } from "../extract/user-decisions.js";
 import type { NormalizedBlock } from "../types.js";
+import { isSystemMessageEntry } from "./ledger/progress.js";
 
 function pad(n: number): string {
   return n.toString().padStart(2, "0");
@@ -156,6 +161,7 @@ export function serializeBranchEntries(entries: RenderableEntry[]): string {
   const blocks: string[] = [];
   for (const entry of entries) {
     if (entry.type === "message" && entry.message) {
+      if (isSystemMessageEntry(entry)) continue;
       const part = serializeConversation([entry.message as Message]);
       if (part) blocks.push(part);
       continue;
@@ -181,7 +187,8 @@ export type SourceAddressedSerialization = {
 };
 
 function isSourceRenderableEntry(entry: RenderableEntry): boolean {
-  return entry.type === "message" || entry.type === "branch_summary";
+  if (entry.type !== "message" && entry.type !== "branch_summary") return false;
+  return !isSystemMessageEntry(entry);
 }
 
 function sourceEntryTimestamp(entry: RenderableEntry): string {

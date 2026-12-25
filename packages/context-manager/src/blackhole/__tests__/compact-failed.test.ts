@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/compact-failed.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/compact-failed.test.ts (MIT, © 2026 k0valik).
 /**
  * Tests for the session_compact_failed hook (src/hooks/compact-failed.ts).
  *

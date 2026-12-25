@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/worker-output-cap.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/worker-output-cap.test.ts (MIT, © 2026 k0valik).
 /**
  * Dispatched generation cap follows the preflight allowance.
  *

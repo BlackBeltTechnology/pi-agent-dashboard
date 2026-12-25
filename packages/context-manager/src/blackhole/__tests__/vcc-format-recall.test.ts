@@ -1,10 +1,15 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-format-recall.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-format-recall.test.ts (MIT, © 2026 k0valik).
 /**
  * Ported from upstream pi-vcc
  * Changes: bun:test → vitest, added .js import extensions
  */
 import { describe, expect, it } from "vitest";
-import { formatRecallOutput, formatTouchedOutput, shortPath } from "../core/format-recall.js";
+import {
+  formatRecallEntry,
+  formatRecallOutput,
+  formatTouchedOutput,
+  shortPath,
+} from "../core/format-recall.js";
 import type { SearchHit, TouchedFile } from "../core/search-entries.js";
 
 describe("formatRecallOutput", () => {
@@ -26,7 +31,32 @@ describe("formatRecallOutput", () => {
   it("shows match count with query", () => {
     const entries: SearchHit[] = [{ index: 2, role: "assistant", summary: "done", id: "1" }];
     const r = formatRecallOutput(entries, "done");
-    expect(r).toContain('Found 1 matches for "done"');
+    expect(r).toContain('Found 1 match for "done"');
+  });
+
+  it("marks partial term coverage and leaves full coverage unmarked", () => {
+    const partial = formatRecallEntry(
+      { index: 1, role: "assistant", summary: "auth only", id: "1", matchCount: 1, termCount: 3 },
+      "root cause auth",
+    );
+    expect(partial).toContain("#1 [assistant] (1/3 terms)");
+    const full = formatRecallEntry(
+      {
+        index: 2,
+        role: "assistant",
+        summary: "root cause auth",
+        id: "2",
+        matchCount: 3,
+        termCount: 3,
+      },
+      "root cause auth",
+    );
+    expect(full).not.toContain("terms)");
+  });
+
+  it("renders an empty entry marker", () => {
+    const entries: SearchHit[] = [{ index: 0, role: "assistant", summary: "", id: "1" }];
+    expect(formatRecallOutput(entries)).toContain("#0 [assistant] (empty entry)");
   });
 
   it("renders file indicators for matched tool calls", () => {

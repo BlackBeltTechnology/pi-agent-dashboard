@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/commands/blackhole-export.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/commands/blackhole-export.ts (MIT, © 2026 k0valik).
 /**
  * /context export command (upstream pi-blackhole's export command) — distill the project's observational memory
  * (observations, reflections across past session files + pending buffers)

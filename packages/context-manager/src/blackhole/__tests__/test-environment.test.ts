@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/test-environment.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/test-environment.test.ts (MIT, © 2026 k0valik).
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";

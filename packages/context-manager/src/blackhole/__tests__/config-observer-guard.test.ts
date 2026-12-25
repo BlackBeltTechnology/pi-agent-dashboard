@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/config-observer-guard.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/config-observer-guard.test.ts (MIT, © 2026 k0valik).
 /**
  * Tier-1 config guard (work_docs/plan-observer-coverage-completion.md).
  *

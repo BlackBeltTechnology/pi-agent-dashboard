@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-format.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-format.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { capBrief, formatSummary } from "../core/format.js";
 import type { SectionData } from "../sections.js";

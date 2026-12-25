@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/request-cooldown-peer-floor.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/request-cooldown-peer-floor.test.ts (MIT, © 2026 k0valik).
 import { expect, test, vi } from "vitest";
 
 vi.mock("@earendil-works/pi-ai", () => ({

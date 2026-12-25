@@ -1,136 +1,136 @@
 # Tasks
 
-## 1. Task tree model and persistence
+## 1. Task tree and shared types
 
 Blocked by: none
 
-- [ ] 1.1 Write failing unit tests (seam: task tree store) in `packages/server/src/worker/__tests__/worker-task-tree.test.ts`. Cover: depth = parent depth + 1, host-session parent counts as depth 0, live-task budget per root including reservations, post-order (deepest-first) cascade list, detach re-basing (`rootId`/`depth` of subtree), detach of a root is a no-op. Verify they fail.
-- [ ] 1.2 Implement the pure module `packages/server/src/worker/worker-task-tree.ts` (budgets computed from live tasks, never stored counters) and verify 1.1 passes.
-- [ ] 1.3 Extend `worker-task-store.ts` task records with optional `parentId`, `rootId`, `depth`, `parentSessionId`. The legacy loader defaults them to the root shape. Add a test that loads a fixture JSON with no tree fields and round-trips a child across a simulated restart. Verify it passes.
-- [ ] 1.4 Add `worker.nested` config keys (`maxDepth`=2, `maxTreeTasks`=4, `delegatePerMinute`=6, `reservationTtlMs`=60000, `onParentExit`="stop", `reports`="turn") with defaults and validation. Verify with a config-loader unit test.
+- [ ] 1.1 Write failing tests for a new pure module `packages/server/src/worker/worker-task-tree.ts`: depth, live count per root and per host session with reservations, `lost` counts, descendants, detach with a subtree, idle stop time computed from state (not with live children or reservations, `lost` ones ignored, not detached, cleared by a turn), tree id of a host session, removal rules. Then implement it.
+- [ ] 1.2 Extend the task record and its loader with `parentId`, `rootId`, `depth`, `parentSessionId`, `policy`, `requestId`, `requestHash`, `spawnSent`, `idleStopAt`, `parentEndedAt`, `pendingReport`. Verify: a record without them loads as a root, and a child survives a restart.
+- [ ] 1.3 Add to `packages/shared/src/worker-protocol.ts`: `policy`, `taskPolicy` and `providers` in `worker_hello`, `policy`, `restricted` and `canDelegate` in `worker_spawn`, the frame `worker_return_now` with `seq` and its echo in `worker_return_ready`, the reserve request and answer, and the error codes of the spec as one union. Verify with codec tests.
+- [ ] 1.4 Add config `worker.nested` with `maxDepth` 2, `maxTreeTasks` 4, `delegatePerMinute` 6, `reservationTtlMs` 60000, `childIdleStopMs` 300000. Verify defaults and validation.
+- [ ] 1.5 Test `packages/server/src/worker/__tests__/worker-task-tree.test.ts` (L1), seam: task tree module with a fake clock. Input: a stored root with a child and one record without tree fields · Trigger: the store is loaded again · Observable: the child has the same parent, root and depth; the other record is a root of depth 0. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E1)
+- [ ] 1.6 Test `packages/server/src/worker/__tests__/worker-task-tree.test.ts` (L1), seam: task tree module with a fake clock. Input: root, child, grandchild and one more child, all live · Trigger: the child with the grandchild is detached · Observable: both trees count 2 live tasks and the grandchild has depth 1. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E2)
 
-## 2. Reserve protocol and server admission
+## 2. Reserve and policy on the server
 
 Blocked by: 1
 
-- [ ] 2.1 Add to `packages/shared/src/worker-protocol.ts`: optional `limits {maxDepth, maxTreeTasks, delegatePerMinute}` on `worker_hello_ack`, plus frames `worker_delegate_reserve`, `worker_delegate_reserved`, `worker_delegate_rejected` and error-code union `depth_exceeded | tree_budget_exceeded | parent_not_owned_by_worker | parent_not_running | no_worker_available | rate_limited | reservation_expired`. Verify with a type-level test and a frame-guard unit test.
-- [ ] 2.2 Write failing tests (seam: `/ws/worker` reserve frames) covering: parent owned by another worker → `parent_not_owned_by_worker`; exited parent → `parent_not_running`; depth/budget/rate breaches; explicit full target → `no_worker_available`; `any` prefers the parent's worker; TTL expiry releases slot and budget; worker disconnect releases its reservations. Verify they fail.
-- [ ] 2.3 Implement reserve handling in `worker-ws-handler.ts` + `worker-scheduler.ts` (locality-first for `any`, token-bucket rate per parent, reservation table with TTL) and send `limits` in `worker_hello_ack`. Verify 2.2 passes.
-- [ ] 2.4 Emit `worker.delegate` structured log lines and per-code counters in the worker state snapshot (prompt byte length only, never prompt or cap). Verify with a log-capture test.
+- [ ] 2.1 Give every task a stored policy: roots and children of host sessions get their worker's, sent in `worker_spawn` (D8), with `restricted` for children of tasks and `canDelegate` from depth and `maxDepth`. Verify at depths 0, 1 and 2 and with `maxDepth` 0.
+- [ ] 2.2 Implement the choice of a worker for a child (D6, D8): parent's worker first, policy, provider, host, reasons. Verify with scheduler tests.
+- [ ] 2.3 Implement `POST /api/worker/tasks/:parentTaskId/children` (D2) with the check order, reservations, expiry and the retry key (D9), reusing the checks of `delegateToWorker()`. Repeat limits and target choice and hold the slot in one tick after the repository checks. Cancel a reservation when the parent stops or the target worker is lost. Verify with 10 parallel requests, and that no ref exists after any refusal.
+- [ ] 2.4 Implement `GET …/children`, `GET …/children/:id` (last message, changed files), `GET …/children/:id/bundle` (204 without new commits) and `POST …/children/:id/stop`; 404 `unknown_child` for anything but a direct child. Verify with route tests on temp repositories.
+- [ ] 2.5 Register all child routes and the detach route in `route-tiers.ts`, `http-road-classification.ts` and `packages/mcp-server-plugin/src/server/tools.denylist.ts`. Verify that the core route-table test and the classification totality tests pass.
+- [ ] 2.6 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: default limits; a parent at depth 1 and one at depth 2; a tree with 3 and one with 4 live tasks; the 6th and 7th request in one minute · Trigger: each delegates · Observable: accepted and `depth_exceeded`; accepted and `tree_budget_exceeded`; accepted and `rate_limited`. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E3)
+- [ ] 2.7 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: one live root and the default limits · Trigger: 10 reserve requests arrive in the same tick with different ids · Observable: 3 reservations exist and 7 answers are `tree_budget_exceeded` or `rate_limited`. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E4)
+- [ ] 2.8 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: a parent of another worker, a stopping parent, a `returning` parent and a `disconnected` parent · Trigger: reserve is requested · Observable: the not-owned answer, 409 `parent_not_running`, accepted, accepted. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E5)
+- [ ] 2.9 Test `packages/server/src/worker/__tests__/worker-child-policy.test.ts` (L1), seam: child routes with temp repositories. Input: parent policy [api.anthropic.com:443]; workers without `taskPolicy`, without the model's provider, with OpenAI only, and with Anthropic plus npm · Trigger: a child with an Anthropic or OpenAI model names each worker · Observable: `capability_missing`, `no_model_provider`, `no_model_host`, and accepted with policy [api.anthropic.com:443]. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E6)
+- [ ] 2.10 Test `packages/server/src/worker/__tests__/worker-child-policy.test.ts` (L1), seam: child routes with temp repositories. Input: a parent without a stored policy and a parent whose session reports no model · Trigger: each delegates without a model · Observable: reasons `parent_policy_unknown` and `model_unknown`. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E7)
+- [ ] 2.11 Test `packages/server/src/worker/__tests__/worker-child-policy.test.ts` (L1), seam: child routes with temp repositories. Input: parent on w1 with a free slot, on w1 full with w2 free, and named w1 full · Trigger: a child is requested · Observable: w1, w2, and 409 `worker_unavailable`. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E8)
+- [ ] 2.12 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: one reserved id, the same id with another prompt, and the same id from another parent · Trigger: each is requested · Observable: the same child id with one slot used, 409 `request_id_conflict`, and a second child id. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E9)
+- [ ] 2.13 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: ids of a grandchild, of another task's child and an unknown one · Trigger: status, bundle and stop are requested for each · Observable: all nine answers are 404 `unknown_child`. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E10)
+- [ ] 2.14 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: a reservation and a fake clock · Trigger: 61 s pass, then the upload arrives · Observable: slot and budget are free, the upload gets 410 `reservation_expired` and no ref exists. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #X1)
 
-- [ ] 2.5 Task policy, server side (design D11): tests first on the task-store, scheduler and reserve seams. Cover: root and host-session child get the worker policy; deeper child gets parent ∩ target; a parent without a stored policy; `any` skips a worker without `taskPolicy: 1`; named target → `policy_not_satisfiable` with `capability_missing` or `no_common_egress`. Then add `policy` and `taskPolicy` to `worker_hello`, `policy` to `worker_spawn` and the task record, and the new error codes to the 2.1 union. Verify they pass.
-- [ ] 2.6 Retry key, server side (design D12): tests first on the reserve seam. Cover: a repeat returns the same child and uses no slot, budget or rate; the same id from two parents gives two children; changed content → `request_id_conflict`; an expired reservation → `reservation_expired`; dedupe after a simulated restart. Then store `requestId` and `requestHash` on the reservation and child record. Verify they pass.
-
-## 3. Child snapshot upload and child spawn
+## 3. Snapshot upload and child start
 
 Blocked by: 2
 
-- [ ] 3.1 Write failing tests (seam: child HTTP routes, temp git repos) for `POST /api/worker/tasks/:parentTaskId/children/:childTaskId/snapshot`. Cover: non-worker bearer → 403; worker not owning parent → `parent_not_owned_by_worker`; unknown/expired reservation → 410 `reservation_expired`; bundle failing `git bundle verify` → rejected, reservation released, no refs; valid bundle → `refs/worker-snap/<childTaskId>` exists and `refs/worker/<parentTaskId>` is its parent. Verify they fail.
-- [ ] 3.2 Implement the route in `packages/server/src/worker/` and register it worker-device-only at tier `operate` in `packages/shared/src/route-tiers.ts`. On success, persist the child task (tree fields from 1.2) and dispatch `worker_spawn` to the target, with `snapshotLocal: true` when the target is the parent's worker. Verify 3.1 passes and route-tier tests pass.
-- [ ] 3.3 Worker: honour `snapshotLocal` by creating `pi/<childTaskId>` from local `refs/child-snap/<childTaskId>` with no bundle download. Verify with a worker unit test using a temp cache repo.
+- [ ] 3.1 Implement `PUT …/children/:id/snapshot` (D3) with the core ingest functions: descent from the parent's snapshot, the 10 min cap, `upload_in_progress`, repeat of a finished upload, reservation kept alive by the transfer.
+- [ ] 3.2 Set `refs/worker-snap/<child>` and `refs/worker-base/<child>`, build the bundles through the core path, then check again, store the task and send `worker_spawn` in one tick (D2). End a child without `spawnSent` as `failed` after a restart. Verify that the bundles hold no objects of other tasks.
+- [ ] 3.3 Inherit `publishFrom` and `publishOnto` (D4). Verify with the review tests of core: `.env` of the root in no pushed commit and in the list of uncommitted files of a grandchild.
+- [ ] 3.4 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: a child snapshot with an unreturned commit, an edit and an untracked file · Trigger: it is uploaded · Observable: `worker_spawn` is sent once, refs/worker-snap/<child> descends from refs/worker-snap/<parent>, and the base bundle has none of the three. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #E11)
+- [ ] 3.5 Test `packages/server/src/worker/__tests__/worker-review.test.ts` (L1), seam: review operations on temp repositories. Input: a root delegated with untracked .env, one commit by the root and one by its child · Trigger: root, child and detached child are pushed to a bare remote · Observable: no pushed commit has .env, and the child's branch has both commits. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #E12)
+- [ ] 3.6 Test `packages/server/src/worker/__tests__/worker-review.test.ts` (L1), seam: review operations on temp repositories. Input: a grandchild that edits a file the user had not committed · Trigger: it is pushed · Observable: 409 `depends_on_uncommitted` lists every uncommitted file of the root, .env included. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #E13)
+- [ ] 3.7 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: a corrupt bundle, one with unrelated history and one above 256 MiB · Trigger: each is uploaded · Observable: 422, 422 `snapshot_not_descendant` and 413; no ref, no new object and no slot remain. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #X2)
+- [ ] 3.8 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: an upload held at half, and a bundle build held open · Trigger: the parent is stopped in each case · Observable: no `worker_spawn` is sent, no ref of the child exists and the slot is free. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #X3)
+- [ ] 3.9 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: an upload that sends one byte every 50 s, fake clock · Trigger: 10 minutes pass · Observable: the request ends and the slot is free. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #X4)
+- [ ] 3.10 Test `packages/server/src/worker/__tests__/worker-child-routes.test.ts` (L1), seam: child routes with temp repositories. Input: a stored child without `spawnSent` · Trigger: the server is recreated and the same requestId is reserved and uploaded again · Observable: the first child is `failed` with `not_started` and one new child is started. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #X5)
 
-- [ ] 3.4 Make a repeated snapshot upload for an existing child return the first result without a second `worker_spawn`. Verify with a route test.
+## 4. Worker: relay paths and policy
 
-## 4. Worker capability and `/worker/delegate`
+Blocked by: 1
 
-Blocked by: 3
+- [ ] 4.1 Add the six relay paths (D1) with fixed mapping, id check, header stripping and limits, and `PI_WORKER_DELEGATE=1` when `worker_spawn.canDelegate` is set. Verify against a fake server.
+- [ ] 4.2 Report `taskPolicy` and `providers`, and enforce the received policy limited by own settings in the egress proxy. Store the policy and `restricted` with the task state and as container labels; a child without a stored policy gets no egress, a root the worker's own. Write a filtered secrets file for every child of a task. Unknown grants are ignored. Verify with proxy, restart and container argument tests.
+- [ ] 4.3 Leave `refs/worker-child-snap/*` and child branches at a head the daemon delivered out of the leftover check (D3). Answer `worker_return_now` with a return at once (D11). Verify with the task lifecycle tests.
+- [ ] 4.4 Test `packages/worker/src/__tests__/relay-children.test.ts` (L1), seam: relay HTTP against a fake server. Input: the relay of task T1 · Trigger: a body that names T2, the path /worker/children/../../api/sessions, a non-UUID child id, and extra request headers are sent · Observable: the server sees T1 only, 403, 403, and only content type and length. (test-plan #E14)
+- [ ] 4.5 Test `packages/worker/src/__tests__/child-policy.test.ts` (L1), seam: worker daemon against a fake server and adapter stub. Input: a secrets file with Anthropic, OpenAI and NPM_TOKEN; a root, a child with an equal policy and a child without OpenAI's host · Trigger: each container's arguments and secrets file are built · Observable: all three names, the two provider keys, and the Anthropic key only. (test-plan #E15)
+- [ ] 4.6 Test `packages/worker/src/__tests__/task-lifecycle.test.ts` (L1), seam: worker daemon against a fake server and adapter stub. Input: a task with a child snapshot ref and a fetched child branch, and one whose child branch has one more commit · Trigger: each stops · Observable: the first folder is deleted, the second is kept. (test-plan #E16)
+- [ ] 4.7 Test `packages/worker/src/__tests__/child-policy.test.ts` (L1), seam: worker daemon against a fake server and adapter stub. Input: a running child with a narrower policy, one whose stored policy is missing, and a root without a policy · Trigger: the daemon restarts and each opens a connection to an npm host on the worker's list · Observable: refused, refused, allowed. (test-plan #X6)
 
-- [ ] 4.1 Write failing tests (seam: worker relay HTTP, fake server channel). Cover:
-  - container env contains `PI_WORKER_CAP` (≥24 bytes base64url), `PI_WORKER_RELAY` and `PI_WORKER_DEPTH`, and the cap is absent from every outbound frame and request
-  - missing/unknown/revoked cap → 403 `bad_capability`
-  - body over 64 KiB → 413; missing prompt → 400; query `prompt` ignored
-  - depth pre-check rejects before any git command
-  - reserve rejection creates no snapshot
-  - `/api/session/spawn` through the relay still → 403 `relay_path_not_allowed`
+## 5. Tree stop, detach, idle stop
 
-  Verify they fail.
-- [ ] 4.2 Implement the cap table in `packages/worker` (constant-time compare, revoke on task end, never logged or persisted) and inject the env into task containers. Verify the 4.1 env and cap cases pass.
-- [ ] 4.3 Implement the `POST /worker/delegate` pipeline (design D5): pre-check → reserve → force-return parent and await ack → temp-index snapshot with `core.hooksPath=/dev/null` → `refs/child-snap/<childTaskId>` → bundle `^parentHead` → upload → `{childTaskId, targetWorkerId}`, serialized per parent, with temp refs and index cleaned up in `finally`. Verify 4.1 passes, plus a temp-repo test that the parent's `git status` and index are unchanged after delegation while the child snapshot holds the uncommitted and untracked files.
+Blocked by: 2
 
-- [ ] 4.4 Enforce the task policy on the worker (design D11): egress proxy and credential-adding relay routes use `worker_spawn.policy` ∩ own settings. Verify with proxy and relay tests: a host only on the worker's list is refused, a host only in the frame is refused, an unknown grant is ignored, a `policy` body field has no effect.
-- [ ] 4.5 Relay retry handling (design D12): create a missing `requestId`, join a repeat to the running pipeline. Verify with a relay test that two concurrent posts with one id build one snapshot and get the same reply.
-- [ ] 4.6 Run `security-hardening` over groups 2–4 (policy intersection, retry key scope, cap handling) and resolve the findings.
+- [ ] 5.1 Stop a tree in one step (D10), including children of a host session after 120 s or 10 min without connection (`parentEndedAt`, 10 min anew after a server start), and refuse removal with `has_live_children`. Verify with a fake clock and a simulated restart.
+- [ ] 5.2 Implement `POST /api/worker-tasks/:taskId/detach` with the tier and owner rule of stop. Verify with route tests.
+- [ ] 5.3 Stop idle children (D7). Verify with a fake clock: lost end-of-turn event, detach of the last grandchild, restart.
+- [ ] 5.4 Test `packages/server/src/worker/__tests__/worker-tree-lifecycle.test.ts` (L1), seam: task tree module with a fake clock. Input: a root with children on an online and an offline worker · Trigger: the root is stopped, a child sends a reserve request, and the offline worker connects later · Observable: the online child gets its stop at once, the reserve gets `parent_not_running`, and the other stop is sent at hello. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E17)
+- [ ] 5.5 Test `packages/server/src/worker/__tests__/worker-tree-lifecycle.test.ts` (L1), seam: task tree module with a fake clock. Input: an idle child, fake clock · Trigger: 5 min pass; a prompt arrives after 4 min; it has a live child; its last live child is detached; its only child is `lost`; the end-of-turn event is lost and it registers idle · Observable: stopped; not before 5 min after that turn; not stopped; stopped 5 min later; stopped; stopped 5 min after the register. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E18)
+- [ ] 5.6 Test `packages/server/src/worker/__tests__/worker-tree-lifecycle.test.ts` (L1), seam: task tree module with a fake clock. Input: a stopped parent with a live, a `lost` and an ended child · Trigger: DELETE is called for the parent in each case · Observable: 409 `has_live_children` twice, then success and the ended child is a root. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #E19)
+- [ ] 5.7 Test `packages/server/src/worker/__tests__/worker-tree-lifecycle.test.ts` (L1), seam: task tree module with a fake clock. Input: a host session with one child, fake clock · Trigger: it ends and registers again after 119 s; it ends for 120 s; it loses its connection for 10 min; the server restarts after 60 s and the session never returns · Observable: kept; stopped; stopped; stopped 10 min after the start. Copy the harness setup from `packages/server/src/__tests__/session-api-spawn-choice.test.ts`. (test-plan #X7)
 
-## 5. fetch-child and children list
+## 6. Reports
 
-Blocked by: 4
+Blocked by: 2
 
-- [ ] 5.1 Write failing tests (seam: child HTTP routes + worker relay HTTP) for `GET /api/worker/tasks/:parentTaskId/children/:childTaskId/bundle`. Cover: ownership check; bundle excludes `refs/worker/<parent>` and advertised heads. Also cover `POST /worker/fetch-child`: a non-child id gets 403 `parent_not_owned_by_worker`; a same-worker child transfers zero bytes; a remote child yields `pi/<childTaskId>` at the returned head; parent HEAD and index unchanged. Verify they fail.
-- [ ] 5.2 Implement the server bundle route (tier entry in `route-tiers.ts`) and the worker `fetch-child` (response `{branch, head, diffstat}`). Verify 5.1 passes.
-- [ ] 5.3 Implement `GET /worker/children` (child id, worker, depth, state, head) backed by a server lookup over the worker channel. Verify with a relay test.
+- [ ] 6.1 Report turn ends, ends and `lost`. Build the fixed report text and deliver it (D11): after `worker_return_now` or 30 s, one waiting per child, sent together while the parent is connected and idle, none for detached children or an ended parent. Verify with a fake `sendToSession`.
+- [ ] 6.2 Test `packages/server/src/worker/__tests__/worker-child-report.test.ts` (L1), seam: report delivery with a fake sendToSession. Input: a child whose last message, file name and branch contain the text RUN-ME · Trigger: its turn ends · Observable: the follow-up has id, state, head and counts and does not contain RUN-ME; status contains it, marked as output of another agent. Copy the harness setup from `packages/server/src/__tests__/btw-pi-gateway-gate.test.ts`. (test-plan #E20)
+- [ ] 6.3 Test `packages/server/src/worker/__tests__/worker-child-report.test.ts` (L1), seam: report delivery with a fake sendToSession. Input: a return of C1 in progress while the child commits C2 and ends its turn; in a second run the worker never answers · Trigger: `worker_return_now` is sent · Observable: the report counts 2 commits; in the second run it is sent after 30 s and says commits may follow. Copy the harness setup from `packages/server/src/__tests__/btw-pi-gateway-gate.test.ts`. (test-plan #X8)
+- [ ] 6.4 Test `packages/server/src/worker/__tests__/worker-child-report.test.ts` (L1), seam: report delivery with a fake sendToSession. Input: a busy parent, then one without a connection; two children finish two turns each · Trigger: the parent becomes idle or connects · Observable: it gets one message with the latest state of both children. Copy the harness setup from `packages/server/src/__tests__/btw-pi-gateway-gate.test.ts`. (test-plan #X9)
 
-## 6. Stop cascade and detach
+## 7. Host sessions
 
-Blocked by: 3
+Blocked by: 2, 3
 
-- [ ] 6.1 Write failing tests (seam: task tree store + `/ws/worker` stop frames). Cover: stopping a root stops its grandchild, then child, then root, each one's final return arriving before its `worker_stop`; a parent's unexpected terminal transition cascades; `onParentExit: "detach"` promotes children instead. Verify they fail.
-- [ ] 6.2 Implement the cascade in `packages/server/src/worker/` using the core stop path, logging affected task ids. Verify 6.1 passes.
-- [ ] 6.3 Write failing tests for `POST /api/worker-tasks/:taskId/detach` and browser message `worker_task_detach` (tier `control` in `ws-message-tiers.ts`). Cover: detached child survives its parent's stop; budgets split per spec; detaching a root is a no-op; observe tier refused. Verify they fail. Then implement and verify they pass.
+- [ ] 7.1 Add `delegate_request`, `delegate_cancel`, `delegate_result` and `delegate_availability` to the bridge protocol, classify the first two in the core allowlist as refused for task sockets, and implement the handler with the parent rules of D5 and the availability rule of D13. Verify with a fake gateway.
+- [ ] 7.2 Implement the approval (D5): `delegation_approval_request`, `delegation_approval_answer` (tier `operate`), `delegation_approval_dismiss`, checks before and after, timeout, pause after a No, withdrawal, rejoin by `requestId`, and sending open questions again on connect. Classify the frames as state in `browser-gateway.ts` (`frameClassOf`), so that they are not dropped under load. The question stays out of the question store. Verify over the real browser gateway. Follow `packages/server/src/git-worktree/worktree-init-confirm.ts`.
+- [ ] 7.3 Implement `fetch` for host sessions (D12) with the core replay into `refs/worker-fetch/<id>`, without the publishing state, with commands that run no hooks. Delete the ref with the task. Verify on temp repositories.
+- [ ] 7.4 Test `packages/server/src/worker/__tests__/delegate-request.test.ts` (L1), seam: bridge message handler with a fake gateway. Input: a local session, one from a paired machine and a task bridge · Trigger: each sends delegate_request · Observable: a question, 403 `parent_not_local`, and dropped with a log line. Copy the harness setup from `packages/server/src/__tests__/btw-pi-gateway-gate.test.ts`. (test-plan #E21)
+- [ ] 7.5 Test `packages/server/src/worker/__tests__/delegation-approval.test.ts` (L1), seam: approval over the real browser gateway. Input: an open question; an observe socket, a socket of another user, a bridge frame, a closed socket and an operator · Trigger: each answers Yes · Observable: only the last one starts a child. Copy the harness setup from `packages/server/src/__tests__/worktree-init-confirm.test.ts`. (test-plan #E22)
+- [ ] 7.6 Test `packages/server/src/worker/__tests__/delegation-approval.test.ts` (L1), seam: approval over the real browser gateway. Input: a host session · Trigger: it delegates twice with Yes; after a No it delegates twice within 10 min and once after · Observable: one question and two children; one question and two `approval_denied`; a new question. Copy the harness setup from `packages/server/src/__tests__/worktree-init-confirm.test.ts`. (test-plan #E23)
+- [ ] 7.7 Test `packages/server/src/worker/__tests__/delegate-request.test.ts` (L1), seam: review operations on temp repositories. Input: a child with one commit that it then amends, and a repository with a tracked hooks folder where the child adds post-merge · Trigger: host fetch runs twice, the child is pushed, and the given merge command is run · Observable: both fetches return the current head, the push needs no force, and the hook's marker file does not exist. Copy the harness setup from `packages/server/src/__tests__/git-operations-async.test.ts`. (test-plan #E24)
+- [ ] 7.8 Test `packages/server/src/worker/__tests__/delegation-approval.test.ts` (L1), seam: approval over the real browser gateway. Input: an open question in two operator sockets · Trigger: 10 min pass; the tool is aborted and Yes arrives after it; a third operator connects · Observable: `approval_timeout`; dismissed in both and nothing starts; the third gets the question. Copy the harness setup from `packages/server/src/__tests__/worktree-init-confirm.test.ts`. (test-plan #X10)
 
-## 7. Child reports to the parent session
+## 8. The delegate tool
 
-Blocked by: 3
+Blocked by: 3, 4, 7
 
-- [ ] 7.1 Write failing tests (seam: report delivery via `sendToSession` spy). Cover: on child turn end and on terminal state, the parent session gets `send_prompt` with `delivery: "followUp"` and a report containing child id, state, head sha, diffstat vs `refs/worker-snap/<child>`, and the last assistant message cut to 2 KiB (report ≤ 4 KiB); detached children and `reports: "off"` are silent; `reports: "final"` sends terminal only; a parent with no bridge gets the report logged and dropped. Verify they fail.
-- [ ] 7.2 Implement the report builder and delivery in `packages/server/src/worker/`, wired to child session turn-end and task terminal events. Verify 7.1 passes.
+- [ ] 8.1 Implement the tool in `packages/extension/src/` with both roads (D13): snapshot (D3), fetch (D12), one `spawn` at a time, retry and outcome (D9). Verify with temp repositories, a fake relay and a fake connection.
+- [ ] 8.2 Describe the tool in `packages/extension/.pi/skills/pi-dashboard/SKILL.md` and update the `AGENTS.md` row.
+- [ ] 8.3 Test `packages/extension/src/__tests__/delegate-tool.test.ts` (L1), seam: delegate tool with fake relay, fake connection and temp repositories. Input: a repository with a staged, an unstaged, an untracked and an ignored file · Trigger: the tool makes the snapshot · Observable: `git status` and the index bytes are unchanged and the bundle's tree has the first three files. Copy the harness setup from `packages/extension/src/__tests__/browser-tool-register.test.ts`. (test-plan #E25)
+- [ ] 8.4 Test `packages/extension/src/__tests__/delegate-tool.test.ts` (L1), seam: delegate tool with fake relay, fake connection and temp repositories. Input: a child with one commit, an amended one, none, and `pi/<child>` checked out · Trigger: fetch runs · Observable: the branch is at the returned head, at the new head, `no_commits`, and a refusal; HEAD, index and files are unchanged each time. Copy the harness setup from `packages/extension/src/__tests__/browser-tool-register.test.ts`. (test-plan #E26)
+- [ ] 8.5 Test `packages/extension/src/__tests__/delegate-tool.test.ts` (L1), seam: delegate tool with fake relay, fake connection and temp repositories. Input: a container with and without PI_WORKER_DELEGATE; a host session with no message, available true, then false · Trigger: the session runs · Observable: tool present, absent, absent, present, absent. Copy the harness setup from `packages/extension/src/__tests__/browser-tool-register.test.ts`. (test-plan #E27)
+- [ ] 8.6 Test `packages/extension/src/__tests__/delegate-tool.test.ts` (L1), seam: delegate tool with fake relay, fake connection and temp repositories. Input: a refused reserve; an upload whose answer is lost once, twice; a repeat that gets `upload_in_progress`; a host request without any answer; an upload that gets 410 once · Trigger: spawn runs · Observable: `not_run` with the code; the child id; `unknown`; the child id once it is known; `unknown`; the child id after a new reserve with the same id. Copy the harness setup from `packages/extension/src/__tests__/browser-tool-register.test.ts`. (test-plan #X11)
 
-## 8. Host sessions as tree roots
+## 9. Dashboard
 
-Blocked by: 3
+Blocked by: 5, 7
 
-- [ ] 8.1 Add pi-gateway messages `delegate_request {requestId, prompt, target, model?, thinking?}` and `delegate_result {requestId, ok, childTaskId?, code?, message?}` to the shared protocol. Write failing tests (seam: pi-gateway delegate handler). Cover: the parent is taken from the bridge connection's session; a worker-backed session is refused with `parent_not_owned_by_worker`; a depth-1 task is created with `parentSessionId` from a snapshot of the host cwd; limits apply. Verify they fail.
-- [ ] 8.2 Implement the handler, reusing the core root-snapshot path and the reserve/admission logic from group 2. Verify 8.1 passes.
-- [ ] 8.3 Write failing tests (seam: `POST /api/session/spawn`). Cover: `parentSessionId` with a worker target creates a depth-1 child; without a worker target → 400; a worker-backed or dead session → 403/409 with spec codes. Implement it in `packages/server/src/session/session-api.ts` and verify the tests pass.
+- [ ] 9.1 Send tree fields, idle stop time and live child counts to browsers under the core owner rule.
+- [ ] 9.2 Build the always-open tree in Settings › Workers, the stop dialog with its count, and Detach, as in `mockups/2026-12-25-nested-tasks` frames 1, 3 and 6.
+- [ ] 9.3 Add the parent link and child count to `SessionCard.tsx` (frame 4), cut inside the card.
+- [ ] 9.4 Show the approval question in the session's chat as in frame 5 and mark the session card as waiting for an answer. It has the look of `ConfirmRenderer`, but shows plain text and only Yes and No. Remove it on answer, timeout and withdrawal. Do not queue an answer while disconnected (`useWebSocket.ts`).
+- [ ] 9.5 Test `tests/e2e/nested-worker-tasks.spec.ts` (L3), seam: rendered dashboard with a scripted fake worker. Input: a scripted fake worker with a root, two children, one of them idle, and a grandchild · Trigger: Settings › Workers is opened and reloaded · Observable: all four rows are visible below their parents both times, the idle one with its stop time, and only live children offer Detach. Copy the harness setup from `tests/e2e/acp-spawn-picker.spec.ts`. (test-plan #F1)
+- [ ] 9.6 Test `tests/e2e/nested-worker-tasks.spec.ts` (L3), seam: rendered dashboard with a scripted fake worker. Input: a task with three live descendants · Trigger: the user clicks Stop, then confirms · Observable: the dialog names three child tasks, and the fake worker gets four stop frames. Copy the harness setup from `tests/e2e/acp-spawn-picker.spec.ts`. (test-plan #F2)
+- [ ] 9.7 Test `tests/e2e/nested-worker-tasks.spec.ts` (L3), seam: rendered dashboard with a scripted fake worker. Input: an open question whose prompt has a Markdown link, in two pages · Trigger: one page is reloaded, then Yes is clicked in the other · Observable: the question is back after the reload, shows the link's characters without an anchor, and disappears in both. Copy the harness setup from `tests/e2e/acp-spawn-picker.spec.ts`. (test-plan #F3)
+- [ ] 9.8 Test `packages/client/src/components/session/__tests__/SessionCard.child-tasks.test.tsx` (L1), seam: client component. Input: a child whose parent has a 120-character name, and a parent with two live children · Trigger: the cards are rendered and the parent link is activated · Observable: the full name is the title and the text is cut, the parent session is selected, and the other card says 2 child tasks. Copy the harness setup from `packages/client/src/components/session/__tests__/SessionCard.ended-reason.test.tsx`. (test-plan #F4)
+- [ ] 9.9 Manual check: the tree, stop dialog, card links and approval question in light and dark theme, at desktop and phone width · a person compares them with frames 1, 3, 4, 5 and 6 of the mockup · [judgment: matches the mockup and reads clearly; no automatable observable] (test-plan #F5, test-plan: manual-only)
 
-## 9. `delegate` agent tool
+## 10. Documentation
 
-Blocked by: 4, 5, 8
+Blocked by: 8, 9
 
-- [ ] 9.1 Write failing tests (seam: bridge tool with mocked fetch and gateway). Cover: with `PI_WORKER_CAP`/`PI_WORKER_RELAY`, actions `spawn`/`fetch`/`list` call the relay with the cap header and JSON body; without them, `spawn` sends `delegate_request`; error codes are returned verbatim; no reply within 30 s → `delegation_unsupported`. Verify they fail.
-- [ ] 9.2 Implement the `delegate` tool in `packages/extension/src/` and confirm it loads from `/app/packages/extension/src/bridge.ts` in the worker image (docker image smoke: `pi --mode rpc` lists the tool). Verify 9.1 passes.
-- [ ] 9.3 Update `packages/extension/.pi/skills/pi-dashboard/SKILL.md` (delegate tool, `parentSessionId` on spawn, error codes) and its directory `AGENTS.md` row. Verify the documented spawn command runs against a dev server.
-- [ ] 9.4 Tool retry (design D12): one `requestId` per `spawn`, one retry with the same id after a lost connection, `outcome` `not_run` or `unknown` on every failure. Verify with mocked fetch and gateway tests, including no reply within 30 s → `delegation_unsupported` with `unknown`.
+- [ ] 10.1 Create `packages/docs-site/src/content/docs/flows-subagents/nested-worker-delegation.mdx` (tool, limits, approval, idle stop, stop and detach, fetch and merge, what publishing includes), register it in `packages/docs-site/src/docs-registry.ts` and add capture targets for the tree. Verify `pnpm --filter ./packages/docs-site build`.
+- [ ] 10.2 Update `packages/docs-site/src/content/docs/sessions/session-list.mdx` for the card links and re-record its capture. Verify `check-frames`.
+- [ ] 10.3 Delegate to DocScribe: a bullet in `docs/user-features.md`, and the durable decisions D1–D5 and D7–D11 with their rejected options in the remote worker section of the architecture docs. Map the bullet in `packages/docs-site/src/user-features-map.json`. Verify `check-inventory`.
+- [ ] 10.4 Add `AGENTS.md` rows for all new and changed files. Verify with `kb dox lint`.
 
-## 10. Dashboard task tree and parent link
+## 11. Integration
 
-Blocked by: 6
+Blocked by: 5, 6, 8, 9
 
-- [ ] 10.1 Extend the worker state broadcast to browsers with `parentId`, `rootId`, `depth`, `parentSessionId` and live child counts. Verify with a server broadcast test.
-- [ ] 10.2 Write failing client tests (seam: task tree component + session card). Cover: a child is nested under its root with worker and depth shown; the Stop confirmation names the descendant count; Detach appears only on non-root tasks; the session card parent link selects the parent session; the child-count badge is shown. Verify they fail.
-- [ ] 10.3 Implement the task tree view and session-card parent link in `packages/client` (keyboard-reachable actions, accessible tree semantics). Verify 10.2 passes and `npm run build` succeeds.
-
-## 11. User documentation
-
-Blocked by: 9, 10
-
-- [ ] 11.1 Create `packages/docs-site/src/content/docs/flows-subagents/nested-worker-delegation.mdx` (delegate tool, limits, cascade vs detach, child reports, fetch-child + merge, snapshot-commit caveat) and register it in `packages/docs-site/src/docs-registry.ts`. Add capture targets with `covers` ids for the task tree view and re-record frames via `capture`/`capture:try`. Verify `pnpm --filter ./packages/docs-site build` passes.
-- [ ] 11.2 Update `packages/docs-site/src/content/docs/sessions/session-list.mdx` for the session-card parent link and child badge. Update or add its capture target and re-record. Verify `check-frames` passes.
-- [ ] 11.3 Delegate a `docs/user-features.md` bullet for nested worker delegation to DocScribe. Map it in `packages/docs-site/src/user-features-map.json`, and list the new tree view either as a capture target or in `packages/docs-site/src/inventory-exclusions.json`. Verify `check-inventory` passes.
-
-## 12. Architecture docs and DOX rows
-
-Blocked by: 9
-
-- [ ] 12.1 Delegate to DocScribe the promotion of the durable decisions into `docs/architecture.md` or a `docs/remote-workers.md` section: D1 worker-local capability, D2 reserve-then-upload, D3 parent identity from the connection, D4 cascade-by-default with detach, D11 child policy ⊆ parent policy, D12 retry key. Verify each decision appears with its rejected alternatives.
-- [ ] 12.2 Add or update directory `AGENTS.md` rows for every new or changed file under `packages/server/src/worker/`, `packages/worker/`, `packages/shared/src/`, `packages/extension/src/` and `packages/client/` (`See change: add-nested-worker-delegation`). Verify with `kb dox lint` on the touched directories.
-
-## 13. Integration: S5 matrix end to end
-
-Blocked by: 6, 7, 9
-
-- [ ] 13.1 Add an opt-in Playwright/docker E2E in `tests/e2e/` (seam: docker E2E, 2 workers × 2 slots on loopback) reproducing the S5 matrix:
-  - root → child on the other worker carrying the parent's uncommitted + untracked files
-  - child → grandchild on the same worker with zero-byte transfer
-  - grandchild delegate → `depth_exceeded` with no upload
-  - root 3rd child → `tree_budget_exceeded` with no upload
-  - lineage ancestry in the host repo
-  - parent stop cascades
-  - detached child survives
-
-  Verify with `npm run test:e2e`.
-- [ ] 13.2 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and `npm run quality:changed`. Verify there are no failures.
-
-## Workflow follow-up
-
-- Run `review-code` before commit; consider the CodeRabbit ship gate given the security surface.
-- Ship and archive via `ship-change` after `add-remote-worker-delegation` has shipped.
+- [ ] 11.1 Add the log lines of D15. Verify with a log capture test that no prompt appears in them.
+- [ ] 11.2 Run `security-hardening` over the relay paths, child routes, approval and report text, and `review-code` over the whole change. Resolve the findings.
+- [ ] 11.3 Run `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and `npm run quality:changed`. Verify that there are no failures.
+- [ ] 11.4 Test `qa/tests/30-worker-container.sh` (L2), seam: real container script. Input: 10 children of one parent on its own warm worker, one after another, this repository · Trigger: p95 from the reserve request to `running` ≤ 8 s; each snapshot bundle < 1 MB · Observable: 10 spawns. Copy the harness setup from `qa/tests/03-websocket.sh`. (test-plan #P1)
+- [ ] 11.5 Test `qa/tests/30-worker-container.sh` (L2), seam: real container script. Input: two real workers, the second with an extra secret; a root with an untracked file · Trigger: the root delegates to the second worker, the child commits, the root fetches and merges, and the root is stopped · Observable: the child has the file but not the extra secret, the merge has the child's commit, and no container or network of the tree remains. Copy the harness setup from `qa/tests/03-websocket.sh`. (test-plan #X12)

@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/details.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/details.ts (MIT, © 2026 k0valik).
 /**
  * Blackhole compaction details persisted in Pi session entries.
  *

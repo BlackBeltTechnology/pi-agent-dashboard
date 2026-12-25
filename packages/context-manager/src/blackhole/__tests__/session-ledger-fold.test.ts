@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/session-ledger-fold.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/session-ledger-fold.test.ts (MIT, © 2026 k0valik).
 /**
  * Ported from upstream pi-observational-memory
  * Changes: import path from session-ledger/ → om/ledger/

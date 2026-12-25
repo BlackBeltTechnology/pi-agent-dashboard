@@ -1,6 +1,6 @@
 // Part of the pi-blackhole fork; not upstream code.
 /**
- * Lossless switching between upstream `pi-blackhole@0.5.20` and the fork (B8, B11), on pi's real
+ * Lossless switching between upstream `pi-blackhole@0.6.0` and the fork (B8, B11), on pi's real
  * `AgentSession` (kernel harness) with the faux provider and the upstream bundle loaded as a path
  * extension in the same temp agent dir (rig: `fork-rig.ts`).
  *   - E27: a session run with upstream (observation entries, pending file, cooldown file) is
@@ -9,6 +9,8 @@
  *   - E28: a session run with the fork (including a boundary compaction) is resumed with upstream:
  *     upstream continues from the coverage, accepts the compaction details and `/blackhole-memory`
  *     lists the fork's observations.
+ *   - A fork boundary compaction whose summary carries sticky `mN` aliases: upstream replays it and
+ *     its `recall` resolves the alias (change: adopt-pi-blackhole-0-6, #E9).
  *   - E59: a coverage marker anchored at a `custom_message` (upstream < 0.5.19) re-observes its
  *     prefix exactly once.
  * The cooldown file is seeded by hand: upstream writes one only when a worker fails, and a real
@@ -18,7 +20,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Harness } from "../../__tests__/helpers/agent-session.js";
+import { fauxAssistantMessage, fauxToolCall, type Harness } from "../../__tests__/helpers/agent-session.js";
 import {
   assistantMessage,
   bigPrompt,
@@ -147,6 +149,46 @@ describe("fork state read by upstream (E28)", () => {
   });
 });
 
+describe("a fork boundary compaction with sticky aliases read by upstream", () => {
+  it("upstream replays the entry and its `recall` resolves the alias the fork's summary shows", async () => {
+    env = makeEnv({ flag: true, config: { ...OM_CONFIG, compaction: "auto", compactAfterTokens: 1500, observeAfterTokens: 300, compactionSummaryMode: "append" } });
+    const observation = "Fork observation: the parser hit a timeout";
+    const fork = dispatcher(observation);
+    const a = keep(await startSide(env, forkSide(), fork.script(), { settings: SMALL_KEEP }));
+    await a.run(bigPrompt("first"));
+    const file = a.sessionFile as string;
+    await until(() => recorded(file).length >= 1, "the fork's observation");
+    await a.run(bigPrompt("second"));
+    await until(() => readEntries(file).some((e) => e.type === "compaction"), "the fork's boundary compaction");
+    await settle();
+    a.dispose();
+    const compaction = readEntries(file).find((e) => e.type === "compaction") as { summary: string; details: Record<string, unknown> };
+    expect(compaction.details["context-manager.boundary"]).toBe(true);
+    // `[m1 @ #0] 2026-… [high] Fork observation: …`: the alias, its source anchor and the observation
+    const alias = /\[(m\d+) @ #\d+[^\]]*\] [^\n]*Fork observation: the parser hit a timeout/.exec(compaction.summary)?.[1];
+    expect(alias, compaction.summary).toBeDefined();
+
+    const errors: { event: string; error: string }[] = [];
+    const up = dispatcher("Upstream observation");
+    let asked = false;
+    const script = up.script().map((entry) => (ctx: { messages: Record<string, unknown>[] }) => {
+      const observers = up.workerRequests.length;
+      const reply = (entry as (c: unknown) => unknown)(ctx);
+      if (up.workerRequests.length > observers || asked) return reply;
+      asked = true;
+      return fauxAssistantMessage([fauxToolCall("recall", { refs: alias }, { id: "r1" })], { stopReason: "toolUse" });
+    });
+    const b = keep(await startSide(env, upstreamSide(), script, { sessionFile: file, settings: SMALL_KEEP, onError: (e) => errors.push(e) }));
+    await b.run("open the alias");
+    const result = b.toolResults().find((r) => r.tool === "recall");
+    expect(result?.isError).toBe(false);
+    expect(result?.text).toContain(`[${alias}]`);
+    expect(result?.text).toContain(observation);
+    expect(JSON.stringify(b.requests[0]?.messages)).toContain(observation); // the replayed summary reached the model
+    expect(errors).toEqual([]);
+  });
+});
+
 describe("a coverage marker anchored at a custom_message (E59)", () => {
   it("re-observes the prefix exactly once", async () => {
     // `tailBehavior: "unobserved"` is where the observer's start is the validated observed prefix (observedPrefixIndex).
@@ -158,7 +200,7 @@ describe("a coverage marker anchored at a custom_message (E59)", () => {
       const injected = s.appendCustomMessageEntry("hindsight-memory", "injected memory", false);
       // as upstream < 0.5.19 wrote it: the coverage marker's anchor is the custom_message
       s.appendCustomEntry("om.observations.recorded", {
-        observations: [{ id: "aaaaaaaaaaaa", content: "Legacy observation", relevance: "high", timestamp: "2026-01-01 00:00", sourceEntryIds: [u1] }],
+        observations: [{ id: "aaaaaaaaaaaa", content: "Legacy observation", relevance: "high", timestamp: "2026-01-01 00:00", sourceEntryIds: [u1], tokenCount: 5 }],
         coversFromId: u1,
         coversUpToId: injected,
       });

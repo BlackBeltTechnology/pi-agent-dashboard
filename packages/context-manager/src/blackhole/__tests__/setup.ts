@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/setup.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/setup.ts (MIT, © 2026 k0valik).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

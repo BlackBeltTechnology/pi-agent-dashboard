@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/sanitize.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/sanitize.ts (MIT, © 2026 k0valik).
 // Control characters are the target of these regexes — the escapes are the
 // feature, not accidental literals.
 // oxlint-disable-next-line no-control-regex

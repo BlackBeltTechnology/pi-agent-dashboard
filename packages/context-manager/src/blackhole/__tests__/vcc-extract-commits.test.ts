@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/vcc-extract-commits.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/vcc-extract-commits.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { extractCommits, formatCommits } from "../extract/commits.js";
 import type { NormalizedBlock } from "../types.js";

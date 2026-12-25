@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/fixtures/agent-context.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/fixtures/agent-context.ts (MIT, © 2026 k0valik).
 /**
  * Test helper for the OM agent system-prompt carrier.
  *

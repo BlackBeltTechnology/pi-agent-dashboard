@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/key-matcher.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/key-matcher.ts (MIT, © 2026 k0valik).
 /**
  * Terminal utilities shared by blackhole overlay components.
  *

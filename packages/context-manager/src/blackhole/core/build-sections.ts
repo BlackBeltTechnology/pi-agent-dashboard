@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/build-sections.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/build-sections.ts (MIT, © 2026 k0valik).
 /**
  * Section building — parses normalized blocks into structured sections.
  *

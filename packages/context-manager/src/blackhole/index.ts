@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 index.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 index.ts (MIT, © 2026 k0valik).
 /**
  * Unified entry point. Registers all pi-vcc + observational-memory
  * commands, hooks, and tools — as context-manager chassis consumers, the kernel's
@@ -69,12 +69,12 @@ export default async (realPi: ExtensionAPI): Promise<ForkHandle> => {
   // Commands
   registerPiVccCommand(pi, omRuntime); // /context compact [follow-up] (needs runtime for the manual-mode flush)
   registerMemoryCommand(pi, omRuntime); // /context memory [status|view|full|off|on|cleanup]
-  registerVccRecallCommand(pi); // /context recall <query>
+  registerVccRecallCommand(pi, omRuntime); // /context recall <refs/query>
   registerBlackholeExportCommand(pi); // /context export [out:<path>]
   registerBlackholeExportFlag(pi); // --context-export "<args>" headless export for cron/sync jobs
 
   // Tools
-  registerRecallTool(pi, omRuntime); // unified recall (#N + [12char]), budget-capped
+  registerRecallTool(pi, omRuntime); // unified recall service, budget-capped
 
   return binder.publish();
 };

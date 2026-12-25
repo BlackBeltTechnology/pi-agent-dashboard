@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/pending.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/pending.ts (MIT, © 2026 k0valik).
 /**
  * Pending OM state persistence.
  *

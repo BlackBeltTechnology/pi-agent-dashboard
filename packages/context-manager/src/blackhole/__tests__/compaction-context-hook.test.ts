@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/compaction-context-hook.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/compaction-context-hook.test.ts (MIT, © 2026 k0valik).
 import { describe, expect, it } from "vitest";
 import { buildAppendOnlyDetails } from "../core/compaction-chain.js";
 import { registerCompactionContextHook } from "../hooks/compaction-context.js";

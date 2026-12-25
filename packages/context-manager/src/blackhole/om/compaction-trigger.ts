@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/om/compaction-trigger.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/om/compaction-trigger.ts (MIT, © 2026 k0valik).
 /**
  * Threshold auto-compaction as a boundary consumer (design B5, task 4.28).
  *

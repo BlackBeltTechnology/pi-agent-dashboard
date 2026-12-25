@@ -22,7 +22,8 @@ Write-Host "=== Test: Windows / WSL process identity (real processes) ==="
 if ($env:QA_WSL_DISTRO) { & "$env:SystemRoot\System32\wsl.exe" -l -v | Out-Host }
 # Stream the driver output live (a hung case must be visible in the job log).
 $lines = New-Object System.Collections.Generic.List[string]
-& npx --yes tsx qa/tests/lib/windows-process-identity-probe.ts 2>&1 | ForEach-Object { $s = "$_"; Write-Host $s; $lines.Add($s) }
+# Not npx: npm 11.21 (Node 26.14) on Windows resolves .bin shim targets against cwd.
+& node --import tsx qa/tests/lib/windows-process-identity-probe.ts 2>&1 | ForEach-Object { $s = "$_"; Write-Host $s; $lines.Add($s) }
 $driverExit = $LASTEXITCODE
 $out = $lines -join "`n"
 $rows = $out -split "`n" | Where-Object { $_ -match '^\{"case"' } | ForEach-Object { $_ | ConvertFrom-Json }

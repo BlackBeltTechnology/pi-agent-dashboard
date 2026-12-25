@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/recall-session-cache.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/recall-session-cache.test.ts (MIT, © 2026 k0valik).
 
 import { mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "fs";
 import { tmpdir } from "os";

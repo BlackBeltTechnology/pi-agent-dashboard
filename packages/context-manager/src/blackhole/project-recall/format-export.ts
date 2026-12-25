@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/project-recall/format-export.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/project-recall/format-export.ts (MIT, © 2026 k0valik).
 /**
  * Export ranking + markdown rendering — the distilled project-memory artifact.
  *

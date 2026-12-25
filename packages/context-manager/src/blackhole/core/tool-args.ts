@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/tool-args.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/tool-args.ts (MIT, © 2026 k0valik).
 /** Canonical list of path-like argument keys across all Pi tools. */
 export const PATH_KEYS = ["path", "file_path", "filePath", "file"] as const;
 

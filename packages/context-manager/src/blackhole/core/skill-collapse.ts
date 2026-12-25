@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/core/skill-collapse.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/core/skill-collapse.ts (MIT, © 2026 k0valik).
 /** Shared skill-tag collapse utilities */
 
 const SKILL_TAG_RE = /^-?\s*<skill\s+name="([^"]+)"/;

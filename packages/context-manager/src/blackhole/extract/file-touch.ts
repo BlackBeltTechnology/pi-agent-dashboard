@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 src/extract/file-touch.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 src/extract/file-touch.ts (MIT, © 2026 k0valik).
 /**
  * File-touch attribution — which files did the agent actually mutate in this session?
  *

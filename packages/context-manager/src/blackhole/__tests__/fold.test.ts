@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/fold.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/fold.test.ts (MIT, © 2026 k0valik).
 /**
  * Ledger folding tests.
  *

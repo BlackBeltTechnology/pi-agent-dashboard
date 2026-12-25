@@ -1,4 +1,4 @@
-// Forked from pi-blackhole v0.5.20 tests/review-output-allowance.test.ts (MIT, © 2026 k0valik).
+// Forked from pi-blackhole v0.6.0 tests/review-output-allowance.test.ts (MIT, © 2026 k0valik).
 /**
  * Review follow-ups: output-allowance floor + length-cut size-miss routing.
  *
