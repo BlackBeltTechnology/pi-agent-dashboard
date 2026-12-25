@@ -163,6 +163,12 @@
       "id": "chat-shell-ux",
       "name": "Chat & Shell UX",
       "order": 27
+    },
+    {
+      "id": "dependency-refresh",
+      "name": "Dependency refresh",
+      "color": "#0ea5e9",
+      "order": 28
     }
   ],
   "assignments": {
@@ -451,7 +457,7 @@
     "scope-anchor-editor-pane-controls": "ui",
     "fix-remote-bridge-ticket-origin": "ui",
     "group-servers-by-identity": "ui",
-    "bump-runtime-security-advisories": "ui",
+    "bump-runtime-security-advisories": "dependency-refresh",
     "harden-auth-credentials": "ui",
     "harden-bridge-inbound-and-discovery": "ui",
     "harden-cors-and-csp-reporting": "ui",
@@ -555,11 +561,11 @@
     "upgrade-openspec-cli-2": "dependency-upgrades",
     "upgrade-build-toolchain": "dependency-upgrades",
     "upgrade-electron-45": "dependency-upgrades",
-    "revendor-bpmn-assets": "dependency-upgrades",
-    "refresh-docker-ci-pins": "dependency-upgrades",
+    "revendor-bpmn-assets": "dependency-refresh",
+    "refresh-docker-ci-pins": "dependency-refresh",
     "add-app-bar-status-slot": "chat-shell-ux",
     "add-chat-prompt-rail": "chat-shell-ux",
-    "adopt-pi-blackhole-0-6": "unified-memory"
+    "adopt-pi-blackhole-0-6": "dependency-refresh"
   },
   "changeOrder": {
     "__ungrouped__": [],
@@ -611,6 +617,12 @@
       "worktree-init-confirm-over-ws",
       "bundle-agent-cli-tools",
       "port-skill-scripts-to-typescript"
+    ],
+    "dependency-refresh": [
+      "bump-runtime-security-advisories",
+      "revendor-bpmn-assets",
+      "refresh-docker-ci-pins",
+      "adopt-pi-blackhole-0-6"
     ]
   }
 }
