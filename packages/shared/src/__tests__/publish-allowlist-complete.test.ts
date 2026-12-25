@@ -20,10 +20,11 @@
  * dependency it has, and BEFORE the root metapackage
  * `@blackbelt-technology/pi-agent-dashboard`.
  */
-import { describe, it, expect } from "vitest";
+
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
+import { describe, expect, it } from "vitest";
 
 const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
