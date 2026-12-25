@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" id="Def_drd" name="Discount DRD" namespace="http://camunda.org/dmn">
+  <decision id="Decision_discount" name="Discount">
+    <informationRequirement id="Req_tier">
+      <requiredDecision href="#Decision_tier"/>
+    </informationRequirement>
+    <decisionTable id="DT_discount" hitPolicy="UNIQUE">
+      <input id="In_tier" label="Tier"><inputExpression id="Ie_tier" typeRef="string"><text>tier</text></inputExpression></input>
+      <output id="Out_discount" label="Discount" name="discount" typeRef="number"/>
+      <rule id="R_gold"><inputEntry id="Ri_gold"><text>"gold"</text></inputEntry><outputEntry id="Ro_gold"><text>10</text></outputEntry></rule>
+      <rule id="R_basic"><inputEntry id="Ri_basic"><text>"basic"</text></inputEntry><outputEntry id="Ro_basic"><text>0</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+  <decision id="Decision_tier" name="Tier">
+    <informationRequirement id="Req_amount">
+      <requiredInput href="#Input_amount"/>
+    </informationRequirement>
+    <literalExpression id="Le_tier"><text>if amount &gt; 1000 then "gold" else "basic"</text></literalExpression>
+  </decision>
+  <inputData id="Input_amount" name="Amount"/>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_1">
+      <dmndi:DMNShape id="Shape_discount" dmnElementRef="Decision_discount"><dc:Bounds x="360" y="80" width="180" height="80"/></dmndi:DMNShape>
+      <dmndi:DMNShape id="Shape_tier" dmnElementRef="Decision_tier"><dc:Bounds x="360" y="240" width="180" height="80"/></dmndi:DMNShape>
+      <dmndi:DMNShape id="Shape_amount" dmnElementRef="Input_amount"><dc:Bounds x="387" y="400" width="125" height="45"/></dmndi:DMNShape>
+      <dmndi:DMNEdge id="Edge_tier" dmnElementRef="Req_tier"><di:waypoint x="450" y="240"/><di:waypoint x="450" y="180"/><di:waypoint x="450" y="160"/></dmndi:DMNEdge>
+      <dmndi:DMNEdge id="Edge_amount" dmnElementRef="Req_amount"><di:waypoint x="450" y="400"/><di:waypoint x="450" y="340"/><di:waypoint x="450" y="320"/></dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>

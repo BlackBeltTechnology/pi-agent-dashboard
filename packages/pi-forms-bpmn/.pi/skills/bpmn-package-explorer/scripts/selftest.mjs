@@ -54,4 +54,5 @@ await import('./selftest-manifest.mjs');
 await import('./selftest-guard.mjs');
 await import('./selftest-workflow.mjs');
 await import('./selftest-e2e.mjs');
+await import('./selftest-vendor.mjs');
 report();

@@ -13,10 +13,11 @@ export async function parse(xml) {
   return m.fromXML(xml);
 }
 
-/** Serialise a moddle tree back to XML. */
+/** Serialise a moddle tree back to XML. Export warnings go to stderr: moddle-xml 13 returns them. */
 export async function serialise(rootElement) {
   const m = new BpmnModdle();
-  const { xml } = await m.toXML(rootElement, { format: true });
+  const { xml, warnings } = await m.toXML(rootElement, { format: true });
+  for (const w of warnings) console.warn(w.message);
   return xml;
 }
 
