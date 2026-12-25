@@ -24,6 +24,9 @@ import { subscribeInitByCwd, type WorktreeInitEvent } from "./worktree-init-bus.
 
 type InitPhase = "running" | "done" | "failed";
 
+/** The setup script was not run because approving it was refused, or got no answer (it may be stored). */
+export type ApprovalFailure = "refused" | "unconfirmed";
+
 export interface ClientInitRun {
   cwd: string;
   phase: InitPhase;
@@ -34,6 +37,11 @@ export interface ClientInitRun {
   logTail?: string;
   /** Failure classifier (phase `failed`). */
   code?: string;
+  /**
+   * Set on a failed run whose approval did not go through: nothing ran, `message` is one plain sentence
+   * and there is no `code`. See change: worktree-init-confirm-over-ws (D10).
+   */
+  approval?: ApprovalFailure;
   /** Plain-language failure summary (phase `failed`). */
   message?: string;
   /** Full stderr / log tail on failure. */
@@ -141,6 +149,13 @@ export const initStore = {
 
   markFailed(cwd: string, code: string, message: string, stderr?: string) {
     markFailed(cwd, code, message, stderr);
+  },
+
+  /** The approval of the setup script was refused or got no answer. Sticky like any failed run. */
+  markApprovalFailed(cwd: string, approval: ApprovalFailure, message: string) {
+    clearFlashTimer(cwd);
+    runs.set(cwd, { cwd, phase: "failed", startedAt: Date.now(), approval, message });
+    notify();
   },
 
   /** Clear a run (Retry / dismiss). Drops its subscription. */

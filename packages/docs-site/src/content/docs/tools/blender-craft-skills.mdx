@@ -1,0 +1,79 @@
+---
+title: "Blender craft skills"
+description: "Model, texture, light, animate and render in Blender with eight craft skills your agent runs for you."
+---
+
+## What it does
+
+The `@blackbelt-technology/pi-dashboard-blender` package ships eight **craft skills** for Blender: hard-surface modelling, reference modelling from images, materials and texturing, object animation, humans (MPFB), character animation, camera work and lighting/rendering.
+
+Each skill contains tested Python (`bpy`) scripts with numeric gates: the script checks its own numbers (dimensions, light levels, motion, coverage) and reports a pass or fail. Your agent runs one script through the `blender_craft` tool or with the `pi-blender craft` command.
+
+## How to install
+
+1. Install the package from **Recommended extensions**, or run `pi install npm:@blackbelt-technology/pi-dashboard-blender`.
+2. To use it from the MCP server, run `pi-blender mcp --register` in the project root (the `pi-blender` CLI comes from `npm install -g @blackbelt-technology/pi-dashboard-blender`). The entry is written to `.pi/mcp.json`, so a trusted pi session started in that folder can use `blender_craft`.
+
+Nothing is downloaded at install time.
+
+## The eight skills
+
+Ask in plain words; the agent picks the skill and script.
+
+| Skill | What to ask for |
+|-------|-----------------|
+| `blender-hard-surface-modeling` | Bevels, steel profiles, assemblies in millimetres, booleans, kitbash, trim UVs, mesh audit, LODs. "Model a pallet rack / crate / bracket". |
+| `blender-reference-modeling` | Model an object from a photo, blueprint or orthographic drawing, or clean up an image-to-3D mesh. |
+| `blender-materials-texturing` | PBR materials from presets, texture sets, wear, dirt, decals, baking, material audit. |
+| `blender-object-animation` | Machines, vehicles, keyframes, easing, wheels, hinges, conveyors, rigid bodies, loops, motion QA. |
+| `blender-human-character` | Realistic rigged humans with MPFB, skin, hair, clothes, PPE, poses, GLB/FBX export. |
+| `blender-character-animation` | Mocap import, retargeting, walk cycles, foot lock, NLA blends, lip sync, motion QA. |
+| `blender-camera-cinematography` | Framing, lens and distance maths, camera rigs, shot lists, previs sheets. |
+| `blender-lighting-render` | Light rigs in real W/m², sky/HDRI worlds, Cycles/EEVEE presets, fog, depth of field, post, frame ranges. |
+
+## Two backends
+
+`blender_craft` runs on one of two backends:
+
+- **`wasm`** (default): the built-in Blender runtime. Nothing to install, and the script shares the live scene the `blender_*` tools use. Limits: no Cycles, rendering, baking, Subsurf or MPFB.
+- **`native`**: your installed Blender. One process per call, in a temporary directory. Needed for Cycles, renders, baking, Subsurf and MPFB.
+
+**Use one backend per workflow.** Every `.blend` the tool saves gets a `<name>.blend.craft.json` sidecar recording its backend. The other backend refuses that file with `backend-mismatch`. To move work between backends, hand over a GLB.
+
+## Where files land
+
+Scripts write their files to `blender-out/` by default (or the `outputDir` you give the tool). Files appear there **only after the script reports success**; a failed or gated script leaves the folder untouched.
+
+If a script clears the scene and the live WASM scene holds work, the call is refused with `reset-required`. Re-run with `reset: true` (CLI: `--reset`), or save the scene first.
+
+## Humans need MPFB
+
+The human and character skills use the MPFB (MakeHuman) extension. Install the [MPFB extension](https://extensions.blender.org/add-ons/mpfb/) and its asset pack in your native Blender yourself. No script installs or downloads anything.
+
+## Security caveat for the native backend
+
+The `native` backend is **not a sandbox**. A shipped script runs with your user rights, in a temporary directory, one process per call. Scripts never use the network. Auto-execution of Python inside `.blend` files is disabled (`--disable-autoexec`), and the child gets an allowlisted environment so tokens and secrets are not passed to it. However, a `.blend` file can still reference image or library files elsewhere on disk, which Blender then reads.
+
+## Examples
+
+CLI:
+
+```bash
+pi-blender craft blender-hard-surface-modeling build_part --backend native \
+  --input part.json --out-dir blender-out -- --spec part.json --out part.blend
+```
+
+Prompt in a session:
+
+> Model a 1200 × 800 mm pallet rack from this drawing, check the dimensions, then light it and render a preview.
+
+## Troubleshooting
+
+| Code | What it means | Fix |
+|------|---------------|-----|
+| `backend-unsupported` | The script needs a capability the `wasm` backend lacks (Cycles, render, bake, Subsurf, MPFB). | Use `backend: "native"`. |
+| `backend-unavailable` | No native Blender found (or it failed to start). | Install Blender, or set `BLENDER_BIN`; or use the default `wasm` backend. |
+| `backend-mismatch` | This `.blend` was saved by the other backend. | Stay on the same backend for the workflow, or export a GLB and import it on the other backend. |
+| `reset-required` | The script clears the scene, and the live WASM scene holds work. | Re-run with `reset: true` (CLI `--reset`), or save/export the scene first. |
+| `gate-failed` | The script's numeric check did not pass. | Read the report in the result, fix the input or spec, run again. |
+| `script-not-found` | Unknown skill or script name. | Check the skill's `SKILL.md` for script names. |

@@ -1,0 +1,18 @@
+{
+  "name": "Alex",
+  "gender": "male",
+  "age_years": 38,
+  "height_cm": 180,
+  "muscle": 0.55,
+  "weight": 0.5,
+  "proportions": 0.55,
+  "race": {"caucasian": 1.0},
+  "rig": "default",
+  "skin": {"name": "auto", "type": "ENHANCED_SSS"},
+  "eyes": {"model": "high-poly", "color": "brown"},
+  "eyebrows": "eyebrow001",
+  "eyelashes": "eyelashes01",
+  "hair": "short02",
+  "clothes": ["male_casualsuit01", "shoes01"],
+  "ground": true
+}

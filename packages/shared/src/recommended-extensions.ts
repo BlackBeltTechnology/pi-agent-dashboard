@@ -636,12 +636,14 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
 			"and a render tool (Jolteon CPU renderer or native Blender Cycles). " +
 			"Runtimes are integrity-pinned and provisioned on first use; GLB is the " +
 			"hand-off format. One sandboxed, project-root-confined stdio MCP server " +
-			"(blender-wasm) plus the pi-blender CLI.",
+			"(blender-wasm) plus the pi-blender CLI, and eight craft skills whose " +
+			"tested bpy scripts run on WebAssembly or an installed Blender.",
 		status: "optional",
 		unlocks: [
 			"blender skill (Sculta-first 3D modelling, Blender staging, rendering, GLB export)",
-			"pi-blender CLI (ensure, status, mcp, mcp --register, sculta, jolteon, render)",
-			"blender-wasm MCP server (blender_scene, blender_python, blender_import, blender_export, blender_reset, sculta_eval, sculta_inspect, sculta_tx, sculta_export, render)",
+			"craft skills (blender-hard-surface-modeling, blender-reference-modeling, blender-materials-texturing, blender-lighting-render, blender-camera-cinematography, blender-object-animation, blender-human-character, blender-character-animation)",
+			"pi-blender CLI (ensure, status, mcp, mcp --register, sculta, jolteon, render, craft)",
+			"blender-wasm MCP server (blender_scene, blender_python, blender_import, blender_export, blender_reset, blender_craft, sculta_eval, sculta_inspect, sculta_tx, sculta_export, render)",
 		],
 	},
 	{

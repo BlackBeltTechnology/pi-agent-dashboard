@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: context-manager-lessons-and-cues
+    reason: the dashboard page reviews its lessons and drafts
+  - change: context-manager-lesson-miner
+    reason: existing memories must be importable before pi-hermes-memory is removed
+  - change: context-manager-session-index
+    reason: replaces session_search and skill_manage
+  - change: context-manager-web-and-codemode
+    reason: replaces what context-mode does today
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by: []
+# Changes that are related but impose no order.
+related: []

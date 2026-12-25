@@ -355,6 +355,12 @@ build_native_one_arch() {
 
   cd "$ELECTRON_DIR"
 
+  # Agent CLI tools. Runs on every build and platform: a fresh server bundle must
+  # not hide missing or stale tools. No-op when current. See change: bundle-agent-cli-tools.
+  node scripts/download-cli-tools.mjs --platform "$HOST_PLATFORM" --arch "$target_arch"
+  node scripts/assert-cli-tools.mjs resources/tools --platform "$HOST_PLATFORM" --arch "$target_arch"
+  local packaged_dir="$ELECTRON_DIR/out/PI-Dashboard-$HOST_PLATFORM-$target_arch"
+
   # Platform branch mirroring .github/workflows/_electron-build.yml.
   # forge.config.ts has no DMG/AppImage maker (removed by
   # fix-electron-auto-update-pipeline D1); electron-builder produces the DMG /
@@ -373,13 +379,15 @@ build_native_one_arch() {
     "$forge_bin" package --platform=darwin --arch="$target_arch"
     # electron-builder --mac --prepackaged wants the .app PATH (not its parent
     # dir, unlike --linux which takes the unpacked dir).
-    local app_path
-    app_path=$(find "$ELECTRON_DIR/out" -maxdepth 2 -name '*.app' -type d | head -1)
-    if [ -z "$app_path" ]; then
+    # Exact path: out/ holds both arches after --mac-both.
+    local app_path="$packaged_dir/PI-Dashboard.app"
+    if [ ! -d "$app_path" ]; then
       echo "❌ Forge .app not found under out/ — cannot build the DMG."
       find "$ELECTRON_DIR/out" -maxdepth 2 -type d 2>/dev/null | head -20 || true
       exit 1
     fi
+    node scripts/assert-cli-tools.mjs "$app_path/Contents/Resources/tools" \
+      --platform darwin --arch "$target_arch" ${APPLE_IDENTITY:+--app "$app_path"}
     echo "→ Wrapping DMG + update ZIP via electron-builder (arch=$target_arch): $app_path"
     # No CLI target: mac.target [dmg, zip] in electron-builder.yml decides.
     CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac \
@@ -398,6 +406,7 @@ build_native_one_arch() {
       find "$ELECTRON_DIR/out" -maxdepth 1 -type d 2>/dev/null | head -20 || true
       exit 1
     fi
+    node scripts/assert-cli-tools.mjs "$packaged_dir/resources/tools" --platform linux --arch "$target_arch"
     echo "→ Building AppImage via electron-builder (arch=$target_arch): $pkg_dir"
     npx electron-builder --linux AppImage \
       --prepackaged "$pkg_dir" \
@@ -407,6 +416,7 @@ build_native_one_arch() {
   else
     # win32 native path is out of scope here (ZIP via Docker / NSIS in CI).
     npm run make -- --arch "$target_arch"
+    node scripts/assert-cli-tools.mjs "$packaged_dir/resources/tools" --platform win32 --arch "$target_arch"
   fi
   echo "✓ $HOST_LABEL build complete (arch=$target_arch)"
 }

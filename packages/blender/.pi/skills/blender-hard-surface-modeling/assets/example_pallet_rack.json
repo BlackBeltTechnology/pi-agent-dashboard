@@ -1,0 +1,13 @@
+{
+  "_doc": "Generic pallet rack: params override the built-in defaults (mm). Beam levels must sit on the 50 mm slot grid. Colours = material_presets names (RAL Lab data).",
+  "params": {
+    "frame_height": 7400, "frame_depth": 1100, "bay_width": 2700,
+    "levels_mm": [1550, 3050, 4550, 6050],
+    "connector": {"hooks": 3, "plate_ratio": 2.0},
+    "decking": {"enabled": true}
+  },
+  "materials": {"frame": "powder_coat_ral5010", "beam": "powder_coat_ral2001", "zinc": "steel_galvanised",
+                "baseplate": "steel_galvanised", "decking": "wood_raw"},
+  "hall": {"rows": [0, 5300], "bays": 2},
+  "optional": {"row_spacer_gap_mm": 200, "column_guard": true, "support_bar": true}
+}

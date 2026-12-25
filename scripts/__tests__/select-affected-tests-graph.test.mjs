@@ -111,7 +111,6 @@ describe("graph builder on the current tree", () => {
     const WRAPPERS = {
       music: "packages/music-production/src/__tests__/pytest-quick-tier.test.ts",
       omni: "packages/omni-embed/src/__tests__/pytest-quick-tier.test.ts",
-      video: "packages/video-production/src/__tests__/pytest-redaction.test.ts",
       docconv: "packages/document-converter/src/__tests__/pytest-engine.test.ts",
     };
     const read = (f) => JSON.parse(fs.readFileSync(path.join(repoRoot, "scripts/test-selection", f), "utf8"));
@@ -125,12 +124,16 @@ describe("graph builder on the current tree", () => {
       const sel = decide({ changed: ["packages/music-production/.pi/skills/music-edit-to-length/scripts/edit_music.py"], index, data: data() });
       expect(sel.mode).toBe("affected");
       expect(sel.shards.flat()).toContain(WRAPPERS.music);
-      expect([WRAPPERS.omni, WRAPPERS.video, WRAPPERS.docconv].filter((w) => w in sel.selected)).toEqual([]);
+      expect([WRAPPERS.omni, WRAPPERS.docconv].filter((w) => w in sel.selected)).toEqual([]);
     });
 
-    it("E7: a footage-redaction script diff selects the redaction wrapper", () => {
-      const sel = decide({ changed: ["packages/video-production/.pi/skills/footage-redaction/scripts/redact.py"], index, data: data() });
-      expect(sel.shards.flat()).toContain(WRAPPERS.video);
+    it("E7: a footage-redaction script diff selects its test through the import graph", () => {
+      const script = "packages/video-production/.pi/skills/footage-redaction/scripts/redact.ts";
+      const test = "packages/video-production/src/__tests__/footage-redaction.test.ts";
+      expect(index.tests[test].deps).toContain(script);
+      const sel = decide({ changed: [script], index, data: data() });
+      expect(sel.mode).toBe("affected");
+      expect(sel.shards.flat()).toContain(test);
     });
 
     it("a docs-only diff selects no wrapper", () => {

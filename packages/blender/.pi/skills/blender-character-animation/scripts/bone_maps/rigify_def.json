@@ -1,0 +1,32 @@
+{
+ "profile": "rigify_def",
+ "description": "Rigify deform skeleton (DEF-*). Use as a SOURCE (bake the control rig, then read DEF) or for exported skeletons / QA of the deform result; never retarget INTO a generated rig's DEF bones (constraint-driven). priority -1: auto-detect prefers rigify_fk.",
+ "note": "names verified on a generated 5.3 rig (tests/test_rigify.py)",
+ "priority": -1,
+ "translate": "DEF-spine",
+ "bones": {
+  "hips": "DEF-spine",
+  "spine.1": "DEF-spine.001",
+  "spine.2": "DEF-spine.002",
+  "spine.3": "DEF-spine.003",
+  "neck.1": "DEF-spine.004",
+  "neck.2": "DEF-spine.005",
+  "head": "DEF-spine.006",
+  "shoulder.L": "DEF-shoulder.L",
+  "upperarm.L": "DEF-upper_arm.L",
+  "forearm.L": "DEF-forearm.L",
+  "hand.L": "DEF-hand.L",
+  "thigh.L": "DEF-thigh.L",
+  "shin.L": "DEF-shin.L",
+  "foot.L": "DEF-foot.L",
+  "toe.L": "DEF-toe.L",
+  "shoulder.R": "DEF-shoulder.R",
+  "upperarm.R": "DEF-upper_arm.R",
+  "forearm.R": "DEF-forearm.R",
+  "hand.R": "DEF-hand.R",
+  "thigh.R": "DEF-thigh.R",
+  "shin.R": "DEF-shin.R",
+  "foot.R": "DEF-foot.R",
+  "toe.R": "DEF-toe.R"
+ }
+}

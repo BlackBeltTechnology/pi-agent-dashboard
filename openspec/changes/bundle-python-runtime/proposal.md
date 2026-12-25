@@ -4,7 +4,7 @@ Agent tool calls (and the bash tool calls they issue) increasingly need a workin
 
 ## What Changes
 
-- Bundle **`uv`** (Astral's package manager, single static binary) into `resources/uv/` and a per-arch **`python-build-standalone`** interpreter tarball into `resources/python-dist/` — **Tier 2** bundle shape: offline interpreter install via `file://` mirror, online package installs (graceful degradation when offline: interpreter + venv still materialize, only `pip install` needs network).
+- Use the **`uv`** (Astral's package manager, single static binary) that `bundle-agent-cli-tools` already ships at `resources/tools/bin/uv`, and bundle a per-arch **`python-build-standalone`** interpreter tarball into `resources/python-dist/` — **Tier 2** bundle shape: offline interpreter install via `file://` mirror, online package installs (graceful degradation when offline: interpreter + venv still materialize, only `pip install` needs network).
 - Add `download-python.mjs` (sha256-pinned, GO/NO-GO asserted) called from `bundle-server.mjs`, mirroring `download-git-windows.mjs`.
 - **Materialize a venv on the user's machine** (eager on server boot, single-flight, atomic rename via versioned overlay dirs) — never ship a pre-built venv (avoids venv relocatability breakage). The spawn-env inject seam stays **synchronous**: it prepends the ready overlay when the freshness stamp matches, else falls back to the **bare bundled interpreter** (present in `resources/` immediately) so `python` always resolves, and fires a fire-and-forget background rebuild. Two-layer env:
   - `py-base` — `--link-mode copy`, hash-pinned `requirements.txt`, pristine/reproducible, cache-independent.
@@ -18,7 +18,7 @@ Agent tool calls (and the bash tool calls they issue) increasingly need a workin
 ## Capabilities
 
 ### New Capabilities
-- `bundled-python-runtime`: build-time bundling of `uv` + per-arch standalone interpreter tarball into Electron `resources/`, with sha256 pinning and GO/NO-GO build asserts.
+- `bundled-python-runtime`: build-time bundling of a per-arch standalone interpreter tarball, next to the `uv` that `bundle-agent-cli-tools` ships, into Electron `resources/`, with sha256 pinning and GO/NO-GO build asserts.
 - `python-env-materialization`: runtime, eager, single-flight creation of the `py-base` + `py-overlay` venv on the user's machine, offline interpreter install via `file://` mirror, freshness-stamped rebuild on interpreter version bump.
 - `python-source-selection`: tri-state `pythonSource` config, spawn-env PATH injection (`augmentEnvWithPythonSource`) so tool/bash calls resolve the bundled env, and the Doctor readout.
 
@@ -28,12 +28,12 @@ Agent tool calls (and the bash tool calls they issue) increasingly need a workin
 ## Impact
 
 - **Build:** `packages/electron/scripts/bundle-server.mjs` (new download+GO/NO-GO block), new `download-python.mjs`, `_python-version.json` pin file, per-arch build matrix already exists (same triples as node-pty prebuilds).
-- **Bundle size:** +~30-40 MB (`uv`) +~40 MB (one per-arch interpreter tarball). No wheelhouse (Tier 2).
+- **Bundle size:** +~40 MB (one per-arch interpreter tarball). `uv` is already in the app (`bundle-agent-cli-tools`). No wheelhouse (Tier 2).
 - **Runtime:** `packages/shared/src/platform/` — new `select-python-source.ts`, `ensure-bundled-python.ts`, `python-source.ts` (mirrors the git-source trio); new `materializePyEnv()` single-flight module (reuses atomic-rename + freshness-stamp idioms from `bundle-server.mjs`).
 - **Config:** `packages/shared/src/config.ts` — add `pythonSource`.
 - **Doctor:** new `getPythonSourceReadout`.
 - **Env pins (materialize subprocess ONLY — not leaked into spawned children):** `UV_PYTHON_INSTALL_MIRROR=file://…`, `UV_CACHE_DIR=~/.pi-dashboard/uv-cache`, `UV_MANAGED_PYTHON=1`, `UV_OFFLINE`/`--offline`, `UV_NO_CONFIG=1`. Spawn seam injects only `PATH`(+`VIRTUAL_ENV`,+`SSL_CERT_FILE`).
-- **Security:** integrates with `add-supervised-tool-approval` (no new gate); licenses — `uv` (Apache-2.0/MIT) and `python-build-standalone` (permissive) require THIRD-PARTY-LICENSE attribution like the git bundle. *(verify license texts during implementation.)*
+- **Security:** integrates with `add-supervised-tool-approval` (no new gate); licenses — `python-build-standalone` (permissive) requires THIRD-PARTY-LICENSE attribution like the git bundle; the `uv` licence ships in `resources/tools/licenses/uv/`. *(verify license texts during implementation.)*
 
 ## Discipline Skills
 

@@ -1,7 +1,7 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-blender",
   "version": "0.12.1",
-  "description": "Headless Blender for pi agents without a native install: runs the published Blender WebAssembly build inside Node, provisions one integrity-pinned runtime on first use, and exposes it as a sandboxed stdio MCP server (blender-wasm) with a project-root-confined file workflow. Ships the pi-blender CLI and a blender skill.",
+  "description": "Headless Blender for pi agents without a native install: runs the published Blender WebAssembly build inside Node, provisions one integrity-pinned runtime on first use, and exposes it as a sandboxed stdio MCP server (blender-wasm) with a project-root-confined file workflow. Ships the pi-blender CLI, a blender skill and eight craft skills whose tested bpy scripts run through blender_craft on WebAssembly or native Blender.",
   "type": "module",
   "repository": {
     "type": "git",
@@ -23,7 +23,15 @@
   ],
   "pi": {
     "skills": [
-      ".pi/skills/blender"
+      ".pi/skills/blender",
+      ".pi/skills/blender-hard-surface-modeling",
+      ".pi/skills/blender-reference-modeling",
+      ".pi/skills/blender-materials-texturing",
+      ".pi/skills/blender-lighting-render",
+      ".pi/skills/blender-camera-cinematography",
+      ".pi/skills/blender-object-animation",
+      ".pi/skills/blender-human-character",
+      ".pi/skills/blender-character-animation"
     ]
   },
   "exports": {
@@ -41,7 +49,10 @@
     "src/",
     "!src/__tests__",
     ".pi/skills/",
+    "!**/__pycache__",
+    "!**/python-tests",
     "README.md",
+    "NOTICE.md",
     "!**/AGENTS.md",
     "!**/*.AGENTS.md"
   ],

@@ -12,5 +12,7 @@ export default defineConfig({
     // by the root runner, so it must match its default-group peers.
     // See change: speed-up-ci-affected-tests.
     maxWorkers: PARALLEL_MAX_WORKERS,
+    // The script tests start tsx, several times per case.
+    testTimeout: 30_000,
   },
 });

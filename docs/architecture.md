@@ -1877,6 +1877,7 @@ Init:
 - `startWorktreeInit` in `git-worktree/start-worktree-init.ts`. Also used by `POST /api/git/worktree/init`.
 - Failed → `init_failed`. No spawn. Worktree kept.
 - Untrusted hook → never run. Spawn proceeds. Init stays pending.
+- Trust grant over WS `worktree_init_confirm` only (operator socket + `operate` tier). HTTP `confirmHash` → 400 `confirm_over_ws`. See Pi trust mirror. See change: worktree-init-confirm-over-ws.
 - `already_running` → `awaitInitRun` polls registry.
 - Server-side trigger. Browser-side twin: `auto-init-worktree.ts`.
 
@@ -4678,7 +4679,8 @@ flowchart TD
 **Routes / WS.**
 - `GET /api/access/pi-trust`: `config`, `agentDir`, `piEntries`, `effective`, `entries`, `ignored` (reason + label), `sourcesNotInstalled`.
 - `PUT /api/access/pi-trust/choice` `{sourceKind, folder, choice: boolean|null}`.
-- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`. `POST /api/git/worktree/init` accepts `piTrust?`.
+- WS `pin_directory`, `add_folder_to_workspace`, `grant_response` accept `piTrust?`.
+- Worktree-init trust recorded over WebSocket only. `worktree_init_confirm` on operator socket (live prompt capability + `operate` tier); handler `packages/server/src/git-worktree/worktree-init-confirm.ts`, wired in `server.ts`. `POST /api/git/worktree/init` answers 400 `confirm_over_ws` whenever `confirmHash !== undefined` (incl `null` and `""`), after `cwd` validation, before hook lookup. Run-only callers send no hash; route stays tier `control`. `control` can run a trusted hook, cannot trust one. Rejected: require `X-Pi-Grant-Channel` on HTTP (client sends same-origin only; cross-origin shell + zrok lose prompt); ignore `confirmHash` (old tab loops prompt with no explanation); keep confirm at `control` (makes arbitrary repo shell easier to approve than folder grant). See change: worktree-init-confirm-over-ws.
 
 **MCP.** Effective view adds `trustSource`, `trustCoverInteractive`. Dashboard-only trust → project servers active, live state `not-checked-by-pi` + note. Config-writer global-write name collisions keep pi-only predicate (dashboard trust never changes them).
 
@@ -7161,6 +7163,21 @@ Residuals: process cwd searched first by `where.exe`. User pi `shellPath` wins f
 - Re-verify on pi version bump.
 
 See change: fix-windows-bundled-bash-exe.
+
+### Bundled CLI tools on session PATH (last)
+
+Desktop app ships `rg`, `fd`, `jq`, `uv`, `uvx` in `<resources>/tools/bin`. Pins in `packages/electron/scripts/_cli-tools.json`.
+
+- `buildSpawnEnv` (`packages/server/src/spawn-process/process-manager.ts`) sets `PI_DASHBOARD_TOOLS_DIR` for `headless` and `wt` spawns. Deletes variable for every other case.
+- tmux: variable travels only in per-window `-e` list of `buildTmuxCommand`. Dedicated parameter, always present. Empty value cancels stale one. Absent from tmux command's own env. `new-session -e` stores value in tmux session environment, so same command chains `set-environment -u`: panes opened by hand do not inherit it.
+- WSL: always empty.
+- Bridge extension calls `appendBundledTools(process.env)` at load, after activation check, before pi looks for `rg`/`fd`. Pi downloads nothing.
+- Folder appended LAST on `PATH`: user's own copy wins. Bundled git goes FIRST on Windows because pi needs known shell; these tools have no such need.
+- Dashboard server calls `removeBundledTools(process.env)` in `cmdStart` and `cmdForeground` (`packages/server/src/cli.ts`). Server started from session, terminals, ACP agents do not get folder.
+- `/api/grep` uses host `rg` first, bundled `rg` second, built-in scan third.
+- Rejected: append in `ToolResolver.buildSpawnEnv`. Reaches server, terminals, WSL; misses panes of older tmux server.
+
+See change: bundle-agent-cli-tools.
 
 ### Session spawn dispatch
 
@@ -10467,6 +10484,22 @@ Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-form
 - Props: `src/props/` vendored CC0 search + Poly Pizza + sha256-pinned fetch into `.deck3d/props/`.
 - CLI `deck3d`: `parse | validate | render | build | check | snapshot | fx | props`. Skill: `.pi/skills/deck3d/SKILL.md`.
 - See `packages/deck3d/README.md`; change: add-deck3d-presentation-package.
+
+## Blender craft runner
+
+`packages/blender` craft skills: eight skill folders with tested `bpy` scripts and numeric gates, run by MCP `blender_craft` or `pi-blender craft <skill> <script>`. See change: port-blender-craft-skills.
+
+- **Python core, thin TS shell.** bpy logic stays Python. TS owns staging, backend selection, result parsing, CLI/MCP, CI. No TS string builders, no duplicated TS schemas.
+- **Generic runner interface.** `blender_craft {skill, script, args[], inputs[], outputDir, backend, reset, timeoutSec}`. Scripts keep their own flags; `manifest.json` types each path flag. No forced `spec.json`.
+- **Uniform path model.** Both backends expose input and output areas: `/in` + `/out` on wasm, `<tmp>/in` + `<tmp>/out` on native. Runner stages `in`/`indir`/`spec` via root-confined reader, rewrites flags, checks spec files at manifest pointers (`*` wildcards; default-deny unlisted path-like strings), commits outputs under `outputDir` (default `blender-out`) only after `ok: true`. `bx.io.out_dir()` for default outputs. Bootstrap epilogue packs staged images into saved `.blend`, rewrites staging prefixes in JSON outputs.
+- **Closure as one `_craft.zip`.** Runner stages closure through its own Supervisor op (package files trusted, user inputs not). Bootstrap extracts to private dir, puts it on `sys.path`, drops `bx*` from `sys.modules` afterwards. One staging file keeps 64-file input cap; `jobs.ts` wipes `/in` per op.
+- **Manifest = allowlist + capability matrix.** Per script: backends, needs (`mpfb`, `cycles`, `render`, `bake`, `subsurf`), `wipesScene`, typed args, spec pointers, closure/data. Consistency test follows helper calls (`bx.render.*`, `reset_scene`, `open_mainfile`); fails on undeclared use or any `subprocess`/`urllib`/`socket`. Unknown skill/script, separator/`..` name, bad manifest, missing closure file → `script-not-found` before any backend starts.
+- **Native backend rules.** Own argv: `--background --disable-autoexec`; `--factory-startup` unless script needs `mpfb`. Allowlisted env (no tokens), private temp workdir, shared size limits, `ChildRegistry` for cancel, timeout kills only child. Watchdog thread in bootstrap `os._exit`s when `os.getppid()` changes (parent SIGKILL) and also polls the server pid (`os.kill(pid, 0)`; Windows: process handle) because a shell wrapper may sit between server and Blender. Not a sandbox: script runs with user rights; `.blend` may reference image/library files elsewhere on disk. Shipped scripts only, no network use.
+- **One backend per workflow.** Explicit `backend` (default `wasm`, no `auto`). Each committed `.blend` gets `<name>.blend.craft.json {backend, sha256}` sidecar. Native refuses missing/foreign/stale sidecars; wasm refuses `native` ones (`backend-mismatch`). Cross-backend hand-off = GLB.
+- **Scene reset.** `wipesScene` scripts on wasm need `reset: true` only when live scene holds work; bootstrap checks inside the same job (pristine factory scene counts as empty). No `blender_scene` call touches `sessionReset`.
+- **Accounting.** `touchesBlender` (`mcp/server.ts`) and `craft/tool.ts` read `args.backend` for `blender_craft`; `takeResetFor` does not. Native calls: not WASM activity (idle clock), no reset flag, no JSPI gate, same serial queue.
+
+Files: `packages/blender/src/craft/{runner,prepare,manifest,native,sidecar,loader}.ts`; bootstrap `packages/blender/.pi/skills/blender/scripts/_craft_boot.py`.
 
 ## Speaker voiceprints — forgetting clears unnamed recording data (change: add-speaker-names-from-video)
 

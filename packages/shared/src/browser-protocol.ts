@@ -9,10 +9,10 @@ import type {
 } from "./dashboard-plugin/intent-types.js";
 import type { PluginStatus } from "./dashboard-plugin/plugin-status.js";
 import type { DisplayPrefs, PartialDisplayPrefs } from "./display-prefs.js";
+import type { ThinkingLevel } from "./model-ref.js";
 import type { PackageProvidersChangedMessage } from "./package-providers.js";
 import type { AutoNameOutcome, BtwCommandFields, BtwDeltaMessage, BtwStateMessage, ContextBreakdownMessage, NotifyLevel } from "./protocol.js";
 import type { QuestionsUpdateMessage } from "./question-types.js";
-import type { ThinkingLevel } from "./model-ref.js";
 import type { GroupByMode, LaneId } from "./session-group-by.js";
 import type { TerminalSession } from "./terminal-types.js";
 import type {
@@ -962,7 +962,7 @@ export type RuntimeUpdateMessage =
  * See change: generalize-worktree-init-hook (renamed from worktree_bootstrap_*).
  */
 /**
- * Trust scope chosen at confirm time for `POST /api/git/worktree/init`.
+ * Trust scope chosen at confirm time (`worktree_init_confirm`).
  * `session` = ephemeral (server memory, gone on restart); `project` = persisted
  * (today's behavior). Omitted → `project` (backward compatible). Any other value
  * is rejected `bad_request` by the server — no upward coercion.
@@ -1524,6 +1524,7 @@ export type ServerToBrowserMessage =
   | PipelineTrustRequestMessage
   | PipelineTrustStateMessage
   | PipelineTrustReplyMessage
+  | WorktreeInitConfirmResultMessage
   | PairPendingChangedMessage
   | ServicesChangedMessage;
 
@@ -2473,6 +2474,7 @@ export type BrowserToServerMessage =
   | ProvisionResponseMessage
   | PipelineTrustOpenMessage
   | PipelineTrustResponseMessage
+  | WorktreeInitConfirmMessage
   | WatchFilesBrowserMessage;
 
 /**
@@ -2862,6 +2864,46 @@ export interface PipelineTrustReplyMessage {
   ok: boolean;
   /** Present when `ok` is false. */
   code?: PipelineTrustCode;
+}
+
+/**
+ * Why a `worktree_init_confirm` recorded nothing.
+ * See change: worktree-init-confirm-over-ws.
+ */
+export type WorktreeInitConfirmCode =
+  | "not_operator"
+  | "bad_request"
+  | "cwd_not_admitted"
+  | "cwd_admission_unavailable"
+  | "no_hook"
+  | "hash_mismatch"
+  | "trust_not_recorded"
+  | "internal_error";
+
+/**
+ * Browser → server (capability-holding operate socket): trust the setup script whose hash the user
+ * was shown. The only way to record worktree-init trust; it never runs the script.
+ */
+export interface WorktreeInitConfirmMessage {
+  type: "worktree_init_confirm";
+  cwd: string;
+  /** The `hash` of the `init_untrusted` answer. */
+  hash: string;
+  /** `session` = until the dashboard restarts; omitted = `project`. */
+  scope?: WorktreeInitTrustScope;
+  /** The "Trust this folder" switch (pi trust mirror). */
+  piTrust?: boolean;
+  /** 1 to 128 characters, echoed in the result. */
+  requestId: string;
+}
+
+/** Server → browser (to the asking socket only): `ok` means the trust is recorded. */
+export interface WorktreeInitConfirmResultMessage {
+  type: "worktree_init_confirm_result";
+  requestId: string;
+  ok: boolean;
+  /** Present when `ok` is false. */
+  code?: WorktreeInitConfirmCode;
 }
 
 /**

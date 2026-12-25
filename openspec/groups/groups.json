@@ -135,6 +135,12 @@
       "name": "Remote Workers",
       "color": "#14b8a6",
       "order": 22
+    },
+    {
+      "id": "unified-memory",
+      "name": "Unified Memory",
+      "color": "#8b5cf6",
+      "order": 23
     }
   ],
   "assignments": {
@@ -512,7 +518,12 @@
     "retest-plain-language-hard-battery": "next-phase",
     "port-blender-craft-skills": "queue",
     "bundle-agent-cli-tools": "queue",
-    "add-speaker-names-from-video": "queue"
+    "add-speaker-names-from-video": "queue",
+    "context-manager-lessons-and-cues": "unified-memory",
+    "context-manager-lesson-miner": "unified-memory",
+    "context-manager-session-index": "unified-memory",
+    "context-manager-web-and-codemode": "unified-memory",
+    "context-manager-plugin-cutover": "unified-memory"
   },
   "changeOrder": {
     "__ungrouped__": [],
@@ -545,6 +556,13 @@
       "copy-tool-state-on-write",
       "centralize-notification-center",
       "worktree-init-confirm-over-ws"
+    ],
+    "unified-memory": [
+      "context-manager-lessons-and-cues",
+      "context-manager-lesson-miner",
+      "context-manager-session-index",
+      "context-manager-web-and-codemode",
+      "context-manager-plugin-cutover"
     ]
   }
 }

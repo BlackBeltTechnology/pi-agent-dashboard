@@ -874,6 +874,14 @@ describe("environment-gated files are strict in every lane (E9, X4, ported asser
     expect(r.out).toContain("real-binary.test.ts");
   });
 
+  it("a skipped real encode of footage-redaction.test.ts in unit-3 fails naming it", () => {
+    const redaction = "packages/video-production/src/__tests__/footage-redaction.test.ts";
+    const sel = { enumerated: true, shards: [[], [], [redaction], []] };
+    const r = verifyCli(sel, "unit-3", (d) => [entry(d, redaction, ["passed", "skipped"])]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("footage-redaction.test.ts");
+  });
+
   it("E9: a non-gated file with one skip in unit-2 passes", () => {
     const sel = { enumerated: true, shards: [[], [plain], [], []] };
     expect(verifyCli(sel, "unit-2", (d) => [entry(d, plain, ["passed", "skipped"])]).status).toBe(0);

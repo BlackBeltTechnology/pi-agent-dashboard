@@ -5,6 +5,7 @@ Files in this directory. One row per source file.
 | File | Purpose |
 |------|---------|
 | `forge.config.ts` | Electron Forge 8 config: `.deb` maker only (DMG + AppImage + NSIS come from electron-builder), icon,… → see `forge.config.ts.AGENTS.md` |
+| `scripts/_cli-tools.json` | Pins of the bundled agent CLI tools (rg, fd, jq, uv): version, repo, licence URLs, SHA-256 per target. Bump = edit version + all hashes. See change: bundle-agent-cli-tools. |
 | `scripts/_git-version.json` | Pinned dugite-native Windows git+sh bundle: `dugiteNativeTag` `v2.53.0-4`, `assetInfix` `v2.53.0-4098283` (a… → see `scripts/_git-version.json.AGENTS.md` |
 | `scripts/_node-version.sh` | Single source of the bundled Node: `BUNDLED_NODE_VERSION="v24.22.0"`, `BUNDLED_NODE_MAJOR="24"`. → see `scripts/_node-version.sh.AGENTS.md` |
 | `scripts/assert-bundled-plugins-complete.mjs` | Built-bundle plugin-completeness gate (change: add-nightly-verdaccio-build). → see `scripts/assert-bundled-plugins-complete.mjs.AGENTS.md` |
@@ -12,11 +13,14 @@ Files in this directory. One row per source file.
 | `scripts/assert-bundled-server-plugin-load.mjs` | Built-bundle plugin-LOAD gate (change: fix-browser-plugin-vendor-specifier-resolution, X13). → see `scripts/assert-bundled-server-plugin-load.mjs.AGENTS.md` |
 | `scripts/assert-bundle-file-budget.mjs` | Packaged file-count budget gate. CLI `<resourcesDir> --platform <p> --arch <a> [--budget <n>]`; exports… → see `scripts/assert-bundle-file-budget.mjs.AGENTS.md` |
 | `scripts/assert-bundle-layout.mjs` | Built-bundle layout gate. `checkBundleLayout(serverDir)` → `{ok, errors[]}`: `packages/` == `[dist]`,… → see `scripts/assert-bundle-layout.mjs.AGENTS.md` |
+| `scripts/assert-cli-tools.mjs` | Checks `resources/tools/` or the packaged copy: files, licences, header arch, reported version, macOS minimum, signature team (`--app`). See change: bundle-agent-cli-tools. |
 | `scripts/assert-keyring-bundle.mjs` | GO/NO-GO for the OS-keychain binding in the bundled server. → see `scripts/assert-keyring-bundle.mjs.AGENTS.md` |
 | `scripts/assert-mac-bundled-node-keyring.mjs` | macOS build gate (darwin only; no-op elsewhere): `codesign -d --entitlements -` on `Resources/node/bin/node`… → see `scripts/assert-mac-bundled-node-keyring.mjs.AGENTS.md` |
 | `scripts/assert-release-lock-bundle.mjs` | CLI + `checkReleaseLockBundle(dir, version)`: fails unless `runtime-manifest.json` has `installMode:… → see `scripts/assert-release-lock-bundle.mjs.AGENTS.md` |
 | `scripts/assert-runnable-bundle.mjs` | Runnable-bundle assertion per electron leg. win32 requires `git/cmd/git.exe`, `git/usr/bin/sh.exe` +… → see `scripts/assert-runnable-bundle.mjs.AGENTS.md` |
 | `scripts/assert-packaged-preloads.mjs` | CLI + `missingPreloads(buildDir)`/`REQUIRED_PRELOADS`: exits 1 naming every missing `preload.js` /… → see `scripts/assert-packaged-preloads.mjs.AGENTS.md` |
+| `scripts/download-cli-tools.mjs` | Fetches pinned CLI tools into `resources/tools/` (hash before unpack, staging + swap, no-op when current); builds macOS `jq` from source. See change: bundle-agent-cli-tools. |
+| `scripts/lib/cli-tools.mjs` | Shared by the two scripts above: pin reader, folder layout, `resolveToolsArch`. See change: bundle-agent-cli-tools. |
 | `scripts/main-bundle-guard.mjs` | Rollup plugin `mainBundleGuard()` (in `vite.main.config.ts`) + pure `findBundleViolations`: fails the main… → see `scripts/main-bundle-guard.mjs.AGENTS.md` |
 | `scripts/bundle-server.mjs` | Bundles the dashboard server into `resources/server` for the Electron app: copies workspace +… → see `scripts/bundle-server.mjs.AGENTS.md` |
 | `scripts/build-installer.sh` | Local installer build. Bundle freshness: rebundles when `.bundle-stamp` missing or any path printed by… → see `scripts/build-installer.sh.AGENTS.md` |

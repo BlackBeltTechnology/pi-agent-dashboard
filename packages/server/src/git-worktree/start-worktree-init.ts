@@ -4,8 +4,8 @@
  * SAME run (config-root resolution, TOFU trust, gate cache, registry run state,
  * `sendCwd` broadcast, stderr redaction) instead of re-implementing it.
  *
- * Trust is only ever CHECKED here, never granted: granting (`confirmHash`, scope,
- * pi mirror) stays in the route, which owns the request that carries the consent.
+ * Trust is only ever CHECKED here, never granted: granting (hash, scope, pi mirror)
+ * lives in `worktree-init-confirm.ts`, reachable from an operator WebSocket only.
  *
  * See change: generalize-worktree-init-hook, add-plugin-spawn-worktree (design D6).
  */
@@ -84,7 +84,7 @@ export async function startWorktreeInit(cwd: string, opts: StartWorktreeInitOpti
   if (!hook) return { status: "no_hook" };
   const hash = hookDefHash(hook);
   if (!isTrusted(configRoot, hash)) {
-    // Echo the hash so the client confirms with `confirmHash` without re-implementing the canonical hash.
+    // Echo the hash so the client can confirm it without re-implementing the canonical hash.
     return { status: "untrusted", hook, hash };
   }
   // Re-trust case: the hook was edited (invalidating trust) but the gate is already satisfied

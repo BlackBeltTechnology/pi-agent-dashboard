@@ -55,8 +55,9 @@ returns an OpenAI-style `{ data: [...] }` body SHALL have its metadata mapped by
 OpenAI-ish rules. This mirrors `extractModelIds`, which already keys on `body.data` /
 `body.models` independently of `api`.
 
-From an OpenAI-ish body (`body.data[]`), the mapping SHALL read `context_length`,
-`max_completion_tokens`, and the `capabilities` object's `reasoning`, `vision`, `tools`,
+From an OpenAI-ish body (`body.data[]`), the mapping SHALL read `context_length`
+(falling back to `context_window`, then `max_model_len` — the names local
+OpenAI-compatible servers such as vLLM and SGLang use), `max_completion_tokens`, and the `capabilities` object's `reasoning`, `vision`, `tools`,
 `contextWindow`, `maxOutput`, `thinkingFormat`, `thinkingCanDisable`, and `thinkingRange`.
 
 From a Google-ish body (`body.models[]`), the mapping SHALL read `inputTokenLimit`,
@@ -89,6 +90,12 @@ representation in the `input` type (`pdf`, `audioInput`, `videoInput`, `imageOut
 - **GIVEN** a model advertising `context_length: 1000000` and `capabilities.contextWindow: 200000`
 - **WHEN** discovery maps its metadata
 - **THEN** the mapped contextWindow SHALL be `1000000`
+
+#### Scenario: A local server's max_model_len is adopted
+
+- **GIVEN** a model advertising `max_model_len: 32768` and neither `context_length` nor `context_window`
+- **WHEN** discovery maps its metadata
+- **THEN** the mapped contextWindow SHALL be `32768`, not the api-typed floor
 
 #### Scenario: Unrepresentable modalities are dropped
 

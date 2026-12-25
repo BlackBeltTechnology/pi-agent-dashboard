@@ -13,12 +13,34 @@ Three runtimes, all fetched on first use, integrity-pinned and cached (nothing i
   staging (camera, lights, materials), format conversion.
 - **Jolteon** (MIT, CPU renderer) behind `render`; or native Blender Cycles with `backend: "blender"`.
 
+## Which skill next
+
+Simple solids and booleans: stay here, model with Sculta. For a specific craft load the matching skill; its scripts run through
+`blender_craft` (CLI: `pi-blender craft <skill> <script> -- <args>`):
+
+| Task | Skill |
+|---|---|
+| Bevels, steel profiles, assemblies in mm, kitbash, trim UVs, mesh audit, LODs | `blender-hard-surface-modeling` |
+| Model from a photo, drawing or blueprint; clean up an image-to-3D mesh | `blender-reference-modeling` |
+| Materials, PBR texture sets, wear, decals, baking | `blender-materials-texturing` |
+| Machines, vehicles, keyframes, loops, motion QA | `blender-object-animation` |
+| Realistic humans (MPFB), clothes, poses, game characters | `blender-human-character` |
+| Mocap, retargeting, walk cycles, foot lock | `blender-character-animation` |
+| Framing, camera moves, shot lists, previs | `blender-camera-cinematography` |
+| Light rigs, HDRI worlds, Cycles presets, fog, post, frame ranges | `blender-lighting-render` |
+
+Order when several apply: modelling → materials → rig/animation → camera → lighting/render.
+
+`blender_craft` has two backends. `wasm` (default) shares the live `blender_*` scene; `native` runs an installed Blender per call and
+is needed for Cycles, renders, baking, Subsurf and MPFB. **Use one backend per workflow**: each `.blend` it writes gets a
+`.blend.craft.json` sidecar, and the other backend refuses the file (`backend-mismatch`). Hand over a GLB instead.
+
 ## MCP or CLI?
 
 | | MCP server `blender-wasm` | CLI `pi-blender` |
 |---|---|---|
 | State | persistent Sculta parts + Blender scene per server | one-shot, nothing kept |
-| Files | confined to the registered root | any path the shell can reach |
+| Files | confined to the registered root | any path the shell can reach (`craft`: below the current directory) |
 | Setup | `pi-blender mcp --register` in the project root, then a trusted pi session started there | none, any shell |
 
 MCP example — model, then hand to Blender:
@@ -55,7 +77,8 @@ pi-blender render models/flange.glb -o renders/flange.png --final --samples 256
 ## GLB is the only hand-off
 
 Sculta → Blender, Blender → renderer: **always `.glb`**. Sculta refuses `.blend` (`unsupported-format`):
-export `.glb` and load it with `blender_import`. Never pass a `.blend` written here to a native tool.
+export `.glb` and load it with `blender_import`. Never pass a `.blend` written by the WebAssembly Blender to a native tool
+(`blender_craft` with `backend: "native"` reads only `.blend` files that a native `blender_craft` call wrote).
 
 ## Blender tools
 
@@ -66,6 +89,7 @@ export `.glb` and load it with `blender_import`. Never pass a `.blend` written h
 | `blender_import` | Import ONE file by extension. A `.blend` replaces the whole scene. |
 | `blender_export` | Export by target extension; `selectedOnly` for the selection. |
 | `blender_reset` | `mode: "factory"` or `"empty"` (use `empty` before building an export). |
+| `blender_craft` | Run one script of a craft skill (`skill`, `script`, `args`); see the table above. |
 
 Multi-file assets (OBJ + MTL + textures, `.gltf` + `.bin`, FBX + textures) go through `blender_python`
 with `inputs` listing every file, e.g. `inputs: ["a/chair.obj", "a/chair.mtl", "a/wood.png"]` and
@@ -99,9 +123,9 @@ Say so, check with `blender_scene` / `sculta_inspect`, rebuild from a script, sh
 
 ## Build limits (do not plan around these)
 
-- Blender tools: no Subsurf / OpenSubdiv (use explicit geometry), no rendering inside the Blender tools
+- WebAssembly Blender (`blender_*` tools and `blender_craft` with `backend: "wasm"`): no Subsurf / OpenSubdiv (use explicit geometry), no rendering inside the Blender tools
   (EEVEE only, no Cycles — use `render`), no USD / Alembic / X3D, no Draco / meshopt, no network or
-  subprocess from Python, about 1.2 GB per live session (idle end: `BLENDER_WASM_IDLE_SEC`, default 600).
+  subprocess from Python, no PNG writing and no `numpy.random` (it aborts the session; use `random`), about 1.2 GB per live session (idle end: `BLENDER_WASM_IDLE_SEC`, default 600).
 - Paths are relative to the confined root (`path-outside-root` otherwise); size caps → `limit-exceeded`.
 
 ## Errors
@@ -110,4 +134,7 @@ Say so, check with `blender_scene` / `sculta_inspect`, rebuild from a script, sh
 `provision-failed` (run `pi-blender ensure --only …` and read it), `boot-failed`, `path-outside-root`,
 `input-not-found`, `unsupported-format`, `limit-exceeded`, `python-error` (session alive: fix and re-run),
 `import-failed`, `export-failed`, `sculta-error` (fix the script), `render-failed`,
-`render-backend-unavailable`, `timeout`, `session-crashed`.
+`render-backend-unavailable`, `timeout`, `session-crashed`. From `blender_craft`: `script-not-found` (lists the valid names),
+`script-failed`, `spec-invalid` (fix the script's input), `gate-failed` (a measured check failed: read `result`),
+`backend-unsupported` (use `native`), `backend-unavailable` (no native Blender installed), `backend-mismatch`,
+`reset-required` (pass `reset: true`; the live scene is replaced).

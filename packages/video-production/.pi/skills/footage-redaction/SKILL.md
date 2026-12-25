@@ -5,8 +5,9 @@ description: "Bake redaction into screen-recording or camera footage from a JSON
 
 # footage-redaction
 
-`scripts/redact.py` cuts one clip and bakes its redaction in a single ffmpeg pass.
-It needs only Python 3 (standard library) and ffmpeg/ffprobe — no venv.
+`scripts/redact.ts` cuts one clip and bakes its redaction in a single ffmpeg pass.
+It needs only Node and ffmpeg/ffprobe. The first `npx --yes tsx` run may download tsx
+(network needed).
 
 ## Spec
 
@@ -31,15 +32,15 @@ It needs only Python 3 (standard library) and ffmpeg/ffprobe — no venv.
   `min_ratio` of its pixels are within `tol` of `rgb` (e.g. a popup's navy header).
   Active samples merge into windows padded by `pad_s`; the blur runs only inside them.
   Keep the detect box small (a thin strip of the popup header or status bar): detection
-  is pure Python and its cost grows with box area × clip length.
+  compares every pixel, so its cost grows with box area × clip length.
 - Validation rejects a bad spec before writing anything, naming the field
   (`blur_when[0].detect.min_ratio`, `delogo[0]` …).
 
 ## Run
 
 ```bash
-python3 scripts/redact.py src.mov clips/c05.mp4 --spec c05.redact.json --dry-run   # windows + filter graph
-python3 scripts/redact.py src.mov clips/c05.mp4 --spec c05.redact.json [--crf 16] [--strict]
+npx --yes tsx scripts/redact.ts src.mov clips/c05.mp4 --spec c05.redact.json --dry-run   # windows + filter graph
+npx --yes tsx scripts/redact.ts src.mov clips/c05.mp4 --spec c05.redact.json [--crf 16] [--strict]
 ```
 
 `--dry-run` prints the resolved windows and graph and writes nothing — iterate on the
@@ -49,12 +50,12 @@ error. Output is written to `<out>.partial` and renamed only on success.
 ## Per-clip caller loop
 
 Keep the project's own shot table (clip id, source, in/out, speed, redaction spec) in
-the project, and call `redact.py` once per clip:
+the project, and call `redact.ts` once per clip:
 
 ```bash
 while IFS=, read -r id src from to speed spec; do
   jq --argjson f "$from" --argjson t "$to" --argjson s "$speed" '.trim={from:$f,to:$t} | .speed=$s' "$spec" > "/tmp/$id.json"
-  python3 "$SKILL/scripts/redact.py" "$src" "clips/$id.mp4" --spec "/tmp/$id.json" --strict
+  npx --yes tsx "$SKILL/scripts/redact.ts" "$src" "clips/$id.mp4" --spec "/tmp/$id.json" --strict
 done < clips.csv
 ```
 

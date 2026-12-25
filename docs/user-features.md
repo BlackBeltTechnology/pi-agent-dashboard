@@ -80,6 +80,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Connect several Google accounts, choose products per account, apply several access changes with one sign-in
 - Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)
 - Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init
+- Blender craft skills: eight agent-run Blender skills for modelling from specs or photos, materials, lighting, cameras, humans and animation
 
 ## OpenSpec workflow
 
@@ -100,6 +101,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 - Native app for macOS/Windows/Linux with setup wizard — no Node install needed
 - Tray icon, auto-update, window state, built-in Doctor diagnostics
+- pi sessions on the host can use ripgrep, fd, jq and uv without installing them; your own copies on `PATH` run first
 - Connect to a remote or Docker-hosted dashboard instead of running locally
 
 ## Extras you get for free
