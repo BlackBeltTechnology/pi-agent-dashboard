@@ -20,7 +20,7 @@ Needs Node ≥ 20, git, network. If the Playwright CDN is blocked the script sym
 
 ## Loop (every call prints one `SKAP_RESULT {...}` JSON line; exit 0 = gate passed)
 ```bash
-R="python3 $S/skap_run.py"
+R="npx --yes tsx $S/skap_run.ts"     # the first run may download tsx (network needed)
 cp <package>/.pi/skills/skap/assets/starter.asset.js mycrate.asset.js     # or chair / bracket_part
 $R render mycrate.asset.js --views front,right,top,iso      # -> .skap/renders/mycrate.png ; OPEN the PNG and look
 $R check  mycrate.asset.js --max-tris 3000                   # status ok|warn|broken, part tree, budget; fails on broken or over --max-tris
@@ -51,10 +51,10 @@ $R export mycrate.asset.js --format glb                      # exports/mycrate.g
 - `flatShading: true` is not exported by glTF — bake faceting into geometry (`toNonIndexed(); computeVertexNormals()`).
 - Textured meshes need UVs; use UVs in metres to avoid stretch; powers of two.
 - Each `skin`/`skinParts` call without a shared material adds a material (budget) and a draw call.
-- `render` overwrites `.skap/renders/<name>.png` unless `--out`; commands run with cwd = the asset's folder (`skap_run.py`).
+- `render` overwrites `.skap/renders/<name>.png` unless `--out`; commands run with cwd = the asset's folder (`skap_run.ts`).
 - STL is millimetres Z-up; GLB is metres Y-up; module export needs no skap install in the game.
 - `skap view` off loopback needs `SKAP_PASSWORD`; never expose it unauthenticated.
 - Without GPU the renderer uses SwiftShader (`SKAP_GL`); runaway `build` loops are cut by `SKAP_TIMEOUT_MS` (60 s).
 
 ## Verification
-After `setup_skap.sh`: copy `assets/chair.asset.js` to a temp dir, `skap_run.py check … --max-tris 10` must exit 1 (gate works), `export … --format glb` must exit 0 and `import_glb.py` (native Blender) or `blender_scene` (WASM) must show ≈0.44×0.42×0.87 m.
+After `setup_skap.sh`: copy `assets/chair.asset.js` to a temp dir, `skap_run.ts check … --max-tris 10` must exit 1 (gate works), `export … --format glb` must exit 0 and `import_glb.py` (native Blender) or `blender_scene` (WASM) must show ≈0.44×0.42×0.87 m.

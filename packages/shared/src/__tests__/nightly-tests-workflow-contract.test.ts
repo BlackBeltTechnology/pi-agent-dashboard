@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 // @ts-expect-error — untyped .mjs module; only the numeric constant is read.
 import { DEFER_DEADLINE_UTC_MINUTE } from "../../../../scripts/test-selection/nightly-report.mjs";
+import { expectFfmpegGate } from "./helpers/ffmpeg-gate.js";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(here, "..", "..", "..", "..");
@@ -575,9 +576,10 @@ describe("nightly-tests.yml — pooled satellites in the unit lanes (E17)", () =
   const nightly = parseYaml(fs.readFileSync(FILE, "utf8")) as Workflow;
   const unit = nightly.jobs.unit.steps ?? [];
 
-  it("the unit lanes have uv, ffmpeg and the uv cache behind the pool's pytest flag", () => {
+  it("the unit lanes have uv and the uv cache behind the pool's pytest flag, and ffmpeg behind its own", () => {
     expect(unit.find((s) => s.uses?.startsWith("astral-sh/setup-uv@"))?.if).toBe("steps.pool.outputs.pytest == 'true'");
-    expect(unit.find((s) => /apt-get install[^\n]*ffmpeg/.test(s.run ?? ""))?.if).toBe("steps.pool.outputs.pytest == 'true'");
+    expect(unit.find((s) => /apt-get install[^\n]*ffmpeg/.test(s.run ?? ""))?.if).toBe("steps.pool.outputs.ffmpeg == 'true'");
+    expectFfmpegGate(unit.find((s) => s.id === "pool")?.run);
     expect(unit.find((s) => String(s.with?.key ?? "").startsWith("pi-uv-"))?.if).toBe("steps.pool.outputs.pytest == 'true'");
   });
 
