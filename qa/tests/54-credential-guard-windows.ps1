@@ -88,7 +88,8 @@ $failed = $false
 try {
     Push-Location (Join-Path $repo "packages\extension")
     try {
-        & npx tsx $probe
+        # Not npx: npm 11.21 (Node 26.14) on Windows resolves .bin shim targets against cwd.
+        & node --import tsx $probe
         if ($LASTEXITCODE -ne 0) { $failed = $true; Write-Host "FAIL: the guard did not block the Windows vault path forms" }
     } finally { Pop-Location }
 } finally { Remove-Item -Force -ErrorAction SilentlyContinue $probe }
