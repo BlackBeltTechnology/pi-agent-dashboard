@@ -31,7 +31,7 @@
 - [x] 4.1 Run the context-manager suite (`pnpm --filter ./packages/context-manager test`) including every fork-only suite named in design "Seams under test"; verify all green
 - [x] 4.2 Security pass on `core/search-entries.ts` `safeRegex` (security-hardening): run a catastrophic pattern (for example `(a+)+$`) against a large session fixture and measure the session-thread stall; if it exceeds 100 ms, add the design's fork modification with a test and an upstream issue, else record the accepted finding in `FORK.md`; verify the chosen outcome is recorded (L1 timed, exemplar `vcc-search-entries.test.ts`; test-plan #X1)
 - [x] 4.3 Re-measure the 1.3 latency cases on 0.6.0 (`#N:text` via `refs`) (performance-optimization); verify the result is recorded next to the baseline and any regression > 2x is explained or fixed (L1 timed; test-plan #P1)
-- [ ] 4.4 Run the full vitest suite and `npm run quality:changed`; verify green and no new Biome findings
+- [x] 4.4 Run the full vitest suite and `npm run quality:changed`; verify green and no new Biome findings
 
 ## 5. Docs and closeout
 
