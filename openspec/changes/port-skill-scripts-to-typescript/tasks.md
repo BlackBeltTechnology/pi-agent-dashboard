@@ -66,5 +66,5 @@ Blocked by: none
 Blocked by: 1, 2, 3
 
 - [x] 4.1 Confirm the test imports bring all four scripts into the root type check. Verify a deliberate type error in each script fails `npm run lint`, then remove it.
-- [ ] 4.2 Run `npm run quality:changed`, `npm run knip:ratchet` and `npm run test:ci-scenarios`. Verify all pass.
+- [x] 4.2 Run `npm run quality:changed`, `npm run knip:ratchet` and `npm run test:ci-scenarios`. Verify all pass.
 - [x] 4.3 Run `npm pack --dry-run` for the three packages. Verify each contains its new `.ts` scripts and that `import_glb.py` is the only `.py` file left.
