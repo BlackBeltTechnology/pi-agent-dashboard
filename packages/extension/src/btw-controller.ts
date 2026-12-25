@@ -398,7 +398,7 @@ export function createBtwController(deps: BtwControllerDeps): BtwController {
       const stream = streamFn(
         resolved.model,
         { systemPrompt, messages },
-        { apiKey: auth.apiKey, headers: auth.headers, maxTokens: answerReserveTokens(resolved.maxTokens), signal },
+        { apiKey: auth.apiKey, headers: auth.headers, maxTokens: answerReserveTokens(resolved.contextWindow, resolved.maxTokens), signal },
       );
       it = stream[Symbol.asyncIterator]();
       for (;;) {
