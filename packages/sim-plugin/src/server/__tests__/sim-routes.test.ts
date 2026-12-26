@@ -78,7 +78,7 @@ describe("X13 access", () => {
 
   it("observe-tier callers cannot write: every /api/sim mutation is operate, reads are observe (E33)", () => {
     const sim = ROUTE_TIERS.filter((t) => t.path.startsWith("/api/sim"));
-    expect(sim.length).toBe(9);
+    expect(sim.length).toBe(11);
     for (const t of sim) expect(t.tier).toBe(t.method === "GET" ? "observe" : "operate");
     expect(routeTier("POST", "/api/sim/events")).toBe("operate");
   });
@@ -192,5 +192,56 @@ describe("E32 settings", () => {
     expect(JSON.parse(readFileSync(path.join(w.agent, "sim/config.json"), "utf8"))).toEqual({ deliveryBudget: 8192, harnessGlobs: ["tools/**"] });
     const get = await w.app.inject({ method: "GET", url: "/api/sim/config?scope=global" });
     expect(get.json().config.deliveryBudget).toBe(8192);
+  });
+});
+
+// Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #E11 #E12.
+describe("names, groups and counts", () => {
+  /** Rewrite a stored attempt (a record that came through git, not from `createAttempt`). */
+  const patch = (w: ReturnType<typeof world>, id: string, over: Record<string, unknown>) => {
+    const f = path.join(w.r, ".pi/sim/attempts", `${id}.json`);
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")), ...over }));
+  };
+  const list = async (w: ReturnType<typeof world>) => (await w.app.inject({ method: "GET", url: `/api/sim/problems?${w.q()}` })).json();
+  const draft = (w: ReturnType<typeof world>) =>
+    writeDraft(w.agent, sha1(w.r), { path: "AGENTS.md", scope: "project", tool: "edit", provenance: { projectName: "p" } });
+
+  it("E12 undecided and declined notes keep their name; a screened one returns only the reason", async () => {
+    const w = world();
+    const undecided = w.rec("Undecided name").attempt;
+    const declined = w.rec("Declined name").attempt;
+    const screened = w.rec("Screened name", { predicted: [{ kind: "oracle", value: "npm run screened-command" }] }).attempt;
+    patch(w, undecided.id, { trust: "web-derived" });
+    patch(w, declined.id, { trust: "web-derived" });
+    patch(w, screened.id, { rationale: "token sk-abcdefgh1234 here", what: "screened text" });
+    const decline = await w.app.inject({ method: "POST", url: `/api/sim/events?${w.q()}`, payload: { type: "review", attempt: declined.id, decision: "decline" } });
+    expect(decline.statusCode).toBe(201);
+    const body = await list(w);
+    const row = (id: string) => body.problems.find((p: { id: string }) => p.id === id);
+    expect(row(undecided.problemId)).toMatchObject({ name: "Undecided name", group: "needs", state: "undecided" });
+    expect(row(declined.problemId)).toMatchObject({ name: "Declined name", group: "finished", state: "declined" });
+    expect(row(screened.problemId)).toMatchObject({ group: "finished", state: "hidden", hiddenReason: expect.stringMatching(/secret/) });
+    const details = await Promise.all(
+      [undecided, declined, screened].map(async (a) => (await w.app.inject({ method: "GET", url: `/api/sim/problems/${a.problemId}?${w.q()}` })).json().problem),
+    );
+    expect(details.map((d) => d.name)).toEqual(["Undecided name", "Declined name", undefined]);
+    expect(details.map((d) => d.timeline[0].withheldKind)).toEqual(["unreviewed", "declined", "screen"]);
+    expect(details[1].timeline[0].what).toBe("w");
+    for (const leak of ["Screened name", "screened text", "screened-command", "sk-abcdefgh1234"]) {
+      expect(JSON.stringify(body)).not.toContain(leak);
+      expect(JSON.stringify(details[2])).not.toContain(leak);
+    }
+  });
+
+  it("E11 the list counts what needs the user: one undecided note plus four unlinked edits is 5", async () => {
+    const w = world();
+    patch(w, w.rec("Web").attempt.id, { trust: "web-derived" });
+    w.rec("Waiting");
+    for (let i = 0; i < 4; i++) draft(w);
+    expect(await list(w)).toMatchObject({ needsYou: 5, summary: { problems: 2, unlinked: 4 } });
+    const quiet = world();
+    for (const n of ["A", "B", "C"]) quiet.rec(n);
+    expect(await list(quiet)).toMatchObject({ needsYou: 0, summary: { problems: 3, unlinked: 0 } });
+    expect(await list(world())).toMatchObject({ needsYou: 0, summary: { problems: 0, unlinked: 0 } });
   });
 });

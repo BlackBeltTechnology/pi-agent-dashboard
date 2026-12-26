@@ -53,6 +53,10 @@ interface EventBase {
   at: string;
 }
 
+export type ReviewDecision = "approve" | "decline";
+
+export const REVIEW_DECISIONS: readonly ReviewDecision[] = ["approve", "decline"];
+
 export type SimEvent =
   | (EventBase & {
       type: "manual-outcome";
@@ -64,13 +68,13 @@ export type SimEvent =
       result: OutcomeResult;
     })
   | (EventBase & { type: "revert"; attempt: string })
-  | (EventBase & { type: "review"; attempt: string; decision: "approve" })
+  | (EventBase & { type: "review"; attempt: string; decision: ReviewDecision })
   | (EventBase & { type: "merge"; from: string; into: string });
 
 export type SimEventInput =
   | { type: "manual-outcome"; attempt: string; prediction: number; result: OutcomeResult }
   | { type: "revert"; attempt: string }
-  | { type: "review"; attempt: string; decision: "approve" }
+  | { type: "review"; attempt: string; decision: ReviewDecision }
   | { type: "merge"; from: string; into: string };
 
 /** Machine-local automatic outcome of one prediction (design D7). */

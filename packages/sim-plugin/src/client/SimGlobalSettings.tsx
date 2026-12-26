@@ -7,7 +7,7 @@ import { ToggleField, useT } from "@blackbelt-technology/dashboard-plugin-runtim
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { SimGlobalConfig } from "../shared/types.js";
-import { BUTTON_PRIMARY, HEADING, INPUT } from "./chips.js";
+import { BUTTON_PRIMARY, HEADING, INPUT } from "./ui.js";
 import { GlobsEditor } from "./GlobsEditor.js";
 import { fetchGlobalConfig, saveGlobalConfig } from "./sim-api.js";
 
@@ -51,7 +51,7 @@ export function SimGlobalSettings(): React.ReactElement {
         <input type="number" min={1} className={INPUT} value={cfg.windowN} onChange={(e) => set({ windowN: Number(e.target.value) })} />
       </label>
       <ToggleField
-        label={t("autoObserve", undefined, "Observe outcomes every hour")}
+        label={t("autoObserve", undefined, "Read later sessions every hour")}
         hint={null}
         value={cfg.autoObserve}
         onChange={(autoObserve) => set({ autoObserve })}

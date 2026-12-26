@@ -117,7 +117,7 @@ export async function runObservation(opts: ObserveOptions): Promise<ObserveResul
     if (!g) continue;
     const p = projects.get(g.commonDir) ?? { commonDir: g.commonDir, toplevels: new Set(), sessions: [] };
     p.toplevels.add(g.toplevel);
-    p.sessions.push(s);
+    if (!s.check) p.sessions.push(s); // an agent check is no evidence: no oracle run, no window, no signature
     projects.set(g.commonDir, p);
   }
 

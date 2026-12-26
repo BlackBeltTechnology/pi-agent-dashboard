@@ -6,9 +6,9 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ID_RE, newEventId, PROBLEM_ID_RE } from "./ids.js";
+import { ID_RE, newEventId, newEventIdAfter, PROBLEM_ID_RE } from "./ids.js";
 import { listJson, readJson, writeJsonAtomic } from "./fsutil.js";
-import { type Attempt, OUTCOME_RESULTS, SCHEMA, type SimEvent, type SimEventInput } from "./types.js";
+import { type Attempt, OUTCOME_RESULTS, REVIEW_DECISIONS, SCHEMA, type SimEvent, type SimEventInput } from "./types.js";
 
 export interface ScopeData {
   root: string;
@@ -21,6 +21,11 @@ export interface ScopeData {
    * outcome result): kept aside, never treated as corruption (format policy, D2).
    */
   unknown: string[];
+  /**
+   * Reviews whose decision this reader does not know (their files are in `malformed`). They still take
+   * part in "latest decision wins", so such a review after an approval withholds the attempt.
+   */
+  unknownReviews: Array<{ id: string; attempt: string }>;
 }
 
 export const attemptsDir = (root: string): string => path.join(root, "attempts");
@@ -80,7 +85,7 @@ function isEvent(e: unknown): e is SimEvent {
     case "revert":
       return typeof x.attempt === "string";
     case "review":
-      return typeof x.attempt === "string" && x.decision === "approve";
+      return typeof x.attempt === "string" && REVIEW_DECISIONS.includes(x.decision);
     case "merge":
       return PROBLEM_ID_RE.test(x.from) && PROBLEM_ID_RE.test(x.into);
     default:
@@ -98,7 +103,7 @@ function isUnknownEvent(e: unknown, file: string): boolean {
 }
 
 export function readScope(root: string): ScopeData {
-  const out: ScopeData = { root, attempts: [], events: [], malformed: [], unknown: [] };
+  const out: ScopeData = { root, attempts: [], events: [], malformed: [], unknown: [], unknownReviews: [] };
   for (const f of listJson(attemptsDir(root))) {
     const a = readJson<unknown>(f);
     if (isAttempt(a) && path.basename(f) === `${a.id}.json`) out.attempts.push(a);
@@ -108,7 +113,12 @@ export function readScope(root: string): ScopeData {
     const e = readJson<unknown>(f);
     if (isEvent(e) && path.basename(f) === `${e.id}.json`) out.events.push(e);
     else if (isUnknownEvent(e, f)) out.unknown.push(f);
-    else out.malformed.push(f);
+    else {
+      out.malformed.push(f);
+      const r = e as { schema?: unknown; id?: unknown; type?: unknown; attempt?: unknown } | undefined;
+      if (r?.schema === SCHEMA && r.type === "review" && typeof r.attempt === "string" && path.basename(f) === `${r.id}.json`)
+        out.unknownReviews.push({ id: String(r.id), attempt: r.attempt });
+    }
   }
   out.attempts.sort((a, b) => cmp(a.id, b.id));
   out.events.sort((a, b) => cmp(a.id, b.id));
@@ -190,7 +200,15 @@ export function writeEvent(root: string, input: SimEventInput, existing?: ScopeD
     const pred = a && typeof raw.prediction === "number" ? a.predicted[raw.prediction] : undefined;
     if (pred) body.predicted = { kind: pred.kind, value: pred.value };
   }
-  const event = { ...body, schema: SCHEMA, id: newEventId(), at: new Date().toISOString() } as unknown as SimEvent;
+  let id = newEventId();
+  if (raw.type === "review") {
+    // Ids are clock-based: the new decision must sort after every known one, whatever machine wrote it.
+    const known = [...data.events.filter((e) => e.type === "review"), ...data.unknownReviews].filter((e) => e.attempt === raw.attempt);
+    id = newEventIdAfter(known.reduce((max, e) => (e.id > max ? e.id : max), ""));
+    if (raw.decision === "decline" && data.attempts.find((x) => x.id === raw.attempt)?.trust !== "web-derived")
+      throw new Error("only a web-derived attempt can be kept from agents");
+  }
+  const event = { ...body, schema: SCHEMA, id, at: new Date().toISOString() } as unknown as SimEvent;
   if (!isEvent(event)) throw new Error(`invalid ${String(raw.type)} event`);
   if (event.type === "merge") {
     if (event.from === event.into) throw new Error("cannot merge a problem into itself");

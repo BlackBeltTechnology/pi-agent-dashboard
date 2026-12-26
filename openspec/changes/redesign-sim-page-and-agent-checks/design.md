@@ -22,7 +22,14 @@ See proposal.md for motivation. Constraints that shape the approach:
 **Context.** The decision must travel with the records, and older installs will read them.
 **Choice.** `{ type: "review", attempt, decision: "decline" }`. For each attempt the review event with the greatest id wins. An older reader rejects the unknown `decision`, counts the file as unreadable, and keeps the note withheld, which is the safe direction.
 **Rejected.** A new event type: it is ignored more quietly by old readers, but splits one decision across two types. A machine-local flag: teammates would be asked again.
-**Limit.** If a note is approved and later declined, an old reader sees only the approval and still delivers it.
+**Limit.** If a note is approved and later declined, an old reader sees only the approval and still delivers it. A checkout without the decline file does the same.
+**Added after the review of 2026-12-26** (one same-model and one cross-model pass, before any event was written):
+- A failed content screen wins over every review event, so `withheldKind` is `screen` even for a declined attempt.
+- `decline` is refused when writing for an attempt that isn't web-derived. On read, review events affect web-derived attempts only, as before.
+- `reviewed` means that the latest decision is an approval. A decline alone never counts as reviewed.
+- Ids are clock-based, so a new review event gets an id greater than every known review of that attempt. Otherwise a pulled approval from a machine whose clock runs ahead would beat a later decline.
+- A review with an unknown decision is counted as unreadable and also takes part in the order. After an approval it withholds the attempt.
+- Accepted: the "unreadable" label of a decline in old versions, and the limit above.
 
 ### D2. The agent suggests; only the user writes a result (durable)
 
@@ -80,6 +87,21 @@ In a retry session, the first `sim record` of project-scope files uses the job's
 - **Never stale:** a suggestion older than such an event is not shown, so a failed write is harmless.
 - **Server restart:** jobs without `end.json` stay locked for a 60 s reconnect period. Then one sweep ends every job whose session is not connected or not streaming, and stops runs that were never claimed. Later chat in an ended session changes nothing.
 - Job directories are deleted after 90 days. Nothing else depends on them.
+
+**Added after the review of 2026-12-26** (one same-model and one cross-model pass on the concrete interface, before it was built):
+- **A reload looks like a session end** to the server, because the bridge unregisters on both. A session end therefore only starts a 15 s wait. The job ends if the session isn't connected and streaming afterwards.
+- A retry that settled without a record can continue in the same process, for example after a question to the user. The job is ended and shown as stopped, but its first `sim record` still goes to the job's problem.
+- A finished check is ordinary in the same process too: `sim_job` is refused and deactivated, and delivery works again.
+- `end.json` is the arbiter: the first writer wins, and only the winner stops the run. Every wait checks it before it sends the prompt. A claim checks it again after claiming.
+- If the prompt can't be sent, the job ends with a reason.
+- A run stopped before its session appeared is ended through its spawn token, and shut down if it appears later.
+- Jobs of all worktrees share one directory. The lock, the user's events and the page compare the job's checkout.
+- If the attempt can't be read any more, the lock uses the problem id stored in the job.
+- "Newer than the suggestion" doesn't compare clocks. The job stores the ids of the target's events at its start, and any other event hides its suggestion.
+- The `sim-job` entry is written before `ready.json`, so no prompted check lacks its mark. On a reload an existing `ready.json` is kept and no second entry is written.
+- `read` also returns the failed prediction and the last suggested reason. An invalid stored suggestion counts as none.
+- After a restart the server rebuilds its session-to-job map from `claim.json`.
+- Accepted: a second retry can start while a stopped one continues in its session; a session that reconnects later than 60 s after a restart is treated as ended; two dashboard servers that share one agent directory don't share the lock.
 
 ### D6a. How the observer recognises a check session
 
@@ -152,7 +174,7 @@ sequenceDiagram
 
 ## Review record
 
-Three `doubt-driven-review` cycles ran on 2026-12-21, each with one same-model and one cross-model reviewer (`@propose-review-1`). All `blocker` and `major` findings were accepted and led to D2 to D9. Cycle 3 still found two blockers in the job life cycle (one end marker for two events, and confirmation with the wrong hash). They are fixed above, but the fixes were not reviewed again. Group 4 therefore starts with a review of the job store.
+Three `doubt-driven-review` cycles ran on 2026-12-21, each with one same-model and one cross-model reviewer (`@propose-review-1`). All `blocker` and `major` findings were accepted and led to D2 to D9. Cycle 3 still found two blockers in the job life cycle (one end marker for two events, and confirmation with the wrong hash). They are fixed above. The job store was reviewed again on 2026-12-26 before it was built (see the end of D6). D1 was reviewed on the same day.
 
 ## Risks / Trade-offs
 

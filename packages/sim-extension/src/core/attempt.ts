@@ -7,6 +7,7 @@ import path from "node:path";
 import { classifyFile } from "./classify.js";
 import { gitHead, gitInfo, projectNameOf, realpathOr } from "./env.js";
 import { newAttemptId, PROBLEM_ID_RE, problemIdOf } from "./ids.js";
+import { writeOrigin } from "./origin.js";
 import { capsViolation } from "./problems.js";
 import { type ScreenContext, screenFields } from "./screen.js";
 import { mergeEdges, readScope, resolveProblemId, writeAttempt } from "./store.js";
@@ -173,6 +174,15 @@ export function createAttempt(input: RecordInput, ctx: CreateContext): CreateRes
     backfilled: false,
   };
   const file = writeAttempt(scopeRoot, attempt);
+  if (scope === "project") {
+    // The scope root's own repository, which can differ from the cwd's.
+    const own = gitInfo(path.dirname(path.dirname(scopeRoot)));
+    try {
+      if (own) writeOrigin(ctx.agentDir, own.commonDir, attempt);
+    } catch {
+      warnings.push("the note's origin could not be stored; the dashboard will ask before an agent works on it");
+    }
+  }
   return { attempt, scope, scopeRoot, file, warnings };
 }
 

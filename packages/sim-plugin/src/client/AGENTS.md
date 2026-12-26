@@ -1,23 +1,25 @@
 # DOX — packages/sim-plugin/src/client
 
-See change: add-self-improvement-memory. Mock: `openspec/changes/archive/2026-11-29-add-self-improvement-memory/mockups/2026-11-29-sim-page/` (accepted).
+See change: add-self-improvement-memory. Mock: `openspec/changes/redesign-sim-page-and-agent-checks/mockups/2026-12-21-sim-page-redesign/` (accepted; its differences are in that change's design D10).
 
 | File | Purpose |
 |------|---------|
-| `chips.tsx` | Token-only `Chip` (severity tones), `resultTone`, button/input/heading class strings. |
-| `FolderSimSection.tsx` | Sidebar row `SlotPill` "<n> problems · <m> pending · <k> unlinked" (`folder-sim-count`); null when no records and no drafts; opens the folder SIM page. |
+| `FixDetail.tsx` | One fix: current try in full (problem, cause, change, "Did it work?"), other tries as `<details>` (an undecided one open), sharing notice, overflow menu (merge, undo, stop sharing). `FixActions`, `BackToList`. See change: redesign-sim-page-and-agent-checks. |
+| `FolderSimSection.tsx` | Sidebar row "Agent fixes": "<n> need you", else "<n> fixes" (`folder-sim-count`); null when no records and no drafts; opens the folder SIM page. |
 | `GlobsEditor.tsx` | Add/remove glob list. |
 | `index.tsx` | Barrel: `catalog`, `FolderSimSection` (`SimGlobalSettings` + `SimOverlayClaim` load lazily via their claim `module`). |
-| `ProblemTimeline.tsx` | `ProblemDetailView` (header, merge select, timeline) + attempt cards (status, model/project/trust/withheld chips, predictions with result, source "manual" / "<source> · local evidence", counts, mark select, approve, revert). `TimelineActions`. |
-| `ReviewQueues.tsx` | Review tab: unlinked drafts (link form → problem/rationale/predictions, dismiss), withheld attempts (approve web-derived), pending queue. `ReviewActions`. |
+| `labels.tsx` | Plain words: `resultLabel`, `humanName` (slug → sentence, display only), `problemTitle`, `day`, `attemptStatus`, `StatusPill`, `ResultPill`. See change: redesign-sim-page-and-agent-checks. |
+| `PredictionCheck.tsx` | One prediction: result or the four answers, agent states (confirm with the hash on screen, running, suggestion, stopped), "Let an agent fix it" (result saved first). `CheckActions`. See change: redesign-sim-page-and-agent-checks. |
+| `sim-api.ts` | REST client for `/api/sim/*`, `simPageUrl`, `startAgent` (428 → `"confirm"`), `ignoreAgent`, `parsePredictionSpec`. |
 | `SimGlobalSettings.tsx` | `settings-section`: global globs, budget, window N, auto-observe, web tools → PUT `scope=global`. |
-| `sim-api.ts` | REST client for `/api/sim/*`, `simPageUrl`, `formatHitRate` ("50%" / "n/a"), `parsePredictionSpec`. |
 | `SimOverlayClaim.tsx` | `shell-overlay-route` claim → `SimPage` (bad cwd message). |
-| `SimPage.tsx` | Container: scope/tab/selection state, data hooks, actions → `SimPageView`; polls while the observer runs. |
-| `SimPageView.tsx` | Presentational page: header (back, title, Project/Global radio, Observe now), tabs Problems / Review (n) / Settings (project), problem list + detail, last-run footer. `data-testid` hooks for E2E. |
+| `SimPage.tsx` | Container: scope/pick/settings state, data hooks, actions → `SimPageView`; keeps showing the item an action was about; polls while the observer or an agent of the shown problem runs. |
+| `SimPageView.tsx` | Presentational page: header (scope select, settings), list grouped "Needs you" / "Did these work?" / "Finished", item; narrow screen = list or item. `firstItem`, `EDITS`. `data-testid` hooks for E2E. See change: redesign-sim-page-and-agent-checks. |
+| `SimSettings.tsx` | Page settings: "Read later sessions now" + last run (both scopes), project path patterns. See change: redesign-sim-page-and-agent-checks. |
+| `ui.ts` | Token-only class strings (buttons, input, heading, card). |
+| `UnlinkedEdits.tsx` | Edits without a note: note form (existing problem by id, text kept on a refused save), ignore. `EditActions`. See change: redesign-sim-page-and-agent-checks. |
 | `useSimData.ts` | `useSimProblems`, `useSimProblem`, `useSimDrafts` (abortable loads + refetch). |
-| `__tests__/FolderSimSection.test.tsx` | Counts text; hidden for an empty folder. |
 | `__tests__/fixtures.ts` | Wire-shape fixtures. |
-| `__tests__/hit-rate.test.ts` | E31 hit rate 50% / n/a. |
+| `__tests__/FolderSimSection.test.tsx` | E11 needs-you / fixes text; hidden for an empty folder. |
 | `__tests__/SimGlobalSettings.test.tsx` | Loads + PUTs global config. |
-| `__tests__/SimPageView.test.tsx` | Problems list, model chips + local evidence, mark/revert/merge, scope/observe, link/dismiss/approve, refused link error, glob add. |
+| `__tests__/SimPageView.test.tsx` | F6–F10, X7, X11: list, answers, sharing, tries, note form, settings, agent states. |

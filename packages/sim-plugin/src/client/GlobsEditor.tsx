@@ -2,7 +2,7 @@
 import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useState } from "react";
-import { BUTTON, INPUT } from "./chips.js";
+import { BUTTON, INPUT } from "./ui.js";
 
 export function GlobsEditor({ globs, onChange, testId }: { globs: string[]; onChange: (next: string[]) => void; testId: string }): React.ReactElement {
   const t = useT();
