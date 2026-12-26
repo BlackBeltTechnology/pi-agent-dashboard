@@ -12,6 +12,8 @@ export interface FixtureSession {
   errors?: Array<{ tool: string; text: string }>;
   /** `ok: null` writes a result with NO isError key (unknown exit status). */
   bash?: Array<{ command: string; ok: boolean | null; at: Date }>;
+  /** Kind of the agent job the session was started for (`sim-job` entry). */
+  job?: "check" | "fix";
 }
 
 const fileTs = (d: Date) => d.toISOString().replace(/:/g, "-").replace(".", "-");
@@ -21,6 +23,7 @@ export function writeSession(dir: string, s: FixtureSession): string {
   mkdirSync(dir, { recursive: true });
   const id = `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`;
   const lines: unknown[] = [{ type: "session", id, cwd: s.cwd, timestamp: s.start.toISOString(), version: 3 }];
+  if (s.job) lines.push({ type: "custom", id: "job", timestamp: s.start.toISOString(), customType: "sim-job", data: { job: "j-0", kind: s.job } });
   let i = 0;
   const mid = new Date((s.start.getTime() + s.end.getTime()) / 2);
   const call = (name: string, args: unknown, text: string, isError: boolean | null, at: Date) => {

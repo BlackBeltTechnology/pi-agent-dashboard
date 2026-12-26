@@ -1,33 +1,55 @@
 ---
 title: "Self-improvement memory"
-description: "Keeps a log of problems agents hit while editing their own setup, so the next session learns from them."
+description: "Keeps the notes agents leave when they change their own instructions, and shows which of those fixes worked."
 ---
 
 import Frame from '../../../components/Frame.astro';
 
 ## What it does
 
-When an agent edits its own setup, such as skills, prompts or settings, it can record the problem it was solving and what it tried. Self-improvement memory keeps those problems and attempts, together with a prediction of whether each fix will work and what later happened. You can browse them here even when no session is running.
+When an agent changes its own setup, such as skills, prompts or settings, it leaves a note: what the problem was, what caused it, what it changed, and how you could tell that the change worked. Later agents read these notes before they change the same files. The **Agent fixes** page shows the notes, tells you which ones need you, and lets you record whether a fix worked. It works even when no session is running.
 
-<Frame name="self-improvement-memory-problems" alt="The Self-Improvement Memory page with the Problems tab and the Project and Global switch, empty in a new folder" />
+<Frame name="self-improvement-memory-problems" alt="The Agent fixes page of a new folder, with the project selector, the settings button and a text that says when the first note appears" />
 
 ## How to use it
 
-1. Click the **Harness memory** tile of your folder. The tile appears once something has been recorded for the folder, so a brand-new folder does not show it yet. The page opens on the **Problems** tab.
-2. Choose **Project** to see problems of this folder, or **Global** for your own across all folders.
-3. Click a problem to see its attempts in order, with the change, the files, the reasoning and how each prediction turned out.
-4. Open the **Review** tab to go through harness edits that have no record yet (**Link…** to record them or **Dismiss**), predictions still **Waiting for evidence**, and entries **Withheld from agents** until you **Approve** them.
-5. Press **Observe now** to check for recent edits straight away.
+1. Click the **Agent fixes** tile of your folder. It says how many items need you, or how many fixes there are. The tile appears once something has been recorded for the folder.
+2. The list is sorted by what you do next:
+   - **Needs you**: notes that wait for your decision, fixes that didn't work, and changes without a note.
+   - **Did these work?**: fixes without a result yet.
+   - **Finished**: everything else.
+3. Click a fix to read its problem, cause and change. Under **Did it work?**, choose **It worked**, **Helped a bit**, **Didn't work** or **Can't tell**. You can change your answer later.
+4. Use the selector at the top to switch between this project and **All projects**.
 
-In a new folder the list is empty ("No harness problems recorded in this scope yet"). Agents add entries after they edit their setup.
+### Decide what later agents may read
+
+If an agent read web pages before it wrote a note, later agents don't get that note until you allow it. Read it, then choose **Share with agents** or **Don't share**. You can change your mind later. Notes that may contain something unsafe, such as a password, stay hidden and can't be shared.
+
+### Let an agent check a fix
+
+If a fix names a command that should pass, press **Ask an agent to check**. A session starts, runs the command and looks at what happened since. It then suggests a result with a reason. Nothing is saved until you press **Just save the result**. You can also ignore the suggestion or give your own answer.
+
+If a fix didn't work, **Let an agent fix it** starts a session that tries another one. It shows up as another try of the same problem.
+
+If a note wasn't saved on this computer, for example because it came from a teammate, the page asks you to read it before an agent works on it.
+
+### Changes without a note
+
+Sometimes an agent changes its setup and doesn't say why. Open **Changes without a note** and press **Add note** if later agents should know about the change, or **Ignore** if they don't need to.
 
 ## Settings
 
-<Frame name="self-improvement-memory-settings" alt="The Settings tab listing extra paths that count as setup edits and the paths that always count" />
+<Frame name="self-improvement-memory-settings" alt="The settings of the Agent fixes page: a button that reads later sessions, and the files that count as agent instructions" />
 
-The **Settings** tab lists the paths that count as edits to the agent's setup. Some are always included, such as the project notes, skills, agents, prompts and settings. Add your own patterns in the box and press **Add**; they are saved for the project and shared with your team.
+The gear button opens the page's settings:
+
+- **Read later sessions now** looks for results in sessions that ran after a fix. It doesn't run any checks itself. This also happens every hour unless you turn it off.
+- **Extra files that count as agent instructions** adds files whose changes should get a note too. Skills, agents, prompts, project settings and the main `AGENTS.md` are always included. Your patterns are saved for the project and shared with your team.
 
 ## Good to know
 
-- The hit rate shown for a problem only counts fixes that were not reverted.
-- Nothing here changes your code; it only records and shows history.
+- A check session is told not to change your files and has no edit tools, but it can run commands. Read the command first if you don't know it.
+- Each check or retry uses tokens like any other session. Only one runs per problem at a time.
+- Agents can't check fixes under **All projects** or fixes that name an error instead of a command. You can still give the result yourself.
+- **I undid this change**, in the menu of a fix, only marks the note. It doesn't change your files.
+- If you share a note and stop sharing it later, a teammate with an older version still gets it.
