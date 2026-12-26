@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by: []
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-google-docs-pane
+    reason: also deltas dashboard-shell-slots, but for editor-pane requirements only; no shared requirement
+# Changes that are related but impose no order.
+related:
+  - change: add-voice-assistant-dashboard-plugin
+    reason: adds other slot ids to slot-types.ts / slot-props.ts / manifest-validator.ts; textual merge only. A voice-assistant global status could later claim app-bar-status
+  - change: harden-http-auth-boundaries
+    reason: edits packages/shared/src/route-tiers.ts; this change declares its one obs-studio row in the plugin manifest instead, so only plugin-route-tiers-snapshot.json is adjacent
+  - change: add-ticket-boardui
+    reason: adds plugin rows to route-tiers.ts; textual merge only
