@@ -67,7 +67,7 @@ Require the same map reference across every fixture event and zero map-copy or f
 Use scoped instrumentation of the map copy/iteration path without replacing unrelated global Map behavior.
 For a write-heavy comparison, report copies and elapsed time separately; it is not required to become copy-free.
 Record before/after reducer timings on the same workload and environment, but do not invent a phone-latency or p95 threshold.
-Require the shared [four-way comparison](../../streaming-performance-comparison.md#shared-four-way-comparison-p2) before closing either optimization's performance acceptance.
+Require the shared [four-way comparison](../../../streaming-performance-comparison.md#shared-four-way-comparison-p2) before closing either optimization's performance acceptance.
 It compares baseline, collapse-only, copy-on-write-only, and both using both source candidates without requiring either to merge first.
 
 ## Alternatives

@@ -45,5 +45,5 @@ The design and test plan specify the optimization and its preservation checks wi
 The deterministic improvement is zero full-map copies attributable to core ownership on paths that do not write tool-call state.
 Plugin callbacks retain their existing allocation behavior.
 Tool events still pay for immutable updates, and other reducer/render work remains.
-Require the comparison owned by [the replay test plan](../../streaming-performance-comparison.md#shared-four-way-comparison-p2); reuse its result rather than defining another benchmark.
+Require the comparison owned by [the replay test plan](../../../streaming-performance-comparison.md#shared-four-way-comparison-p2); reuse its result rather than defining another benchmark.
 No browser or phone speedup is claimed before measurement.

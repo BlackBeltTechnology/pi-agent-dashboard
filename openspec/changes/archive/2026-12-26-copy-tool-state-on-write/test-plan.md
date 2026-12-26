@@ -69,7 +69,7 @@ Do not impose a zero-copy rule on independently allocating plugins.
 
 ## Shared performance acceptance
 
-The [replay plan's P2 comparison](../../streaming-performance-comparison.md#shared-four-way-comparison-p2) is required here as well.
+The [replay plan's P2 comparison](../../../streaming-performance-comparison.md#shared-four-way-comparison-p2) is required here as well.
 It owns the baseline/collapse-only/copy-on-write-only/both matrix, common workloads, metrics and result metadata.
 Keep this plan's P1/P2 local allocation and write-heavy checks; they do not replace that matrix.
 Both source candidates must be available before performance acceptance closes, without requiring either to merge first.
