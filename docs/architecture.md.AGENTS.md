@@ -4,3 +4,4 @@ Full architecture reference (bridge + server + client, data flow, protocols; hom
 
 - add-plugin-capability-routes: architecture.md gains `#### Capability routes` (one onRequest stamp after host gate; five admission checks read `request.capability`; verifier once; log hygiene; trust; sweep; `/apps/<appId>/` mounts + CSP) and `#### Plugin-context network APIs` (`registerCapabilityRoute`, `requestPrincipal`, `serveApp`, `dataDir`).
 - port-blender-craft-skills: architecture.md gains `## Blender craft runner` (Python core + thin TS shell, uniform in/out path model, `_craft.zip` closure, manifest capability matrix, native backend rules incl. pid watchdog, sidecar one-backend-per-workflow; files `packages/blender/src/craft/*`, `_craft_boot.py`).
+- centralize-notification-center: architecture.md gains `### Notification center (bell + panel)` (five sections, `notificationHistory` `sessionStorage` binding, toast wiring); header row and QuestionStack client bullets updated.

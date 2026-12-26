@@ -68,7 +68,8 @@ describe("row 1", () => {
     expect(pos("focus-toggle-btn")).toBeLessThan(pos("pi-update-badge"));
     expect(pos("pi-update-badge")).toBeLessThan(pos("connection-chip"));
     expect(pos("connection-chip")).toBeLessThan(pos("settings-btn"));
-    expect(order).not.toContain("question-pill");
+    expect(pos("focus-toggle-btn")).toBeLessThan(pos("question-pill"));
+    expect(pos("question-pill")).toBeLessThan(pos("pi-update-badge"));
     const divider = bar.querySelector('span[aria-hidden="true"].w-px');
     expect(divider).toBeTruthy();
     // the divider sits between Discord and Appearance

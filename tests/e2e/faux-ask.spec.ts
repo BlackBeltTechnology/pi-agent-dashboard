@@ -236,12 +236,11 @@ async function waitForQuestionId(request: APIRequestContext, sessionId: string):
   return id;
 }
 
-/** Open-question count read from the pill's accessible name (0 when the pill is absent). */
+/** Open-question count read from the bell's accessible name (0 when it names none). */
 async function pillCount(page: Page): Promise<number> {
   const pill = page.getByTestId("question-pill");
-  if ((await pill.count()) === 0) return 0;
   const label = (await pill.getAttribute("aria-label")) ?? "";
-  return Number(/^(\d+)/.exec(label)?.[1] ?? 0); // "1 open question" / "N open questions"
+  return Number(/(\d+) open question/.exec(label)?.[1] ?? 0); // "Notifications, 2 open questions"
 }
 
 /** Park a fresh visible session on a faux ask; returns its id and card. */
@@ -273,6 +272,7 @@ test.describe("pending-question stack (add-pending-question-stack)", () => {
 
       const pill = page.getByTestId("question-pill");
       await expect(pill).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => pillCount(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
       const before = await pillCount(page);
       expect(before).toBeGreaterThanOrEqual(1);
 
@@ -322,6 +322,7 @@ test.describe("pending-question stack (add-pending-question-stack)", () => {
 
       const pill = page.getByTestId("question-pill");
       await expect(pill).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => pillCount(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
       const before = await pillCount(page);
       await pill.click();
       await page.getByTestId(`question-row-${questionId}`).click();

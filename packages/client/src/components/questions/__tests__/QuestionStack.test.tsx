@@ -45,15 +45,16 @@ const publish = (r: ReturnType<typeof rows>) => act(() => store.set(r));
 const openPanel = () => fireEvent.click(screen.getByTestId("question-pill"));
 
 describe("pill (E17)", () => {
-  it("renders nothing with no open questions", () => {
+  it("is a bell without a count when no question is open", () => {
     renderStack();
     publish([]);
-    expect(screen.queryByTestId("question-pill")).toBeNull();
+    expect(screen.getByTestId("question-pill").getAttribute("aria-label")).toBe("Notifications");
+    expect(screen.queryByTestId("pill-count")).toBeNull();
   });
 
   it.each([
-    [1, "1 open question"],
-    [3, "3 open questions"],
+    [1, "Notifications, 1 open question"],
+    [3, "Notifications, 3 open questions"],
   ])("%i open → accessible name %s, count shown", (n, name) => {
     renderStack();
     publish(rows(n));
@@ -63,23 +64,23 @@ describe("pill (E17)", () => {
     expect(pill.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("disappears immediately when the last question is removed", () => {
+  it("the count goes at once when the last question is removed; the panel stays open", () => {
     renderStack();
     publish(rows(2));
     openPanel();
     expect(screen.getByTestId("question-panel")).toBeTruthy();
     publish([]);
-    expect(screen.queryByTestId("question-pill")).toBeNull();
-    expect(screen.queryByTestId("question-panel")).toBeNull();
+    expect(screen.queryByTestId("pill-count")).toBeNull();
+    expect(screen.getByTestId("question-panel").textContent).toBe("Nothing new");
   });
 
   it("uses theme tokens only (no raw colours)", () => {
     renderStack();
     publish(rows(1));
-    // The purple tint lives on the question segment; the frame is neutral.
-    const cls = screen.getByTestId("question-pill").className;
-    expect(screen.getByTestId("pill-questions").className).toContain("--tint-purple-");
-    expect(cls).toContain("--border-secondary");
+    // The needs-you tint lives on the count; the bell is neutral.
+    const cls = `${screen.getByTestId("question-pill").className} ${screen.getByTestId("pill-count").className}`;
+    expect(cls).toContain("--status-needs-you");
+    expect(cls).toContain("--text-secondary");
     expect(cls).not.toMatch(/#[0-9a-f]{3,6}|rgb\(|text-(red|blue|purple)-\d/i);
   });
 });

@@ -58,6 +58,7 @@ One row per file.
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | → `live-preview/.AGENTS.md` |
+| `notification-center.spec.ts` | L3 #F1-#F3, #F5, #F7, #F8, #F11: app banners in both layouts, bell on phone + collapsed rail, five sections, free corners. Frames injected into the shell socket. See change: centralize-notification-center. |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |

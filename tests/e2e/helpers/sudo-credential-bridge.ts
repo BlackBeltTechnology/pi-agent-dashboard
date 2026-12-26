@@ -28,8 +28,8 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Page } from "@playwright/test";
 import { expect } from "../fixtures.js";
-import { FIXTURE_GIT } from "./index.js";
 import { resolveContainer } from "./container-proc.js";
+import { FIXTURE_GIT } from "./index.js";
 
 /** Frame as the server forwarded it to the bridge, stamped on arrival (host clock). */
 interface BridgeFrame {
@@ -42,7 +42,7 @@ export interface SudoBridge {
   sessionId: string;
   /** Emit `sudo_credential_request`; returns the callId. Stamps `lastRequestAt`. */
   emitRequest: (opts: { commands: string[]; prompt: string; callId?: string }) => string;
-  /** Emit `sudo_credential_cache` (`null` = cache cleared / Forget chip gone). */
+  /** Emit `sudo_credential_cache` (`null` = cache cleared / key on the bell gone). */
   emitCache: (expiresAt: number | null) => void;
   /** Emit `sudo_credential_dismiss` for a pending callId (helper closed, tool call ended). */
   emitDismiss: (callId: string) => void;
@@ -274,7 +274,8 @@ export function sudoDialog(page: Page) {
     password: page.getByTestId("sudo-credential-password"),
     submit: page.getByTestId("sudo-credential-submit"),
     cancel: page.getByTestId("sudo-credential-cancel"),
-    forget: page.getByTestId("sudo-credential-forget"),
+    /** On the bell while the server keeps a password. */
+    cachedKey: page.locator('[data-testid="bell-key"]:visible'),
     commands: page.getByTestId("sudo-credential-commands"),
     promptText: page.getByTestId("sudo-credential-prompt-text"),
     error: dialog.getByRole("alert"),

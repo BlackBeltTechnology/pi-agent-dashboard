@@ -1,10 +1,15 @@
 /**
- * QuestionPanel — the dropdown / bottom-sheet body of the notification pill:
- * "Needs you" (open questions) then "To review" (unread, settled sessions),
- * both inside ONE scroll area (≤ 60vh; inside the 80vh sheet on mobile).
+ * QuestionPanel — the dropdown / bottom-sheet body of the notification center:
+ * "Needs you" (open questions), "To review" (unread, settled sessions), "In
+ * progress" (worktree setup), "Active access" (remembered sudo passwords) and
+ * "Recent" (past toasts), all inside ONE scroll area (≤ 60vh; inside the 80vh
+ * sheet on mobile). An empty section does not render; with none left the panel
+ * stays open and says so. When the focused control leaves with its entry, the
+ * panel itself takes the focus.
  * Lazy chunk: only mounted while the panel is open, so it stays off the entry
  * chunk (mdi-chunk-size gz cap). Behaviour contract: see `QuestionStack.tsx`.
- * See changes: add-pending-question-stack, add-review-rows-to-question-stack.
+ * See changes: add-pending-question-stack, add-review-rows-to-question-stack,
+ * centralize-notification-center.
  */
 import { useEscapeDismiss } from "@blackbelt-technology/pi-dashboard-client-utils/escape-stack";
 import { useFocusTrap } from "@blackbelt-technology/pi-dashboard-client-utils/useFocusTrap";
@@ -22,13 +27,21 @@ import {
   mdiViewDashboardOutline,
 } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAllInitRuns } from "../../lib/git/worktree-init-store.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { ReviewEntry, ReviewReason } from "../../lib/questions/review-entries.js";
 import { decideQuestionRoute } from "../../lib/questions/route-question.js";
+import { getSessionDisplayName } from "../../lib/session/session-display-name.js";
+import { useNotificationHistory } from "../../lib/state/notification-history.js";
+import { useSudoCredentialCache } from "../../lib/state/sudo-credential-bus.js";
 import { useNow } from "../../lib/time/use-now.js";
 import { formatRelativeTime } from "../../lib/util/format.js";
+import { ActiveAccessSection } from "./ActiveAccessSection.js";
+import { sectionHeading } from "./center-parts.js";
+import { InProgressSection } from "./InProgressSection.js";
+import { RecentSection } from "./RecentSection.js";
 
 const VISIBLE_ROWS = 5;
 
@@ -163,8 +176,6 @@ function ReviewRowItem({ entry, now, mobile, onOpen }: { entry: ReviewEntry; now
   );
 }
 
-const sectionHeading = "px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]";
-
 function MoreButton({ testId, count, mobile, onClick }: { testId: string; count: number; mobile: boolean; onClick: () => void }) {
   return (
     <li>
@@ -256,12 +267,33 @@ function ReviewSection({
   );
 }
 
+/** `header`: row 1 of the sidebar. `rail`: the collapsed sidebar. `embed`: beside "Open full dashboard". */
+export type ControlPlacement = "header" | "rail" | "embed";
+
+const MIN_WIDTH = 320;
+const GAP = 8;
+
+/** Desktop dropdown: under the anchor (beside it for the rail), at least 320 px wide and inside the window. */
+function dropdownStyle(anchor: HTMLElement | null, placement: ControlPlacement): CSSProperties | undefined {
+  const rect = anchor?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return undefined;
+  const width = Math.min(placement === "header" ? Math.max(rect.width, MIN_WIDTH) : MIN_WIDTH, window.innerWidth);
+  const left = placement === "rail" ? rect.right + GAP : rect.left;
+  const top = placement === "rail" ? rect.top : rect.bottom;
+  return { left: Math.max(0, Math.min(left, window.innerWidth - width - GAP)), top, width, maxHeight: `calc(100vh - ${Math.round(top) + GAP}px)` };
+}
+
 export interface PanelProps {
   rows: readonly QuestionRow[];
   reviews: readonly ReviewEntry[];
   sessionById: ReadonlyMap<string, DashboardSession>;
+  /** Where the control is: decides on which side of `anchor` the dropdown opens. */
+  placement: ControlPlacement;
   anchor: HTMLElement | null;
   mobile: boolean;
+  /** Socket open: without it Forget is disabled. */
+  connected: boolean;
+  onForgetSudo: (sessionId: string) => void;
   panelId: string;
   onActivate: (row: QuestionRow) => void;
   onOpenReview: (sessionId: string) => void;
@@ -269,14 +301,27 @@ export interface PanelProps {
   pillRef: React.RefObject<HTMLButtonElement | null>;
 }
 
-export function QuestionPanel({ rows, reviews, sessionById, anchor, mobile, panelId, onActivate, onOpenReview, onClose, pillRef }: PanelProps) {
+export function QuestionPanel({ rows, reviews, sessionById, placement, anchor, mobile, connected, onForgetSudo, panelId, onActivate, onOpenReview, onClose, pillRef }: PanelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const now = useNow(true);
+  const runs = useAllInitRuns();
+  const cache = useSudoCredentialCache();
+  const { records } = useNotificationHistory();
+  const nothing = rows.length + reviews.length + runs.length + Object.keys(cache).length + records.length === 0;
+  const sessionName = (id: string) => {
+    const session = sessionById.get(id);
+    return session ? getSessionDisplayName(session) : id;
+  };
 
   useFocusTrap(ref, true);
   useEscapeDismiss(true, onClose);
+
+  // Clear all, Dismiss, or an entry that left took the focused control with it: stay in the panel.
+  useEffect(() => {
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  });
 
   // Outside click closes (the pill toggles itself).
   useEffect(() => {
@@ -289,31 +334,32 @@ export function QuestionPanel({ rows, reviews, sessionById, anchor, mobile, pane
     return () => document.removeEventListener("mousedown", onDown);
   }, [onClose, pillRef]);
 
-  const rect = anchor?.getBoundingClientRect();
-  const desktopStyle = rect && rect.width > 0 ? { left: rect.left, top: rect.bottom, width: rect.width } : undefined;
+  const desktopStyle = dropdownStyle(anchor, placement);
 
   const panel = (
     <div
       ref={ref}
       id={panelId}
       role="region"
+      tabIndex={-1}
       aria-label={i18nT("questions.panel.label", undefined, "Notifications")}
       data-testid="question-panel"
       data-variant={mobile ? "sheet" : "dropdown"}
       style={mobile ? { maxHeight: "80vh" } : desktopStyle}
       className={
         mobile
-          ? "fixed inset-x-0 bottom-0 z-popover flex flex-col rounded-t-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-xl"
-          : `fixed z-popover flex flex-col rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-xl ${desktopStyle ? "" : "left-0 top-10 w-80"}`
+          ? "fixed inset-x-0 bottom-0 z-popover flex flex-col rounded-t-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-xl focus:outline-none"
+          : `fixed z-popover flex flex-col rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] shadow-xl focus:outline-none ${desktopStyle ? "" : "left-0 top-10 w-80"}`
       }
     >
       {mobile && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded bg-[var(--border-secondary)]" />}
-      {/* One scroll area for both sections: ≤ 60vh on desktop, inside the 80vh sheet on mobile. */}
+      {/* One scroll area for every section: ≤ 60vh on desktop, inside the 80vh sheet on mobile. */}
       <div
         data-testid="question-scroll"
         style={mobile ? undefined : { maxHeight: "60vh" }}
-        className={mobile ? "min-h-0 overflow-y-auto" : "overflow-y-auto"}
+        className="min-h-0 overflow-y-auto"
       >
+        {nothing && <p className="px-3 py-4 text-[12px] text-[var(--text-secondary)]">{i18nT("center.empty", undefined, "Nothing new")}</p>}
         <QuestionSection
           rows={rows}
           sessionById={sessionById}
@@ -333,6 +379,9 @@ export function QuestionPanel({ rows, reviews, sessionById, anchor, mobile, pane
           onExpand={() => setReviewsExpanded(true)}
           onOpen={onOpenReview}
         />
+        <InProgressSection runs={runs} now={now} mobile={mobile} />
+        <ActiveAccessSection cache={cache} sessionName={sessionName} connected={connected} mobile={mobile} onForget={onForgetSudo} />
+        <RecentSection records={records} now={now} mobile={mobile} />
       </div>
     </div>
   );

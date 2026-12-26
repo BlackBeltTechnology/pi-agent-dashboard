@@ -32,6 +32,27 @@ async function expectNoSidebar(page: Page): Promise<void> {
   await expect(page.getByTestId("session-card-desktop")).toHaveCount(0);
 }
 
+/** One control on screen, next to the visible exit; its panel opens inside the window. */
+async function expectControlBesideExit(page: Page): Promise<void> {
+  const control = page.locator('[data-testid="question-pill"]:visible');
+  await expect(control).toHaveCount(1);
+  const pill = (await control.boundingBox())!;
+  // On a phone the embed home stays mounted behind the session: take the exit of the control's own row.
+  const exit = (await control.locator("xpath=..").getByTestId("embed-exit").boundingBox())!;
+  expect(Math.abs(pill.y + pill.height / 2 - (exit.y + exit.height / 2)), "same row").toBeLessThanOrEqual(3);
+  expect(exit.x - (pill.x + pill.width), "left of the exit").toBeGreaterThanOrEqual(0);
+  expect(exit.x - (pill.x + pill.width), "next to the exit").toBeLessThanOrEqual(16);
+  await control.click();
+  const panel = page.getByTestId("question-panel");
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+}
+
 test.describe("session deep link: embed mode (L3)", () => {
   test("F10: ?embed=1 shows the chat with no sidebar; overlay routes still work", async ({ page }) => {
     const id = await liveSessionId(page);
@@ -124,4 +145,26 @@ test.describe("session deep link: embed mode (L3)", () => {
       await ctxB.close();
     }
   });
+
+  // See change: centralize-notification-center (test-plan #F9).
+  for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 760 }]) {
+    test(`notification center beside the exit at ${size.width}px; the composer is free once it closes`, async ({ page }) => {
+      const id = await liveSessionId(page);
+      await page.setViewportSize(size);
+      await page.goto(`/session/${id}?embed=1`);
+      const composer = page.getByTestId("composer-card");
+      await expect(composer).toBeVisible({ timeout: 30_000 });
+      await expectControlBesideExit(page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("question-panel")).toHaveCount(0);
+      await composer.getByRole("button", { name: /attach/i }).first().click({ trial: true });
+    });
+
+    test(`notification center on the embed home at ${size.width}px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/?embed=1");
+      await expect(page.getByTestId("embed-home")).toBeVisible({ timeout: 30_000 });
+      await expectControlBesideExit(page);
+    });
+  }
 });
