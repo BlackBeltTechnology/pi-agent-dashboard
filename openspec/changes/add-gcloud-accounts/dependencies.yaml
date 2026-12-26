@@ -1,0 +1,11 @@
+blocked_by: []
+not_blocked_by:
+  - change: ship-google-builtin-app
+    reason: "Touches the plugin's own OAuth clients; this change uses gcloud's client and separate routes."
+related:
+  - change: add-google-drive-picker
+    reason: "Also edits the google plugin page and its catalogue strings."
+  - change: add-app-bar-status-slot
+    reason: "Also adds a slot to the shared taxonomy (merge conflicts only)."
+  - change: add-google-docs-pane
+    reason: "Also adds a slot and edits the google plugin."
