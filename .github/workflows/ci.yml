@@ -496,7 +496,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run changed unit tests repeatedly under load
         if: steps.plan.outputs.work == 'true'
-        run: node scripts/stress-tests.mjs --report-only --selection selection.json
+        run: node scripts/stress-tests.mjs --selection selection.json
       - name: Upload vitest JSON reports
         if: always() && steps.plan.outputs.work == 'true'
         uses: actions/upload-artifact@v7
