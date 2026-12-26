@@ -3,9 +3,9 @@
  * (confirm → running → suggestion | stopped). Nothing starts without a click, and a suggestion takes
  * effect only when the user accepts it. See change: redesign-sim-page-and-agent-checks.
  */
-import { SettingsActionError, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsActionError, SettingsFacts, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "wouter";
 import type { OutcomeResult, SimAgent, SimAgentKind, SimAttempt, SimPrediction } from "../shared/types.js";
 import { RESULTS, ResultPill, resultLabel, type T } from "./labels.js";
@@ -22,8 +22,15 @@ export interface CheckActions {
   ignoreAgent: (job: string) => Promise<void>;
 }
 
+interface Confirming {
+  kind: SimAgentKind;
+  hash?: string;
+  /** The hash the server refused because the content had changed. */
+  refused?: string;
+}
+
 const TEXT = "text-[13px] text-[var(--text-primary)]";
-const SOFT = "text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap break-words";
+const SOFT = "text-[13px] leading-relaxed text-[var(--text-secondary)] whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 function stoppedText(t: T, agent: SimAgent): string {
   if (agent.reason === "start-failed" || agent.reason === "no-session")
@@ -129,8 +136,12 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  /** The start waiting for a confirmation, with the hash of the content that was on screen. */
-  const [confirming, setConfirming] = useState<{ kind: SimAgentKind; hash: string; again: boolean }>();
+  /** The start waiting for a confirmation. `hash` = the content that was on screen when it was asked. */
+  const [confirming, setConfirming] = useState<Confirming>();
+  // After a refusal the question waits for the new content, then belongs to exactly that content.
+  useEffect(() => {
+    setConfirming((c) => (c?.refused && !c.hash && attempt.contentHash !== c.refused ? { ...c, hash: attempt.contentHash } : c));
+  }, [attempt.contentHash, confirming]);
   const errorId = useId();
   const live = attempt.status !== "reverted";
   const agentAllowed = project && live && attempt.deliverable;
@@ -154,11 +165,11 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
   };
   const start = async (kind: SimAgentKind, confirm?: string): Promise<void> => {
     if (!confirm && !attempt.recordedHere) {
-      setConfirming({ kind, hash: attempt.contentHash, again: false });
+      setConfirming({ kind, hash: attempt.contentHash });
       return;
     }
     const r = await actions.startAgent(kind, attempt.id, index, confirm);
-    setConfirming(r === "confirm" ? { kind, hash: "", again: true } : undefined);
+    setConfirming(r === "confirm" ? { kind, refused: confirm ?? attempt.contentHash } : undefined);
   };
   const answer = (r: OutcomeResult) =>
     void run(async () => {
@@ -174,7 +185,7 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
           {p.kind === "oracle" ? t("commandShouldPass", undefined, "This command should pass:") : t("errorShouldStop", undefined, "This error should stop appearing:")}
         </p>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard. */}
-        <code tabIndex={0} className="focus-ring block max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-[var(--bg-code)] px-2 py-1.5 text-[12px] text-[var(--text-primary)]">
+        <code tabIndex={0} data-testid="sim-prediction-value" className={`${confirming ? "" : "max-h-24"} focus-ring block overflow-auto whitespace-pre-wrap rounded bg-[var(--bg-code)] px-2 py-1.5 text-[12px] text-[var(--text-primary)] [overflow-wrap:anywhere]`}>
           {p.value}
         </code>
       </div>
@@ -208,29 +219,33 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
       )}
       {agent?.phase === "stopped" && (
         <div className="flex flex-wrap items-center gap-2" role="status" data-testid="sim-agent-stopped" data-reason={agent.reason}>
-          <p className={`${TEXT} min-w-0 flex-1 basis-64`}>
-            {stoppedText(t, agent)}
-            {agent.detail && <span className="mt-0.5 block break-words text-[12px] text-[var(--text-secondary)]">{agent.detail}</span>}
-          </p>
+          <p className={`${TEXT} min-w-0 flex-1 basis-64`}>{stoppedText(t, agent)}</p>
           <SessionLink id={agent.sessionId} t={t} />
         </div>
       )}
 
       {confirming && !running ? (
         <div className="grid gap-2" role="group" data-testid="sim-agent-confirm">
-          <p className={TEXT} role={confirming.again ? "alert" : undefined}>
-            {confirming.again
+          <p className={TEXT} role={confirming.refused ? "alert" : undefined}>
+            {confirming.refused
               ? t("confirmAgain", undefined, "This note changed after it was shown. Read it again before an agent works on it here.")
               : t("confirmOrigin", undefined, "This note wasn't saved on this computer, or it was changed since. Read it, and the command above, before an agent works on it here.")}
           </p>
+          <SettingsFacts
+            testId="sim-agent-confirm-facts"
+            rows={[
+              [t("partProblem", undefined, "Problem"), attempt.problemName],
+              ...(attempt.problemDescription ? [[t("factDescription", undefined, "Description"), attempt.problemDescription] as const] : []),
+              [t("factFolder", undefined, "Starts in"), <code key="dir">{attempt.startsIn ?? "."}</code>],
+            ]}
+          />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={BUTTON_PRIMARY}
-              disabled={busy}
+              disabled={busy || !confirming.hash}
               data-testid="sim-agent-confirm-run"
-              // The first question is about the content shown when it was asked; after a change, about what is on screen now.
-              onClick={() => void run(() => start(confirming.kind, confirming.again ? attempt.contentHash : confirming.hash))}
+              onClick={() => void run(() => start(confirming.kind, confirming.hash))}
             >
               {confirming.kind === "check" ? t("confirmRun", undefined, "Run this command") : t("agentFix", undefined, "Let an agent fix it")}
             </button>

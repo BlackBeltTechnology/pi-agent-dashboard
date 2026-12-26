@@ -65,7 +65,7 @@ interface JobFiles {
   ready: { active: boolean; at: string };
   suggestion: JobSuggestion & { at: string };
   recorded: { attempt: string; at: string };
-  end: { reason: JobEndReason; detail?: string; at: string };
+  end: { reason: JobEndReason; at: string };
   decision: { action: "answered" | "reverted" | "declined" | "ignored"; at: string };
 }
 export type JobFile = keyof JobFiles;
@@ -104,7 +104,35 @@ const jobFile = (dir: string, name: JobFile): string => path.join(dir, `${name}.
 
 /** Write one of the job's files; false when it was already written (the first writer wins). */
 export const writeJobFile = <K extends JobFile>(dir: string, name: K, value: JobFiles[K]): boolean => writeOnce(jobFile(dir, name), value);
-export const readJobFile = <K extends JobFile>(dir: string, name: K): JobFiles[K] | undefined => readJson<JobFiles[K]>(jobFile(dir, name));
+
+const isString = (v: unknown): v is string => typeof v === "string";
+/** Shape checks: an agent session with a shell can write into this directory, so a file may hold anything. */
+const VALID: { [K in JobFile]: (x: Record<string, unknown>, dir: string) => boolean } = {
+  job: (x, dir) => {
+    const note = x.note as Record<string, unknown> | undefined;
+    const predicted = x.predicted as Record<string, unknown> | undefined;
+    return (
+      x.id === path.basename(dir) &&
+      (x.kind === "check" || x.kind === "fix") &&
+      [x.at, x.checkout, x.cwd, x.attempt, x.problemId, x.spawnToken, note?.problem, note?.cause, note?.change, predicted?.kind, predicted?.value].every(isString) &&
+      Number.isInteger(x.prediction) &&
+      Array.isArray(x.seenEvents) &&
+      Array.isArray(note?.files)
+    );
+  },
+  claim: (x) => isString(x.sessionId) && typeof x.pid === "number",
+  ready: (x) => typeof x.active === "boolean",
+  suggestion: () => true, // `checkSuggestion` also screens it
+  recorded: (x) => isString(x.attempt),
+  end: (x) => isString(x.reason),
+  decision: (x) => isString(x.action),
+};
+
+/** One of the job's files, or undefined when it is absent or not in its shape. */
+export function readJobFile<K extends JobFile>(dir: string, name: K): JobFiles[K] | undefined {
+  const v = readJson<unknown>(jobFile(dir, name));
+  return v && typeof v === "object" && !Array.isArray(v) && VALID[name](v as Record<string, unknown>, dir) ? (v as JobFiles[K]) : undefined;
+}
 export const hasJobFile = (dir: string, name: JobFile): boolean => existsSync(jobFile(dir, name));
 
 /** Job directories of one project, oldest first. */

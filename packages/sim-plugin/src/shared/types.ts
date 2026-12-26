@@ -41,7 +41,6 @@ export interface SimAgent {
   phase: "running" | "suggested" | "stopped";
   sessionId?: string;
   reason?: SimAgentEndReason;
-  detail?: string;
   suggestion?: { verdict: SimVerdict; reason: string; next?: string };
 }
 
@@ -63,6 +62,10 @@ export interface SimAttempt {
   recordedHere: boolean;
   /** Hash of the content shown here; sent back to confirm it. */
   contentHash: string;
+  /** Parts of the content shown when it is confirmed: the note's own problem text and the folder an agent starts in. */
+  problemName: string;
+  problemDescription?: string;
+  startsIn?: string;
   provenance: { projectName: string; model?: string; provider?: string; branch?: string; headSha?: string };
   predictions: SimPrediction[];
 }

@@ -1,5 +1,5 @@
 /** Atomic create (temp file + rename) and tolerant JSON reads. */
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export function writeJsonAtomic(file: string, value: unknown): void {
@@ -12,6 +12,22 @@ export function writeJsonAtomic(file: string, value: unknown): void {
 export function readJson<T>(file: string): T | undefined {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Largest record a valid field set can produce is well below this. */
+const MAX_RECORD_BYTES = 256 * 1024;
+
+/**
+ * Read a file a repository can bring along: a regular file of bounded size only. A symlink could point to a
+ * device, and a synchronous read of `/dev/zero` never returns.
+ */
+export function readRecord(file: string): unknown {
+  try {
+    const st = lstatSync(file);
+    return st.isFile() && st.size <= MAX_RECORD_BYTES ? readJson<unknown>(file) : undefined;
   } catch {
     return undefined;
   }

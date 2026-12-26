@@ -7,6 +7,7 @@
  * and the D8 content screen apply.
  */
 import { homedir } from "node:os";
+import path from "node:path";
 import {
   type Admission,
   type AdmitCwdOptions,
@@ -55,7 +56,7 @@ import type {
   SimProblemsResponse,
   SimScope,
 } from "../shared/types.js";
-import type { AgentJobs } from "./agent-jobs.js";
+import { type AgentJobs, startDir } from "./agent-jobs.js";
 import type { SimObserver } from "./observer.js";
 
 export interface SimRouteDeps {
@@ -115,7 +116,7 @@ function toPrediction(a: AttemptView, i: number): SimPrediction {
 const redacted = (a: AttemptView): boolean => a.withheldKind === "screen";
 const REDACTED = "[withheld]";
 
-function toAttempt(a: AttemptView, extra: { recordedHere: boolean; agent: (index: number) => SimAgent | undefined }): SimAttempt {
+function toAttempt(a: AttemptView, extra: { recordedHere: boolean; startsIn?: string; agent: (index: number) => SimAgent | undefined }): SimAttempt {
   const x = a.attempt;
   const hide = redacted(a);
   return {
@@ -143,6 +144,9 @@ function toAttempt(a: AttemptView, extra: { recordedHere: boolean; agent: (index
         },
     recordedHere: extra.recordedHere,
     contentHash: hide ? "" : contentHash(x),
+    problemName: hide ? REDACTED : x.problemName,
+    ...(!hide && x.problemDescription ? { problemDescription: x.problemDescription } : {}),
+    ...(!hide && extra.startsIn ? { startsIn: extra.startsIn } : {}),
     predictions: x.predicted.map((_, i) => {
       const p = toPrediction(a, i);
       if (hide) return { ...p, value: REDACTED, run: undefined };
@@ -247,6 +251,7 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
       timeline: p.attempts.map((a) =>
         toAttempt(a, {
           recordedHere: !!commonDir && recordedHere(agent, commonDir, a.attempt),
+          startsIn: s.toplevel && (path.relative(s.toplevel, startDir(s.toplevel, a.attempt.provenance.cwdRel)) || "."),
           agent: (i) => agents?.get(`${a.attempt.id}#${i}`),
         }),
       ),
@@ -338,7 +343,14 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     try {
       const l = load(s);
       const e = writeEvent(l.root, b, l.data);
-      if (s.scope === "project") deps.jobs?.userEvent(l, e);
+      if (s.scope === "project") {
+        try {
+          deps.jobs?.userEvent(l, e);
+        } catch (err) {
+          // The answer is stored; a second try would store it twice.
+          req.log.error({ err }, "[sim-plugin] ending the agent session of an answered check failed");
+        }
+      }
       reply.code(201);
       return { event: e };
     } catch (err) {

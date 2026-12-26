@@ -264,9 +264,12 @@ describe("agent checks", () => {
     click("sim-agent-check");
     await waitFor(() => expect(p.actions.startAgent).toHaveBeenCalledWith("check", "a-01jabcdefgh", 0, undefined));
     cleanup();
-    const q = setup(withAttempt({ recordedHere: false, contentHash: "b".repeat(64) }));
+    const q = setup(withAttempt({ recordedHere: false, contentHash: "b".repeat(64), problemDescription: "agent says done", startsIn: "packages/kb" }));
     click("sim-agent-check");
-    await screen.findByTestId("sim-agent-confirm");
+    const box = await screen.findByTestId("sim-agent-confirm");
+    // Everything the session gets is on screen: the note's own problem text, the folder, the whole command.
+    expect(box.textContent).toMatch(/Premature completion.*agent says done.*packages\/kb/);
+    expect($("sim-prediction-value").className).not.toContain("max-h");
     expect(q.actions.startAgent).not.toHaveBeenCalled();
     click("sim-agent-confirm-run");
     await waitFor(() => expect(q.actions.startAgent).toHaveBeenCalledWith("check", "a-01jabcdefgh", 0, "b".repeat(64)));
@@ -291,6 +294,25 @@ describe("agent checks", () => {
     await waitFor(() => expect(startAgent).toHaveBeenLastCalledWith("check", "a-01jabcdefgh", 0, "c".repeat(64)));
   });
 
+  it("the second question waits for the new content and stays bound to it", async () => {
+    const startAgent = vi.fn(async () => "confirm" as const);
+    const actions = { ...setup().actions, startAgent };
+    cleanup();
+    const note = (c: string) => ({ ...withAttempt({ recordedHere: false, contentHash: c.repeat(64) }), actions });
+    const p = setup(note("b"));
+    click("sim-agent-check");
+    await screen.findByTestId("sim-agent-confirm");
+    click("sim-agent-confirm-run");
+    await screen.findByText(/changed after it was shown/);
+    const button = () => $("sim-agent-confirm-run") as HTMLButtonElement;
+    expect(button().disabled).toBe(true); // still the refused content
+    p.update(note("c"));
+    await waitFor(() => expect(button().disabled).toBe(false));
+    p.update(note("d")); // swapped between reading and clicking
+    click("sim-agent-confirm-run");
+    await waitFor(() => expect(startAgent).toHaveBeenLastCalledWith("check", "a-01jabcdefgh", 0, "c".repeat(64)));
+  });
+
   it("running: linked, truthful, still answerable, and no second start on this problem", () => {
     const other = prediction({ value: "npm run lint" });
     setup(withAttempt({ predictions: [prediction({ agent: { job: "j-1", kind: "check", phase: "running", sessionId: "s 1" } }), other] }));
@@ -304,10 +326,10 @@ describe("agent checks", () => {
     ["settled", "check", /without suggesting/],
     ["no-extension", "check", /didn't load/],
     ["tool-removed", "check", /folder policy/],
-    ["start-failed", "check", /could not be started.*no pi found/],
+    ["start-failed", "check", /could not be started/],
     ["settled", "fix", /without recording another fix. It may have changed files/],
   ] as const)("stopped (%s, %s) says why and offers to ask again", (reason, kind, text) => {
-    setup(withAgent({ phase: "stopped", kind, reason, ...(reason === "start-failed" ? { detail: "no pi found" } : {}) }, kind === "fix" ? { result: "missed", source: "manual" } : {}));
+    setup(withAgent({ phase: "stopped", kind, reason }, kind === "fix" ? { result: "missed", source: "manual" } : {}));
     expect($("sim-agent-stopped").textContent).toMatch(text);
     expect($(kind === "fix" ? "sim-agent-retry" : "sim-agent-check")).toBeTruthy();
   });

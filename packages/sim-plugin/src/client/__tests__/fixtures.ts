@@ -18,6 +18,7 @@ export const attempt = (over: Partial<SimAttempt> = {}): SimAttempt => ({
   deliverable: true,
   recordedHere: true,
   contentHash: "a".repeat(64),
+  problemName: "Premature completion",
   provenance: { projectName: "p", model: "faux-1", provider: "faux" },
   predictions: [prediction()],
   ...over,

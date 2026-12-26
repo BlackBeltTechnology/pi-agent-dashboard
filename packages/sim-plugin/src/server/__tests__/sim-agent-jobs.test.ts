@@ -3,7 +3,7 @@
  * The life cycle of an agent job: lock, start, end, user decisions, restart.
  * Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #E18 #X2 #X3 #X4 #X5 #X6 #X8 #X9.
  */
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import path from "node:path";
 import { readJobFile, writeEvent, writeJobFile } from "@blackbelt-technology/pi-dashboard-sim-extension/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -71,6 +71,20 @@ describe("X2 the session never gets its task", () => {
     await w.running(a, "s-1");
     expect(await w.agentOf(a)).toMatchObject({ phase: "stopped", reason: "not-connected" });
   });
+});
+
+it("a job that can't be ended is logged, and its run is stopped all the same", async () => {
+  const w = agentWorld();
+  const a = w.record();
+  const { job } = (await w.start(a)).body;
+  chmodSync(w.dirOf(job), 0o500);
+  try {
+    await pass(61_000);
+    expect(w.lines.join()).toMatch(/could not be ended \(no-session\)/);
+    expect(w.abort).toHaveBeenCalledTimes(1);
+  } finally {
+    chmodSync(w.dirOf(job), 0o700);
+  }
 });
 
 describe("X3 one agent per problem", () => {

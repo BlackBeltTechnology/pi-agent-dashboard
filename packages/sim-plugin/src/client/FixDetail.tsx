@@ -31,9 +31,9 @@ export function BackToList({ onBack }: { onBack: () => void }): React.ReactEleme
 
 function Part({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <section className="grid gap-1">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
       <h3 className={HEADING}>{title}</h3>
-      <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--text-secondary)]">{children}</div>
+      <div className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-secondary)] [overflow-wrap:anywhere]">{children}</div>
     </section>
   );
 }
@@ -99,7 +99,7 @@ function AttemptBody({ a, description, project, agentBusy, busy, actions, onRevi
     <>
       <SharingNotice a={a} busy={busy} onReview={onReview} />
       {!hidden && (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {description && <Part title={t("partProblem", undefined, "Problem")}>{description}</Part>}
           <Part title={t("partCause", undefined, "Cause")}>{a.rationale}</Part>
           <Part title={t("partChange", undefined, "What the agent changed")}>
@@ -112,7 +112,7 @@ function AttemptBody({ a, description, project, agentBusy, busy, actions, onRevi
               ))}
             </ul>
           </Part>
-          <section className="grid gap-2">
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
             <h3 className={HEADING}>{t("didItWork", undefined, "Did it work?")}</h3>
             <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
               {a.predictions.map((p, i) => (
@@ -239,7 +239,7 @@ export function FixDetail({ problem, others, project, actions, onBack }: {
         {body(current, problem.description)}
       </section>
       {rest.length > 0 && (
-        <section className="grid gap-2 border-t border-[var(--border-secondary)] pt-4">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-[var(--border-secondary)] pt-4">
           <h3 className={HEADING}>{t("otherTries", { n: rest.length }, `Other tries (${rest.length})`)}</h3>
           {rest.map((a) => (
             <OtherTry key={a.id} a={a} open={a.status !== "reverted" && a.withheldKind === "unreviewed"} title={title}>

@@ -52,6 +52,8 @@ const READY_POLL_MS = 200;
 const RELOAD_GRACE_MS = 15_000;
 /** After a server start, open jobs stay locked this long while sessions reconnect. */
 const RECONNECT_MS = 60_000;
+/** Invisible or reordering characters: the command a user confirms must be the one they see. */
+const HIDDEN = /[\p{Cf}\u0000-\u0008\u000b-\u001f\u007f]/u;
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
 export interface AgentJobsDeps {
@@ -101,8 +103,8 @@ function targets(e: SimEvent, job: Job): boolean {
   return e.type === "revert" || e.decision === "decline";
 }
 
-/** The directory the note was recorded from, when it is a real directory of this checkout; else the root. */
-function startDir(toplevel: string, cwdRel: string | undefined): string {
+/** Where an agent works on a note: the directory it was recorded from when that is a real one of this checkout, else the root. */
+export function startDir(toplevel: string, cwdRel: string | undefined): string {
   if (!cwdRel) return toplevel;
   try {
     const real = realpathSync(path.resolve(toplevel, cwdRel));
@@ -121,6 +123,7 @@ function refusal(a: AttemptView | undefined, req: StartRequest): string | null {
   if (a.status === "reverted") return "the change was marked as undone";
   if (!a.deliverable) return "the note is not shared with agents";
   if (req.kind === "check" && p.kind !== "oracle") return "an agent can check a command, not an error";
+  if (HIDDEN.test(p.value)) return "the command contains hidden characters";
   if (req.kind === "fix" && a.outcomes[req.prediction].result !== "missed") return "only a fix that didn't work can be retried";
   return null;
 }
@@ -153,12 +156,20 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     }
   }
 
+  /** Runs in timers too, so it never throws. `detail` goes to the log only: every observer can read the page. */
   function end(o: OpenJob, reason: JobEndReason, opts: { stop?: boolean; detail?: string } = {}): void {
     clearTimeout(o.timer);
-    open.delete(o.job.id);
-    const detail = opts.detail?.slice(0, 300);
-    if (!writeJobFile(o.dir, "end", { reason, ...(detail ? { detail } : {}), at: new Date().toISOString() })) return;
-    logger.info(`[sim-plugin] agent ${o.job.kind} ended job=${o.job.id} attempt=${o.job.attempt} session=${o.sessionId ?? "none"} reason=${reason}`);
+    try {
+      const first = writeJobFile(o.dir, "end", { reason, at: new Date().toISOString() });
+      open.delete(o.job.id);
+      if (!first) return;
+      logger.info(
+        `[sim-plugin] agent ${o.job.kind} ended job=${o.job.id} attempt=${o.job.attempt} session=${o.sessionId ?? "none"} reason=${reason}${opts.detail ? ` (${opts.detail.slice(0, 300)})` : ""}`,
+      );
+    } catch (e) {
+      // Without `end.json` the problem stays locked until the next start of the server.
+      logger.warn(`[sim-plugin] agent job ${o.job.id} could not be ended (${reason}): ${e instanceof Error ? e.message : String(e)}`);
+    }
     if (opts.stop) void stopRun(o);
   }
 
@@ -223,9 +234,16 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
   }, RECONNECT_MS);
   sweep.unref?.();
 
+  /** `job.json` never changes, and the page polls. */
+  const jobCache = new Map<string, Job>();
+  const jobAt = (dir: string): Job | undefined => {
+    const job = jobCache.get(dir) ?? readJobFile(dir, "job");
+    if (job) jobCache.set(dir, job);
+    return job;
+  };
   const jobsOf = (scope: LoadedScope): Array<{ dir: string; job: Job }> =>
     listJobDirs(agentDir, keyOf(scope)).flatMap((dir) => {
-      const job = readJobFile(dir, "job");
+      const job = jobAt(dir);
       return job && job.checkout === scope.scopeKey ? [{ dir, job }] : [];
     });
 
@@ -278,7 +296,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       cwd: startDir(scope.scopeKey, a.provenance.cwdRel),
       attempt: a.id,
       prediction: req.prediction,
-      predicted: a.predicted[req.prediction],
+      predicted: { kind: a.predicted[req.prediction].kind, value: a.predicted[req.prediction].value }, // nothing else is shown or screened
       problemId: view.resolvedProblemId,
       note: {
         problem: a.problemName,
@@ -334,7 +352,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       for (const { dir, job } of jobsOf(scope).reverse()) {
         const key = `${job.attempt}#${job.prediction}`;
         if (out.has(key)) continue; // only the newest job of a prediction speaks
-        const over = readJobFile(dir, "end");
+        const over = hasJobFile(dir, "end");
         const sessionId = open.get(job.id)?.sessionId ?? readJobFile(dir, "claim")?.sessionId;
         const base = { job: job.id, kind: job.kind, ...(sessionId ? { sessionId } : {}) };
         const settled = hasJobFile(dir, "decision") || scope.data.events.some((e) => targets(e, job) && !job.seenEvents.includes(e.id));
@@ -342,7 +360,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
         if (!over && !(job.kind === "check" && (settled || suggestion))) out.set(key, { ...base, phase: "running" });
         else if (settled || hasJobFile(dir, "recorded")) out.set(key, null);
         else if (suggestion) out.set(key, { ...base, phase: "suggested", suggestion });
-        else out.set(key, { ...base, phase: "stopped", reason: over?.reason, ...(over?.detail ? { detail: over.detail } : {}) });
+        else out.set(key, { ...base, phase: "stopped", reason: readJobFile(dir, "end")?.reason });
       }
       return new Map([...out].filter((e): e is [string, SimAgent] => e[1] !== null));
     },

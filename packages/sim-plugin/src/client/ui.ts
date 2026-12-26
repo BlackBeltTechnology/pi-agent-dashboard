@@ -7,4 +7,4 @@ export const LINK_BUTTON =
   "focus-ring min-h-[44px] rounded-md px-2 text-[12px] text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 hover:bg-[var(--bg-hover)] sm:min-h-[32px]";
 export const INPUT = "focus-ring min-h-[32px] rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 text-[13px] text-[var(--text-primary)]";
 export const HEADING = "text-[13px] font-semibold text-[var(--text-primary)]";
-export const CARD = "grid gap-3 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3";
+export const CARD = "grid grid-cols-[minmax(0,1fr)] gap-3 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3";

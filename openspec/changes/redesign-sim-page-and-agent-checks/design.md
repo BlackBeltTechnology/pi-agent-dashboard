@@ -176,6 +176,21 @@ sequenceDiagram
 
 Three `doubt-driven-review` cycles ran on 2026-12-21, each with one same-model and one cross-model reviewer (`@propose-review-1`). All `blocker` and `major` findings were accepted and led to D2 to D9. Cycle 3 still found two blockers in the job life cycle (one end marker for two events, and confirmation with the wrong hash). They are fixed above. The job store was reviewed again on 2026-12-26 before it was built (see the end of D6). D1 was reviewed on the same day.
 
+## Security pass on the agent start path (2026-12-26)
+
+An independent audit found nine points. All were fixed with a test:
+- Only the kind and value of a prediction reach the job, and a record's time must be a plain ISO time. Both were unscreened ways into the session.
+- The record reader accepts regular files up to 256 KB. A symlink to a device in a repository could hang the server.
+- The confirmation also shows the note's own problem text and the folder the agent starts in, and shows the whole command.
+- Every job file is checked for its shape when it is read, and a broken one is skipped. A failure while ending a session never turns a stored answer into an error.
+- Ending a job can't throw in a timer. If `end.json` can't be written, the run is still stopped and the failure is logged.
+- A second confirmation belongs to the content that was loaded after the refusal, not to whatever is on screen at the click.
+- The page gives the reason of a failed start as a code. The host's message goes to the log and to the user who clicked, because observers can read the page.
+- `job.json` is cached, because the page polls.
+- A command with invisible or reordering characters can't be started.
+
+No finding: prompt, session name and argv; ids and `cwdRel`; the hash check against what the session receives; nested processes; the lock inside one server.
+
 ## Risks / Trade-offs
 
 - [A note from a repository contains a harmful command or instructions] → approval rule, content screen, confirmation bound to the shown content, constant prompt, note marked as untrusted. A user can still confirm something harmful.

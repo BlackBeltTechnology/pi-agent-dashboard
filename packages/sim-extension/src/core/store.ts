@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ID_RE, newEventId, newEventIdAfter, PROBLEM_ID_RE } from "./ids.js";
-import { listJson, readJson, writeJsonAtomic } from "./fsutil.js";
+import { listJson, readRecord, writeJsonAtomic } from "./fsutil.js";
 import { type Attempt, OUTCOME_RESULTS, REVIEW_DECISIONS, SCHEMA, type SimEvent, type SimEventInput } from "./types.js";
 
 export interface ScopeData {
@@ -43,6 +43,9 @@ function isProvenance(p: unknown): boolean {
   return true;
 }
 
+/** The time reaches agents and pages unscreened, so it can be nothing but a time. */
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
+
 function isAttempt(a: unknown): a is Attempt {
   const x = a as Attempt;
   return (
@@ -55,7 +58,7 @@ function isAttempt(a: unknown): a is Attempt {
     PROBLEM_ID_RE.test(x.problemId) &&
     typeof x.problemName === "string" &&
     (x.problemDescription === undefined || typeof x.problemDescription === "string") &&
-    typeof x.at === "string" &&
+    ISO_TIME.test(x.at) &&
     typeof x.what === "string" &&
     typeof x.rationale === "string" &&
     Array.isArray(x.files) &&
@@ -105,12 +108,12 @@ function isUnknownEvent(e: unknown, file: string): boolean {
 export function readScope(root: string): ScopeData {
   const out: ScopeData = { root, attempts: [], events: [], malformed: [], unknown: [], unknownReviews: [] };
   for (const f of listJson(attemptsDir(root))) {
-    const a = readJson<unknown>(f);
+    const a = readRecord(f);
     if (isAttempt(a) && path.basename(f) === `${a.id}.json`) out.attempts.push(a);
     else out.malformed.push(f);
   }
   for (const f of listJson(eventsDir(root))) {
-    const e = readJson<unknown>(f);
+    const e = readRecord(f);
     if (isEvent(e) && path.basename(f) === `${e.id}.json`) out.events.push(e);
     else if (isUnknownEvent(e, f)) out.unknown.push(f);
     else {
