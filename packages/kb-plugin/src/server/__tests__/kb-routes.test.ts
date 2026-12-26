@@ -531,19 +531,24 @@ describe("POST /api/kb/reindex", () => {
 
     let sawIndexing = false;
     let settledChunks = 0;
-    for (let i = 0; i < 400; i++) {
+    let last: { indexing?: boolean; chunks?: number; lastError?: string } = {};
+    // Bounded by time, not by poll count. A failed job stops the loop and its error is reported below.
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
       const s = await app.inject({ method: "GET", url: `/api/kb/stats?cwd=${encodeURIComponent(cwd)}` });
       expect(s.statusCode).toBe(200); // served mid-walk, never SQLITE_BUSY/500
       const b = s.json();
+      last = { indexing: b.indexing, chunks: b.chunks, lastError: b.lastError };
       if (b.indexing) sawIndexing = true;
       if (!b.indexing && b.chunks > 0) { settledChunks = b.chunks; break; }
+      if (!b.indexing && b.lastError) break;
       // Yield a macrotask so the walk's setImmediate batch-continuation runs
       // (a tight await-inject loop is all microtasks and would starve it — real
       // /stats polls are 1000ms timers, which never starve it).
       await new Promise((r) => setTimeout(r, 2));
     }
     expect(sawIndexing).toBe(true);
-    expect(settledChunks).toBeGreaterThan(0);
+    expect(settledChunks, `walk did not settle: ${JSON.stringify(last)}`).toBeGreaterThan(0);
     await app.close();
   });
 });
