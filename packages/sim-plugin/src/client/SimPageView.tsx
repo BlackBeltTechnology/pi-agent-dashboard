@@ -2,7 +2,7 @@
  * SIM page (presentational): one list of fixes grouped by what the user does next, and one item. All data and
  * actions come in through props. See change: redesign-sim-page-and-agent-checks.
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft, mdiChevronRight, mdiCogOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -11,7 +11,7 @@ import { type FixActions, FixDetail } from "./FixDetail.js";
 import { day, problemTitle, StatusPill } from "./labels.js";
 import { SimSettings, type SimSettingsProps } from "./SimSettings.js";
 import { type EditActions, UnlinkedEdits } from "./UnlinkedEdits.js";
-import { BUTTON, ICON_BUTTON, INPUT } from "./ui.js";
+import { BUTTON, ICON_BUTTON } from "./ui.js";
 
 /** The list entry of the edits without a note. */
 export const EDITS = "edits";
@@ -134,16 +134,17 @@ function Header(p: Pick<SimPageViewProps, "folderName" | "scope" | "onScope" | "
           {t("intro", undefined, "When an agent changes its own instructions or skills, it leaves a note here. Later agents read the notes.")}
         </p>
       </div>
-      <select
-        aria-label={t("showFor", undefined, "Show fixes for")}
-        className={`${INPUT} min-w-0 max-w-full`}
+      <SelectField
+        label={t("showFor", undefined, "Show fixes for")}
+        hint={null}
         value={p.scope}
-        data-testid="sim-scope"
-        onChange={(e) => p.onScope(e.target.value === "global" ? "global" : "project")}
-      >
-        <option value="project">{p.folderName}</option>
-        <option value="global">{t("allProjects", undefined, "All projects")}</option>
-      </select>
+        options={[
+          { value: "project", label: p.folderName },
+          { value: "global", label: t("allProjects", undefined, "All projects") },
+        ]}
+        onChange={(v) => p.onScope(v === "global" ? "global" : "project")}
+        testIds={{ control: "sim-scope" }}
+      />
       {p.settingsOpen ? (
         <button type="button" className={BUTTON} data-testid="sim-settings-close" onClick={() => p.onSettings(false)}>
           {t("closeSettings", undefined, "Back to the fixes")}

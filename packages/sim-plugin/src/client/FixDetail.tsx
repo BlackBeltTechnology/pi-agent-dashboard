@@ -3,7 +3,7 @@
  * current try is shown in full; the others are below it, and one that waits for a sharing decision is open.
  * See change: redesign-sim-page-and-agent-checks.
  */
-import { SettingsActionError, SettingsNotice, SettingsOverflowMenu, type SettingsOverflowMenuItem, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField, SettingsActionError, SettingsNotice, SettingsOverflowMenu, type SettingsOverflowMenuItem, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -11,7 +11,7 @@ import { useState } from "react";
 import type { SimAttempt, SimProblemDetail, SimProblemSummary } from "../shared/types.js";
 import { attemptStatus, day, problemTitle, StatusPill } from "./labels.js";
 import { type CheckActions, PredictionCheck } from "./PredictionCheck.js";
-import { BUTTON, BUTTON_PRIMARY, CARD, HEADING, INPUT } from "./ui.js";
+import { BUTTON, BUTTON_PRIMARY, CARD, HEADING } from "./ui.js";
 
 export interface FixActions extends CheckActions {
   /** Share a web-derived note with agents, or keep it from them. */
@@ -38,20 +38,26 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+/** A state worth knowing that asks nothing, so it isn't a coloured notice. */
+function StateLine({ testId, action, children }: { testId: string; action?: React.ReactNode; children: React.ReactNode }): React.ReactElement {
+  return (
+    <div className={`${CARD} justify-items-start text-[13px] text-[var(--text-secondary)]`} role="status" data-testid={testId}>
+      <p className="[overflow-wrap:anywhere]">{children}</p>
+      {action}
+    </div>
+  );
+}
+
 /** What the user has to know, or decide, before reading the note. */
 function SharingNotice({ a, busy, onReview }: { a: SimAttempt; busy: boolean; onReview: (d: "approve" | "decline") => void }): React.ReactElement | null {
   const t = useT();
   if (a.status === "reverted")
-    return (
-      <SettingsNotice tone="info" testId="sim-undone-notice">
-        {t("undoneNotice", undefined, "You marked this change as undone. Your files were not touched.")}
-      </SettingsNotice>
-    );
+    return <StateLine testId="sim-undone-notice">{t("undoneNotice", undefined, "You marked this change as undone. Your files were not touched.")}</StateLine>;
   if (a.withheldKind === "screen")
     return (
-      <SettingsNotice tone="info" testId="sim-hidden-notice">
+      <StateLine testId="sim-hidden-notice">
         {t("hiddenNotice", { reason: a.withheldReason ?? "" }, `This note is hidden and agents don't get it, because it may contain something unsafe (${a.withheldReason ?? ""}).`)}
-      </SettingsNotice>
+      </StateLine>
     );
   const share = (
     <button type="button" className={a.withheldKind === "unreviewed" ? BUTTON_PRIMARY : BUTTON} disabled={busy} data-testid="sim-approve" onClick={() => onReview("approve")}>
@@ -77,9 +83,9 @@ function SharingNotice({ a, busy, onReview }: { a: SimAttempt; busy: boolean; on
     );
   if (a.withheldKind === "declined")
     return (
-      <SettingsNotice tone="info" testId="sim-declined-notice" actions={share}>
+      <StateLine testId="sim-declined-notice" action={share}>
         {t("declinedNotice", undefined, "You keep this note from agents.")}
-      </SettingsNotice>
+      </StateLine>
     );
   return null;
 }
@@ -131,21 +137,15 @@ function MergePanel({ targets, busy, onMerge, onCancel }: { targets: SimProblemS
   const [into, setInto] = useState("");
   return (
     <div className={CARD} data-testid="sim-merge">
+      <SelectField
+        label={t("mergeWith", undefined, "Fix with the same problem")}
+        hint={null}
+        value={into}
+        options={[{ value: "", label: t("mergeChoose", undefined, "Choose the other fix") }, ...targets.map((o) => ({ value: o.id, label: problemTitle(t, o) }))]}
+        onChange={setInto}
+        testIds={{ control: "sim-merge-select" }}
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label={t("mergeWith", undefined, "Fix with the same problem")}
-          className={`${INPUT} min-w-0 max-w-full flex-1 basis-56`}
-          value={into}
-          data-testid="sim-merge-select"
-          onChange={(e) => setInto(e.target.value)}
-        >
-          <option value="">{t("mergeChoose", undefined, "Choose the other fix")}</option>
-          {targets.map((o) => (
-            <option key={o.id} value={o.id}>
-              {problemTitle(t, o)}
-            </option>
-          ))}
-        </select>
         <button type="button" className={BUTTON} disabled={!into || busy} data-testid="sim-merge-apply" onClick={() => onMerge(into)}>
           {t("combine", undefined, "Combine")}
         </button>
