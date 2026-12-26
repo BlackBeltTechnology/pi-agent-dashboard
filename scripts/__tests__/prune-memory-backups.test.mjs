@@ -124,4 +124,3 @@ describe("prune", () => {
     expect(res.missing).toBe(true);
   });
 });
-// THROWAWAY: now a changed file, so its failure must not be excused
