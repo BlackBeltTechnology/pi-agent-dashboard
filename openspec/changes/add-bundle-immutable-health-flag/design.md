@@ -4,7 +4,7 @@ Rebased onto develop `b3b815ca5` (previously `1fc6b2023`; the Add-ons and settin
 
 ## Context
 
-`useLaunchSource()` (`packages/client/src/hooks/useLaunchSource.ts`) returns `LaunchSource | null` from a one-shot `/api/health` probe with a module cache and an `inflight` dedup. Three client sites read it with **install-immutability** intent (`App.tsx:2317`, `PiUpdateBadge.tsx:22`, `UnifiedPackagesSection.tsx:132`); the others read it with **Electron-orchestration** intent and stay (see proposal "Stays on `launchSource`").
+`useLaunchSource()` (`packages/client/src/hooks/useLaunchSource.ts`) returns `LaunchSource | null` from a one-shot `/api/health` probe with a module cache and an `inflight` dedup. Three client sites read it with **install-immutability** intent (`App.tsx:2341`, `PiUpdateBadge.tsx:22`, `UnifiedPackagesSection.tsx:132`); the others read it with **Electron-orchestration** intent and stay (see proposal "Stays on `launchSource`").
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,7 @@ The warning text names the Electron bundle and concerns which pi install Electro
 
 ### D6 — Orphan cleanup
 
-`PiUpdateBadge.tsx` and `UnifiedPackagesSection.tsx` use `useLaunchSource` only for the migrated gate, so their imports are removed. `App.tsx` keeps `useLaunchSource()` (`:790`) for `RuntimeUpdateBadge` (`:2318`) and gains `useBundleImmutable()`; `bundleImmutable` joins the memo dependency list (`:2336`). The `useLaunchSource.ts` header comment, which tells pi-core consumers to fail open, is corrected.
+`PiUpdateBadge.tsx` and `UnifiedPackagesSection.tsx` use `useLaunchSource` only for the migrated gate, so their imports are removed. `App.tsx` keeps `useLaunchSource()` (`:804`) for `RuntimeUpdateBadge` (`:2342`) and gains `useBundleImmutable()`; `bundleImmutable` joins the memo dependency list (`:2360`). The `useLaunchSource.ts` header comment, which tells pi-core consumers to fail open, is corrected.
 
 ### D7 — Server updater gate uses the helper (Q5)
 

@@ -8,7 +8,7 @@ See proposal.md for the motivation. The current state that shapes the approach:
   - Consumers live in `packages/dashboard-plugin-runtime/src/slot-consumers.tsx`. `ShellHeadlessSlot` renders its claims in a plain fragment, with no wrapper element.
   - The validator already rejects `predicate` / `shouldRender` on `shell-headless` (`manifest-validator.ts:572-581`).
   - `packages/client/src/generated/plugin-registry.tsx` is generated from the manifests.
-- **App bar.** Row 1 is inline in `SessionList.tsx` (`data-testid="header-app-bar"`). Its right group is `QuestionStack` · `headerExtra` (update badges and `ServerSelector`, passed from `App.tsx:2444`) · Settings. Controls use `HEADER_ICON_BTN` / `HEADER_ICON_SIZE` (`packages/client/src/components/primitives/header-icon-button.ts`). The `sidebar-header` spec fixes its order and wrap rules.
+- **App bar.** Row 1 is inline in `SessionList.tsx` (`data-testid="header-app-bar"`). Its right group is `QuestionStack` (the notification control) · `headerExtra` (update badges and `ServerSelector`, passed from `App.tsx`) · Settings. Controls use `HEADER_ICON_BTN` / `HEADER_ICON_SIZE` (`packages/client/src/components/primitives/header-icon-button.ts`). The `sidebar-header` spec fixes its order and wrap rules.
   - `ResizableSidebar` renders its children only while expanded; the collapsed strip has its own return.
   - On phones `SessionList` is the list panel, shown at depth 0, i.e. while no session is open.
 - **Browser relay.** `BrowserRelayFeed` (a `shell-headless` claim) feeds `relay-store`. `BrowserRelayBadge` reads only that store. It uses its `session` prop solely as the pane target: `openPluginTabRoute(navigate, session.id, paths)` (`BrowserRelayBadge.tsx:90`).

@@ -6,7 +6,7 @@ Three client UI gates and one server gate use `launchSource === "electron"` as a
 
 | Site | Intent | Current check |
 |---|---|---|
-| `packages/client/src/App.tsx:2317` | Render the pi-core update badge only when packages can be updated in place | `launchSource !== null && launchSource !== "electron"` |
+| `packages/client/src/App.tsx:2341` | Render the pi-core update badge only when packages can be updated in place | `launchSource !== null && launchSource !== "electron"` |
 | `packages/client/src/components/packages/PiUpdateBadge.tsx:22` | Badge self-gate (same intent) | `launchSource === null \|\| launchSource === "electron"` → `return null` |
 | `packages/client/src/components/packages/UnifiedPackagesSection.tsx:132` | Hide the Core pi rows in Settings → Add-ons | `hideCoreGroup = launchSource === "electron"` |
 | `packages/server/src/pi/pi-core-updater.ts:364` | Never run pi's own self-updater against a read-only bundle (added by #1341) | `this.launchSource() !== "electron"` |
@@ -26,7 +26,7 @@ The proxy leaks the model:
 
 ### Stays on `launchSource` (Electron orchestration, not install topology)
 
-- `packages/client/src/App.tsx:2318` — `RuntimeUpdateBadge` (Electron runtime-overlay UI).
+- `packages/client/src/App.tsx:2342` — `RuntimeUpdateBadge` (Electron runtime-overlay UI).
 - `packages/client/src/components/settings/pages/lazy-parts.tsx:19` — `ElectronRuntimeUpdates` (runtime-overlay section).
 - `packages/client/src/components/settings/PiRuntimeSection.tsx:323` — "pointing outside the immutable Electron bundle" warning; its text names the Electron bundle specifically.
 - `packages/server/src/routes/system-routes.ts:1634-1635` — `/api/electron/reextract` gate (asks Electron to restart the server).
@@ -42,7 +42,7 @@ The proxy leaks the model:
 - **Server updater gate** — `pi-core-updater.ts:364` uses `!computeBundleImmutable(this.launchSource())`. Same behaviour; the injected `launchSource` seam stays.
 - **Client hook** — `packages/client/src/hooks/useBundleImmutable.ts` returning `boolean | null`, modelled on `useLaunchSource.ts` (module cache + `inflight` dedup; `null` while loading, on probe failure, or when the field is absent). Three differences: the cache check is `!== null` (`false` is a valid value), `inflight` is cleared after a `null` result so a later mount retries, and the probe and cache use `getApiBase()`, so switching to another dashboard server re-reads the flag.
 - **Client gate migration (fail-closed)** — all three proxy sites read `useBundleImmutable()`:
-  - `App.tsx:2317` → `{bundleImmutable === false && <PiUpdateBadge />}`.
+  - `App.tsx:2341` → `{bundleImmutable === false && <PiUpdateBadge />}`.
   - `PiUpdateBadge.tsx:22` → `if (bundleImmutable !== false) return null;`.
   - `UnifiedPackagesSection.tsx:132` → `hideCoreGroup = bundleImmutable !== false` (Core rows hidden while loading — human decision Q1).
   - `UnifiedPackagesSection.tsx:308-311` → `updateCount` omits Core updates while `hideCoreGroup` is true. Today Electron can show "Updates (1)" with no matching row; fail-closed loading would spread that to every install.

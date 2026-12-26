@@ -11,7 +11,7 @@ So `BrowserRelayBadge` claims `session-card-badge` and shows the same machine-wi
 Mockup: mockups/2026-12-11-app-bar-status (in this change)
 
 - **New slot `app-bar-status`** (multiplicity `many`, `react-only`, predicate-irrelevant).
-  - Contributions render in row 1 of the sidebar app bar (`header-app-bar`), in the right-hand status group, before the open-questions pill. They are ordered by plugin priority, then plugin id.
+  - Contributions render in row 1 of the sidebar app bar (`header-app-bar`), in the right-hand status group, before the notification control. They are ordered by plugin priority, then plugin id.
   - The shell mounts the slot once: `App.tsx` passes it to the sidebar header, so other `SessionList` renders (the settings preview) carry no chips. It is independent of the selected session and of how many sessions exist.
   - Props: `{ pluginContext }` only. A contribution that needs the current session reads `useSelectedSessionId()`.
   - The manifest validator rejects `predicate` / `shouldRender` on this slot, as it already does for `shell-headless`. A contribution with nothing to show renders `null` and leaves no element behind.
@@ -61,7 +61,7 @@ Mockup: mockups/2026-12-11-app-bar-status (in this change)
 - `plugin-host-api`: adds `AppBarChip` to the public surface.
 - `managed-services`: adds the no-start mode of `ensure` / `exec`.
 - `sidebar-header`:
-  - row 1 hosts the `app-bar-status` contributions in the status group, before the open-questions pill
+  - row 1 hosts the `app-bar-status` contributions in the status group, before the notification control
   - with no chip, the existing composition and one-line guarantees are unchanged; with chips, row 1 may wrap but never clips
 - `browser-plugin-settings`:
   - the "Browser badge lists relay tabs" requirement moves from the session card to the app bar
