@@ -9,7 +9,7 @@ related:
   - change: calm-sidebar-and-session-header
     reason: "its Waiting on you list takes questions and reviews in Focus mode; its artifacts are amended to keep the bell"
   - change: worktree-init-confirm-over-ws
-    reason: "edits WorktreeInitStack, which this change removes; the one that lands second moves the approval state to the In progress section"
+    reason: "landed first; its approval states in WorktreeInitStack move to the In progress section here (design D12)"
   - change: add-persistent-onboarding-card
     reason: "plans around sharing the bottom-right corner with WorktreeInitStack, which goes away"
   - change: add-extension-ui-a11y-baseline

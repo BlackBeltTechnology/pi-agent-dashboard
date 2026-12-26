@@ -36,6 +36,8 @@ Stage: design   Generated: 2026-12-23
 | E26 | Concurrent runs surface together | decision-table | L1 | automated | runs: 1 running; 2 running and 1 failed; 1 failed | control and panel render | progress glyph, glyph, no glyph; one row per folder and the matching summary; Dismiss only on failed rows |
 | E27 | Cached access is visible and can be ended | state-transition | L1 | automated | a cached password of session "deploy" until 18:28 | Forget is activated, then the server reports the cache as gone | sudo_credential_forget sent once for that session; entry and key stay until the report, then both go |
 | E28 | Focus mode keeps the center | state-transition | L1 | automated | hideWaiting on, 2 questions, 1 unseen record | the control renders, a question arrives, then hideWaiting goes off | first: dot, no number, no count in the name, no first two sections, no ring; after: 3 and both sections, no ring |
+| E29 | Concurrent runs surface together | decision-table | L1 | automated | a refused and an unconfirmed approval for two folders | the panel renders | one row each: "Script not approved", "Approval not confirmed", shield glyph, Dismiss; no failure code |
+| E30 | Concurrent runs surface together | decision-table | L1 | automated | an empty store | `markApprovalFailed` with `refused`, then `unconfirmed` | the run is listed; 0 toasts |
 
 ### Frontend-quirk
 
@@ -50,7 +52,7 @@ Stage: design   Generated: 2026-12-23
 | F7 | The center is reachable without the sidebar | state-transition | L3 | automated | a collapsed sidebar and an open question in session B, after session A was revealed earlier | the question is opened from the rail, then the sidebar is expanded | session B is open before and after expanding; 1 control on screen each time |
 | F8 | The center is reachable without the sidebar | BVA | L3 | automated | a collapsed sidebar in an 800 x 480 window | the control is activated | the panel is at least 320 px wide and fully inside the window; the Sessions tab is centred and clickable |
 | F9 | The center is reachable without the sidebar | decision-table | L3 | automated | /session/<id>?embed=1 at 1280 and 375 px, and /?embed=1 | the page renders and the control is activated | 1 control on screen beside embed-exit; the panel is inside the window; the composer attach button is clickable once it closes |
-| F10 | Two-row header layout | decision-table | L3 | automated | the worst case plus running setup, cached password and unseen record | the sidebar is 180, 280, 411 and 500 px wide | every control and mark is fully visible at each width |
+| F10 | Two-row header layout | decision-table | L3 | automated | the worst case plus running setup, cached password and unseen record | the sidebar is 180, 280, 411, 500 and 800 px wide (viewport at least 1600 px) | every control and mark is fully visible at each width |
 | F11 | One center for every notification | state-transition | L3 | automated | a question, a review entry, a running setup, a cached password and a recorded toast | the panel opens | 5 sections in the specified order; nothing fixed at the bottom left or bottom right |
 | F12 | One center for every notification | visual/subjective | — | manual-only | the center in Base dark, Base light and one other palette, desktop and phone | a person looks at it | [judgment: matches the accepted mock and reads calmly; no automatable observable] |
 
@@ -67,9 +69,9 @@ Stage: design   Generated: 2026-12-23
 ## Coverage summary
 
 - Requirements with a scenario: 16. Carried over unchanged in behaviour and covered by existing tests: the `theme-system` rules (literal scan), question listing and routing, and review entries.
-- Scenarios by class: edge 28, performance 0 (no latency requirement in the spec), frontend 12, error 5
-- Scenarios by level: L1 33, L2 0, L3 11
-- Scenarios by disposition: automated 44, manual-only 1
+- Scenarios by class: edge 30, performance 0 (no latency requirement in the spec), frontend 12, error 5
+- Scenarios by level: L1 35, L2 0, L3 11
+- Scenarios by disposition: automated 46, manual-only 1
 
 ## New infra needed
 
