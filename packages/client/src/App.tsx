@@ -23,7 +23,6 @@ import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
 import { RouteBackedOverlay } from "./components/overlay/RouteBackedOverlay.js";
 import { InstallBanner } from "./components/packages/InstallBanner.js";
-import { PackageRunBannerHost } from "./components/packages/PackageRunBannerHost.js";
 import { PiUpdateBadge } from "./components/packages/PiUpdateBadge.js";
 import { PluginStalenessBanner } from "./components/packages/PluginStalenessBanner.js";
 import { RuntimePluginReloadNotice } from "./components/packages/RuntimePluginReloadNotice.js";
@@ -35,10 +34,10 @@ import { MarkdownPreviewView } from "./components/preview/MarkdownPreviewView.js
 import { PreviewOverlayView } from "./components/preview/PreviewOverlayView.js";
 import { NotificationStackHost } from "./components/primitives/NotificationStackHost.js";
 import { Toast, useToast } from "./components/primitives/Toast.js";
+import { QuestionStack } from "./components/questions/QuestionStack.js";
 import { AcpEndedCallout } from "./components/session/AcpEndedCallout.js";
 import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js";
 import { MissingRequiredBanner } from "./components/session/MissingRequiredBanner.js";
-import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
 import { SessionHeader } from "./components/session/SessionHeader.js";
 import { SidebarSessionList } from "./components/session/SidebarSessionList.js";
@@ -60,7 +59,6 @@ import { allTagsInUse } from "./components/tags/all-tags.js";
 import { TerminalLimitNotice } from "./components/terminal/TerminalLimitNotice.js";
 import { CommitDialogProvider } from "./components/worktree/CommitDialog.js";
 import { LazyWorktreeSpawnDialog } from "./components/worktree/lazy-worktree-dialogs.js";
-import { WorktreeInitStack } from "./components/worktree/WorktreeInitStack.js";
 import { useAppHidden } from "./hooks/useAppHidden.js";
 import { useContentViews } from "./hooks/useContentViews.js";
 import { useDocumentTitle } from "./hooks/useDocumentTitle.js";
@@ -161,6 +159,7 @@ import { setSpawnDefaults as mirrorSpawnDefaults } from "./lib/spawn/spawn-choic
 import { siblingSpawnOpts } from "./lib/spawn/spawn-opts.js";
 import { deleteDraft, readAllDrafts, writeDraft } from "./lib/state/draft-storage.js";
 import { ModelConfigProvider, type ModelConfigValue } from "./lib/state/ModelConfigContext.js";
+import { notificationHistory } from "./lib/state/notification-history.js";
 import { clearRecoveryOffer } from "./lib/state/recovery-offer-bus.js";
 import { resetSudoCredentialBusForServerSwitch } from "./lib/state/sudo-credential-bus.js";
 import { dockSurfaces, requestPluginDockSurface } from "./lib/util/dock-surfaces.js";
@@ -187,6 +186,15 @@ const NAV_TRACKER = { predecessor, popNav };
 const SudoCredentialHost = lazy(() =>
   import("./components/SudoCredentialDialog.js").then((m) => ({ default: m.SudoCredentialHost })),
 );
+// Banner feeds without DOM: both read state that waits for them (session decorators, recovery bus, package queue), so they load
+// after the first paint, off the entry gzip cap. See change: centralize-notification-center.
+const RecoveryOfferHost = lazy(() =>
+  import("./components/session/RecoveryOfferHost.js").then((m) => ({ default: m.RecoveryOfferHost })),
+);
+const PackageRunBannerHost = lazy(() =>
+  import("./components/packages/PackageRunBannerHost.js").then((m) => ({ default: m.PackageRunBannerHost })),
+);
+const ToastSlot = lazy(() => import("./components/extension-ui/ToastSlot.js").then((m) => ({ default: m.ToastSlot })));
 // Details drawer: opened on demand, kept out of the entry chunk (mdi-chunk-size cap). See change: add-context-breakdown-view.
 const ContextBreakdownDrawer = lazy(() =>
   import("./components/session/ContextBreakdownDrawer.js").then((m) => ({ default: m.ContextBreakdownDrawer })),
@@ -264,7 +272,6 @@ import type { GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/ses
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
 import type { CommandInfo, DashboardSession, FileEntry, ImageContent, ModelInfo, OpenSpecData, OpenSpecGroup, SteerEntryView } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { GenericExtensionDialog } from "./components/extension-ui/GenericExtensionDialog.js";
-import { ToastSlot } from "./components/extension-ui/ToastSlot.js";
 import { DialogPortal } from "./components/primitives/DialogPortal.js";
 import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
 import { createLazyBoundary, PaneSkeleton } from "./components/primitives/LazyBoundary.js";
@@ -292,6 +299,7 @@ import { buildContextUsageMap } from "./lib/context-usage.js";
 import { noteConnected } from "./lib/environment/locality-store.js";
 import { useClientEnvironment } from "./lib/environment/useClientEnvironment.js";
 import { t as i18nT, registerPluginCatalog, useI18n } from "./lib/i18n/i18n.js";
+import { useHistoryOwner } from "./lib/identity/history-owner.js";
 import { loginRedirectFor } from "./lib/identity/login-session.js";
 import { registerPluginRouteDescriptors } from "./lib/nav/back-target.js";
 import { setEventTypeOwners } from "./lib/plugins/event-type-owners.js";
@@ -521,7 +529,8 @@ export default function App() {
     resendActiveCwdSubscriptions();
     // Reconcile (not seed): an EMPTY snapshot must still prune a stale running
     // chip left by a run that finished + evicted while the ws was down.
-    void fetchActiveInits().then((runs) => { if (alive) initStore.reconcile(runs); });
+    const generation = initStore.generation();
+    void fetchActiveInits().then((runs) => { if (alive) initStore.reconcile(runs, generation); });
     return () => { alive = false; };
   }, [status]);
   // Re-read the server's locality verdict on every (re)connect (a failed read is retried here).
@@ -760,10 +769,15 @@ export default function App() {
   // button in SessionHeader bumps `nonce` so re-seeking the SAME session (its
   // card may have been re-collapsed since) still re-fires the SessionList
   // reveal effect (keyed on nonce, not id). See change: add-seek-to-session-card.
+  // A handled request is cleared, else a list that mounts again (sidebar expanded)
+  // would pull the user back to it. See change: centralize-notification-center (D6).
   const [revealRequest, setRevealRequest] = useState<{ sessionId: string; nonce: number } | null>(null);
+  const revealNonce = useRef(0);
   const seekToCard = useCallback((sessionId: string) => {
-    setRevealRequest((prev) => ({ sessionId, nonce: (prev?.nonce ?? 0) + 1 }));
+    revealNonce.current += 1;
+    setRevealRequest({ sessionId, nonce: revealNonce.current });
   }, []);
+  const clearRevealRequest = useCallback(() => setRevealRequest(null), []);
 
   // ── Read-only archived open (archive-sessions-lazy-load) ──
   // `/session/:id?archived=1` renders the transcript through the normal
@@ -940,6 +954,10 @@ export default function App() {
     },
   });
   const selectedId = sessionRoute.canonicalId;
+  // A reveal nobody handled (sidebar collapsed) is over once another session is open.
+  useEffect(() => {
+    setRevealRequest((prev) => (prev && prev.sessionId !== selectedId ? null : prev));
+  }, [selectedId]);
   const selectedSessionIdRef = useRef<string | undefined>(selectedId);
   selectedSessionIdRef.current = selectedId;
   const diffSessionId = diffMatch ? (selectedId ?? null) : null;
@@ -1159,6 +1177,10 @@ export default function App() {
           // Pending sudo prompts / cache metadata belong to server A; they must
           // not render (or answer) through server B's socket. Subscribers stay.
           resetSudoCredentialBusForServerSwitch();
+          // Setup runs and past toasts belong to server A too.
+          // See change: centralize-notification-center (D3, D7).
+          initStore.resetForServerSwitch();
+          notificationHistory.reset();
           // The next server's first `questions_update` is a baseline (never rings)
           // and server A's pending review arrivals must not outlive it.
           // See change: add-review-rows-to-question-stack.
@@ -2312,6 +2334,8 @@ export default function App() {
   // Memoized with stable inputs: a new element would re-render the whole sidebar.
   // See change: reduce-client-per-event-cost (D4).
   const connected = status === "connected";
+  useHistoryOwner(connected, `${currentServerHost}:${currentServerPort}`);
+  const forgetSudo = useCallback((sessionId: string) => send({ type: "sudo_credential_forget", sessionId }), [send]);
   const sidebarHeaderExtra = useMemo(() => (
     <div className="flex items-center gap-1">
       {launchSource !== null && launchSource !== "electron" && <PiUpdateBadge />}
@@ -2341,6 +2365,7 @@ export default function App() {
       selectedId={selectedId}
       onSelect={handleSelect}
       revealRequest={revealRequest}
+      onRevealHandled={clearRevealRequest}
       onSeekToCard={seekToCard}
       contextUsageMap={contextUsageMap}
       openspecMap={openspecMap}
@@ -2451,6 +2476,20 @@ export default function App() {
       resumeErrors={resumeErrors}
       onDismissResumeError={(id) => setResumeErrors((prev) => { const next = new Map(prev); next.delete(id); return next; })}
       headerExtra={sidebarHeaderExtra}
+      onForgetSudo={forgetSudo}
+    />
+  );
+
+  // The notification center outside the session list (collapsed rail, embed mode): no card to
+  // reveal, so an entry opens its session directly. See change: centralize-notification-center (D6).
+  const renderNotificationControl = (placement: "rail" | "embed") => (
+    <QuestionStack
+      placement={placement}
+      sessions={archiveSessionList}
+      retrySessionIds={retrySessionIds}
+      connected={connected}
+      onOpenSession={handleSelect}
+      onForgetSudo={forgetSudo}
     />
   );
 
@@ -2627,7 +2666,8 @@ export default function App() {
     <div className="flex-1 flex flex-col min-w-0 h-full">
       {connectionBanner}
       {embed && !frozen && (
-        <div className="flex justify-end border-b border-[var(--border-primary)] px-2 py-1">
+        <div className="flex items-center justify-end gap-2 border-b border-[var(--border-primary)] px-2 py-1">
+          {renderNotificationControl("embed")}
           <EmbedExit navigate={navigate} />
         </div>
       )}
@@ -3002,9 +3042,6 @@ export default function App() {
               />
             );
           })()}
-          {/* Extension UI System (Phase 2): toast slot — top-right tray. */}
-          {/* See change: add-extension-ui-decorations. */}
-          <ToastSlot sessions={sessions} />
           {extensionModuleOpen && (() => {
             const session = sessions.get(extensionModuleOpen.sessionId);
             const module = session?.uiModules?.find((m) => m.id === extensionModuleOpen.moduleId);
@@ -3260,7 +3297,7 @@ export default function App() {
     // Embed: desktop shows the embed home in the content area; the mobile list
     // panel already shows it, so the (off-screen) detail panel renders nothing
     // rather than a second copy.
-    renderLanding: (frozen) => embed ? (isMobile ? null : <EmbedHome navigate={navigate} />) : (
+    renderLanding: (frozen) => embed ? (isMobile ? null : <EmbedHome navigate={navigate} control={frozen ? null : renderNotificationControl("embed")} />) : (
       <LandingPage navigate={navigate} frozen={frozen} />
     ),
   };
@@ -3449,7 +3486,15 @@ export default function App() {
               {/* The ONE banner column + the add-ons run banner feed, outside both shells.
                   See change: addons-queue-strip-and-result-banners. */}
               <NotificationStackHost />
-              <PackageRunBannerHost />
+              {/* Every other app-wide feed of that column. Here, a layout change or another session
+                  neither repeats nor drops a banner. See change: centralize-notification-center (D10). */}
+              <Toast messages={toastMessages} onDismiss={dismissToast} />
+              <SpawnErrorToastHost />
+              <Suspense fallback={null}>
+                <RecoveryOfferHost onReopen={(ids) => { for (const id of ids) handleResumeSession(id, "continue"); }} onDismiss={(ids) => send({ type: "recovery_dismiss", sessionIds: ids })} />
+                <ToastSlot sessions={sessions} />
+                <PackageRunBannerHost />
+              </Suspense>
               {/* Return pill for embedded plugin apps (both layouts). See change: add-plugin-app-host. */}
               <EmbeddedAppReturnPill />
               {/* Always-mounted zero-UI plugin hosts (e.g. the browser relay feed),
@@ -3537,10 +3582,6 @@ export default function App() {
           networkDenied={networkDenied}
           onOpenServers={() => navigate("/settings/remote")}
         />
-        <Toast messages={toastMessages} onDismiss={dismissToast} />
-        <WorktreeInitStack />
-        <SpawnErrorToastHost />
-        <RecoveryOfferHost onReopen={(ids) => { for (const id of ids) handleResumeSession(id, "continue"); }} onDismiss={(ids) => send({ type: "recovery_dismiss", sessionIds: ids })} />
         <Suspense fallback={null}>
           <SudoCredentialHost send={send} connected={status === "connected"} sessionLabel={(id) => sessions.get(id)?.name} />
         </Suspense>
@@ -3560,7 +3601,8 @@ export default function App() {
               {embed ? (
                 <>
                   {connectionBanner}
-                  <EmbedHome navigate={navigate} />
+                  {/* Both panels stay mounted: only the one on screen has the control. */}
+                  <EmbedHome navigate={navigate} control={mobileDepth === 0 ? renderNotificationControl("embed") : null} />
                 </>
               ) : (
                 <>
@@ -3610,14 +3652,10 @@ export default function App() {
       {pipelineTrustHost}
       {worktreeInitPromptHost}
       {pairingApprovalHost}
-      {/* Concurrent worktree-init stack — fixed overlay, mounted in both shells
-          (mobile branch above) so desktop also surfaces it. See change:
-          friendlier-worktree-init. */}
-      <WorktreeInitStack />
       {!embed && (
         <>
           <div className="hidden md:flex">
-            <ResizableSidebar sidebar={sidebar}>
+            <ResizableSidebar sidebar={sidebar} railControl={renderNotificationControl("rail")}>
               {sessionList}
             </ResizableSidebar>
           </div>
@@ -3653,7 +3691,6 @@ export default function App() {
           />
         )}
         {connectionBanner}
-        <RecoveryOfferHost onReopen={(ids) => { for (const id of ids) handleResumeSession(id, "continue"); }} onDismiss={(ids) => send({ type: "recovery_dismiss", sessionIds: ids })} />
         <Suspense fallback={null}>
           <SudoCredentialHost send={send} connected={status === "connected"} sessionLabel={(id) => sessions.get(id)?.name} />
         </Suspense>

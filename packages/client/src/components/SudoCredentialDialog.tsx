@@ -1,7 +1,7 @@
 /**
  * Modal that asks the operator for a sudo password on behalf of a bash tool
- * call (SUDO_ASKPASS bridge helper), plus the host that mounts it and the
- * "Forget" chip for the server-held cache.
+ * call (SUDO_ASKPASS bridge helper), plus the host that mounts it. The sessions
+ * whose password the server keeps are listed in the notification center.
  *
  * Contracts:
  * - The password lives only in this component's state while typing; it is
@@ -16,7 +16,7 @@
  * - `sudo_credential_*` frames are never queued: a rejected send keeps the
  *   dialog open with a retry message (see `useWebSocket` outbox exclusion).
  *
- * See change: add-sudo-credential-prompt.
+ * See changes: add-sudo-credential-prompt, centralize-notification-center.
  */
 import { DialogPortal } from "@blackbelt-technology/pi-dashboard-client-utils/DialogPortal";
 import { useEscapeDismiss } from "@blackbelt-technology/pi-dashboard-client-utils/escape-stack";
@@ -249,7 +249,7 @@ export function SudoCredentialDialog({
 
 const EMPTY_SNAPSHOT: SudoCredentialSnapshot = { requests: [], cache: {} };
 
-/** Mounted once near the app root: oldest pending prompt as a modal + one Forget chip per cached session. */
+/** Mounted once near the app root: oldest pending prompt as a modal. */
 export function SudoCredentialHost({
   send,
   connected,
@@ -261,7 +261,6 @@ export function SudoCredentialHost({
   /** Resolves a session id to a display name (optional). */
   sessionLabel?: (sessionId: string) => string | undefined;
 }) {
-  const { t } = useI18n();
   const [snap, setSnap] = useState<SudoCredentialSnapshot>(EMPTY_SNAPSHOT);
   useEffect(() => subscribeSudoCredential(setSnap), []);
 
@@ -285,34 +284,15 @@ export function SudoCredentialHost({
   }, [snap.requests, send, connected]);
 
   const active = snap.requests[0];
-  const cachedSessions = Object.keys(snap.cache);
 
+  if (!active) return null;
   return (
-    <>
-      {active && (
-        <SudoCredentialDialog
-          key={`${active.sessionId}:${active.callId}`}
-          request={active}
-          send={send}
-          sessionLabel={sessionLabel?.(active.sessionId)}
-          onDone={() => dismissSudoCredentialRequest(active.sessionId, active.callId)}
-        />
-      )}
-      {cachedSessions.length > 0 && (
-        <div className="fixed bottom-4 left-4 z-toast flex flex-col gap-1">
-          {cachedSessions.map((sid) => (
-            <button
-              key={sid}
-              type="button"
-              data-testid="sudo-credential-forget"
-              className="px-2 py-1 text-xs rounded-full border border-[var(--border-secondary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]"
-              onClick={() => send({ type: "sudo_credential_forget", sessionId: sid })}
-            >
-              {t("sudo.forget", { session: sessionLabel?.(sid) ?? sid }, "Forget sudo password ({session})")}
-            </button>
-          ))}
-        </div>
-      )}
-    </>
+    <SudoCredentialDialog
+      key={`${active.sessionId}:${active.callId}`}
+      request={active}
+      send={send}
+      sessionLabel={sessionLabel?.(active.sessionId)}
+      onDone={() => dismissSudoCredentialRequest(active.sessionId, active.callId)}
+    />
   );
 }

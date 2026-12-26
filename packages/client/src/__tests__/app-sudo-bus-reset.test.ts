@@ -2,7 +2,7 @@
  * Static scan: App.tsx `clearInMemoryState` (the committed server-switch
  * cleanup) resets the module-level sudo bus, so server A's pending prompt never
  * answers through server B's socket; and the host receives the socket-open flag.
- * See change: add-sudo-credential-prompt.
+ * See changes: add-sudo-credential-prompt, centralize-notification-center.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -22,6 +22,14 @@ describe("App server switch resets the sudo bus", () => {
     const end = src.indexOf("\n        },", start);
     expect(src.slice(start, end)).toContain("resetSudoCredentialBusForServerSwitch();");
     expect(src.match(/resetSudoCredentialBusForServerSwitch\(\)/g)).toHaveLength(1);
+  });
+
+  // See change: centralize-notification-center (D3, D7).
+  it("forgets the setup runs and the toast history of the earlier server there too", () => {
+    const start = src.indexOf("clearInMemoryState: () => {");
+    const body = src.slice(start, src.indexOf("\n        },", start));
+    expect(body).toContain("initStore.resetForServerSwitch();");
+    expect(body).toContain("notificationHistory.reset();");
   });
 
   it("passes the socket-open flag to every SudoCredentialHost mount", () => {

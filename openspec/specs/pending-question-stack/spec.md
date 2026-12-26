@@ -8,7 +8,7 @@ Surface every open agent question in one global stack so questions from sessions
 ### Requirement: The question stack lists every open question the user may see
 
 The client SHALL render a global question stack, anchored in the dashboard header
-as a pill showing the open-question count that opens a dropdown panel, listing
+as the notification control that opens a dropdown panel, listing
 every pending
 prompt (PromptBus prompt request) of every session the current principal is
 allowed to see, regardless of whether the session's card or chat is on screen and
@@ -22,9 +22,8 @@ Entries SHALL be ordered newest-first. Each entry SHALL show the session label
 characters, the time since it was asked, and an origin marker when the prompt is a
 file-access prompt (agent path-gate prompt or its confirmation), a prompt of a
 chat-gateway session, or a widget-bar prompt. Question entries SHALL be listed in
-a "Needs you" section of the panel. The pill SHALL show the open-question count
-as its question segment; the pill SHALL NOT render when there are no open
-questions AND no review entries (see "Unread sessions are listed for review"). The
+a "Needs you" section of the panel. The control SHALL count open
+questions as "The pill shows one count and announces arrivals" defines. The
 panel SHALL show the newest 5 entries followed by a "+N more" row when more exist;
 activating that row SHALL expand the panel into a scrollable list no taller than
 60% of the viewport height.
@@ -36,7 +35,7 @@ pulse suppression for widget-bar prompts SHALL remain unchanged.
 
 - **GIVEN** a visible session `A` and a hidden automation session `B` each with one pending question
 - **WHEN** the stack renders
-- **THEN** the pill's question segment SHALL show 2 and the panel's "Needs you" section SHALL list two entries, newest first
+- **THEN** the control SHALL show 2 and the panel's "Needs you" section SHALL list two entries, newest first
 
 #### Scenario: More than five open questions
 
@@ -49,7 +48,7 @@ pulse suppression for widget-bar prompts SHALL remain unchanged.
 
 - **WHEN** no visible-to-the-user session has a pending question
 - **AND** there are no review entries
-- **THEN** the stack SHALL NOT render
+- **THEN** the control SHALL show no number and the panel SHALL have neither a "Needs you" nor a "To review" section
 
 #### Scenario: Notify is not a question
 
@@ -91,7 +90,7 @@ their questions to human principals. The detail and answer routes SHALL respond
 A session is **visible** when it is a board session that is not hidden. Activating
 a stack entry for a visible session SHALL select that session (revealing it if
 filtered out or inside a collapsed folder), open it, and bring the question into
-view: the chat's pending prompt for chat-placed prompts, or the owning slot for a
+view (while no session list is on screen there is nothing to reveal, and expanding the list later SHALL NOT change the open session): the chat's pending prompt for chat-placed prompts, or the owning slot for a
 widget-bar prompt. Activating an entry for a non-visible session SHALL open the
 question dialog. The dialog SHALL offer an "Open session" action.
 
@@ -368,7 +367,7 @@ closed, and touch targets SHALL be at least 44 by 44 CSS pixels.
 
 #### Scenario: Mobile badge
 
-- **WHEN** the mobile layout tier is active and two questions are open
+- **WHEN** the mobile layout tier is active and two questions are open and nothing is to review
 - **THEN** the header pill SHALL show 2 and activating it SHALL open a bottom sheet listing both
 
 ### Requirement: Unread sessions are listed for review
@@ -448,13 +447,13 @@ Each review entry SHALL show the session's board display name (the same name its
 
 ### Requirement: Opening a reviewed session clears its entry
 
-Activating a review entry SHALL open the session through the same reveal path as a visible question entry, and close the panel. Viewing the session by any route (review entry, its card, another browser) SHALL clear its unread state for every browser, and its review entry SHALL then disappear. There SHALL be no separate dismiss or mark-read control.
+Activating a review entry SHALL open the session through the same path as a visible question entry (reveal only while a session list is on screen), and close the panel. Viewing the session by any route (review entry, its card, another browser) SHALL clear its unread state for every browser, and its review entry SHALL then disappear. There SHALL be no separate dismiss or mark-read control.
 
 #### Scenario: Activate a review entry
 
 - **GIVEN** a review entry for session `A`
 - **WHEN** the user activates it
-- **THEN** the panel SHALL close and session `A` SHALL be selected and revealed through filters and collapsed folders
+- **THEN** the panel SHALL close and session `A` SHALL be selected and, with a session list on screen, revealed through filters and collapsed folders
 - **AND** the review entry for `A` SHALL disappear once `A` is no longer unread
 
 #### Scenario: Viewed from the card or another device
@@ -470,7 +469,7 @@ Activating a review entry SHALL open the session through the same reveal path as
 
 ### Requirement: The panel holds both sections in one bounded scroll area
 
-The panel SHALL stay open while either section has entries and close when both are empty. Both sections SHALL share one scroll area: no taller than 60% of the viewport on desktop and within the 80% bottom sheet on mobile, so expanding both "+N more" rows never pushes entries off screen. The panel's accessible name SHALL cover both sections.
+The panel SHALL stay open until the user closes it or activates an entry that opens a session or a dialog, also when its last entry leaves. These two sections and those of `notification-center` SHALL share one scroll area: no taller than 60% of the viewport on desktop and within the 80% bottom sheet on mobile, so expanding both "+N more" rows never pushes entries off screen. The panel's accessible name SHALL be "Notifications".
 
 #### Scenario: Last question answered while reviews remain
 
@@ -484,22 +483,28 @@ The panel SHALL stay open while either section has entries and close when both a
 - **WHEN** both "+N more" rows are activated
 - **THEN** all entries SHALL be reachable by scrolling one area no taller than 60% of the viewport
 
-### Requirement: The pill shows split counts and announces arrivals
+#### Scenario: Last entry leaves while the panel is open
 
-The pill SHALL be one control with two segments: the open-question count and the review count. A zero segment SHALL NOT render; the pill SHALL render when either count is above zero, and its accessible name SHALL state both non-zero counts. A one-time arrival ring SHALL play when a new question appears or a session that becomes unread through a live update is listed for review; never for a load, a server switch, paged-in sessions or unlisted sessions, nor under reduced motion.
+- **GIVEN** the panel is open with 1 question and nothing else
+- **WHEN** the question is answered on another device
+- **THEN** the panel SHALL stay open and say that there is nothing new
+
+### Requirement: The pill shows one count and announces arrivals
+
+The pill SHALL be one bell with one number: open questions plus review entries. The number SHALL use the needs-you colour while a question is open and the unread colour otherwise, and SHALL NOT render at zero. The pill SHALL always render, and its accessible name SHALL be "Notifications" followed by both non-zero counts. `notification-center` defines its other markers. A one-time arrival ring SHALL play when a new question appears or a session that becomes unread through a live update is listed for review; never for a load, a server switch, paged-in sessions or unlisted sessions, nor under reduced motion.
 
 #### Scenario: Only review entries
 
 - **GIVEN** no open questions and 3 review entries
 - **WHEN** the header renders
-- **THEN** the pill SHALL render with only the review segment showing 3
-- **AND** activating it SHALL open the panel showing only the "To review" section
+- **THEN** the pill SHALL show 3 in the unread colour
+- **AND** activating it SHALL open the panel with the "To review" section and no "Needs you" section
 
 #### Scenario: Both kinds present
 
 - **GIVEN** 2 open questions and 5 review entries
 - **WHEN** the header renders
-- **THEN** the pill SHALL show a question segment of 2 and a review segment of 5
+- **THEN** the pill SHALL show 7 in the needs-you colour
 - **AND** its accessible name SHALL state both counts
 
 #### Scenario: A live unread rings the pill
@@ -536,3 +541,9 @@ The pill SHALL be one control with two segments: the open-question count and the
 - **GIVEN** the mobile layout tier with 1 open question and 2 review entries
 - **WHEN** the user activates the pill
 - **THEN** a bottom sheet SHALL open listing the "Needs you" section followed by the "To review" section
+
+#### Scenario: Nothing waits
+
+- **GIVEN** no open question and no review entry
+- **WHEN** the header renders
+- **THEN** the pill SHALL render as a bell without a count, named "Notifications"

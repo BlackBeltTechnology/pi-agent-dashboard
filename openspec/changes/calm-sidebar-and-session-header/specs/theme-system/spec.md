@@ -6,7 +6,8 @@
 
 The folder-card and session-card pill surfaces SHALL source every colour from theme tokens — never a raw Tailwind palette colour class (the class shape defined by "Raw palette classes SHALL NOT be added"), a hex literal, an `rgba(` literal, or a `var(--token, <literal>)` fallback literal. The surfaces are:
 
-- `FolderActionBanner.tsx`, `WorktreeInitButton.tsx`, `WorktreeInitChip.tsx`, `WorktreeInitStack.tsx`;
+- `FolderActionBanner.tsx`, `WorktreeInitButton.tsx`, `WorktreeInitChip.tsx`;
+- the notification center sections `InProgressSection.tsx`, `ActiveAccessSection.tsx`, `RecentSection.tsx`;
 - the shared `SlotPill.tsx`, `FolderAutomationSection.tsx`, `FolderGoalsSection.tsx`, `FolderMcpSection.tsx`, `FolderOpenSpecSection.tsx`;
 - `OpenSpecActivityBadge.tsx`, `openspec-helpers.tsx`, `OpenSpecGroupPills.tsx`, `FlowActivityBadge.tsx`;
 - in `SessionList.tsx`, only three sites: the `ToggleButton` chips (the Sessions/Folders scope toggles and the funnel `Archived` / `Hidden` toggles), the add-to-workspace menu node and the folder pinned indicator.
@@ -20,7 +21,7 @@ Readable text on these surfaces SHALL NOT paint `--text-muted` (permitted only o
 - **THEN** no match SHALL be found
 
 #### Scenario: Readable metadata replaces muted text
-- **WHEN** an OpenSpec activity row shows a task count `(4/12)`, the worktree init stack shows elapsed time and a last output line, or an unpressed toggle chip renders its label
+- **WHEN** an OpenSpec activity row shows a task count `(4/12)`, the "In progress" section of the notification center shows elapsed time and a last output line, or an unpressed toggle chip renders its label
 - **THEN** that text SHALL paint `--text-secondary` and measure at least 4.5:1 in base dark and base light
 
 #### Scenario: Session-card pills read in the light theme

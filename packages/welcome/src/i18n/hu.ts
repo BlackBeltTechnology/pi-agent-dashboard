@@ -291,7 +291,7 @@ export const hu: Catalog = {
   "chat.card.unread": "Olvasatlan: van új kimenet, amelyet még nem néztél meg.",
   "chat.card.ended": "Befejezett: az ágens folyamata megszűnt. A kártya az „ended” alá kerül, a Folytatás pedig tovább viszi a munkamenetet.",
   "chat.needs.heading": "Amikor az ágensnek szüksége van rád",
-  "chat.needs.body": "Az ágens kérdezhet, engedélyt kérhet a projektjén kívüli mappa olvasásához, vagy sudo-jelszóra lehet szüksége. A munkamenetlista tetején megjelenő lila gomb, például „2 nyitott kérdés”, bármelyik munkamenetből megnyitja a **Rád vár** listát. Semmit sem döntenek el helyetted: a kérés bezárása sosem jelent igent.",
+  "chat.needs.body": "Az ágens kérdezhet, engedélyt kérhet a projektjén kívüli mappa olvasásához, vagy sudo-jelszóra lehet szüksége. A munkamenetlista tetején lévő harang lila számot mutat, például **2** két nyitott kérdésnél, és bármelyik munkamenetből megnyitja a **Rád vár** listát. Semmit sem döntenek el helyetted: a kérés bezárása sosem jelent igent.",
   "chat.needs.access": "A hozzáférési kérések az **Elutasítás**, az **Engedélyezés egyszer** és a **Mindig engedélyez** lehetőséget kínálják, egyik sincs előre kijelölve. A „Mindig engedélyez” döntést később visszavonhatod: Beállítások ▸ Security & access ▸ Folder access.",
   "chat.needs.link": "Folder access megnyitása",
 

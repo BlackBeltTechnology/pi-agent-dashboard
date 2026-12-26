@@ -15,11 +15,17 @@
  * Exposes a `useSyncExternalStore` surface: `subscribe` + per-cwd / all-runs
  * snapshots with stable references so React only rerenders on real change.
  *
- * See change: friendlier-worktree-init.
+ * A listed running run that fails — by event, request result or reconnect snapshot — raises one error
+ * toast, here only (`setFailed`). Runs belong to one server: `resetForServerSwitch` drops them, and a
+ * result that carries the generation of an earlier server is ignored.
+ *
+ * See changes: friendlier-worktree-init, centralize-notification-center (D7).
  */
 
 import type { ActiveWorktreeInit } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { useSyncExternalStore } from "react";
+import { t as i18nT } from "../i18n/i18n.js";
+import { notificationStack } from "../state/notification-stack.js";
 import { subscribeInitByCwd, type WorktreeInitEvent } from "./worktree-init-bus.js";
 
 type InitPhase = "running" | "done" | "failed";
@@ -48,6 +54,8 @@ export interface ClientInitRun {
   stderr?: string;
 }
 
+const FAILED_TOAST_MS = 5000;
+
 /** Success-flash window before a `done` entry auto-collapses. */
 export const DONE_FLASH_MS = 2000;
 
@@ -64,6 +72,8 @@ const flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
 
 let allSnapshot: ClientInitRun[] = [];
+/** Goes up on a server switch. */
+let generation = 0;
 
 function rebuildAllSnapshot() {
   allSnapshot = [...runs.values()];
@@ -120,6 +130,37 @@ function lastLineOf(tail: string): string {
   return "";
 }
 
+/** Last path segment: how a run is named in lists and toasts. */
+export function runFolderName(cwd: string): string {
+  return cwd.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || cwd;
+}
+
+/** The ONE place a run becomes failed. Announced only when this client listed the run as running. */
+function setFailed(run: ClientInitRun) {
+  const live = runs.get(run.cwd)?.phase === "running";
+  runs.set(run.cwd, run);
+  // A failed run gets no further events: free the server's subscription.
+  dropCwdSubscription(run.cwd);
+  if (!live) return;
+  notificationStack.push({
+    owner: "worktree-init",
+    variant: "error",
+    text: i18nT("worktree.setupFailedIn", { folder: runFolderName(run.cwd) }, "Worktree setup failed: {folder}"),
+    detail: run.message,
+    durationMs: FAILED_TOAST_MS,
+    onDismiss: () => {},
+  });
+}
+
+/** Forget every run and stop its events and timers. Listeners stay. */
+function dropAllRuns() {
+  for (const unsub of cwdUnsubs.values()) { try { unsub(); } catch { /* noop */ } }
+  for (const t of flashTimers.values()) clearTimeout(t);
+  runs.clear();
+  cwdUnsubs.clear();
+  flashTimers.clear();
+}
+
 export const initStore = {
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
@@ -134,21 +175,25 @@ export const initStore = {
     return allSnapshot;
   },
 
-  /** Optimistic running entry + live subscription. */
-  startRun(cwd: string) {
+  /** Pass it to `markFailed` / `reconcile`, so an answer of an earlier server is ignored. */
+  generation: () => generation,
+
+  /** Optimistic running entry + live subscription. Returns the generation it started in. */
+  startRun(cwd: string): number {
     clearFlashTimer(cwd);
     const prev = runs.get(cwd);
     runs.set(cwd, { cwd, phase: "running", startedAt: prev?.phase === "running" ? prev.startedAt : Date.now() });
     ensureCwdSubscription(cwd);
     notify();
+    return generation;
   },
 
   markDone(cwd: string) {
     markDone(cwd);
   },
 
-  markFailed(cwd: string, code: string, message: string, stderr?: string) {
-    markFailed(cwd, code, message, stderr);
+  markFailed(cwd: string, code: string, message: string, stderr?: string, startedIn = generation) {
+    if (startedIn === generation) markFailed(cwd, code, message, stderr);
   },
 
   /** The approval of the setup script was refused or got no answer. Sticky like any failed run. */
@@ -173,12 +218,14 @@ export const initStore = {
    * in-flight optimistic run. Client terminal state (done-flash / failed-sticky)
    * is preserved — the server evicts those but the client keeps them on purpose.
    */
-  reconcile(active: ActiveWorktreeInit[]) {
-    const serverRunning = new Set(active.filter((r) => r.phase === "running").map((r) => r.cwd));
+  reconcile(active: ActiveWorktreeInit[], readIn = generation) {
+    if (readIn !== generation) return;
+    // Reported in any phase: `seed` must still find a listed run that failed meanwhile, to announce it.
+    const reported = new Set(active.map((r) => r.cwd));
     const now = Date.now();
     let changed = false;
     for (const [cwd, run] of runs) {
-      if (run.phase === "running" && !serverRunning.has(cwd) && now - run.startedAt > RECONCILE_GRACE_MS) {
+      if (run.phase === "running" && !reported.has(cwd) && now - run.startedAt > RECONCILE_GRACE_MS) {
         dropCwdSubscription(cwd);
         runs.delete(cwd);
         changed = true;
@@ -201,20 +248,23 @@ export const initStore = {
         scheduleCollapse(r.cwd);
         changed = true;
       } else if (r.phase === "failed") {
-        runs.set(r.cwd, { cwd: r.cwd, phase: "failed", startedAt: r.startedAt, code: r.code, message: r.code });
+        setFailed({ cwd: r.cwd, phase: "failed", startedAt: r.startedAt, code: r.code, message: r.code });
         changed = true;
       }
     }
     if (changed) notify();
   },
 
+  /** The runs belong to the earlier server. */
+  resetForServerSwitch() {
+    generation += 1;
+    dropAllRuns();
+    notify();
+  },
+
   /** Test-only. */
   __resetForTests() {
-    for (const unsub of cwdUnsubs.values()) { try { unsub(); } catch { /* noop */ } }
-    for (const t of flashTimers.values()) clearTimeout(t);
-    runs.clear();
-    cwdUnsubs.clear();
-    flashTimers.clear();
+    dropAllRuns();
     listeners.clear();
     allSnapshot = [];
   },
@@ -230,7 +280,7 @@ function markDone(cwd: string) {
 function markFailed(cwd: string, code: string, message: string, stderr?: string) {
   clearFlashTimer(cwd);
   const prev = runs.get(cwd);
-  runs.set(cwd, {
+  setFailed({
     cwd,
     phase: "failed",
     startedAt: prev?.startedAt ?? Date.now(),
@@ -239,9 +289,6 @@ function markFailed(cwd: string, code: string, message: string, stderr?: string)
     message,
     stderr,
   });
-  // Keep the subscription until dismiss/retry so nothing is lost, but a failed
-  // run receives no further events; drop the ws subscription to free the server.
-  dropCwdSubscription(cwd);
   notify();
 }
 

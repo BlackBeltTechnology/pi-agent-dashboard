@@ -10,11 +10,14 @@
  * - Dismiss (timer or ×) fades for 300 ms, then removes the entry and calls its `onDismiss`.
  *   `remove` / `removeOwner` withdraw silently (no `onDismiss`).
  *
+ * Every push is also offered to the toast history (`notification-history.ts`), which decides what it keeps.
+ *
  * Pattern: `subscribe` / `getSnapshot` for `useSyncExternalStore` (see `package-queue.ts`).
  *
- * See change: addons-queue-strip-and-result-banners (D5, D6).
+ * See changes: addons-queue-strip-and-result-banners (D5, D6), centralize-notification-center (D1).
  */
 import type { ToastVariant } from "../../components/primitives/Toast.js";
+import { notificationHistory } from "./notification-history.js";
 
 export const FADE_MS = 300;
 
@@ -40,6 +43,10 @@ export interface StackEntryInput {
   keepOnAction?: boolean;
   /** Docked in Settings while the Add-ons strip is shown: render nothing (the strip is it). */
   skipWhenStrip?: boolean;
+  /** `false`: a banner of live state (it returns while that state lasts), so it is never kept in Recent. */
+  record?: boolean;
+  /** Identity of a banner the server replays: a known key is not recorded again. */
+  recordKey?: string;
 }
 
 export interface StackEntry extends StackEntryInput {
@@ -77,17 +84,20 @@ class NotificationStack {
   push(input: StackEntryInput): number {
     const idx = input.key !== undefined ? this.state.entries.findIndex((e) => e.owner === input.owner && e.key === input.key) : -1;
     if (idx >= 0) {
-      const id = this.state.entries[idx].id;
+      const replaced = this.state.entries[idx];
+      const id = replaced.id;
       this.clearTimers(id);
       const next = [...this.state.entries];
       next[idx] = { ...input, id, leaving: false };
       this.set({ entries: next });
       this.arm(id, input.durationMs);
+      notificationHistory.record(id, input, replaced);
       return id;
     }
     const id = this.nextId++;
     this.set({ entries: [...this.state.entries, { ...input, id, leaving: false }] });
     this.arm(id, input.durationMs);
+    notificationHistory.record(id, input);
     return id;
   }
 

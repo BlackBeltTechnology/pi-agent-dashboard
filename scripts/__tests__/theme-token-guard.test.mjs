@@ -543,7 +543,7 @@ describe("theme-token-guard rawPalette arm", () => {
     expect(main([], {})).toBe(0);
     const keys = Object.keys(loadBaseline().rawPalette);
     const pill =
-      /\/(SlotPill|FolderAutomationSection|FolderGoalsSection|FolderMcpSection|FolderOpenSpecSection|OpenSpecActivityBadge|openspec-helpers|OpenSpecGroupPills|FlowActivityBadge|WorktreeInitStack|WorktreeInitButton|WorktreeInitChip|FolderActionBanner)\.tsx::/;
+      /\/(SlotPill|FolderAutomationSection|FolderGoalsSection|FolderMcpSection|FolderOpenSpecSection|OpenSpecActivityBadge|openspec-helpers|OpenSpecGroupPills|FlowActivityBadge|InProgressSection|ActiveAccessSection|RecentSection|WorktreeInitButton|WorktreeInitChip|FolderActionBanner)\.tsx::/;
     expect(keys.filter((k) => pill.test(k))).toEqual([]);
     expect(keys.some((k) => k.endsWith("/SessionList.tsx::blue"))).toBe(true);
   });

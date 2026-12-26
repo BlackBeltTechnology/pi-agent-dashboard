@@ -246,15 +246,14 @@ test.describe("F15: overlays add no flow height", () => {
     await expectViewportBound(page);
   });
 
-  test("worktree-init stack", async ({ page }) => {
+  test("running worktree setups", async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await forceStaleBanner(page);
     await forceConcurrentInitStack(page);
     await gotoDashboard(page);
 
-    const stack = page.getByTestId("worktree-init-stack");
-    await expect(stack).toBeVisible({ timeout: 20_000 });
-    expect(await fixedAncestorPosition(stack)).toBe("fixed");
+    // They are listed in the notification center: no card, only a glyph in the header.
+    await expect(page.locator('[data-testid="bell-setup"]:visible')).toBeVisible({ timeout: 20_000 });
     await expectViewportBound(page);
   });
 });

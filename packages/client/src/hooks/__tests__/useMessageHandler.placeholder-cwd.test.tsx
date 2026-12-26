@@ -9,11 +9,12 @@
  *  - spawn_result failure (requestId match) → clearSpawningCwd(entry.placeholderCwd).
  *  - Normal spawn (no placeholderCwd) → clearSpawningCwd(entry.cwd) unchanged.
  */
-import { describe, it, expect, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
-import { useMessageHandler } from "../useMessageHandler.js";
+
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useMessageHandler } from "../useMessageHandler.js";
 
 function makeSession(id: string, cwd: string): DashboardSession {
   return {
@@ -61,7 +62,7 @@ function setup(pending: Map<string, { cwd: string; kind: "spawn" | "resume"; pla
     pendingSpawnsRef: { current: pending },
   };
   const { result } = renderHook(() => useMessageHandler(setters, deps));
-  return { dispatch: (m: ServerToBrowserMessage) => result.current(m), clearSpawningCwd, navigate, pending };
+  return { dispatch: (m: ServerToBrowserMessage) => result.current(m), clearSpawningCwd, navigate, pending, setSpawnResult: setters.setSpawnResult };
 }
 
 describe("useMessageHandler — placeholderCwd clearing", () => {
@@ -132,5 +133,15 @@ describe("useMessageHandler — placeholderCwd clearing", () => {
     } as ServerToBrowserMessage);
 
     expect(clearSpawningCwd).toHaveBeenCalledWith("/plain/repo");
+  });
+
+  // See change: centralize-notification-center (D10): `spawn_error` already reports this failure once.
+  it.each([
+    ["asked for here", "rq-4", 0],
+    ["reported by a bridge", undefined, 1],
+  ])("a failed spawn %s reaches the sidebar toast %s → %i times", (_who, requestId, times) => {
+    const { dispatch, setSpawnResult } = setup(new Map());
+    dispatch({ type: "spawn_result", cwd: "/repo", success: false, requestId, message: "spawn failed" } as ServerToBrowserMessage);
+    expect(setSpawnResult).toHaveBeenCalledTimes(times);
   });
 });

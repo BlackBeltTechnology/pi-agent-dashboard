@@ -3939,7 +3939,7 @@ Auto-init on spawn no longer silent. Failed auto-init now visible + retryable, n
 
 Boot/refresh: client fetches `GET /api/git/worktree/active-inits`, rehydrates correct chip state per cwd. Still-running runs keep streaming. Terminal states within ~60s TTL show done-flash / failed-sticky.
 
-Concurrent runs (N worktrees at once) collapse into one corner stack: header `Initializing N worktrees · M done · K failed` over ≤4 rows (`+N more` overflow). Any failed row holds it open.
+Concurrent runs (N worktrees at once) are listed under "In progress" in the notification center, one entry per folder (title `In progress · N running, M done, K failed`). Failed row stays until retried or dismissed. A live failure raises one toast (`Worktree setup failed: {folder}`); approval that did not go through makes no toast. See change: centralize-notification-center.
 
 Manual control distinguishes label: `needsInit:true` → "Initialize"; `needsInit:false && trusted:false` (hook edited after last trust) → "Review & trust changes" (opens approval prompt; confirm records trust without re-running).
 

@@ -9,8 +9,10 @@
  *   - Auto-dismiss timer: `payload.durationMs` ms (default 5000; `0` = sticky).
  *   - Display cap: the 5 NEWEST toasts are pushed; older ones are withdrawn.
  *     Cache is unaffected; the cap is purely a render-time concern.
+ *   - A descriptor whose text or level changes under the same id shows as a new toast.
  *
- * See changes: add-extension-ui-decorations (design.md §6), addons-queue-strip-and-result-banners.
+ * See changes: add-extension-ui-decorations (design.md §6), addons-queue-strip-and-result-banners,
+ * centralize-notification-center (D2).
  */
 
 import type { DashboardSession, DecoratorDescriptor } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -23,10 +25,8 @@ const DEFAULT_DURATION_MS = 5000;
 const OWNER = "plugin-toast";
 
 interface ToastEntry {
-  /** Stable key: `${sessionId}|${kind}:${namespace}:${id}`. */
+  /** Session, descriptor (`${kind}:${namespace}:${id}`), level and text: a changed text is a new toast. */
   key: string;
-  sessionId: string;
-  descriptorKey: string;
   /** First-seen timestamp (drives FIFO eviction). */
   seenAt: number;
   level: "info" | "success" | "warn" | "error";
@@ -60,9 +60,7 @@ export function ToastSlot({ sessions }: { sessions: Map<string, DashboardSession
         if (d.kind !== "toast") continue;
         const td = d as Extract<DecoratorDescriptor, { kind: "toast" }>;
         list.push({
-          key: `${s.id}|${k}`,
-          sessionId: s.id,
-          descriptorKey: k,
+          key: JSON.stringify([s.id, k, td.payload.level, td.payload.message]),
           seenAt: now,
           level: td.payload.level,
           message: td.payload.message,
@@ -116,6 +114,8 @@ export function ToastSlot({ sessions }: { sessions: Map<string, DashboardSession
         variant: levelVariant(t.level),
         text: t.message,
         durationMs: t.durationMs,
+        // The server keeps these descriptors and sends them again after a reload.
+        recordKey: t.key,
         onDismiss: () => latestDismiss.current(t.key),
       });
       pushed.current.set(t.key, id);

@@ -97,14 +97,14 @@ describe("connection chip", () => {
     expect(chip().textContent).not.toContain("Connected");
   });
 
-  it("E8: a long server label is capped (max-w-24 → 160 px from 480) and named in title and aria-label", async () => {
+  it("E8: a long server label is capped (96 px → 160 px from 480) and named in title and aria-label", async () => {
     const label = "pi-dashboard-31f4d8185a43-studio";
     vi.mocked(listKnownServers).mockResolvedValue([known("my-pc", label)] as never);
     render(<ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} />);
     await act(async () => {});
     const name = within(chip()).getByText(label);
-    expect(name.className).toContain("max-w-24");
-    expect(name.className).toContain("@min-[480px]:max-w-40");
+    expect(name.className).toContain("max-w-[min(6rem,");
+    expect(name.className).toContain("@min-[480px]:max-w-[min(10rem,");
     expect(chip().getAttribute("title")).toBe(`${label}: switch server`);
     expect(chip().getAttribute("aria-label")).toContain(label);
   });

@@ -285,19 +285,12 @@ describe("SudoCredentialHost — no state leak between prompts (S54)", () => {
   });
 });
 
-describe("SudoCredentialHost — Forget chip (S56)", () => {
-  it("is driven only by pushed _cache frames and sends one _forget on click", () => {
-    const { send, sent } = makeSend();
-    render(<SudoCredentialHost send={send as never} />);
-    expect(screen.queryByTestId("sudo-credential-forget")).toBeNull();
-    act(() => setSudoCredentialCache("s1", Date.now() - 10_000)); // already past: browser clock is not consulted
-    const chip = screen.getByTestId("sudo-credential-forget");
-    fireEvent.click(chip);
-    expect(sent.filter((m) => m.type === "sudo_credential_forget")).toEqual([
-      { type: "sudo_credential_forget", sessionId: "s1" },
-    ]);
-    act(() => setSudoCredentialCache("s1", null));
-    expect(screen.queryByTestId("sudo-credential-forget")).toBeNull();
+describe("SudoCredentialHost — cached password (S56)", () => {
+  it("shows nothing on screen: Forget is in the notification center", () => {
+    const { send } = makeSend();
+    const { container } = render(<SudoCredentialHost send={send as never} />);
+    act(() => setSudoCredentialCache("s1", Date.now() + 60_000));
+    expect(container.childElementCount).toBe(0);
   });
 });
 

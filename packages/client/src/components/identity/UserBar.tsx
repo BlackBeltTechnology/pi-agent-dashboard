@@ -14,6 +14,7 @@ import { providerById } from "../../lib/identity/login-config.js";
 import { useLoginSession } from "../../lib/identity/login-session.js";
 import { type SignedInUser, useSignedInUser } from "../../lib/identity/signed-in-user.js";
 import { assignLocation } from "../../lib/nav/safe-navigation.js";
+import { notificationHistory } from "../../lib/state/notification-history.js";
 
 /** "Anna Kovacs" → "AK"; "anna@x" → "A"; "" → "?". */
 export function initialsOf(display: string): string {
@@ -78,6 +79,10 @@ export function SignedInUserBar({ connected }: { connected: boolean }): React.JS
         // does not stop on its own "Do you want to log out?" page.
         const target = signOutTarget(provider, window.location.origin, getIdToken());
         clearAccessToken();
+        // Toast text can hold paths and error output: it does not outlive the sign-in.
+        // Unbound, so a toast that still arrives before the page leaves is not stored either.
+        notificationHistory.reset();
+        notificationHistory.unbind();
         assignLocation(target);
       }}
     />

@@ -1,13 +1,14 @@
 /**
  * App-level channel for the sudo credential prompt. `useMessageHandler` pushes
  * `sudo_credential_request/_dismiss/_cache` frames here; `<SudoCredentialHost>`
- * subscribes and renders the modal + Forget chip. The snapshot holds ONLY
+ * renders the modal, the notification center the cached sessions with Forget. The snapshot holds ONLY
  * request metadata (callId/commands/prompt) and the server-pushed cache expiry —
  * never a password.
  *
- * See change: add-sudo-credential-prompt.
+ * See changes: add-sudo-credential-prompt, centralize-notification-center.
  */
 import type { SudoCredentialRequestBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { useSyncExternalStore } from "react";
 
 export type SudoCredentialRequest = Omit<SudoCredentialRequestBrowserMessage, "type">;
 
@@ -52,6 +53,13 @@ export function subscribeSudoCredential(listener: Listener): () => void {
   listeners.add(listener);
   listener(current);
   return () => { listeners.delete(listener); };
+}
+
+const readCache = () => current.cache;
+
+/** Cache expiry (epoch ms) per session whose sudo password the server keeps. */
+export function useSudoCredentialCache(): SudoCredentialSnapshot["cache"] {
+  return useSyncExternalStore(subscribeSudoCredential, readCache, readCache);
 }
 
 /**
