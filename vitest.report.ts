@@ -24,12 +24,12 @@ function consoleReporter(): string {
 export function reportOptions(name: string, { outsideErrors = false } = {}) {
   if (!process.env.CI && !process.env.PI_TEST_REPORT) return {};
   const dir = resolve(here, process.env.PI_TEST_REPORT_DIR || "test-results");
-  const errors: [string, { outputFile: string }] = [
+  const own: [string, { outputFile?: string }] = [
     resolve(here, "scripts/vitest-outside-errors.mjs"),
-    { outputFile: resolve(dir, "outside-errors.json") },
+    outsideErrors ? { outputFile: resolve(dir, "outside-errors.json") } : {},
   ];
   return {
-    reporters: [consoleReporter(), "json", ...(outsideErrors ? [errors] : [])],
+    reporters: [consoleReporter(), "json", own],
     outputFile: { json: resolve(dir, name) },
   };
 }

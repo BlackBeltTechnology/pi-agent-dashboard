@@ -13,8 +13,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const VITEST = path.join(ROOT, "node_modules", "vitest", "vitest.mjs");
 
 /** Run one fixture test file; the parsed count file, or null when there is none. */
-async function countFor(body) {
-  const dir = tempDir();
+async function countFor(body, { dir = tempDir(), env = {} } = {}) {
   const output = path.join(dir, "out", "outside-errors.json");
   script(dir, "fixture.test.mjs", body);
   script(
@@ -22,7 +21,7 @@ async function countFor(body) {
     "vitest.config.mjs",
     `export default { test: { include: ["fixture.test.mjs"], globals: true, reporters: [[${JSON.stringify(path.join(ROOT, "scripts", "vitest-outside-errors.mjs"))}, { outputFile: ${JSON.stringify(output)} }]] } };`,
   );
-  const child = spawn(process.execPath, [VITEST, "run", "--root", dir], { cwd: dir, env: cleanEnv({ VITEST_MAIN: "" }), stdio: "ignore" });
+  const child = spawn(process.execPath, [VITEST, "run", "--root", dir], { cwd: dir, env: cleanEnv(env), stdio: "ignore" });
   await once(child, "close");
   return fs.existsSync(output) ? JSON.parse(fs.readFileSync(output, "utf8")) : null;
 }
@@ -37,4 +36,13 @@ it("X12: a clean run gives 0", async () => {
 
 it("X12: a killed vitest leaves no count", async () => {
   expect(await countFor(`test("kills vitest", async () => { process.kill(process.ppid, "SIGKILL"); await new Promise(() => {}); });`)).toBeNull();
+});
+
+it("a vitest started by a test does not write into the reports of the outer run", async () => {
+  const dir = tempDir();
+  const outer = path.join(dir, "out");
+  const seen = path.join(dir, "seen");
+  const body = `import fs from "node:fs"; test("t", () => { fs.writeFileSync(${JSON.stringify(seen)}, String(process.env.PI_TEST_REPORT_DIR)); });`;
+  await countFor(body, { dir, env: { PI_TEST_REPORT: "1", PI_TEST_REPORT_DIR: outer } });
+  expect(fs.readFileSync(seen, "utf8")).toMatch(/pi-nested-reports-/);
 });

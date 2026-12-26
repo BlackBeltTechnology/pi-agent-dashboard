@@ -7,7 +7,7 @@ Keeps test results independent of how busy the machine is: full local runs do no
 ## ADDED Requirements
 
 ### Requirement: One full local test run at a time per machine
-Outside `CI`, `npm test` SHALL hold a machine-wide slot while it runs, shared by all worktrees and independent of `HOME`. A second run SHALL wait for the slot, up to configurable limits for the same holder (default 30 minutes) and in total (default 2 hours), then run anyway with a warning. The operating system SHALL free the slot when the holder dies. If the slot mechanism is unavailable, the run SHALL continue with a warning. `PI_TEST_GATE=off` SHALL disable the slot and the calm-machine wait.
+Outside `CI`, `npm test` SHALL hold a machine-wide slot while it runs, shared by all worktrees and independent of `HOME`. A second run SHALL wait for the slot, up to configurable limits for the same holder (default 60 minutes) and in total (default 3 hours), then run anyway with a warning. The operating system SHALL free the slot when the holder dies. If the slot mechanism is unavailable, the run SHALL continue with a warning. `PI_TEST_GATE=off` SHALL disable the slot and the calm-machine wait.
 
 #### Scenario: Two worktrees run the suite
 - **GIVEN** `npm test` is running in one worktree

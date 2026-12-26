@@ -5510,7 +5510,7 @@ See change: add-welcome-tutorial.
 Machine-wide slot:
 - One full local run per machine. Loopback port `127.0.0.1:28417` (`PI_TEST_GATE_PORT`), freed by OS when holder dies. No lock file.
 - Another program owns port, no reply after 3 tries (~5 s each; `PI_TEST_GATE_REPLY_MS` 5000), or listen denied → warning, run without slot.
-- Wait limit: same holder 30 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`), 2 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`). Limit restarts when holder changes. Status line at once + every 30 s. `PI_TEST_GATE=off` skips wait.
+- Wait limit: same holder 60 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`, 3600000), 3 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`, 10800000). Limit restarts when holder changes. Status line at once + every 30 s. `PI_TEST_GATE=off` skips wait.
 - Holder dies (`kill -9`): watchdog kills its tests; next run waits ≤ 10 s for old process group to stop. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`. `PI_TEST_STOP_GRACE_MS` (10000) not this: grace after SIGINT/SIGTERM before `scripts/test-run.mjs` kills own tests.
 
 Calm-machine wait:
@@ -5533,6 +5533,7 @@ What happened:
 - Rerun must: exit 0; every requested file `passed`; ≥ 1 test passed per file; every first-run passed/failed test (by full name + count) passed on rerun; zero outside-test errors on rerun. Otherwise shard stays red.
 - Max 3 excused files per shard; `ci-result` sums shards, fails above 3 total.
 - Records: `rerun-record-unit-<n>-attempt-<a>` (`incomplete` before tests, `complete` after, 90 days; newest attempt per shard counts). `ci-result` fails on missing, unreadable, or `incomplete` record.
+- `scripts/vitest-outside-errors.mjs` moves reports of vitest runs started by tests to `os.tmpdir()/pi-nested-reports-<pid>`; own reports never overwritten by inner run.
 - Rerun can still excuse a real fault in an unchanged test (PR race or shared-file disturbance). Nightly runs full suite.
 
 What to do:

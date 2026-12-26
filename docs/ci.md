@@ -105,7 +105,7 @@ Nothing written to tree, by three guards:
 
 `scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 3 pytest wrappers + `packages/video-production/src/__tests__/footage-redaction.test.ts` + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
 
-### D6 — Pull request rerun-once (durable decision 4, change: prevent-flaky-tests)
+### D6 — PR rerun-once (durable decision 4, change: prevent-flaky-tests)
 
 Owner accepted the risk (rerun can hide a bug) to cut false red builds. Rerun only excusing few unchanged files keeps pressure on real defects; records make every excuse traceable.
 
@@ -131,7 +131,7 @@ Owner accepted the risk (rerun can hide a bug) to cut false red builds. Rerun on
 
 **Remaining risks.** Real fault in unchanged test excused: race introduced by PR production code, or changed test disturbing another via shared files. Record tracks both; nightly runs full suite.
 
-## Pull request rerun-once
+## PR rerun-once
 
 `scripts/rerun-failed-tests.mjs --pull-request --shard <n> --exit-code <c>` in the `unit` vitest step on pull requests. Writes `rerun-record.json`; `--start-record --shard <n>` writes `incomplete` before tests.
 
@@ -159,7 +159,7 @@ Slot (`scripts/lib/test-slot.mjs`):
 - One full local run per machine. Loopback port `127.0.0.1:28417` (`PI_TEST_GATE_PORT`); OS frees port on holder death, no lock file.
 - Holder replies one JSON line: tool, PID, test process group, worktree, start time. Untrusted: size/time limited, validated, control chars removed.
 - Refusals → warn, run without slot: port owned by another program; no reply after 3 tries (~5 s each); listening not allowed. Connection refused/reset/closed with no data = holder just ended, retry.
-- Wait limits: same holder 30 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`), total 2 h (`PI_TEST_GATE_TOTAL_LIMIT_MS`). Limit restarts when holder changes. Status line at once and every 30 s.
+- Wait limits: same holder 60 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`, 3600000), total 3 h (`PI_TEST_GATE_TOTAL_LIMIT_MS`, 10800000). Limit restarts when holder changes. Status line at once and every 30 s.
 - Holder death (`kill -9`): watchdog kills tests; new run waits ≤ 10 s for old process group to stop, only checks liveness. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`.
 
 Calm wait (`waitForCalm`):
@@ -174,6 +174,7 @@ Load record (`scripts/lib/machine-load.mjs`, `test-results/host-load.json`):
 - Overloaded limits: macOS memory pressure level ≥ 2; Linux memory PSI `some avg10` ≥ 10%; Linux CPU PSI `some avg10` ≥ 60%; macOS CPU used outside run ≥ 25% of cores; sample timer ≥ 500 ms late.
 - CPU busy % never overloads alone; recorded only.
 - Run deletes old reports + `outside-errors.json` first, enables reports via `PI_TEST_REPORT=1`.
+- `scripts/vitest-outside-errors.mjs` also moves reports of vitest runs started by tests to `os.tmpdir()/pi-nested-reports-<pid>`; own reports never overwritten by inner run.
 - After failure, per failed file compare samples in its time range, widened one sample: overloaded / not overloaded / unknown.
 - `[test-run]` log lines (stderr/stdout) after red run: `<file> (<start> to <end>): the machine was overloaded while this file ran: <reasons>`; or `the machine was not overloaded while this file ran`; or `machine load while this file ran is unknown`. States load, not cause.
 
@@ -283,7 +284,7 @@ Evidence of what a run skipped:
 - `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, trigger-only skips, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
 - Artifact `test-selection`: `selection.json` — file→layer map, shard assignment, `realProcess`, `ciScenariosFiles`. 14-day retention.
 - Per-job vitest JSON reports: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`, `vitest-report-stress`. Uploaded `if: always()` — red run keeps its report. `overwrite: true` so a second attempt does not fail on an existing artifact name.
-- PR rerun records: `rerun-record-unit-<n>-attempt-<a>` (90 days) — `incomplete` then `complete`, newest attempt wins. `host-load-unit-<n>-attempt-<a>` (14 days) — `test-results/host-load.json`. See Pull request rerun-once.
+- PR rerun records: `rerun-record-unit-<n>-attempt-<a>` (90 days) — `incomplete` then `complete`, newest attempt wins. `host-load-unit-<n>-attempt-<a>` (14 days) — `test-results/host-load.json`. See PR rerun-once.
 
 ## Nightly safety net
 

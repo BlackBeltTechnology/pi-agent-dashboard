@@ -13,7 +13,7 @@ See `proposal.md` for the motivation. Facts that shape the design:
 - When the diff cannot be resolved, the selector still writes `enumerated: true` with an empty `changed` list; only `base: null` shows it (`scripts/select-affected-tests.mjs`, `main`).
 - `ci-result` sees one result for the whole `unit` matrix, not one per shard (`scripts/test-selection/check-result.mjs`).
 - `ci-affected-selection-contract.test.ts` requires every job to be in `ci-result` and forbids `continue-on-error` on a job. On a step it is allowed.
-- A full `npm test` took about 13 minutes when last measured (archived change `speed-up-vitest-suite`).
+- A full `npm test` took about 13 minutes when last measured (archived change `speed-up-vitest-suite`). During this change it took about 30 minutes locally, because the real CodeQL test runs where CodeQL is installed.
 - pi's bash tool aborts a command with `SIGKILL` on the shell's process group.
 
 ## Decisions
@@ -44,10 +44,10 @@ A detached process whose parent has already ended can still escape, as it can to
 
 | Wait for | Condition | Limit | Then |
 |---|---|---|---|
-| Slot | another full run holds it | 30 min for the same holder, 2 h in total | run with a warning |
+| Slot | another full run holds it | 60 min for the same holder, 3 h in total | run with a warning |
 | Calm machine | CPU busy 80% or more over 3 s, or memory pressure too high (decision 3) | 3 min | run with a warning |
 
-The limit restarts when the holder changes, so a queue keeps moving. A fixed limit from the start would make several waiting runs give up at the same moment and start together. 30 minutes for one holder is more than twice a normal run, so that holder is probably stuck.
+The limit restarts when the holder changes, so a queue keeps moving. A fixed limit from the start would make several waiting runs give up at the same moment and start together. 60 minutes for one holder is about twice a full run on this machine (see the results below), so that holder is probably stuck.
 
 The slot is taken before the calm-machine wait, so two waiting runs do not start together when the machine calms down. A status line appears at once and every 30 s, so an agent does not think the command hangs. Swap use is not a signal: this machine had 94% of its swap in use while the kernel reported normal pressure.
 
@@ -106,6 +106,8 @@ So a test that skips or disappears on the rerun leaves the shard red.
 Each shard uploads the record twice: marked `incomplete` before its tests start, and complete at the end. `ci-result` reads the newest attempt of each shard and fails on a missing, unreadable or incomplete record. So neither a lost upload nor an older attempt can pass for a clean shard, while a green shard that was not re-run keeps its valid record. The attempt number keeps the records of earlier attempts, for 90 days. Someone can still re-run a workflow by hand until it is green, as today, but the earlier failures stay on record. The other uploads in `ci.yml` get `overwrite: true`, as in `nightly-tests.yml`, so a second attempt does not fail on an artifact name that exists.
 
 Four shards could each excuse 3 files, so `ci-result` adds them up and fails above 3.
+
+Some tests start Vitest themselves. That inner run inherits the report settings, so the reporter below gives it a folder of its own. Otherwise, after a crash of the main run, a fixture's report could be judged instead.
 
 Vitest's JSON report has no errors raised outside tests. A small reporter writes that count when the run ends; without it, a rerun could drop such an error. If Vitest crashes first, there is no count and no rerun.
 
@@ -188,4 +190,5 @@ The list of levels stays as it is, because `plan-proposal` and the pipeline conf
 
 ## Results recorded during implementation
 
+- **Queue of three worktrees, first attempt (task 2.12).** Both waiting runs named the holder at once and waited. The holder needed more than 36 minutes, with a CodeQL analysis and another suite running beside it, so with the original 30 minute limit both waiting runs gave up at the same moment and started together. The owner raised the limits to 60 minutes and 3 hours (2026-12-26).
 - **Skill trial (task 5.7).** Two agents (`@fast`) wrote a test for the same background job. Without the skill, the "nothing happens" case slept 100 ms before its check. With the skill, it waited for a later marker job, and every wait had an explicit limit. Both files passed 10 of 10 rounds with 2 CPU-bound processes per core. So the trial shows the rule being followed, not a difference in failure rate. Both agents may also have seen a compressed snapshot of the parent session, so the comparison is not a clean experiment.

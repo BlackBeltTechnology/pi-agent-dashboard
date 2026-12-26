@@ -244,6 +244,10 @@ describe("stable-tests (E32)", () => {
     for (const w of ["waits", "timers", "process", "files", "ports", "parallel"]) expect(description, w).toContain(w);
   });
 
+  it("keeps its description within the repository budget of 400 characters", () => {
+    expect(description.replace(/^description: '|'$/g, "").length).toBeLessThanOrEqual(400);
+  });
+
   it("sends an existing failure to systematic-debugging", () => {
     expect(description).toContain("systematic-debugging");
     expect(slice(t, "**Existing failure?**", "\n## ")).toContain("systematic-debugging");

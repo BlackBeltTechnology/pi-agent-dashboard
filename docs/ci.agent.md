@@ -42,10 +42,11 @@ Pull-only condensed map. Source: docs/ci.md.
 
 - `scripts/test-run.mjs`: wraps `npm test` locally / unit shards; exit code unchanged.
 - Slot `127.0.0.1:28417` (`PI_TEST_GATE_PORT`); no lock file. Holder line untrusted. Foreign port / 3 silent replies / listen denied → warn, run without slot.
-- Wait ≤30 min same holder (`PI_TEST_GATE_HOLDER_LIMIT_MS`), 2 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`); status every 30 s.
+- Wait ≤60 min same holder (`PI_TEST_GATE_HOLDER_LIMIT_MS`, 3600000), 3 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`, 10800000); status every 30 s.
 - Calm wait ≤3 min (`PI_TEST_GATE_CALM_LIMIT_MS`): CPU ≥80% over 3 s or memory pressure high (macOS level ≥2; Linux PSI `some avg10` ≥10%).
 - `CI`, `PI_TEST_GATE=off`, nested `PI_TEST_RUNNER_ACTIVE` skip slot+calm. `test:stress` takes slot, skips calm.
 - `test-results/host-load.json`: 2 s samples; `null` = unmeasured; overload limits memory/cpu PSI/cores outside/timer late; CPU busy never alone.
+- `scripts/vitest-outside-errors.mjs` moves reports of vitest runs started by tests to `os.tmpdir()/pi-nested-reports-<pid>`; own reports never overwritten by inner run.
 - `[test-run]` lines after failure: per failed file overloaded / not overloaded / unknown; states load, not cause.
 
 ## Stress check

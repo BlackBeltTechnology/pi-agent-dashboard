@@ -46,7 +46,10 @@ describe("E8: report switch of both vitest configs", () => {
     const report = Boolean(env.CI || env.PI_TEST_REPORT);
     expect(main.json).toBe(report ? path.join(ROOT, "test-results", "vitest.json") : undefined);
     expect(realProcess.json).toBe(report ? path.join(ROOT, "test-results", "vitest-real-process.json") : undefined);
-    for (const config of [main, realProcess]) expect(config.names.includes("json")).toBe(report);
+    for (const config of [main, realProcess]) {
+      expect(config.names.includes("json")).toBe(report);
+      expect(config.names.some((n) => n.endsWith("vitest-outside-errors.mjs"))).toBe(report);
+    }
     expect([main.retry, realProcess.retry]).toEqual([0, env.CI ? 1 : 0]);
     if (!env.CI) {
       expect(own.console).toBe(env.AI_AGENT ? "agent" : "default");

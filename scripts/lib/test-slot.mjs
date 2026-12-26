@@ -22,8 +22,8 @@ export const positive = (value, fallback) => (Number(value) > 0 ? Number(value) 
 export const gateSettings = (env) => ({
   port: positive(env.PI_TEST_GATE_PORT, PORT),
   replyMs: positive(env.PI_TEST_GATE_REPLY_MS, 5000),
-  holderLimitMs: positive(env.PI_TEST_GATE_HOLDER_LIMIT_MS, 30 * 60_000),
-  totalLimitMs: positive(env.PI_TEST_GATE_TOTAL_LIMIT_MS, 2 * 60 * 60_000),
+  holderLimitMs: positive(env.PI_TEST_GATE_HOLDER_LIMIT_MS, 60 * 60_000),
+  totalLimitMs: positive(env.PI_TEST_GATE_TOTAL_LIMIT_MS, 3 * 60 * 60_000),
   calmLimitMs: positive(env.PI_TEST_GATE_CALM_LIMIT_MS, 3 * 60_000),
   measureMs: positive(env.PI_TEST_GATE_MEASURE_MS, 3000),
   stopGraceMs: positive(env.PI_TEST_STOP_GRACE_MS, 10_000),
