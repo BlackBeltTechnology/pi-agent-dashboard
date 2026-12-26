@@ -174,7 +174,7 @@ export const FEATURES: FeatureNode[] = [
   {
     id: "self-improvement-memory", title: "Self-improvement memory", category: "openspec-packages",
     specs: ["self-improvement-memory", "self-improvement-memory-plugin", "self-improvement-observation"],
-    blurb: "Keeps a log of problems agents hit while editing their own setup, so the next session learns from them.",
+    blurb: "Keeps the notes agents leave when they change their own instructions, and shows which of those fixes worked.",
     shots: [
       {
         name: "self-improvement-memory-problems", kind: "view", route: folder("sim"), ready: { testid: "sim-page" },
@@ -182,7 +182,7 @@ export const FEATURES: FeatureNode[] = [
       },
       {
         name: "self-improvement-memory-settings", kind: "view", route: folder("sim"), ready: { testid: "sim-page" },
-        setup: [{ click: { testid: "sim-tab-settings" } }, { settle: 500 }], viewports: ["desktop"], plugin: "sim-plugin",
+        setup: [{ click: { testid: "sim-settings-open" } }, { settle: 500 }], viewports: ["desktop"], plugin: "sim-plugin",
       },
     ],
   },

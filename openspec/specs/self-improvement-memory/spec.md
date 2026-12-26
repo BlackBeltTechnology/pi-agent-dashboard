@@ -91,12 +91,12 @@ A record call SHALL require at least one prediction (a failure signature or an o
 
 ### Requirement: Model-facing tool hidden until a harness edit
 
-The system SHALL expose one model-facing tool with a record action and a read-only view action. The tool SHALL NOT be in a session's active tool set until that session makes a harness edit.
+The system SHALL expose one model-facing tool with a record action and a read-only view action. The tool SHALL NOT be in a session's active tool set until that session makes a harness edit. A session that the user started from the dashboard to check or retry one fix SHALL additionally have one tool limited to that task; no other session SHALL have it.
 
 #### Scenario: Ordinary session never sees the tool
 
-- **WHEN** a session runs to completion without editing any harness path
-- **THEN** the tool SHALL never appear in the session's active tools
+- **WHEN** a session that was not started to check or retry a fix runs to completion without editing any harness path
+- **THEN** neither tool SHALL ever appear in the session's active tools
 
 #### Scenario: Tool appears after a harness edit
 
@@ -112,6 +112,11 @@ The system SHALL expose one model-facing tool with a record action and a read-on
 
 - **WHEN** the agent calls the tool with the view action and a problem id
 - **THEN** the result SHALL contain that problem's name and every attempt, with withheld attempts shown only as placeholders (id, date, reason) without their content
+
+#### Scenario: Check session cannot record
+
+- **WHEN** a check session is running
+- **THEN** the record action SHALL NOT be available to it
 
 ### Requirement: Problems with the same name are one problem
 
@@ -178,11 +183,11 @@ The system SHALL classify successful edit or write tool calls and skill-manageme
 
 ### Requirement: Delivery only to harness-editing sessions
 
-The system SHALL deliver a scope's memory to a session only after that session makes a harness edit in that scope, at most once per scope between session start or compaction boundaries. Sessions without harness edits SHALL receive no SIM content.
+The system SHALL deliver a scope's memory to a session only after that session makes a harness edit in that scope, at most once per scope between session start or compaction boundaries. Sessions without harness edits SHALL receive no SIM content. A session that the user started from the dashboard to check or retry one fix SHALL additionally be able to read that one note; this SHALL NOT count as delivery of the scope's memory.
 
 #### Scenario: Ordinary session receives nothing
 
-- **WHEN** a session runs to completion without editing any harness path
+- **WHEN** a session that was not started to check or retry a fix runs to completion without editing any harness path
 - **THEN** no SIM content SHALL be added to its context
 
 #### Scenario: Delivered once per epoch
@@ -230,6 +235,16 @@ The system SHALL deliver a scope's memory to a session only after that session m
 
 - **WHEN** the turn carrying a queued SIM delivery is aborted before the delivery reaches the transcript and the session then makes another project harness edit
 - **THEN** project SIM content SHALL be delivered
+
+#### Scenario: Finished check session is ordinary
+
+- **WHEN** a user resumes a finished check session and it edits a project harness file
+- **THEN** it SHALL be treated like any other session
+
+#### Scenario: Check session sees one note only
+
+- **WHEN** a check session reads its task
+- **THEN** it SHALL receive the checked note and no other stored note
 
 ### Requirement: Delivery content and budget
 
@@ -312,3 +327,42 @@ Record calls whose text contains prompt-injection markers, secrets, or absolute 
 
 - **WHEN** an attempt was recorded after a web search in the same session and is not reviewed
 - **THEN** that attempt SHALL be omitted from delivered content
+
+### Requirement: A web-derived attempt can be kept from agents
+
+A user SHALL be able to decide that a web-derived attempt is not shared. The decision SHALL be stored with the scope's records and SHALL keep the attempt out of every delivery. The latest of an approval and a refusal SHALL be effective.
+
+#### Scenario: Refused attempt is never delivered
+
+- **WHEN** the user keeps a web-derived attempt from agents and a session later edits a harness file in that scope
+- **THEN** the delivered memory SHALL NOT contain that attempt's text
+
+#### Scenario: Decision can be changed
+
+- **WHEN** a refused attempt that passes the content screen is approved later
+- **THEN** it SHALL be included in later deliveries
+
+#### Scenario: Older reader stays safe
+
+- **WHEN** a version that doesn't know the refusal reads the records of an attempt that was never approved
+- **THEN** it SHALL still withhold the attempt
+
+### Requirement: Suggesting a result is limited to check sessions
+
+An agent SHALL be able to suggest a result only in a session started to check one prediction, and only for that prediction. A suggestion SHALL be machine-local, SHALL pass the content screen, and SHALL NOT change the prediction's outcome.
+
+#### Scenario: Nested agent process cannot suggest
+
+- **WHEN** a check session starts another agent process from its shell, also by continuing the latest session
+- **THEN** that process SHALL NOT be able to suggest a result
+
+#### Scenario: Suggestion leaves records unchanged
+
+- **WHEN** a check session suggests that a fix didn't work
+- **THEN** the prediction's effective outcome SHALL be unchanged
+- **AND** no file in the repository SHALL be created or modified by storing the suggestion
+
+#### Scenario: Suggestion with a secret is refused
+
+- **WHEN** a suggested reason contains an API key
+- **THEN** the suggestion SHALL be refused and nothing SHALL be stored

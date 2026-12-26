@@ -14,7 +14,10 @@
  *   active = a `sim-active` entry on `getBranch()`; webSeen = a web-tool call
  *   on `getBranch()`.
  *
- * See change: add-self-improvement-memory.
+ * - A session started from the SIM page to check or retry one fix has `sim_job` (`job-tool.ts`). While a
+ *   check runs, `sim` stays inactive and nothing is delivered; a retry's first record joins the job's problem.
+ *
+ * See change: add-self-improvement-memory, redesign-sim-page-and-agent-checks.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,7 +26,7 @@ import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { createAttempt, type RecordInput, SimError } from "./core/attempt.js";
-import { type Classified, classifyHarnessEdit } from "./core/classify.js";
+import { type Classified, classifyFile, classifyHarnessEdit } from "./core/classify.js";
 import { loadGlobalConfig } from "./core/config.js";
 import { buildDelivery } from "./core/delivery.js";
 import { draftKey, resolveDrafts, writeDraft } from "./core/drafts.js";
@@ -33,6 +36,7 @@ import { loadContentScanner } from "./core/screen.js";
 import { signatureFrequency } from "./core/signature-index.js";
 import type { Provenance, Scope } from "./core/types.js";
 import { renderView } from "./core/view.js";
+import { createJobSession } from "./job-tool.js";
 
 export const SIM_CONTEXT = "sim-context";
 export const SIM_ACTIVE = "sim-active";
@@ -149,6 +153,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
   let delivered = new Set<string>();
   const pending = new Set<string>();
   void loadContentScanner();
+  const jobs = createJobSession(pi, agent);
 
   const recompute = (ctx: Ctx): void => {
     try {
@@ -180,6 +185,17 @@ export default function simExtension(piApi: ExtensionAPI): void {
     sessionId: sessionId(ctx),
     piVersion: piVersion(),
   });
+
+  /** The job's problem for a retry's first record of files in the job's checkout (global files keep their own). */
+  const retryProblem = (files: unknown, cwd: string): { problem: { id: string } } | undefined => {
+    const job = jobs.openFix();
+    if (!job || !Array.isArray(files) || files.length === 0) return undefined;
+    const own = files.every((f) => {
+      const c = typeof f === "string" ? classifyFile(f.trim(), cwd, agent) : null;
+      return c?.scope === "project" && c.toplevel === job.checkout;
+    });
+    return own ? { problem: { id: job.problemId } } : undefined;
+  };
 
   const onHarnessEdit = (c: Classified, toolName: string, ctx: Ctx): void => {
     const scopeKey = c.scope === "global" ? agent : (c as { toplevel: string }).toplevel;
@@ -229,8 +245,12 @@ export default function simExtension(piApi: ExtensionAPI): void {
     trace("session_start", { reason: (e as { reason?: string })?.reason });
     pending.clear();
     recompute(ctx as unknown as Ctx);
-    if (branchActive((ctx as unknown as Ctx).sessionManager.getBranch())) activate(ctx as unknown as Ctx);
+    const c = ctx as unknown as Ctx;
+    const branch = c.sessionManager.getBranch();
+    jobs.start(c.cwd, sessionId(c), branch);
+    if (branchActive(branch) && !jobs.openCheck()) activate(c);
   });
+  pi.on("agent_start", () => jobs.release());
   pi.on("session_tree", (_e, ctx) => recompute(ctx as unknown as Ctx));
   pi.on("session_compact", (_e, ctx) => recompute(ctx as unknown as Ctx));
   pi.on("agent_end", (_e, ctx) => {
@@ -250,7 +270,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
     } catch {
       classified = null;
     }
-    if (classified) onHarnessEdit(classified, e.toolName, c);
+    if (classified && !jobs.openCheck()) onHarnessEdit(classified, e.toolName, c);
   });
 
   pi.registerTool({
@@ -294,8 +314,9 @@ export default function simExtension(piApi: ExtensionAPI): void {
       const cfg = loadGlobalConfig(agent);
       const web = branchWebSeen(branch, cfg.webTools);
       const pkey = projectKey(c.cwd);
+      const retryOf = retryProblem(input.files, c.cwd);
       try {
-        const res = createAttempt(input as RecordInput, {
+        const res = createAttempt({ ...input, ...retryOf } as RecordInput, {
           cwd: c.cwd,
           agentDir: agent,
           homeDir: homedir(),
@@ -303,6 +324,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
           provenance: baseProvenance(c),
           signatureFrequency: (sig) => signatureFrequency(agent, pkey, sig, cfg.windowN),
         });
+        jobs.recorded(retryOf && res.attempt.id);
         const key = draftKey(res.scope, res.scope === "project" ? gitInfo(c.cwd)?.toplevel : null);
         const linked = resolveDrafts(agent, key, sessionId(c), res.attempt.files);
         const lines = [

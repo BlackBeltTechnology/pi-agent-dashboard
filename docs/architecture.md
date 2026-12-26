@@ -1902,6 +1902,49 @@ Log per worktree spawn:
 
 - See change: add-plugin-spawn-worktree.
 
+### Self-Improvement Memory: agent checks and sharing decisions (`redesign-sim-page-and-agent-checks`)
+
+Code: `packages/sim-extension/src/core/store.ts`, `problems.ts`, `grouping.ts`, `jobs.ts`, `origin.ts`, `job-instructions.ts`, `packages/sim-extension/src/job-tool.ts`, `packages/sim-plugin/src/server/agent-jobs.ts`.
+
+**D1. "Don't share" = new value of existing review event.**
+- Context: decision travels in shared records; older installs read them.
+- Choice: `{ type: "review", attempt, decision: "decline" }`; greatest review id per attempt wins.
+- New review id > every known review id of same attempt (`newEventIdAfter`), unknown-decision reviews included.
+- `decline` refused for non-web-derived attempt; review events affect web-derived attempts only.
+- `reviewed` = latest decision is `approve`; decline alone never counts as reviewed.
+- Failed content screen wins over every review event (`withheldKind: "screen"`).
+- Unknown decision counts unreadable, takes part in order; after approval withholds attempt.
+- Old reader rejects unknown `decision`, counts file unreadable, keeps note withheld (safe direction).
+- Rejected: new event type; machine-local flag.
+- Limit: approve then decline → old reader sees approval, delivers; checkout without decline file same.
+
+**D2. Agent suggests; only user writes a result.**
+- Context: outcomes never come from model; check runs command in ordinary session log.
+- Choice: agent answer = machine-local suggestion. User accept writes ordinary `manual-outcome` or `revert` event.
+- Observer skips check sessions for oracle runs and recurrence windows.
+- Rejected: count the check's own run (ignored suggestion would still become result); parse last message (fragile).
+- Limit: check runs `bash` as user; no enforced sandbox. Forged suggestion still needs user click.
+
+**D3. One job dir carries all session state.**
+- Context: `sim` inactive until harness edit; `sim view` flattens/shortens commands and omits problem id; `sim record` writes repo.
+- Choice: `<agent-dir>/sim/state/<project-key>/jobs/<job-id>/`. One writer per file, written once; state = files that exist.
+- Server writes `job.json` (`checkout`, `attempt`, `prediction`, `problemId`, note, exact command, `seenEvents`), `end.json`, `decision.json`.
+- Extension writes `claim.json` (session id + pid), `ready.json`, `suggestion.json`, `recorded.json`.
+- Spawn passes only `extensionConfig: { sim: { job } }` → `PI_EXT_SIM_JOB`; extension deletes env var, claims job, registers `sim_job`, writes `ready.json`.
+- `read` returns job + kind instructions + note as untrusted text; `suggest` once per check, refused after `end.json`/`decision.json`; extension screens, server re-screens on read.
+- Retry: first project-scope `sim record` uses job problem id, writes `recorded.json`. While check job active, `sim` inactive.
+- Reload restores job only when `claim.json` holds same session id + pid; resume, fork, nested process → ordinary session.
+- Rejected: activate `sim` early (exposes `record`, loses exact command); bundled skills (repo skill same name overrides); one shared job file (two writers, no lock).
+- Limit: check session can run commands; permission not a sandbox.
+
+Added after review of 2026-12-26:
+- `end.json` is arbiter: first writer wins; only winner stops run. Every wait checks it before prompt; claim rechecks after claiming.
+- Reload looks like session end (bridge unregisters on both): session end starts 15 s wait (`RELOAD_GRACE_MS`); job ends when session not connected and streaming.
+- Jobs of all worktrees share jobs dir; lock, user events and page compare `job.checkout`.
+- Check session carries `sim-job` entry (`{ job, kind }`); entry written before `ready.json`; reload keeps existing `ready.json`, no second entry.
+- Observer `extractSignals` sets `check: true` for `sim-job` entry of kind `check`, forks included; skips check sessions for oracle runs and recurrence windows.
+- Server restart rebuilds open jobs from `claim.json`; jobs without `end.json` stay locked during 60 s reconnect, then sweep ends unconnected/not-streaming ones.
+
 ### Agent Teams Plugin (`add-agent-teams-core`)
 
 Package `packages/agent-teams-plugin/` (`@blackbelt-technology/pi-dashboard-agent-teams-plugin`). Plugin id `agent-teams` (NOT `team`; `packages/team-plugin` = unrelated persona product). Manifest `priority: 100`. `emits: [agent-teams:mail, agent-teams:team_closed]`.
