@@ -1,6 +1,6 @@
 ---
 name: stable-tests
-description: 'Write tests whose result does not depend on machine speed or on other tests. Use when writing or changing a test that waits, polls, sleeps or uses timers, starts a process, touches real files or ports, or runs in parallel. Triggers: "write a test for this background job", "test this async code", "wait for", "fake timers", "avoid a flaky test". For a test that already fails now and then, use systematic-debugging.'
+description: 'Write tests whose result does not depend on machine speed or on other tests. Use when writing or changing a test that waits, uses timers, starts a process, touches real files or ports, or runs in parallel. Triggers: "write a test for this background job", "test this async code", "fake timers", "avoid a flaky test". For a test that is already flaky, use systematic-debugging.'
 license: MIT
 compatibility: "Any test runner; the examples use TypeScript with vitest-style syntax."
 metadata:

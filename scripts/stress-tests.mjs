@@ -67,7 +67,8 @@ function leaveOut(files) {
 
 /** Changed files that a unit shard runs. Null when the changed files are unknown. */
 function changedUnitFiles(selection) {
-  if (!selection?.base || selection.enumerated === false || !Array.isArray(selection.changed)) return null;
+  if (!selection?.base || selection.enumerated === false) return null;
+  if (!Array.isArray(selection.changed) || !Array.isArray(selection.shards)) return null;
   const collected = new Set(selection.shards.flat());
   const tests = selection.changed.filter((f) => TEST_FILE_RE.test(f));
   const { files, leftOut } = leaveOut(tests.filter((f) => collected.has(f)));

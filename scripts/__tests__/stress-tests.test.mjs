@@ -172,9 +172,12 @@ describe("choosing files in a pull request", () => {
     expect(calls(dir)).toEqual([]);
   });
 
-  it("E26: an unknown base passes with a warning", async () => {
+  it.each([
+    ["an unknown base", { base: null }],
+    ["a selection without shards", { shards: undefined }],
+  ])("E26: %s passes with a warning", async (_name, value) => {
     const dir = project([passed]);
-    const { code, output } = await stress(dir, selection(dir, { base: null })).done;
+    const { code, output } = await stress(dir, selection(dir, value)).done;
     expect(code).toBe(0);
     expect(output).toMatch(/warning: .*no file was tested/);
     expect(calls(dir)).toEqual([]);

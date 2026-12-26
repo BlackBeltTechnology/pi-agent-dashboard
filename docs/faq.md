@@ -5511,7 +5511,7 @@ Machine-wide slot:
 - One full local run per machine. Loopback port `127.0.0.1:28417` (`PI_TEST_GATE_PORT`), freed by OS when holder dies. No lock file.
 - Another program owns port, no reply after 3 tries (~5 s each; `PI_TEST_GATE_REPLY_MS` 5000), or listen denied → warning, run without slot.
 - Wait limit: same holder 30 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`), 2 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`). Limit restarts when holder changes. Status line at once + every 30 s. `PI_TEST_GATE=off` skips wait.
-- Holder dies (`kill -9`): watchdog kills its tests; next run waits ≤ 10 s for old process group to stop (`PI_TEST_STOP_GRACE_MS` 10000).
+- Holder dies (`kill -9`): watchdog kills its tests; next run waits ≤ 10 s for old process group to stop. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`. `PI_TEST_STOP_GRACE_MS` (10000) not this: grace after SIGINT/SIGTERM before `scripts/test-run.mjs` kills own tests.
 
 Calm-machine wait:
 - After slot, before tests. Busy = CPU ≥ 80% over 3 s (`PI_TEST_GATE_MEASURE_MS` 3000) or memory pressure high (macOS level ≥ 2; Linux `/proc/pressure/memory` `some avg10` ≥ 10%).

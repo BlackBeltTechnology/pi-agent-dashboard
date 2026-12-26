@@ -160,14 +160,14 @@ Slot (`scripts/lib/test-slot.mjs`):
 - Holder replies one JSON line: tool, PID, test process group, worktree, start time. Untrusted: size/time limited, validated, control chars removed.
 - Refusals → warn, run without slot: port owned by another program; no reply after 3 tries (~5 s each); listening not allowed. Connection refused/reset/closed with no data = holder just ended, retry.
 - Wait limits: same holder 30 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`), total 2 h (`PI_TEST_GATE_TOTAL_LIMIT_MS`). Limit restarts when holder changes. Status line at once and every 30 s.
-- Holder death (`kill -9`): watchdog kills tests; new run waits ≤ 10 s for old process group to stop, only checks liveness.
+- Holder death (`kill -9`): watchdog kills tests; new run waits ≤ 10 s for old process group to stop, only checks liveness. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`.
 
 Calm wait (`waitForCalm`):
 - After slot, before tests. Busy when CPU ≥ 80% over 3 s (`PI_TEST_GATE_MEASURE_MS` 3000) or memory pressure high (macOS level ≥ 2; Linux `/proc/pressure/memory` `some avg10` ≥ 10%).
 - Limit 3 min (`PI_TEST_GATE_CALM_LIMIT_MS`); then warns and starts.
 - `CI`, `PI_TEST_GATE=off`, nested run (`PI_TEST_RUNNER_ACTIVE`) skip slot + calm wait. Nested run only starts its command, keeps outer reports.
 - `npm run test:stress` takes slot via shared module; skips calm wait.
-- Other env: `PI_TEST_GATE_REPLY_MS` (5000), `PI_TEST_STOP_GRACE_MS` (10000).
+- Other env: `PI_TEST_GATE_REPLY_MS` (5000), `PI_TEST_STOP_GRACE_MS` (10000) — grace after SIGINT/SIGTERM before `scripts/test-run.mjs` kills own tests.
 
 Load record (`scripts/lib/machine-load.mjs`, `test-results/host-load.json`):
 - One sample every 2 s. Missing value stored as `null`, never 0.
