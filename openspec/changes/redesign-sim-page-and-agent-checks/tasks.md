@@ -100,17 +100,17 @@ Blocked by: 4
 
 Blocked by: 3, 4, 5
 
-- [ ] 6.1 Rewrite `packages/docs-site/src/content/docs/openspec-packages/self-improvement-memory.mdx` for the new page, agent checks and retries; verify `pnpm --filter ./packages/docs-site build` passes
-- [ ] 6.2 Update the capture targets in `packages/docs-site/src/features/automation-knowledge.ts` (the settings tab id is gone), re-record the screens; verify `check-frames` and `check-inventory` pass
+- [x] 6.1 Rewrite `packages/docs-site/src/content/docs/openspec-packages/self-improvement-memory.mdx` for the new page, agent checks and retries; verify `pnpm --filter ./packages/docs-site build` passes
+- [x] 6.2 Update the capture targets in `packages/docs-site/src/features/automation-knowledge.ts` (the settings tab id is gone), re-record the screens; verify `check-frames` and `check-inventory` pass
 - [x] 6.3 Delegate the `docs/user-features.md` bullet to DocScribe and map it in `packages/docs-site/src/user-features-map.json`; verify `check-inventory` passes
 - [x] 6.4 Delegate decisions D1, D2 and D3 to DocScribe for `docs/architecture.md`; verify all three are present
-- [ ] 6.5 Update the `README.md` and `AGENTS.md` rows in `packages/sim-plugin` and `packages/sim-extension`; verify `kb dox lint` passes
+- [x] 6.5 Update the `README.md` and `AGENTS.md` rows in `packages/sim-plugin` and `packages/sim-extension`; verify `kb dox lint` passes
 
 ## 7. Integration check
 
 Blocked by: 1, 2, 3, 4, 5, 6
 
 - [ ] 7.1 Run `review-code`, `npm run quality:changed` and `npm test`; verify all pass
-- [ ] 7.2 Check the page by keyboard in Base dark and Base light, and run `node scripts/theme-token-guard.mjs`; verify it reports nothing new
+- [x] 7.2 Check the page by keyboard in Base dark and Base light, and run `node scripts/theme-token-guard.mjs`; verify it reports nothing new
 - [ ] 7.3 Manual check F11 (Fixes are grouped by next step). Input: the page with this repository's records. Action: a person looks at dark, light and one other palette. Judge: next step is clear and the note is easy to read (test-plan: manual-only)
 - [ ] 7.4 Manual check X12 (Agent check on request). Input: an isolated instance with a real model. Action: one check and one retry are run. Judge: the suggestion is sensible; `git status` is unchanged after the check (test-plan: manual-only)
