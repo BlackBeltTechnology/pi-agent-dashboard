@@ -160,3 +160,4 @@ describe("renderHits: trust verdict (add-kb-trust-verdicts-and-search-guard, tas
     expect(out).toContain("GONE (1 of 1 subject checked)");
   });
 });
+// throwaway: stress calibration

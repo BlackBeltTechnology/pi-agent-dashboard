@@ -271,3 +271,4 @@ describe("_buildProviderCatalogue modelsSetByExtension", () => {
     expect(cat.find((c) => c.id === "deepseek")?.modelsSetByExtension).toBeUndefined();
   });
 });
+// throwaway: stress calibration

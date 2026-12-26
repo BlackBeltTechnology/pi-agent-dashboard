@@ -450,3 +450,4 @@ describe("#E51 — replay and live never double-render a compaction", () => {
     expect(ev.event.timestamp).toBe(new Date(T("11")).getTime());
   });
 });
+// throwaway: stress calibration

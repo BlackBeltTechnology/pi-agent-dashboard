@@ -84,3 +84,4 @@ describe("FolderActionsMenu empty groups", () => {
     expect(screen.getByTestId("folder-menu-group-directory")).toBeTruthy();
   });
 });
+// throwaway: stress calibration

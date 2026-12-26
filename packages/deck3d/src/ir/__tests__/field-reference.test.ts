@@ -27,3 +27,4 @@ describe("IR field reference", () => {
     expect(paths).toContain('overrides.nodes["<key>"].shape');
   });
 });
+// throwaway: stress calibration

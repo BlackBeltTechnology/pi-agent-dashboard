@@ -184,3 +184,4 @@ describe("makeServerWatchdog — PID-scoped ownership (X8)", () => {
     expect(onCrash).toHaveBeenCalledTimes(1);
   });
 });
+// throwaway: stress calibration

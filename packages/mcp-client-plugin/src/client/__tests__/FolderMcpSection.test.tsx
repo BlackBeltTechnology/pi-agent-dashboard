@@ -357,3 +357,4 @@ describe("pill colour roles", () => {
     expect(getByTestId("mcp-folder-pill-loading").className).not.toContain("#27272a");
   });
 });
+// throwaway: stress calibration
