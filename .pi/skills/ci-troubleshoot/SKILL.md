@@ -68,9 +68,15 @@ Mode `full` has a reason: a global input (lockfile, root `package.json`, any vit
 
 **`nightly-tests` issue triage.** One open issue, label `nightly-tests`. A red scheduled night is rerun once (failed jobs only) by `nightly-tests-rerun.yml` and an issue now opens only after the rerun also fails (about 80 min later); the first attempt's red run with no issue is a deferral, not a miss. A test under "Passed on rerun (flaky)" failed once and passed on the rerun: a flake to fix, not a regression. An issue titled by `nightly-tests-watchdog.yml` ("rerun not performed or not reported") means the rerun or its report did not happen: open the night's run and read both attempts. The issue is updated each red scheduled night and closed on the first green one. "no report" = a job was cancelled or died (infra), not a pass. "no new commits" = flake or environment. Refreshed shard timings: artifact `test-timings` → copy to `scripts/test-selection/timings.json` by hand.
 
+**Pull request unit shard: flaky warning, or red after a refused rerun.** On pull requests a shard reruns up to 3 failed files once (`scripts/rerun-failed-tests.mjs --pull-request`). Excused: a `flaky:` warning, a row in the job summary, and the first failure in the artifact `rerun-record-unit-<n>-attempt-<a>` (90 days). Refused: the log line `[rerun-failed-tests] not re-running: <reason>` names why (changed file, more than 3 files, environment-gated, error outside a test). `ci-result` fails when more than 3 files were excused in total or when a shard's newest record is missing or incomplete. An excused test is still broken: repair it.
+
+**Was the runner overloaded?** `[test-run]` lines after a failure state it per failed file; the samples are in `host-load-unit-<n>-attempt-<a>` (`host-load.json`). A hint, not a cause.
+
+**`stress` job.** Repeats changed unit test files up to 10 times under CPU and disk load; the summary says "failed N of M rounds". Reproduce with `npm run test:stress -- <files>`, repair with `stable-tests`. To skip: add the label `stress:skip`, then re-run the job (no push needed).
+
 **Unit-test failure → read the `vitest-report-*` artifact FIRST, not the log.**
 Each vitest job uploads its own report on every run (`if: always()`, 14-day retention):
-`vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`.
+`vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`, `vitest-report-stress`.
 
 ```bash
 gh run download <run-id> -p 'vitest-report-*' -D /tmp/vr

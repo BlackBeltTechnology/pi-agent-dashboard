@@ -18,6 +18,11 @@ describe("eng-disciplines wiring", () => {
     expect(pkg.pi.skills).toContain(".pi/skills/scenario-design");
   });
 
+  // change: prevent-flaky-tests (test-plan E31)
+  it("registers stable-tests", () => {
+    expect(pkg.pi.skills).toContain(".pi/skills/stable-tests");
+  });
+
   it.each(pkg.pi.skills as string[])("E11: %s has a SKILL.md", (dir) => {
     expect(existsSync(join(PKG, dir, "SKILL.md"))).toBe(true);
   });
@@ -55,6 +60,7 @@ describe("eng-disciplines wiring", () => {
     const paths = ((entry as { files: { path: string }[] }).files).map((f) => f.path);
     expect(paths).toContain("NOTICE");
     expect(paths).toContain(".pi/skills/reverse-spec-for-rebuild/SKILL.md");
+    expect(paths).toContain(".pi/skills/stable-tests/SKILL.md");
     expect(paths.filter((p) => p.includes("/eval/") || p.includes("src/__tests__"))).toEqual([]);
   });
 

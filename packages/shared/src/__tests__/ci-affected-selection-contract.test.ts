@@ -443,3 +443,85 @@ describe("ci.yml — unit shards host the Blender real suites (E15, Blender half
     expect(steps("unit").find((s) => s.name === "vitest (assigned files)")?.env?.BLENDER_WASM_E2E).toBe("1");
   });
 });
+
+// change: prevent-flaky-tests (design decision 4; test-plan E22)
+describe("ci.yml — pull request rerun of a unit shard (E22)", () => {
+  const list = steps("unit");
+  const tests = list.findIndex((s) => s.name === "vitest (assigned files)");
+  const isRecord = (s: Step) => s.with?.path === "rerun-record.json";
+
+  it("the rerun is in the same step as the tests, after them, and only on pull requests", () => {
+    const lines = (list[tests].run ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+    expect(lines.filter((l) => l.includes("pnpm run test:parallel"))).toEqual([
+      expect.stringMatching(/\|\| code=\$\?$/),
+      expect.stringMatching(/\|\| code=\$\?$/),
+    ]);
+    expect(lines.slice(-2)).toEqual([
+      'if [ "${{ github.event_name }}" != "pull_request" ]; then exit "$code"; fi',
+      'node scripts/rerun-failed-tests.mjs --pull-request --shard ${{ matrix.shard }} --exit-code "$code"',
+    ]);
+    expect(CODE.match(/rerun-failed-tests\.mjs --pull-request/g)).toHaveLength(1);
+  });
+
+  it("uploads an incomplete record before the tests and the final one always after", () => {
+    const uploads = list.flatMap((s, i) => (isRecord(s) ? [i] : []));
+    expect(uploads).toHaveLength(2);
+    expect(uploads[0]).toBeLessThan(tests);
+    expect(uploads[1]).toBeGreaterThan(tests);
+    expect(list[uploads[0] - 1].run).toContain("rerun-failed-tests.mjs --start-record");
+    const condition = "github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'";
+    expect(list[uploads[0]].if).toBe(condition);
+    expect(list[uploads[1]].if).toBe(`always() && ${condition}`);
+    for (const i of uploads) {
+      expect(list[i].with).toMatchObject({
+        name: "rerun-record-unit-${{ matrix.shard }}-attempt-${{ github.run_attempt }}",
+        "retention-days": 90,
+        overwrite: true,
+      });
+      expect(list[i]).not.toHaveProperty("continue-on-error");
+    }
+  });
+
+  it("ci-result reads the records on pull requests, one folder per artifact, and knows the event", () => {
+    const download = steps("ci-result").find((s) => s.with?.pattern === "rerun-record-unit-*");
+    expect(download?.if).toBe("github.event_name == 'pull_request'");
+    expect(download?.with).not.toHaveProperty("merge-multiple");
+    const check = steps("ci-result").find((s) => /check-result\.mjs/.test(s.run ?? ""));
+    expect(check?.run).toContain(`check-result.mjs selection.json ${download?.with?.path}`);
+    expect(check?.env?.EVENT_NAME).toBe("${{ github.event_name }}");
+  });
+});
+
+// change: prevent-flaky-tests (design decision 5; test-plan E30)
+describe("ci.yml — stress check of changed unit tests (E30)", () => {
+  const job = CI.jobs.stress as Job & { permissions?: Record<string, string> };
+
+  it("runs only on pull requests, reports to ci-result, and ends within 25 minutes", () => {
+    expect(job.if).toBe("github.event_name == 'pull_request'");
+    expect(needsOf("stress")).toEqual(["select"]);
+    expect(needsOf("ci-result")).toContain("stress");
+    expect(job["timeout-minutes"]).toBe(25);
+    expect(job).not.toHaveProperty("continue-on-error");
+    for (const s of steps("stress")) expect(s).not.toHaveProperty("continue-on-error");
+  });
+
+  it("may read the code and the pull request, nothing else; only the planning step gets the token", () => {
+    expect(job.permissions).toEqual({ contents: "read", "pull-requests": "read" });
+    const withToken = steps("stress").filter((s) => JSON.stringify(s).includes("github.token"));
+    expect(withToken.map((s) => s.id)).toEqual(["plan"]);
+    expect(withToken[0].env?.PR_NUMBER).toBe("${{ github.event.pull_request.number }}");
+  });
+
+  it("decides first, then runs, and uploads the vitest reports in any case", () => {
+    const list = steps("stress");
+    const plan = list.findIndex((s) => s.id === "plan");
+    expect(list[plan].run).toBe("node scripts/stress-tests.mjs --plan --selection selection.json");
+    expect(list[plan]).not.toHaveProperty("if");
+    for (const s of list.slice(plan + 1)) expect(s.if).toContain("steps.plan.outputs.work == 'true'");
+    expect(runs("stress")).toMatch(/node scripts\/stress-tests\.mjs (--report-only )?--selection selection\.json\n?$/);
+    const upload = list.at(-1);
+    expect(upload?.uses).toMatch(/^actions\/upload-artifact@/);
+    expect(upload?.if).toMatch(/^always\(\)/);
+    expect(upload?.with).toMatchObject({ name: "vitest-report-stress", path: "test-results/stress" });
+  });
+});

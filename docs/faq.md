@@ -5502,3 +5502,43 @@ See change: add-welcome-tutorial.
 `npm run screenshots` is unrelated. It runs `npm --prefix site run shots` (marketing-site driver).
 
 See change: add-welcome-tutorial.
+
+## npm test waits before it starts — why and what limits apply?
+
+`npm test` runs through `scripts/test-run.mjs`. Local runs wait, never change exit code. `CI`, `PI_TEST_GATE=off`, nested `PI_TEST_RUNNER_ACTIVE=1` skip waits.
+
+Machine-wide slot:
+- One full local run per machine. Loopback port `127.0.0.1:28417` (`PI_TEST_GATE_PORT`), freed by OS when holder dies. No lock file.
+- Another program owns port, no reply after 3 tries (~5 s each; `PI_TEST_GATE_REPLY_MS` 5000), or listen denied → warning, run without slot.
+- Wait limit: same holder 60 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`, 3600000), 3 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`, 10800000). Limit restarts when holder changes. Status line at once + every 30 s. `PI_TEST_GATE=off` skips wait.
+- Holder dies (`kill -9`): watchdog kills its tests; next run waits ≤ 10 s for old process group to stop. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`. `PI_TEST_STOP_GRACE_MS` (10000) not this: grace after SIGINT/SIGTERM before `scripts/test-run.mjs` kills own tests.
+
+Calm-machine wait:
+- After slot, before tests. Busy = CPU ≥ 80% over 3 s (`PI_TEST_GATE_MEASURE_MS` 3000) or memory pressure high (macOS level ≥ 2; Linux `/proc/pressure/memory` `some avg10` ≥ 10%).
+- Limit 3 min (`PI_TEST_GATE_CALM_LIMIT_MS`); then warns and starts.
+- High CPU alone in samples never overloads: jobs here spawn 2×cores CPU workers + disk writer.
+
+After failure, `[test-run]` lines:
+- Per failed file, test time range + one of: machine overloaded (with sampled reason), not overloaded, load unknown.
+- Compare samples inside file time range, widened one sample. States load only, never cause.
+- Record saved to `test-results/host-load.json` and uploaded on CI as `host-load-unit-<n>-attempt-<a>` (14 days).
+
+## flaky warning on a pull request — what it means and what to do?
+
+`::warning file=<file>::flaky: <file> failed, then passed on a rerun`. Job summary table lists file, first failure message, machine load.
+
+What happened:
+- `ci.yml` unit shard reran failed files once, whole files, same step + env, pull requests only.
+- Allowed: ≤ 3 failed files in shard, none in `selection.changed` or `scripts/test-selection/env-gated.json`, PR does not edit `env-gated.json`, zero errors outside tests, selection known.
+- Rerun must: exit 0; every requested file `passed`; ≥ 1 test passed per file; every first-run passed/failed test (by full name + count) passed on rerun; zero outside-test errors on rerun. Otherwise shard stays red.
+- Max 3 excused files per shard; `ci-result` sums shards, fails above 3 total.
+- Records: `rerun-record-unit-<n>-attempt-<a>` (`incomplete` before tests, `complete` after, 90 days; newest attempt per shard counts). `ci-result` fails on missing, unreadable, or `incomplete` record.
+- `scripts/vitest-outside-errors.mjs` moves reports of vitest runs started by tests to `os.tmpdir()/pi-nested-reports-<pid>`; own reports never overwritten by inner run.
+- Rerun can still excuse a real fault in an unchanged test (PR race or shared-file disturbance). Nightly runs full suite.
+
+What to do:
+- Do not ignore or dismiss. Repair cause with `systematic-debugging` + `stable-tests` skills. Do not add retries/sleeps/timeouts as a "fix".
+- Reproduce under load: `npm run test:stress -- <files>`. Takes machine-wide slot, skips calm wait. Runs 1 round without load then up to 10 under CPU + disk load, 10 min limit. Failure exits 1; fewer than 3 completed rounds with no failure warns.
+- CI `stress` job runs changed unit files on every PR: 1 round without load + up to 10 under load, 10 min cap, `timeout-minutes: 25`. Runs `--report-only` until calibrated (warnings, exit 0).
+- Skip CI stress check for a PR: add label `stress:skip`, then re-run the `stress` job. Label read live from PR API; unreadable label = check runs.
+- Calibration before `--report-only` removed: 30 stable test files pass all rounds in 3 separate CI runs + 500 ms wait fixture fails.

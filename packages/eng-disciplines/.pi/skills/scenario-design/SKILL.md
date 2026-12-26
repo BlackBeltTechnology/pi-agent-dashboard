@@ -33,8 +33,9 @@ flowchart LR
 Rule (from spec-coding edge-case practice): **if any slot is a verb without a
 noun, or an adjective instead of a number, the slot is unfillable → spec gap.**
 "Handles errors gracefully" is not a Triple. "POST /api/restart while server
-already restarting (input) → second caller (trigger) → receives 409 within
-500ms, no second orchestrator spawned (observable)" is.
+already restarting (input) → second caller (trigger) → receives 409, and after
+the first restart has completed exactly one orchestrator was spawned
+(observable)" is.
 
 **Stance: falsify, don't confirm.** For each requirement, the job is to find the
 input+trigger that makes the observable *wrong*. Happy path is table stakes;
@@ -81,6 +82,11 @@ For each requirement, walk its technique and try to emit one or more Triples.
   (event fired in a state that shouldn't accept it).
 - **Async/convergence**: assert the eventual invariant and the intermediate
   states, never "element is visible after N ms".
+- **Anything that finishes later** (background work, process, timer, file,
+  network): name the observable signal the test waits for: a state, event, output
+  line or file. A fixed time is never the signal. For something that must *not*
+  happen, name the later event after which its absence is checked. If the spec
+  offers no signal, that is a gap.
 - **Performance**: state the workload, the metric (p95/p99/RSS), the threshold,
   and the measurement window. No threshold in spec → gap.
 - **Fault injection**: for each dependency, a delay Triple and an abort Triple;
@@ -134,9 +140,12 @@ project lacks.
 | pure logic / boundary / decision table / pure state | the fast in-process unit tier |
 | process / install / spawn / multi-OS runtime | the process/CLI smoke tier (NO rendered-UI asserts) |
 | rendered UI / WS-driven view / convergence / quirk | the browser/e2e tier |
-| micro perf (fn-level) | the unit tier, timed |
-| process/load perf, soak | the smoke tier (or a dedicated perf harness) |
+| micro perf (fn-level), memory | a non-blocking performance lane, never a blocking unit test |
+| process/load perf, soak | a non-blocking performance lane or perf harness |
 | aesthetics / hardware / "feels right" / subjective | `manual-only` → no fold, no test task (disposition=manual-only, level —) |
+
+A project with no such lane gets a "New infra needed" entry, not a timed test in
+a blocking level.
 
 Keep the rendered-UI-vs-smoke boundary sacred: a UI-visible assertion never
 lives in a process/CLI smoke row.
@@ -155,12 +164,15 @@ lives in a process/CLI smoke row.
 >    │  / multi-OS runtime        │            (NO rendered-UI asserts)       │
 >    │ rendered UI / WS-driven    │ L3 e2e   → tests/e2e/*.spec.ts            │
 >    │  view / convergence / quirk│   (Playwright vs docker harness port †)   │
->    │ micro perf (fn-level)      │ L1 unit (timed)                           │
->    │ process/load perf, soak    │ L2 smoke (or dedicated harness)           │
+>    │ micro perf, memory         │ L1, file *.budget.test.ts (nightly lane)  │
+>    │ process/load perf, soak    │ L1, file *.budget.test.ts (nightly lane)  │
 >    │ aesthetics / hardware /    │ manual-only → no fold, no test task       │
 >    │  "feels right" / subjective │   (disposition=manual-only, level —)      │
 >    └────────────────────────────┴──────────────────────────────────────────┘
 > ```
+>
+> A `*.budget.test.ts` file keeps level `L1`, but its name alone keeps it out of
+> every blocking run; name the file in the row.
 >
 > † The docker e2e harness port is NOT a fixed `:18000` — `docker/test-up.sh`
 > hash-derives a free port per worktree and records it in `.pi-test-harness.json`

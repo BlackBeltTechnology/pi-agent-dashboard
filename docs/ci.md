@@ -14,6 +14,7 @@ flowchart TD
   u2["unit 2/4"]
   u3["unit 3/4"]
   u4["unit 4/4"]
+  st["stress — PR only"]
   rp["real-process — gated by has_real_process"]
   sc["ci-scenarios — gated by ci_scenarios"]
   dp["docker-plugin-load"]
@@ -24,6 +25,7 @@ flowchart TD
   select --> u2
   select --> u3
   select --> u4
+  select --> st
   select --> rp
   select --> sc
   select -->|os_pool| um
@@ -33,6 +35,7 @@ flowchart TD
   u2 --> res
   u3 --> res
   u4 --> res
+  st --> res
   rp --> res
   sc --> res
   dp --> res
@@ -44,7 +47,7 @@ Jobs:
 
 - `select` — runs `scripts/select-affected-tests.mjs`. Writes `selection.json`. Outputs `mode`, `has_real_process`, `ci_scenarios`. Uploads artifact `test-selection`.
 - `ci` — guards, lint, typecheck, Biome, build. No tests.
-- `unit` — vitest, 4 shards. Matrix `[1, 2, 3, 4]`. `SHARD_COUNT = 4` exported from `scripts/test-selection/decide.mjs`. Matrix length must equal `SHARD_COUNT`.
+- `unit` — vitest, 4 shards. Matrix `[1, 2, 3, 4]`. `SHARD_COUNT = 4` exported from `scripts/test-selection/decide.mjs`. Matrix length must equal `SHARD_COUNT`. Runs `node scripts/test-run.mjs pnpm run test:parallel …`: local slot/load gate, machine-load record. Pull requests rerun failed unchanged files once — see Pull request rerun-once.
   - `PLUGIN_BOUNDARY_BASE` — `pull_request` only. Set to the merge commit's first parent SHA (base snapshot of the checked-out tree, never the moving base tip) when shard `assigned.txt` names `plugin-boundary-real-tree.test.mjs` or selection not enumerated. Step: parent 1 read via `git cat-file -p HEAD`, `git fetch --depth=1 origin <sha>`. Wrapper reads `<ref>:scripts/plugin-boundary-allowlist.json` → `--debt-base`. Read fails → run fails (fail closed). Unset (local, push, nightly) → debt comparison skipped.
   - `PLUGIN_BOUNDARY_STRICT` — `1` → gate `--strict`. `ci.yml`: `push` only (develop). `nightly-tests.yml`: always.
   - Expected RED: develop push + nightly while `fix` debt rows remain (intended, D1). Rollback: drop the `PLUGIN_BOUNDARY_STRICT` env lines.
@@ -55,7 +58,8 @@ Jobs:
   - `unit-windows` vitest runs under `scripts/test-selection/with-deadline.mjs 20`. Past 20 min: prints process list, kills tree, exits 124. Reason: job killed by own `timeout-minutes` loses its log. See change: fix-ci-hang-and-e95.
 - Pytest quick tiers run inside `unit` shards as vitest wrappers (see Durable decisions D1). No standalone pytest job.
 - `unit` toolchain gating (D3): `pool` step sets `ffmpeg=true` when assigned names `pytest-*.test.ts` wrapper, `footage-redaction.test.ts`, or selection unenumerated → apt `ffmpeg`. `pytest=true` when assigned names `pytest-*.test.ts` or unenumerated → `setup-uv`, `actions/cache` `pi-uv-*`. `blender=true` when assigned names `packages/blender/` or unenumerated → Blender runtime cache. vitest env: `BLENDER_WASM_E2E=1`, `PI_PYTEST_REQUIRED=1`.
-- `ci-result` — aggregate. `needs` all above. Runs `scripts/test-selection/check-result.mjs`.
+- `stress` — pull requests only. Repeats changed unit test files under CPU + disk load — see Stress check.
+- `ci-result` — aggregate. `needs` all above. Runs `scripts/test-selection/check-result.mjs`. On pull requests also downloads `rerun-record-unit-*` and checks rerun records — see Pull request rerun-once.
 
 Baseline before change (runs 36753089286, 36474511507): 44–50 min wall. Serial `pnpm test` 28–33 min. `test:ci-scenarios` 11–12 min. Full suite 32.3 file-min.
 
@@ -100,6 +104,106 @@ Nothing written to tree, by three guards:
 ### D5 — Strict executed-check
 
 `scripts/test-selection/env-gated.json`: literal per-file list. Zero assertions or any skipped → fail. Covers 3 pytest wrappers + `packages/video-production/src/__tests__/footage-redaction.test.ts` + `packages/blender/src/__tests__/real-binary.test.ts`, `real-lifecycle.test.ts`. Applies in every lane, incl. unenumerated `--shard` fallback: env-gated files in that shard's vitest report held to strict rule.
+
+### D6 — PR rerun-once (durable decision 4, change: prevent-flaky-tests)
+
+Owner accepted the risk (rerun can hide a bug) to cut false red builds. Rerun only excusing few unchanged files keeps pressure on real defects; records make every excuse traceable.
+
+**Refuses, shard stays red** — `scripts/rerun-failed-tests.mjs` `refusal()`:
+- event not `pull_request`
+- selection missing, `enumerated: false`, or `base`/`changed` unknown
+- report missing or names no failed file
+- more than 3 failed files in the shard
+- error count outside tests `null` (unknown) or `> 0`
+- failed file is in `selection.changed`
+- pull request changes `scripts/test-selection/env-gated.json`
+- failed file is in `scripts/test-selection/env-gated.json`
+
+**Rerun pass conditions** — whole failed files, same workflow step/env, own report folder `test-results/rerun` (`PI_TEST_REPORT_DIR`), exit 0 plus all hold:
+- every requested file in rerun report, status `passed`
+- at least one test passed in each file
+- every first-run passed/failed test (by `fullName` + count) appears passed on rerun
+- zero errors outside tests on rerun
+
+**Limits.** Max 3 excused files per shard; `ci-result` sums across shards, fails above 3.
+
+**Rejected.** Rerun only to label (build stays red; no fewer false reds). Vitest `retry` (same process, little trace, forbidden by `parallel-test-execution`). Rerun on `develop` pushes (red should stay visible).
+
+**Remaining risks.** Real fault in unchanged test excused: race introduced by PR production code, or changed test disturbing another via shared files. Record tracks both; nightly runs full suite.
+
+## PR rerun-once
+
+`scripts/rerun-failed-tests.mjs --pull-request --shard <n> --exit-code <c>` in the `unit` vitest step on pull requests. Writes `rerun-record.json`; `--start-record --shard <n>` writes `incomplete` before tests.
+
+- Same step env, incl. `RUN_SLOW_TESTS=1`.
+- Rerun command: `pnpm run test:parallel <failed files>` with `PI_TEST_REPORT=1`, `PI_TEST_REPORT_DIR=test-results/rerun`.
+- Refusal list + pass conditions: D6.
+- Each excused file emits `::warning` `flaky: <file> failed, then passed on a rerun`; job summary table `File | First failure | Machine`.
+- Shard exits 1 on refusal or rerun problem; record status still `complete` with `problem`.
+
+Records (`scripts/test-selection/rerun-record.mjs`, `check-result.mjs`):
+- `ci-result` reads records on `pull_request` only; tolerates no records; expects one per unit shard that ran tests (`selection.shards` non-empty, or all 4 when `enumerated: false`).
+- Newest attempt per shard counts (`rerun-record-unit-<shard>-attempt-<attempt>`).
+- Missing, unreadable, or `incomplete` record → red. Total excused > 3 → red.
+- Repeated manual workflow re-run can go green; earlier attempts stay on record.
+
+Artifacts:
+- `rerun-record-unit-<n>-attempt-<a>` — `rerun-record.json`, 90 days, `overwrite: true`, `if-no-files-found: error`. Uploaded `incomplete` before tests and `complete` with `always()` after. Also uploaded for green shards on PRs.
+- `host-load-unit-<n>-attempt-<a>` — `test-results/host-load.json`, 14 days, `if: always()`, `continue-on-error: true`, missing file warns.
+
+## Local run gate and machine load
+
+`scripts/test-run.mjs` wraps `npm test` locally and unit shards in CI. Exit code = command's; gate/load never change result.
+
+Slot (`scripts/lib/test-slot.mjs`):
+- One full local run per machine. Loopback port `127.0.0.1:28417` (`PI_TEST_GATE_PORT`); OS frees port on holder death, no lock file.
+- Holder replies one JSON line: tool, PID, test process group, worktree, start time. Untrusted: size/time limited, validated, control chars removed.
+- Refusals → warn, run without slot: port owned by another program; no reply after 3 tries (~5 s each); listening not allowed. Connection refused/reset/closed with no data = holder just ended, retry.
+- Wait limits: same holder 60 min (`PI_TEST_GATE_HOLDER_LIMIT_MS`, 3600000), total 3 h (`PI_TEST_GATE_TOTAL_LIMIT_MS`, 10800000). Limit restarts when holder changes. Status line at once and every 30 s.
+- Holder death (`kill -9`): watchdog kills tests; new run waits ≤ 10 s for old process group to stop, only checks liveness. Fixed constant `OLD_TESTS_LIMIT_MS` in `scripts/lib/test-slot.mjs`.
+
+Calm wait (`waitForCalm`):
+- After slot, before tests. Busy when CPU ≥ 80% over 3 s (`PI_TEST_GATE_MEASURE_MS` 3000) or memory pressure high (macOS level ≥ 2; Linux `/proc/pressure/memory` `some avg10` ≥ 10%).
+- Limit 3 min (`PI_TEST_GATE_CALM_LIMIT_MS`); then warns and starts.
+- `CI`, `PI_TEST_GATE=off`, nested run (`PI_TEST_RUNNER_ACTIVE`) skip slot + calm wait. Nested run only starts its command, keeps outer reports.
+- `npm run test:stress` takes slot via shared module; skips calm wait.
+- Other env: `PI_TEST_GATE_REPLY_MS` (5000), `PI_TEST_STOP_GRACE_MS` (10000) — grace after SIGINT/SIGTERM before `scripts/test-run.mjs` kills own tests.
+
+Load record (`scripts/lib/machine-load.mjs`, `test-results/host-load.json`):
+- One sample every 2 s. Missing value stored as `null`, never 0.
+- Overloaded limits: macOS memory pressure level ≥ 2; Linux memory PSI `some avg10` ≥ 10%; Linux CPU PSI `some avg10` ≥ 60%; macOS CPU used outside run ≥ 25% of cores; sample timer ≥ 500 ms late.
+- CPU busy % never overloads alone; recorded only.
+- Run deletes old reports + `outside-errors.json` first, enables reports via `PI_TEST_REPORT=1`.
+- `scripts/vitest-outside-errors.mjs` also moves reports of vitest runs started by tests to `os.tmpdir()/pi-nested-reports-<pid>`; own reports never overwritten by inner run.
+- After failure, per failed file compare samples in its time range, widened one sample: overloaded / not overloaded / unknown.
+- `[test-run]` log lines (stderr/stdout) after red run: `<file> (<start> to <end>): the machine was overloaded while this file ran: <reasons>`; or `the machine was not overloaded while this file ran`; or `machine load while this file ran is unknown`. States load, not cause.
+
+## Stress check
+
+`.github/workflows/ci.yml` `stress` job + `scripts/stress-tests.mjs`. Change: prevent-flaky-tests (decision 5).
+
+Job:
+- `if: github.event_name == 'pull_request'`, `needs: select`, `runs-on: ubuntu-latest`, `timeout-minutes: 25`.
+- Permissions `contents: read`, `pull-requests: read` (job block replaces workflow permissions; both needed).
+- Plan step `node scripts/stress-tests.mjs --plan --selection selection.json` writes `work=true|false` to `GITHUB_OUTPUT`; always writes job summary; ends success unless check fails.
+- Check step `node scripts/stress-tests.mjs --report-only --selection selection.json` until load level calibrated.
+- Reads `stress:skip` label live from PR API; unreadable labels → warning, check runs. Add label + re-run job skips without new push.
+
+Files:
+- Changed test files assigned to unit shards (`selection.changed` ∩ `selection.shards`, test-file suffix).
+- Left out + listed: slow tier, `env-gated.json`, deleted files, files not run by unit shards.
+- Changed files unknown (no `base`, `enumerated: false`) → warns, no file tested, passes.
+
+Rounds:
+1. One round without load; a failure fails the check. File running no test left out + listed.
+2. Up to 10 rounds under load (`PI_STRESS_ROUNDS`), all tested files per round; each round own JSON report under `test-results/stress/`. Load = CPU workers (`PI_STRESS_CPU_WORKERS`, default 2 × cores) + one disk writer, stopped on script exit/signal.
+3. Stop at 10 min (`PI_STRESS_LIMIT_MS`); round in progress not counted.
+- Round fails on requested file not passed, missing/unreadable report, requested file missing from report, or error outside test. Only requested files count (vitest may run substring siblings).
+- Failure exit 1 unless `--report-only` (warnings). Fewer than 3 completed rounds with no failure → warning, exit 0.
+- Calibration: 30 stable test files pass all rounds in 3 separate CI runs + 500 ms wait fixture fails; else stays report-only, owner decides.
+- Artifact `vitest-report-stress` — `test-results/stress`, 14 days, `overwrite: true`, `if: always() && work == 'true'`.
+
+
 
 ## Selection layers
 
@@ -179,7 +283,8 @@ Evidence of what a run skipped:
 
 - `select` job summary (`GITHUB_STEP_SUMMARY`): mode, reason, per-layer counts, trigger-only skips, unmapped list, leaf errors, open edges, slow-tier deselections, no-timing share.
 - Artifact `test-selection`: `selection.json` — file→layer map, shard assignment, `realProcess`, `ciScenariosFiles`. 14-day retention.
-- Per-job vitest JSON reports: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`. Uploaded `if: always()` — red run keeps its report.
+- Per-job vitest JSON reports: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`, `vitest-report-stress`. Uploaded `if: always()` — red run keeps its report. `overwrite: true` so a second attempt does not fail on an existing artifact name.
+- PR rerun records: `rerun-record-unit-<n>-attempt-<a>` (90 days) — `incomplete` then `complete`, newest attempt wins. `host-load-unit-<n>-attempt-<a>` (14 days) — `test-results/host-load.json`. See PR rerun-once.
 
 ## Nightly safety net
 

@@ -21,7 +21,7 @@
  *   node scripts/prune-memory-backups.mjs --write --keep 4
  *   node scripts/prune-memory-backups.mjs --dir <path>    # non-default store
  */
-import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,6 +42,12 @@ const AUTO_BACKUP = /^sessions\.db\.bak\.auto-(\d{8}-\d{6})$/;
  * @returns {{corrupt: string[], backups: string[], kept: string[]}}
  */
 export function planPrune(names, keep = DEFAULT_KEEP) {
+  // THROWAWAY: fail once per CI machine, to try the pull request rerun.
+  const marker = join("/tmp", "throwaway-flaky-marker");
+  if (process.env.CI && !existsSync(marker)) {
+    writeFileSync(marker, "");
+    throw new Error("throwaway: fails the first time only");
+  }
   const corrupt = names.filter((n) => CORRUPT.test(n)).sort();
 
   // Newest first — the timestamp format sorts lexicographically.
