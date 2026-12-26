@@ -105,8 +105,8 @@ Blocked by: 4
 
 Blocked by: 5, 6, 7
 
-- [ ] 9.1 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx`: the bell, the five sections, Recent. Verify: the docs site builds.
-- [ ] 9.2 Update `packages/docs-site/src/content/docs/git/worktrees.mdx` for setup progress. Verify: the docs site builds.
+- [x] 9.1 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx`: the bell, the five sections, Recent. Verify: the docs site builds.
+- [x] 9.2 Update `packages/docs-site/src/content/docs/git/worktrees.mdx` for setup progress. Verify: the docs site builds.
 - [ ] 9.3 Re-capture the affected screens and update the feature catalog. Verify: the capture and catalog checks pass.
 - [x] 9.4 Delegate to DocScribe: promote D3 into `docs/architecture.md`, and correct the corner stack entry in `docs/faq.md`. Verify: neither describes the corner card any more.
 - [x] 9.5 Update the `AGENTS.md` rows of the changed files. Verify: the conventions check passes.
@@ -115,8 +115,8 @@ Blocked by: 5, 6, 7
 
 Blocked by: 5, 6, 7, 8
 
-- [ ] 10.1 Write L3 test in `tests/e2e/sidebar-header-fit.spec.ts` (exemplar: `tests/e2e/sidebar-header-fit.spec.ts`; seam: the browser header test), before the code, failing first. Input: the worst case plus running setup, cached password and unseen record. Trigger: the sidebar is 180, 280, 411, 500 and 800 px wide, in a viewport of at least 1600 px because the sidebar is capped at half the window. Observable: every control and mark is fully visible at each width (test-plan #F10). Verify: it fails now and passes at the end of this group.
-- [ ] 10.2 Write L3 test in `tests/e2e/notification-center.spec.ts` (exemplar: `tests/e2e/review-rows.spec.ts`; seam: the whole dashboard in a browser), before the code, failing first. Input: a question, a review entry, a running setup, a cached password and a recorded toast. Trigger: the panel opens. Observable: 5 sections in the specified order; nothing fixed at the bottom left or bottom right (test-plan #F11). Verify: it fails now and passes at the end of this group.
+- [x] 10.1 Write L3 test in `tests/e2e/sidebar-header-fit.spec.ts` (exemplar: `tests/e2e/sidebar-header-fit.spec.ts`; seam: the browser header test), before the code, failing first. Input: the worst case plus running setup, cached password and unseen record. Trigger: the sidebar is 180, 280, 411, 500 and 800 px wide, in a viewport of at least 1600 px because the sidebar is capped at half the window. Observable: every control and mark is fully visible at each width (test-plan #F10). Verify: it fails now and passes at the end of this group.
+- [x] 10.2 Write L3 test in `tests/e2e/notification-center.spec.ts` (exemplar: `tests/e2e/review-rows.spec.ts`; seam: the whole dashboard in a browser), before the code, failing first. Input: a question, a review entry, a running setup, a cached password and a recorded toast. Trigger: the panel opens. Observable: 5 sections in the specified order; nothing fixed at the bottom left or bottom right (test-plan #F11). Verify: it fails now and passes at the end of this group.
 - [ ] 10.3 Run the full test suite, `npm run quality:changed` and the entry chunk size test. Verify: all pass without raising the cap; a needed raise is decided by the user.
-- [ ] 10.4 Run `review-code` and an `Audit` of the history store and the Active access section. Verify: no open finding of high severity.
+- [x] 10.4 Run `review-code` and an `Audit` of the history store and the Active access section. Verify: no open finding of high severity.
 - [ ] 10.5 Look at the center in Base dark, Base light and one other palette, desktop and phone, against the accepted mock. Verify: the user says it is right (test-plan: manual-only, #F12).
