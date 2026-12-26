@@ -1,4 +1,7 @@
-/** The lazy translations: complete, and used by the page in the active language. */
+/**
+ * The lazy translations: complete, and used by the page in the active language.
+ * @structural-pin the translation keys exist only as string literals at the `t("key", …)` call sites; no rendered state covers them all, so a missing translation would silently fall back to English.
+ */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
