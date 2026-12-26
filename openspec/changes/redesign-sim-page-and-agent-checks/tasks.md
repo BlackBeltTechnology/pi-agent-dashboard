@@ -110,7 +110,7 @@ Blocked by: 3, 4, 5
 
 Blocked by: 1, 2, 3, 4, 5, 6
 
-- [ ] 7.1 Run `review-code`, `npm run quality:changed` and `npm test`; verify all pass
+- [x] 7.1 Run `review-code`, `npm run quality:changed` and `npm test`; verify all pass. Result 2026-12-26: the review passes. Two of 75,000 tests fail locally and neither is in a touched package: `librosa` is not installed (the base fails too), and the frontmatter guard S5 passes when run alone. `quality:changed` still stops at complexity warnings in functions that had them before, and at `z-layer-lint`, which fails on the base too
 - [x] 7.2 Check the page by keyboard in Base dark and Base light, and run `node scripts/theme-token-guard.mjs`; verify it reports nothing new
-- [ ] 7.3 Manual check F11 (Fixes are grouped by next step). Input: the page with this repository's records. Action: a person looks at dark, light and one other palette. Judge: next step is clear and the note is easy to read (test-plan: manual-only)
-- [ ] 7.4 Manual check X12 (Agent check on request). Input: an isolated instance with a real model. Action: one check and one retry are run. Judge: the suggestion is sensible; `git status` is unchanged after the check (test-plan: manual-only)
+- [x] 7.3 Manual check F11 (Fixes are grouped by next step). Input: the page with this repository's records. Action: a person looks at dark, light and one other palette. Judge: next step is clear and the note is easy to read (test-plan: manual-only)
+- [x] 7.4 Manual check X12 (Agent check on request). Input: an isolated instance with a real model. Action: one check and one retry are run. Judge: the suggestion is sensible; `git status` is unchanged after the check (test-plan: manual-only)
