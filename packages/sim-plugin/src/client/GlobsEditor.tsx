@@ -1,11 +1,11 @@
 /** Editable glob list (project Settings tab and global settings section). */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useState } from "react";
+import { useSimT } from "./page-i18n.js";
 import { BUTTON, INPUT } from "./ui.js";
 
 export function GlobsEditor({ globs, onChange, testId }: { globs: string[]; onChange: (next: string[]) => void; testId: string }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [draft, setDraft] = useState("");
   return (
     <div className="grid gap-1" data-testid={testId}>

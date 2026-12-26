@@ -3,16 +3,17 @@
  * (`<agent-dir>/sim/config.json`): global harness globs, delivery budget,
  * window N, auto-observe, web tool list. See change: add-self-improvement-memory.
  */
-import { ToggleField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { ToggleField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { SimGlobalConfig } from "../shared/types.js";
 import { GlobsEditor } from "./GlobsEditor.js";
+import { useSimT } from "./page-i18n.js";
 import { fetchGlobalConfig, saveGlobalConfig } from "./sim-api.js";
 import { BUTTON_PRIMARY, HEADING, INPUT } from "./ui.js";
 
 export function SimGlobalSettings(): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [cfg, setCfg] = useState<SimGlobalConfig>();
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);

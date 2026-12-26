@@ -1,10 +1,11 @@
 /** Plain words for stored states and results, and the status pill built from them. */
-import { SettingsStatusPill, type SettingsStatusTone, type useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsStatusPill, type SettingsStatusTone } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiEyeOffOutline } from "@mdi/js";
 import type React from "react";
 import type { OutcomeResult, ProblemState, SimAttempt, SimProblemSummary } from "../shared/types.js";
+import type { useSimT } from "./page-i18n.js";
 
-export type T = ReturnType<typeof useT>;
+export type T = ReturnType<typeof useSimT>;
 
 export const RESULTS: readonly OutcomeResult[] = ["fixed", "reduced", "missed", "inconclusive"];
 

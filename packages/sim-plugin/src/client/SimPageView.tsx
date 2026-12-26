@@ -2,13 +2,14 @@
  * SIM page (presentational): one list of fixes grouped by what the user does next, and one item. All data and
  * actions come in through props. See change: redesign-sim-page-and-agent-checks.
  */
-import { SelectField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft, mdiChevronRight, mdiCogOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
 import type { ProblemGroup, SimDraft, SimProblemDetail, SimProblemSummary, SimProblemsResponse, SimScope } from "../shared/types.js";
 import { type FixActions, FixDetail } from "./FixDetail.js";
 import { day, problemTitle, StatusPill } from "./labels.js";
+import { useSimT } from "./page-i18n.js";
 import { SimSettings, type SimSettingsProps } from "./SimSettings.js";
 import { type EditActions, UnlinkedEdits } from "./UnlinkedEdits.js";
 import { BUTTON, ICON_BUTTON } from "./ui.js";
@@ -50,7 +51,7 @@ export interface SimPageViewProps {
 const ROW = "focus-ring flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left hover:bg-[var(--bg-hover)]";
 
 function FixRow({ p, selected, onPick }: { p: SimProblemSummary; selected: boolean; onPick: () => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   return (
     <li>
       <button
@@ -77,7 +78,7 @@ function FixRow({ p, selected, onPick }: { p: SimProblemSummary; selected: boole
 }
 
 function FixList({ data, edits, shown, onPick }: { data: SimProblemsResponse; edits: number; shown?: string; onPick: (id: string) => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const titles: Record<ProblemGroup, string> = {
     needs: t("groupNeeds", undefined, "Needs you"),
     waiting: t("groupWaiting", undefined, "Did these work?"),
@@ -121,7 +122,7 @@ function FixList({ data, edits, shown, onPick }: { data: SimProblemsResponse; ed
 }
 
 function Header(p: Pick<SimPageViewProps, "folderName" | "scope" | "onScope" | "settingsOpen" | "onSettings" | "onBack">): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const settings = t("settings", undefined, "Settings");
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--border-primary)] px-4 py-3">
@@ -159,7 +160,7 @@ function Header(p: Pick<SimPageViewProps, "folderName" | "scope" | "onScope" | "
 }
 
 export function SimPageView(p: SimPageViewProps): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const { data } = p;
   const drafts = p.drafts.filter((d) => d.scope === p.scope);
   const empty = data && data.problems.length === 0 && drafts.length === 0;

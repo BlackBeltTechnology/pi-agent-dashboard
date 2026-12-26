@@ -1,8 +1,8 @@
 /** Settings of the SIM page: read later sessions (both scopes) and the project's extra harness paths. */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import type { SimObserverStatus, SimScope } from "../shared/types.js";
 import { GlobsEditor } from "./GlobsEditor.js";
+import { useSimT } from "./page-i18n.js";
 import { BUTTON, HEADING } from "./ui.js";
 
 export interface SimSettingsProps {
@@ -16,7 +16,7 @@ export interface SimSettingsProps {
 const SOFT = "text-[13px] leading-relaxed text-[var(--text-secondary)]";
 
 function LastRun({ run }: { run: NonNullable<SimObserverStatus["lastRun"]> }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const at = new Date(run.at).toLocaleString();
   return (
     <p className="text-[12px] text-[var(--text-secondary)]" data-testid="sim-observer-last">
@@ -28,7 +28,7 @@ function LastRun({ run }: { run: NonNullable<SimObserverStatus["lastRun"]> }): R
 }
 
 export function SimSettings({ scope, observer, onObserve, projectGlobs, onSaveGlobs }: SimSettingsProps): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const { done = 0, total = 0 } = observer?.progress ?? {};
   return (
     <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6 p-4 md:p-6" data-testid="sim-settings">

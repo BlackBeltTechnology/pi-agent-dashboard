@@ -1,10 +1,11 @@
 /** Harness edits without a note: add one, or ignore the edit. */
-import { SelectField, SettingsActionError, TextAreaField, TextField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField, SettingsActionError, TextAreaField, TextField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useState } from "react";
 import type { SimDraft, SimProblemSummary } from "../shared/types.js";
 import { BackToList } from "./FixDetail.js";
 import { day, problemTitle } from "./labels.js";
+import { useSimT } from "./page-i18n.js";
 import { type LinkBody, parsePredictionSpec } from "./sim-api.js";
 import { BUTTON, BUTTON_PRIMARY, CARD } from "./ui.js";
 
@@ -14,7 +15,7 @@ export interface EditActions {
 }
 
 function NoteForm({ draft, problems, onSave, onCancel }: { draft: SimDraft; problems: SimProblemSummary[]; onSave: (b: LinkBody) => Promise<void>; onCancel: () => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [existing, setExisting] = useState("");
   const [name, setName] = useState("");
   const [cause, setCause] = useState("");
@@ -91,7 +92,7 @@ function NoteForm({ draft, problems, onSave, onCancel }: { draft: SimDraft; prob
 }
 
 export function UnlinkedEdits({ drafts, problems, actions, onBack }: { drafts: SimDraft[]; problems: SimProblemSummary[]; actions: EditActions; onBack: () => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [open, setOpen] = useState<string>();
   const [error, setError] = useState<string>();
   return (

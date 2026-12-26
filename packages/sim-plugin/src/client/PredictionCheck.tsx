@@ -3,12 +3,13 @@
  * (confirm → running → suggestion | stopped). Nothing starts without a click, and a suggestion takes
  * effect only when the user accepts it. See change: redesign-sim-page-and-agent-checks.
  */
-import { SettingsActionError, SettingsFacts, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SettingsActionError, SettingsFacts } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { OutcomeResult, SimAgent, SimAgentKind, SimAttempt, SimPrediction } from "../shared/types.js";
 import { RESULTS, ResultPill, resultLabel, type T } from "./labels.js";
+import { useSimT } from "./page-i18n.js";
 import { BUTTON, BUTTON_PRIMARY, CARD, LINK_BUTTON } from "./ui.js";
 
 /** What a start can answer: the session started, or the shown content must be confirmed (again). */
@@ -308,7 +309,7 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
   agentBusy: boolean;
   actions: CheckActions;
 }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const check = useCheck(attempt, index, actions);
   const card = useRef<HTMLLIElement>(null);
   const errorId = useId();

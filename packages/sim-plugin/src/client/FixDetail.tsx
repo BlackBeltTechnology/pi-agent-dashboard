@@ -3,7 +3,7 @@
  * current try is shown in full; the others are below it, and one that waits for a sharing decision is open.
  * See change: redesign-sim-page-and-agent-checks.
  */
-import { SelectField, SettingsActionError, SettingsNotice, SettingsOverflowMenu, type SettingsOverflowMenuItem, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { SelectField, SettingsActionError, SettingsNotice, SettingsOverflowMenu, type SettingsOverflowMenuItem } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { mdiArrowLeft } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import type React from "react";
@@ -11,6 +11,7 @@ import { useState } from "react";
 import type { SimAttempt, SimProblemDetail, SimProblemSummary } from "../shared/types.js";
 import { attemptStatus, day, problemTitle, StatusPill } from "./labels.js";
 import { type CheckActions, PredictionCheck } from "./PredictionCheck.js";
+import { useSimT } from "./page-i18n.js";
 import { BUTTON, BUTTON_PRIMARY, CARD, HEADING } from "./ui.js";
 
 export interface FixActions extends CheckActions {
@@ -21,7 +22,7 @@ export interface FixActions extends CheckActions {
 
 /** "All fixes": the way back to the list on a narrow screen. */
 export function BackToList({ onBack }: { onBack: () => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   return (
     <button type="button" onClick={onBack} data-testid="sim-all-fixes" className="focus-ring flex min-h-[44px] items-center gap-1 text-[13px] text-[var(--text-secondary)] md:hidden">
       <Icon path={mdiArrowLeft} size={0.65} aria-hidden="true" /> {t("allFixes", undefined, "All fixes")}
@@ -50,7 +51,7 @@ function StateLine({ testId, action, children }: { testId: string; action?: Reac
 
 /** What the user has to know, or decide, before reading the note. */
 function SharingNotice({ a, busy, onReview }: { a: SimAttempt; busy: boolean; onReview: (d: "approve" | "decline") => void }): React.ReactElement | null {
-  const t = useT();
+  const t = useSimT();
   if (a.status === "reverted")
     return <StateLine testId="sim-undone-notice">{t("undoneNotice", undefined, "You marked this change as undone. Your files were not touched.")}</StateLine>;
   if (a.withheldKind === "screen")
@@ -99,7 +100,7 @@ function AttemptBody({ a, description, project, agentBusy, busy, actions, onRevi
   actions: FixActions;
   onReview: (d: "approve" | "decline") => void;
 }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const hidden = a.withheldKind === "screen";
   return (
     <>
@@ -133,7 +134,7 @@ function AttemptBody({ a, description, project, agentBusy, busy, actions, onRevi
 }
 
 function MergePanel({ targets, busy, onMerge, onCancel }: { targets: SimProblemSummary[]; busy: boolean; onMerge: (into: string) => void; onCancel: () => void }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [into, setInto] = useState("");
   return (
     <div className={CARD} data-testid="sim-merge">
@@ -159,7 +160,7 @@ function MergePanel({ targets, busy, onMerge, onCancel }: { targets: SimProblemS
 }
 
 function AttemptMeta({ a, project }: { a: SimAttempt; project: boolean }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const { model, projectName } = a.provenance;
   const date = day(a.at);
   return (
@@ -179,7 +180,7 @@ export function FixDetail({ problem, others, project, actions, onBack }: {
   actions: FixActions;
   onBack: () => void;
 }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [merging, setMerging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -261,7 +262,7 @@ export function FixDetail({ problem, others, project, actions, onBack }: {
 
 /** `open` is only the first state, so a refresh never closes what the user opened. */
 function OtherTry({ a, open, title, children }: { a: SimAttempt; open: boolean; title: string; children: React.ReactNode }): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [shown, setShown] = useState(open);
   return (
     <details className="rounded-md border border-[var(--border-secondary)]" open={shown} onToggle={(e) => setShown(e.currentTarget.open)} data-testid="sim-attempt" data-attempt-id={a.id} data-status={a.status}>
