@@ -192,6 +192,40 @@ describe("heartbeat agent-liveness reconcile — server wiring", () => {
     browser.close();
   });
 
+  it("a settling beat ahead of agent_end does not swallow the unread stamp", async () => {
+    // The bridge's real wire order at a turn end: the immediate settling beat
+    // goes out BEFORE the `agent_end` it belongs to.
+    const piWs = await connectSession(piPort, "hs1");
+    sendEvent(piWs, "hs1", "agent_start");
+    await wait(60);
+
+    piWs.send(JSON.stringify({ type: "session_heartbeat", sessionId: "hs1", agentRunning: false, settling: true }));
+    sendEvent(piWs, "hs1", "agent_end");
+    await wait(150);
+
+    expect(server.sessionManager.get("hs1")?.status).toBe("idle");
+    expect(server.sessionManager.get("hs1")?.unread).toBe(true);
+    expect(server.sessionManager.get("hs1")?.unreadReason).toBe("turn_end");
+
+    piWs.close();
+  });
+
+  it("a lost agent_end still heals on the beat that closes the settling window", async () => {
+    const piWs = await connectSession(piPort, "hs2");
+    sendEvent(piWs, "hs2", "agent_start");
+    await wait(60);
+
+    piWs.send(JSON.stringify({ type: "session_heartbeat", sessionId: "hs2", agentRunning: false, settling: true }));
+    await wait(100);
+    expect(server.sessionManager.get("hs2")?.status).toBe("streaming");
+
+    piWs.send(JSON.stringify({ type: "session_heartbeat", sessionId: "hs2", agentRunning: false, settling: false }));
+    await wait(120);
+    expect(server.sessionManager.get("hs2")?.status).toBe("idle");
+
+    piWs.close();
+  });
+
   it("carries no run-boundary meaning — no agent_end appended, lastSettledAt untouched (#F5)", async () => {
     const piWs = await connectSession(piPort, "h4");
 
