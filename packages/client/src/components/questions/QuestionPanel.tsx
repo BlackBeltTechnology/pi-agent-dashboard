@@ -319,8 +319,9 @@ export function QuestionPanel({ rows, reviews, sessionById, placement, anchor, m
   useEscapeDismiss(true, onClose);
 
   // Clear all, Dismiss, or an entry that left took the focused control with it: stay in the panel.
+  const focused = useRef<Element | null>(null);
   useEffect(() => {
-    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body && focused.current?.isConnected === false) ref.current?.focus({ preventScroll: true });
   });
 
   // Outside click closes (the pill toggles itself).
@@ -342,6 +343,9 @@ export function QuestionPanel({ rows, reviews, sessionById, placement, anchor, m
       id={panelId}
       role="region"
       tabIndex={-1}
+      onFocus={(e) => {
+        focused.current = e.target;
+      }}
       aria-label={i18nT("questions.panel.label", undefined, "Notifications")}
       data-testid="question-panel"
       data-variant={mobile ? "sheet" : "dropdown"}

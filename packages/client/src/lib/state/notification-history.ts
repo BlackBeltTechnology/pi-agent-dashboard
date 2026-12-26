@@ -82,13 +82,13 @@ function hashKey(s: string): string {
 function parseRecord(raw: unknown, id: number): OwnRecord | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  if (typeof r.text !== "string" || !isRecordVariant(r.variant) || typeof r.at !== "number") return null;
+  if (typeof r.text !== "string" || !isRecordVariant(r.variant) || !Number.isFinite(r.at)) return null;
   return {
     id,
     variant: r.variant,
     text: r.text.slice(0, MAX_CHARS),
     ...(typeof r.detail === "string" ? { detail: r.detail.slice(0, MAX_CHARS) } : {}),
-    at: r.at,
+    at: r.at as number,
     seen: r.seen === true,
   };
 }

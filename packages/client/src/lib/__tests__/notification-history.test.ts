@@ -228,6 +228,7 @@ describe("storage that does not work", () => {
     ["null"],
     [JSON.stringify({ server: A, user: ANONYMOUS, records: [{ variant: "error", at: 1, seen: true }], keys: [] })],
     [JSON.stringify({ server: A, user: ANONYMOUS, records: "x", keys: 3 })],
+    [`{"server":"${A}","user":"","records":[{"variant":"error","text":"x","at":1e999}],"keys":[]}`],
   ])("X3: stored %s → empty history, no error", (raw) => {
     sessionStorage.setItem(HISTORY_STORAGE_KEY, raw);
     expect(() => bind()).not.toThrow();

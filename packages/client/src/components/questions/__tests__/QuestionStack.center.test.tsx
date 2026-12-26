@@ -141,6 +141,15 @@ describe("the empty panel", () => {
   });
 });
 
+it("a control that loses the focus but stays listed does not pull it back", () => {
+  mount();
+  toast();
+  click();
+  (document.activeElement as HTMLElement).blur();
+  toast({ text: "another render" });
+  expect(document.activeElement).toBe(document.body);
+});
+
 describe("Recent", () => {
   it("E19: text only — no markup, no action of the toast", () => {
     mount();

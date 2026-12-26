@@ -54,6 +54,7 @@ describe("SignedInUserBar", () => {
     fireEvent.click(await screen.findByTestId("user-bar-signout"));
     expect(assignLocation).toHaveBeenCalledTimes(1);
     expect(notificationHistory.getSnapshot().records).toEqual([]);
+    notificationStack.push({ owner: "t", variant: "error", text: "late", durationMs: 0, onDismiss: () => {} });
     expect(sessionStorage.getItem(HISTORY_STORAGE_KEY)).toBeNull();
     vi.unstubAllGlobals();
   });

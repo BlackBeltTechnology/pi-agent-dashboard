@@ -80,7 +80,9 @@ export function SignedInUserBar({ connected }: { connected: boolean }): React.JS
         const target = signOutTarget(provider, window.location.origin, getIdToken());
         clearAccessToken();
         // Toast text can hold paths and error output: it does not outlive the sign-in.
+        // Unbound, so a toast that still arrives before the page leaves is not stored either.
         notificationHistory.reset();
+        notificationHistory.unbind();
         assignLocation(target);
       }}
     />
