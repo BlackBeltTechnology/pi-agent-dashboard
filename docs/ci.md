@@ -186,7 +186,8 @@ Job:
 - `if: github.event_name == 'pull_request'`, `needs: select`, `runs-on: ubuntu-latest`, `timeout-minutes: 25`.
 - Permissions `contents: read`, `pull-requests: read` (job block replaces workflow permissions; both needed).
 - Plan step `node scripts/stress-tests.mjs --plan --selection selection.json` writes `work=true|false` to `GITHUB_OUTPUT`; always writes job summary; ends success unless check fails.
-- Check step `node scripts/stress-tests.mjs --report-only --selection selection.json` until load level calibrated.
+- Check step `node scripts/stress-tests.mjs --selection selection.json`. Failed round → job red → `ci-result` red.
+- `--report-only` stays script flag: failures become warnings, exit 0. Unused in CI.
 - Reads `stress:skip` label live from PR API; unreadable labels → warning, check runs. Add label + re-run job skips without new push.
 
 Files:
@@ -199,8 +200,8 @@ Rounds:
 2. Up to 10 rounds under load (`PI_STRESS_ROUNDS`), all tested files per round; each round own JSON report under `test-results/stress/`. Load = CPU workers (`PI_STRESS_CPU_WORKERS`, default 2 × cores) + one disk writer, stopped on script exit/signal.
 3. Stop at 10 min (`PI_STRESS_LIMIT_MS`); round in progress not counted.
 - Round fails on requested file not passed, missing/unreadable report, requested file missing from report, or error outside test. Only requested files count (vitest may run substring siblings).
-- Failure exit 1 unless `--report-only` (warnings). Fewer than 3 completed rounds with no failure → warning, exit 0.
-- Calibration: 30 stable test files pass all rounds in 3 separate CI runs + 500 ms wait fixture fails; else stays report-only, owner decides.
+- Failure exit 1; script `--report-only` turns failures into warnings, exit 0 (unused in CI). Fewer than 3 completed rounds with no failure → warning, exit 0.
+- Calibration (2026-12-27): 3 CI runs, 44 stable files passed 5/8/5 completed rounds; test with 500 ms wait limit failed 10 of 10.
 - Artifact `vitest-report-stress` — `test-results/stress`, 14 days, `overwrite: true`, `if: always() && work == 'true'`.
 
 

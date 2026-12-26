@@ -518,7 +518,8 @@ describe("ci.yml — stress check of changed unit tests (E30)", () => {
     expect(list[plan].run).toBe("node scripts/stress-tests.mjs --plan --selection selection.json");
     expect(list[plan]).not.toHaveProperty("if");
     for (const s of list.slice(plan + 1)) expect(s.if).toContain("steps.plan.outputs.work == 'true'");
-    expect(runs("stress")).toMatch(/node scripts\/stress-tests\.mjs (--report-only )?--selection selection\.json\n?$/);
+    // Calibrated (task 4.15): a failed round fails the check, so `--report-only` must not come back.
+    expect(runs("stress")).toMatch(/node scripts\/stress-tests\.mjs --selection selection\.json\n?$/);
     const upload = list.at(-1);
     expect(upload?.uses).toMatch(/^actions\/upload-artifact@/);
     expect(upload?.if).toMatch(/^always\(\)/);

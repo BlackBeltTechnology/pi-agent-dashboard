@@ -28,7 +28,7 @@ Seams: `machine-load.mjs`, the `test-run.mjs` CLI, the Vitest configs and the wo
 - [x] 1.16 Implement `scripts/lib/machine-load.mjs`: parsers, sampler and overload rule. Verify E1 to E4 pass on macOS and in Linux CI.
 - [x] 1.17 Implement `scripts/test-run.mjs` with its watchdog, the recording and the comparison with failed files; no gate yet. Verify E5 to E7 and X1 to X5 pass.
 - [ ] 1.18 Move today's `test` command to `test:suite`, make `test` call the runner with a trailing `--`, and let both Vitest configs read `PI_TEST_REPORT`. Verify E8 and E9 pass, and that `npm test` and `pnpm test` give the same result as before.
-- [ ] 1.19 Run the `ci.yml` unit shards through the runner, upload the load record and set `overwrite: true` on the other uploads. Verify E10 passes and the artifact exists in a real run. If more than 10% of samples in a green shard count as overloaded, raise the Linux limits and record the values in `design.md`.
+- [x] 1.19 Run the `ci.yml` unit shards through the runner, upload the load record and set `overwrite: true` on the other uploads. Verify E10 passes and the artifact exists in a real run. If more than 10% of samples in a green shard count as overloaded, raise the Linux limits and record the values in `design.md`.
 
 ## 2. Local gate
 
@@ -47,7 +47,7 @@ Seam: the `test-run.mjs` CLI.
 - [x] 2.9 Add to `scripts/__tests__/test-gate.test.mjs` · input: holder whose tests ignore `SIGTERM`; a waiting run · trigger: `SIGKILL` to the holder · observable: the waiting run's command starts only after the old tests are gone (order from a shared log file). Exemplar: `scripts/__tests__/rerun-failed-tests.test.mjs`. (test-plan #X9)
 - [x] 2.10 Implement the shared slot module with the validated holder line, the limits and a status line every 30 s. Verify E11 to E14 and X6 to X9 pass.
 - [x] 2.11 Implement the calm-machine wait. Verify E15 passes.
-- [ ] 2.12 Start `npm test` in three worktrees at once. Verify they run one after the other and that each waiting run names the holder. Record the durations in the change.
+- [x] 2.12 Start `npm test` in three worktrees at once. Verify they run one after the other and that each waiting run names the holder. Record the durations in the change.
 
 ## 3. Pull request rerun
 
@@ -71,7 +71,7 @@ Seams: the `rerun-failed-tests.mjs` CLI, the `check-result.mjs` CLI, the outside
 - [x] 3.14 Implement the pull request mode of `rerun-failed-tests.mjs` and the records. Verify E16 to E19, X10 and X11 pass, and that the existing release-mode tests still pass.
 - [x] 3.15 Extend `check-result.mjs` with the records and the total. Verify E20, E21 and X13 pass.
 - [x] 3.16 Wire the rerun and the records into `ci.yml`. Verify E22 passes and that `verify-executed.mjs` still reads the first report.
-- [ ] 3.17 On a throwaway pull request, add an unchanged-file failure that passes on rerun, then a changed-file failure. Verify the first is green with a warning and the second is red. Remove the failures.
+- [x] 3.17 On a throwaway pull request, add an unchanged-file failure that passes on rerun, then a changed-file failure. Verify the first is green with a warning and the second is red. Remove the failures.
 
 ## 4. Stress check
 
@@ -93,8 +93,8 @@ Seams: the `stress-tests.mjs` CLI, the `check-result.mjs` CLI and the workflow c
 - [x] 4.12 Add to `scripts/__tests__/stress-tests.test.mjs` · input: load processes running · trigger: the check succeeds, fails, or gets `SIGTERM` · observable: polling finds every load process gone in all three cases. Exemplar: `scripts/__tests__/rerun-failed-tests.test.mjs`. (test-plan #X17)
 - [x] 4.13 Implement `scripts/stress-tests.mjs` and `npm run test:stress -- <files>`. Verify E23 to E28 and X14 to X17 pass.
 - [x] 4.14 Add the `stress` job to `ci.yml` with `--report-only`, and extend `check-result.mjs` for it. Verify E29 and E30 pass.
-- [ ] 4.15 Calibrate in CI: 30 stable test files pass all rounds in 3 runs, and a fixture with a 500 ms wait limit fails. Record the load level and results in `design.md`.
-- [ ] 4.16 If calibration passes, remove `--report-only`; otherwise keep it and ask the owner. Verify on a throwaway pull request that a fragile test makes the check red, and that adding `stress:skip` and re-running the job makes it green.
+- [x] 4.15 Calibrate in CI: 30 stable test files pass all rounds in 3 runs, and a fixture with a 500 ms wait limit fails. Record the load level and results in `design.md`.
+- [x] 4.16 If calibration passes, remove `--report-only`; otherwise keep it and ask the owner. Verify on a throwaway pull request that a fragile test makes the check red, and that adding `stress:skip` and re-running the job makes it green.
 
 ## 5. Skills
 

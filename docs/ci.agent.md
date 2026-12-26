@@ -51,10 +51,10 @@ Pull-only condensed map. Source: docs/ci.md.
 
 ## Stress check
 
-- `stress` job: PR only, `timeout-minutes: 25`, plan output `work`, `--report-only` until calibrated; `stress:skip` label read live (add label + re-run job).
+- `stress` job: PR only, `timeout-minutes: 25`, plan output `work`, check `node scripts/stress-tests.mjs --selection selection.json`; failed round → job red → `ci-result` red. `--report-only` stays script flag (warnings, exit 0), unused in CI. `stress:skip` label read live (add label + re-run job).
 - Files: changed test files assigned to unit shards; skip+list slow tier, env-gated, deleted, non-unit. Unknown changed files → warn, pass.
 - 1 round without load, up to 10 under load (2×cores CPU + disk writer), 10 min cap; round in progress on cap not counted.
-- Round fails on requested file fail/missing, missing/unreadable report, outside-test error. <3 completed rounds no failure → warning, exit 0. Calibrate: 30 stable files ×3 CI runs pass + 500 ms fixture fails.
+- Round fails on requested file fail/missing, missing/unreadable report, outside-test error. <3 completed rounds no failure → warning, exit 0. Calibration (2026-12-27): 3 CI runs, 44 stable files passed 5/8/5 completed rounds; 500 ms wait-limit test failed 10 of 10.
 - Artifact `vitest-report-stress` (14 days, `overwrite: true`).
 
 ## Reporter flags (`scripts/test-selection/nightly-report.mjs`)

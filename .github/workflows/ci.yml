@@ -465,8 +465,7 @@ jobs:
   # ── stress check of changed unit tests ───────────────────────────────────────
   # Change: prevent-flaky-tests (decision 5). Unit test files added or changed in the pull request run up to 10
   # times under CPU and disk load, 10 minutes at most. Starts on every pull request, so it always ends as success
-  # or failure. `--report-only` until the load level has passed calibration. The label `stress:skip` is read live:
-  # add it and re-run this job.
+  # or failure. The label `stress:skip` is read live: add it and re-run this job, no push needed.
   stress:
     needs: select
     if: github.event_name == 'pull_request'
@@ -496,7 +495,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run changed unit tests repeatedly under load
         if: steps.plan.outputs.work == 'true'
-        run: node scripts/stress-tests.mjs --report-only --selection selection.json
+        run: node scripts/stress-tests.mjs --selection selection.json
       - name: Upload vitest JSON reports
         if: always() && steps.plan.outputs.work == 'true'
         uses: actions/upload-artifact@v7

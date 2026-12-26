@@ -5539,6 +5539,6 @@ What happened:
 What to do:
 - Do not ignore or dismiss. Repair cause with `systematic-debugging` + `stable-tests` skills. Do not add retries/sleeps/timeouts as a "fix".
 - Reproduce under load: `npm run test:stress -- <files>`. Takes machine-wide slot, skips calm wait. Runs 1 round without load then up to 10 under CPU + disk load, 10 min limit. Failure exits 1; fewer than 3 completed rounds with no failure warns.
-- CI `stress` job runs changed unit files on every PR: 1 round without load + up to 10 under load, 10 min cap, `timeout-minutes: 25`. Runs `--report-only` until calibrated (warnings, exit 0).
+- CI `stress` job runs changed unit files on every PR: 1 round without load + up to 10 under load, 10 min cap, `timeout-minutes: 25`. Runs `node scripts/stress-tests.mjs --selection selection.json`. Failed round → job red → `ci-result` red.
 - Skip CI stress check for a PR: add label `stress:skip`, then re-run the `stress` job. Label read live from PR API; unreadable label = check runs.
-- Calibration before `--report-only` removed: 30 stable test files pass all rounds in 3 separate CI runs + 500 ms wait fixture fails.
+- Calibration (2026-12-27): 3 CI runs, 44 stable files passed 5/8/5 completed rounds; test with 500 ms wait limit failed 10 of 10. `--report-only` stays script flag (warnings, exit 0), unused in CI.
