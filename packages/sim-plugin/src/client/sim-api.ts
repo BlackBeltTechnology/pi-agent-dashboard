@@ -5,6 +5,7 @@
 import { folderRouteHref } from "@blackbelt-technology/dashboard-plugin-runtime/sdk";
 import type {
   OutcomeResult,
+  SimAgentKind,
   SimDraft,
   SimGlobalConfig,
   SimProblemDetail,
@@ -50,11 +51,26 @@ export async function fetchDrafts(cwd: string, signal?: AbortSignal): Promise<Si
 export type EventInput =
   | { type: "manual-outcome"; attempt: string; prediction: number; result: OutcomeResult }
   | { type: "revert"; attempt: string }
-  | { type: "review"; attempt: string; decision: "approve" }
+  | { type: "review"; attempt: string; decision: "approve" | "decline" }
   | { type: "merge"; from: string; into: string };
 
 export async function postEvent(scope: SimScope, cwd: string, event: EventInput): Promise<void> {
   await parse(await send(`/api/sim/events?${q(scope, cwd)}`, "POST", event));
+}
+
+/** `confirm` = the server wants the shown content confirmed (again); every other refusal throws its reason. */
+export async function startAgent(
+  cwd: string,
+  body: { kind: SimAgentKind; attempt: string; prediction: number; confirm?: string },
+): Promise<"started" | "confirm"> {
+  const res = await send(`/api/sim/agent?cwd=${encodeURIComponent(cwd)}`, "POST", body);
+  if (res.status === 428) return "confirm";
+  await parse(res);
+  return "started";
+}
+
+export async function ignoreAgent(cwd: string, job: string): Promise<void> {
+  await parse(await send(`/api/sim/agent/${encodeURIComponent(job)}/ignore?cwd=${encodeURIComponent(cwd)}`, "POST"));
 }
 
 export interface LinkBody {
@@ -92,11 +108,6 @@ export async function fetchGlobalConfig(): Promise<SimGlobalConfig> {
 
 export async function saveGlobalConfig(patch: Partial<Omit<SimGlobalConfig, "invalid">>): Promise<void> {
   await parse(await send("/api/sim/config?scope=global", "PUT", patch));
-}
-
-/** "50%" / "n/a" (hit rate excludes pending, inconclusive, reverted and backfilled). */
-export function formatHitRate(hitRate: number | null): string {
-  return hitRate === null ? "n/a" : `${Math.round(hitRate * 100)}%`;
 }
 
 /** `err:bash:enoent` → signature; anything else → oracle command. */

@@ -8,7 +8,8 @@ import { readJson, writeJsonAtomic } from "../fsutil.js";
 import { cacheRoot } from "../signature-index.js";
 import type { SessionSignals } from "./sessions.js";
 
-const VERSION = 2; // 2: OracleRun.ok is boolean | null (add-session-step-table D12)
+// 2: OracleRun.ok is boolean | null (add-session-step-table D12). 3: SessionSignals.check (redesign-sim-page-and-agent-checks D6a).
+const VERSION = 3;
 
 export interface SignalCache {
   version: number;

@@ -15,7 +15,20 @@ interface Piece {
   op: Op;
 }
 
-/** Split on unquoted `;` `&&` `||` `|` (keeps `2>&1` intact). */
+/** Index after the `)` closing the `$(` at `i` (quotes respected); the end of the text when unclosed. */
+function substitutionEnd(s: string, i: number): number {
+  // Quoted text and escapes are one match, so a parenthesis inside them doesn't count.
+  const part = /\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|[()]/g;
+  part.lastIndex = i + 1;
+  let depth = 0;
+  for (let m = part.exec(s); m; m = part.exec(s)) {
+    if (m[0] === "(") depth++;
+    else if (m[0] === ")" && --depth === 0) return part.lastIndex;
+  }
+  return s.length;
+}
+
+/** Split on unquoted `;` `&&` `||` `|` outside `$(…)` (keeps `2>&1` intact). */
 function splitOps(cmd: string): Piece[] {
   const out: Piece[] = [];
   let cur = "";
@@ -38,6 +51,12 @@ function splitOps(cmd: string): Piece[] {
       continue;
     }
     const two = cmd.slice(i, i + 2);
+    if (two === "$(") {
+      const end = substitutionEnd(cmd, i);
+      cur += cmd.slice(i, end);
+      i = end - 1;
+      continue;
+    }
     if (two === "&&" || two === "||") {
       out.push({ text: cur, op: two });
       cur = "";
@@ -60,18 +79,36 @@ function splitOps(cmd: string): Piece[] {
   return out.filter((p, i, a) => p.text.trim() || i < a.length - 1);
 }
 
-/** Shell-ish tokenizer: quotes removed, whitespace splits. */
-function shellTokens(s: string): string[] {
-  const out: string[] = [];
+interface Token {
+  text: string;
+  /** The first `<` / `>` is unquoted, so the token can be a redirection. */
+  angle: boolean;
+}
+
+/** Shell-ish tokenizer: quotes removed, whitespace splits, `$(…)` stays one piece. */
+function shellTokens(s: string): Token[] {
+  const out: Token[] = [];
   let cur = "";
   let has = false;
+  let angle: boolean | undefined;
   let q: string | null = null;
+  const add = (c: string, quoted: boolean) => {
+    cur += c;
+    has = true;
+    if (angle === undefined && (c === "<" || c === ">")) angle = !quoted;
+  };
+  const flush = () => {
+    if (has) out.push({ text: cur, angle: angle === true });
+    cur = "";
+    has = false;
+    angle = undefined;
+  };
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (q) {
       if (c === q) q = null;
-      else if (c === "\\" && q === '"' && i + 1 < s.length) cur += s[++i];
-      else cur += c;
+      else if (c === "\\" && q === '"' && i + 1 < s.length) add(s[++i], true);
+      else add(c, true);
       continue;
     }
     if (c === "'" || c === '"') {
@@ -80,55 +117,84 @@ function shellTokens(s: string): string[] {
       continue;
     }
     if (c === "\\" && i + 1 < s.length) {
-      cur += s[++i];
+      add(s[++i], true);
+      continue;
+    }
+    if (c === "$" && s[i + 1] === "(") {
+      const end = substitutionEnd(s, i);
+      cur += s.slice(i, end);
       has = true;
+      i = end - 1;
       continue;
     }
-    if (/\s/.test(c)) {
-      if (has || cur) out.push(cur);
-      cur = "";
-      has = false;
-      continue;
-    }
-    cur += c;
-    has = true;
+    if (/\s/.test(c)) flush();
+    else add(c, false);
   }
-  if (has || cur) out.push(cur);
+  flush();
   return out;
 }
 
-const ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const REDIR_ONLY = /^(?:\d*|&)(?:>>?|<)(?:&\d+)?$/; // `>`, `2>`, `>>`, `<`, `&>`, `2>&1`
+const ENV_ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=/;
+const REDIR_ONLY = /^(?:\d*|&)(?:>>?|<)$/; // `>`, `2>`, `>>`, `<`, `&>`
 const REDIR_ATTACHED = /^(?:\d*|&)(?:>>?|<)\S+$/; // `>file`, `2>/dev/null`, `2>&1`
 
-/** Stage tokens minus leading env assignments and every redirection. */
-function commandTokens(stage: string): string[] {
-  const toks = shellTokens(stage);
-  const out: string[] = [];
-  let leading = true;
-  for (let i = 0; i < toks.length; i++) {
-    const t = toks[i];
-    if (leading && ENV_ASSIGN.test(t)) continue;
-    leading = false;
-    if (REDIR_ONLY.test(t) && !/&\d+$/.test(t)) {
-      i++; // skip its target
-      continue;
-    }
-    if (REDIR_ATTACHED.test(t) || /^\d*>&\d+$/.test(t)) continue;
-    out.push(t);
-  }
-  return out;
+interface Command {
+  tokens: string[];
+  /** Leading `NAME=value` assignments, by name. */
+  env: Map<string, string>;
 }
 
-function stageMatches(stage: string, pattern: string): boolean {
-  const pat = shellTokens(pattern);
-  const toks = commandTokens(stage);
-  if (!pat.length) return false;
-  if (pat[pat.length - 1] === "*") {
-    const head = pat.slice(0, -1);
-    return toks.length >= head.length && head.every((t, i) => toks[i] === t);
+/** One pipeline stage: its leading env assignments and its tokens without top-level redirections. */
+function parseStage(stage: string): Command {
+  const toks = shellTokens(stage);
+  const env = new Map<string, string>();
+  let i = 0;
+  for (let m = ENV_ASSIGN.exec(toks[i]?.text ?? ""); m; m = ENV_ASSIGN.exec(toks[++i]?.text ?? "")) env.set(m[1], toks[i].text);
+  const tokens: string[] = [];
+  for (; i < toks.length; i++) {
+    const { text, angle } = toks[i];
+    if (angle && REDIR_ONLY.test(text)) i++; // skip its target
+    else if (!angle || !REDIR_ATTACHED.test(text)) tokens.push(text);
   }
-  return toks.length === pat.length && pat.every((t, i) => toks[i] === t);
+  return { tokens, env };
+}
+
+const commandTokens = (stage: string): string[] => parseStage(stage).tokens;
+
+function stageMatches(stage: string, pat: Command): boolean {
+  const cmd = parseStage(stage);
+  for (const [name, assignment] of pat.env) if (cmd.env.get(name) !== assignment) return false;
+  const toks = cmd.tokens;
+  const wild = pat.tokens[pat.tokens.length - 1] === "*";
+  const head = wild ? pat.tokens.slice(0, -1) : pat.tokens;
+  return (wild ? toks.length >= head.length : toks.length === head.length) && head.every((t, i) => toks[i] === t);
+}
+
+/** The commands of a pattern joined by `&&`, or null for a shape that is never matched (`;`, `||`, `|`, `cd`). */
+function patternCommands(pattern: string): Command[] | null {
+  const pieces = splitOps(pattern);
+  if (!pieces.length || pieces.some((p, i) => p.op !== (i === pieces.length - 1 ? "end" : "&&"))) return null;
+  const cmds = pieces.map((p) => parseStage(p.text));
+  return cmds.some((c) => !c.tokens.length || c.tokens[0] === "cd") ? null : cmds;
+}
+
+interface Segment {
+  stages: string[];
+  op: Op;
+}
+
+/** First segment `si` where the commands start, joined by `&&`; only the last may sit in a pipeline (stage `st`). */
+function findCommands(segments: Segment[], pats: Command[]): { si: number; st: number } {
+  const n = pats.length;
+  for (let si = 0; si + n <= segments.length; si++) {
+    const joined = pats.slice(0, -1).every((p, k) => {
+      const seg = segments[si + k];
+      return seg.op === "&&" && seg.stages.length === 1 && stageMatches(seg.stages[0], p);
+    });
+    const st = joined ? segments[si + n - 1].stages.findIndex((s) => stageMatches(s, pats[n - 1])) : -1;
+    if (st >= 0) return { si, st };
+  }
+  return { si: -1, st: -1 };
 }
 
 const isSetup = (toks: string[]): boolean =>
@@ -147,7 +213,7 @@ export function classifyOracleRun(
 ): OracleVerdict {
   const pieces = splitOps(command);
   // Group into segments (split by ; && ||), each a list of pipeline stages.
-  const segments: Array<{ stages: string[]; op: Op }> = [];
+  const segments: Segment[] = [];
   let stages: string[] = [];
   for (const p of pieces) {
     stages.push(p.text);
@@ -156,19 +222,16 @@ export function classifyOracleRun(
       stages = [];
     }
   }
-  let si = -1;
-  let st = -1;
-  for (let i = 0; i < segments.length && si < 0; i++) {
-    const j = segments[i].stages.findIndex((s) => stageMatches(s, pattern));
-    if (j >= 0) {
-      si = i;
-      st = j;
-    }
-  }
+  const pats = patternCommands(pattern);
+  if (!pats) return { kind: "no-match" };
+  const n = pats.length;
+  const { si, st } = findCommands(segments, pats);
   if (si < 0) return { kind: "no-match" };
-  for (let i = si; i < segments.length - 1; i++) {
+  const ei = si + n - 1;
+  for (let i = ei; i < segments.length - 1; i++) {
     if (segments[i].op === ";" || segments[i].op === "||") return { kind: "ignored", reason: "a ; or || follows the oracle" };
   }
+  if (!ok && ei < segments.length - 1) return { kind: "ignored", reason: "the failure may be of a following command" };
   let pipefail = false;
   let dir = sessionCwd;
   let cdSeen = false;
@@ -186,7 +249,7 @@ export function classifyOracleRun(
       return { kind: "ignored", reason: "a non-setup command precedes the oracle" };
     if (toks[0] === "set" && toks.includes("pipefail")) pipefail = true;
   }
-  if (st < segments[si].stages.length - 1 && !pipefail) return { kind: "ignored", reason: "piped without set -o pipefail" };
+  if (st < segments[ei].stages.length - 1 && !pipefail) return { kind: "ignored", reason: "piped without set -o pipefail" };
   if (cdSeen && !ok) return { kind: "ignored", reason: "a failing run after cd may be the cd" };
   if (!insideProject(dir)) return { kind: "ignored", reason: "ran outside the project" };
   return { kind: "run", ok };

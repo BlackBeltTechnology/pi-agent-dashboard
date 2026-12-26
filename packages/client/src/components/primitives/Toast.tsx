@@ -45,9 +45,11 @@ const keyOf = (m: ToastMessage) => m.key ?? `id:${m.id}`;
  * withdraws its entries on unmount. The one floating column is `NotificationStackHost`.
  * See change: addons-queue-strip-and-result-banners (D5).
  */
-export function Toast({ messages, onDismiss }: {
+export function Toast({ messages, onDismiss, record }: {
   messages: ToastMessage[];
   onDismiss: (id: number) => void;
+  /** `false`: these messages mirror live state and are not kept in Recent. */
+  record?: boolean;
 }) {
   const owner = useRef<string>("");
   if (!owner.current) owner.current = `toast:${nextOwner++}`;
@@ -70,6 +72,7 @@ export function Toast({ messages, onDismiss }: {
         variant: m.variant ?? "neutral",
         text: m.text,
         durationMs: m.noAutoDismiss ? 0 : TOAST_DURATION_MS,
+        record,
         action: m.action
           ? { label: m.action.label, onClick: () => latest.current.messages.find((x) => keyOf(x) === key)?.action?.onClick() }
           : undefined,
@@ -81,7 +84,7 @@ export function Toast({ messages, onDismiss }: {
       pushed.current.delete(key);
       notificationStack.remove(owner.current, key);
     }
-  }, [messages]);
+  }, [messages, record]);
 
   useEffect(() => {
     const o = owner.current;

@@ -13,8 +13,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetInitBusForTests, dispatchInitEvent } from "../git/worktree-init-bus.js";
 import { DONE_FLASH_MS, initStore, RECONCILE_GRACE_MS } from "../git/worktree-init-store.js";
+import { notificationStack } from "../state/notification-stack.js";
 
-beforeEach(() => { initStore.__resetForTests(); __resetInitBusForTests(); });
+beforeEach(() => { notificationStack.__resetForTests(); initStore.__resetForTests(); __resetInitBusForTests(); });
 afterEach(() => { initStore.__resetForTests(); __resetInitBusForTests(); vi.useRealTimers(); });
 
 describe("worktree-init store", () => {
@@ -128,5 +129,74 @@ describe("worktree-init store", () => {
   it("reconcile upserts server-reported running runs", () => {
     initStore.reconcile([{ cwd: "/w/new", phase: "running", startedAt: 1, lastLine: "npm ci" }]);
     expect(initStore.getRun("/w/new")?.phase).toBe("running");
+  });
+});
+
+/** See change: centralize-notification-center (test-plan #E22–#E25, #E30, #X4; D7, D12). */
+describe("a live run that fails is announced once", () => {
+  const CWD = "/repo/wt-a";
+  const toasts = () => notificationStack.getSnapshot().entries;
+  const failEvent = { type: "worktree_init_failed", requestId: "", cwd: CWD, code: "script_nonzero_exit", message: "exit 1", stderr: "" } as const;
+  const failedRow = { cwd: CWD, phase: "failed", startedAt: 1, code: "script_nonzero_exit" } as const;
+
+  it("E22: the socket event and the request result make one toast", () => {
+    initStore.startRun(CWD);
+    dispatchInitEvent(failEvent);
+    initStore.markFailed(CWD, "script_nonzero_exit", "exit 1", "boom");
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0]).toMatchObject({ variant: "error", detail: "exit 1" });
+    expect(toasts()[0].text).toContain("wt-a");
+  });
+
+  it("E23: only the request fails", () => {
+    initStore.startRun(CWD);
+    initStore.markFailed(CWD, "network_failure", "Failed to fetch");
+    expect(toasts()).toHaveLength(1);
+    expect(toasts()[0].text).toContain("wt-a");
+  });
+
+  it.each([1_000, 60_000])("E24: failed while disconnected, started %i ms ago", (age) => {
+    vi.useFakeTimers();
+    initStore.startRun(CWD);
+    vi.advanceTimersByTime(age);
+    initStore.reconcile([failedRow]);
+    expect(initStore.getRun(CWD)?.phase).toBe("failed");
+    expect(toasts()).toHaveLength(1);
+    initStore.reconcile([failedRow]); // the next reconnect still reports it
+    expect(toasts()).toHaveLength(1);
+  });
+
+  it("E25: an old failure at boot is listed without a toast", () => {
+    initStore.reconcile([failedRow]);
+    expect(initStore.getRun(CWD)?.phase).toBe("failed");
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it("a retried run that fails again is announced again", () => {
+    initStore.startRun(CWD);
+    dispatchInitEvent(failEvent);
+    initStore.startRun(CWD);
+    dispatchInitEvent(failEvent);
+    expect(toasts()).toHaveLength(2);
+  });
+
+  it.each(["refused", "unconfirmed"] as const)("E30: an approval that was %s is listed without a toast", (approval) => {
+    initStore.markApprovalFailed(CWD, approval, "The script was not approved.");
+    expect(initStore.getRun(CWD)).toMatchObject({ phase: "failed", approval });
+    expect(toasts()).toHaveLength(0);
+  });
+
+  it("X4: after a server switch the earlier server's request and snapshot change nothing", () => {
+    const listener = vi.fn();
+    initStore.subscribe(listener);
+    const generation = initStore.startRun(CWD);
+    initStore.resetForServerSwitch();
+    expect(initStore.getAllSnapshot()).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    initStore.markFailed(CWD, "network_failure", "Failed to fetch", undefined, generation);
+    initStore.reconcile([failedRow], generation);
+    dispatchInitEvent(failEvent);
+    expect(initStore.getAllSnapshot()).toEqual([]);
+    expect(toasts()).toHaveLength(0);
   });
 });

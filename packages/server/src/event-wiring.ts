@@ -1837,7 +1837,13 @@ export function wireEvents(deps: EventWiringDeps): void {
       // `"false"` string would falsely set an idle one to `streaming`. Anything
       // that is not a real boolean carries no liveness truth and is ignored,
       // which is exactly the old-bridge degradation path (D5).
-      if (typeof msg.agentRunning === "boolean" && !replayingSessions.has(sessionId)) {
+      //
+      // A `settling` not-running beat is skipped: the bridge sends it just AHEAD
+      // of the `agent_end` it belongs to, so correcting to `idle` here would
+      // consume the `streaming -> idle` edge that stamps `unread` and fans out
+      // push. A truly lost `agent_end` heals on the settle-closing beat.
+      const agentEndInFlight = msg.agentRunning === false && msg.settling === true;
+      if (typeof msg.agentRunning === "boolean" && !agentEndInFlight && !replayingSessions.has(sessionId)) {
         const session = sessionManager.get(sessionId);
         if (session) {
           const updates = reconcileAgentLiveness(session.status, msg.agentRunning);

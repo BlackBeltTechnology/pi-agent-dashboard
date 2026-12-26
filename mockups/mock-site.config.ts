@@ -28,6 +28,9 @@ export default defineMockSite({
     "@app": pkg("client/src"),
     // Plugin sources for plugin-surface mocks (package `exports` block deep imports).
     "@automation": pkg("automation-plugin/src"),
+    // Browser relay badge + OBS client (app-bar status chips). See change: add-app-bar-status-slot.
+    "@browser": pkg("browser-plugin/src"),
+    "@obs": pkg("obs-studio-plugin/src"),
     "@atlas": pkg("skill-atlas-plugin/src"),
     "@gmail": pkg("gmail-plugin/src"),
     // KB plugin sources (shipped FolderKbSection / KbSettingsPanel for the Current panes).

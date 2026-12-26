@@ -63,6 +63,8 @@ export interface DashboardPageProps {
   contextUsage?: ContextUsageValue;
   /** Sidebar header row content (right-aligned status group, e.g. the question-stack pill). See change: add-review-rows-to-question-stack. */
   sidebarHeader?: ReactNode;
+  /** Seed the page's slot registry (e.g. a `session-card-badge` claim on the real cards). See change: add-app-bar-status-slot. */
+  setupRegistry?: (registry: ReturnType<typeof createSlotRegistry>) => void;
 }
 
 const noop = () => {};
@@ -89,7 +91,7 @@ export function DashboardPage(props: DashboardPageProps) {
   );
 }
 
-function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage, sidebarHeader }: DashboardPageProps) {
+function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage, sidebarHeader, setupRegistry }: DashboardPageProps) {
   const [sel, setSelState] = useState<string | undefined>(open);
   const [, navigate] = useLocation();
   const [overlayOpen] = useRoute(overlay?.path ?? "/__no-overlay__");
@@ -98,7 +100,12 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
     setSelState(id);
     if (overlayOpen) navigate("/");
   };
-  const registry = useMemo(() => { seedThemeFromSite(); return createSlotRegistry(); }, []);
+  const registry = useMemo(() => {
+    seedThemeFromSite();
+    const r = createSlotRegistry();
+    setupRegistry?.(r);
+    return r;
+  }, [setupRegistry]);
   const state = useMemo(() => createInitialState(), []);
   const selected = sessions.find((s) => s.id === sel);
   const card = (s: DashboardSession) => (

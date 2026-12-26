@@ -84,6 +84,7 @@
   "Live preview of a local dev server inside the app": "file-preview",
   "Edit AGENTS.md / instructions files directly, project or global scope": "settings-pi-library",
   "Search-only skills: list only pinned skills and look up the rest on demand, with optional skill hints (Settings ▸ Library ▸ Skills)": "settings-pi-library",
+  "\"Agent fixes\" page — agents leave a note when they change their own instructions; the page groups the notes by what you do next; you can share a note with later agents or keep it from them, say if a fix worked, ask an agent to check a fix (it suggests, you decide), or let an agent try another fix": "self-improvement-memory",
   "Branch shown per folder; switch branches from the UI": "branch-switching",
   "Create and remove git worktrees from a dialog, with optional auto-init on spawn": "worktree-dialogs",
   "Uncommitted-changes badge with ahead/behind; review the diff and commit selected files from the card (AI-drafted commit message)": "git-ops",

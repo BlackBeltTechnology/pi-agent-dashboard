@@ -2,8 +2,8 @@
  * SimOverlayClaim — `shell-overlay-route` claim for `/folder/:encodedCwd/sim`.
  * The host decodes the folder path into `cwd`. See change: add-self-improvement-memory.
  */
-import { useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
+import { useSimT } from "./page-i18n.js";
 import { SimPage } from "./SimPage.js";
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export function SimOverlayClaim({ cwd, onBack }: Props): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   if (!cwd) {
     return (
       <div className="p-4 text-xs text-[var(--severity-error-fg)]" data-testid="sim-bad-cwd">

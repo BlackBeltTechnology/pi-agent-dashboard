@@ -41,7 +41,7 @@
     "id": "sim",
     "displayName": "Self-Improvement Memory",
     "i18nCatalog": "catalog",
-    "priority": 110,
+    "priority": 100,
     "client": "./src/client/index.tsx",
     "server": "./src/server/index.ts",
     "claims": [

@@ -33,8 +33,8 @@ import { initApproval } from "../../../lib/git/worktree-init-approval.js";
 import type { ConfirmFailureCode } from "../../../lib/git/worktree-init-confirm.js";
 import { DONE_FLASH_MS, initStore } from "../../../lib/git/worktree-init-store.js";
 import { connectFakeInitConfirmSocket, type FakeInitConfirmSocket } from "../../../test-support/fake-init-confirm-socket.js";
+import { InProgressSection } from "../../questions/InProgressSection.js";
 import { WorktreeInitPromptHost } from "../../worktree/WorktreeInitPromptHost.js";
-import { WorktreeInitStack } from "../../worktree/WorktreeInitStack.js";
 import { computeBannerRung, FolderActionBanner, setupState } from "../FolderActionBanner.js";
 
 const CWD = "/a/proj";
@@ -379,14 +379,14 @@ describe("FolderActionBanner — approving the setup script", () => {
       <>
         <FolderActionBanner cwd={CWD} isProjectRoot compact status={RETRUST} />
         <FolderActionBanner cwd="/a/other" isProjectRoot status={RETRUST} />
-        <WorktreeInitStack />
+        <InProgressSection runs={initStore.getAllSnapshot()} now={Date.now()} mobile={false} />
       </>,
     );
     const chip = screen.getByTestId(`folder-banner-chip-${CWD}`);
     expect(chip.textContent).toBe(REFUSED);
     expect(glyphs(chip)).toEqual([mdiShieldAlertOutline]);
     expect(container.querySelector("[aria-live]")?.textContent).toBe("Unconfirmed sentence.");
-    const list = screen.getByTestId("worktree-init-stack").textContent;
+    const list = screen.getByTestId("in-progress-section").textContent;
     expect(list).toContain(REFUSED);
     expect(list).toContain(UNCONFIRMED);
     expect(container.textContent).not.toContain("Init failed");

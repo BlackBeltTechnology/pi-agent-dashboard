@@ -59,15 +59,17 @@ function renderList(sessions: DashboardSession[], onSelect = vi.fn(), onSeekToCa
 }
 const ids = (row1: HTMLElement) => [...row1.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid"));
 
-describe("sidebar header row 1 — open-questions pill (E17)", () => {
-  it("0 open: no pill, row-1 testids exactly as before", () => {
+describe("sidebar header row 1 — notification control (E17)", () => {
+  it("0 open: a plain bell named Notifications beside every other control", () => {
     act(() => questionStore.set([]));
     const before = ids(renderList([mk("s1")]).row1);
-    expect(before).not.toContain("question-pill");
+    expect(before).toContain("question-pill");
+    expect(before).not.toContain("pill-count");
+    expect(screen.getByTestId("question-pill").getAttribute("aria-label")).toBe("Notifications");
     expect(before).toEqual(expect.arrayContaining(["theme-picker-trigger", "discord-btn", "focus-toggle-btn", "settings-btn"]));
   });
 
-  it("3 open: pill named '3 open questions', every existing control still present", () => {
+  it("3 open: control names '3 open questions', every existing control still present", () => {
     act(() => questionStore.set([]));
     const before = ids(renderList([mk("s1")]).row1);
     cleanup();
@@ -75,9 +77,9 @@ describe("sidebar header row 1 — open-questions pill (E17)", () => {
     const { row1 } = renderList([mk("s1")]);
     const pill = screen.getByTestId("question-pill");
     expect(row1.contains(pill)).toBe(true);
-    expect(pill.getAttribute("aria-label")).toBe("3 open questions");
-    // The pill's own segments (`pill-questions` / `pill-review`) are part of the pill, not extra controls.
-    expect(ids(row1).filter((id) => id !== "question-pill" && !id?.startsWith("pill-"))).toEqual(before);
+    expect(pill.getAttribute("aria-label")).toBe("Notifications, 3 open questions");
+    // The count is part of the control, not an extra one.
+    expect(ids(row1).filter((id) => id !== "pill-count")).toEqual(before);
   });
 
   it("is the first control of the right group when YOLO is active (YOLO adds no row-1 control)", () => {

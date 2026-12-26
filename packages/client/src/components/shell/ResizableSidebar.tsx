@@ -7,7 +7,7 @@
  * `hidden md:flex`, so below the mobile breakpoint the hamburger overlay governs
  * and neither the seam nor the tab renders.
  *
- * See change: redesign-split-layout-controls.
+ * See changes: redesign-split-layout-controls, centralize-notification-center (railControl).
  */
 
 import { mdiChevronLeft } from "@mdi/js";
@@ -22,9 +22,11 @@ import { SeamGrip } from "../split/SeamGrip.js";
 interface Props {
   sidebar: SidebarState;
   children: ReactNode;
+  /** Shown on top of the collapsed rail (the notification control). */
+  railControl?: ReactNode;
 }
 
-export function ResizableSidebar({ sidebar, children }: Props) {
+export function ResizableSidebar({ sidebar, children, railControl }: Props) {
   const { width, collapsed, setWidth, toggleCollapse } = sidebar;
   const sidebarRef = useRef<HTMLDivElement>(null);
 
@@ -43,16 +45,20 @@ export function ResizableSidebar({ sidebar, children }: Props) {
   });
 
   // Collapsed → vertical SESSIONS restore tab (same idiom as the pane peeks).
+  // `railControl` lies OVER the top of the tab, so the tab's label stays centred.
   if (collapsed) {
     return (
-      <RestoreTab
-        side="left"
-        label={i18nT("common.sessions", undefined, "Sessions")}
-        chevron="›"
-        onClick={toggleCollapse}
-        title={i18nT("common.expandSidebar", undefined, "Expand sidebar")}
-        data-testid="sidebar-expand"
-      />
+      <div className="relative flex shrink-0">
+        <RestoreTab
+          side="left"
+          label={i18nT("common.sessions", undefined, "Sessions")}
+          chevron="›"
+          onClick={toggleCollapse}
+          title={i18nT("common.expandSidebar", undefined, "Expand sidebar")}
+          data-testid="sidebar-expand"
+        />
+        {railControl && <div className="absolute inset-x-0 top-0 flex justify-center">{railControl}</div>}
+      </div>
     );
   }
 

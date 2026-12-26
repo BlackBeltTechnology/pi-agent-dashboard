@@ -2,8 +2,10 @@
  * Embed-mode chrome: the "Open full dashboard" exit control and the embed home
  * message that replaces the session list. Exit navigates with REPLACE to the
  * current path and query with `embed` set to `0` (other parameters kept).
- * See change: add-session-ui-deep-links-for-agents (D5).
+ * `EmbedHome` takes the notification control as `control` and shows it beside the exit.
+ * See changes: add-session-ui-deep-links-for-agents (D5), centralize-notification-center (D6).
  */
+import type { ReactNode } from "react";
 import { useLocation, useSearch } from "wouter";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 
@@ -36,14 +38,17 @@ export function EmbedExit({ navigate, className }: { navigate: Navigate; classNa
 }
 
 /** What embed mode shows where the session list / landing page would be. */
-export function EmbedHome({ navigate }: { navigate: Navigate }) {
+export function EmbedHome({ navigate, control }: { navigate: Navigate; control?: ReactNode }) {
   return (
     <div
       data-testid="embed-home"
       className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-[var(--text-tertiary)]"
     >
       <p className="text-sm">{i18nT("embed.noSession", undefined, "No session selected")}</p>
-      <EmbedExit navigate={navigate} />
+      <div className="flex items-center gap-2">
+        {control}
+        <EmbedExit navigate={navigate} />
+      </div>
     </div>
   );
 }

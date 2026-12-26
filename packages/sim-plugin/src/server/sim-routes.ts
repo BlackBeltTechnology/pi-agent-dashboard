@@ -7,6 +7,7 @@
  * and the D8 content screen apply.
  */
 import { homedir } from "node:os";
+import path from "node:path";
 import {
   type Admission,
   type AdmitCwdOptions,
@@ -18,29 +19,35 @@ import {
   type AttemptView,
   checkGlobalGlobs,
   checkProjectGlobs,
+  contentHash,
+  currentAttempt,
   DEFAULT_GLOBAL_GLOBS,
   DEFAULT_PROJECT_GLOBS,
   dismissDraft,
   gitInfo,
   globalConfigPath,
   ID_RE,
+  JOB_ID_RE,
+  type LoadedScope,
   linkDraft,
   listDraftsFor,
   loadGlobalConfig,
   loadProjectConfig,
   loadScope,
-  type LoadedScope,
+  PROBLEM_ID_RE,
   type Prediction,
   type ProblemView,
-  PROBLEM_ID_RE,
+  problemStatus,
   projectConfigPath,
   readRawConfig,
+  recordedHere,
   type SimEventInput,
   writeConfigPatch,
   writeEvent,
 } from "@blackbelt-technology/pi-dashboard-sim-extension/core";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type {
+  SimAgent,
   SimAttempt,
   SimDraft,
   SimPrediction,
@@ -49,6 +56,7 @@ import type {
   SimProblemsResponse,
   SimScope,
 } from "../shared/types.js";
+import { type AgentJobs, startDir } from "./agent-jobs.js";
 import type { SimObserver } from "./observer.js";
 
 export interface SimRouteDeps {
@@ -57,6 +65,8 @@ export interface SimRouteDeps {
   admitOptions?: AdmitCwdOptions;
   observer?: Pick<SimObserver, "start" | "getStatus" | "isRunning">;
   homeDir?: string;
+  /** Agent checks and retries; absent on a host that can't start sessions. */
+  jobs?: AgentJobs;
 }
 
 type Q = { cwd?: string; scope?: string };
@@ -100,13 +110,13 @@ function toPrediction(a: AttemptView, i: number): SimPrediction {
 /**
  * An attempt withheld by the CONTENT SCREEN (secret, injection marker, machine
  * path, over-long) is redacted for every client: the reason is shown, the text
- * is not. Unreviewed web-derived attempts stay readable — a human must read them
- * to approve them.
+ * is not. Web-derived attempts without an approval stay readable — a human must
+ * read them to decide.
  */
-const redacted = (a: AttemptView): boolean => !a.deliverable && a.withheldReason !== "unreviewed web-derived content";
+const redacted = (a: AttemptView): boolean => a.withheldKind === "screen";
 const REDACTED = "[withheld]";
 
-function toAttempt(a: AttemptView): SimAttempt {
+function toAttempt(a: AttemptView, extra: { recordedHere: boolean; startsIn?: string; agent: (index: number) => SimAgent | undefined }): SimAttempt {
   const x = a.attempt;
   const hide = redacted(a);
   return {
@@ -121,14 +131,28 @@ function toAttempt(a: AttemptView): SimAttempt {
     reviewed: a.reviewed,
     deliverable: a.deliverable,
     ...(a.withheldReason ? { withheldReason: a.withheldReason } : {}),
-    provenance: {
-      projectName: x.provenance.projectName,
-      model: x.provenance.model,
-      provider: x.provenance.provider,
-      branch: x.provenance.branch,
-      headSha: x.provenance.headSha,
-    },
-    predictions: x.predicted.map((_, i) => (hide ? { ...toPrediction(a, i), value: REDACTED, run: undefined } : toPrediction(a, i))),
+    ...(a.withheldKind ? { withheldKind: a.withheldKind } : {}),
+    // The provenance is screened too, so it can be what failed.
+    provenance: hide
+      ? { projectName: REDACTED }
+      : {
+          projectName: x.provenance.projectName,
+          model: x.provenance.model,
+          provider: x.provenance.provider,
+          branch: x.provenance.branch,
+          headSha: x.provenance.headSha,
+        },
+    recordedHere: extra.recordedHere,
+    contentHash: hide ? "" : contentHash(x),
+    problemName: hide ? REDACTED : x.problemName,
+    ...(!hide && x.problemDescription ? { problemDescription: x.problemDescription } : {}),
+    ...(!hide && extra.startsIn ? { startsIn: extra.startsIn } : {}),
+    predictions: x.predicted.map((_, i) => {
+      const p = toPrediction(a, i);
+      if (hide) return { ...p, value: REDACTED, run: undefined };
+      const agent = extra.agent(i);
+      return agent ? { ...p, agent } : p;
+    }),
   };
 }
 
@@ -136,10 +160,13 @@ function summary(p: ProblemView): SimProblemSummary {
   const last = p.attempts[p.attempts.length - 1];
   // Header fallback only from an attempt that is not content-screened out.
   const readable = p.attempts.find((a) => !redacted(a));
+  const name = p.name ?? readable?.attempt.problemName;
+  const description = p.description ?? readable?.attempt.problemDescription;
   return {
     id: p.id,
-    name: p.name ?? readable?.attempt.problemName ?? p.id,
-    description: p.description ?? readable?.attempt.problemDescription,
+    ...(name === undefined ? { hiddenReason: last?.withheldReason ?? "withheld" } : { name }),
+    ...(description === undefined ? {} : { description }),
+    ...problemStatus(p),
     withheld: p.withheld,
     attempts: p.attempts.length,
     pending: p.attempts.filter((a) => a.status === "pending").length,
@@ -184,9 +211,11 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     const l = load(s);
     const views = l.problems.flatMap((p) => p.attempts);
     const unlinked = s.cwd ? listDraftsFor(agent, s.cwd).filter((d) => d.scope === s.scope).length : 0;
+    const problems = l.problems.map(summary);
     const body: SimProblemsResponse = {
       scope: s.scope,
-      problems: l.problems.map(summary),
+      problems,
+      needsYou: problems.filter((p) => p.group === "needs").length + unlinked,
       pendingQueue: views
         .filter((a) => a.status === "pending")
         .map((a) => ({ attempt: a.attempt.id, problemId: a.resolvedProblemId, at: a.attempt.at, what: redacted(a) ? REDACTED : a.attempt.what })),
@@ -208,12 +237,25 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     }
     const s = await resolveScope(req.query, reply);
     if (!s) return;
-    const p = load(s).problems.find((x) => x.id === id);
+    const l = load(s);
+    const p = l.problems.find((x) => x.id === id);
     if (!p) {
       reply.code(404).send({ error: "unknown problem" });
       return;
     }
-    const detail: SimProblemDetail = { ...summary(p), timeline: p.attempts.map(toAttempt) };
+    const agents = s.scope === "project" ? deps.jobs?.agents(l) : undefined;
+    const commonDir = s.toplevel && gitInfo(s.toplevel)?.commonDir;
+    const detail: SimProblemDetail = {
+      ...summary(p),
+      current: currentAttempt(p).attempt.id,
+      timeline: p.attempts.map((a) =>
+        toAttempt(a, {
+          recordedHere: !!commonDir && recordedHere(agent, commonDir, a.attempt),
+          startsIn: s.toplevel && (path.relative(s.toplevel, startDir(s.toplevel, a.attempt.provenance.cwdRel)) || "."),
+          agent: (i) => agents?.get(`${a.attempt.id}#${i}`),
+        }),
+      ),
+    };
     return { problem: detail };
   });
 
@@ -301,11 +343,53 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     try {
       const l = load(s);
       const e = writeEvent(l.root, b, l.data);
+      deps.jobs?.userEvent(l, e);
       reply.code(201);
       return { event: e };
     } catch (err) {
       reply.code(400).send({ error: err instanceof Error ? err.message : String(err) });
     }
+  });
+
+  /** The project scope of an agent route, or null after the refusal was sent. */
+  const agentScope = async (q: Q, reply: FastifyReply) => {
+    if (!deps.jobs) {
+      reply.code(503).send({ error: "this dashboard can't start agent sessions" });
+      return null;
+    }
+    const s = await resolveScope({ cwd: q.cwd }, reply);
+    return s && { jobs: deps.jobs, scope: load(s) };
+  };
+
+  fastify.post<{ Querystring: Q; Body: { kind?: unknown; attempt?: unknown; prediction?: unknown; confirm?: unknown } }>("/api/sim/agent", async (req, reply) => {
+    const { kind, attempt, prediction, confirm } = req.body ?? {};
+    if (
+      (kind !== "check" && kind !== "fix") ||
+      typeof attempt !== "string" ||
+      !ID_RE.test(attempt) ||
+      !num(prediction, 0, 1000) ||
+      (confirm !== undefined && (typeof confirm !== "string" || !/^[0-9a-f]{64}$/.test(confirm)))
+    ) {
+      reply.code(400).send({ error: "expected { kind: check | fix, attempt, prediction, confirm?: <hash> }" });
+      return;
+    }
+    const s = await agentScope(req.query, reply);
+    if (!s) return;
+    const r = await s.jobs.start(s.scope, { kind, attempt, prediction: prediction as number, ...(confirm === undefined ? {} : { confirm }) });
+    reply.code(r.code);
+    return r.body;
+  });
+
+  fastify.post<{ Querystring: Q; Params: { job: string } }>("/api/sim/agent/:job/ignore", async (req, reply) => {
+    if (!JOB_ID_RE.test(req.params.job)) {
+      reply.code(400).send({ error: "invalid id" });
+      return;
+    }
+    const s = await agentScope(req.query, reply);
+    if (!s) return;
+    const code = s.jobs.ignore(s.scope, req.params.job);
+    if (code === 204) reply.code(204).send();
+    else reply.code(code).send({ error: code === 404 ? "unknown agent session" : "the agent is still working on another fix" });
   });
 
   fastify.post<{ Body: { redo?: boolean } }>("/api/sim/observe", async (req, reply) => {

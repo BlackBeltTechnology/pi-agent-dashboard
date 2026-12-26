@@ -10,12 +10,12 @@ import { HermesMemorySettings, catalog as hermes_memory_catalog } from "@blackbe
 import { FolderKbSection, kbSearchSummary, KbPageBadge, catalog as kb_catalog } from "@blackbelt-technology/pi-dashboard-kb-plugin";
 import { FolderMcpSection } from "@blackbelt-technology/pi-dashboard-mcp-client-plugin";
 import { catalog as roles_catalog } from "@blackbelt-technology/pi-dashboard-roles-plugin";
+import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { SkillAtlasSection, FolderAtlasMenu, ProjectAtlasClaim, GlobalAtlasClaim, SkillAtlasSettings, catalog as skill_atlas_catalog } from "@blackbelt-technology/pi-dashboard-skill-atlas-plugin";
 import { catalog as skill_search_settings_catalog } from "@blackbelt-technology/pi-dashboard-skill-search-settings-plugin";
 import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
-import { FolderSimSection, catalog as sim_catalog } from "@blackbelt-technology/pi-dashboard-sim-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
 import { catalog as system_one_catalog } from "@blackbelt-technology/pi-dashboard-system-one-plugin";
@@ -869,6 +869,41 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "sim",
+        "displayName": "Self-Improvement Memory",
+        "priority": 100,
+        "claims": [
+            {
+                "slot": "sidebar-folder-section",
+                "component": "FolderSimSection"
+            },
+            {
+                "slot": "settings-section",
+                "component": "SimGlobalSettings",
+                "module": "./src/client/SimGlobalSettings.tsx"
+            },
+            {
+                "slot": "shell-overlay-route",
+                "component": "SimOverlayClaim",
+                "module": "./src/client/SimOverlayClaim.tsx",
+                "path": "/folder/:encodedCwd/sim",
+                "depth": 2,
+                "parentPath": "/folder/:encodedCwd"
+            }
+        ],
+        "client": "./src/client/index.tsx",
+        "server": "./src/server/index.ts",
+        "i18nCatalog": "catalog"
+    },
+    claims: [
+      { pluginId: "sim", priority: 100, slot: "sidebar-folder-section", Component: FolderSimSection },
+      { pluginId: "sim", priority: 100, slot: "settings-section", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimGlobalSettings"), "SimGlobalSettings") },
+      { pluginId: "sim", priority: 100, slot: "shell-overlay-route", path: "/folder/:encodedCwd/sim", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimOverlayClaim"), "SimOverlayClaim") },
+    ],
+    catalog: sim_catalog,
+  },
+  {
+    manifest: {
         "id": "skill-atlas",
         "displayName": "Skill Atlas",
         "priority": 100,
@@ -1180,41 +1215,6 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
       { pluginId: "codegraph", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../codegraph-plugin/src/client/CodegraphSettingsClaim"), "CodegraphSettingsClaim") },
     ],
     catalog: codegraph_catalog,
-  },
-  {
-    manifest: {
-        "id": "sim",
-        "displayName": "Self-Improvement Memory",
-        "priority": 110,
-        "claims": [
-            {
-                "slot": "sidebar-folder-section",
-                "component": "FolderSimSection"
-            },
-            {
-                "slot": "settings-section",
-                "component": "SimGlobalSettings",
-                "module": "./src/client/SimGlobalSettings.tsx"
-            },
-            {
-                "slot": "shell-overlay-route",
-                "component": "SimOverlayClaim",
-                "module": "./src/client/SimOverlayClaim.tsx",
-                "path": "/folder/:encodedCwd/sim",
-                "depth": 2,
-                "parentPath": "/folder/:encodedCwd"
-            }
-        ],
-        "client": "./src/client/index.tsx",
-        "server": "./src/server/index.ts",
-        "i18nCatalog": "catalog"
-    },
-    claims: [
-      { pluginId: "sim", priority: 110, slot: "sidebar-folder-section", Component: FolderSimSection },
-      { pluginId: "sim", priority: 110, slot: "settings-section", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimGlobalSettings"), "SimGlobalSettings") },
-      { pluginId: "sim", priority: 110, slot: "shell-overlay-route", path: "/folder/:encodedCwd/sim", depth: 2, parentPath: "/folder/:encodedCwd", Component: lazyClaim(() => import("../../../sim-plugin/src/client/SimOverlayClaim"), "SimOverlayClaim") },
-    ],
-    catalog: sim_catalog,
   },
   {
     manifest: {

@@ -43,8 +43,8 @@ import { buildServerList, type ElectronServersState, type ListEntry } from "../.
 import { createRouteChecker, type RouteCheck, type RouteChecker } from "../../lib/server-route-check.js";
 import { identityPill, type Severity, severityPill } from "./connectivity-ui.js";
 import { pairedStateText } from "./paired-state-text.js";
-import { type DeviceRows, useBrowserDeviceStates } from "./use-device-row-states.js";
 import { RouteChip, type RouteExplain, routeKindLabel, shortFingerprint } from "./server-route-chips.js";
+import { type DeviceRows, useBrowserDeviceStates } from "./use-device-row-states.js";
 
 /** Re-export for backward compat — consumers that imported this type */
 export interface DiscoveredServerInfo {
@@ -731,7 +731,9 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
             className={`absolute -right-0.5 -top-0.5 size-2 rounded-full ring-2 ring-[var(--bg-secondary)] ${connected ? "bg-[var(--status-idle)]" : "bg-[var(--status-error)]"}`}
           />
         </span>
-        <span className="min-w-0 max-w-24 truncate @min-[480px]:max-w-40 @max-[399.98px]:hidden">{displayLabel}</span>
+        {/* At most 96 px (160 px from 480), and never so wide that a bell and an update badge push row 1 onto a
+            second line: the rest of the row takes 20rem. See change: centralize-notification-center. */}
+        <span className="min-w-0 max-w-[min(6rem,calc(100cqw-20rem))] truncate @min-[480px]:max-w-[min(10rem,calc(100cqw-20rem))] @max-[399.98px]:hidden">{displayLabel}</span>
         {!connected && (
           <span className="hidden text-[var(--accent-red-text)] @min-[480px]:inline">{connectionWord}</span>
         )}

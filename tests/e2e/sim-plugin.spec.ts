@@ -1,7 +1,8 @@
 /**
  * Browser E2E — Self-Improvement Memory plugin (change: add-self-improvement-memory).
  *
- * Covers test-plan #F13–#F19 (tasks 8.4–8.10). SIM records are plain JSON files,
+ * Covers test-plan #F13–#F19 (tasks 8.4–8.10), adapted to the page of
+ * redesign-sim-page-and-agent-checks, plus that change's #F1–#F5. SIM records are plain JSON files,
  * so every scenario seeds them OUT-OF-BAND inside the harness container
  * (`docker exec`, exemplar tests/e2e/skill-atlas.spec.ts) into a dedicated git
  * repo `/tmp/e2e-sim` (+ an empty `/tmp/e2e-sim-empty`) and the container's
@@ -104,21 +105,36 @@ test.describe("SIM plugin", () => {
     await ensurePinned(page, REPO);
   });
 
-  test("F13 project tab lists 2 problems, global tab lists 1", async ({ page }) => {
+  const row = (page: Page, name: string) => page.locator(`[data-testid="sim-problem-row"][data-problem-id="${problemId(name)}"]`);
+  const group = (page: Page, g: "needs" | "waiting" | "finished") => page.getByTestId(`sim-group-${g}`);
+  /** A machine-local agent job, as the server and the extension leave it behind. No model runs. */
+  function putJob(a: ReturnType<typeof attempt>, files: Record<string, unknown>): void {
+    const id = `j-${String(++seq).padStart(26, "0")}`;
+    const at = new Date().toISOString();
+    const dir = `${agentSim()}/state/${sha1(`${REPO}/.git`)}/jobs/${id}`;
+    putJson(`${dir}/job.json`, {
+      id, kind: "check", at, checkout: REPO, cwd: REPO, attempt: a.id, prediction: 0, predicted: a.predicted[0], problemId: a.problemId,
+      note: { problem: a.problemName, cause: a.rationale, change: a.what, files: a.files, recordedAt: a.at }, seenEvents: [], spawnToken: "e2e",
+    });
+    for (const [name, value] of Object.entries(files)) putJson(`${dir}/${name}.json`, { at, ...(value as object) });
+  }
+  const oracle = { predicted: [{ kind: "oracle", value: "npm test" }] };
+
+  test("F13 the project lists 2 problems, all projects lists 1", async ({ page }) => {
     putAttempt(attempt("Premature completion"));
     putAttempt(attempt("Skipped kb lookup"));
     putAttempt(attempt("Global settings drift", { files: ["settings.json"] }), "global");
     await openSim(page);
     await expect(page.getByTestId("sim-problem-row")).toHaveCount(2);
-    await page.getByTestId("sim-scope-global").click();
+    await page.getByTestId("sim-scope").selectOption("global");
     await expect(page.getByTestId("sim-page")).toHaveAttribute("data-scope", "global");
     await expect(page.getByTestId("sim-problem-row")).toHaveCount(1);
     await expect(page.getByTestId("sim-problem-row")).toContainText("Global settings drift");
   });
 
-  test("F14 attempts show their own model chip; automatic outcome labelled local evidence", async ({ page }) => {
-    const a1 = attempt("Model chips", { provenance: { projectName: "e2e-sim", model: "faux-1" } });
-    const a2 = attempt("Model chips", { provenance: { projectName: "e2e-sim", model: "faux-2" } });
+  test("F14 each try shows its own model; an automatic result says where it was found", async ({ page }) => {
+    const a1 = attempt("Two models", { provenance: { projectName: "e2e-sim", model: "faux-1" } });
+    const a2 = attempt("Two models", { provenance: { projectName: "e2e-sim", model: "faux-2" } });
     putAttempt(a1);
     putAttempt(a2);
     putJson(`${agentSim()}/state/${sha1(`${REPO}/.git`)}/outcomes/${a1.id}.json`, {
@@ -127,100 +143,156 @@ test.describe("SIM plugin", () => {
       predictions: [{ result: "fixed", source: "recurrence", counts: { nb: 20, cb: 3, na: 20, ca: 0 }, frozenAt: "2026-11-29T00:00:00.000Z" }],
     });
     await openSim(page);
-    await page.getByTestId("sim-problem-row").first().click();
     const cards = page.getByTestId("sim-attempt");
     await expect(cards).toHaveCount(2);
-    await expect(cards.nth(0).getByTestId("sim-model-chip")).toHaveText("faux-1");
-    await expect(cards.nth(1).getByTestId("sim-model-chip")).toHaveText("faux-2");
-    await expect(cards.nth(0).getByTestId("sim-prediction-result")).toHaveText("fixed");
-    await expect(cards.nth(0).getByTestId("sim-outcome-source")).toContainText("local evidence");
+    await expect(page.getByTestId("sim-attempt-meta").first()).toContainText("faux-2");
+    await cards.nth(1).locator("summary").click();
+    await expect(cards.nth(1).getByTestId("sim-attempt-meta")).toContainText("faux-1");
+    await expect(cards.nth(1).getByTestId("sim-result")).toHaveText("Worked");
+    await expect(cards.nth(1).getByTestId("sim-outcome-source")).toContainText("on this computer");
   });
 
-  test("F15 link draft 1 to P, dismiss draft 2 → P shows the attempt, queue empty", async ({ page }) => {
-    putAttempt(attempt("Problem P"));
+  test("F15 a note added to P and an ignored edit → P has 2 tries, no edits are left", async ({ page }) => {
+    putAttempt(attempt("problem-p"));
     putDraft("d-01je2edraft001", ".pi/skills/x/SKILL.md");
     putDraft("d-01je2edraft002", "AGENTS.md");
     await openSim(page);
-    await page.getByTestId("sim-tab-review").click();
+    await page.getByTestId("sim-edits-row").click();
     const rows = page.getByTestId("sim-draft-row");
     await expect(rows).toHaveCount(2);
     const first = page.locator('[data-testid="sim-draft-row"][data-draft-id="d-01je2edraft001"]');
     await first.getByTestId("sim-draft-link").click();
-    await first.getByTestId("sim-link-problem").fill("Problem P");
+    await first.getByTestId("sim-link-existing").selectOption({ label: "Problem p" });
     await first.getByTestId("sim-link-rationale").fill("the skill lacked a verify step");
     await first.getByTestId("sim-link-predict").fill("err:bash:enoent");
     await first.getByTestId("sim-link-submit").click();
     await expect(rows).toHaveCount(1);
-    await page.locator('[data-testid="sim-draft-row"][data-draft-id="d-01je2edraft002"]').getByTestId("sim-draft-dismiss").click();
+    await rows.first().getByTestId("sim-draft-dismiss").click();
     await expect(rows).toHaveCount(0);
-    await page.getByTestId("sim-tab-problems").click();
-    await page.getByTestId("sim-problem-row").first().click();
+    await expect(page.getByTestId("sim-problem-row")).toHaveCount(1);
+    await row(page, "problem-p").click();
     await expect(page.getByTestId("sim-attempt")).toHaveCount(2);
-    await expect(page.getByTestId("sim-trust-chip")).toContainText("linked by user");
+    await expect(page.getByTestId("sim-attempt-meta").first()).toContainText("You wrote this note.");
   });
 
-  test("F16 approving a web-derived attempt removes it from the withheld queue", async ({ page }) => {
+  test("F16 / F3 don't share, reload, share: Needs you → Finished → Did these work?", async ({ page }) => {
     putAttempt(attempt("Web fix", { trust: "web-derived" }));
     await openSim(page);
-    await page.getByTestId("sim-tab-review").click();
-    const withheld = page.getByTestId("sim-withheld-row");
-    await expect(withheld).toHaveCount(1);
-    await withheld.getByTestId("sim-approve").click();
-    await expect(withheld).toHaveCount(0);
-    await page.getByTestId("sim-tab-problems").click();
-    await page.getByTestId("sim-problem-row").first().click();
-    await expect(page.getByTestId("sim-trust-chip")).toHaveText(/approved/);
+    await expect(group(page, "needs").getByTestId("sim-problem-row")).toContainText("Web fix");
+    await page.getByTestId("sim-decline").click();
+    await expect(group(page, "finished").getByTestId("sim-problem-row")).toHaveCount(1);
+    await page.reload();
+    await expect(group(page, "finished").getByTestId("sim-problem-row")).toContainText("Web fix", { timeout: 30_000 });
+    await expect(group(page, "needs")).toHaveCount(0);
+    await row(page, "Web fix").click();
+    await expect(page.getByTestId("sim-attempt")).toContainText("for Web fix");
+    await page.getByTestId("sim-approve").click();
+    await expect(group(page, "waiting").getByTestId("sim-problem-row")).toContainText("Web fix");
   });
 
-  test("F17 manual missed + revert survive a reload", async ({ page }) => {
+  test("F17 an answer and an undone change survive a reload", async ({ page }) => {
     putAttempt(attempt("Mark me"));
     await openSim(page);
-    await page.getByTestId("sim-problem-row").first().click();
+    await page.getByTestId("sim-answer-missed").click();
+    await expect(page.getByTestId("sim-result").first()).toHaveText("Didn't work");
+    await page.getByRole("button", { name: /More actions for Mark me/ }).click();
+    await page.getByTestId("sim-revert").click();
     const card = page.getByTestId("sim-attempt").first();
-    await card.getByTestId("sim-mark-select").selectOption("missed");
-    await expect(card.getByTestId("sim-prediction-result")).toHaveText("missed");
-    await card.getByTestId("sim-revert").click();
     await expect(card).toHaveAttribute("data-status", "reverted");
     await page.reload();
-    await expect(page.getByTestId("sim-page")).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("sim-problem-row").first().click();
-    const again = page.getByTestId("sim-attempt").first();
-    await expect(again).toHaveAttribute("data-status", "reverted");
-    await expect(again.getByTestId("sim-prediction-result")).toHaveText("missed");
-    await expect(again.getByTestId("sim-outcome-source")).toHaveText("manual");
+    await expect(card).toHaveAttribute("data-status", "reverted", { timeout: 30_000 });
+    await expect(card.getByTestId("sim-result")).toHaveText("Didn't work");
+    await expect(card.getByTestId("sim-outcome-source")).toHaveAttribute("data-source", "manual");
   });
 
-  test("F18 merging A (2 attempts) into B (1) leaves B with 3, A gone", async ({ page }) => {
+  test("F18 combining A (2 tries) with B (1) leaves B with 3, A gone", async ({ page }) => {
     putAttempt(attempt("Problem A"));
     putAttempt(attempt("Problem A"));
     putAttempt(attempt("Problem B"));
     await openSim(page);
-    await page.locator(`[data-testid="sim-problem-row"][data-problem-id="${problemId("Problem A")}"]`).click();
+    await row(page, "Problem A").click();
+    await page.getByRole("button", { name: /More actions for Problem A/ }).click();
+    await page.getByTestId("sim-merge-open").click();
     await page.getByTestId("sim-merge-select").selectOption(problemId("Problem B"));
     await page.getByTestId("sim-merge-apply").click();
-    const rows = page.getByTestId("sim-problem-row");
-    await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toHaveAttribute("data-problem-id", problemId("Problem B"));
-    await expect(rows.first().getByTestId("sim-problem-attempts")).toHaveText("3 attempts");
+    await expect(page.getByTestId("sim-problem-row")).toHaveCount(1);
+    await expect(row(page, "Problem B").getByTestId("sim-problem-attempts")).toHaveText("3 tries");
+    await expect(page.getByTestId("sim-problem-detail")).toHaveAttribute("data-problem-id", problemId("Problem B"));
   });
 
-  test("F19 sidebar row shows counts for a folder with records, none for one without", async ({ page }) => {
-    putAttempt(attempt("Row one", { at: "2026-11-01T00:00:00.000Z" }));
-    putJson(`${agentSim()}/state/${sha1(`${REPO}/.git`)}/outcomes/a-01je2e${String(seq).padStart(8, "0")}.json`, {
-      attempt: `a-01je2e${String(seq).padStart(8, "0")}`,
-      computedAt: "2026-11-29T00:00:00.000Z",
-      predictions: [{ result: "fixed", source: "recurrence", frozenAt: "2026-11-29T00:00:00.000Z" }],
-    });
+  test("F19 the sidebar row counts what needs the user, else the fixes; no row without records", async ({ page }) => {
+    putAttempt(attempt("Row one"));
     putAttempt(attempt("Row two"));
     putDraft("d-01je2edraft003", "AGENTS.md");
     await ensurePinned(page, EMPTY);
     await page.goto("/");
-    const row = folderCard(page, REPO).getByTestId("folder-sim-count");
-    await expect(row).toHaveText("2 problems · 1 pending · 1 unlinked", { timeout: 30_000 });
+    const count = folderCard(page, REPO).getByTestId("folder-sim-count");
+    await expect(count).toHaveText("1 needs you", { timeout: 30_000 });
     const emptyCard = folderCard(page, EMPTY);
     await expect(emptyCard).toBeVisible();
     // The populated folder's row has rendered, so the empty folder's fetch had time to settle too.
-    const emptyRow = emptyCard.getByTestId("folder-sim-section");
-    await expect(emptyRow).toHaveCount(0);
+    await expect(emptyCard.getByTestId("folder-sim-section")).toHaveCount(0);
+    inContainer(`rm -rf ${agentSim()}/state`);
+    await page.reload();
+    await expect(count).toHaveText("2 fixes", { timeout: 30_000 });
+  });
+
+  // Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #F1 #F2 #F4 #F5 (#F3 above).
+  for (const width of [768, 1440]) {
+    test(`F1 a 60-character name without spaces doesn't cover the details at ${width}px`, async ({ page }) => {
+      putAttempt(attempt("x".repeat(60)));
+      await page.setViewportSize({ width, height: 900 });
+      await openSim(page);
+      await expect(page.getByTestId("sim-problem-detail")).toBeVisible();
+      const list = await page.getByTestId("sim-list").boundingBox();
+      const item = await page.getByTestId("sim-item").boundingBox();
+      if (!list || !item) throw new Error("list and details must both be visible");
+      expect(list.x + list.width).toBeLessThanOrEqual(item.x + 1);
+      for (const id of ["sim-list", "sim-item", "sim-page"])
+        expect(await page.getByTestId(id).evaluate((e) => e.scrollWidth - e.clientWidth), id).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("F2 on a phone either the list or one note is shown", async ({ page }) => {
+    putAttempt(attempt("First"));
+    putAttempt(attempt("Second"));
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openSim(page);
+    await expect(page.getByTestId("sim-list")).toBeVisible();
+    await expect(page.getByTestId("sim-item")).toBeHidden();
+    await row(page, "First").click();
+    await expect(page.getByTestId("sim-problem-detail")).toContainText("for First");
+    await expect(page.getByTestId("sim-list")).toBeHidden();
+    await page.getByTestId("sim-all-fixes").click();
+    await expect(page.getByTestId("sim-list")).toBeVisible();
+    await expect(page.getByTestId("sim-item")).toBeHidden();
+  });
+
+  test("F4 saving a suggestion stores it as the user's result", async ({ page }) => {
+    const a = attempt("Suggested", oracle);
+    putAttempt(a);
+    putJob(a, { suggestion: { verdict: "fixed", reason: "The command passes." }, end: { reason: "settled" } });
+    await openSim(page);
+    await expect(page.getByTestId("sim-agent-suggestion")).toContainText("The command passes.");
+    await expect(page.getByTestId("sim-prediction")).toHaveAttribute("data-result", "pending");
+    await page.getByTestId("sim-agent-accept").click();
+    await expect(page.getByTestId("sim-result")).toHaveText("Worked");
+    await page.reload();
+    await expect(page.getByTestId("sim-result")).toHaveText("Worked", { timeout: 30_000 });
+    await expect(page.getByTestId("sim-outcome-source")).toHaveAttribute("data-source", "manual");
+    await expect(page.getByTestId("sim-agent-suggestion")).toHaveCount(0);
+  });
+
+  test("F5 ignoring a suggestion of an ended session leaves the result open", async ({ page }) => {
+    const a = attempt("Ignored", oracle);
+    putAttempt(a);
+    putJob(a, { claim: { sessionId: "gone", pid: 1 }, suggestion: { verdict: "missed", reason: "Still fails.", next: "Name it." }, end: { reason: "session-ended" } });
+    await openSim(page);
+    await page.getByTestId("sim-agent-ignore").click();
+    await expect(page.getByTestId("sim-agent-suggestion")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("sim-prediction")).toHaveAttribute("data-result", "pending", { timeout: 30_000 });
+    await expect(page.getByTestId("sim-status").first()).toHaveText("Not checked yet");
+    await expect(page.getByTestId("sim-agent-suggestion")).toHaveCount(0);
   });
 });

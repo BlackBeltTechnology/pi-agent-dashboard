@@ -34,7 +34,17 @@ export function ulid(now = Date.now()): string {
 }
 
 export const newAttemptId = (): string => `a-${ulid()}`;
-export const newEventId = (): string => `e-${ulid()}`;
+export const newEventId = (now?: number): string => `e-${ulid(now)}`;
+
+/** An event id greater than `floor`, also when `floor` came from a machine whose clock runs ahead. */
+export function newEventIdAfter(floor: string): string {
+  const id = newEventId();
+  if (id > floor) return id;
+  const time = [...floor.slice(2, 12)].reduce((t, c) => t * 32 + Math.max(0, CROCKFORD.indexOf(c)), 0);
+  const later = newEventId(time + 1);
+  if (later <= floor) throw new Error("the latest decision has an id that cannot be followed");
+  return later;
+}
 export const newDraftId = (): string => `d-${ulid()}`;
 
 /** NFC, lowercase, trim, collapse internal whitespace runs to one space. */

@@ -166,6 +166,7 @@ Reconcile semantics, defined over the FULL status domain (`streaming`, `idle`, `
 Application-side guards (the reconcile is a new writer on an established path and inherits its conventions):
 
 - A reconcile SHALL NOT be applied while the session is replaying. Replay-exit already recomputes status from the replayed events, which is better ground truth than a single beat.
+- A beat reporting `agentRunning: false` with `settling: true` SHALL NOT be reconciled. The bridge sends it immediately ahead of the `agent_end` it belongs to; correcting to `idle` there would consume the `streaming` → `idle` edge that marks the session unread. A lost `agent_end` heals on the next beat with `settling: false`.
 - When a pending prompt request is outstanding for the session, the reconcile SHALL correct `status` but SHALL NOT clear `currentTool`, matching the existing `hasPendingPrompt` protection of a live `ask_user`.
 
 The reconcile input SHALL be carried separately from `agent_start`/`agent_end` so that run-boundary side effects (auto-naming, follow-up drain, retry disposition) stay anchored to real run boundaries and are never triggered by a correction.

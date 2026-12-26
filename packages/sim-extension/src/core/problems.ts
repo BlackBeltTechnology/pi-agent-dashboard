@@ -6,7 +6,7 @@ import path from "node:path";
 import { listJson, readJson } from "./fsutil.js";
 import { FIELD_CAPS, type ScreenContext, screenFields } from "./screen.js";
 import { cmp, mergeEdges, resolveProblemId, type ScopeData } from "./store.js";
-import { type Attempt, type AutoOutcome, type OutcomeFile, type OutcomeResult, PREDICTION_KINDS } from "./types.js";
+import { type Attempt, type AutoOutcome, type OutcomeFile, type OutcomeResult, PREDICTION_KINDS, type ReviewDecision } from "./types.js";
 
 export interface EffectiveOutcome {
   result: OutcomeResult | "pending";
@@ -17,14 +17,19 @@ export interface EffectiveOutcome {
 
 export type AttemptStatus = "pending" | "observed" | "reverted";
 
+/** Why an attempt is withheld; only `screen` hides its text from the user. */
+export type WithheldKind = "screen" | "unreviewed" | "declined";
+
 export interface AttemptView {
   attempt: Attempt;
   resolvedProblemId: string;
   status: AttemptStatus;
   outcomes: EffectiveOutcome[];
+  /** The latest review decision is an approval. */
   reviewed: boolean;
   deliverable: boolean;
   withheldReason?: string;
+  withheldKind?: WithheldKind;
 }
 
 export interface ProblemView {
@@ -103,15 +108,33 @@ export function hitRate(attempts: readonly AttemptView[]): number | null {
   return total === 0 ? null : fixed / total;
 }
 
+/** Why `a` is withheld, or undefined. A failed screen wins over every review decision. */
+function withheldOf(
+  a: Attempt,
+  screened: { ok: true } | { ok: false; reason: string },
+  decision: ReviewDecision | null | undefined,
+): Pick<AttemptView, "withheldKind" | "withheldReason"> | undefined {
+  if (!screened.ok) return { withheldKind: "screen", withheldReason: screened.reason };
+  if (a.trust !== "web-derived" || decision === "approve") return undefined;
+  if (decision === "decline") return { withheldKind: "declined", withheldReason: "kept from agents by the user" };
+  return { withheldKind: "unreviewed", withheldReason: "unreviewed web-derived content" };
+}
+
 export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; outcomes?: OutcomeLookup }): ProblemView[] {
   const edges = mergeEdges(data.events);
   const reverted = new Set<string>();
-  const reviewed = new Set<string>();
+  /** Latest review per attempt (greatest event id); an unknown decision is `null`. */
+  const reviews = new Map<string, { id: string; decision: ReviewDecision | null }>();
+  const review = (attempt: string, id: string, decision: ReviewDecision | null) => {
+    const cur = reviews.get(attempt);
+    if (!cur || id > cur.id) reviews.set(attempt, { id, decision });
+  };
+  for (const r of data.unknownReviews) review(r.attempt, r.id, null);
   const manual = new Map<string, { result: OutcomeResult; at: string; event: string }>();
   const byId = new Map(data.attempts.map((a) => [a.id, a]));
   for (const e of data.events) {
     if (e.type === "revert") reverted.add(e.attempt);
-    else if (e.type === "review") reviewed.add(e.attempt);
+    else if (e.type === "review") review(e.attempt, e.id, e.decision);
     else if (e.type === "manual-outcome") {
       // An event naming a different prediction than the attempt holds at that index is ignored (S5).
       const target = byId.get(e.attempt)?.predicted[e.prediction];
@@ -138,16 +161,17 @@ export function deriveProblems(data: ScopeData, opts: { screen: ScreenContext; o
         ? "observed"
         : "pending";
     const s = screenAttempt(a, opts.screen);
-    const isReviewed = reviewed.has(a.id);
-    const webBlocked = a.trust === "web-derived" && !isReviewed;
+    const decision = reviews.get(a.id)?.decision;
+    const isReviewed = decision === "approve";
+    const withheld = withheldOf(a, s, decision);
     const view: AttemptView = {
       attempt: a,
       resolvedProblemId: resolveProblemId(a.problemId, edges),
       status,
       outcomes,
       reviewed: isReviewed,
-      deliverable: s.ok && !webBlocked,
-      ...(s.ok ? (webBlocked ? { withheldReason: "unreviewed web-derived content" } : {}) : { withheldReason: s.reason }),
+      deliverable: !withheld,
+      ...withheld,
     };
     const list = groups.get(view.resolvedProblemId) ?? [];
     list.push(view);

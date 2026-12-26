@@ -1,8 +1,8 @@
 /**
  * Mounts the non-modal "waiting for file access" toast for the whole app (both
- * layouts). Owns its OWN toast tray: the App-level `useToast` tray is rendered
- * only in the mobile branch, so a desktop toast routed through it would never
- * show. See change: ask-agent-file-access-in-chat (session-attention-routing).
+ * layouts). Owns its OWN toast tray, because these banners mirror live state: they
+ * leave when the wait ends and are not kept in Recent. See changes:
+ * ask-agent-file-access-in-chat (session-attention-routing), centralize-notification-center.
  */
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { useFileAccessToasts } from "../../hooks/useFileAccessToasts.js";
@@ -19,5 +19,5 @@ export function FileAccessToastHost({
 }) {
   const { messages, showToast, dismissToast, dismissToastByKey } = useToast();
   useFileAccessToasts(sessions, selectedId, { showToast, dismissToastByKey }, onOpen);
-  return <Toast messages={messages} onDismiss={dismissToast} />;
+  return <Toast messages={messages} onDismiss={dismissToast} record={false} />;
 }
