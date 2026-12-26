@@ -13,7 +13,10 @@ const stubFetch = (...answers: Array<() => Promise<Response>>) => {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 };
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+/** Until every answer given so far is read: the hook then had its chance to name somebody. */
+const settle = async (fetchMock: ReturnType<typeof stubFetch>) => {
+  for (let i = 0; i < 5; i++) await act(() => Promise.allSettled(fetchMock.mock.results.map((r) => r.value)));
+};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,7 +36,7 @@ describe("useHistoryUser", () => {
   it("X1: a failed request names nobody; the next connection asks again", async () => {
     const fetchMock = stubFetch(() => Promise.reject(new Error("down")), async () => json({ principal: { sub: "u1" } }));
     const { result, rerender } = renderHook(({ on }) => useHistoryUser(on, "a:1"), { initialProps: { on: true } });
-    await settle();
+    await settle(fetchMock);
     expect(result.current).toBeUndefined();
     rerender({ on: false });
     rerender({ on: true });
@@ -42,13 +45,13 @@ describe("useHistoryUser", () => {
   });
 
   it("an error answer or a body that is not JSON names nobody", async () => {
-    stubFetch(async () => json({ authenticated: false }, 502));
+    const refused = stubFetch(async () => json({ authenticated: false }, 502));
     const bad = renderHook(() => useHistoryUser(true, "a:1"));
-    await settle();
+    await settle(refused);
     expect(bad.result.current).toBeUndefined();
-    stubFetch(async () => new Response("<html>"));
+    const page = stubFetch(async () => new Response("<html>"));
     const html = renderHook(() => useHistoryUser(true, "a:1"));
-    await settle();
+    await settle(page);
     expect(html.result.current).toBeUndefined();
   });
 

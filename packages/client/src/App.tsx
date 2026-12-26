@@ -23,7 +23,6 @@ import { SessionDiffProvider } from "./components/diff/SessionDiffContext.js";
 import { FolderSplitProvider } from "./components/folder/FolderSplitProvider.js";
 import { RouteBackedOverlay } from "./components/overlay/RouteBackedOverlay.js";
 import { InstallBanner } from "./components/packages/InstallBanner.js";
-import { PackageRunBannerHost } from "./components/packages/PackageRunBannerHost.js";
 import { PiUpdateBadge } from "./components/packages/PiUpdateBadge.js";
 import { PluginStalenessBanner } from "./components/packages/PluginStalenessBanner.js";
 import { RuntimePluginReloadNotice } from "./components/packages/RuntimePluginReloadNotice.js";
@@ -39,7 +38,6 @@ import { QuestionStack } from "./components/questions/QuestionStack.js";
 import { AcpEndedCallout } from "./components/session/AcpEndedCallout.js";
 import { FileAccessToastHost } from "./components/session/FileAccessToastHost.js";
 import { MissingRequiredBanner } from "./components/session/MissingRequiredBanner.js";
-import { RecoveryOfferHost } from "./components/session/RecoveryOfferHost.js";
 import { SessionBanner } from "./components/session/SessionBanner.js";
 import { SessionHeader } from "./components/session/SessionHeader.js";
 import { SidebarSessionList } from "./components/session/SidebarSessionList.js";
@@ -188,6 +186,15 @@ const NAV_TRACKER = { predecessor, popNav };
 const SudoCredentialHost = lazy(() =>
   import("./components/SudoCredentialDialog.js").then((m) => ({ default: m.SudoCredentialHost })),
 );
+// Banner feeds without DOM: both read state that waits for them (session decorators, recovery bus, package queue), so they load
+// after the first paint, off the entry gzip cap. See change: centralize-notification-center.
+const RecoveryOfferHost = lazy(() =>
+  import("./components/session/RecoveryOfferHost.js").then((m) => ({ default: m.RecoveryOfferHost })),
+);
+const PackageRunBannerHost = lazy(() =>
+  import("./components/packages/PackageRunBannerHost.js").then((m) => ({ default: m.PackageRunBannerHost })),
+);
+const ToastSlot = lazy(() => import("./components/extension-ui/ToastSlot.js").then((m) => ({ default: m.ToastSlot })));
 // Details drawer: opened on demand, kept out of the entry chunk (mdi-chunk-size cap). See change: add-context-breakdown-view.
 const ContextBreakdownDrawer = lazy(() =>
   import("./components/session/ContextBreakdownDrawer.js").then((m) => ({ default: m.ContextBreakdownDrawer })),
@@ -265,7 +272,6 @@ import type { GroupByPrefs } from "@blackbelt-technology/pi-dashboard-shared/ses
 import type { TerminalSession } from "@blackbelt-technology/pi-dashboard-shared/terminal-types.js";
 import type { CommandInfo, DashboardSession, FileEntry, ImageContent, ModelInfo, OpenSpecData, OpenSpecGroup, SteerEntryView } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { GenericExtensionDialog } from "./components/extension-ui/GenericExtensionDialog.js";
-import { ToastSlot } from "./components/extension-ui/ToastSlot.js";
 import { DialogPortal } from "./components/primitives/DialogPortal.js";
 import { ErrorBoundary } from "./components/primitives/ErrorBoundary.js";
 import { createLazyBoundary, PaneSkeleton } from "./components/primitives/LazyBoundary.js";
@@ -3480,13 +3486,15 @@ export default function App() {
               {/* The ONE banner column + the add-ons run banner feed, outside both shells.
                   See change: addons-queue-strip-and-result-banners. */}
               <NotificationStackHost />
-              <PackageRunBannerHost />
               {/* Every other app-wide feed of that column. Here, a layout change or another session
                   neither repeats nor drops a banner. See change: centralize-notification-center (D10). */}
               <Toast messages={toastMessages} onDismiss={dismissToast} />
               <SpawnErrorToastHost />
-              <RecoveryOfferHost onReopen={(ids) => { for (const id of ids) handleResumeSession(id, "continue"); }} onDismiss={(ids) => send({ type: "recovery_dismiss", sessionIds: ids })} />
-              <ToastSlot sessions={sessions} />
+              <Suspense fallback={null}>
+                <RecoveryOfferHost onReopen={(ids) => { for (const id of ids) handleResumeSession(id, "continue"); }} onDismiss={(ids) => send({ type: "recovery_dismiss", sessionIds: ids })} />
+                <ToastSlot sessions={sessions} />
+                <PackageRunBannerHost />
+              </Suspense>
               {/* Return pill for embedded plugin apps (both layouts). See change: add-plugin-app-host. */}
               <EmbeddedAppReturnPill />
               {/* Always-mounted zero-UI plugin hosts (e.g. the browser relay feed),

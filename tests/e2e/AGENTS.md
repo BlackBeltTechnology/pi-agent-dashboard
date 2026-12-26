@@ -58,7 +58,7 @@ One row per file.
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | → `live-preview/.AGENTS.md` |
-| `notification-center.spec.ts` | L3 #F1-#F3, #F5, #F7, #F8, #F11: app banners in both layouts, bell on phone + collapsed rail, five sections, free corners. Frames injected into the shell socket. See change: centralize-notification-center. |
+| `notification-center.spec.ts` | → its `.AGENTS.md` |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |
@@ -278,7 +278,7 @@ One row per file.
 | `session-actions-menu.spec.ts` | → `session-actions-menu.spec.ts.AGENTS.md` |
 | `setup-flow.spec.ts` | → `setup-flow.spec.ts.AGENTS.md` |
 | `session-context-injection.spec.ts` | → `session-context-injection.spec.ts.AGENTS.md` |
-| `session-deep-link-embed.spec.ts` | L3 #F10-#F13, #F17, #F20… → see `session-deep-link-embed.spec.ts.AGENTS.md` |
+| `session-deep-link-embed.spec.ts` | → `session-deep-link-embed.spec.ts.AGENTS.md` |
 | `session-ended-orphan-heal.spec.ts` | → `session-ended-orphan-heal.spec.ts.AGENTS.md` |
 | `session-heap-settings.spec.ts` | → `session-heap-settings.spec.ts.AGENTS.md` |
 | `session-history-load-state.spec.ts` | → `session-history-load-state.spec.ts.AGENTS.md` |
