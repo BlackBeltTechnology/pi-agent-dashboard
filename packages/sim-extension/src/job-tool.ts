@@ -22,7 +22,7 @@ import {
   writeJobFile,
 } from "./core/jobs.js";
 
-export const JOB_TOOL = "sim_job";
+const JOB_TOOL = "sim_job";
 
 interface Host {
   registerTool(tool: unknown): void;

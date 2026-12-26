@@ -12,7 +12,7 @@ import { RESULTS, ResultPill, resultLabel, type T } from "./labels.js";
 import { BUTTON, BUTTON_PRIMARY, CARD, LINK_BUTTON } from "./ui.js";
 
 /** What a start can answer: the session started, or the shown content must be confirmed (again). */
-export type StartResult = "started" | "confirm";
+type StartResult = "started" | "confirm";
 
 export interface CheckActions {
   /** Resolves once the answer is stored; rejects when it was refused. */

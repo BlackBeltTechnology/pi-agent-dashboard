@@ -2,7 +2,7 @@
 
 export type SimScope = "project" | "global";
 export type OutcomeResult = "fixed" | "reduced" | "missed" | "inconclusive";
-export type WithheldKind = "screen" | "unreviewed" | "declined";
+type WithheldKind = "screen" | "unreviewed" | "declined";
 
 export interface SimPrediction {
   kind: "signature" | "oracle";
@@ -21,9 +21,9 @@ export interface SimPrediction {
 }
 
 export type SimAgentKind = "check" | "fix";
-export type SimVerdict = "fixed" | "reduced" | "missed" | "inconclusive" | "outdated";
+type SimVerdict = "fixed" | "reduced" | "missed" | "inconclusive" | "outdated";
 /** Why an agent session ended (stored in `end.json`). */
-export type SimAgentEndReason =
+type SimAgentEndReason =
   | "settled"
   | "session-ended"
   | "answered"

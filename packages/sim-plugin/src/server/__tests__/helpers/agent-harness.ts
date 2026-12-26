@@ -33,7 +33,7 @@ const tmp = (): string => {
   return d;
 };
 
-export const ORACLE: Prediction = { kind: "oracle", value: "npm test" };
+const ORACLE: Prediction = { kind: "oracle", value: "npm test" };
 type SpawnResult = Awaited<ReturnType<AgentJobsDeps["host"]["spawnSession"]>>;
 
 export function agentWorld() {

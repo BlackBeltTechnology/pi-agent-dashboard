@@ -24,7 +24,7 @@ export function resultLabel(t: T, r: OutcomeResult): string {
 }
 
 /** Record names are often slugs: show `stale-worktree-modules` as "Stale worktree modules". Display only. */
-export function humanName(name: string): string {
+function humanName(name: string): string {
   const s = /\s/.test(name) ? name : name.replace(/[-_]+/g, " ").trim() || name;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

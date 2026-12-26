@@ -38,9 +38,9 @@ import {
 import type { SimAgent } from "../shared/types.js";
 
 /** The key of the ref a job's spawn files, and so of `pluginRefs.sim`. */
-export const JOB_REF_KEY = "simJob";
+const JOB_REF_KEY = "simJob";
 /** The only prompt a job session receives. */
-export const JOB_PROMPT = 'Call the sim_job tool with the action "read" and follow the instructions it returns.';
+const JOB_PROMPT = 'Call the sim_job tool with the action "read" and follow the instructions it returns.';
 const SESSION_NAME: Record<JobKind, string> = { check: "SIM: check a fix", fix: "SIM: try another fix" };
 /** Check sessions: an allowlist, because a denylist can't cover the tools of other extensions. `bash` runs the check. */
 const CHECK_TOOLS = ["read", "bash", "grep", "find", "ls", "sim_job"];
@@ -65,7 +65,7 @@ export interface AgentJobsDeps {
   logger: { info(m: string): void; warn(m: string): void };
 }
 
-export interface StartRequest {
+interface StartRequest {
   kind: JobKind;
   attempt: string;
   prediction: number;
@@ -73,7 +73,7 @@ export interface StartRequest {
   confirm?: string;
 }
 
-export type StartOutcome =
+type StartOutcome =
   | { code: 202; body: { job: string } }
   | { code: 409; body: { error: string; running: string } }
   | { code: 422 | 428 | 502; body: { error: string } };
