@@ -176,3 +176,4 @@ describe("cwd-keyed fan-out", () => {
     expect(reg.sendCwd("/x", { type: "worktree_init_done", requestId: "", cwd: "/x", durationMs: 0 })).toBe(1);
   });
 });
+// throwaway: stress calibration

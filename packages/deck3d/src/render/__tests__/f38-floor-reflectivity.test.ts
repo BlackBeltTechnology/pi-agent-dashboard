@@ -104,3 +104,4 @@ describe.skipIf(!hasChromium)("F38 floor reflectivity (chromium)", () => {
     }
   }, 240_000);
 });
+// throwaway: stress calibration

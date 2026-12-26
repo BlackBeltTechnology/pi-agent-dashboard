@@ -136,3 +136,4 @@ describe("spawn-failure-log", () => {
     expect(entries.length).toBeLessThanOrEqual(500);
   });
 });
+// throwaway: stress calibration

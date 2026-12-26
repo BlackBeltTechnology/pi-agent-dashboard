@@ -259,3 +259,4 @@ describe("E29 — route security: refused before any file IO", () => {
     expect(h.io.writes).toHaveLength(0);
   });
 });
+// throwaway: stress calibration

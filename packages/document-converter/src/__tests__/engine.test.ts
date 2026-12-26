@@ -318,3 +318,4 @@ describe("runEngine confinement (D1)", () => {
     expect(mountsOf(runner.mock.calls[0][0])).toEqual([{ source: await realpath(ws), target: ws, ro: true }]);
   });
 });
+// throwaway: stress calibration

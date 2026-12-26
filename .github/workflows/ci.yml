@@ -5,7 +5,7 @@ name: CI
 # runs beside `select`, whose affected-test selection drives `unit` (4 shards),
 # `real-process`, `ci-scenarios` and the macOS / Windows OS pool (`unit-macos`,
 # `unit-windows`; change: pool-satellite-ci-jobs); `ci-result` aggregates and checks the
-# selection's expectations. Wall time = the slowest job, not the sum. The full
+# selection's expectations; `stress` repeats changed unit tests under load on pull requests. Wall time = the slowest job, not the sum. The full
 # suite runs nightly (nightly-tests.yml), on `workflow_dispatch`, and on the
 # next push to a PR labelled `ci:full`.
 # The standalone-install-smoke matrix moved to `_smoke.yml` (reusable),
@@ -88,6 +88,7 @@ jobs:
           name: test-selection
           path: selection.json
           retention-days: 14
+          overwrite: true
           if-no-files-found: error
 
   ci:
@@ -386,6 +387,20 @@ jobs:
       - name: Ensure git-lfs
         if: steps.shard.outputs.empty != 'true'
         run: git lfs version || { sudo apt-get update && sudo apt-get install -y --no-install-recommends git-lfs; }
+      # Rerun record (change: prevent-flaky-tests, decision 4): `incomplete` until the tests have ended, so that
+      # `ci-result` never takes a lost final upload, or the record of an earlier attempt, for a clean shard.
+      - name: Start the rerun record
+        if: github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        run: node scripts/rerun-failed-tests.mjs --start-record --shard ${{ matrix.shard }}
+      - name: Upload the incomplete rerun record
+        if: github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rerun-record-unit-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: rerun-record.json
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
       - name: vitest (assigned files)
         if: steps.shard.outputs.empty != 'true'
         # The shard runs the slow tier: the selector already decided which slow files are assigned
@@ -396,18 +411,23 @@ jobs:
         # BLENDER_WASM_E2E / PI_PYTEST_REQUIRED: the Blender real suites run for real and a pytest wrapper fails
         # (never skips) without its toolchain; both are inert unless such a file is assigned. Both files are
         # strict in verify-executed (env-gated.json). See change: pool-satellite-ci-jobs (D3, D5).
+        # Pull requests only: a few failed, unchanged files are rerun once in this same step (same env); the
+        # script decides and writes the record. See change: prevent-flaky-tests (decision 4).
         env:
           RUN_SLOW_TESTS: "1"
           PLUGIN_BOUNDARY_STRICT: ${{ github.event_name == 'push' && '1' || '' }}
           BLENDER_WASM_E2E: "1"
           PI_PYTEST_REQUIRED: "1"
         run: |
+          code=0
           if [ "${{ steps.shard.outputs.enumerated }}" = "true" ]; then
             mapfile -t FILES < assigned.txt
-            pnpm run test:parallel "${FILES[@]}"
+            node scripts/test-run.mjs pnpm run test:parallel "${FILES[@]}" || code=$?
           else
-            pnpm run test:parallel --shard=${{ matrix.shard }}/4
+            node scripts/test-run.mjs pnpm run test:parallel --shard=${{ matrix.shard }}/4 || code=$?
           fi
+          if [ "${{ github.event_name }}" != "pull_request" ]; then exit "$code"; fi
+          node scripts/rerun-failed-tests.mjs --pull-request --shard ${{ matrix.shard }} --exit-code "$code"
       - name: Verify every assigned file executed
         if: steps.shard.outputs.empty != 'true'
         run: node scripts/test-selection/verify-executed.mjs selection.json "unit-${{ matrix.shard }}" test-results/vitest.json
@@ -420,6 +440,71 @@ jobs:
           name: vitest-report-unit-${{ matrix.shard }}
           path: test-results/vitest.json
           retention-days: 14
+          overwrite: true
+          if-no-files-found: warn
+      - name: Upload the rerun record
+        if: always() && github.event_name == 'pull_request' && steps.shard.outputs.empty != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rerun-record-unit-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: rerun-record.json
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
+      # Load samples of the run (change: prevent-flaky-tests, decision 3). Never changes the result of the shard.
+      - name: Upload machine load
+        if: always() && steps.shard.outputs.empty != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: host-load-unit-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: test-results/host-load.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  # ── stress check of changed unit tests ───────────────────────────────────────
+  # Change: prevent-flaky-tests (decision 5). Unit test files added or changed in the pull request run up to 10
+  # times under CPU and disk load, 10 minutes at most. Starts on every pull request, so it always ends as success
+  # or failure. `--report-only` until the load level has passed calibration. The label `stress:skip` is read live:
+  # add it and re-run this job.
+  stress:
+    needs: select
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # A job-level block replaces the workflow's permissions, so both are listed.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-selection
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Is there anything to test?
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/stress-tests.mjs --plan --selection selection.json
+      - if: steps.plan.outputs.work == 'true'
+        uses: pnpm/action-setup@v5
+      - if: steps.plan.outputs.work == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Run changed unit tests repeatedly under load
+        if: steps.plan.outputs.work == 'true'
+        run: node scripts/stress-tests.mjs --report-only --selection selection.json
+      - name: Upload vitest JSON reports
+        if: always() && steps.plan.outputs.work == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-report-stress
+          path: test-results/stress
+          retention-days: 14
+          overwrite: true
           if-no-files-found: warn
 
   # The real-process phase (change: isolate-real-process-tests) on its own
@@ -463,6 +548,7 @@ jobs:
           name: vitest-report-real-process
           path: test-results/vitest-real-process.json
           retention-days: 14
+          overwrite: true
           if-no-files-found: warn
 
   # `ci`-level packaging scenarios (RUN_CI_SCENARIOS=1): only the gated files,
@@ -501,6 +587,7 @@ jobs:
           name: vitest-report-ci-scenarios
           path: test-results/vitest.json
           retention-days: 14
+          overwrite: true
           if-no-files-found: warn
 
   # ── required Docker gate ───────────────────────────────────────────────────
@@ -615,6 +702,7 @@ jobs:
           name: vitest-report-unit-macos
           path: test-results/vitest.json
           retention-days: 14
+          overwrite: true
           if-no-files-found: warn
 
   unit-windows:
@@ -673,6 +761,7 @@ jobs:
           name: vitest-report-unit-windows
           path: test-results/vitest.json
           retention-days: 14
+          overwrite: true
           if-no-files-found: warn
 
   # ── aggregate ────────────────────────────────────────────────────────────────
@@ -681,7 +770,7 @@ jobs:
   # selection EXPECTED to run was skipped. A skip counts as success only for a
   # test job the selection did not expect.
   ci-result:
-    needs: [select, ci, unit, real-process, ci-scenarios, docker-plugin-load, unit-macos, unit-windows]
+    needs: [select, ci, unit, stress, real-process, ci-scenarios, docker-plugin-load, unit-macos, unit-windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -691,7 +780,16 @@ jobs:
         continue-on-error: true
         with:
           name: test-selection
+      # One folder per artifact, so that records of several attempts stay apart. None found = every shard was empty
+      # or a record is missing: check-result decides. See change: prevent-flaky-tests (decision 4).
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: rerun-record-unit-*
+          path: rerun-records
       - name: Check every expected job succeeded
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: node scripts/test-selection/check-result.mjs selection.json
+          EVENT_NAME: ${{ github.event_name }}
+        run: node scripts/test-selection/check-result.mjs selection.json rerun-records

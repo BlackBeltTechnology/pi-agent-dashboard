@@ -111,3 +111,4 @@ describe("single floor reader (D11)", () => {
 		expect(readPiCompatibilityRange(p)).toBeNull();
 	});
 });
+// throwaway: stress calibration

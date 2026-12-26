@@ -234,3 +234,73 @@ describe("skill-creator (#S38, #S39)", () => {
     expect(r.status, r.stdout + r.stderr).toBe(0);
   });
 });
+
+// change: prevent-flaky-tests (test-plan E32)
+describe("stable-tests (E32)", () => {
+  const t = skill("stable-tests");
+  const description = t.split("\n").find((l) => l.startsWith("description:")) ?? "";
+
+  it("triggers on waits, timers, processes, files, ports and parallel runs", () => {
+    for (const w of ["waits", "timers", "process", "files", "ports", "parallel"]) expect(description, w).toContain(w);
+  });
+
+  it("keeps its description within the repository budget of 400 characters", () => {
+    expect(description.replace(/^description: '|'$/g, "").length).toBeLessThanOrEqual(400);
+  });
+
+  it("sends an existing failure to systematic-debugging", () => {
+    expect(description).toContain("systematic-debugging");
+    expect(slice(t, "**Existing failure?**", "\n## ")).toContain("systematic-debugging");
+  });
+
+  it("covers the eight causes, each with a wrong and a right example", () => {
+    const causes = slice(t, "## The eight causes", "\n## Not a fix").split("\n### ").slice(1);
+    const topics = [/fixed wait/i, /did not happen/i, /fake clock/i, /exit and output/i, /ready signal/i, /cleanup/i, /files and ports/i, /speed and memory/i];
+    expect(causes).toHaveLength(topics.length);
+    for (const [i, topic] of topics.entries()) {
+      expect(causes[i].split("\n")[0]).toMatch(topic);
+      expect(causes[i], causes[i].split("\n")[0]).toMatch(/\/\/ Wrong[\s\S]*\/\/ Right/);
+    }
+  });
+
+  it("says that a longer timeout, a retry or a skip is not a fix", () => {
+    expect(slice(t, "## Not a fix", "\n## Checklist")).toMatch(/longer test timeout, a retry or a skip is not a fix/);
+  });
+
+  it("ends with a checklist that includes repeated runs under load", () => {
+    const list = slice(t, "## Checklist");
+    expect(list).not.toMatch(/\n## /);
+    expect(list).toMatch(/repeatedly under load/);
+  });
+
+  it("names no path or command of this repository", () => {
+    expect(t).not.toMatch(/packages\/|scripts\/|npm (run|test)|pnpm|test:stress|PI_TEST|pi-dashboard|AGENTS\.md|openspec/i);
+  });
+});
+
+// change: prevent-flaky-tests (test-plan E33, E34)
+describe("scenario-design: speed checks and asynchronous scenarios", () => {
+  const t = skill("scenario-design");
+  const schema = skill("scenario-design", "references/test-plan-schema.md");
+
+  it("E33 routes no speed or load row to a blocking level", () => {
+    const rows = t.split("\n").filter((l) => /^(\||>\s+│)/.test(l) && /\bperf\b|soak/.test(l));
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    for (const r of rows) expect(r, r).toMatch(/non-blocking|\*\.budget\.test\.ts/);
+    expect(rows.some((r) => r.includes("*.budget.test.ts"))).toBe(true);
+    expect(t).toMatch(/no such lane[^.]*New infra needed/i);
+  });
+
+  it("E33 the performance example of the schema is a budget row, and no model example has a time limit", () => {
+    expect(schema.split("\n").find((l) => l.startsWith("| P1 |"))).toMatch(/\| L1 \|.*\*\.budget\.test\.ts/);
+    expect(t).not.toMatch(/within\s+500ms/);
+  });
+
+  it("E34 an asynchronous scenario names its signal; an absence names a later event", () => {
+    const phase2 = slice(t, "## Phase 2", "\n## Phase 3");
+    expect(phase2).toMatch(/observable signal[^.]*test waits for/i);
+    expect(phase2).toMatch(/fixed time is never the signal/i);
+    expect(phase2).toMatch(/not\*\s+happen[^.]*later event/i);
+    expect(phase2).toMatch(/no signal[^.]*gap/i);
+  });
+});

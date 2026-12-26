@@ -289,3 +289,4 @@ describe("enumerateNodeCandidates", () => {
 		expect(after.find((r) => r.key === "managed")?.nodeEntry).not.toBeNull();
 	});
 });
+// throwaway: stress calibration

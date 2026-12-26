@@ -332,3 +332,4 @@ describe("ShellContent sessionRoute arms", () => {
     expect(screen.getByText("session:known")).toBeTruthy();
   });
 });
+// throwaway: stress calibration

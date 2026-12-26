@@ -191,3 +191,4 @@ describe("collision safety: user + system follow-up at the same settle", () => {
     expect(h.texts()).toEqual(["b"]); // only one consumed
   });
 });
+// throwaway: stress calibration

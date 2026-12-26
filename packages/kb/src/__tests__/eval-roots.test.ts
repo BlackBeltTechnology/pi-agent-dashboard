@@ -252,3 +252,4 @@ describe("md→image eval set via the eval state dir (E53)", () => {
     }
   });
 });
+// throwaway: stress calibration

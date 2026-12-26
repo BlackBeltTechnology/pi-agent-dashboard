@@ -134,3 +134,12 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `verify-plugin-install-load.test.mjs` | Tests for `verify-plugin-install-load.mjs` (E8 scope filter always; |
 | `verify-docker-plugin-load.test.mjs` | Tests for `verify-docker-plugin-load.mjs` (X12): harness-s… → see `verify-docker-plugin-load.test.mjs.AGENTS.md` |
 | `vitest-workers.test.mjs` | Guard over the vitest worker consolidation (test-plan E15-… → see `vitest-workers.test.mjs.AGENTS.md` |
+| `machine-load.test.mjs` | Overload limits, parsers (E1-E4). See change: prevent-flaky-tests. |
+| `test-run.test.mjs` | Runner: load lines, exit codes, signals (E5-E7, X1-X5). See change: prevent-flaky-tests. |
+| `test-gate.test.mjs` | Slot + calm wait (E11-E15, X6-X9). See change: prevent-flaky-tests. |
+| `test-report-switch.test.mjs` | Reports, retry, console reporter per env (E8). See change: prevent-flaky-tests. |
+| `check-result-records.test.mjs` | Rerun records + stress in `ci-result` (E20, E21, E29, X13). See change: prevent-flaky-tests. |
+| `vitest-outside-errors.test.mjs` | Reporter on real vitest (X12). See change: prevent-flaky-tests. |
+| `stress-tests.test.mjs` | Stress check with stub npm (E23-E28, X14-X17). See change: prevent-flaky-tests. |
+| `stable-tests-pointers.test.mjs` | Instructions name `stable-tests` (E35). See change: prevent-flaky-tests. |
+| `helpers/test-runs.mjs` | Clean env, free port, `until`, stubborn process tree. See change: prevent-flaky-tests. |

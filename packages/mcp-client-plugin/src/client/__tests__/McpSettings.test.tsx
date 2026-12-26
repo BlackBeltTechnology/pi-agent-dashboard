@@ -432,3 +432,4 @@ describe("live status pills (test-plan #E21)", () => {
     expect(screen.getByTestId("mcp-server-list").textContent).not.toContain("needs-auth");
   });
 });
+// throwaway: stress calibration

@@ -399,3 +399,4 @@ describe("useTerminalPaneTabs — terminal-focused entry one-shot", () => {
     expect(onCreateTerminal).toHaveBeenCalledTimes(1);
   });
 });
+// throwaway: stress calibration

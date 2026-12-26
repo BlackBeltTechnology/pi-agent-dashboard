@@ -153,3 +153,4 @@ describe("facade: produce", () => {
     expect(res).toEqual({ output: join(dir, "edit.md"), meta });
   });
 });
+// throwaway: stress calibration

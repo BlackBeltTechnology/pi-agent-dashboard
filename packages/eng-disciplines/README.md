@@ -35,6 +35,7 @@ cover**, with every `description` retargeted so it never fires on
 | `systematic-debugging` | post-failure root-cause discipline (no prior equiv) | "root cause this", "why is this failing", "debug systematically" |
 | `node-inspect-debugger` | runtime state a `console.log` can't reach; jiti-verified breakpoints | "set a breakpoint", "inspect runtime state", "console.log isn't enough" |
 | `scenario-design` | test-scenario design (ISTQB) before the bug exists (≠ post-bug `systematic-debugging`) | "design test scenarios", "find edge cases", "is this spec testable" |
+| `stable-tests` | writing tests that do not depend on machine speed or other tests (≠ `systematic-debugging` for a test that already fails) | "write a test for this background job", "test this async code", "avoid a flaky test" |
 | `reverse-spec-for-rebuild` | rebuild-grade code characterization: `BR-NNN` rules (explicit/implicit), domain model, quirks, gaps, entry-point completeness, per-claim `file:line` provenance + confidence | "reverse-engineer this for a rebuild", "extract the business rules", "reimplement X without the original code" |
 | `rebuild-package-diagrams` | ER diagram (Mermaid) of a rebuild package's domain entities + use cases as BPMN processes; every edge/node evidence- or ref-checked by `scripts/diagrams.mjs` | "ER diagram from the entities", "show the use cases as BPMN", "draw the data model" |
 | `deepen-modules` | area-scoped shallow-module survey (deletion test), one-file HTML report in a private temp dir; writes no source files (≠ diff-scoped `code-simplification`) | "find shallow modules", "deepen modules", "where is this hard to test or navigate" |
@@ -88,8 +89,8 @@ with only the frontmatter `name`/`description` (trigger routing) modified. The
 from NousResearch's `hermes-agent` and adapted to this repo's jiti-based
 TypeScript stack (the emitted-JS pitfall is corrected, and `cdp-inspect.ts` is a
 dependency-free TypeScript rewrite of the upstream CDP scope-walker). The
-`scenario-design` skill is repo-authored (MIT, `author: robson`) — no
-third-party attribution. The `review-code` skill is repo-authored (MIT) —
+`scenario-design` and `stable-tests` skills are repo-authored (MIT,
+`author: robson`) — no third-party attribution. The `review-code` skill is repo-authored (MIT) —
 distilled from public methodology (Google Engineering Practices, the Conventional
 Comments spec) with no copied code. The `reverse-spec-for-rebuild` skill is
 repo-authored; its methodology is adapted and rewritten from greenfield

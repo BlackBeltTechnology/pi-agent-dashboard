@@ -470,3 +470,4 @@ describe("GitFactsCache (D4)", () => {
     expect(calls.filter((c) => c === "/b")).toHaveLength(2); // memo cleared by reset()
   });
 });
+// throwaway: stress calibration

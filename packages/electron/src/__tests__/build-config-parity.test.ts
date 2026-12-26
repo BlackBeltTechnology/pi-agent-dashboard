@@ -236,3 +236,4 @@ describe("CLI tools architecture", () => {
     expect(script).toContain('"resources", "tools"), ...target]');
   });
 });
+// throwaway: stress calibration
