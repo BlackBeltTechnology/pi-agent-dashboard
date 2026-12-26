@@ -450,10 +450,15 @@ export function createOpenSpecGroupStore(
         if (v !== id) trimmed[k] = v;
       }
       const next: OpenSpecGroupsFile = {
+        ...current,
         schemaVersion: OPENSPEC_GROUPS_SCHEMA_VERSION,
         groups: remaining,
         assignments: trimmed,
       };
+      if (current.changeOrder) {
+        const { [id]: _deleted, ...changeOrder } = current.changeOrder;
+        next.changeOrder = changeOrder;
+      }
       return { next, result: undefined };
     });
   }

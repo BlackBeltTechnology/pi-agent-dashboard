@@ -272,6 +272,23 @@ describe("openspec-group-store", () => {
       expect(data.assignments).toEqual({ "fix-bar": other.id });
     });
 
+    it("drops only the deleted group's change order and keeps the others", async () => {
+      const g = await store.createGroup(cwd, { name: "UI" });
+      const other = await store.createGroup(cwd, { name: "Server" });
+      await store.setChangeOrder(cwd, "__ungrouped__", ["loose"]);
+      await store.setChangeOrder(cwd, g.id, ["add-foo"]);
+      await store.setChangeOrder(cwd, other.id, ["fix-bar", "add-baz"]);
+      await store.deleteGroup(cwd, g.id);
+      const data = await store.read(cwd);
+      expect(data.changeOrder).toEqual({ __ungrouped__: ["loose"], [other.id]: ["fix-bar", "add-baz"] });
+    });
+
+    it("adds no changeOrder to a file that has none", async () => {
+      const g = await store.createGroup(cwd, { name: "UI" });
+      await store.deleteGroup(cwd, g.id);
+      expect(await store.read(cwd)).not.toHaveProperty("changeOrder");
+    });
+
     it("throws GroupNotFoundError on unknown id", async () => {
       await expect(store.deleteGroup(cwd, "does-not-exist")).rejects.toBeInstanceOf(GroupNotFoundError);
     });
