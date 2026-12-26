@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { withEventLoopLag } from "./helpers/event-loop-lag.js";
 import { absentHit, buildRenameRepo, git, hit } from "./helpers/verdict-fixture.js";
 import { ackTargets } from "../dox-triage.js";
@@ -587,15 +587,34 @@ describe("verdict: async bounded rename scan (bound-kb-search-freshness)", () =>
     expect(elapsedMs).toBeLessThan(RENAME_SCAN_TIMEOUT_MS + 400);
   }, 15_000);
 
+  // The clock is faked: with a real child, launching the stub alone could outlast the bound on a busy machine.
+  // X5 and X8 cover the real child's kill.
   it.each([
-    [1500, "MOVED"],
-    [RENAME_SCAN_TIMEOUT_MS + 600, "GONE"],
-  ])("X6: a scan finishing at %i ms → %s (boundary pinned either side, not at 2000 ms exactly)", async (ms, label) => {
+    [1999, "MOVED"],
+    [2001, "GONE"],
+  ])("X6: a scan finishing at %i ms → %s", async (ms, label) => {
     const cwd = mk("verdict-x6-");
-    const body = `setTimeout(() => process.stdout.write(${JSON.stringify(RENAME)}), ${ms});`;
-    const { result } = await withGitStub(body, () => withEventLoopLag(() => enrichHits([absentHit("old.ts")], { cwd })));
-    expect(result[0].verdict!.label).toBe(label);
-  }, 15_000);
+    type Done = (err: Error | null, out?: { stdout: string; stderr: string }) => void;
+    /** `execFile` that finishes at `ms`, or fails at `timeout` when that comes first, as node's does. */
+    const execFile = vi.fn((_file: string, _args: string[], opts: { timeout?: number }, done: Done) => {
+      const timedOut = opts.timeout !== undefined && opts.timeout < ms;
+      setTimeout(() => (timedOut ? done(new Error("killed")) : done(null, { stdout: RENAME, stderr: "" })), timedOut ? opts.timeout : ms);
+    });
+    vi.resetModules();
+    vi.doMock("node:child_process", async (original) => ({ ...(await original<typeof import("node:child_process")>()), execFile }));
+    try {
+      const fresh = await import("../verdict.js");
+      vi.useFakeTimers();
+      const scan = fresh.enrichHits([absentHit("old.ts")], { cwd });
+      await vi.runAllTimersAsync();
+      expect((await scan)[0].verdict!.label).toBe(label);
+      expect(execFile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.doUnmock("node:child_process");
+      vi.resetModules();
+    }
+  });
 
   it("X7: a non-git cwd (spawn/exit failure) degrades to GONE", async () => {
     const cwd = mk("verdict-x7-");
