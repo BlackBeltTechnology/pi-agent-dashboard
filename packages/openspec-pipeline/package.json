@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-openspec-pipeline",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Portable OpenSpec pipeline for pi sessions — plan-proposal, ship-it and ship-change orchestrator skills driven by a project config (.pi/openspec-pipeline.json), a setup wizard, and compiled helper scripts behind one `openspec-pipeline` CLI. Works without the dashboard, in worktree, branch or in-place isolation.",
   "type": "module",
   "license": "MIT",

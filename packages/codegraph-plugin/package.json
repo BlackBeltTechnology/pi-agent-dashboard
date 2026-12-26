@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-codegraph-plugin",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Dashboard plugin for the CodeGraph code plane: a global Code Graph settings section (binary resolution ladder, resolved path/version, Install CodeGraph) and a per-folder section + dialog (per-worktree index freshness, init / sync / force-reindex). Talks to the CodeGraph CLI only through the codegraph-driver.",
   "keywords": [
     "pi-dashboard-plugin"
@@ -77,9 +77,9 @@
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.0",
-    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
-    "@blackbelt-technology/pi-dashboard-codegraph-driver": "^0.12.1",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.13.0",
+    "@blackbelt-technology/pi-dashboard-codegraph-driver": "^0.13.0",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1"
   },

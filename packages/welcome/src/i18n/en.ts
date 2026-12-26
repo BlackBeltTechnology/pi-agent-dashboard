@@ -294,7 +294,7 @@ export const en = {
   "chat.card.unread": "Unread: there is new output you have not looked at yet.",
   "chat.card.ended": "Ended: the agent process is gone. The card moves under “ended”, and Resume continues the session.",
   "chat.needs.heading": "When an agent needs you",
-  "chat.needs.body": "An agent may ask a question, ask to read a folder outside its project or need a sudo password. A purple button at the top of the session list, for example “2 open questions”, opens the **Needs you** list from any session. Nothing is decided for you: closing a request never answers yes.",
+  "chat.needs.body": "An agent may ask a question, ask to read a folder outside its project or need a sudo password. The bell at the top of the session list shows a purple number, for example **2** for two open questions, and opens the **Needs you** list from any session. Nothing is decided for you: closing a request never answers yes.",
   "chat.needs.access": "Access requests offer **Deny**, **Allow once** and **Allow always**, none pre-selected. You can take back an “Allow always” in Settings ▸ Security & access ▸ Folder access.",
   "chat.needs.link": "Open Folder access",
 

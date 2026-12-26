@@ -1,5 +1,5 @@
 /**
- * QuestionStack — "To review" section, split pill, arrival ring.
+ * QuestionStack — "To review" section, count, arrival ring.
  * See change: add-review-rows-to-question-stack (test-plan #E10–#E14, #X1, #F1–#F9).
  */
 import { MobileProvider } from "@blackbelt-technology/pi-dashboard-client-utils/useMobile";
@@ -61,11 +61,11 @@ describe("To review: order + cap (E10, E11)", () => {
   ])("%i entries → %i rows, more-row %s", (n, shown, more) => {
     mount({ sessions: reviewSessions(n) });
     publish([]);
+    openPanel();
     if (n === 0) {
-      expect(screen.queryByTestId("question-pill")).toBeNull();
+      expect(screen.queryByTestId("review-section")).toBeNull();
       return;
     }
-    openPanel();
     expect(screen.getAllByTestId(/^review-row-/)).toHaveLength(shown);
     expect(reviewIds()).toEqual(["r1", "r2", "r3", "r4", "r5"]);
     if (more) {
@@ -164,12 +164,12 @@ describe("review rows (E13, E14, X1, F8)", () => {
     act(() => view.again({ sessions: [{ ...a, unread: false }, unread("B")], onOpenSession }));
     openPanel();
     expect(reviewIds()).toEqual(["B"]);
-    expect(screen.getByTestId("question-pill").textContent).toBe("1");
+    expect(screen.getByTestId("pill-count").textContent).toBe("1");
   });
 });
 
 describe("panel: one scroll area (F6, F7, F9)", () => {
-  it("F6: stays open with only To review when the last question goes; closes when both are empty", () => {
+  it("F6: stays open with only To review when the last question goes, and when both are empty", () => {
     const view = mount({ sessions: [unread("A"), unread("B")] });
     publish(rows(1));
     openPanel();
@@ -179,7 +179,7 @@ describe("panel: one scroll area (F6, F7, F9)", () => {
     expect(screen.queryByTestId("question-list")).toBeNull();
     expect(reviewIds()).toEqual(["A", "B"]);
     act(() => view.again({ sessions: [] }));
-    expect(screen.queryByTestId("question-panel")).toBeNull();
+    expect(screen.getByTestId("question-panel").textContent).toBe("Nothing new");
   });
 
   it("F7: 8 questions + 9 reviews, both expanded → one 60vh scroll container holds all 17 rows", () => {
@@ -225,28 +225,7 @@ describe("panel: one scroll area (F6, F7, F9)", () => {
   });
 });
 
-describe("split pill (E12)", () => {
-  it.each([
-    [0, 0, null, null],
-    [2, 0, "2", null],
-    [0, 3, null, "3"],
-    [2, 5, "2", "5"],
-  ])("(q=%i, r=%i)", (q, r, qText, rText) => {
-    mount({ sessions: reviewSessions(r) });
-    publish(rows(q));
-    if (q === 0 && r === 0) {
-      expect(screen.queryByTestId("question-pill")).toBeNull();
-      return;
-    }
-    const pill = screen.getByTestId("question-pill");
-    if (qText) expect(within(pill).getByTestId("pill-questions").textContent).toBe(qText);
-    else expect(within(pill).queryByTestId("pill-questions")).toBeNull();
-    if (rText) expect(within(pill).getByTestId("pill-review").textContent).toBe(rText);
-    else expect(within(pill).queryByTestId("pill-review")).toBeNull();
-    if (q === 2 && r === 5) expect(pill.getAttribute("aria-label")).toBe("2 open questions, 5 to review");
-    if (q === 0 && r === 3) expect(pill.getAttribute("aria-label")).toBe("3 to review");
-  });
-
+describe("review-only count (E12)", () => {
   it("activating a review-only pill opens the panel with only To review", () => {
     mount({ sessions: reviewSessions(3) });
     publish([]);
@@ -306,7 +285,7 @@ describe("arrival ring (F1–F5)", () => {
       view.again({ sessions: [unread("keep"), unread("H", { hidden: true }), unread("Q"), unread("S", { status: "streaming" })] });
     });
     expect(ringing()).toBe(false);
-    expect(screen.getByTestId("pill-review").textContent).toBe("1");
+    expect(screen.getByTestId("pill-count").textContent).toBe("2"); // 1 question + "keep"
   });
 
   it("F4: an arrival recorded while retrying rings exactly once after the retry ends", () => {

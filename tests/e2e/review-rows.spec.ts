@@ -35,9 +35,9 @@ test.describe("notification center — To review", () => {
 
     const res = await page.request.post(`/api/session/${idB}/prompt`, { data: { text: "[[faux:plain-text]] go" } });
     expect(res.ok(), `prompt rejected: ${res.status()}`).toBeTruthy();
-    // B settled while unviewed → page 1's pill carries a review segment, and B's own
+    // B settled while unviewed → page 1's bell carries a count, and B's own
     // row is listed (other unread sessions left on the shared harness must not satisfy this).
-    await expect(page.getByTestId("pill-review")).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("pill-count")).toBeVisible({ timeout: 90_000 });
     await openPanelOf(page);
     await expect(page.getByTestId(`review-row-${idB}`)).toBeVisible({ timeout: 90_000 });
     await page.keyboard.press("Escape");
@@ -46,7 +46,7 @@ test.describe("notification center — To review", () => {
     const page2 = await ctx2.newPage();
     try {
       await gotoDashboard(page2);
-      await expect(page2.getByTestId("pill-review")).toBeVisible({ timeout: 30_000 });
+      await expect(page2.getByTestId("pill-count")).toBeVisible({ timeout: 30_000 });
       await openPanelOf(page2);
       const row = page2.getByTestId(`review-row-${idB}`);
       await expect(row).toBeVisible({ timeout: 15_000 });
@@ -65,7 +65,7 @@ test.describe("notification center — To review", () => {
 
     const res = await page.request.post(`/api/session/${idB}/prompt`, { data: { text: "[[faux:model-error]] go" } });
     expect(res.ok(), `prompt rejected: ${res.status()}`).toBeTruthy();
-    await expect(page.getByTestId("pill-review")).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("pill-count")).toBeVisible({ timeout: 90_000 });
     await openPanelOf(page);
     await expect(page.getByTestId(`review-row-${idB}`)).toBeVisible({ timeout: 90_000 });
     await page.keyboard.press("Escape");
@@ -75,7 +75,7 @@ test.describe("notification center — To review", () => {
     const page2 = await ctx2.newPage();
     try {
       await gotoDashboard(page2);
-      await expect(page2.getByTestId("pill-review")).toBeVisible({ timeout: 30_000 });
+      await expect(page2.getByTestId("pill-count")).toBeVisible({ timeout: 30_000 });
       await openPanelOf(page2);
       await expect(page2.getByTestId(`review-row-${idB}`)).toContainText("Crashed", { timeout: 15_000 });
     } finally {

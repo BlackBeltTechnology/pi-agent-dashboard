@@ -2,6 +2,7 @@
 
 export type SimScope = "project" | "global";
 export type OutcomeResult = "fixed" | "reduced" | "missed" | "inconclusive";
+type WithheldKind = "screen" | "unreviewed" | "declined";
 
 export interface SimPrediction {
   kind: "signature" | "oracle";
@@ -15,6 +16,32 @@ export interface SimPrediction {
   run?: { sessionFile: string; at: string; ok: boolean; command: string };
   /** The automatic result kept underneath a manual override. */
   autoResult?: OutcomeResult | "pending";
+  /** The newest agent session of this checkout for this prediction, while it has something to say. */
+  agent?: SimAgent;
+}
+
+export type SimAgentKind = "check" | "fix";
+type SimVerdict = "fixed" | "reduced" | "missed" | "inconclusive" | "outdated";
+/** Why an agent session ended (stored in `end.json`). */
+type SimAgentEndReason =
+  | "settled"
+  | "session-ended"
+  | "answered"
+  | "start-failed"
+  | "no-session"
+  | "no-extension"
+  | "tool-removed"
+  | "not-connected"
+  | "restart";
+
+export interface SimAgent {
+  job: string;
+  kind: SimAgentKind;
+  /** `suggested` waits for the user; `stopped` = the run is over and left nothing. */
+  phase: "running" | "suggested" | "stopped";
+  sessionId?: string;
+  reason?: SimAgentEndReason;
+  suggestion?: { verdict: SimVerdict; reason: string; next?: string };
 }
 
 export interface SimAttempt {
@@ -29,14 +56,36 @@ export interface SimAttempt {
   reviewed: boolean;
   deliverable: boolean;
   withheldReason?: string;
+  /** Why it is withheld; `screen` also hides its text. */
+  withheldKind?: WithheldKind;
+  /** The stored content is exactly what this computer recorded; otherwise an agent start needs confirmation. */
+  recordedHere: boolean;
+  /** Hash of the content shown here; sent back to confirm it. */
+  contentHash: string;
+  /** Parts of the content shown when it is confirmed: the note's own problem text and the folder an agent starts in. */
+  problemName: string;
+  problemDescription?: string;
+  startsIn?: string;
   provenance: { projectName: string; model?: string; provider?: string; branch?: string; headSha?: string };
   predictions: SimPrediction[];
 }
 
+/** "Needs you", "Did these work?", "Finished". */
+export type ProblemGroup = "needs" | "waiting" | "finished";
+export type ProblemState = "undecided" | "missed" | "pending" | "checked" | "declined" | "hidden" | "undone";
+
 export interface SimProblemSummary {
   id: string;
-  name: string;
+  /** Absent when every attempt fails the content screen; then `hiddenReason` says why. */
+  name?: string;
   description?: string;
+  hiddenReason?: string;
+  group: ProblemGroup;
+  state: ProblemState;
+  /** Predictions of the current attempt: with a result / all, and the least favourable result. */
+  checked: number;
+  total: number;
+  result?: OutcomeResult;
   withheld: boolean;
   attempts: number;
   pending: number;
@@ -46,6 +95,8 @@ export interface SimProblemSummary {
 }
 
 export interface SimProblemDetail extends SimProblemSummary {
+  /** The attempt to show in full: the latest one that was not undone, or the latest. */
+  current: string;
   timeline: SimAttempt[];
 }
 
@@ -72,6 +123,8 @@ export interface SimProblemsResponse {
   /** Attempts withheld from delivery (content screen / unreviewed web-derived). */
   withheldQueue: Array<{ attempt: string; problemId: string; at: string; reason: string; trust: string }>;
   summary: { problems: number; pending: number; unlinked: number };
+  /** Problems that need the user plus unlinked edits. */
+  needsYou: number;
   /** Record files this server could not read (malformed / hand-broken). */
   unreadable?: number;
   observer: SimObserverStatus;

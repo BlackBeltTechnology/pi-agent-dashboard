@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/tix",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "tix: git-native tickets on the command line, for people, scripts and agents. Ships the ticket-cycle skill.",
   "type": "module",
   "repository": {
@@ -50,10 +50,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/tix-api": "0.12.1"
+    "@blackbelt-technology/tix-api": "0.13.0"
   },
   "devDependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "yaml": "2.9.0"

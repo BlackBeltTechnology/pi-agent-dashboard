@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-codegraph-extension",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Isolated pi extension: registers the codegraph_explore tool (code-structure / who-calls / blast-radius via the local CodeGraph CLI), a lazy background cold-start init, and a debounced source-write sync hook. No-op when the codegraph binary is absent.",
   "type": "module",
   "license": "MIT",
@@ -37,7 +37,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-codegraph-driver": "^0.12.1"
+    "@blackbelt-technology/pi-dashboard-codegraph-driver": "^0.13.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.11.0",

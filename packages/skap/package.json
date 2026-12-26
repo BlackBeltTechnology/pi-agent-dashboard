@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-skap",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Pi skill: code-first game assets with the skap CLI - three.js *.asset.js, PNG preview renders, triangle budget checks, GLB/STL/module export, hand-off to Blender",
   "type": "module",
   "license": "MIT",
@@ -38,7 +38,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
     "vitest": "^4.0.0"
   }
 }

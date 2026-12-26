@@ -178,7 +178,7 @@ export function buildDelivery(input: DeliveryInput): Delivery {
     ...SIM_RULES.map((r, i) => `${i + 1}. ${r}`),
   ];
   if (withheld > 0)
-    lines.push(`${withheld} problem${withheld === 1 ? "" : "s"} withheld (failed the content screen or unreviewed web-derived content).`);
+    lines.push(`${withheld} problem${withheld === 1 ? "" : "s"} withheld (failed the content screen, or web-derived content the user has not approved).`);
   lines.push("", sections.length ? "Problems:" : "No recorded problems in this scope yet.");
   if (sections.length) lines.push(sections.join("\n"));
   if (input.nudge) lines.push("", NUDGE);

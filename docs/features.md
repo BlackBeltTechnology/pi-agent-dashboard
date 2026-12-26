@@ -76,7 +76,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 - Session card subcards.
 - URL routing + shell overlay routes.
 - Theme system: CSS custom properties, theme gallery, panel elevation, MDI icons, focus ring, skeleton, empty state, status non-hue channel.
-- Toast notifications.
+- Toast notifications + notification center (bell; Needs you, To review, In progress, Active access, Recent).
 - Dialog primitive + portal + escape layering + overlay z-scale.
 - Popover positioning + pane clipping boundary.
 - Mobile resilience: responsive breakpoints, swipe drawer, mobile action menus.
@@ -221,7 +221,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 - Modal shows session, every in-flight bash command, sudo prompt text (escaped, labelled "text supplied by the command").
 - Cancel / Esc → sudo fails. Unanswered → sudo fails after `timeoutMs` (default 120 s).
 - Password in RAM only. Never in transcript, logs, replay. Verbatim echo masked `[REDACTED:SUDO_PASSWORD]`.
-- Cache: `cacheMinutes` (default 5, 0 off). Forget chip per session clears cache.
+- Cache: `cacheMinutes` (default 5, 0 off). Forget in notification center → Active access per session clears cache.
 - Any authenticated session-owner browser may answer, incl. plain-HTTP LAN.
 - macOS verified (sudo 1.9.17p2). Linux sudo / sudo-rs unverified.
 - Security detail: `security/tool-call-guards.md` C9a, `security/credentials-and-secrets.md` (flow c). See change: add-sudo-credential-prompt.

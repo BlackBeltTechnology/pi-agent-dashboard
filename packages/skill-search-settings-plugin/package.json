@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-skill-search-settings-plugin",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Dashboard settings section for the context manager's search-only skills feature: a global switch, a pinned-skill picker and the hint toggle, persisted to ~/.pi/dashboard/context_manager.json without touching its other settings.",
   "keywords": [
     "pi-dashboard-plugin"
@@ -100,8 +100,8 @@
     "wouter": ">=3.0.0"
   },
   "dependencies": {
-    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.13.0",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
     "@fastify/rate-limit": "^11.2.0",
     "@mdi/js": "^7.4.47",
     "@mdi/react": "^1.6.1"

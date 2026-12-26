@@ -3,16 +3,17 @@
  * (`<agent-dir>/sim/config.json`): global harness globs, delivery budget,
  * window N, auto-observe, web tool list. See change: add-self-improvement-memory.
  */
-import { ToggleField, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { ToggleField } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { SimGlobalConfig } from "../shared/types.js";
-import { BUTTON_PRIMARY, HEADING, INPUT } from "./chips.js";
 import { GlobsEditor } from "./GlobsEditor.js";
+import { useSimT } from "./page-i18n.js";
 import { fetchGlobalConfig, saveGlobalConfig } from "./sim-api.js";
+import { BUTTON_PRIMARY, HEADING, INPUT } from "./ui.js";
 
 export function SimGlobalSettings(): React.ReactElement {
-  const t = useT();
+  const t = useSimT();
   const [cfg, setCfg] = useState<SimGlobalConfig>();
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -51,7 +52,7 @@ export function SimGlobalSettings(): React.ReactElement {
         <input type="number" min={1} className={INPUT} value={cfg.windowN} onChange={(e) => set({ windowN: Number(e.target.value) })} />
       </label>
       <ToggleField
-        label={t("autoObserve", undefined, "Observe outcomes every hour")}
+        label={t("autoObserve", undefined, "Read later sessions every hour")}
         hint={null}
         value={cfg.autoObserve}
         onChange={(autoObserve) => set({ autoObserve })}

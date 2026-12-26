@@ -11,6 +11,7 @@ import { errorClass } from "@blackbelt-technology/pi-dashboard-session-distiller
 import { buildTrajectory } from "@blackbelt-technology/pi-dashboard-session-distiller/trajectory.js";
 import { timestampFromName } from "@blackbelt-technology/pi-dashboard-session-distiller/watermark.js";
 import { readJson } from "../fsutil.js";
+import { SIM_JOB_ENTRY } from "../jobs.js";
 
 interface OracleRun {
   command: string;
@@ -29,6 +30,8 @@ export interface SessionSignals {
   endedAt: string;
   signatures: string[];
   oracleRuns: OracleRun[];
+  /** The log holds the run of an agent check (also in a fork of it): never evidence. */
+  check: boolean;
 }
 
 function sessionDirSetting(file: string): string | undefined {
@@ -86,6 +89,9 @@ export function listSessionFiles(roots: readonly string[]): SessionFileStat[] {
   return [...out.values()];
 }
 
+const isCheckEntry = (e: { type?: unknown; customType?: unknown; data?: unknown }): boolean =>
+  e.type === "custom" && e.customType === SIM_JOB_ENTRY && (e.data as { kind?: unknown } | undefined)?.kind === "check";
+
 /** Read one session file and extract its signals. */
 export function extractSignals(file: SessionFileStat): SessionSignals {
   const { events } = parseSessionText(readFileSync(file.path, "utf8"));
@@ -121,5 +127,6 @@ export function extractSignals(file: SessionFileStat): SessionSignals {
     endedAt: last || started,
     signatures: [...signatures].sort(),
     oracleRuns,
+    check: events.some((e) => isCheckEntry(e as { type?: unknown; customType?: unknown; data?: unknown })),
   };
 }

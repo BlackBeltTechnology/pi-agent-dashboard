@@ -1,7 +1,6 @@
 /**
  * Plugin toast tray: renders what plugins raise through `useShellToast()`. Mounted ONCE, beside
- * `FileAccessToastHost`, so both layouts (desktop and mobile) show it. Owns its OWN tray, because the App-level
- * tray is rendered only in the mobile branch and stays unchanged.
+ * `FileAccessToastHost`, so both layouts (desktop and mobile) show it. Owns its OWN tray.
  * See change: redesign-kb-folder-page-and-stale-resolver.
  */
 import { useEffect } from "react";

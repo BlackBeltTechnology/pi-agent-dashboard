@@ -18,13 +18,13 @@ importers:
   .:
     dependencies:
       '@blackbelt-technology/pi-dashboard-extension':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:packages/extension
       '@blackbelt-technology/pi-dashboard-server':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:packages/server
       '@blackbelt-technology/pi-dashboard-web':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:packages/client
       '@earendil-works/pi-coding-agent':
         specifier: 1.11.0
@@ -43,10 +43,10 @@ importers:
         specifier: 2.5.11
         version: 2.5.11
       '@blackbelt-technology/pi-dashboard-bus-client':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:packages/bus-client
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:packages/shared
       '@earendil-works/pi-ai':
         specifier: 1.11.0
@@ -107,13 +107,13 @@ importers:
   packages/agent-teams-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -199,13 +199,13 @@ importers:
   packages/apple-tools:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-mcp-core':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-core
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -232,13 +232,13 @@ importers:
   packages/automation-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -272,10 +272,10 @@ importers:
   packages/blackhole-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -306,7 +306,7 @@ importers:
   packages/blender:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       esbuild:
@@ -322,10 +322,10 @@ importers:
   packages/browser-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       debug:
         specifier: ^4.4.0
@@ -362,7 +362,7 @@ importers:
   packages/bus-client:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       ws:
         specifier: ^8.18.0
@@ -378,10 +378,10 @@ importers:
   packages/chat-gateway:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       discord.js:
         specifier: ^14.27.0
@@ -409,97 +409,97 @@ importers:
   packages/client:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-agent-teams-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../agent-teams-plugin
       '@blackbelt-technology/pi-dashboard-apple-tools':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../apple-tools
       '@blackbelt-technology/pi-dashboard-automation-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../automation-plugin
       '@blackbelt-technology/pi-dashboard-blackhole-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../blackhole-plugin
       '@blackbelt-technology/pi-dashboard-browser-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../browser-plugin
       '@blackbelt-technology/pi-dashboard-chat-gateway-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../chat-gateway
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-codegraph-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../codegraph-plugin
       '@blackbelt-technology/pi-dashboard-context-mode-settings-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../context-mode-settings-plugin
       '@blackbelt-technology/pi-dashboard-cost-estimator':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../cost-estimator
       '@blackbelt-technology/pi-dashboard-craft-web-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../craft-web-plugin
       '@blackbelt-technology/pi-dashboard-flows-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../flows-plugin
       '@blackbelt-technology/pi-dashboard-gmail-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../gmail-plugin
       '@blackbelt-technology/pi-dashboard-goal-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../goal-plugin
       '@blackbelt-technology/pi-dashboard-google-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../google-plugin
       '@blackbelt-technology/pi-dashboard-grammar-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../grammar-plugin
       '@blackbelt-technology/pi-dashboard-hermes-memory-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../hermes-memory-plugin
       '@blackbelt-technology/pi-dashboard-kb-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../kb-plugin
       '@blackbelt-technology/pi-dashboard-mcp-client-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-client-plugin
       '@blackbelt-technology/pi-dashboard-obs-studio-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../obs-studio-plugin
       '@blackbelt-technology/pi-dashboard-quota-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../quota-plugin
       '@blackbelt-technology/pi-dashboard-roles-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../roles-plugin
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@blackbelt-technology/pi-dashboard-sim-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../sim-plugin
       '@blackbelt-technology/pi-dashboard-skill-atlas-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../skill-atlas-plugin
       '@blackbelt-technology/pi-dashboard-skill-search-settings-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../skill-search-settings-plugin
       '@blackbelt-technology/pi-dashboard-subagents-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../subagents-plugin
       '@blackbelt-technology/pi-dashboard-system-one-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../system-one-plugin
       '@blackbelt-technology/pi-dashboard-team-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../team-plugin
       '@blackbelt-technology/pi-dashboard-web-access-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../web-access-plugin
       '@dnd-kit/core':
         specifier: ^6.3.1
@@ -629,7 +629,7 @@ importers:
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/demo-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../demo-plugin
       '@testing-library/jest-dom':
         specifier: ^7.0.1
@@ -665,10 +665,10 @@ importers:
   packages/client-utils:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -697,7 +697,7 @@ importers:
   packages/codegraph-extension:
     dependencies:
       '@blackbelt-technology/pi-dashboard-codegraph-driver':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../codegraph-driver
     devDependencies:
       '@earendil-works/pi-coding-agent':
@@ -710,13 +710,13 @@ importers:
   packages/codegraph-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-codegraph-driver':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../codegraph-driver
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -756,7 +756,7 @@ importers:
   packages/context-manager:
     dependencies:
       '@blackbelt-technology/pi-dashboard-kb':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../kb
     devDependencies:
       '@earendil-works/pi-agent-core':
@@ -781,10 +781,10 @@ importers:
   packages/context-mode-settings-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -812,13 +812,13 @@ importers:
   packages/cost-estimator:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-session-distiller':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../session-distiller
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@types/react':
@@ -831,10 +831,10 @@ importers:
   packages/craft-apps:
     dependencies:
       '@blackbelt-technology/pi-dashboard-nano-banana':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../nano-banana
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@types/yauzl':
         specifier: ^3.4.0
@@ -862,13 +862,13 @@ importers:
   packages/craft-web-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-craft-apps':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../craft-apps
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@types/react':
@@ -893,10 +893,10 @@ importers:
   packages/dashboard-plugin-runtime:
     dependencies:
       '@blackbelt-technology/pi-dashboard-app-kit':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../app-kit
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -945,11 +945,11 @@ importers:
   packages/dashboard-plugin-skill:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       vitest:
         specifier: ^2.1.8
@@ -1001,10 +1001,10 @@ importers:
   packages/demo-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-app-kit':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../app-kit
       wouter:
         specifier: ^3.9.0
@@ -1017,7 +1017,7 @@ importers:
   packages/distill-session-knowledge:
     dependencies:
       '@blackbelt-technology/pi-dashboard-session-distiller':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../session-distiller
 
   packages/docs-site:
@@ -1039,13 +1039,13 @@ importers:
   packages/document-converter:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
 
   packages/electron:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       electron-updater:
         specifier: ^6.3.0
@@ -1103,10 +1103,10 @@ importers:
   packages/extension:
     dependencies:
       '@blackbelt-technology/pi-dashboard-bus-client':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../bus-client
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@earendil-works/pi-coding-agent':
         specifier: 1.11.0
@@ -1140,22 +1140,22 @@ importers:
   packages/fixture-policy-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
 
   packages/flows-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -1194,10 +1194,10 @@ importers:
   packages/gmail-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -1231,10 +1231,10 @@ importers:
   packages/goal-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1265,10 +1265,10 @@ importers:
   packages/google-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -1284,7 +1284,7 @@ importers:
         version: 8.21.3
     devDependencies:
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@types/react':
         specifier: ^19.0.0
@@ -1305,10 +1305,10 @@ importers:
   packages/grammar-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1339,10 +1339,10 @@ importers:
   packages/hermes-memory-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1385,7 +1385,7 @@ importers:
   packages/kb-extension:
     dependencies:
       '@blackbelt-technology/pi-dashboard-kb':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../kb
     devDependencies:
       '@earendil-works/pi-coding-agent':
@@ -1398,13 +1398,13 @@ importers:
   packages/kb-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-kb':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../kb
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1435,13 +1435,13 @@ importers:
   packages/keycloak-resolver-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       jose:
         specifier: ^6.0.0
@@ -1456,13 +1456,13 @@ importers:
   packages/mcp-client-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-mcp-core':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-core
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1502,7 +1502,7 @@ importers:
   packages/mcp-core:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       ajv:
         specifier: ^8.17.1
@@ -1515,13 +1515,13 @@ importers:
   packages/mcp-server-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-mcp-core':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-core
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -1543,10 +1543,10 @@ importers:
   packages/memory-eval:
     dependencies:
       '@blackbelt-technology/pi-dashboard-kb':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../kb
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       tsx:
         specifier: ^4.21.0
@@ -1592,7 +1592,7 @@ importers:
   packages/music-production:
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       vitest:
         specifier: ^2.1.8
@@ -1601,7 +1601,7 @@ importers:
   packages/nano-banana:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@earendil-works/pi-coding-agent':
@@ -1623,13 +1623,13 @@ importers:
   packages/obs-studio-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-app-kit':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../app-kit
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -1663,7 +1663,7 @@ importers:
   packages/omni-embed:
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
 
   packages/openspec-pipeline:
@@ -1677,7 +1677,7 @@ importers:
   packages/path-containment-guard:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@earendil-works/pi-coding-agent':
@@ -1687,7 +1687,7 @@ importers:
   packages/photocraft:
     dependencies:
       '@blackbelt-technology/pi-dashboard-craft-apps':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../craft-apps
     devDependencies:
       vitest:
@@ -1699,14 +1699,14 @@ importers:
   packages/quota-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
     devDependencies:
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@types/react':
         specifier: ^19.0.0
@@ -1724,10 +1724,10 @@ importers:
   packages/roles-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -1752,22 +1752,22 @@ importers:
         specifier: ~1.8.0
         version: 1.8.0(zod@4.6.5)
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-document-converter':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../document-converter
       '@blackbelt-technology/pi-dashboard-extension':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../extension
       '@blackbelt-technology/pi-dashboard-mcp-core':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-core
       '@blackbelt-technology/pi-dashboard-openspec-pipeline':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../openspec-pipeline
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@earendil-works/pi-coding-agent':
         specifier: 1.11.0
@@ -1879,10 +1879,10 @@ importers:
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/pi-dashboard-mcp-server-plugin':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../mcp-server-plugin
       '@blackbelt-technology/pi-path-containment-guard':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../path-containment-guard
       '@types/diff':
         specifier: ^7.0.0
@@ -1916,7 +1916,7 @@ importers:
   packages/session-distiller:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       tsx:
         specifier: ^4.21.0
@@ -1996,10 +1996,10 @@ importers:
   packages/sim-extension:
     dependencies:
       '@blackbelt-technology/pi-dashboard-session-distiller':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../session-distiller
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       tsx:
         specifier: ^4.21.0
@@ -2015,13 +2015,13 @@ importers:
   packages/sim-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@blackbelt-technology/pi-dashboard-sim-extension':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../sim-extension
       '@mdi/js':
         specifier: ^7.4.47
@@ -2052,7 +2052,7 @@ importers:
   packages/skap:
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       vitest:
         specifier: ^4.0.0
@@ -2061,10 +2061,10 @@ importers:
   packages/skill-atlas-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -2104,10 +2104,10 @@ importers:
   packages/skill-search-settings-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -2141,13 +2141,13 @@ importers:
   packages/subagents-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -2177,13 +2177,13 @@ importers:
   packages/system-one-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@blackbelt-technology/pi-system-one':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../system-one
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -2208,19 +2208,19 @@ importers:
   packages/team-app:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-app-kit':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../app-kit
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@blackbelt-technology/pi-dashboard-web':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client
       react:
         specifier: ^19.0.0
@@ -2272,13 +2272,13 @@ importers:
   packages/team-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-client-utils':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client-utils
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@fastify/rate-limit':
         specifier: ^11.2.0
@@ -2318,7 +2318,7 @@ importers:
   packages/ticket-cycle-extension:
     dependencies:
       '@blackbelt-technology/tix-api':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../tix-api
     devDependencies:
       '@earendil-works/pi-coding-agent':
@@ -2331,11 +2331,11 @@ importers:
   packages/tix:
     dependencies:
       '@blackbelt-technology/tix-api':
-        specifier: 0.12.1
+        specifier: 0.13.0
         version: link:../tix-api
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       ajv:
         specifier: ^8.20.0
@@ -2360,7 +2360,7 @@ importers:
         version: 2.9.0
     devDependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
 
   packages/untrusted-content-guard:
@@ -2376,10 +2376,10 @@ importers:
   packages/video-production:
     dependencies:
       '@blackbelt-technology/pi-dashboard-nano-banana':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../nano-banana
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@google/genai':
         specifier: ^1.52.0
@@ -2398,7 +2398,7 @@ importers:
   packages/video-transcription:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       tsx:
         specifier: ^4.21.0
@@ -2427,10 +2427,10 @@ importers:
   packages/web-access-plugin:
     dependencies:
       '@blackbelt-technology/dashboard-plugin-runtime':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@mdi/js':
         specifier: ^7.4.47
@@ -2455,10 +2455,10 @@ importers:
   packages/welcome:
     dependencies:
       '@blackbelt-technology/pi-dashboard-shared':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../shared
       '@blackbelt-technology/pi-dashboard-web':
-        specifier: ^0.12.1
+        specifier: ^0.13.0
         version: link:../client
       react:
         specifier: ^19.0.0

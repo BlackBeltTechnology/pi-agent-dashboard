@@ -491,6 +491,8 @@ export const ROUTE_TIERS: readonly RouteTierEntry[] = [
   { method: "POST", path: "/api/session/spawn", tier: "control" },
   { method: "POST", path: "/api/shutdown", tier: "operate" },
   // add-self-improvement-memory: SIM reads are observe; every write (events, link, dismiss, observe, config) is operate.
+  { method: "POST", path: "/api/sim/agent", tier: "operate" },
+  { method: "POST", path: "/api/sim/agent/:job/ignore", tier: "operate" },
   { method: "POST", path: "/api/sim/events", tier: "operate" },
   { method: "POST", path: "/api/sim/observe", tier: "operate" },
   { method: "POST", path: "/api/sim/unlinked/:id/link", tier: "operate" },

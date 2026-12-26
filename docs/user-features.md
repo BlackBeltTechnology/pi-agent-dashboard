@@ -15,6 +15,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Rename sessions, auto-naming, tags, hide/show cards, drag-to-reorder, search & filter
 - "Needs you" rollup — see at a glance which sessions are waiting on your answer
 - Notification center: "Needs you" (open questions) and "To review" (finished, crashed or prompt-closed sessions you have not opened, with age; opening the session clears it). Split pill shows both counts
+- "Agent fixes" page — agents leave a note when they change their own instructions; the page groups the notes by what you do next; you can share a note with later agents or keep it from them, say if a fix worked, ask an agent to check a fix (it suggests, you decide), or let an agent try another fix
 
 ## Chat experience
 

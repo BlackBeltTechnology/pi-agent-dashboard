@@ -180,3 +180,60 @@ describe("same name, one problem (E8–E12)", () => {
     expect(list(eventsDir(root))).toHaveLength(before);
   });
 });
+
+// Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #E8 #E9, plus the D1 review findings.
+describe("a web-derived attempt can be kept from agents", () => {
+  const web = (over: Record<string, unknown> = {}) => {
+    const root = tmp();
+    rawAttempt(root, "a-000000001", "P", { trust: "web-derived", ...over });
+    return root;
+  };
+  const only = (root: string) => problems(root)[0].attempts[0];
+  const review = (root: string, decision: "approve" | "decline") => writeEvent(root, { type: "review", attempt: "a-000000001", decision });
+  const rawReview = (root: string, id: string, decision: string) => {
+    mkdirSync(eventsDir(root), { recursive: true });
+    writeFileSync(path.join(eventsDir(root), `${id}.json`), JSON.stringify({ schema: SCHEMA, id, at: "2026-01-01T00:00:00.000Z", type: "review", attempt: "a-000000001", decision }));
+  };
+
+  it.each([
+    [["decline"], false],
+    [["approve", "decline"], false],
+    [["decline", "approve"], true],
+  ] as Array<[Array<"approve" | "decline">, boolean]>)("E8 %j → deliverable %s", (decisions, deliverable) => {
+    const root = web();
+    expect(only(root)).toMatchObject({ deliverable: false, withheldKind: "unreviewed" });
+    for (const d of decisions) review(root, d);
+    expect(only(root)).toMatchObject({ deliverable, reviewed: deliverable });
+    expect(only(root).withheldKind).toBe(deliverable ? undefined : "declined");
+  });
+
+  it("E9 an unknown decision is counted as unreadable and withholds, also after an approval", () => {
+    const root = web();
+    rawReview(root, "e-000000001", "later");
+    expect(readScope(root).malformed).toHaveLength(1);
+    expect(only(root).deliverable).toBe(false);
+    const approved = web();
+    rawReview(approved, "e-000000001", "approve");
+    expect(only(approved).deliverable).toBe(true);
+    rawReview(approved, "e-000000002", "later");
+    expect(only(approved)).toMatchObject({ deliverable: false, withheldKind: "unreviewed" });
+  });
+
+  it("a decision beats an earlier one written by a machine whose clock runs ahead", () => {
+    const root = web();
+    rawReview(root, "e-7zzzzzzzzz0000000000000000", "approve");
+    expect(review(root, "decline").id > "e-7zzzzzzzzz0000000000000000").toBe(true);
+    expect(only(root).withheldKind).toBe("declined");
+  });
+
+  it("a failed content screen wins over every decision; only web-derived attempts can be declined", () => {
+    const root = web({ rationale: "token sk-abcdefgh1234 here" });
+    review(root, "approve");
+    expect(only(root)).toMatchObject({ deliverable: false, withheldKind: "screen" });
+    review(root, "decline");
+    expect(only(root).withheldKind).toBe("screen");
+    const agent = web({ trust: "agent" });
+    expect(() => review(agent, "decline")).toThrow(/web-derived/);
+    expect(list(eventsDir(agent))).toEqual([]);
+  });
+});

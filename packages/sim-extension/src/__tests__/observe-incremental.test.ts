@@ -6,6 +6,7 @@ import { createAttempt } from "../core/attempt.js";
 import { clearGitCache } from "../core/env.js";
 import { readSignalCache, writeSignalCache } from "../core/observe/cache.js";
 import { runObservation } from "../core/observe/run.js";
+import { outcomesDirFor, readOutcome } from "../core/outcome-store.js";
 import { baseRecord, ctxFor, repo, tmp } from "./helpers/fixtures.js";
 import { HOUR, writeSession } from "./helpers/sessions.js";
 
@@ -45,6 +46,27 @@ describe("E29 incremental observation", () => {
   });
 });
 
+// Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #P1.
+describe("P1 incremental run with a check session (signal cache version 3)", () => {
+  it("the second run reads 0 files", async () => {
+    clearGitCache();
+    const at = new Date("2026-01-10T00:00:00Z");
+    const r = repo();
+    const agent = path.join(tmp(), "agent");
+    createAttempt(baseRecord(), ctxFor(r, agent, { now: at }));
+    const dir = path.join(agent, "sessions", "--p--");
+    for (let i = 0; i < 5; i++)
+      writeSession(dir, { cwd: r, start: new Date(at.getTime() + i * HOUR), end: new Date(at.getTime() + i * HOUR + 1000), ...(i === 4 ? { job: "check" as const } : {}) });
+    expect((await runObservation({ agentDir: agent, env: {} })).filesRead).toBe(5);
+    expect(readSignalCache(agent).version).toBe(3);
+    expect(Object.values(readSignalCache(agent).files).filter((f) => f.check)).toHaveLength(1);
+    jsonlReads.length = 0;
+    const second = await runObservation({ agentDir: agent, env: {} });
+    expect([jsonlReads.length, second.filesRead]).toEqual([0, 0]);
+    expect(second.durationMs).toBeLessThanOrEqual(30_000);
+  });
+});
+
 describe("E38 signal cache version bump (add-session-step-table)", () => {
   it("a version-1 cache holding ok:true for a flag-less run is discarded and re-read as ok:null", async () => {
     clearGitCache();
@@ -61,7 +83,7 @@ describe("E38 signal cache version bump (add-session-step-table)", () => {
     });
     await runObservation({ agentDir: agent, env: {} });
     const fresh = readSignalCache(agent);
-    expect(fresh.version).toBe(2);
+    expect(fresh.version).toBe(3);
     // simulate the stale pre-fix cache: version 1, flag-less run read as ok:true
     const stale = JSON.parse(JSON.stringify(fresh)) as typeof fresh;
     stale.version = 1;
@@ -71,7 +93,29 @@ describe("E38 signal cache version bump (add-session-step-table)", () => {
     await runObservation({ agentDir: agent, env: {} });
     expect(jsonlReads).toEqual([file]);
     const after = readSignalCache(agent);
-    expect(after.version).toBe(2);
+    expect(after.version).toBe(3);
     expect(Object.values(after.files)[0].oracleRuns[0].ok).toBeNull();
+  });
+});
+
+// Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #E5.
+describe("E5 a check joined with && that was stored as pending", () => {
+  it("is fixed by a normal run (no redo) once the same command passed", async () => {
+    clearGitCache();
+    const now = Date.now();
+    const at = new Date(now - 3 * 24 * HOUR);
+    const r = repo();
+    const agent = path.join(tmp(), "agent");
+    const joined = "npm run build && npm test";
+    const { attempt } = createAttempt(baseRecord({ predicted: [{ kind: "oracle", value: joined }] }), ctxFor(r, agent, { now: at }));
+    const dir = path.join(agent, "sessions", "--p--");
+    writeSession(dir, { cwd: r, start: new Date(at.getTime() + HOUR), end: new Date(at.getTime() + 2 * HOUR) });
+    await runObservation({ agentDir: agent, env: {} });
+    const outcomes = outcomesDirFor(agent, "project", path.join(r, ".git"));
+    expect(readOutcome(outcomes, attempt.id)?.predictions[0].result).toBe("pending");
+    const run = new Date(at.getTime() + 4 * HOUR);
+    writeSession(dir, { cwd: r, start: new Date(at.getTime() + 3 * HOUR), end: new Date(at.getTime() + 5 * HOUR), bash: [{ command: joined, ok: true, at: run }] });
+    await runObservation({ agentDir: agent, env: {} });
+    expect(readOutcome(outcomes, attempt.id)?.predictions[0].result).toBe("fixed");
   });
 });

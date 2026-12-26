@@ -148,27 +148,10 @@
       "order": 24
     },
     {
-      "id": "parallel-wave-1",
-      "name": "Parallel wave 1",
-      "color": "#22c55e",
-      "order": 25
-    },
-    {
-      "id": "parallel-wave-2",
-      "name": "Parallel wave 2",
-      "color": "#3b82f6",
-      "order": 26
-    },
-    {
-      "id": "chat-shell-ux",
-      "name": "Chat & Shell UX",
-      "order": 27
-    },
-    {
       "id": "dependency-refresh",
       "name": "Dependency refresh",
       "color": "#0ea5e9",
-      "order": 28
+      "order": 25
     }
   ],
   "assignments": {
@@ -530,23 +513,15 @@
     "extract-kb-scope-plugins": "kb",
     "ab-test-rlm-delegation-claim": "next-phase",
     "add-embedded-browser-cookie-import": "next-phase",
-    "worktree-init-confirm-over-ws": "parallel-wave-2",
     "add-answer-classification-eval": "next-phase",
     "add-buzz-connector": "next-phase",
     "calm-sidebar-and-session-header": "next-phase",
     "centralize-notification-center": "queue",
     "copy-tool-state-on-write": "queue",
     "declarative-plugin-card-lines": "next-phase",
-    "fix-folder-banner-chip-lost-click": "parallel-wave-1",
-    "guard-task-ticks": "parallel-wave-1",
-    "harden-log-retention-and-meta-writes": "parallel-wave-1",
-    "port-skill-scripts-to-typescript": "parallel-wave-2",
     "prevent-flaky-tests": "queue",
     "redesign-sim-page-and-agent-checks": "queue",
     "retest-plain-language-hard-battery": "next-phase",
-    "port-blender-craft-skills": "parallel-wave-1",
-    "bundle-agent-cli-tools": "parallel-wave-2",
-    "add-speaker-names-from-video": "parallel-wave-1",
     "context-manager-lessons-and-cues": "unified-memory",
     "context-manager-lesson-miner": "unified-memory",
     "context-manager-session-index": "unified-memory",
@@ -563,8 +538,6 @@
     "upgrade-electron-45": "dependency-upgrades",
     "revendor-bpmn-assets": "dependency-refresh",
     "refresh-docker-ci-pins": "dependency-refresh",
-    "add-app-bar-status-slot": "chat-shell-ux",
-    "add-chat-prompt-rail": "chat-shell-ux",
     "adopt-pi-blackhole-0-6": "dependency-refresh"
   },
   "changeOrder": {
@@ -605,18 +578,6 @@
       "context-manager-session-index",
       "context-manager-web-and-codemode",
       "context-manager-plugin-cutover"
-    ],
-    "parallel-wave-1": [
-      "fix-folder-banner-chip-lost-click",
-      "harden-log-retention-and-meta-writes",
-      "guard-task-ticks",
-      "add-speaker-names-from-video",
-      "port-blender-craft-skills"
-    ],
-    "parallel-wave-2": [
-      "worktree-init-confirm-over-ws",
-      "bundle-agent-cli-tools",
-      "port-skill-scripts-to-typescript"
     ],
     "dependency-refresh": [
       "bump-runtime-security-advisories",

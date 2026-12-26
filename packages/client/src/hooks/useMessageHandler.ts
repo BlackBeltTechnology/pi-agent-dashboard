@@ -1655,7 +1655,10 @@ export function useMessageHandler(
         break;
 
       case "spawn_result":
-        setSpawnResult({ success: msg.success, message: msg.message });
+        // A failed spawn this browser asked for is followed by `spawn_error`, which reports it once: in the
+        // folder, or as a toast when the folder is not on screen. A second toast here would double it.
+        // See change: centralize-notification-center (D10).
+        if (msg.success || msg.requestId === undefined) setSpawnResult({ success: msg.success, message: msg.message });
         if (!msg.success) {
           // Clear the placeholder on the group cwd. For a worktree spawn the
           // matching pending entry carries `placeholderCwd` (parent repo),

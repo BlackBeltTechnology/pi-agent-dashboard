@@ -33,6 +33,7 @@ export function PackageRunBannerHost() {
         durationMs: 0,
         keepOnAction: true,
         skipWhenStrip: true,
+        record: false, // live state: it stays until the run is answered
         action:
           b.kind === "result"
             ? { label: i18nT("packages.run.reload", undefined, "Reload"), onClick: () => void packageQueue.answerRun(true) }

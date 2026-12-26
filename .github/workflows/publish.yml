@@ -143,8 +143,10 @@ jobs:
     # cancelled, not failed — it does NOT look like a test failure). Keep this
     # comfortably above the serial suite's real duration; it still bounds a
     # genuine hang. Raised 45 -> 75 at v0.10.0: the suite took 38.5 min on one
-    # run and exceeded 45 on the next (Release run 39401261897).
-    timeout-minutes: 75
+    # run and exceeded 45 on the next (Release run 39401261897). Raised 75 -> 120
+    # at v0.13.0: the job took 68 min at v0.12.1 (about 4,000 test files) and was
+    # cut off at 75 with about 4,650 files done (Release run 51915120642).
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:

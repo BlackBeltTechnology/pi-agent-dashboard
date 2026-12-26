@@ -123,6 +123,7 @@ export async function runObservation(opts: ObserveOptions): Promise<ObserveResul
 
   // 3. Record-time signature index per project (finished sessions, oldest first).
   for (const p of projects.values()) {
+    p.sessions = p.sessions.filter((s) => !s.check); // an agent check is no evidence: no oracle run, no window, no signature
     const done = p.sessions
       .filter((s) => Date.parse(s.endedAt) <= now - FINISHED_AFTER_MS)
       .sort((a, b) => cmp(a.endedAt, b.endedAt))

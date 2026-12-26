@@ -20,7 +20,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { contrastFailures, contrastRatio, elementColors, measureText, nonTextFailures, ownBackground, resolveColor, setThemeMode, sizeFailures } from "./helpers/computed-contrast.js";
 import { HEADER_ICON_BUTTON_IDS } from "./helpers/header.js";
-import { gotoDashboard, openAppearance, openConnectionMenu, stubClientLocality } from "./helpers/index.js";
+import { gotoDashboard, openAppearance, openConnectionMenu, stubActiveInits, stubClientLocality } from "./helpers/index.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const WIDTH_KEY = "dashboard:sidebar-width";
@@ -59,6 +59,15 @@ async function geometry(page: Page): Promise<Geometry> {
 }
 
 const connectionChipName = (page: Page) => page.locator('[data-testid="connection-chip"]:visible').first().locator("span.truncate").first();
+
+const chipLabel = (page: Page) => page.locator('[data-testid="connection-chip"]:visible').first();
+/** The chip also reads "offline" until the first connection. */
+const waitConnected = (page: Page) => expect(chipLabel(page)).not.toHaveAttribute("aria-label", /offline/i, { timeout: 20_000 });
+/** Worst case: connected first, then the link is cut for good. */
+async function waitForDrop(page: Page): Promise<void> {
+  await waitConnected(page);
+  await expect(chipLabel(page)).toHaveAttribute("aria-label", /offline/i, { timeout: 30_000 });
+}
 
 const oneLine = (g: Geometry) => g.centres.every((c) => Math.abs(c - g.centres[0]) <= 3);
 
@@ -108,7 +117,7 @@ async function installTunnelOn(page: Page): Promise<void> {
 }
 
 /** Worst case: 2 open questions, update, server offline, tunnel failed, 1 waiting device. */
-async function installWorstCaseState(page: Page): Promise<void> {
+async function installWorstCaseState(page: Page, opts: { extraFrames?: unknown[] } = {}): Promise<void> {
   await installCommonState(page);
   const gateway = { connected: 0, expected: 1 };
   await page.route("**/api/tunnel-status", (route) =>
@@ -153,6 +162,7 @@ async function installWorstCaseState(page: Page): Promise<void> {
     server.onMessage((m) => {
       if (String(m).includes('"questions_update"')) {
         ws.send(JSON.stringify({ type: "questions_update", questions: rows }));
+        for (const frame of opts.extraFrames ?? []) ws.send(JSON.stringify(frame));
         // Drop the link once the pill has rendered, so the chip goes offline (reconnects are refused).
         setTimeout(() => ws.close(), 4_000);
         return;
@@ -169,22 +179,67 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   // #E3: the long-name fixture reaches the harness through 127.0.0.2 (see LONG_NAME_ORIGIN).
-  for (const width of [279, 280, 320, 411, 440, 491, 500]) {
+  // One line from 306 px with an update, from 280 px without: the bell takes 28 px of the row.
+  // See change: centralize-notification-center (test-plan #F4).
+  for (const width of [279, 280, 306, 320, 411, 440, 491, 500]) {
     test(`#E3 common state stays on one line at sidebar ${width}px (34-char server label)`, async ({ page }) => {
       await seedSidebarWidth(page, width);
       await installCommonState(page, { longName: true });
       await gotoDashboard(page, LONG_NAME_ORIGIN);
       await expect(page.locator('[data-testid="connection-chip"]:visible').first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId("pi-update-badge").first()).toBeVisible({ timeout: 20_000 });
+      await waitConnected(page);
       const g = await geometry(page);
       expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
-      if (width >= 280) expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
+      if (width >= 306) expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
       if (width >= 411) {
         const name = connectionChipName(page);
         await expect(name).toHaveText(LONG_LABEL);
         const w = (await name.boundingBox())?.width ?? 0;
         expect(w, `name width at ${width}`).toBeLessThanOrEqual(width >= 491 ? 160.5 : 96.5);
       }
+    });
+  }
+
+  test("#F4 at rest without an update row 1 is one line at sidebar 280px", async ({ page }) => {
+    await seedSidebarWidth(page, 280);
+    await installCommonState(page, { updates: 0, longName: true });
+    await gotoDashboard(page, LONG_NAME_ORIGIN);
+    await expect(page.locator('[data-testid="connection-chip"]:visible').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("question-pill")).toBeVisible();
+    await expect(page.getByTestId("pi-update-badge")).toHaveCount(0);
+    await waitConnected(page);
+    const g = await geometry(page);
+    expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
+    expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
+  });
+
+  // The sidebar is capped at half the window, hence the wide viewport.
+  for (const width of [180, 280, 411, 500, 800]) {
+    test(`#F10 worst case with every bell mark never clips at sidebar ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1700, height: 900 });
+      await seedSidebarWidth(page, width);
+      await stubActiveInits(page, [{ cwd: "/fixtures/sample-git", phase: "running", startedAt: Date.now(), lastLine: "installing" }]);
+      await installWorstCaseState(page, {
+        extraFrames: [
+          { type: "sudo_credential_cache", sessionId: "s1", expiresAt: Date.now() + 600_000 },
+          { type: "archive_session_error", sessionId: "s1", error: "recorded" },
+        ],
+      });
+      await gotoDashboard(page);
+      await waitForDrop(page);
+      const box = (await bar(page).boundingBox())!;
+      expect(Math.round(box.width), "sidebar width reached").toBeGreaterThanOrEqual(width - 12);
+      for (const mark of ["pill-count", "bell-dot", "bell-setup", "bell-key"]) {
+        const m = (await page.getByTestId(mark).boundingBox())!;
+        expect(m, mark).toBeTruthy();
+        expect(m.x, `${mark} left`).toBeGreaterThanOrEqual(box.x);
+        expect(m.x + m.width, `${mark} right`).toBeLessThanOrEqual(box.x + box.width);
+        expect(m.y, `${mark} top`).toBeGreaterThanOrEqual(box.y);
+        expect(m.y + m.height, `${mark} bottom`).toBeLessThanOrEqual(box.y + box.height);
+      }
+      const g = await geometry(page);
+      expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
     });
   }
 
@@ -195,7 +250,7 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
       await gotoDashboard(page);
       await expect(page.getByTestId("question-pill").first()).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("tunnel-btn-badge").first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator('[data-testid="connection-chip"]:visible').first()).toHaveAttribute("aria-label", /offline/i, { timeout: 20_000 });
+      await waitForDrop(page);
       const g = await geometry(page);
       expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
       if (width >= 400) expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
@@ -243,7 +298,7 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
       await seedSidebarWidth(page, sidebar); // header container = sidebar - 11 (resize handle + border)
       await gotoDashboard(page);
       const chip = page.locator('[data-testid="connection-chip"]:visible').first();
-      await expect(chip).toHaveAttribute("aria-label", /offline/i, { timeout: 30_000 });
+      await waitForDrop(page);
       const state = await chip.evaluate((c) => {
         const shown = (el: Element | null | undefined) => !!el && getComputedStyle(el).display !== "none";
         return {

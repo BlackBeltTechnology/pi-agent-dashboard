@@ -1902,6 +1902,49 @@ Log per worktree spawn:
 
 - See change: add-plugin-spawn-worktree.
 
+### Self-Improvement Memory: agent checks and sharing decisions (`redesign-sim-page-and-agent-checks`)
+
+Code: `packages/sim-extension/src/core/store.ts`, `problems.ts`, `grouping.ts`, `jobs.ts`, `origin.ts`, `job-instructions.ts`, `packages/sim-extension/src/job-tool.ts`, `packages/sim-plugin/src/server/agent-jobs.ts`.
+
+**D1. "Don't share" = new value of existing review event.**
+- Context: decision travels in shared records; older installs read them.
+- Choice: `{ type: "review", attempt, decision: "decline" }`; greatest review id per attempt wins.
+- New review id > every known review id of same attempt (`newEventIdAfter`), unknown-decision reviews included.
+- `decline` refused for non-web-derived attempt; review events affect web-derived attempts only.
+- `reviewed` = latest decision is `approve`; decline alone never counts as reviewed.
+- Failed content screen wins over every review event (`withheldKind: "screen"`).
+- Unknown decision counts unreadable, takes part in order; after approval withholds attempt.
+- Old reader rejects unknown `decision`, counts file unreadable, keeps note withheld (safe direction).
+- Rejected: new event type; machine-local flag.
+- Limit: approve then decline → old reader sees approval, delivers; checkout without decline file same.
+
+**D2. Agent suggests; only user writes a result.**
+- Context: outcomes never come from model; check runs command in ordinary session log.
+- Choice: agent answer = machine-local suggestion. User accept writes ordinary `manual-outcome` or `revert` event.
+- Observer skips check sessions for oracle runs and recurrence windows.
+- Rejected: count the check's own run (ignored suggestion would still become result); parse last message (fragile).
+- Limit: check runs `bash` as user; no enforced sandbox. Forged suggestion still needs user click.
+
+**D3. One job dir carries all session state.**
+- Context: `sim` inactive until harness edit; `sim view` flattens/shortens commands and omits problem id; `sim record` writes repo.
+- Choice: `<agent-dir>/sim/state/<project-key>/jobs/<job-id>/`. One writer per file, written once; state = files that exist.
+- Server writes `job.json` (`checkout`, `attempt`, `prediction`, `problemId`, note, exact command, `seenEvents`), `end.json`, `decision.json`.
+- Extension writes `claim.json` (session id + pid), `ready.json`, `suggestion.json`, `recorded.json`.
+- Spawn passes only `extensionConfig: { sim: { job } }` → `PI_EXT_SIM_JOB`; extension deletes env var, claims job, registers `sim_job`, writes `ready.json`.
+- `read` returns job + kind instructions + note as untrusted text; `suggest` once per check, refused after `end.json`/`decision.json`; extension screens, server re-screens on read.
+- Retry: first project-scope `sim record` uses job problem id, writes `recorded.json`. While check job active, `sim` inactive.
+- Reload restores job only when `claim.json` holds same session id + pid; resume, fork, nested process → ordinary session.
+- Rejected: activate `sim` early (exposes `record`, loses exact command); bundled skills (repo skill same name overrides); one shared job file (two writers, no lock).
+- Limit: check session can run commands; permission not a sandbox.
+
+Added after review of 2026-12-26:
+- `end.json` is arbiter: first writer wins; only winner stops run. Every wait checks it before prompt; claim rechecks after claiming.
+- Reload looks like session end (bridge unregisters on both): session end starts 15 s wait (`RELOAD_GRACE_MS`); job ends when session not connected and streaming.
+- Jobs of all worktrees share jobs dir; lock, user events and page compare `job.checkout`.
+- Check session carries `sim-job` entry (`{ job, kind }`); entry written before `ready.json`; reload keeps existing `ready.json`, no second entry.
+- Observer `extractSignals` sets `check: true` for `sim-job` entry of kind `check`, forks included; skips check sessions for oracle runs and recurrence windows.
+- Server restart rebuilds open jobs from `claim.json`; jobs without `end.json` stay locked during 60 s reconnect, then sweep ends unconnected/not-streaming ones.
+
 ### Agent Teams Plugin (`add-agent-teams-core`)
 
 Package `packages/agent-teams-plugin/` (`@blackbelt-technology/pi-dashboard-agent-teams-plugin`). Plugin id `agent-teams` (NOT `team`; `packages/team-plugin` = unrelated persona product). Manifest `priority: 100`. `emits: [agent-teams:mail, agent-teams:team_closed]`.
@@ -5882,7 +5925,7 @@ The web client includes a Settings panel (gear icon in sidebar header → `/sett
 - Icon buttons (Discord, Appearance, Focus, Settings, row-2 filter funnel) share one recipe: HEADER_ICON_BTN + HEADER_ICON_SIZE in packages/client/src/components/primitives/header-icon-button.ts. 28 px box (size-7 rounded-md), 18 px glyph, --text-secondary, --bg-hover fill on hover/aria-expanded, selected-chip look on aria-pressed. Core-only. Named exceptions in ui-contract.md row "icon button (header)".
 - Row 1 left: logo · Discord (`discord-btn`) · divider · Appearance (`ThemePicker`, `theme-picker-trigger`) · Focus (`focus-toggle-btn`).
 - Appearance dropdown: trigger glyph mdiBrightness6. 300 px @container panel (usePopoverFlip clamps to viewport). "Mode" heading + segmented ThemeToggle (icon + label Light/System/Dark). "Palette" heading + scrolling grid-cols-2 palette grid (theme-palette-grid; 1 column when panel < 254 px). Active palette = aria-pressed + selected-chip fill, no check glyph. Only the grid scrolls on short viewport.
-- Row 1 right: open-questions pill (`QuestionStack`) · update badge · connection chip (`connection-chip`, `ServerSelector`) · Settings (`settings-btn`).
+- Row 1 right: notification center bell (`QuestionStack`, `question-pill`; always rendered, one number = open questions + reviews to check, dot = unseen toasts, setup / key glyphs) · update badge · connection chip (`connection-chip`, `ServerSelector`) · Settings (`settings-btn`).
 - Electron RuntimeUpdateBadge glyph-only in header; version in title/aria-label.
 - Connection chip: server-kind glyph (connection-chip-glyph; mdiLaptop local, mdiServerNetwork remote; offline = mdiLaptopOff / mdiServerNetworkOff form in --accent-red-text, carries connection-chip-offline-glyph) with aria-hidden top-right status dot badge · server name (max-w-24, max-w-40 from header container 480 px; hidden < 400 px) · offline word (>= 480 px) · remote-access tone glyph (internet/partial/failed) · waiting-device badge (tunnel-btn-badge) · chevron (hidden < 400 px). Collapsed chip 32 px. Kind from currentServerKind(entry, host) in ServerSelector.tsx. title = "{server}: switch server".
 - Chip menu: servers · "Manage servers…" · Access group.
@@ -9656,7 +9699,7 @@ sequenceDiagram
 
 ## Question stack (open prompts → one global list)
 
-One list of every open PromptBus prompt the caller may see. Client: header pill, panel, dialog. Server: `question-store` keyed by `(sessionId, promptId)`. Change: add-pending-question-stack.
+One list of every open PromptBus prompt the caller may see. Client: bell control, panel, dialog. Server: `question-store` keyed by `(sessionId, promptId)`. Change: add-pending-question-stack.
 
 ```mermaid
 flowchart LR
@@ -9799,11 +9842,29 @@ flowchart LR
 
 ### Client
 
-- `components/questions/QuestionStack.tsx`: header pill `question-pill` (absent at 0). Panel: newest 5 + `question-more` → list max 60vh. Mobile tier: bottom sheet.
+- `components/questions/QuestionStack.tsx`: notification center control (`question-pill`, bell always rendered). Panel: five sections in one scroll area (≤ 60vh). Mobile tier: bottom sheet.
 - `components/questions/QuestionDialog.tsx`: brief (label) + collapsible context (≤ 5 tools, plain text) + inputs via interactive renderers. File-access → read-only + link to `/settings/access`.
 - `lib/questions/route-question.ts` `decideQuestionRoute`: visible (board session, not hidden) → `chat` or `slot` (widget bar); else `dialog`.
 - `lib/questions/dialog-answer.ts` `encodeDialogAnswer`: strips images, `encodePromptAnswer`.
 - `lib/questions/questions-api.ts`: `fetchQuestionDetail`, `answerQuestion`, `summarizeQuestion`. Never throws.
+
+### Notification center (bell + panel)
+
+One bell in the sidebar header row 1 (`QuestionStack`, `question-pill`), top of the collapsed rail, or beside "Open full dashboard" in an embedded session / `EmbedHome`. At most one control on screen; `App` owns shared inputs. Mobile tier: bottom sheet.
+
+Panel (`QuestionPanel.tsx`): five sections in one scroll area (≤ 60vh; empty section omitted; stays open until closed; opening marks recent records seen; Esc / outside click closes and returns focus):
+
+1. "Needs you" — open PromptBus questions.
+2. "To review" — unread settled sessions / review entries.
+3. "In progress" — every worktree setup run, one row per folder (`InProgressSection.tsx`). Failed row stays until retried or dismissed. Approval failure (`approval: refused | unconfirmed`) uses `approvalFailureTitle` + `mdiShieldAlertOutline`, no toast (D12).
+4. "Active access" — sessions whose sudo password cache is remembered, with Forget (`ActiveAccessSection.tsx`). Entry leaves when server reports cache gone.
+5. "Recent" — past toasts, newest first (`RecentSection.tsx`). Plain text only, 4-line clamp + Show more; records ≤ 50, text/detail ≤ 2000 chars; no actions.
+
+Bell: one number = open questions + sessions to review; needs-you colour while question waits, else unread; unseen dot (error colour if unseen error); glyphs for running worktree setup and remembered sudo password. Accessible name "Notifications" + non-zero parts. `hideWaiting` (Focus mode) hides counts, sections and ring but still tracks arrivals. Arrival ring suppressed under `prefers-reduced-motion`. Activation routes via `routeQuestion`: visible session → select + open; else `QuestionDialog`.
+
+History store (`lib/state/notification-history.ts`): `notificationStack.push` calls `notificationHistory.record`; stack list and timers unchanged. `record: false` opts out; neutral variant not recorded (D4). In-place replacement with changed text or variant bumps record time and unseen. Replayed plugin toasts pass `recordKey` (session + descriptor + level + text); hash of last 200 keys stored, known key ignored. Storage: `sessionStorage` key `dashboard:notification-history:v1`, bound to one server + user; owner from `/auth/status` via `useHistoryOwner` / `useHistoryUser` (login plugin `principal.sub`, else cookie `user.email`, else anonymous; failed request retried on reconnect). Stored history read only when both known; pre-bind records wait in memory and merge; different owner / sign-out / server switch drops stored records. No working storage → in-memory fallback. Rejected server storage (protocol, per-user ownership, retention) and `localStorage` (outlives visit, mixes tabs). Tab lifetime only; history not shared across devices. See change: centralize-notification-center.
+
+Toast wiring: app-level `Toast`, `SpawnErrorToastHost`, recovery offer and `ToastSlot` mounted beside `NotificationStackHost` outside both shells (all layouts, not phone only). `SessionList` keeps own `<Toast>` (sidebar-owned, leaves with sidebar; stays in Recent). Live worktree setup failure: one place in `worktree-init-store.ts` toasts only when a listed running run turns failed (D7); `reconcile` notes listed runs before `seed`; generation guards earlier-server answers; store reset on server switch. Approval failure makes no toast (D12).
 
 ### Rollback
 

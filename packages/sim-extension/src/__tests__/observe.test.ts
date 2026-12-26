@@ -255,3 +255,45 @@ describe("E30 session enumeration", () => {
     expect(existsSync(a) && existsSync(b) && existsSync(c)).toBe(true);
   });
 });
+
+// Folded from openspec/changes/redesign-sim-page-and-agent-checks/test-plan.md: #E6 #E7.
+describe("agent check sessions are not evidence", () => {
+  const now = Date.now();
+  const setup = (predicted: unknown[], ageDays: number) => {
+    clearGitCache();
+    const r = repo();
+    const agent = path.join(tmp(), "agent");
+    const at = new Date(now - ageDays * DAY);
+    const { attempt } = createAttempt(baseRecord({ predicted }), ctxFor(r, agent, { now: at }));
+    const dir = path.join(agent, "sessions", "--p--");
+    const result = async () => {
+      await runObservation({ agentDir: agent, env: {}, now });
+      return readOutcome(outcomesDirFor(agent, "project", gitInfo(r)?.commonDir), attempt.id)?.predictions ?? [];
+    };
+    return { r, dir, at, agent, result };
+  };
+  const session = (w: ReturnType<typeof setup>, startMs: number, over: Partial<Parameters<typeof writeSession>[1]>) =>
+    writeSession(w.dir, { cwd: w.r, start: new Date(startMs), end: new Date(startMs + HOUR), ...over });
+
+  it("E6 a check, a fork of it and a 120-day-old one leave the prediction pending and count in no window", async () => {
+    const w = setup([{ kind: "oracle", value: "npm test" }, { kind: "signature", value: "err:bash:enoent" }], 2);
+    const start = now - DAY;
+    const bash = [{ command: "npm test", ok: true, at: new Date(start + 1000) }];
+    const errors = [{ tool: "bash", text: "ENOENT: no such file" }];
+    const check = session(w, start, { job: "check", bash, errors });
+    // A fork copies the parent's entries into its own file.
+    writeFileSync(path.join(w.dir, "2026-01-01T00-00-00-000Z_fork.jsonl"), readFileSync(check, "utf8"));
+    session(w, now - 120 * DAY, { job: "check", errors });
+    const [oracle, signature] = await w.result();
+    expect(oracle.result).toBe("pending");
+    expect(signature.counts).toMatchObject({ nb: 0, na: 0 });
+    const index = JSON.parse(readFileSync(path.join(w.agent, "sim/state/cache", `index-${projectKeyOfCommonDir(gitInfo(w.r)?.commonDir ?? "")}.json`), "utf8"));
+    expect(index.sessions).toEqual([]);
+  });
+
+  it("E7 a retry session counts like any other session", async () => {
+    const w = setup([{ kind: "oracle", value: "npm test" }], 2);
+    session(w, now - DAY, { job: "fix", bash: [{ command: "npm test", ok: true, at: new Date(now - DAY + 1000) }] });
+    expect((await w.result())[0].result).toBe("fixed");
+  });
+});

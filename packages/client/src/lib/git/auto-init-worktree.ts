@@ -32,7 +32,8 @@ const ADMISSION_REPROBE_MS = 500;
 const ADMISSION_REPROBE_DEADLINE_MS = 10_000;
 
 /** Route a run result to the store (done-flash / failed-sticky / clear). */
-function applyRunResult(cwd: string, res: WorktreeInitResult): void {
+function applyRunResult(cwd: string, res: WorktreeInitResult, startedIn: number): void {
+  if (startedIn !== initStore.generation()) return; // the dashboard is on another server now
   if (res.ok) {
     if (res.ran) initStore.markDone(cwd);
     else initStore.dismiss(cwd); // already_initialized / no_hook — no ws terminal
@@ -54,7 +55,7 @@ export async function maybeAutoInitWorktreeOnSpawn(cwd: string): Promise<boolean
   if (!cwd) return false;
   // Invoked fire-and-forget from spawn callbacks; swallow any failure so a
   // rejected probe/run never surfaces as an unhandled rejection.
-  let started = false;
+  let startedIn: number | null = null;
   try {
     const enabled = await fetchAutoInitWorktreePref();
     if (!enabled) return false;
@@ -76,15 +77,14 @@ export async function maybeAutoInitWorktreeOnSpawn(cwd: string): Promise<boolean
     // Trusted + needs init → run. Register the run by cwd so its progress /
     // failure is visible; the store subscribes to the ws stream. Never pass
     // confirmHash (TOFU invariant).
-    initStore.startRun(cwd);
-    started = true;
-    applyRunResult(cwd, await runWorktreeInit({ cwd }));
+    startedIn = initStore.startRun(cwd);
+    applyRunResult(cwd, await runWorktreeInit({ cwd }), startedIn);
     return true;
   } catch (error) {
     console.warn("[worktree-auto-init] failed", { cwd, error });
     // Only surface a failure chip if the run actually started; a probe-stage
     // error must not fabricate a failed entry for a cwd that never ran.
-    if (started) initStore.markFailed(cwd, "network_failure", error instanceof Error ? error.message : "auto-init failed");
+    if (startedIn !== null) initStore.markFailed(cwd, "network_failure", error instanceof Error ? error.message : "auto-init failed", undefined, startedIn);
     return false;
   }
 }

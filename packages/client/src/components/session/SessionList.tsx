@@ -139,6 +139,8 @@ interface Props {
    *  nonce re-fires the reveal even for the already-selected session.
    *  See change: add-seek-to-session-card. */
   revealRequest?: { sessionId: string; nonce: number } | null;
+  /** The request was taken over: the parent clears it, so a later mount does not run it again. */
+  onRevealHandled?: () => void;
   /** Re-dispatch a seek for a session id (wired to App's `seekToCard`). Used
    *  by the reveal-timeout toast's Retry action. See change:
    *  add-seek-to-session-card. */
@@ -302,6 +304,8 @@ interface Props {
   onOpenBoard?: (cwd: string) => void;
   /** Extra content rendered in the sidebar header toolbar */
   headerExtra?: React.ReactNode;
+  /** Ask the server to forget the sudo password it keeps for a session (notification center). */
+  onForgetSudo?: (sessionId: string) => void;
   /** Set of session IDs that have an active error */
   errorSessionIds?: Set<string>;
   /** Set of session IDs currently in a synthesized provider-retry phase. */
@@ -449,7 +453,7 @@ function ToggleButton({
   );
 }
 
-export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onSeekToCard, contextUsageMap, openspecMap, previewInitStatus, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
+export function SessionList({ sessions, selectedId, onSelect: onSelectProp, revealRequest, onRevealHandled, onSeekToCard, contextUsageMap, openspecMap, previewInitStatus, openspecOfferInitialization, openspecEnabled, folderGitMap, openspecGroupsMap, sessionOrderMap, onReorderSessions, onSendPrompt, onOpenSpecRefresh, onAttachProposal, onDetachProposal, onReplaceProposal, onBulkArchive, onReadArtifact, onOpenDirectorySettings, onRename, onShutdown, onResume, onResumeKeepPosition, onArchiveSession, onUnarchiveSession, archivedCountMap, archiveKeyPlatform, onSpawnSession, spawningCwds, addSpawningCwd, clearSpawningCwd, spawnResult, onSpawnResultSeen, pinnedDirectories, onPinDirectory, onOpenPinDialog, onUnpinDirectory, onReorderPinnedDirs, onReorderWorkspaces, onReorderWorkspaceFolders, onMoveFolderToWorkspace, workspaces, collapsedGroups, onSetFolderCollapsed, expandedGroups, onSetFolderExpanded, folderListMode: configuredFolderListMode, folderAttentionPeek = true, groupByPrefs, onSetFolderGroupBy, onSetLaneCollapsed, onCreateWorkspace, onRenameWorkspace, onDeleteWorkspace, onSetWorkspaceCollapsed, onAddFolderToWorkspace, onRemoveFolderFromWorkspace, onKillTerminal, onRenameTerminal, onCollapseSidebar, commandsMap, onKillProcess, onSetProcessDrawer, onRemoveTagGlobally, inflightBashMap, historyPhaseMap, onAbortTool, onOpenSpecs, onOpenArchive, onOpenBoard, headerExtra, onForgetSudo, errorSessionIds, retrySessionIds, retryAttemptMap, noticeSessionIds, spawnErrors, onDismissSpawnError, resumeErrors, onDismissResumeError, gitWorktreeEnabled: gitWorktreeEnabledProp, endedTotalsMap, pagedCount, lookupOnlyIds, pageReplyGen, pageExhausted, connected, onSessionsPage }: Props) {
   const { t } = useI18n();
   // UI preference flag, default-on. Gates folder `+Worktree` and per-change
   // `⥂2+` buttons. See change: openspec-worktree-spawn-button.
@@ -1607,6 +1611,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     // before the missing-target / degrade early-returns, so a stale pending
     // reveal can never fire for a superseded session.
     clearPendingReveal();
+    onRevealHandled?.();
     const target = sessions.find((s) => s.id === revealRequest.sessionId);
     if (!target) return;
 
@@ -2974,7 +2979,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
       <div className="@container border-b border-[var(--border-primary)]">
         <div
           {...yoloAppBar}
-          className={`relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 ${yoloAppBar.className ?? ""}`}
+          className={`relative flex flex-wrap items-center gap-x-1 gap-y-1 px-3 py-1.5 ${yoloAppBar.className ?? ""}`}
           data-testid="header-app-bar"
           data-tour="A-header-bar"
         >
@@ -3005,8 +3010,8 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           </div>
           {/* Status group: wraps under the left group instead of clipping. */}
           <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-            {/* Open-questions pill + panel; absent at 0. See change: add-pending-question-stack. */}
-            <QuestionStack sessions={sessions} onOpenSession={openQuestionSession} retrySessionIds={retrySessionIds} />
+            {/* Notification center: always here. See changes: add-pending-question-stack, centralize-notification-center. */}
+            <QuestionStack sessions={sessions} onOpenSession={openQuestionSession} retrySessionIds={retrySessionIds} connected={connected} onForgetSudo={onForgetSudo} />
             {headerExtra}
             <button
               onClick={() => navigate("/settings")}

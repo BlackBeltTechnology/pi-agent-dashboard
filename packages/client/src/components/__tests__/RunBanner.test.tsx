@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { packageQueue } from "../../lib/package/package-queue.js";
+import { notificationHistory } from "../../lib/state/notification-history.js";
 import { notificationStack } from "../../lib/state/notification-stack.js";
 import { PackageRunBannerHost } from "../packages/PackageRunBannerHost.js";
 import { NotificationStackHost } from "../primitives/NotificationStackHost.js";
@@ -49,6 +50,8 @@ describe("run banner derivation (E11)", () => {
     expect(texts()).toEqual([expect.stringContaining(text)]);
     expect(items()[0].className).toContain(`--severity-${tone}-bg`);
     expect(screen.getByTestId("toast-action").textContent).toBe("Reload");
+    // Live state: it stays until it is answered, so it is not kept in Recent.
+    expect(notificationHistory.getSnapshot().records).toEqual([]);
   });
 
   it("Reload answers with reload:true and the banner leaves when the server closes the run", async () => {

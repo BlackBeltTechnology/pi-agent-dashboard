@@ -140,11 +140,12 @@ export class SqliteFtsStore implements KbStore {
     // schema-less file when the path vanished between the caller's stat and this open (a plain open would create it).
     // A read-write (not `readOnly`) handle is kept on purpose — see `openExisting`.
     this.db = new DatabaseSync(opts.existingOnly && dbPath !== ":memory:" ? `${pathToFileURL(resolve(dbPath)).href}?mode=rw` : dbPath);
-    if (!opts.existingOnly) this.db.exec("PRAGMA journal_mode=WAL");
     // Let a concurrent reader (e.g. `/stats` during a reindex) wait briefly for a
     // batch's write lock instead of failing with SQLITE_BUSY. See change:
-    // fix-kb-index-feedback.
+    // fix-kb-index-feedback. Set BEFORE `journal_mode`: that pragma reads the file, and
+    // fails at once while another connection holds it exclusively (its closing checkpoint).
     this.db.exec(`PRAGMA busy_timeout=${Math.max(0, Math.trunc(opts.busyTimeoutMs ?? 5000))}`);
+    if (!opts.existingOnly) this.db.exec("PRAGMA journal_mode=WAL");
   }
   /**
    * Open an EXISTING db without creating, migrating or re-moding it. Returns

@@ -9,19 +9,36 @@ import Frame from '../../../components/Frame.astro';
 
 Agents sometimes cannot go on without you. They may ask a question, need access to a folder, or run a command that wants your sudo password. The dashboard shows each request where you will see it, even when you are looking at another session, and nothing is decided for you. Closing a request without answering never says yes.
 
-## "Needs you" and "To review" in the top bar
+## The bell: everything in one place
 
-A button at the top of the session list collects everything that wants your attention. It has up to two parts: a purple part with the number of open questions, for example **2**, and a blue part with the number of sessions waiting for you to look at them, for example **5**. A part with nothing in it is left out, and the whole button disappears when nothing is waiting.
+The bell at the top of the session list opens your notifications. It is always there, also when nothing is waiting.
 
-1. Click the button to open the list. **Needs you** comes first: the newest question on top. Each row names the session, shows the start of the question and how long ago it was asked.
-2. Below it, **To review** lists sessions that finished (or stopped) while you were not looking at them. Each row names the session and says what happened: **Turn finished**, **Crashed** (in red, with an icon) or **Prompt closed**, plus how long ago. Newest first.
-3. If more than five rows are in a part, click **+N more**. Both parts share one scrolling area, so a long list never runs off the screen.
-4. Click a row in **To review** to open that session. Opening it, from this list, from its card or on another device, marks it as seen and the row disappears everywhere. There is no separate dismiss button.
-5. Click a row in **Needs you**. If the session is on screen, you go to it and see the question in the chat. If not, the question opens in a window on the spot (**Answer here**).
-6. In that window, read the **Summary** of what the agent is asking and, under **Context**, the agent's last message and its latest steps. Click **Summarize** if no summary has been written yet.
-7. Pick your answer: press a button, tick items in a list, or type a reply. Press **Later** to close the window and answer another time, or **Open session** to continue in the chat.
+What the bell shows:
 
-A session that is still working, retrying, waiting for your answer or hidden is not listed under **To review** until it settles. The button gives a short glow when a new question arrives or a session you can see finishes, but not when the page loads.
+- **A number**: open questions plus sessions you have not looked at yet. It is purple while a question waits and blue otherwise.
+- **A dot**: messages that popped up since you last opened the list. It is red when one of them was an error.
+- **A turning circle**: a new worktree is being set up.
+- **A key**: the dashboard remembers a sudo password for a while.
+
+Click the bell to open the list. It has up to five parts, and a part with nothing in it is left out. When there is nothing at all, it says **Nothing new**.
+
+1. **Needs you** lists the questions agents are asking, the newest on top. Each row names the session, shows the start of the question and how long ago it was asked.
+2. **To review** lists sessions that finished (or stopped) while you were not looking at them. Each row says what happened: **Turn finished**, **Crashed** (in red, with an icon) or **Prompt closed**. Click a row to open that session. Opening it, from this list, from its card or on another device, marks it as seen and the row disappears everywhere.
+3. **In progress** lists worktrees that are being set up, with the last line of output. A setup that failed also pops up as a message and stays here until you retry it or press **Dismiss**.
+4. **Active access** lists sessions whose sudo password the dashboard remembers, with the time it ends. Press **Forget** to clear the password right away.
+5. **Recent** keeps the messages that popped up at the top right, so you can read one you missed. It keeps the newest 50 until you close the browser tab or sign out, and only for you and this server. Short notes such as "Copied" are not kept. The entries are text only: a button such as **Retry** works only in the message itself. Press **Clear all** to empty this part.
+
+If more than five rows are in one of the first two parts, click **+N more**. All parts share one scrolling area, so a long list never runs off the screen.
+
+When the session list is collapsed, the bell sits at the top of the narrow bar on the left. In an embedded dashboard it sits beside **Open full dashboard**.
+
+### Answer a question from the list
+
+1. Click a row in **Needs you**. If the session is on screen, you go to it and see the question in the chat. If not, the question opens in a window on the spot (**Answer here**).
+2. In that window, read the **Summary** of what the agent is asking and, under **Context**, the agent's last message and its latest steps. Click **Summarize** if no summary has been written yet.
+3. Pick your answer: press a button, tick items in a list, or type a reply. Press **Later** to close the window and answer another time, or **Open session** to continue in the chat.
+
+A session that is still working, retrying, waiting for your answer or hidden is not listed under **To review** until it settles. The bell gives a short glow when a new question arrives or a session you can see finishes, but not when the page loads.
 
 If someone else answers first, the window says "Already answered" and its fields are locked. Pressing Esc closes the window without answering.
 
@@ -73,9 +90,9 @@ If a command run by an agent needs sudo, a window titled **A command is asking f
 2. Type the password and press **Send**, or press **Cancel** to refuse.
 3. The password goes straight to the command. It is never saved in your browser or in the chat. Clicking outside the window does not cancel it.
 
-If the dashboard keeps the password for a while, a **Forget sudo password** button shows at the bottom left. Click it to clear the password right away.
+If the dashboard keeps the password for a while, the bell shows a key. Open it and press **Forget** under **Active access** to clear the password right away.
 
 ## Good to know
 
 - Requests wait in line. A small note such as "2 more waiting" shows how many are behind the one you see.
-- The button works across all your sessions: questions from hidden or background sessions are listed under **Needs you**, while **To review** only lists sessions you can see on the board.
+- The bell works across all your sessions: questions from hidden or background sessions are listed under **Needs you**, while **To review** only lists sessions you can see on the board.

@@ -250,7 +250,7 @@ test.describe("sudo credential prompt (L3)", () => {
     }
   });
 
-  test("S63: losing the bridge dismisses the dialog on every page and clears the Forget chip; nothing is pending after it re-registers", async ({ page }) => {
+  test("S63: losing the bridge dismisses the dialog on every page and clears the key on the bell; nothing is pending after it re-registers", async ({ page }) => {
     const bridge = await setup(page, "s63");
     const page2 = await page.context().newPage();
     let reborn: SudoBridge | undefined;
@@ -262,13 +262,13 @@ test.describe("sudo credential prompt (L3)", () => {
       bridge.emitRequest({ commands: COMMANDS, prompt: PROMPT });
       for (const p of [page, page2]) {
         await expect(sudoDialog(p).dialog).toBeVisible({ timeout: 20_000 });
-        await expect(sudoDialog(p).forget).toBeVisible({ timeout: 10_000 });
+        await expect(sudoDialog(p).cachedKey).toBeVisible({ timeout: 10_000 });
       }
 
       bridge.drop();
       for (const p of [page, page2]) {
         await expect(sudoDialog(p).dialog).toHaveCount(0, { timeout: 15_000 });
-        await expect(sudoDialog(p).forget).toHaveCount(0, { timeout: 15_000 });
+        await expect(sudoDialog(p).cachedKey).toHaveCount(0, { timeout: 15_000 });
       }
 
       // Re-register under the same id: the old request must not come back.
@@ -277,7 +277,7 @@ test.describe("sudo credential prompt (L3)", () => {
       await subscribe(page, reborn);
       await page.waitForTimeout(1_500);
       await expect(sudoDialog(page).dialog).toHaveCount(0);
-      await expect(sudoDialog(page).forget).toHaveCount(0);
+      await expect(sudoDialog(page).cachedKey).toHaveCount(0);
     } finally {
       await page2.close();
       reborn?.close();
@@ -322,6 +322,30 @@ test.describe("sudo credential prompt (L3)", () => {
       await expectExactly(() => bridge.frames("response").length, 1);
       expect(bridge.frames("response")[0]).toMatchObject({ callId, password: P });
       expect(bridge.frames("response")[0].at - t0, "answered long before the 120 s timeout").toBeLessThan(30_000);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  // See change: centralize-notification-center (test-plan #F6).
+  test("F6: Forget in the notification center reaches the bridge; the key goes with the server's report and sudo asks again", async ({ page }) => {
+    const bridge = await setup(page, "f6");
+    const ui = sudoDialog(page);
+    try {
+      bridge.emitCache(Date.now() + 5 * 60_000);
+      await expect(ui.cachedKey).toBeVisible({ timeout: 10_000 });
+      await page.locator('[data-testid="question-pill"]:visible').click();
+      await page.getByTestId("sudo-credential-forget").click();
+      await expectExactly(() => bridge.frames("forget").length, 1);
+      await expect(ui.cachedKey, "the press alone changes nothing").toBeVisible();
+      bridge.emitCache(null);
+      await expect(ui.cachedKey).toHaveCount(0, { timeout: 10_000 });
+      await expect(page.getByTestId("access-section")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      bridge.emitRequest({ commands: COMMANDS, prompt: PROMPT });
+      await expect(ui.dialog).toBeVisible({ timeout: 20_000 });
+      await ui.cancel.click();
+      await expect(ui.dialog).toHaveCount(0, { timeout: 10_000 });
     } finally {
       bridge.close();
     }

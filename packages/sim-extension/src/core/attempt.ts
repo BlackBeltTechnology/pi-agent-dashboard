@@ -7,6 +7,7 @@ import path from "node:path";
 import { classifyFile } from "./classify.js";
 import { gitHead, gitInfo, projectNameOf, realpathOr } from "./env.js";
 import { newAttemptId, PROBLEM_ID_RE, problemIdOf } from "./ids.js";
+import { writeOrigin } from "./origin.js";
 import { capsViolation } from "./problems.js";
 import { type ScreenContext, screenFields } from "./screen.js";
 import { mergeEdges, readScope, resolveProblemId, writeAttempt } from "./store.js";
@@ -67,6 +68,18 @@ function parsePredictions(v: unknown): Prediction[] {
       throw new SimError(`predicted[${i}].value must look like err:<tool>:<class> (got ${val})`);
     return { kind, value: val };
   });
+}
+
+/** Remember that this machine recorded a project note; returns a warning when that failed. */
+function storeOrigin(agent: string, scope: Scope, scopeRoot: string, attempt: Attempt): string[] {
+  // The scope root's own repository, which can differ from the cwd's.
+  const own = scope === "project" ? gitInfo(path.dirname(path.dirname(scopeRoot))) : null;
+  try {
+    if (own) writeOrigin(agent, own.commonDir, attempt);
+    return [];
+  } catch {
+    return ["the note's origin could not be stored; the dashboard will ask before an agent works on it"];
+  }
 }
 
 /** Validate + screen + write one attempt. Throws `SimError` with no file written on any refusal. */
@@ -173,6 +186,7 @@ export function createAttempt(input: RecordInput, ctx: CreateContext): CreateRes
     backfilled: false,
   };
   const file = writeAttempt(scopeRoot, attempt);
+  warnings.push(...storeOrigin(ctx.agentDir, scope, scopeRoot, attempt));
   return { attempt, scope, scopeRoot, file, warnings };
 }
 
