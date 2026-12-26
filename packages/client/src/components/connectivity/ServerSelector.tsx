@@ -43,8 +43,8 @@ import { buildServerList, type ElectronServersState, type ListEntry } from "../.
 import { createRouteChecker, type RouteCheck, type RouteChecker } from "../../lib/server-route-check.js";
 import { identityPill, type Severity, severityPill } from "./connectivity-ui.js";
 import { pairedStateText } from "./paired-state-text.js";
-import { type DeviceRows, useBrowserDeviceStates } from "./use-device-row-states.js";
 import { RouteChip, type RouteExplain, routeKindLabel, shortFingerprint } from "./server-route-chips.js";
+import { type DeviceRows, useBrowserDeviceStates } from "./use-device-row-states.js";
 
 /** Re-export for backward compat — consumers that imported this type */
 export interface DiscoveredServerInfo {

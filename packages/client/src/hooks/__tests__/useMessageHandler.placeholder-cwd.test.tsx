@@ -9,11 +9,12 @@
  *  - spawn_result failure (requestId match) → clearSpawningCwd(entry.placeholderCwd).
  *  - Normal spawn (no placeholderCwd) → clearSpawningCwd(entry.cwd) unchanged.
  */
-import { describe, it, expect, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
-import { useMessageHandler } from "../useMessageHandler.js";
+
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useMessageHandler } from "../useMessageHandler.js";
 
 function makeSession(id: string, cwd: string): DashboardSession {
   return {
