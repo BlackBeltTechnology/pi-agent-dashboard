@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-welcome",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": true,
   "description": "Welcome tutorial home page (React + Home SDK). Built to one single-file index.html per language into packages/server/welcome/; rendered by the dashboard's sandboxed HomeFrame. Not a dashboard plugin.",
   "type": "module",
@@ -9,8 +9,8 @@
     "build": "node scripts/build-welcome.mjs"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1",
-    "@blackbelt-technology/pi-dashboard-web": "^0.12.1",
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
+    "@blackbelt-technology/pi-dashboard-web": "^0.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

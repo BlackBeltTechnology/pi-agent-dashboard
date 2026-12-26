@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-context-manager",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Context manager kernel: a flag-gated pi extension that owns the hook chassis, the shared registry and the pinned system-prompt block for dashboard context extensions.",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,7 @@
     "test": "NODE_OPTIONS=--experimental-sqlite vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-kb": "^0.12.1"
+    "@blackbelt-technology/pi-dashboard-kb": "^0.13.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-agent-core": ">=1.11.0",

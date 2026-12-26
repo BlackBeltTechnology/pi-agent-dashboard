@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-omni-embed",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Local omni-modal embedding sidecar for the pi dashboard knowledge base: a uv-managed Python service (loopback, bearer token, allowlisted file inputs) serving Ovis-Omni-Embedding-3B vectors, plus the `pi-omni-embed` bin shim (serve, pull, validate, doctor, eval build-srt).",
   "type": "module",
   "repository": {
@@ -56,6 +56,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0"
   }
 }

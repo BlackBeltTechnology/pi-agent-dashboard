@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-plugin-skill",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Pi skill that scaffolds new dashboard plugins or augments existing pi-extension projects with dashboard plugin contributions",
   "type": "module",
   "repository": {
@@ -49,10 +49,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/pi-dashboard-shared": "^0.12.1"
+    "@blackbelt-technology/pi-dashboard-shared": "^0.13.0"
   },
   "devDependencies": {
-    "@blackbelt-technology/dashboard-plugin-runtime": "^0.12.1",
+    "@blackbelt-technology/dashboard-plugin-runtime": "^0.13.0",
     "vitest": "^2.1.8"
   }
 }

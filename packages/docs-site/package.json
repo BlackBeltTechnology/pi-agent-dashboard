@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-docs-site",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "End-user guide for pi-dashboard (Astro + Starlight), composed into the Pages artifact at /docs. Never served by a dashboard server.",
   "private": true,
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@blackbelt-technology/pi-dashboard-ticket-cycle-extension",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "pi extension: the ticket_handling agent tool, a search over the tickets/ tree of a repository (thin wrapper over @blackbelt-technology/tix-api).",
   "type": "module",
   "license": "MIT",
@@ -40,7 +40,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@blackbelt-technology/tix-api": "^0.12.1"
+    "@blackbelt-technology/tix-api": "^0.13.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.11.0",
