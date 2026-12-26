@@ -4,3 +4,5 @@ settings-fixes-r2: outline markers `data-card-part` for `folder-create` (CREATE/
 - Tour anchors: A-header-bar, B-filter-bar, C-add-actions, D-folder-group, E-directory-card. Attribute only (list: `packages/welcome/src/tour-anchors.ts`, lint test). See change: add-welcome-tutorial.
 
 `useVisibleNow(LABEL_CLOCK_MS)` (5 s, visible only) re-renders list so elapsed labels advance when `SidebarSessionList` skips renders. See change: reduce-client-per-event-cost (D6).
+
+Stub folder (`isStub`: no held session, `endedTotals` > 0) renders ended expander, plus `folderCreateTray` when pinned or in workspace (`showStubCreate`). Tray shared with full body, gated by `folder-create` block visibility. Archiving every session no longer hides create buttons.

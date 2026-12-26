@@ -2224,7 +2224,43 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     const showFolderBanner = folderBlockVisible(group.cwd, "folder-banner");
     const showFolderOpenspec = folderBlockVisible(group.cwd, "folder-openspec");
     const showFolderCreate = folderBlockVisible(group.cwd, "folder-create");
+    // A stub offers create buttons only where the user keeps the folder (pinned
+    // or in a workspace), not on an unpinned one a filter merely reveals.
+    const showStubCreate = showFolderCreate && (isPinned || inWorkspace);
     const showFolderEnded = folderBlockVisible(group.cwd, "folder-ended");
+    // Create divider + spawn buttons, shared by the full body and a stub body: a
+    // folder whose sessions are all archived/ended must still offer a new session.
+    const folderCreateTray = showFolderCreate ? (
+      <>
+        <div data-card-part="folder-create" className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] mt-0 mb-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
+          {t("sessionList.create", undefined, "Create")}
+        </div>
+        <FolderSpawnButtons
+          spawningDisabled={spawningCwds?.has(group.cwd)}
+          // Availability comes from the shared folder rule (folder HEAD ∪
+          // session `isGitRepo`, fail-open, preference-gated) so the
+          // sidebar and the OpenSpec board cannot disagree — notably on a
+          // pinned git folder with ZERO sessions, where the old inlined
+          // `some(...)` failed closed. NOT gated on `gitBranch`.
+          // See changes: gate-session-worktree-button-on-git,
+          // fix-openspec-board-worktree-button-gating.
+          showWorktree={resolveWorktreeAvailability({ cwd: group.cwd, sessions: group.sessions, folderGitMap, gitWorktreeEnabled }).available && !!onSpawnSession}
+          cwd={group.cwd}
+          onSpawnSession={(agent, choice) => {
+            if (isCollapsed) setFolderCollapsed(group.cwd, false);
+            // No agent and no model choice → the exact pre-change call (cwd only).
+            // See change: add-spawn-model-choice (D7).
+            if (agent) onSpawnSession?.(group.cwd, undefined, { agent });
+            else if (choice) onSpawnSession?.(group.cwd, undefined, { ...choice });
+            else onSpawnSession?.(group.cwd);
+          }}
+          onSpawnWorktree={() => {
+            if (isCollapsed) setFolderCollapsed(group.cwd, false);
+            setWorktreeDialogCwd(group.cwd);
+          }}
+        />
+      </>
+    ) : null;
     const pillVisible = (pluginId: string) =>
       isPluginSectionVisible(cardSectionPrefs, cardSectionFolderKey(group.cwd), "pill", pluginId);
     const groupByChip = (
@@ -2554,26 +2590,29 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           // button beside the name link) — no second row. See change: sidebar-folder-ux.
           return null;
         })()}
-        {/* Stub group body (D9): ended expander only — no Create tray, no
-            spawn buttons, no session cards, no section slots. The label
+        {/* Stub group body (D9): Create tray (pinned/workspace) + ended expander — no session
+            cards, no section slots. The label
             carries the group's full ended count; expanding pulls the first
             page and the materialized rows turn the group into a normal card.
             See change: fix-connect-snapshot-frame-loss. */}
-        {!isCollapsed && isStub && showFolderEnded && (
+        {!isCollapsed && isStub && (showStubCreate || showFolderEnded) && (
           <div
             className="relative bg-[var(--bg-primary)] border border-[var(--border-subtle)] border-t-0 rounded-b-[14px] px-1.5 pb-1.5 shadow-[0_2px_4px_var(--shadow-card)]"
             style={folderTint}
             data-testid={`folder-stub-body-${group.cwd}`}
           >
-            <EndedExpanderRow
-              cwd={group.cwd}
-              labelCount={endedTotal}
-              heldEnded={heldEnded}
-              expanded={endedExpanded.has(group.cwd)}
-              exhausted={pageExhausted?.has(group.cwd) ?? false}
-              onToggle={toggleEndedExpanded}
-              onRequestPage={requestEndedPage}
-            />
+            {showStubCreate && folderCreateTray}
+            {showFolderEnded && (
+              <EndedExpanderRow
+                cwd={group.cwd}
+                labelCount={endedTotal}
+                heldEnded={heldEnded}
+                expanded={endedExpanded.has(group.cwd)}
+                exhausted={pageExhausted?.has(group.cwd) ?? false}
+                onToggle={toggleEndedExpanded}
+                onRequestPage={requestEndedPage}
+              />
+            )}
             {renderArchiveMatches()}
           </div>
         )}
@@ -2584,33 +2623,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
           data-testid={`folder-body-${group.cwd}`}
         >
             {showFolderCreate && (<>
-            <div data-card-part="folder-create" className="relative text-center text-[9.5px] font-semibold tracking-[.1em] uppercase text-[var(--text-muted)] mt-0 mb-2 before:content-[''] before:absolute before:top-1/2 before:left-0 before:w-[38%] before:h-px before:bg-[var(--border-subtle)] after:content-[''] after:absolute after:top-1/2 after:right-0 after:w-[38%] after:h-px after:bg-[var(--border-subtle)]">
-              {t("sessionList.create", undefined, "Create")}
-            </div>
-            <FolderSpawnButtons
-              spawningDisabled={spawningCwds?.has(group.cwd)}
-              // Availability comes from the shared folder rule (folder HEAD ∪
-              // session `isGitRepo`, fail-open, preference-gated) so the
-              // sidebar and the OpenSpec board cannot disagree — notably on a
-              // pinned git folder with ZERO sessions, where the old inlined
-              // `some(...)` failed closed. NOT gated on `gitBranch`.
-              // See changes: gate-session-worktree-button-on-git,
-              // fix-openspec-board-worktree-button-gating.
-              showWorktree={resolveWorktreeAvailability({ cwd: group.cwd, sessions: group.sessions, folderGitMap, gitWorktreeEnabled }).available && !!onSpawnSession}
-              cwd={group.cwd}
-              onSpawnSession={(agent, choice) => {
-                if (isCollapsed) setFolderCollapsed(group.cwd, false);
-                // No agent and no model choice → the exact pre-change call (cwd only).
-                // See change: add-spawn-model-choice (D7).
-                if (agent) onSpawnSession?.(group.cwd, undefined, { agent });
-                else if (choice) onSpawnSession?.(group.cwd, undefined, { ...choice });
-                else onSpawnSession?.(group.cwd);
-              }}
-              onSpawnWorktree={() => {
-                if (isCollapsed) setFolderCollapsed(group.cwd, false);
-                setWorktreeDialogCwd(group.cwd);
-              }}
-            />
+            {folderCreateTray}
             {/* Sessions separator — mirrors the Create separator; labels the
                 folder's session cards inside the body. */}
             {folderHasSessions && (

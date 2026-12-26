@@ -185,11 +185,11 @@ describe("stub groups + ended paging (fix-connect-snapshot-frame-loss)", () => {
     const expander = screen.getByTestId("folder-ended-toggle-/old");
     expect(expander.textContent).toContain("3");
 
-    // Stub = header + ended expander only: no cards, no Create tray / spawn
-    // buttons, no OPENSPEC/KB/GIT sections.
+    // Stub = header + Create tray + ended expander: no cards, no
+    // OPENSPEC/KB/GIT sections.
     expect(document.querySelector("[data-session-id]")).toBeNull();
     expect(screen.queryByTestId("folder-body-/old")).toBeNull();
-    expect(screen.queryByTestId("folder-spawn-session-btn")).toBeNull();
+    expect(screen.getByTestId("folder-spawn-session-btn")).toBeTruthy();
     expect(screen.queryByTestId("folder-openspec-refresh")).toBeNull();
   });
 

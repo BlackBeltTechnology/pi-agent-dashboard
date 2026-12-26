@@ -117,6 +117,10 @@ describe("unpinned folder default visibility (#1086)", () => {
     });
     setSidebarSearch("folders", "old/dir");
     expect(folderShown("/old/dir")).toBe(true);
+    // Unpinned stub: no create buttons (pinned/workspace stubs only).
+    const body = within(screen.getByTestId("folder-stub-body-/old/dir"));
+    expect(body.queryByTestId("folder-spawn-session-btn")).toBeNull();
+    expect(body.queryByTestId("folder-spawn-worktree-btn")).toBeNull();
     fireEvent.click(screen.getByTestId("folder-ended-toggle-/old/dir"));
     expect(onSessionsPage).toHaveBeenCalledTimes(1);
     expect(onSessionsPage).toHaveBeenCalledWith("/old/dir", 0);
@@ -149,6 +153,17 @@ describe("unpinned folder default visibility (#1086)", () => {
     mount({ sessions: [mk({ cwd: "/p" })], pinnedDirectories: ["/p"], endedTotalsMap: new Map([["/p", 3]]) });
     const toggle = screen.getByTestId("folder-ended-toggle-/p");
     expect(toggle.textContent).toContain("3");
+  });
+
+  it("a pinned stub folder (every session archived/ended, none held) keeps its create buttons", () => {
+    const onSpawnSession = vi.fn();
+    mount({ sessions: [], pinnedDirectories: ["/p"], endedTotalsMap: new Map([["/p", 3]]), onSpawnSession });
+    const body = within(screen.getByTestId("folder-stub-body-/p"));
+    expect(body.getByTestId("folder-ended-toggle-/p")).toBeTruthy();
+    expect(body.getByTestId("folder-spawn-worktree-btn")).toBeTruthy();
+    fireEvent.click(body.getByTestId("folder-spawn-session-btn"));
+    expect(onSpawnSession).toHaveBeenCalledTimes(1);
+    expect(onSpawnSession.mock.calls[0]?.[0]).toBe("/p");
   });
 
   it("E8: a workspace folder (ended-only and stub-only) keeps its expander and pages", () => {
