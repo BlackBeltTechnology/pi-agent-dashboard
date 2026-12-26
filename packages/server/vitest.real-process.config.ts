@@ -1,5 +1,6 @@
 import path from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
+import { reportOptions } from "../../vitest.report";
 import { BUDGET_TEST_EXCLUDE } from "../../vitest.workers";
 import { REAL_PROCESS_TESTS } from "./vitest.real-process-files";
 
@@ -43,14 +44,7 @@ export default defineConfig({
     retry: process.env.CI ? 1 : 0,
     // Separate output file from the parallel phase's, so the second run does
     // not clobber the first; ci.yml uploads `test-results/vitest*.json`.
-    ...(process.env.CI
-      ? {
-          reporters: ["default", "json"] as const,
-          outputFile: {
-            json: path.resolve(__dirname, "../../test-results/vitest-real-process.json"),
-          },
-        }
-      : {}),
+    ...reportOptions("vitest-real-process.json"),
     globalSetup: ["@blackbelt-technology/pi-dashboard-shared/test-support/setup-home.ts"],
     setupFiles: [path.resolve(__dirname, "../shared/src/test-support/setup-home-perfile.ts")],
   },

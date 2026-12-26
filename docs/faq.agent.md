@@ -154,6 +154,8 @@ Pull-only condensed map. Source: docs/faq.md. Question → key answer.
 - agent-browser MCP `eval` echoes JS source — use agent-browser CLI directly, dump output to file, read it.
 - jsdom can't render mermaid (CSSStyleSheet not defined) — use real browser (agent-browser mockup server) harness.
 - pi session "stuck in thinking" / only "memory savings" — not dashboard bug; set flushOnCompact/flushOnShutdown/reviewEnabled:false in `~/.pi/agent/hermes-memory-config.json`.
+- `npm test` waits before start — `scripts/test-run.mjs`: slot `127.0.0.1:28417` + calm wait (limits 30 min/holder, 2 h total, 3 min calm). `PI_TEST_GATE=off` skips. After red run, `[test-run]` lines show per-file overloaded/not/unknown.
+- PR flaky warning — unit shard reran whole failed unchanged files once; ≤3 per shard + ≤3 across shards. Repair with `systematic-debugging` + `stable-tests`; reproduce via `npm run test:stress -- <files>` (slot, 1 unloaded + ≤10 loaded rounds, 10 min). `stress:skip` label live on `stress` job. See `docs/ci.md`.
 
 ## Browser E2E baseline (#683)
 - Quarantine count — re-derive: `grep -rc 'issues/683' tests/e2e --include=*.ts | awk -F: '{s+=$2} END {print s}'`. Never freeze. Time of writing 101 sites / 44 files.

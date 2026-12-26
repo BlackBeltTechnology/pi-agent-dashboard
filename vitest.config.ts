@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { reportOptions } from "./vitest.report";
 
 /**
  * The two externalized plugins may be absent (the removal tree, then after
@@ -54,12 +55,7 @@ export default defineConfig({
     // retry is attributable from it (`status: passed` + a retained
     // `failureMessages` entry — vitest 4 has no `retryCount` field) without
     // log mining. See change: isolate-real-process-tests.
-    ...(process.env.CI
-      ? {
-          reporters: ["default", "json"] as const,
-          outputFile: { json: "test-results/vitest.json" },
-        }
-      : {}),
+    ...reportOptions("vitest.json", { outsideErrors: true }),
     projects: [
       "packages/shared",
       "packages/bus-client",

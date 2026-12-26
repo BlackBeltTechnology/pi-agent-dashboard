@@ -89,13 +89,14 @@ The runner deletes both old reports and the error count (decision 4) before it s
 - the selection is missing, `enumerated` is false, or `base` is empty (the changed files are unknown);
 - more than 3 files failed in the shard;
 - a failed file is in `changed`;
-- a failed file is in `env-gated.json`. A pytest or Blender wrapper that fails must fail its shard (`affected-test-selection`), and it could skip on the second run;
+- a failed file is in `env-gated.json`, or the pull request changes that list. A pytest or Blender wrapper that fails must fail its shard (`affected-test-selection`), and it could skip on the second run;
 - the run had an error outside any test, or the count of such errors is missing or unreadable;
 - the report is missing or lists no failed file.
 
 The rerun covers whole files and writes its own report and error count; no file of the first run is overwritten. It runs in the same workflow step as the tests, so it keeps settings such as `RUN_SLOW_TESTS`. An exit code of 0 is not enough. All of this must hold:
 - every requested file is in the rerun report with status `passed`;
-- every test that ran at first, passed or failed, is there as passed;
+- every test that ran at first, passed or failed, is there as passed. Tests are compared by full name and number, because names can repeat;
+- at least one test passed per file. Vitest reports a file whose tests all skipped as `passed`, and a file that failed while loading lists no tests to compare;
 - the rerun had no error outside a test.
 
 So a test that skips or disappears on the rerun leaves the shard red.
@@ -107,6 +108,8 @@ Each shard uploads the record twice: marked `incomplete` before its tests start,
 Four shards could each excuse 3 files, so `ci-result` adds them up and fails above 3.
 
 Vitest's JSON report has no errors raised outside tests. A small reporter writes that count when the run ends; without it, a rerun could drop such an error. If Vitest crashes first, there is no count and no rerun.
+
+**Adversarial review before coding** (task 3.1) found no flaw in the policy, but these details, all adopted: `CI` alone turns the reports on, so the rerun needs its own report folder (`PI_TEST_REPORT_DIR=test-results/rerun`); the final record upload needs `overwrite: true` and `always()`; `ci-result` downloads records on pull requests only, tolerates finding none, and keeps one folder per artifact so that attempts cannot overwrite each other; the changed-list rule for `env-gated.json`, the comparison by number and the one-passed-test rule above.
 
 **Rejected.**
 - Rerun only to label, build stays red: does not reduce false red builds. Offered to the owner, not chosen.
@@ -182,3 +185,7 @@ The list of levels stays as it is, because `plan-proposal` and the pipeline conf
 - **Unfair queue.** Waiting runs poll, so the order is not guaranteed. The total limit prevents starvation, and with many runs waiting the last one may wait long.
 - **The stress check may itself be flaky.** Hence the calibration, the report-only fallback and the label.
 - **People may stop reading flaky warnings.** The limit of 3 per run keeps the pressure on, and the records show which tests to repair first.
+
+## Results recorded during implementation
+
+- **Skill trial (task 5.7).** Two agents (`@fast`) wrote a test for the same background job. Without the skill, the "nothing happens" case slept 100 ms before its check. With the skill, it waited for a later marker job, and every wait had an explicit limit. Both files passed 10 of 10 rounds with 2 CPU-bound processes per core. So the trial shows the rule being followed, not a difference in failure rate. Both agents may also have seen a compressed snapshot of the parent session, so the comparison is not a clean experiment.

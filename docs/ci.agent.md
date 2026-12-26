@@ -28,6 +28,34 @@ Pull-only condensed map. Source: docs/ci.md.
 - `nightly-tests-watchdog.yml`: cron `47 7 * * *`; opens issue if latest scheduled run not green and unnamed.
 - Timing: D 04:05 UTC (`DEFER_DEADLINE_UTC_MINUTE` 245); E 05:35 UTC worst case; W 07:47 UTC.
 
+## PR rerun-once (D6, change: prevent-flaky-tests)
+
+- `unit` PR shard reruns whole failed files once in same step/env; own report dir `test-results/rerun`.
+- Refuse (shard stays red): not PR; selection missing/unenumerated/base+changed unknown; no failed file; >3 failed; outside-test error count unknown/>0; failed file in `changed`; PR edits `env-gated.json`; failed file in `env-gated.json`.
+- Pass: exit 0; every requested file `passed`; ≥1 test passed per file; every first-run passed/failed test (fullName+count) passed on rerun; 0 outside-test errors.
+- Max 3 excused per shard; `ci-result` fails >3 total.
+- Record `rerun-record-unit-<n>-attempt-<a>`: `incomplete` before tests, `complete` after; 90 days; newest attempt per shard counts; missing/unreadable/incomplete fails. Shards that ran tests only (all 4 when `enumerated: false`).
+- Artifact `host-load-unit-<n>-attempt-<a>`: 14 days, `test-results/host-load.json`, `if: always()`, `continue-on-error`.
+- Refused: rerun-to-label, vitest `retry`, rerun on develop push. Risks: real fault in unchanged test hidden.
+
+## Local run gate + machine load
+
+- `scripts/test-run.mjs`: wraps `npm test` locally / unit shards; exit code unchanged.
+- Slot `127.0.0.1:28417` (`PI_TEST_GATE_PORT`); no lock file. Holder line untrusted. Foreign port / 3 silent replies / listen denied → warn, run without slot.
+- Wait ≤30 min same holder (`PI_TEST_GATE_HOLDER_LIMIT_MS`), 2 h total (`PI_TEST_GATE_TOTAL_LIMIT_MS`); status every 30 s.
+- Calm wait ≤3 min (`PI_TEST_GATE_CALM_LIMIT_MS`): CPU ≥80% over 3 s or memory pressure high (macOS level ≥2; Linux PSI `some avg10` ≥10%).
+- `CI`, `PI_TEST_GATE=off`, nested `PI_TEST_RUNNER_ACTIVE` skip slot+calm. `test:stress` takes slot, skips calm.
+- `test-results/host-load.json`: 2 s samples; `null` = unmeasured; overload limits memory/cpu PSI/cores outside/timer late; CPU busy never alone.
+- `[test-run]` lines after failure: per failed file overloaded / not overloaded / unknown; states load, not cause.
+
+## Stress check
+
+- `stress` job: PR only, `timeout-minutes: 25`, plan output `work`, `--report-only` until calibrated; `stress:skip` label read live (add label + re-run job).
+- Files: changed test files assigned to unit shards; skip+list slow tier, env-gated, deleted, non-unit. Unknown changed files → warn, pass.
+- 1 round without load, up to 10 under load (2×cores CPU + disk writer), 10 min cap; round in progress on cap not counted.
+- Round fails on requested file fail/missing, missing/unreadable report, outside-test error. <3 completed rounds no failure → warning, exit 0. Calibrate: 30 stable files ×3 CI runs pass + 500 ms fixture fails.
+- Artifact `vitest-report-stress` (14 days, `overwrite: true`).
+
 ## Reporter flags (`scripts/test-selection/nightly-report.mjs`)
 
 - `--reports <dir> --expected <k,…>`: report mode.
