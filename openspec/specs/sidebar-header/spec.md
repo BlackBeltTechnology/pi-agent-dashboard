@@ -7,24 +7,24 @@ Sidebar header renders two rows: app-level controls (logo, theme, install, tunne
 ## Requirements
 
 ### Requirement: Two-row header layout
-The sidebar header SHALL render as two distinct rows within a single border-bottom container. Row 1 SHALL group its controls by purpose: a left brand group (π logo, Discord link), a divider, a left tools group (Appearance trigger, Focus toggle), and a right group (open-questions pill, update badge, connection chip, Settings gear). Row 1 SHALL NOT clip or overflow any control at any sidebar width; when its controls do not fit on one line it SHALL wrap the right-hand group onto a further line instead. Row 1 SHALL stay on one line at sidebar widths ≥ 280 px with no open question, no waiting device, a live connection, quiet remote access (local-only or LAN-only) and an update count below 10, and at ≥ 400 px in every state when the current server's name is at most 8 characters (such as "Local"). Outside those states row 1 MAY wrap, but SHALL still never clip.
+The sidebar header SHALL render as two distinct rows within a single border-bottom container. Row 1 SHALL group its controls by purpose: a left brand group (π logo, Discord link), a divider, a left tools group (Appearance trigger, Focus toggle), and a right group (notification control, update badge, connection chip, Settings gear). Row 1 SHALL NOT clip or overflow any control at any sidebar width; when its controls do not fit on one line it SHALL wrap the right-hand group onto a further line instead. Row 1 SHALL stay on one line at sidebar widths ≥ 280 px without an available update, and ≥ 306 px with fewer than 10, with no open question, no review entry, no running worktree setup, no cached sudo password, no waiting device, a live connection, quiet remote access (local-only or LAN-only), and at ≥ 400 px in every state without a running worktree setup or a cached sudo password when the current server's name is at most 8 characters (such as "Local"). Outside those states row 1 MAY wrap, but SHALL still never clip.
 
 The icon-only header controls (the Discord link, the Appearance trigger, the Focus toggle and the Settings gear in row 1, and the filter funnel in row 2) SHALL share one icon-button recipe: a 28 px square target, an 18 px glyph painted in `--text-secondary` (at least 3:1 against the header background), a `--bg-hover` fill on hover and while its popover is open, and, when pressed, the selected-chip recipe (`--text-primary` on `--accent-soft` with an `--accent` border). None of them SHALL paint with a Tailwind palette class. While row 1 is one line, adopting the recipe SHALL NOT change its height. The Electron runtime update badge SHALL show only its glyph in the sidebar header, keeping the version in its tooltip and accessible name. The connection chip's server name SHALL truncate at 96 px for a 400–479 px header and at 160 px from 480 px; the chip's tooltip and accessible name SHALL contain the full name at every width.
 
 #### Scenario: Row 1 contains app-level controls
 - **WHEN** the sidebar header renders
-- **THEN** the first row SHALL contain, left to right: the π logo, the Discord link, a non-focusable divider, the Appearance trigger, the Focus toggle; then a right-aligned group of the open-questions pill (conditional), the update badge (conditional), the connection chip, and the Settings gear as the right-most control
+- **THEN** the first row SHALL contain, left to right: the π logo, the Discord link, a non-focusable divider, the Appearance trigger, the Focus toggle; then a right-aligned group of the notification control, the update badge (conditional), the connection chip, and the Settings gear as the right-most control
 - **AND** the first row SHALL NOT contain a standalone ThemePicker, ThemeToggle, TunnelButton or InstallButton
 - **AND** while a YOLO session is active the row SHALL additionally behave as required by "Row 1 carries an active-YOLO indicator", adding no visible control
 
 #### Scenario: Row 1 stays on one line in the common state
-- **GIVEN** one available update, a live connection, quiet remote access, no open question, no waiting device and a server name longer than 30 characters
+- **GIVEN** one available update (none at 280 px), a live connection, quiet remote access, no open question, no review entry, no running worktree setup, no cached sudo password, no waiting device and a server name longer than 30 characters
 - **WHEN** the sidebar renders at 280 px, 320 px, 411 px, 440 px, 491 px and 500 px wide
 - **THEN** at every width row 1 SHALL be one line and every row-1 control SHALL be fully inside the row's visible box
 - **AND** with the sidebar header narrower than 400 px the connection chip SHALL show no server name, while its accessible name still contains the server name
 
 #### Scenario: Worst-case state never clips
-- **GIVEN** two open questions, an available update, a lost connection, remote access failed, one waiting device and the current server named "Local"
+- **GIVEN** two open questions, an available update, a lost connection, remote access failed, one waiting device and the current server named "Local", with no running setup and no cached sudo password
 - **WHEN** the sidebar renders at 180 px, 280 px, 400 px, 411 px, 491 px and 500 px wide
 - **THEN** at every width every row-1 control and every attention signal SHALL be fully visible
 - **AND** at 400 px, 411 px, 491 px and 500 px row 1 SHALL be one line
@@ -52,6 +52,11 @@ The icon-only header controls (the Discord link, the Appearance trigger, the Foc
 #### Scenario: Row spacing
 - **WHEN** both rows render
 - **THEN** row 1 SHALL use compact padding and row 2 SHALL use normal padding, with no visible divider between them
+
+#### Scenario: Every bell mark wraps instead of clipping
+- **GIVEN** the worst-case state above, plus a running worktree setup, a cached sudo password and an unseen record
+- **WHEN** the sidebar renders at 180 px, 280 px, 411 px and 500 px wide
+- **THEN** row 1 MAY take a second line, and every control and mark SHALL be fully visible
 
 ### Requirement: All existing controls preserved
 Every former header control SHALL remain functional and reachable from the sidebar header within at most two activations: directly in row 1, or as an item in a popover opened from a row-1 or row-2 trigger. The folder Pin+ button is the only exception; it relocates to the scroll list. Each control SHALL keep its existing `data-testid`.
@@ -148,27 +153,6 @@ runs out of width.
 - **GIVEN** an active YOLO session
 - **WHEN** the sidebar header is not visible
 - **THEN** the operator SHALL still be shown that YOLO is active and the remaining time by the strip on every dashboard prompt composer in scope
-
-### Requirement: Row 1 carries an open-questions pill
-
-The sidebar header's app-level control row SHALL render a compact open-questions
-pill while at least one question is open for the user (see
-`pending-question-stack`), placed as the first control of row 1's right-hand group.
-The pill SHALL show a question glyph and the open-question count, SHALL expose an
-accessible name stating the count, and SHALL open the question panel. It SHALL
-NOT render when no question is open, and it SHALL NOT displace or replace any
-other row-1 control.
-
-#### Scenario: Absent with no open questions
-- **WHEN** the sidebar header renders and no question is open
-- **THEN** row 1 SHALL contain no open-questions pill and every other row-1 control SHALL be present
-
-#### Scenario: Present with open questions
-- **GIVEN** three open questions
-- **WHEN** the sidebar header renders
-- **THEN** row 1 SHALL additionally contain the pill showing 3 with accessible name "3 open questions"
-- **AND** every other row-1 control SHALL still be present
-- **AND** the pill SHALL be the first control of the right-hand group whether or not a YOLO session is active
 
 ### Requirement: Appearance popover
 Row 1 SHALL render one Appearance trigger whose glyph is `mdiBrightness6`. Its dropdown SHALL hold a "Mode" section above a "Palette" section, each with a visible heading. The Mode section SHALL be a segmented control of Light, System and Dark, each showing its icon and a visible text label, with the active mode exposed as pressed. The Palette section SHALL list every palette as a row showing a swatch of that palette's background and accent colours for the resolved color mode and the palette's name, laid out in two columns, or one column when the dropdown is too narrow for two. The active palette SHALL be exposed as pressed and marked by the selected-chip fill and border and a bolder name, not by colour alone. Selecting a mode or a palette SHALL apply and persist it as before. Selecting a mode SHALL keep the dropdown open. The dropdown SHALL be at most 300 px wide, clamped to the viewport, and SHALL keep its existing viewport flip-and-clamp positioning; when its content is taller than the space available, the palette list SHALL scroll while the Mode section stays visible.
@@ -282,3 +266,18 @@ The connection chip SHALL lead with a server-kind glyph: a laptop when `useClien
 - **GIVEN** remote access is local-only or LAN-only with no waiting device
 - **WHEN** the sidebar header renders
 - **THEN** the chip SHALL show no remote-access glyph and no badge
+
+### Requirement: Row 1 carries the notification control
+
+The sidebar header's app-level control row SHALL always render the notification control (see `notification-center` and `pending-question-stack`) as the first control of row 1's right-hand group. At rest it SHALL use the header's icon-button recipe with a bell glyph, with a target of at least 44 by 44 CSS pixels on a phone. It SHALL open the notification panel, and SHALL NOT displace or replace any other row-1 control.
+
+#### Scenario: At rest
+- **WHEN** the sidebar header renders with nothing to notify
+- **THEN** row 1 SHALL contain the control as a bell with the accessible name "Notifications", and every other row-1 control SHALL be present
+
+#### Scenario: Present with open questions
+- **GIVEN** three open questions
+- **WHEN** the sidebar header renders
+- **THEN** the control SHALL show 3 and its accessible name SHALL include "3 open questions"
+- **AND** every other row-1 control SHALL still be present
+- **AND** the control SHALL be the first of the right-hand group whether or not a YOLO session is active

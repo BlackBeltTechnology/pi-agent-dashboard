@@ -18,8 +18,7 @@ The client SHALL render every app banner in ONE top-right column, in arrival ord
 - **THEN** exactly one component renders them
 
 #### Scenario: Recovery offer shows once
-- **GIVEN** both app shells mount the recovery offer host
-- **WHEN** a recovery offer is pending
+- **WHEN** a recovery offer is pending in the desktop or the phone layout
 - **THEN** the stack shows one recovery banner
 
 #### Scenario: Plugin toasts keep their cap
@@ -96,3 +95,22 @@ The floating column and the docked lines SHALL each be one polite live region; t
 - **GIVEN** Settings is open
 - **WHEN** a toast "Session docs-refresh started" arrives
 - **THEN** it is inside an `aria-live="polite"` region
+
+### Requirement: App banners show in both layouts
+
+Every producer of app banners SHALL feed the stack in the desktop and in the phone layout, from one mount outside both shells: app-level toasts, off-screen spawn errors, the recovery offer, plugin toasts and file-access notices. Changing the layout, or opening another session, while such a banner is showing SHALL NOT remove, repeat or restart it. Toasts owned by one page or by the sidebar still leave with their owner.
+
+#### Scenario: App toast on desktop
+- **GIVEN** the desktop layout
+- **WHEN** a commit succeeds and the app raises "Committed 3f9a1c2"
+- **THEN** the banner SHALL show in the floating column
+
+#### Scenario: Spawn error for a folder that is not on screen
+- **GIVEN** the desktop layout
+- **WHEN** starting a session fails in a folder that is not on screen
+- **THEN** an error banner SHALL show
+
+#### Scenario: Window becomes narrow
+- **GIVEN** a sticky error banner in the desktop layout
+- **WHEN** the window shrinks to the phone layout and back
+- **THEN** exactly one banner SHALL show and Recent SHALL hold one record of it
