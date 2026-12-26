@@ -235,6 +235,43 @@ describe("the end of a session", () => {
   });
 });
 
+describe("the waits of a starting session don't cut into each other", () => {
+  it("a session that was ready at once may work longer than the 60 s limit for appearing", async () => {
+    const w = agentWorld();
+    const a = w.record();
+    await w.running(a, "s-1");
+    await pass(10 * 60_000);
+    expect(await w.agentOf(a)).toMatchObject({ phase: "running", sessionId: "s-1" });
+    expect(w.shutdown).not.toHaveBeenCalled();
+  });
+
+  it("a reload before the extension is ready still ends in a prompt", async () => {
+    const w = agentWorld();
+    const a = w.record();
+    const { job } = (await w.start(a)).body;
+    w.sessions.set("s-1", { status: "streaming", connected: true });
+    w.resolve("s-1", job);
+    await pass(1_000);
+    w.ended("s-1");
+    writeJobFile(w.dirOf(job), "ready", { active: true, at: "" });
+    await pass(20_000);
+    expect(w.send).toHaveBeenCalledExactlyOnceWith("s-1", expect.any(String));
+    expect(await w.agentOf(a)).toMatchObject({ phase: "running" });
+  });
+
+  it("a reload before the extension is ready, which never comes, ends with that reason", async () => {
+    const w = agentWorld();
+    const a = w.record();
+    const { job } = (await w.start(a)).body;
+    w.sessions.set("s-1", { status: "streaming", connected: true });
+    w.resolve("s-1", job);
+    await pass(1_000);
+    w.ended("s-1");
+    await pass(20_000);
+    expect(await w.agentOf(a)).toMatchObject({ phase: "stopped", reason: "no-extension" });
+  });
+});
+
 describe("X6 a retry goes on when the first attempt is undone", () => {
   it("keeps its session and its lock until it ends", async () => {
     const w = agentWorld();

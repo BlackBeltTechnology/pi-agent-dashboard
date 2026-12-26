@@ -25,12 +25,12 @@ export function SimPage({ cwd, onBack }: { cwd: string; onBack: () => void }): R
   const fail = (e: unknown) => setPageError(e instanceof Error ? e.message : String(e));
 
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!settingsOpen || scope !== "project") return;
     fetchProjectConfig(cwd).then(
       (c) => setGlobs({ custom: c.harnessGlobs, defaults: c.defaults }),
       (e: unknown) => setPageError(e instanceof Error ? e.message : String(e)),
     );
-  }, [settingsOpen, cwd]);
+  }, [settingsOpen, scope, cwd]);
 
   const refresh = useCallback(() => {
     problems.refetch();

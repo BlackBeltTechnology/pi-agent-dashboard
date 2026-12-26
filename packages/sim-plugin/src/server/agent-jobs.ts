@@ -93,8 +93,12 @@ interface OpenJob {
   job: Job;
   sessionId?: string;
   prompted: boolean;
-  timer?: NodeJS.Timeout;
+  /** Waiting for the session, then for its tool. */
+  startTimer?: NodeJS.Timeout;
+  /** Waiting for a session that went away to come back. */
+  reloadTimer?: NodeJS.Timeout;
 }
+type Timer = "startTimer" | "reloadTimer";
 
 /** A settled user decision about this job's prediction or its whole attempt. */
 function targets(e: SimEvent, job: Job): boolean {
@@ -139,10 +143,14 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
   const isStreaming = (id: string): boolean =>
     host.sessionManager.isConnected?.(id) === true && (host.sessionManager.getSession(id) as { status?: unknown } | undefined)?.status === "streaming";
 
-  const wait = (o: OpenJob, ms: number, fn: () => void): void => {
-    clearTimeout(o.timer);
-    o.timer = setTimeout(fn, ms);
-    o.timer.unref?.();
+  const wait = (o: OpenJob, slot: Timer, ms: number, fn: () => void): void => {
+    clearTimeout(o[slot]);
+    o[slot] = setTimeout(fn, ms);
+    o[slot]?.unref?.();
+  };
+  const clearTimers = (o: OpenJob): void => {
+    clearTimeout(o.startTimer);
+    clearTimeout(o.reloadTimer);
   };
 
   async function stopRun(o: OpenJob): Promise<void> {
@@ -158,7 +166,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
 
   /** Runs in timers too, so it never throws. `detail` goes to the log only: every observer can read the page. */
   function end(o: OpenJob, reason: JobEndReason, opts: { stop?: boolean; detail?: string } = {}): void {
-    clearTimeout(o.timer);
+    clearTimers(o);
     try {
       const first = writeJobFile(o.dir, "end", { reason, at: new Date().toISOString() });
       open.delete(o.job.id);
@@ -179,7 +187,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     const ready = readJobFile(o.dir, "ready");
     if (!ready) {
       if (Date.now() >= deadline) end(o, "no-extension", { stop: true });
-      else wait(o, READY_POLL_MS, () => awaitReady(o, sessionId, deadline));
+      else wait(o, "startTimer", READY_POLL_MS, () => awaitReady(o, sessionId, deadline));
       return;
     }
     if (!ready.active) return end(o, "tool-removed", { stop: true });
@@ -201,6 +209,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       const o = open.get(id);
       if (!o || o.sessionId) return; // a re-registration, or a job that is over
       o.sessionId = sessionId;
+      clearTimeout(o.startTimer); // it appeared in time
       awaitReady(o, sessionId, Date.now() + READY_MS);
     }),
     host.onEvent((sessionId, event) => {
@@ -210,7 +219,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     }),
     host.onSessionEnded((sessionId) => {
       const o = bySession(sessionId);
-      if (o) wait(o, RELOAD_GRACE_MS, () => (isStreaming(sessionId) ? undefined : end(o, "session-ended")));
+      if (o) wait(o, "reloadTimer", RELOAD_GRACE_MS, () => (isStreaming(sessionId) ? undefined : end(o, "session-ended")));
     }),
   ];
 
@@ -350,7 +359,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       const o = reserve(scope, req);
       if ("code" in o) return o;
       const { job } = o;
-      wait(o, NO_SESSION_MS, () => end(o, "no-session", { stop: true }));
+      wait(o, "startTimer", NO_SESSION_MS, () => end(o, "no-session", { stop: true }));
       let error: string | undefined;
       try {
         const r = await host.spawnSession({
@@ -405,7 +414,7 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     close() {
       for (const off of unsubscribe) off();
       clearTimeout(sweep);
-      for (const o of open.values()) clearTimeout(o.timer);
+      for (const o of open.values()) clearTimers(o);
     },
   };
 }
