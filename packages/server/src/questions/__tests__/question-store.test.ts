@@ -69,13 +69,15 @@ describe("question store", () => {
   describe("tracking + ids (test-plan #E5)", () => {
     it("tracked prompt → record; same id on re-send; new id for another prompt", () => {
       const { store } = make();
-      const a = store.onTracked("s1", promptMsg("s1", "uuid1"))!;
-      const again = store.onTracked("s1", promptMsg("s1", "uuid1"))!;
-      const b = store.onTracked("s1", promptMsg("s1", "uuid2"))!;
+      // Long enough that a random id cannot contain it by chance ("s1" did, about once in 200 runs).
+      const sid = "session-one";
+      const a = store.onTracked(sid, promptMsg(sid, "uuid1"))!;
+      const again = store.onTracked(sid, promptMsg(sid, "uuid1"))!;
+      const b = store.onTracked(sid, promptMsg(sid, "uuid2"))!;
       expect(again.id).toBe(a.id);
       expect(b.id).not.toBe(a.id);
       expect(a.id).toMatch(ID_RE);
-      expect(a.id).not.toContain("s1");
+      expect(a.id).not.toContain(sid);
       expect(store.listRows().length).toBe(2);
     });
 
