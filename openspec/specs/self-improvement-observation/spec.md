@@ -92,16 +92,41 @@ For a global-scope attempt, recurrence SHALL be counted only in projects where t
 
 ### Requirement: Oracle outcome
 
-For each oracle prediction, each later command in the attempt's project containing a segment whose tokens equal the oracle pattern, whose exit status reflects that segment, and whose tool result carries an explicit `isError` flag, SHALL produce an outcome (`fixed` on success, `missed` on failure); the latest within 30 days is effective. A result without the flag has an unknown exit status and SHALL produce no outcome. No match by day 30 SHALL give `inconclusive`.
+For each oracle prediction, each later command in the attempt's project containing the oracle pattern, whose exit status reflects that pattern, and whose tool result carries an explicit `isError` flag, SHALL produce an outcome (`fixed` on success, `missed` on failure); the latest within 30 days is effective. A pattern with several commands joined by `&&` SHALL match the same commands in the same order, joined by `&&`. Environment assignments in the pattern SHALL be present in the command. A failure SHALL produce no outcome when another command follows with `&&`. A result without the flag has an unknown exit status and SHALL produce no outcome. No match by day 30 SHALL give `inconclusive`.
 
 #### Scenario: Repo test idiom matches
 
 - **WHEN** an attempt predicts oracle `npm test` and a later session runs `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` successfully
 - **THEN** the outcome SHALL be `fixed`
 
+#### Scenario: Check with two joined commands matches
+
+- **WHEN** an attempt predicts oracle `npm run build && npm test` and a later session runs exactly that command successfully
+- **THEN** the outcome SHALL be `fixed`
+
+#### Scenario: Only part of a joined check is not a match
+
+- **WHEN** an attempt predicts oracle `npm run build && npm test` and a later session runs only `npm test`
+- **THEN** that run SHALL NOT produce an outcome
+
+#### Scenario: Masked joined check is ignored
+
+- **WHEN** an attempt predicts oracle `npm run build && npm test` and a later session runs `npm run build && npm test; echo done`
+- **THEN** that run SHALL NOT produce an outcome
+
+#### Scenario: Required environment is missing
+
+- **WHEN** an attempt predicts oracle `RUN_E2E=1 npm test` and a later session runs `npm test`
+- **THEN** that run SHALL NOT produce an outcome
+
+#### Scenario: Failure of a following command
+
+- **WHEN** an attempt predicts oracle `npm test` and a later session runs `npm test && npm run deploy`, which fails
+- **THEN** that run SHALL NOT produce an outcome
+
 #### Scenario: Masked exit status is ignored
 
-- **WHEN** a later session runs `npm test || true`, `npm test; echo done` or `npm run build && npm test`
+- **WHEN** an attempt predicts oracle `npm test` and a later session runs `npm test || true`, `npm test; echo done` or `npm run build && npm test`
 - **THEN** that run SHALL NOT produce an outcome
 
 #### Scenario: Recording session's own test run counts
@@ -191,3 +216,22 @@ Observation SHALL NOT run inside pi agent sessions. It SHALL run as a dashboard 
 
 - **WHEN** the dashboard is not installed and the user runs the observation command
 - **THEN** pending predictions SHALL be evaluated the same way
+
+### Requirement: Check sessions are not evidence
+
+A session started to check a prediction SHALL NOT produce an oracle outcome and SHALL NOT count in any recurrence window. A retry session SHALL count like any other session.
+
+#### Scenario: Ignored suggestion changes nothing
+
+- **WHEN** a check session runs the predicted command successfully, the user ignores its suggestion and observation runs
+- **THEN** the prediction SHALL stay pending
+
+#### Scenario: Failures in a check session do not count
+
+- **WHEN** a check session hits the signature of another attempt's prediction
+- **THEN** that session SHALL NOT count toward that attempt's windows
+
+#### Scenario: Old check session
+
+- **WHEN** observation evaluates a window that contains a check session from 120 days ago
+- **THEN** that session SHALL NOT count
