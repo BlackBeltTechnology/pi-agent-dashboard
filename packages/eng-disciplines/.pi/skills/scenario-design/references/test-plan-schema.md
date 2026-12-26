@@ -33,7 +33,7 @@ Stage: <proposal|design|apply>   Generated: <YYYY-MM-DD>
 
 | id | requirement | technique | level | disposition | workload | metric + threshold | window |
 |----|-------------|-----------|-------|-------------|----------|--------------------|--------|
-| P1 | <req ref>   | tail-latency | L2 | automated | <load> | p95 < Xms | 10 min |
+| P1 | <req ref>   | tail-latency | L1 | automated | <load>, in `<name>*.budget.test.ts` (non-blocking lane) | p95 < Xms | 10 min |
 
 ### Frontend-quirk
 
@@ -77,6 +77,9 @@ Stage: <proposal|design|apply>   Generated: <YYYY-MM-DD>
   hardware / subjective — no automatable observable; never folded to a test
   task, deferred to post-merge by `ship-change`). **This manifest — not any
   `tasks.md` tag — is the single source of truth for automated-vs-manual.**
+- Speed and memory rows go to a non-blocking performance lane. In
+  pi-agent-dashboard that is an `L1` row that names a `*.budget.test.ts` file. A
+  project without such a lane lists it under "New infra needed".
 - Every row's Triple slots must be concrete, OR carry a `[NEEDS CLARIFICATION:
   <slot> — <q>]` marker (soft gate only). No vague slots without a marker.
 - HARD gate: do not write this file until clarifications are answered — there is

@@ -1019,6 +1019,21 @@ describe("publish.yml — release-gate clause 6: no budget lane on the release p
     expect(() => assertNoBudgetLane(workflows, scripts)).toThrow(/package\.json/);
   });
 
+  // change: prevent-flaky-tests (test-plan E9): `test` goes through scripts/test-run.mjs to `test:suite`.
+  it("the `test` script still reaches both boundary checks and both test phases", () => {
+    const { scripts } = real();
+    expect(scripts.test).toBe("node scripts/test-run.mjs npm run test:suite --");
+    expect(rootScriptCalls(scripts.test)).toEqual(["test:suite"]);
+    expect(scripts["test:suite"]).toContain("node scripts/check-subagent-boundary.mjs && node scripts/check-flows-boundary.mjs");
+    expect(rootScriptCalls(scripts["test:suite"])).toEqual(["test:parallel", "test:real-process"]);
+  });
+
+  it.each(["test", "test:suite", "test:parallel", "test:real-process"])("a budget env on `%s`, reached from `pnpm test`, fails", (name) => {
+    const { scripts } = base();
+    scripts[name] = `RUN_BUDGET_TESTS=1 ${scripts[name]}`;
+    expect(() => assertNoBudgetLane({ "publish.yml": "run: pnpm test" }, scripts)).toThrow(`script "${name}"`);
+  });
+
   it("E72: the root postinstall is followed", () => {
     const { workflows, scripts } = base();
     scripts.postinstall = `${scripts.postinstall ?? "true"} && npm run test:budget`;
