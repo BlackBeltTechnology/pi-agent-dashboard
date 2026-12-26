@@ -82,7 +82,7 @@ export interface AgentJobs {
   start(scope: LoadedScope, req: StartRequest): Promise<StartOutcome>;
   /** What the page shows for each prediction of this checkout, keyed `<attempt>#<index>`. */
   agents(scope: LoadedScope): Map<string, SimAgent>;
-  /** The user answered, undid or stopped sharing: end the suggestion and a running check. */
+  /** The user answered, undid or stopped sharing: end the suggestion and a running check. Never throws: the answer is already stored. */
   userEvent(scope: LoadedScope, event: SimEvent): void;
   ignore(scope: LoadedScope, job: string): 204 | 404 | 409;
   close(): void;
@@ -220,17 +220,15 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     if (job) open.set(job.id, { dir, job, sessionId: readJobFile(dir, "claim")?.sessionId, prompted: hasJobFile(dir, "ready") });
   }
   const restored = [...open.values()];
+  const settleRestored = (o: OpenJob): void => {
+    o.sessionId ??= readJobFile(o.dir, "claim")?.sessionId;
+    if (!o.sessionId) end(o, "restart", { stop: true });
+    else if (!isStreaming(o.sessionId)) end(o, "restart");
+  };
+  const isOld = (dir: string): boolean => hasJobFile(dir, "end") && !(Date.now() - Date.parse(readJobFile(dir, "job")?.at ?? "") < KEEP_MS);
   const sweep = setTimeout(() => {
-    for (const o of restored) {
-      if (!open.has(o.job.id)) continue;
-      o.sessionId ??= readJobFile(o.dir, "claim")?.sessionId;
-      if (!o.sessionId) end(o, "restart", { stop: true });
-      else if (!isStreaming(o.sessionId)) end(o, "restart");
-    }
-    for (const dir of listAllJobDirs(agentDir)) {
-      const at = Date.parse(readJobFile(dir, "job")?.at ?? "");
-      if (hasJobFile(dir, "end") && !(Date.now() - at < KEEP_MS)) removeJobDir(dir);
-    }
+    for (const o of restored.filter((x) => open.has(x.job.id))) settleRestored(o);
+    for (const dir of listAllJobDirs(agentDir).filter(isOld)) removeJobDir(dir);
   }, RECONNECT_MS);
   sweep.unref?.();
 
@@ -286,6 +284,15 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
     const commonDir = gitInfo(scope.scopeKey)?.commonDir ?? scope.scopeKey;
     const confirmed = req.confirm === undefined ? recordedHere(agentDir, commonDir, a) : req.confirm === contentHash(a);
     if (!confirmed) return refuse(428, scope, req, "read and confirm the note first: its content was not recorded on this computer");
+    const o = createJob(scope, req, view, commonDir);
+    writeJobFile(o.dir, "job", o.job);
+    open.set(o.job.id, o);
+    return o;
+  }
+
+  /** What the session gets, taken from the content that was just checked. */
+  function createJob(scope: LoadedScope, req: StartRequest, view: AttemptView, commonDir: string): OpenJob {
+    const a = view.attempt;
     const id = newJobId();
     const last = req.kind === "fix" ? lastSuggestion(scope, req) : undefined;
     const job: Job = {
@@ -311,10 +318,31 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       seenEvents: scope.data.events.filter((e) => e.type !== "merge" && e.attempt === a.id).map((e) => e.id),
       spawnToken: randomUUID(),
     };
-    const o: OpenJob = { dir: jobDir(agentDir, projectKeyOfCommonDir(commonDir), id), job, prompted: false };
-    writeJobFile(o.dir, "job", job);
-    open.set(id, o);
-    return o;
+    return { dir: jobDir(agentDir, projectKeyOfCommonDir(commonDir), id), job, prompted: false };
+  }
+
+  /** The user has decided since the job started, here or through a file that arrived. */
+  const isSettled = (scope: LoadedScope, dir: string, job: Job): boolean =>
+    hasJobFile(dir, "decision") || scope.data.events.some((e) => targets(e, job) && !job.seenEvents.includes(e.id));
+
+  /** What one job has to say about its prediction, or null. */
+  function describe(scope: LoadedScope, dir: string, job: Job): SimAgent | null {
+    const over = hasJobFile(dir, "end");
+    const sessionId = open.get(job.id)?.sessionId ?? readJobFile(dir, "claim")?.sessionId;
+    const base = { job: job.id, kind: job.kind, ...(sessionId ? { sessionId } : {}) };
+    // A retry works on whatever the user decides about the first try.
+    if (job.kind === "fix" && !over) return { ...base, phase: "running" };
+    if (isSettled(scope, dir, job) || hasJobFile(dir, "recorded")) return null;
+    const suggestion = job.kind === "check" ? readSuggestion(dir, screenOf(job.checkout)) : undefined;
+    if (suggestion) return { ...base, phase: "suggested", suggestion };
+    return over ? { ...base, phase: "stopped", reason: readJobFile(dir, "end")?.reason } : { ...base, phase: "running" };
+  }
+
+  function decide(dir: string, job: Job, event: SimEvent): void {
+    const action = event.type === "revert" ? "reverted" : event.type === "review" ? "declined" : "answered";
+    writeJobFile(dir, "decision", { action, at: new Date().toISOString() });
+    const o = open.get(job.id);
+    if (o) end(o, "answered", { stop: true });
   }
 
   return {
@@ -351,27 +379,16 @@ export function createAgentJobs(deps: AgentJobsDeps): AgentJobs {
       const out = new Map<string, SimAgent | null>();
       for (const { dir, job } of jobsOf(scope).reverse()) {
         const key = `${job.attempt}#${job.prediction}`;
-        if (out.has(key)) continue; // only the newest job of a prediction speaks
-        const over = hasJobFile(dir, "end");
-        const sessionId = open.get(job.id)?.sessionId ?? readJobFile(dir, "claim")?.sessionId;
-        const base = { job: job.id, kind: job.kind, ...(sessionId ? { sessionId } : {}) };
-        const settled = hasJobFile(dir, "decision") || scope.data.events.some((e) => targets(e, job) && !job.seenEvents.includes(e.id));
-        const suggestion = job.kind === "check" ? readSuggestion(dir, screenOf(job.checkout)) : undefined;
-        if (!over && !(job.kind === "check" && (settled || suggestion))) out.set(key, { ...base, phase: "running" });
-        else if (settled || hasJobFile(dir, "recorded")) out.set(key, null);
-        else if (suggestion) out.set(key, { ...base, phase: "suggested", suggestion });
-        else out.set(key, { ...base, phase: "stopped", reason: readJobFile(dir, "end")?.reason });
+        if (!out.has(key)) out.set(key, describe(scope, dir, job)); // only the newest job of a prediction speaks
       }
       return new Map([...out].filter((e): e is [string, SimAgent] => e[1] !== null));
     },
 
     userEvent(scope, event) {
-      for (const { dir, job } of jobsOf(scope)) {
-        if (job.kind !== "check" || !targets(event, job)) continue;
-        const action = event.type === "revert" ? "reverted" : event.type === "review" ? "declined" : "answered";
-        writeJobFile(dir, "decision", { action, at: new Date().toISOString() });
-        const o = open.get(job.id);
-        if (o) end(o, "answered", { stop: true });
+      try {
+        for (const { dir, job } of jobsOf(scope)) if (job.kind === "check" && targets(event, job)) decide(dir, job, event);
+      } catch (e) {
+        logger.warn(`[sim-plugin] ending the check of an answered prediction failed: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
 

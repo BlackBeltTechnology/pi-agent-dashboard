@@ -1,4 +1,4 @@
-import type { SimAttempt, SimPrediction, SimProblemDetail, SimProblemsResponse, SimProblemSummary } from "../../shared/types.js";
+import type { SimAttempt, SimPrediction, SimProblemDetail, SimProblemSummary, SimProblemsResponse } from "../../shared/types.js";
 
 export const P1 = "p-0123456789ab";
 export const P2 = "p-ba9876543210";

@@ -6,8 +6,8 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ID_RE, newEventId, newEventIdAfter, PROBLEM_ID_RE } from "./ids.js";
 import { listJson, readRecord, writeJsonAtomic } from "./fsutil.js";
+import { ID_RE, newEventId, newEventIdAfter, PROBLEM_ID_RE } from "./ids.js";
 import { type Attempt, OUTCOME_RESULTS, REVIEW_DECISIONS, SCHEMA, type SimEvent, type SimEventInput } from "./types.js";
 
 export interface ScopeData {
@@ -105,6 +105,13 @@ function isUnknownEvent(e: unknown, file: string): boolean {
   return x.type === "manual-outcome" && typeof x.result === "string" && !OUTCOME_RESULTS.includes(x.result as never);
 }
 
+/** A review this reader can't interpret (0 or 1 entries). */
+function unknownReview(e: unknown, file: string): ScopeData["unknownReviews"] {
+  const r = e as { schema?: unknown; id?: unknown; type?: unknown; attempt?: unknown } | undefined;
+  const isReview = r?.schema === SCHEMA && r.type === "review" && typeof r.attempt === "string" && path.basename(file) === `${r.id}.json`;
+  return isReview ? [{ id: String(r.id), attempt: String(r.attempt) }] : [];
+}
+
 export function readScope(root: string): ScopeData {
   const out: ScopeData = { root, attempts: [], events: [], malformed: [], unknown: [], unknownReviews: [] };
   for (const f of listJson(attemptsDir(root))) {
@@ -118,9 +125,7 @@ export function readScope(root: string): ScopeData {
     else if (isUnknownEvent(e, f)) out.unknown.push(f);
     else {
       out.malformed.push(f);
-      const r = e as { schema?: unknown; id?: unknown; type?: unknown; attempt?: unknown } | undefined;
-      if (r?.schema === SCHEMA && r.type === "review" && typeof r.attempt === "string" && path.basename(f) === `${r.id}.json`)
-        out.unknownReviews.push({ id: String(r.id), attempt: r.attempt });
+      out.unknownReviews.push(...unknownReview(e, f));
     }
   }
   out.attempts.sort((a, b) => cmp(a.id, b.id));
@@ -178,6 +183,14 @@ export function resolveProblemId(id: string, edges: ReadonlyMap<string, string>)
   }
 }
 
+/** Id of a new review: ids are clock-based, so it must sort after every known one, whatever machine wrote that. */
+function reviewId(raw: Record<string, unknown>, data: ScopeData): string {
+  if (raw.decision === "decline" && data.attempts.find((x) => x.id === raw.attempt)?.trust !== "web-derived")
+    throw new Error("only a web-derived attempt can be kept from agents");
+  const known = [...data.events.filter((e) => e.type === "review"), ...data.unknownReviews].filter((e) => e.attempt === raw.attempt);
+  return newEventIdAfter(known.reduce((max, e) => (e.id > max ? e.id : max), ""));
+}
+
 const EVENT_FIELDS: Record<string, readonly string[]> = {
   "manual-outcome": ["type", "attempt", "prediction", "result"],
   revert: ["type", "attempt"],
@@ -203,14 +216,7 @@ export function writeEvent(root: string, input: SimEventInput, existing?: ScopeD
     const pred = a && typeof raw.prediction === "number" ? a.predicted[raw.prediction] : undefined;
     if (pred) body.predicted = { kind: pred.kind, value: pred.value };
   }
-  let id = newEventId();
-  if (raw.type === "review") {
-    // Ids are clock-based: the new decision must sort after every known one, whatever machine wrote it.
-    const known = [...data.events.filter((e) => e.type === "review"), ...data.unknownReviews].filter((e) => e.attempt === raw.attempt);
-    id = newEventIdAfter(known.reduce((max, e) => (e.id > max ? e.id : max), ""));
-    if (raw.decision === "decline" && data.attempts.find((x) => x.id === raw.attempt)?.trust !== "web-derived")
-      throw new Error("only a web-derived attempt can be kept from agents");
-  }
+  const id = raw.type === "review" ? reviewId(raw, data) : newEventId();
   const event = { ...body, schema: SCHEMA, id, at: new Date().toISOString() } as unknown as SimEvent;
   if (!isEvent(event)) throw new Error(`invalid ${String(raw.type)} event`);
   if (event.type === "merge") {

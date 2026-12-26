@@ -10,8 +10,8 @@ import type { ProblemGroup, SimDraft, SimProblemDetail, SimProblemSummary, SimPr
 import { type FixActions, FixDetail } from "./FixDetail.js";
 import { day, problemTitle, StatusPill } from "./labels.js";
 import { SimSettings, type SimSettingsProps } from "./SimSettings.js";
-import { BUTTON, ICON_BUTTON, INPUT } from "./ui.js";
 import { type EditActions, UnlinkedEdits } from "./UnlinkedEdits.js";
+import { BUTTON, ICON_BUTTON, INPUT } from "./ui.js";
 
 /** The list entry of the edits without a note. */
 export const EDITS = "edits";

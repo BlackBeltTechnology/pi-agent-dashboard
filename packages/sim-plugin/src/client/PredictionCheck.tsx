@@ -5,7 +5,7 @@
  */
 import { SettingsActionError, SettingsFacts, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type React from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { OutcomeResult, SimAgent, SimAgentKind, SimAttempt, SimPrediction } from "../shared/types.js";
 import { RESULTS, ResultPill, resultLabel, type T } from "./labels.js";
@@ -122,35 +122,14 @@ function Answers({ t, label, current, busy, onAnswer }: { t: T; label: string; c
   );
 }
 
-export function PredictionCheck({ attempt, p, index, project, agentBusy, actions }: {
-  attempt: SimAttempt;
-  p: SimPrediction;
-  index: number;
-  /** Agent sessions exist for project fixes only. */
-  project: boolean;
-  /** Another agent session of this problem is running. */
-  agentBusy: boolean;
-  actions: CheckActions;
-}): React.ReactElement {
-  const t = useT();
+/** Answering, starting an agent and confirming, for one prediction. */
+function useCheck(attempt: SimAttempt, index: number, actions: CheckActions) {
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  /** The start waiting for a confirmation. `hash` = the content that was on screen when it was asked. */
   const [confirming, setConfirming] = useState<Confirming>();
   // After a refusal the question waits for the new content, then belongs to exactly that content.
-  useEffect(() => {
-    setConfirming((c) => (c?.refused && !c.hash && attempt.contentHash !== c.refused ? { ...c, hash: attempt.contentHash } : c));
-  }, [attempt.contentHash, confirming]);
-  const errorId = useId();
-  const live = attempt.status !== "reverted";
-  const agentAllowed = project && live && attempt.deliverable;
-  const agent = live ? p.agent : undefined;
-  const running = agent?.phase === "running";
-  const suggestion = agent?.phase === "suggested" ? agent.suggestion : undefined;
-  const result = p.result === "pending" ? undefined : p.result;
-  const canCheck = agentAllowed && p.kind === "oracle" && !running && !suggestion && (!result || result === "inconclusive" || changing);
-  const canFix = agentAllowed && result === "missed" && !running && !suggestion;
+  if (confirming?.refused && !confirming.hash && attempt.contentHash !== confirming.refused) setConfirming({ ...confirming, hash: attempt.contentHash });
 
   const run = async (fn: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
@@ -171,132 +150,208 @@ export function PredictionCheck({ attempt, p, index, project, agentBusy, actions
     const r = await actions.startAgent(kind, attempt.id, index, confirm);
     setConfirming(r === "confirm" ? { kind, refused: confirm ?? attempt.contentHash } : undefined);
   };
-  const answer = (r: OutcomeResult) =>
-    void run(async () => {
-      await actions.mark(attempt.id, index, r);
-      setChanging(false);
-      setConfirming(undefined);
-    });
+  return {
+    changing,
+    busy,
+    error,
+    confirming,
+    change: () => setChanging(true),
+    cancel: () => setConfirming(undefined),
+    start: (kind: SimAgentKind, confirm?: string) => void run(() => start(kind, confirm)),
+    answer: (r: OutcomeResult) =>
+      void run(async () => {
+        await actions.mark(attempt.id, index, r);
+        setChanging(false);
+        setConfirming(undefined);
+      }),
+    /** The result is saved first and stays saved when the start fails. */
+    saveAndFix: () =>
+      void run(async () => {
+        await actions.mark(attempt.id, index, "missed");
+        await start("fix");
+      }),
+    undo: () => void run(() => actions.revert(attempt.id)),
+    ignore: (job: string) => void run(() => actions.ignoreAgent(job)),
+  };
+}
+type Check = ReturnType<typeof useCheck>;
+
+/** What the prediction's newest agent session is doing or left behind. */
+function AgentPanel({ agent, check, t }: { agent: SimAgent; check: Check; t: T }): React.ReactElement {
+  const { suggestion } = agent;
+  if (agent.phase === "suggested" && suggestion)
+    return (
+      <Suggestion
+        agent={{ ...agent, suggestion }}
+        t={t}
+        busy={check.busy}
+        onAccept={check.answer}
+        onFix={check.saveAndFix}
+        onUndo={check.undo}
+        onIgnore={() => check.ignore(agent.job)}
+      />
+    );
+  const runningText =
+    agent.kind === "check"
+      ? t("agentChecking", undefined, "An agent is checking this. It was told not to change your files.")
+      : t("agentFixing", undefined, "An agent is working on another fix. It will show up here as another try.");
+  const stopped = agent.phase === "stopped";
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="status" data-testid={stopped ? "sim-agent-stopped" : "sim-agent-running"} data-reason={agent.reason}>
+      <p className={`${TEXT} min-w-0 flex-1 basis-64`}>{stopped ? stoppedText(t, agent) : runningText}</p>
+      <SessionLink id={agent.sessionId} t={t} />
+    </div>
+  );
+}
+
+/** Asks about exactly the content on screen; it takes the keyboard, because it replaces the button that opened it. */
+function ConfirmBox({ attempt, confirming, check, onCancel, t }: { attempt: SimAttempt; confirming: Confirming; check: Check; onCancel: () => void; t: T }): React.ReactElement {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const { kind, hash, refused } = confirming;
+  return (
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="grid grid-cols-[minmax(0,1fr)] gap-2 outline-none"
+      role="group"
+      aria-label={t("confirmTitle", undefined, "Confirm the note")}
+      data-testid="sim-agent-confirm"
+    >
+      <p className={TEXT} role={refused ? "alert" : undefined}>
+        {refused
+          ? t("confirmAgain", undefined, "This note changed after it was shown. Read it again before an agent works on it here.")
+          : t("confirmOrigin", undefined, "This note wasn't saved on this computer, or it was changed since. Read it, and the command above, before an agent works on it here.")}
+      </p>
+      <SettingsFacts
+        testId="sim-agent-confirm-facts"
+        rows={[
+          [t("partProblem", undefined, "Problem"), attempt.problemName],
+          ...(attempt.problemDescription ? [[t("factDescription", undefined, "Description"), attempt.problemDescription] as const] : []),
+          [t("factFolder", undefined, "Starts in"), <code key="dir">{attempt.startsIn ?? "."}</code>],
+        ]}
+      />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={BUTTON_PRIMARY} disabled={check.busy || !hash} data-testid="sim-agent-confirm-run" onClick={() => check.start(kind, hash)}>
+          {kind === "check" ? t("confirmRun", undefined, "Run this command") : t("agentFix", undefined, "Let an agent fix it")}
+        </button>
+        <button type="button" className={BUTTON} data-testid="sim-agent-confirm-cancel" onClick={onCancel}>
+          {t("cancel", undefined, "Cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Result({ p, result, onChange, t }: { p: SimPrediction; result: OutcomeResult; onChange?: () => void; t: T }): React.ReactElement {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+      <ResultPill t={t} result={result} />
+      <span data-testid="sim-outcome-source" data-source={p.source}>
+        {p.source === "manual" ? t("sourceManual", undefined, "You decided this.") : t("sourceLocal", undefined, "Found in later sessions on this computer.")}
+      </span>
+      {onChange && (
+        <button type="button" className={LINK_BUTTON} data-testid="sim-answer-change" onClick={onChange}>
+          {t("change", undefined, "Change")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The result, or the ways to get one: another try, an agent check, the user's own answer. */
+function Outcome({ p, allowed, agentBusy, check, t }: { p: SimPrediction; /** An agent may start on this prediction now. */ allowed: boolean; agentBusy: boolean; check: Check; t: T }): React.ReactElement {
+  const { changing, busy } = check;
+  const result = p.result === "pending" ? undefined : p.result;
+  const asking = !result || changing;
+  const canCheck = allowed && p.kind === "oracle" && (asking || result === "inconclusive");
+  return (
+    <>
+      {result && <Result p={p} result={result} t={t} onChange={changing ? undefined : check.change} />}
+      {allowed && result === "missed" && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="sim-failed">
+          <p className={`${TEXT} min-w-0 flex-1 basis-64`}>{t("fixOffer", undefined, "An agent can read this note, find out why it failed and try another fix.")}</p>
+          <button type="button" className={BUTTON_PRIMARY} disabled={busy || agentBusy} data-testid="sim-agent-retry" onClick={() => check.start("fix")}>
+            {t("agentFix", undefined, "Let an agent fix it")}
+          </button>
+        </div>
+      )}
+      {(canCheck || asking) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canCheck && (
+            <button type="button" className={BUTTON} disabled={busy || agentBusy} data-testid="sim-agent-check" onClick={() => check.start("check")}>
+              {t("agentCheck", undefined, "Ask an agent to check")}
+            </button>
+          )}
+          {asking && (
+            <Answers t={t} busy={busy} current={result} label={canCheck || p.agent ? t("alreadyKnow", undefined, "Already know?") : t("yourAnswer", undefined, "Your answer:")} onAnswer={check.answer} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** An undone change keeps its result, read-only. */
+function UndoneOutcome({ p, t }: { p: SimPrediction; t: T }): React.ReactElement {
+  if (p.result === "pending") return <p className="text-[12px] text-[var(--text-secondary)]">{t("notChecked", undefined, "Not checked yet")}</p>;
+  return <Result p={p} result={p.result} t={t} />;
+}
+
+export function PredictionCheck({ attempt, p, index, project, agentBusy, actions }: {
+  attempt: SimAttempt;
+  p: SimPrediction;
+  index: number;
+  /** Agent sessions exist for project fixes only. */
+  project: boolean;
+  /** Another agent session of this problem is running. */
+  agentBusy: boolean;
+  actions: CheckActions;
+}): React.ReactElement {
+  const t = useT();
+  const check = useCheck(attempt, index, actions);
+  const card = useRef<HTMLLIElement>(null);
+  const errorId = useId();
+  const { confirming } = check;
+  const idle = !p.agent || p.agent.phase === "stopped";
+
+  let body: React.ReactNode;
+  if (attempt.status === "reverted") body = <UndoneOutcome p={p} t={t} />;
+  else if (confirming && p.agent?.phase !== "running")
+    body = (
+      <ConfirmBox
+        attempt={attempt}
+        confirming={confirming}
+        check={check}
+        t={t}
+        onCancel={() => {
+          check.cancel();
+          card.current?.focus();
+        }}
+      />
+    );
+  else body = <Outcome p={p} allowed={project && attempt.deliverable && idle} agentBusy={agentBusy} check={check} t={t} />;
 
   return (
-    <li className={CARD} data-testid="sim-prediction" data-result={p.result}>
+    <li ref={card} tabIndex={-1} className={`${CARD} outline-none`} data-testid="sim-prediction" data-result={p.result}>
       <div className="grid gap-2">
         <p className="text-[12px] text-[var(--text-secondary)]">
           {p.kind === "oracle" ? t("commandShouldPass", undefined, "This command should pass:") : t("errorShouldStop", undefined, "This error should stop appearing:")}
         </p>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard. */}
-        <code tabIndex={0} data-testid="sim-prediction-value" className={`${confirming ? "" : "max-h-24"} focus-ring block overflow-auto whitespace-pre-wrap rounded bg-[var(--bg-code)] px-2 py-1.5 text-[12px] text-[var(--text-primary)] [overflow-wrap:anywhere]`}>
+        {/* Focusable, so a keyboard can scroll it; shown whole while it is being confirmed. */}
+        <code
+          tabIndex={0}
+          data-testid="sim-prediction-value"
+          className={`${confirming ? "" : "max-h-24"} focus-ring block overflow-auto whitespace-pre-wrap rounded bg-[var(--bg-code)] px-2 py-1.5 text-[12px] text-[var(--text-primary)] [overflow-wrap:anywhere]`}
+        >
           {p.value}
         </code>
       </div>
-
-      {agent && running && (
-        <div className="flex flex-wrap items-center gap-2" role="status" data-testid="sim-agent-running">
-          <p className={`${TEXT} min-w-0 flex-1 basis-64`}>
-            {agent.kind === "check"
-              ? t("agentChecking", undefined, "An agent is checking this. It was told not to change your files.")
-              : t("agentFixing", undefined, "An agent is working on another fix. It will show up here as another try.")}
-          </p>
-          <SessionLink id={agent.sessionId} t={t} />
-        </div>
-      )}
-      {agent && suggestion && (
-        <Suggestion
-          agent={{ ...agent, suggestion }}
-          t={t}
-          busy={busy}
-          onAccept={answer}
-          onFix={() =>
-            void run(async () => {
-              // The result is saved first and stays saved when the start fails.
-              await actions.mark(attempt.id, index, "missed");
-              await start("fix");
-            })
-          }
-          onUndo={() => void run(() => actions.revert(attempt.id))}
-          onIgnore={() => void run(() => actions.ignoreAgent(agent.job))}
-        />
-      )}
-      {agent?.phase === "stopped" && (
-        <div className="flex flex-wrap items-center gap-2" role="status" data-testid="sim-agent-stopped" data-reason={agent.reason}>
-          <p className={`${TEXT} min-w-0 flex-1 basis-64`}>{stoppedText(t, agent)}</p>
-          <SessionLink id={agent.sessionId} t={t} />
-        </div>
-      )}
-
-      {confirming && !running ? (
-        <div className="grid gap-2" role="group" data-testid="sim-agent-confirm">
-          <p className={TEXT} role={confirming.refused ? "alert" : undefined}>
-            {confirming.refused
-              ? t("confirmAgain", undefined, "This note changed after it was shown. Read it again before an agent works on it here.")
-              : t("confirmOrigin", undefined, "This note wasn't saved on this computer, or it was changed since. Read it, and the command above, before an agent works on it here.")}
-          </p>
-          <SettingsFacts
-            testId="sim-agent-confirm-facts"
-            rows={[
-              [t("partProblem", undefined, "Problem"), attempt.problemName],
-              ...(attempt.problemDescription ? [[t("factDescription", undefined, "Description"), attempt.problemDescription] as const] : []),
-              [t("factFolder", undefined, "Starts in"), <code key="dir">{attempt.startsIn ?? "."}</code>],
-            ]}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={BUTTON_PRIMARY}
-              disabled={busy || !confirming.hash}
-              data-testid="sim-agent-confirm-run"
-              onClick={() => void run(() => start(confirming.kind, confirming.hash))}
-            >
-              {confirming.kind === "check" ? t("confirmRun", undefined, "Run this command") : t("agentFix", undefined, "Let an agent fix it")}
-            </button>
-            <button type="button" className={BUTTON} onClick={() => setConfirming(undefined)}>
-              {t("cancel", undefined, "Cancel")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {result && (
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-              <ResultPill t={t} result={result} />
-              <span data-testid="sim-outcome-source" data-source={p.source}>
-                {p.source === "manual"
-                  ? t("sourceManual", undefined, "You decided this.")
-                  : t("sourceLocal", undefined, "Found in later sessions on this computer.")}
-              </span>
-              {live && !changing && (
-                <button type="button" className={LINK_BUTTON} data-testid="sim-answer-change" onClick={() => setChanging(true)}>
-                  {t("change", undefined, "Change")}
-                </button>
-              )}
-            </div>
-          )}
-          {!result && !live && <p className="text-[12px] text-[var(--text-secondary)]">{t("notChecked", undefined, "Not checked yet")}</p>}
-          {canFix && (
-            <div className="flex flex-wrap items-center gap-2" data-testid="sim-failed">
-              <p className={`${TEXT} min-w-0 flex-1 basis-64`}>{t("fixOffer", undefined, "An agent can read this note, find out why it failed and try another fix.")}</p>
-              <button type="button" className={BUTTON_PRIMARY} disabled={busy || agentBusy} data-testid="sim-agent-retry" onClick={() => void run(() => start("fix"))}>
-                {t("agentFix", undefined, "Let an agent fix it")}
-              </button>
-            </div>
-          )}
-          {live && (canCheck || !result || changing) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {canCheck && (
-                <button type="button" className={BUTTON} disabled={busy || agentBusy} data-testid="sim-agent-check" onClick={() => void run(() => start("check"))}>
-                  {t("agentCheck", undefined, "Ask an agent to check")}
-                </button>
-              )}
-              {(!result || changing) && (
-                <Answers t={t} busy={busy} current={result} label={canCheck || agent ? t("alreadyKnow", undefined, "Already know?") : t("yourAnswer", undefined, "Your answer:")} onAnswer={answer} />
-              )}
-            </div>
-          )}
-        </>
-      )}
-      {error && (
+      {p.agent && attempt.status !== "reverted" && <AgentPanel agent={p.agent} check={check} t={t} />}
+      {body}
+      {check.error && (
         <SettingsActionError id={errorId}>
-          <span data-testid="sim-check-error">{error}</span>
+          <span data-testid="sim-check-error">{check.error}</span>
         </SettingsActionError>
       )}
     </li>

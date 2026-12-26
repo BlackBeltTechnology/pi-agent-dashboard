@@ -276,6 +276,16 @@ describe("agent checks", () => {
     await waitFor(() => expect(screen.queryByTestId("sim-agent-confirm")).toBeNull());
   });
 
+  it("the keyboard stays with the question, and returns to the prediction on Cancel", async () => {
+    setup(withAttempt({ recordedHere: false }));
+    $("sim-agent-check").focus();
+    click("sim-agent-check");
+    const box = await screen.findByTestId("sim-agent-confirm");
+    expect(document.activeElement).toBe(box);
+    click("sim-agent-confirm-cancel");
+    expect(document.activeElement).toBe($("sim-prediction"));
+  });
+
   it("content that changed after it was shown is refused, shown and confirmed again", async () => {
     const startAgent = vi.fn(async () => "confirm" as "confirm" | "started");
     const p = setup({ ...withAttempt({ recordedHere: false, contentHash: "b".repeat(64) }), actions: { ...setup().actions, startAgent } });

@@ -7,9 +7,9 @@ import { ToggleField, useT } from "@blackbelt-technology/dashboard-plugin-runtim
 import type React from "react";
 import { useEffect, useState } from "react";
 import type { SimGlobalConfig } from "../shared/types.js";
-import { BUTTON_PRIMARY, HEADING, INPUT } from "./ui.js";
 import { GlobsEditor } from "./GlobsEditor.js";
 import { fetchGlobalConfig, saveGlobalConfig } from "./sim-api.js";
+import { BUTTON_PRIMARY, HEADING, INPUT } from "./ui.js";
 
 export function SimGlobalSettings(): React.ReactElement {
   const t = useT();

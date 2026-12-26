@@ -70,6 +70,18 @@ function parsePredictions(v: unknown): Prediction[] {
   });
 }
 
+/** Remember that this machine recorded a project note; returns a warning when that failed. */
+function storeOrigin(agent: string, scope: Scope, scopeRoot: string, attempt: Attempt): string[] {
+  // The scope root's own repository, which can differ from the cwd's.
+  const own = scope === "project" ? gitInfo(path.dirname(path.dirname(scopeRoot))) : null;
+  try {
+    if (own) writeOrigin(agent, own.commonDir, attempt);
+    return [];
+  } catch {
+    return ["the note's origin could not be stored; the dashboard will ask before an agent works on it"];
+  }
+}
+
 /** Validate + screen + write one attempt. Throws `SimError` with no file written on any refusal. */
 export function createAttempt(input: RecordInput, ctx: CreateContext): CreateResult {
   if (!input || typeof input !== "object") throw new SimError("record input must be an object");
@@ -174,15 +186,7 @@ export function createAttempt(input: RecordInput, ctx: CreateContext): CreateRes
     backfilled: false,
   };
   const file = writeAttempt(scopeRoot, attempt);
-  if (scope === "project") {
-    // The scope root's own repository, which can differ from the cwd's.
-    const own = gitInfo(path.dirname(path.dirname(scopeRoot)));
-    try {
-      if (own) writeOrigin(ctx.agentDir, own.commonDir, attempt);
-    } catch {
-      warnings.push("the note's origin could not be stored; the dashboard will ask before an agent works on it");
-    }
-  }
+  warnings.push(...storeOrigin(ctx.agentDir, scope, scopeRoot, attempt));
   return { attempt, scope, scopeRoot, file, warnings };
 }
 

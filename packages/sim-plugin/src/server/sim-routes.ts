@@ -28,16 +28,16 @@ import {
   globalConfigPath,
   ID_RE,
   JOB_ID_RE,
+  type LoadedScope,
   linkDraft,
   listDraftsFor,
   loadGlobalConfig,
   loadProjectConfig,
   loadScope,
-  type LoadedScope,
+  PROBLEM_ID_RE,
   type Prediction,
   type ProblemView,
   problemStatus,
-  PROBLEM_ID_RE,
   projectConfigPath,
   readRawConfig,
   recordedHere,
@@ -343,14 +343,7 @@ export function mountSimRoutes(fastify: FastifyInstance, deps: SimRouteDeps): vo
     try {
       const l = load(s);
       const e = writeEvent(l.root, b, l.data);
-      if (s.scope === "project") {
-        try {
-          deps.jobs?.userEvent(l, e);
-        } catch (err) {
-          // The answer is stored; a second try would store it twice.
-          req.log.error({ err }, "[sim-plugin] ending the agent session of an answered check failed");
-        }
-      }
+      deps.jobs?.userEvent(l, e);
       reply.code(201);
       return { event: e };
     } catch (err) {

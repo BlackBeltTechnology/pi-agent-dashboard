@@ -116,7 +116,6 @@ function AttemptBody({ a, description, project, agentBusy, busy, actions, onRevi
             <h3 className={HEADING}>{t("didItWork", undefined, "Did it work?")}</h3>
             <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2 p-0">
               {a.predictions.map((p, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a prediction is identified by its position.
                 <PredictionCheck key={i} attempt={a} p={p} index={i} project={project} agentBusy={agentBusy} actions={actions} />
               ))}
             </ol>

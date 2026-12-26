@@ -12,9 +12,9 @@ import { renderJob } from "./core/job-instructions.js";
 import {
   checkSuggestion,
   hasJobFile,
-  type Job,
   JOB_ENV,
   JOB_ID_RE,
+  type Job,
   jobDir,
   readJobFile,
   SIM_JOB_ENTRY,
@@ -39,7 +39,8 @@ export interface JobSession {
   openCheck(): boolean;
   /** The retry whose first record belongs to the job's problem, until that record is written. */
   openFix(): Job | undefined;
-  recorded(attempt: string): void;
+  /** Store what the retry recorded; without an attempt nothing happens. */
+  recorded(attempt: string | undefined): void;
   /** Drop the tool once the check is over, so the session is an ordinary one again. */
   release(): void;
 }
@@ -70,21 +71,25 @@ export function createJobSession(pi: Host, agent: string): JobSession {
     return claim?.sessionId === sessionId && claim.pid === process.pid && !hasJobFile(dir, "end") ? dir : undefined;
   };
 
-  const execute = async (_id: string, params: Record<string, unknown>) => {
-    if (!current) throw new Error("this session has no task");
-    const { job, dir } = current;
-    if (params.action === "read") {
-      if (job.kind === "check" && hasJobFile(dir, "end")) throw new Error("this check is over");
-      return { content: renderJob(job).map((text) => ({ type: "text" as const, text })), details: { job: job.id, kind: job.kind } };
-    }
-    if (params.action !== "suggest") throw new Error("action must be read or suggest");
+  const read = (job: Job, dir: string) => {
+    if (job.kind === "check" && hasJobFile(dir, "end")) throw new Error("this check is over");
+    return { content: renderJob(job).map((text) => ({ type: "text" as const, text })), details: { job: job.id, kind: job.kind } };
+  };
+
+  const suggest = (job: Job, dir: string, { verdict, reason, next }: Record<string, unknown>) => {
     if (job.kind !== "check") throw new Error("only a check can suggest a result");
-    const { verdict, reason, next } = params;
     const r = checkSuggestion({ verdict, reason, ...(next === undefined ? {} : { next }) }, { homeDir: homedir(), agentDir: agent, toplevel: job.checkout });
     if (!r.ok) throw new Error(`suggestion refused: ${r.error}`);
     if (hasJobFile(dir, "end") || hasJobFile(dir, "decision")) throw new Error("suggestion refused: the check is over");
     if (!writeJobFile(dir, "suggestion", { ...r.suggestion, at: now() })) throw new Error("suggestion refused: a result was already suggested");
     return { content: [{ type: "text" as const, text: "Suggested. The user decides. You are done; stop here." }], details: { job: job.id } };
+  };
+
+  const execute = async (_id: string, params: Record<string, unknown>) => {
+    if (!current) throw new Error("this session has no task");
+    if (params.action === "read") return read(current.job, current.dir);
+    if (params.action === "suggest") return suggest(current.job, current.dir, params);
+    throw new Error("action must be read or suggest");
   };
 
   const register = (): void =>
@@ -121,7 +126,7 @@ export function createJobSession(pi: Host, agent: string): JobSession {
     openCheck: () => current?.job.kind === "check" && !hasJobFile(current.dir, "end"),
     openFix: () => (current?.job.kind === "fix" && !hasJobFile(current.dir, "recorded") ? current.job : undefined),
     recorded(attempt) {
-      if (current) writeJobFile(current.dir, "recorded", { attempt, at: now() });
+      if (current && attempt) writeJobFile(current.dir, "recorded", { attempt, at: now() });
     },
     release() {
       if (current?.job.kind === "check" && hasJobFile(current.dir, "end")) drop();

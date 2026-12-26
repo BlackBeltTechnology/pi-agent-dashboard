@@ -17,16 +17,13 @@ interface Piece {
 
 /** Index after the `)` closing the `$(` at `i` (quotes respected); the end of the text when unclosed. */
 function substitutionEnd(s: string, i: number): number {
+  // Quoted text and escapes are one match, so a parenthesis inside them doesn't count.
+  const part = /\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|[()]/g;
+  part.lastIndex = i + 1;
   let depth = 0;
-  let q: string | null = null;
-  for (let k = i + 1; k < s.length; k++) {
-    const c = s[k];
-    if (c === "\\" && q !== "'") k++;
-    else if (q) {
-      if (c === q) q = null;
-    } else if (c === "'" || c === '"') q = c;
-    else if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) return k + 1;
+  for (let m = part.exec(s); m; m = part.exec(s)) {
+    if (m[0] === "(") depth++;
+    else if (m[0] === ")" && --depth === 0) return part.lastIndex;
   }
   return s.length;
 }
@@ -181,6 +178,25 @@ function patternCommands(pattern: string): Command[] | null {
   return cmds.some((c) => !c.tokens.length || c.tokens[0] === "cd") ? null : cmds;
 }
 
+interface Segment {
+  stages: string[];
+  op: Op;
+}
+
+/** First segment `si` where the commands start, joined by `&&`; only the last may sit in a pipeline (stage `st`). */
+function findCommands(segments: Segment[], pats: Command[]): { si: number; st: number } {
+  const n = pats.length;
+  for (let si = 0; si + n <= segments.length; si++) {
+    const joined = pats.slice(0, -1).every((p, k) => {
+      const seg = segments[si + k];
+      return seg.op === "&&" && seg.stages.length === 1 && stageMatches(seg.stages[0], p);
+    });
+    const st = joined ? segments[si + n - 1].stages.findIndex((s) => stageMatches(s, pats[n - 1])) : -1;
+    if (st >= 0) return { si, st };
+  }
+  return { si: -1, st: -1 };
+}
+
 const isSetup = (toks: string[]): boolean =>
   toks.length > 0 && (toks[0] === "set" || toks[0] === "export" || toks.every((t) => ENV_ASSIGN.test(t)));
 
@@ -197,7 +213,7 @@ export function classifyOracleRun(
 ): OracleVerdict {
   const pieces = splitOps(command);
   // Group into segments (split by ; && ||), each a list of pipeline stages.
-  const segments: Array<{ stages: string[]; op: Op }> = [];
+  const segments: Segment[] = [];
   let stages: string[] = [];
   for (const p of pieces) {
     stages.push(p.text);
@@ -208,21 +224,8 @@ export function classifyOracleRun(
   }
   const pats = patternCommands(pattern);
   if (!pats) return { kind: "no-match" };
-  // `si`..`ei`: the matched commands, joined by `&&`; only the last may sit in a pipeline (stage `st`).
   const n = pats.length;
-  let si = -1;
-  let st = -1;
-  for (let i = 0; i + n <= segments.length && si < 0; i++) {
-    const joined = pats.slice(0, -1).every((p, k) => {
-      const seg = segments[i + k];
-      return seg.op === "&&" && seg.stages.length === 1 && stageMatches(seg.stages[0], p);
-    });
-    const j = joined ? segments[i + n - 1].stages.findIndex((s) => stageMatches(s, pats[n - 1])) : -1;
-    if (j >= 0) {
-      si = i;
-      st = j;
-    }
-  }
+  const { si, st } = findCommands(segments, pats);
   if (si < 0) return { kind: "no-match" };
   const ei = si + n - 1;
   for (let i = ei; i < segments.length - 1; i++) {

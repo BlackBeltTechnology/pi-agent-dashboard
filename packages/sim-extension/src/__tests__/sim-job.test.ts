@@ -7,7 +7,7 @@ import { createAttempt } from "../core/attempt.js";
 import { clearGitCache, projectKey } from "../core/env.js";
 import { problemIdOf } from "../core/ids.js";
 import { JOB_INSTRUCTIONS } from "../core/job-instructions.js";
-import { type Job, type JobKind, JOB_ENV, jobDir, newJobId, readJobFile, writeJobFile } from "../core/jobs.js";
+import { JOB_ENV, type Job, type JobKind, jobDir, newJobId, readJobFile, writeJobFile } from "../core/jobs.js";
 import { readScope } from "../core/store.js";
 import type { Attempt } from "../core/types.js";
 import { type Entry, fakePi, simContexts } from "./helpers/fake-pi.js";

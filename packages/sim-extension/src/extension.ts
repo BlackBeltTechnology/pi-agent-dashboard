@@ -187,18 +187,17 @@ export default function simExtension(piApi: ExtensionAPI): void {
   });
 
   /** The job's problem for a retry's first record of files in the job's checkout (global files keep their own). */
-  const retryProblem = (files: unknown, cwd: string): string | undefined => {
+  const retryProblem = (files: unknown, cwd: string): { problem: { id: string } } | undefined => {
     const job = jobs.openFix();
     if (!job || !Array.isArray(files) || files.length === 0) return undefined;
     const own = files.every((f) => {
       const c = typeof f === "string" ? classifyFile(f.trim(), cwd, agent) : null;
       return c?.scope === "project" && c.toplevel === job.checkout;
     });
-    return own ? job.problemId : undefined;
+    return own ? { problem: { id: job.problemId } } : undefined;
   };
 
   const onHarnessEdit = (c: Classified, toolName: string, ctx: Ctx): void => {
-    if (jobs.openCheck()) return;
     const scopeKey = c.scope === "global" ? agent : (c as { toplevel: string }).toplevel;
     activate(ctx, scopeKey);
     const git = gitInfo(ctx.cwd);
@@ -271,7 +270,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
     } catch {
       classified = null;
     }
-    if (classified) onHarnessEdit(classified, e.toolName, c);
+    if (classified && !jobs.openCheck()) onHarnessEdit(classified, e.toolName, c);
   });
 
   pi.registerTool({
@@ -317,7 +316,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
       const pkey = projectKey(c.cwd);
       const retryOf = retryProblem(input.files, c.cwd);
       try {
-        const res = createAttempt({ ...input, ...(retryOf ? { problem: { id: retryOf } } : {}) } as RecordInput, {
+        const res = createAttempt({ ...input, ...retryOf } as RecordInput, {
           cwd: c.cwd,
           agentDir: agent,
           homeDir: homedir(),
@@ -325,7 +324,7 @@ export default function simExtension(piApi: ExtensionAPI): void {
           provenance: baseProvenance(c),
           signatureFrequency: (sig) => signatureFrequency(agent, pkey, sig, cfg.windowN),
         });
-        if (retryOf) jobs.recorded(res.attempt.id);
+        jobs.recorded(retryOf && res.attempt.id);
         const key = draftKey(res.scope, res.scope === "project" ? gitInfo(c.cwd)?.toplevel : null);
         const linked = resolveDrafts(agent, key, sessionId(c), res.attempt.files);
         const lines = [
