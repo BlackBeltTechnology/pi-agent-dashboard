@@ -1,55 +1,53 @@
 ## Why
 
-`three` and `@types/three` in `packages/deck3d` are at 0.160; the latest `three` is 0.188.0. A spike for `upgrade-media-libs` showed that this bump changes how every deck looks, so the owner moved it to its own change (owner decision 2026-12-27). There is no security pressure: `npm audit` lists nothing for 0.160.0.
+`packages/deck3d` is pinned to `three` 0.160; the latest is 0.188.0. There is no security pressure (`npm audit` lists nothing for 0.160.0). The reason to move is the growing gap: the longer we wait, the more look changes arrive at once.
 
-This is a scoped stub on purpose. Plan it with `plan-proposal` before implementation. The plan must read the `three` migration guide for 0.161 to 0.188, re-check the latest version, add the spec deltas and resolve the `Docs:` and `Mockup:` lines.
+Moved without care, the upgrade changes every deck: surfaces get much brighter and one title is lost in glare. Nothing in the repo notices this today; `deck3d check` still reports "clean".
 
 ## What Changes
 
-- Bump `three` and `@types/three` in `packages/deck3d` and adapt the call sites.
-- Retune lighting, materials and floor, so that decks look as intended on the new version.
-- Decide what happens to the `sao` effect, because `SAOPass` is gone.
-- Decide on the deck size budget.
-- Add a visual comparison gate. Today no check notices that decks look different.
+- `three` and `@types/three` go to 0.188.0, both pinned exactly. The call sites are adapted.
+- Lighting and bloom are tuned so that decks look like today (owner decision 2026-12-27). A spike reached a similarity (SSIM) of 0.98 to 0.99 on the default theme; untouched it is 0.73 to 0.90.
+- The `sao` effect stays. `three` 0.188 removed `SAOPass`, so the package carries its own copy of the last version (three files, MIT; owner decision).
+- The deck runtime is minified. The strategy-lab deck shrinks from 3.09 MB to 1.88 MB, although `three` itself grows. The size limits stay as they are (owner decision). Today's deck is over its limit without anyone noticing, because the size test measures a smaller test-only deck; the test now measures what the CLI writes.
+- Decks with a water floor get the new water of `three`: darker and smoother reflections (owner decision). On the effect-heavy sample slides small differences remain (similarity 0.94 to 0.98; 0.90 with god rays and 0.86 on the slide `wrong`); the owner judges them in the approval.
+- New visual check in the test suite: 16 fixture frames are compared with approved reference images, and a difference fails the run (owner decision).
+- The owner approves the final frames before the reference images are committed.
 
-Evidence from the spike (0.160.0 → 0.188.0):
+Mockup: openspec/changes/upgrade-three/mockups/2026-12-27-deck-look (in this change)
 
-- 41 type errors in 13 files:
-  - The global `THREE` type namespace is gone (34 errors in ten effect files).
-  - `SAOPass` was removed without a WebGL replacement (`packages/deck3d/src/runtime/post.ts:23`).
-  - `Reflector.camera` is gone; the floor mirror relies on it.
-  - `SMAAPass`, `RoomEnvironment` and `ShapePath.toShapes` lost arguments.
-- After a minimal patch, 833 tests pass and 3 fail: two size budget tests and one image contrast test. The spike deck is 623 KB larger, 10.6 KB of it from `opentype.js` 2.
-- Surfaces and floor are much brighter, and one title is lost in glare. Similarity to today is 0.80 to 0.91 (SSIM) on the seven slides of the strategy-lab fixture; two renders of the same version score 0.997. `deck3d check` still reports "clean".
-- 0.180.0 is the last version close to today's look: SSIM 0.98 to 0.99, `SAOPass` still present, two code edits plus the type imports. It adds 476 KB per deck with no visible gain.
+Not in this change:
 
-Questions for planning:
-
-- Go to the latest version with a new look, or stop at 0.180.0?
-- Replace the `sao` effect, or remove it from the corpus?
-- How much may a deck grow?
+- A new look, new `three` features, or the WebGPU renderer.
+- The other deck3d browser tests. They are skipped in CI today (design D6); switching them on needs its own change.
+- `opentype.js` (`upgrade-media-libs`) and mermaid (`upgrade-mermaid-13`).
 
 ## Capabilities
 
 ### New Capabilities
 
-TBD during planning (possibly the visual comparison gate).
+None.
 
 ### Modified Capabilities
 
-- `deck3d-effects`: "Post corpus content" requires the `sao` card and names `SAOPass`.
-- Others TBD during planning.
+- `deck3d-effects`: "Post corpus content" no longer ties `sao` to the class that `three` removed. "v1 corpus content" still listed `n8ao`, the old name of `sao`; that is corrected.
+- `deck3d-render`: new requirements for the approved look and for one minified runtime build.
 
 ## Impact
 
-- Packages: `packages/deck3d` (runtime, effects, fixtures, README), `pnpm-lock.yaml`.
-- Users: newly rendered decks can look different. Existing `deck.html` files carry their own runtime and do not change.
-- Related: `bump-runtime-security-advisories` (blocker), `upgrade-media-libs` (evidence in its design.md, "three 0.160 → 0.188"), `upgrade-mermaid-13`.
-- Docs: TBD during planning.
-- Mockup: TBD during planning. The look changes, so expect a before/after round with the owner.
+- Files: `packages/deck3d` (`package.json`, runtime, ten effect files, build script, tests, README, AGENTS.md rows), `pnpm-lock.yaml`, `biome.json`, `knip.json`, `scripts/test-selection/triggers.json` and `env-gated.json`, `.github/workflows/ci.yml` and `nightly-tests.yml` (one variable each), `docs/architecture.md` and `docs/ci.md` (via DocScribe).
+- Users:
+  - Newly rendered decks are about 40 % smaller and look close to today. The water floor changes visibly.
+  - Existing `deck.html` files carry their own runtime and do not change.
+  - Deck-local effects (`local:`) get the new `three` through `ctx.THREE` on the next render. An effect that uses a removed API must be adapted by its author.
+- Tests: the visual check adds about 45 s on a developer machine and runs in the job that already installs Chromium. Every pull request that touches `packages/deck3d` runs it, and there it may not be skipped.
+- Rollback: revert the commit. Decks rendered in between keep working.
+- Related: `bump-runtime-security-advisories` (blocker), `upgrade-media-libs`, `upgrade-mermaid-13`.
+- Docs: none - deck3d has no end-user page on the docs site and is not in the feature catalog. Developer docs are updated here (README, AGENTS.md rows, `docs/architecture.md`, `docs/ci.md`).
 
 ## Discipline Skills
 
-- `performance-optimization`: deck size budget and render time.
-- `stable-tests`: a visual comparison gate must not be flaky.
+- `performance-optimization`: deck size and render time.
+- `stable-tests`: the visual check must not be flaky.
+- `doubt-driven-review`: the pinned look values and limits, before they are approved.
 - `review-code`: before commit.
