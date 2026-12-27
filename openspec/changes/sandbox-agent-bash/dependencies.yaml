@@ -1,0 +1,9 @@
+blocked_by: []
+not_blocked_by:
+  - change: add-supervised-tool-approval
+    reason: "approval only; it declares OS confinement out of scope and gates a different layer (tool_call). Session YOLO and Supervised are mutually exclusive; whichever ships second adds the combined control"
+  - change: harden-http-auth-boundaries
+    reason: "the sandbox blocks loopback by default, so it does not need stricter observe-tier reads"
+related:
+  - change: add-supervised-tool-approval
+  - change: harden-http-auth-boundaries
