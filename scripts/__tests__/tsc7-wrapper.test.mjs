@@ -139,6 +139,7 @@ describe("built-package emit is identical on 5.9 and the wrapper (E8)", () => {
     ["bus-client", "tsconfig.json"],
     ["context-budget", "tsconfig.json"],
     ["kb", "tsconfig.json"],
+    ["openspec-pipeline", "tsconfig.json"],
   ]) {
     it(pkg, () => {
       const cwd = path.join(ROOT, "packages", pkg);
