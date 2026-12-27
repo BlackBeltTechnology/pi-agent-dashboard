@@ -30,6 +30,10 @@ Triggers: "CI run is red", "release is stuck", "workflow won't dispatch", "which
 
 ## Vitest report (read FIRST on unit failure)
 - Artifacts: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios` (`if: always()`, 14-day retention).
+- `vitest-report-stress`: one folder per round (`round-<n>/vitest.json`); only when the job had files to test, else read the job log.
+- PR unit shard reruns ≤3 failed, unchanged files once. Record: `rerun-record-unit-<n>-attempt-<a>` (90 days). Refusal: log `[rerun-failed-tests] not re-running: <reason>`. `ci-result` red on >3 excused in total or missing/incomplete record.
+- Load samples: `host-load-unit-<n>-attempt-<a>`; `[test-run]` lines per failed file. Hint, not cause.
+- `stress` job: changed unit tests, ≤10 rounds under load. Local: `npm run test:stress -- <files>`. Skip: label `stress:skip` + re-run job.
 - `gh run download <id> -p 'vitest-report-*' -D /tmp/vr`
 - Failures: `jq` `.testResults[].assertionResults[] | select(.status=="failed")`.
 - Retried passes: `status=="passed"` AND non-empty `failureMessages`. No `retryCount` field (vitest 4.1.11 JSON). Re-verify after vitest major upgrade.
