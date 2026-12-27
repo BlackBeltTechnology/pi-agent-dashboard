@@ -17,7 +17,10 @@
 //   unknownVariant     emit an unknown `_querymt_hook_notice` update during a turn
 //   permission         use the fixture's permissionTurn (request_permission step) instead of the plain turn
 //   initializeVersion  override the protocolVersion in the initialize response
-// See change: add-acp-session-driver (task 0.2).
+//   configReply        "notification" (default) | "response" — how set_config_option confirms a change:
+//                      a config_option_update only, or the full option list in the response only
+// Changed config option values are kept for later replies.
+// See change: add-acp-session-driver (task 0.2), fix-acp-config-option-id.
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -57,6 +60,7 @@ export function runFakeAgent({ input, output, protocol = 1, knobs = {}, fixture 
   const withheld = (method) => Array.isArray(knobs.withhold) && knobs.withhold.includes(method);
   const delay = () => (knobs.delayMs ? sleep(knobs.delayMs) : Promise.resolve());
 
+  let configOptions = fx.sessionNew.configOptions ?? [];
   const sessionId = knobs.hostileSessionId ? "../../../etc/x" : fx.sessionNew.sessionId;
 
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: scripted test double — each branch is one independent fault-injection knob.
@@ -117,6 +121,15 @@ export function runFakeAgent({ input, output, protocol = 1, knobs = {}, fixture 
     else send({ jsonrpc: "2.0", id: promptRpcId, result: { stopReason } });
   }
 
+  function setConfigOption(msg) {
+    const { configId, value } = msg.params ?? {};
+    // v1 names an option `id`, the v2 draft `configId`; the request says `configId` in both.
+    configOptions = configOptions.map((o) => ((o.id ?? o.configId) === configId ? { ...o, currentValue: value } : o));
+    const inResponse = knobs.configReply === "response";
+    send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: inResponse ? configOptions : [] } });
+    if (!inResponse) sendUpdate(sessionId, { sessionUpdate: "config_option_update", configOptions });
+  }
+
   function handle(msg) {
     received.push(msg);
     // Responses to our own requests (permission, …).
@@ -139,15 +152,9 @@ export function runFakeAgent({ input, output, protocol = 1, knobs = {}, fixture 
       case "session/cancel":
         cancelled = true;
         break;
-      case "session/set_config_option": {
-        const { configId, value } = msg.params ?? {};
-        send({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [] } });
-        sendUpdate(sessionId, {
-          sessionUpdate: "config_option_update",
-          configOptions: (fx.sessionNew.configOptions ?? []).map((o) => (o.configId === configId ? { ...o, currentValue: value } : o)),
-        });
+      case "session/set_config_option":
+        setConfigOption(msg);
         break;
-      }
       default:
         if (msg.id !== undefined) send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: `Method not found: ${msg.method}` } });
     }

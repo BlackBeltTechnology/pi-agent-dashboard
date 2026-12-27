@@ -216,10 +216,18 @@ export function createAcpSessionAdapter(opts: AcpSessionAdapterOptions): AcpSess
     if (idle) drainQueue();
   }
 
-  function onSessionUpdate(params: unknown): void {
-    const raw = isRec(params) ? params.update : undefined;
+  /** Every agent-sent update goes through here: v1 field names differ from the v2 model. */
+  function ingestRaw(raw: unknown): void {
     ingest(protocol === 1 ? v1.update(raw) : [parseSessionUpdate(raw)]);
   }
+
+  /** Config options also arrive in `session/new` and `session/set_config_option` responses. */
+  function ingestConfigOptions(response: unknown): void {
+    if (!isRec(response) || !Array.isArray(response.configOptions)) return;
+    ingestRaw({ sessionUpdate: "config_option_update", configOptions: response.configOptions });
+  }
+
+  const onSessionUpdate = (params: unknown): void => ingestRaw(isRec(params) ? params.update : undefined);
 
   // ── prompts ────────────────────────────────────────────────────────────
 
@@ -302,9 +310,7 @@ export function createAcpSessionAdapter(opts: AcpSessionAdapterOptions): AcpSess
     if (!opt || !conn) return notify(`This agent does not expose ${label} selection`);
     conn
       .request("session/set_config_option", { sessionId: acpSessionId, configId: opt.configId, value })
-      .then((res) => {
-        if (isRec(res) && Array.isArray(res.configOptions)) ingest([parseSessionUpdate({ sessionUpdate: "config_option_update", configOptions: res.configOptions })]);
-      })
+      .then(ingestConfigOptions)
       .catch((err) => notify(`Could not change ${label}: ${errText(err)}`));
   }
 
@@ -406,9 +412,7 @@ export function createAcpSessionAdapter(opts: AcpSessionAdapterOptions): AcpSess
     const created = await connection.request("session/new", { cwd: opts.cwd, mcpServers: [] }, 0);
     if (!isRec(created) || typeof created.sessionId !== "string") throw new Error("session/new returned no sessionId");
     acpSessionId = created.sessionId;
-    if (Array.isArray(created.configOptions)) {
-      ingest([parseSessionUpdate({ sessionUpdate: "config_option_update", configOptions: created.configOptions })]);
-    }
+    ingestConfigOptions(created);
   }
 
   function startWatchdogs(): void {

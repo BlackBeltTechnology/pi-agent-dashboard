@@ -28,6 +28,17 @@ describe("parseSessionUpdate", () => {
     expect(parseSessionUpdate({ sessionUpdate: "tool_call_update", toolCallId: "t", status: 3 }).kind).toBe("unknown");
   });
 
+  // See change: fix-acp-config-option-id (test-plan #E5): the v1 name `id` is mapped by the v1 normaliser only.
+  it("a config option named by id stays unknown in the v2 parser", () => {
+    const raw = {
+      sessionUpdate: "config_option_update",
+      configOptions: [{ id: "effort", name: "Effort", category: "thought_level", type: "select", currentValue: "low", options: [{ value: "low", name: "Low" }] }],
+    };
+    const update = parseSessionUpdate(raw);
+    expect(update.kind).toBe("unknown");
+    expect((update as { raw: unknown }).raw).toBe(raw);
+  });
+
   it("parses every known variant", () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ sessionUpdate: "user_message", messageId: "u", content: [text("a")] }, "user_message"],

@@ -2,7 +2,10 @@
  * Adapter core behaviour through the scripted fake agent: prompts, echo, queue,
  * permissions, config options, commands.
  * See change: add-acp-session-driver (test-plan #E29–#E38).
+ * Config option names and sources. See change: fix-acp-config-option-id (test-plan #E6–#E12, #X2).
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeHarness, startReady } from "./adapter-harness.js";
 
@@ -203,5 +206,101 @@ describe("config options + commands", () => {
     expect(h.of("commands_list").at(-1)!.commands).toEqual([{ name: "review", description: "Review code", source: "acp" }]);
     expect(h.of("session_name_update")[0]!.name).toBe("T");
     expect(h.events().length).toBe(before);
+  });
+});
+
+/** The shared fixture, with each config option rewritten by `mapOption`. */
+function fixtureWith(version: 1 | 2, mapOption: (o: Record<string, any>) => Record<string, any>): Record<string, any> {
+  const path = resolve(__dirname, "../../../../shared/src/acp/__tests__/fixtures", `querymt-v${version}.json`);
+  const fixture = JSON.parse(readFileSync(path, "utf8"));
+  fixture.sessionNew.configOptions = fixture.sessionNew.configOptions.map(mapOption);
+  return fixture;
+}
+const namedByConfigId = ({ id, ...rest }: Record<string, any>) => ({ configId: id, ...rest });
+const namedById = ({ configId, ...rest }: Record<string, any>) => ({ id: configId, ...rest });
+
+describe("config option names and sources (fix-acp-config-option-id)", () => {
+  type H = ReturnType<typeof makeHarness>;
+  const BOTH_MODELS = ["acp:qmt/openai/gpt-5", "acp:qmt/anthropic/claude"];
+  const CLAUDE = "acp:qmt/anthropic/claude";
+  const lastModels = (h: H) => h.of("models_list").at(-1)!.models.map((m) => `${m.provider}/${m.id}`);
+  const lastUpdate = (h: H) => h.of("model_update").at(-1);
+  const setModel = (h: H) => h.send({ type: "set_model", provider: "acp:qmt", modelId: "anthropic/claude" } as never);
+  const setLevel = (h: H) => h.send({ type: "set_thinking_level", level: "high" } as never);
+  const configCalls = (h: H) =>
+    h.received().filter((m) => m.method === "session/set_config_option").map((m) => [m.params.configId, m.params.value]);
+
+  it("E6: v1 options from session/new fill the model list and the current state", async () => {
+    const h = makeHarness({ protocol: 1 });
+    await startReady(h);
+    expect(lastModels(h)).toEqual(BOTH_MODELS);
+    expect(lastUpdate(h)).toMatchObject({ model: "acp:qmt/openai/gpt-5", thinkingLevel: "low" });
+  });
+
+  it("E7: v1 model switch confirmed by a notification", async () => {
+    const h = makeHarness({ protocol: 1, knobs: { configReply: "notification" } });
+    await startReady(h);
+    setModel(h);
+    await h.waitFor(() => lastUpdate(h)?.model === CLAUDE);
+    expect(configCalls(h)).toEqual([["model", "anthropic/claude"]]);
+  });
+
+  it("E8: v1 changes confirmed only in the response", async () => {
+    const h = makeHarness({ protocol: 1, knobs: { configReply: "response" } });
+    await startReady(h);
+    setModel(h);
+    await h.waitFor(() => lastUpdate(h)?.model === CLAUDE);
+    setLevel(h);
+    await h.waitFor(() => lastUpdate(h)?.thinkingLevel === "high");
+    expect(lastUpdate(h)).toMatchObject({ model: CLAUDE, thinkingLevel: "high" });
+  });
+
+  it("E9: the agent gets its own option id back when it differs from the category", async () => {
+    const fixture = fixtureWith(1, (o) => (o.category === "thought_level" ? { ...o, id: "effort" } : o));
+    const h = makeHarness({ protocol: 1, fixture });
+    await startReady(h);
+    setLevel(h);
+    await h.waitFor(() => lastUpdate(h)?.thinkingLevel === "high");
+    expect(configCalls(h)).toEqual([["effort", "high"]]);
+  });
+
+  it("E10: a v1 agent that names options by configId keeps working", async () => {
+    const h = makeHarness({ protocol: 1, knobs: { configReply: "response" }, fixture: fixtureWith(1, namedByConfigId) });
+    await startReady(h);
+    expect(lastModels(h)).toEqual(BOTH_MODELS);
+    setModel(h);
+    await h.waitFor(() => lastUpdate(h)?.model === CLAUDE);
+  });
+
+  it("E11: v2 options are read from both responses", async () => {
+    const h = makeHarness({ protocol: 2, knobs: { configReply: "response" } });
+    await startReady(h);
+    expect(lastModels(h)).toEqual(BOTH_MODELS);
+    setModel(h);
+    await h.waitFor(() => lastUpdate(h)?.model === CLAUDE);
+  });
+
+  it("E12: a v2 agent that names options by id is not accepted", async () => {
+    const fixture = fixtureWith(2, namedById);
+    const h = makeHarness({ protocol: 2, fixture });
+    await startReady(h);
+    const up = (update: unknown) => h.agentOut.write(`${JSON.stringify({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } })}\n`);
+    up({ sessionUpdate: "config_option_update", configOptions: fixture.sessionNew.configOptions });
+    up({ sessionUpdate: "session_info_update", title: "T" });
+    await h.waitFor(() => h.of("session_name_update").length === 1);
+    expect(h.of("models_list").length).toBeGreaterThan(0);
+    for (const list of h.of("models_list")) expect(list.models).toEqual([]);
+    expect(h.of("model_update")).toEqual([]);
+  });
+
+  it("X2: a malformed option list in session/new leaves the session usable", async () => {
+    const fixture = fixtureWith(1, (o) => o);
+    fixture.sessionNew.configOptions = [null];
+    const h = makeHarness({ protocol: 1, fixture });
+    await startReady(h);
+    expect(lastModels(h)).toEqual([]);
+    h.prompt("go");
+    await h.waitFor(() => h.eventTypes().includes("agent_settled"));
+    expect(h.exits).toEqual([]);
   });
 });
