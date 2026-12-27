@@ -39,22 +39,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent</title>
-<meta name="description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
+<title>pi-dashboard: Desktop App for the pi Coding Agent</title>
+<meta name="description" content="Free desktop app that puts AI assistants to work on your own computer. Built on the pi coding agent, for macOS, Windows and Linux.">
 <link rel="canonical" href="https://pi-dashboard.dev/">
 <link rel="icon" type="image/png" href="favicon.png">
 
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pi-dashboard.dev/">
-<meta property="og:title" content="pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent">
-<meta property="og:description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
+<meta property="og:title" content="pi-dashboard: Desktop App for the pi Coding Agent">
+<meta property="og:description" content="Free desktop app that puts AI assistants to work on your own computer. Built on the pi coding agent, for macOS, Windows and Linux.">
 <meta property="og:image" content="https://pi-dashboard.dev/og-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="pi-dashboard logo: the pi symbol above the words pi-dashboard, Your pi agents, in the browser.">
+<meta property="og:image:alt" content="pi-dashboard logo: the pi symbol above the words pi-dashboard, AI assistants that work on your computer.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="pi-dashboard: Web &amp; Mobile UI for the pi Coding Agent">
-<meta name="twitter:description" content="Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.">
+<meta name="twitter:title" content="pi-dashboard: Desktop App for the pi Coding Agent">
+<meta name="twitter:description" content="Free desktop app that puts AI assistants to work on your own computer. Built on the pi coding agent, for macOS, Windows and Linux.">
 <meta name="twitter:image" content="https://pi-dashboard.dev/og-card.jpg">
 <!-- Structured data. Deliberately NO release-specific values (softwareVersion,
      versioned download URLs): sync-release.mjs only rewrites the
@@ -66,7 +66,7 @@
   "@type": "SoftwareApplication",
   "name": "pi-dashboard",
   "alternateName": "PI Dashboard",
-  "description": "Open-source, self-hosted dashboard for the pi coding agent. Watch sessions live, answer prompts, run agents in parallel and take over from your phone.",
+  "description": "Free desktop app that puts AI assistants to work on your own computer. Built on the pi coding agent, for macOS, Windows and Linux.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Windows, Linux",
   "url": "https://pi-dashboard.dev/",
@@ -380,6 +380,10 @@ h2 em{font-style:normal;color:var(--accent-text)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);
   border:1px solid var(--border);border-radius:10px;overflow:hidden}
 .cell{background:var(--bg-primary);padding:28px 26px 30px}
+@media (min-width:761px){.grid.g2{grid-template-columns:repeat(2,1fr)}}
+.why{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:7px;font-size:14px;color:var(--text-secondary)}
+.why li{display:flex;gap:10px}
+.why li::before{content:"";flex:none;width:5px;height:5px;margin-top:9px;border-radius:50%;background:var(--accent-text)}
 .cell h3{font-size:17px;font-weight:500;margin:0 0 8px;letter-spacing:-.01em}
 .cell p{color:var(--text-secondary);font-size:14.5px;margin:0}
 .cell .stat-k{color:var(--label);display:block;margin-bottom:14px}
@@ -544,8 +548,11 @@ h2 em{font-style:normal;color:var(--accent-text)}
    Native <details>/<summary>: no JS, every answer in the DOM from first paint
    (indexable, readable with script off). Tokens only, no colour literals --
    site-seo-contract.test.ts E15 guards this block. */
-.faq-list{max-width:72ch;border-top:1px solid var(--border)}
-.faq-item{border-bottom:1px solid var(--border)}
+/* Opaque like .cell: the animated field must not run behind text people read. */
+.faq-list{max-width:80ch;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;
+  padding:0 clamp(16px,2vw,26px)}
+.faq-item + .faq-item{border-top:1px solid var(--border)}
+body > footer{background:var(--bg-primary)}
 .faq-item summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;
   align-items:baseline;gap:18px;padding:18px 0;font-size:16px;color:var(--text-primary)}
 .faq-item summary::-webkit-details-marker{display:none}
@@ -640,11 +647,11 @@ footer{border-top:1px solid var(--border);padding-block:30px}
       <span class="wm">pi-dashboard</span>
     </div>
     <nav>
-      <a href="#live">Live</a>
-      <a href="#control">Control</a>
-      <a href="#features">Features</a>
-      <a href="#google-accounts">Google</a>
+      <a href="#intro">About</a>
       <a href="#download">Download</a>
+      <a href="#memory">Memory</a>
+      <a href="#google-accounts">Google</a>
+      <a href="#features">Features</a>
       <a href="#install">Install</a>
     </nav>
     <!-- System / Light / Dark. Same three modes as the Astro site's toggle,
@@ -676,7 +683,7 @@ footer{border-top:1px solid var(--border);padding-block:30px}
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12.02c0 5.1 3.29 9.42 7.86 10.95.58.1.79-.25.79-.56v-2.1c-3.2.7-3.88-1.37-3.88-1.37-.53-1.35-1.29-1.71-1.29-1.71-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.78 2.71 1.27 3.37.97.1-.75.4-1.27.73-1.56-2.56-.29-5.25-1.29-5.25-5.75 0-1.27.45-2.3 1.19-3.12-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.19a11 11 0 0 1 5.79 0c2.2-1.5 3.17-1.19 3.17-1.19.63 1.59.23 2.77.12 3.06.74.82 1.19 1.85 1.19 3.12 0 4.47-2.7 5.45-5.27 5.74.41.36.78 1.07.78 2.16v3.2c0 .31.2.67.8.56A11.53 11.53 0 0 0 23.5 12.02C23.5 5.73 18.27.5 12 .5Z"/></svg>
       <span class="lbl">GitHub</span>
     </a>
-    <a class="btn btn-primary" href="#download">Install</a>
+    <a class="btn btn-primary" href="#download">Download</a>
   </div>
 </header>
 
@@ -687,14 +694,15 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   <div class="hero" data-field="hero">
     <div class="heroTop">
     <div class="copy">
-      <p class="eyebrow">Open source · self hosted</p>
-      <h1>Your coding agents, <em>visible</em> from anywhere.</h1>
+      <p class="eyebrow">Free desktop app · open source</p>
+      <h1>AI assistants that work <em>on your computer</em>.</h1>
       <p class="lede">
-        Every <a href="https://github.com/badlogic/pi-mono">pi coding agent</a> session mirrored to the browser as it runs. Read the transcript, answer the
-        prompt, kill the runaway, resume it from your phone. No screen sharing, no tmux gymnastics.
+        pi-dashboard is a desktop app for handing over real tasks, not just asking questions.
+        Describe what you need, watch the work happen, and step in whenever you want.
+        Built on the open-source <a href="https://github.com/badlogic/pi-mono">pi coding agent</a>.
       </p>
       <div class="cta">
-        <a class="btn btn-primary" href="#download">Get started</a>
+        <a class="btn btn-primary" href="#download">Download the app</a>
         <a class="btn btn-ghost" href="#live">See it live</a>
       </div>
     </div>
@@ -721,12 +729,125 @@ footer{border-top:1px solid var(--border);padding-block:30px}
     <!-- Not "Transport: WebSocket": how the bytes travel is an implementation
          detail no visitor is choosing on. The strip is four decision facts, so
          this slot answers the question a self-hosted tool actually gets asked. -->
-    <div class="spec"><span class="stat-k">Licence</span><div class="v">MIT · self-hosted</div></div>
+    <div class="spec"><span class="stat-k">Price</span><div class="v">Free · open source</div></div>
     <div class="spec"><span class="stat-k">Runs on</span><div class="v">macOS · Win · Linux</div></div>
-    <div class="spec"><span class="stat-k">Sign-in</span><div class="v">4 OAuth providers</div></div>
+    <div class="spec"><span class="stat-k">AI service</span><div class="v">Your choice</div></div>
     <div class="spec"><span class="stat-k">Interface</span><div class="v">EN · 简体中文 · Magyar</div></div>
   </div>
 </div>
+
+<!-- ============================ INTRO ============================
+     What the app is for, in plain words, before any developer feature. -->
+<section id="intro" data-field="control">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">What it does</p>
+      <h2>One app. Many assistants. <em>You stay in control.</em></h2>
+      <p class="p">Give an assistant a task. It plans the work, carries it out and shows you each step.</p>
+    </div>
+    <div class="grid">
+      <div class="cell">
+        <h3>Hand over real work</h3>
+        <p>Build websites and software, write documents, research a topic, analyse data, or get help with
+          email and calendar. Add-ons bring more, from 3D modelling to video editing.</p>
+      </div>
+      <div class="cell">
+        <h3>Run several tasks at once</h3>
+        <p>See at a glance which are working, finished or waiting for you. If an assistant needs a decision,
+          it asks. Away from your desk? Pair your phone and carry on from there.</p>
+      </div>
+      <div class="cell">
+        <h3>Keep your files at home</h3>
+        <p>Your projects stay on your computer. You choose the AI service, and only the parts the assistant
+          works with are sent to it. That service may charge for usage.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ DOWNLOAD ============================
+     Adapted from site/src/components/DownloadSection.astro. On the live site
+     the release line is fetched from the GitHub API at build time; here it is
+     a fixed illustrative release, since a mockup has no build step — the
+     numbers are shaped like real ones so the layout is judged at real width.
+     Band is OPAQUE: this is the block where the page stops asserting and
+     starts handing over files, so the depth behind it gets out of the way. -->
+<section class="band glass" id="download" data-field="control">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow mono">Download</p>
+      <h2>Get the desktop app. <em>No terminal required.</em></h2>
+      <p class="p">Pre-built installers for macOS, Linux and Windows. Bundles Node.js and
+        sets up everything else, so there is nothing to install first. You only need an account or key for an AI service.</p>
+    </div>
+
+    <div class="rel">
+      <span class="tag"><span class="dot dot-idle"></span>Latest</span>
+      <span class="ver" data-rel-tag>v0.13.0</span>
+      <span class="when" data-rel-date>Released 26 Dec 2026</span>
+      <span class="links">
+        <a data-rel-notes href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/tag/v0.13.0">Release notes ↗</a>
+        <a href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases">All releases ↗</a>
+      </span>
+    </div>
+
+    <div class="grid">
+      <div class="cell">
+        <div class="plat">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.5c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.1 1.2 9.5.8 1.2 1.8 2.5 3 2.4 1.2-.1 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.6-3.8zM14.1 5.3c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.5 2.9-1.3z"/></svg>
+          <span class="nm">macOS</span>
+        </div>
+        <!-- Both architectures are promoted, as on the live site: asking a Mac
+             user to work out which chip they have is the classic download-page
+             failure, and "universal" builds double the bytes. -->
+        <a class="dl dl-1" data-asset="mac-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-arm64.dmg"><span>Apple Silicon · DMG</span><span class="sz">297.3 MB</span></a>
+        <a class="dl dl-2" data-asset="mac-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-x64.dmg"><span>Intel · DMG</span><span class="sz">311.4 MB</span></a>
+      </div>
+
+      <div class="cell">
+        <div class="plat">
+          <!-- Tux, drawn rather than borrowed: the site's one-path silhouette
+               loses the beak, the feet and the white belly at 22px and reads as
+               a ghost. Penguin needs four parts to be a penguin — body, white
+               front, beak, feet. The belly is a CONSTANT light, not the page
+               background: filling it with --bg-primary reads as a hole punched
+               through the bird in dark theme, where Tux's belly is meant to be
+               the brightest part. Beak and feet carry the only warm colour. -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6.3 21c-.6-1.2.1-2.4.5-3.4.4-1 .2-1.9.2-3.4 0-2.6.6-4.4 1.5-5.6V6.1a3.5 3.5 0 1 1 7 0v2.5c.9 1.2 1.5 3 1.5 5.6 0 1.5-.2 2.4.2 3.4.4 1 1.1 2.2.5 3.4Z" fill="currentColor"/>
+            <path d="M12 10.4c1.7 0 3 1.9 3 4.7 0 1.6-.3 3-.7 4a2.6 2.6 0 0 1-4.6 0c-.4-1-.7-2.4-.7-4 0-2.8 1.3-4.7 3-4.7Z" fill="#f3f4f6"/>
+            <circle cx="10.5" cy="6" r=".85" fill="#f3f4f6"/>
+            <circle cx="13.5" cy="6" r=".85" fill="#f3f4f6"/>
+            <path d="M12 6.7c.8 0 1.4.5 1.4 1s-.6 1-1.4 1-1.4-.5-1.4-1 .6-1 1.4-1Z" fill="#e0a63c"/>
+            <path d="M8.6 21c-.5 0-2.3.7-2.3 1.4 0 .4 1 .6 2.3.6s2.2-.3 2.2-.8-.8-1.2-2.2-1.2ZM15.4 21c1.4 0 2.3.7 2.3 1.4 0 .4-1 .6-2.3.6s-2.2-.3-2.2-.8.8-1.2 2.2-1.2Z" fill="#e0a63c"/>
+          </svg>
+          <span class="nm">Linux</span>
+        </div>
+        <a class="dl dl-1" data-asset="linux-appimage-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-x64.AppImage"><span>AppImage · x64</span><span class="sz">283.4 MB</span></a>
+        <ul class="alt">
+          <li><a data-asset="linux-appimage-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-arm64.AppImage"><span>AppImage (arm64)</span><span>281.2 MB</span></a></li>
+          <li><a data-asset="linux-deb-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/pi-dashboard_0.13.0_amd64.deb"><span>.deb (x64)</span><span>212.6 MB</span></a></li>
+          <li><a data-asset="linux-deb-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/pi-dashboard_0.13.0_arm64.deb"><span>.deb (arm64)</span><span>202.3 MB</span></a></li>
+        </ul>
+      </div>
+
+      <div class="cell">
+        <div class="plat">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l8-1.1v8.1H3zm0 13l8 1.1v-8H3zm9 1.3l10 1.4v-9.7H12zm0-16l10-1.4v9.7H12z"/></svg>
+          <span class="nm">Windows</span>
+        </div>
+        <a class="dl dl-1" data-asset="win-exe-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-Setup-0.13.0-x64.exe"><span>Installer · EXE</span><span class="sz">281.6 MB</span></a>
+        <ul class="alt">
+          <li><a data-asset="win-exe-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-Setup-0.13.0-arm64.exe"><span>Installer (arm64)</span><span>272.2 MB</span></a></li>
+          <li><a data-asset="win-zip-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-win32-x64.zip"><span>ZIP (x64)</span><span>385.6 MB</span></a></li>
+          <li><a data-asset="win-zip-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-win32-arm64.zip"><span>ZIP (arm64)</span><span>382.9 MB</span></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="foot-note">Developer, or running it on a server? <a href="#install">See the pi package and npm options.</a></p>
+  </div>
+</section>
 
 <!-- ============================ CONTROL ============================ -->
 <section id="control" data-field="control">
@@ -769,9 +890,48 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   </div>
 </section>
 
+<!-- ============================ MEMORY ============================
+     kb search + Self-Improvement Memory, by benefit, not by name.
+     Facts: docs-site knowledge-base, kb-sources, self-improvement-memory. -->
+<section id="memory" data-field="features">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Memory</p>
+      <h2>Explain it once. <em>Not every time.</em></h2>
+      <p class="p">A new conversation normally starts from zero. pi-dashboard gives your assistants two kinds
+        of memory they can come back to. Both are free add-ons you install in the app, under Settings → Add-ons.</p>
+    </div>
+    <div class="grid g2">
+      <div class="cell">
+        <span class="stat-k">Knowledge base</span>
+        <h3>It looks things up in your notes</h3>
+        <p>Choose the folders of notes and guides (Markdown files) your assistants may search. When a question comes up, they find the matching
+          passage instead of guessing or reading every file.</p>
+        <ul class="why">
+          <li>Answers based on what you wrote down</li>
+          <li>Less repeating yourself in every new task</li>
+          <li>The search index stays on your computer</li>
+        </ul>
+      </div>
+      <div class="cell">
+        <span class="stat-k">Self-improvement memory</span>
+        <h3>It remembers which fixes worked</h3>
+        <p>When an assistant changes its own instructions, it can note what went wrong, what it changed and
+          what should improve. Later assistants read those notes before they change the same things.</p>
+        <ul class="why">
+          <li>Less chance of repeating a fix that failed</li>
+          <li>You see every note and say whether it worked</li>
+          <li>Notes based on web pages wait for your approval</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============================ FEATURES ============================ -->
 <section id="features" data-field="features">
   <div class="wrap">
+    <p class="eyebrow">For developers</p>
     <h2 style="max-width:20ch">Not a viewer. The <em>whole workbench</em>.</h2>
     <div class="grid" style="margin-top:44px">
       <div class="cell">
@@ -962,90 +1122,6 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   </div>
 </section>
 
-<!-- ============================ DOWNLOAD ============================
-     Adapted from site/src/components/DownloadSection.astro. On the live site
-     the release line is fetched from the GitHub API at build time; here it is
-     a fixed illustrative release, since a mockup has no build step — the
-     numbers are shaped like real ones so the layout is judged at real width.
-     Band is OPAQUE: this is the block where the page stops asserting and
-     starts handing over files, so the depth behind it gets out of the way. -->
-<section class="band glass" id="download" data-field="control">
-  <div class="wrap">
-    <div class="head">
-      <p class="eyebrow mono">Download</p>
-      <h2>Get the desktop app. <em>No terminal required.</em></h2>
-      <p class="p">Pre-built installers for macOS, Linux and Windows. Bundles Node.js and
-        auto-installs pi + OpenSpec — you don't need any prerequisites.</p>
-    </div>
-
-    <div class="rel">
-      <span class="tag"><span class="dot dot-idle"></span>Latest</span>
-      <span class="ver" data-rel-tag>v0.13.0</span>
-      <span class="when" data-rel-date>Released 26 Dec 2026</span>
-      <span class="links">
-        <a data-rel-notes href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/tag/v0.13.0">Release notes ↗</a>
-        <a href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases">All releases ↗</a>
-      </span>
-    </div>
-
-    <div class="grid">
-      <div class="cell">
-        <div class="plat">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.5c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.1 1.2 9.5.8 1.2 1.8 2.5 3 2.4 1.2-.1 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.6-3.8zM14.1 5.3c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.5 2.9-1.3z"/></svg>
-          <span class="nm">macOS</span>
-        </div>
-        <!-- Both architectures are promoted, as on the live site: asking a Mac
-             user to work out which chip they have is the classic download-page
-             failure, and "universal" builds double the bytes. -->
-        <a class="dl dl-1" data-asset="mac-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-arm64.dmg"><span>Apple Silicon · DMG</span><span class="sz">297.3 MB</span></a>
-        <a class="dl dl-2" data-asset="mac-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-x64.dmg"><span>Intel · DMG</span><span class="sz">311.4 MB</span></a>
-      </div>
-
-      <div class="cell">
-        <div class="plat">
-          <!-- Tux, drawn rather than borrowed: the site's one-path silhouette
-               loses the beak, the feet and the white belly at 22px and reads as
-               a ghost. Penguin needs four parts to be a penguin — body, white
-               front, beak, feet. The belly is a CONSTANT light, not the page
-               background: filling it with --bg-primary reads as a hole punched
-               through the bird in dark theme, where Tux's belly is meant to be
-               the brightest part. Beak and feet carry the only warm colour. -->
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.3 21c-.6-1.2.1-2.4.5-3.4.4-1 .2-1.9.2-3.4 0-2.6.6-4.4 1.5-5.6V6.1a3.5 3.5 0 1 1 7 0v2.5c.9 1.2 1.5 3 1.5 5.6 0 1.5-.2 2.4.2 3.4.4 1 1.1 2.2.5 3.4Z" fill="currentColor"/>
-            <path d="M12 10.4c1.7 0 3 1.9 3 4.7 0 1.6-.3 3-.7 4a2.6 2.6 0 0 1-4.6 0c-.4-1-.7-2.4-.7-4 0-2.8 1.3-4.7 3-4.7Z" fill="#f3f4f6"/>
-            <circle cx="10.5" cy="6" r=".85" fill="#f3f4f6"/>
-            <circle cx="13.5" cy="6" r=".85" fill="#f3f4f6"/>
-            <path d="M12 6.7c.8 0 1.4.5 1.4 1s-.6 1-1.4 1-1.4-.5-1.4-1 .6-1 1.4-1Z" fill="#e0a63c"/>
-            <path d="M8.6 21c-.5 0-2.3.7-2.3 1.4 0 .4 1 .6 2.3.6s2.2-.3 2.2-.8-.8-1.2-2.2-1.2ZM15.4 21c1.4 0 2.3.7 2.3 1.4 0 .4-1 .6-2.3.6s-2.2-.3-2.2-.8.8-1.2 2.2-1.2Z" fill="#e0a63c"/>
-          </svg>
-          <span class="nm">Linux</span>
-        </div>
-        <a class="dl dl-1" data-asset="linux-appimage-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-x64.AppImage"><span>AppImage · x64</span><span class="sz">283.4 MB</span></a>
-        <ul class="alt">
-          <li><a data-asset="linux-appimage-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-arm64.AppImage"><span>AppImage (arm64)</span><span>281.2 MB</span></a></li>
-          <li><a data-asset="linux-deb-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/pi-dashboard_0.13.0_amd64.deb"><span>.deb (x64)</span><span>212.6 MB</span></a></li>
-          <li><a data-asset="linux-deb-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/pi-dashboard_0.13.0_arm64.deb"><span>.deb (arm64)</span><span>202.3 MB</span></a></li>
-        </ul>
-      </div>
-
-      <div class="cell">
-        <div class="plat">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l8-1.1v8.1H3zm0 13l8 1.1v-8H3zm9 1.3l10 1.4v-9.7H12zm0-16l10-1.4v9.7H12z"/></svg>
-          <span class="nm">Windows</span>
-        </div>
-        <a class="dl dl-1" data-asset="win-exe-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-Setup-0.13.0-x64.exe"><span>Installer · EXE</span><span class="sz">281.6 MB</span></a>
-        <ul class="alt">
-          <li><a data-asset="win-exe-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-Setup-0.13.0-arm64.exe"><span>Installer (arm64)</span><span>272.2 MB</span></a></li>
-          <li><a data-asset="win-zip-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-win32-x64.zip"><span>ZIP (x64)</span><span>385.6 MB</span></a></li>
-          <li><a data-asset="win-zip-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-win32-arm64.zip"><span>ZIP (arm64)</span><span>382.9 MB</span></a></li>
-        </ul>
-      </div>
-    </div>
-
-    <p class="foot-note">Prefer a CLI install? <a href="#install">pi package and npm options below.</a></p>
-  </div>
-</section>
-
 <!-- ============================ INSTALL ============================
      Adapted from site/src/components/GetStartedSection.astro + InstallTabs.tsx
      (Preact → ~20 lines of vanilla, since a mockup ships no framework). Tabs
@@ -1055,12 +1131,13 @@ footer{border-top:1px solid var(--border);padding-block:30px}
   <div class="wrap">
     <div class="head">
       <p class="eyebrow mono">Get started</p>
-      <h2>Three ways in. <em>All easy.</em></h2>
-      <p class="p">Pick whichever fits your workflow. You can always switch later.</p>
+      <h2>Desktop app first. <em>Or run it your way.</em></h2>
+      <p class="p">Most people only need the desktop app. The pi package and npm routes are for developers and
+        servers; there you use pi-dashboard in a browser.</p>
     </div>
 
     <div class="tabs" role="tablist" aria-label="Install methods">
-      <button class="tab" role="tab" id="tab-electron" aria-controls="panel-electron" aria-selected="true">Electron app</button>
+      <button class="tab" role="tab" id="tab-electron" aria-controls="panel-electron" aria-selected="true">Desktop app</button>
       <button class="tab" role="tab" id="tab-pi" aria-controls="panel-pi" aria-selected="false">pi package</button>
       <button class="tab" role="tab" id="tab-npm" aria-controls="panel-npm" aria-selected="false">npm (CLI)</button>
     </div>
@@ -1077,17 +1154,14 @@ footer{border-top:1px solid var(--border);padding-block:30px}
 # Windows  — .exe (installer) / .zip</pre>
       </div>
       <p class="note">Bundles Node.js, auto-installs pi + openspec. System tray integration.
-        Builds are not yet code-signed — see the unblocking notes below.</p>
+        The macOS app is signed and notarized; the Windows builds are not yet signed, see below.</p>
       <div class="unsigned">
         <h4>First-run unblocking</h4>
         <p><b>Windows:</b> SmartScreen warns on first launch. Either <i>More info → Run anyway</i>,
           or right-click the downloaded <code>.exe</code> / <code>.zip</code> → <i>Properties</i> →
           tick <i>Unblock</i> → <i>OK</i> before running. For ZIPs, unblock the archive before extracting.</p>
-        <p><b>macOS:</b> the DMGs are not yet notarized. Either right-click <i>PI-Dashboard.app</i> →
-          <i>Open</i> the first time, or clear the quarantine attribute:</p>
-<pre>xattr -cr /Applications/PI-Dashboard.app</pre>
-        <p>If you see <code>No such xattr: com.apple.quarantine</code> from an older
-          <code>xattr -d</code> command, that's harmless — the attribute was never set. Just launch the app.</p>
+        <p><b>macOS:</b> signed and notarized by Apple since 0.13.0. Confirm the usual "downloaded from the
+          Internet" question once.</p>
       </div>
     </div>
 
@@ -1114,7 +1188,7 @@ pi-dashboard start
 # or in dev mode:
 pi-dashboard start --dev</pre>
       </div>
-      <p class="note">Requires Node.js 20+ and a working pi installation.</p>
+      <p class="note">Requires Node.js 26 and a working pi installation.</p>
     </div>
   </div>
 </section>
@@ -1140,18 +1214,19 @@ pi-dashboard start --dev</pre>
       </details>
 
       <details class="faq-item">
-        <!-- source: #download "Bundles Node.js and auto-installs pi + OpenSpec"; #install pi package panel "Already using pi?"; #install npm panel "Requires Node.js 20+ and a working pi installation." -->
+        <!-- source: #download "Bundles Node.js and auto-installs pi + OpenSpec"; #install pi package panel "Already using pi?"; #install npm panel "Requires Node.js 26 and a working pi installation." -->
         <summary>Do I need to install pi first?</summary>
         <p>It depends on the route. The desktop app bundles Node.js and installs pi for you. The pi package
-          route runs inside pi, so pi is already there. The npm route needs Node.js 20+ and a working pi
+          route runs inside pi, so pi is already there. The npm route needs Node.js 26 and a working pi
           installation. All three are under <a href="#install">Get started</a>.</p>
       </details>
 
       <details class="faq-item">
-        <!-- source: README.md MIT licence badge; spec strip "MIT · self-hosted"; hero eyebrow "Open source · self hosted" -->
+        <!-- source: README.md MIT licence badge; spec strip "Free · open source"; #intro "Keep your files at home" -->
         <summary>Is it free, and where does my data go?</summary>
-        <p>It is open source under the MIT licence and self-hosted: the dashboard runs on your own
-          machine, next to your pi sessions.</p>
+        <p>It's free and open source under the MIT licence. The app and your projects stay on your own
+          computer. The parts an assistant works with are sent to the AI service you choose, and that
+          service may charge for usage.</p>
       </details>
 
       <details class="faq-item">
@@ -1169,12 +1244,11 @@ pi-dashboard start --dev</pre>
       </details>
 
       <details class="faq-item">
-        <!-- source: #install Electron panel "First-run unblocking" (SmartScreen, notarization, xattr -cr) -->
-        <summary>macOS or Windows blocks the app on first launch. What do I do?</summary>
-        <p>The builds are not yet code-signed. On Windows, SmartScreen warns on first launch: choose
-          <i>More info → Run anyway</i>. On macOS, right-click the app and choose <i>Open</i>, or run
-          <code>xattr -cr /Applications/PI-Dashboard.app</code>. Full steps are in the
-          <a href="#install">install notes</a>.</p>
+        <!-- source: #install Electron panel "First-run unblocking" (SmartScreen, macOS notarization since 0.13.0) -->
+        <summary>Windows blocks the app on first launch. What do I do?</summary>
+        <p>The Windows builds are not yet code-signed, so SmartScreen warns on first launch: choose
+          <i>More info → Run anyway</i>. The macOS app is signed and notarized since 0.13.0. Full steps are in
+          the <a href="#install">install notes</a>.</p>
       </details>
     </div>
   </div>
