@@ -1,0 +1,9 @@
+blocked_by:
+  - change: bump-runtime-security-advisories
+    reason: lands on the refreshed lockfile and overrides
+not_blocked_by: []
+related:
+  - change: upgrade-media-libs
+    reason: handed over the three bump and its spike evidence; both edit packages/deck3d/package.json, and its opentype.js 2 adds 10.6 KB to the same deck size budget
+  - change: upgrade-mermaid-13
+    reason: both edit packages/deck3d/package.json and can move deck3d fixtures

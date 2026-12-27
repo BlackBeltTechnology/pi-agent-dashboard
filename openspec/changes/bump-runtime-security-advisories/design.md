@@ -65,17 +65,17 @@ scratch worktree at `develop` HEAD (2026-12-24), pnpm 11.15.1:
 
 - **Context:** the vulnerable copies sit under dependencies we do not control:
   - pi-ai > `@google/genai` > `@modelcontextprotocol/sdk` > express
-    (`proxy-addr`, `body-parser`)
+    (`proxy-addr`, `body-parser`). genai declares the SDK as an optional peer
+    and imports only its types.
   - `@fission-ai/openspec` (`cross-spawn` 7.0.6)
   - `glob` > `minimatch` (`brace-expansion` 1.1.18)
 - **Choice:** one `pnpm-workspace.yaml` `overrides` entry per vulnerable
-  transitive copy whose fix is inside its parent's range. The final list
-  comes from the audit after D1, not from this seed. The key is bounded on
-  both sides inside one major, so other majors are never rewritten. Seed
-  from the scratch run:
-  - `"proxy-addr@>=2 <2.0.8"`
-  - `"body-parser@>=2 <2.4.0"`
-  - `"@modelcontextprotocol/sdk@>=1 <1.32.0"`
+  transitive copy whose fix is inside its parent's range, plus the one exception
+  below. The final list comes from the audit after D1, not from this seed. The
+  key is bounded on both sides inside one major, so other majors are never
+  rewritten. Seed from the scratch run:
+  - `"@modelcontextprotocol/sdk@>=1 <1.32.0"` (removes the SDK, `express`,
+    `proxy-addr` and `body-parser` from the lockfile)
   - `"brace-expansion@>=1 <1.1.21"` and `"brace-expansion@>=2 <2.1.7"`
     (targets = newest patch of each line past the moderate fix too)
   - `"cross-spawn@>=6 <6.0.10"` (`appdmg` > `execa ^6`) and
@@ -86,8 +86,13 @@ scratch worktree at `develop` HEAD (2026-12-24), pnpm 11.15.1:
     condition. Most of these copies are already in range of their parents,
     so the condition is "drop when a lockfile regenerated without the
     override still resolves ≥ the fixed version". The real cause is that
-    pnpm does not re-resolve transitive copies. `cross-spawn`'s condition is
-    `upgrade-openspec-cli-2` (exact pin in `@fission-ai/openspec@1.14.3`).
+    pnpm does not re-resolve transitive copies.
+- **Exception, `cross-spawn` 7:** `@fission-ai/openspec@1.14.3` pins exactly
+  7.0.6, so the fix (7.1.1) is outside its range. The override goes there anyway,
+  because 7.1 is a minor of the same major. Task 2.1 runs the OpenSpec CLI against
+  it. It works for pnpm only; npm installs keep 7.0.6 (D7). Removal condition:
+  `upgrade-openspec-cli-2`. Any other fix outside a parent's range goes to an
+  owner change, not to an override.
 - **Rejected:**
   - Unbounded overrides (`proxy-addr: 2.0.8`): they would also pin future
     majors.
@@ -99,7 +104,10 @@ scratch worktree at `develop` HEAD (2026-12-24), pnpm 11.15.1:
 ### D3 — Explicit pins: edit the manifest, keep exact pins exact
 
 Playwright stays exact per `playwright-e2e-qa`. `mailparser` stays exact
-(3.15.9).
+(3.15.14, owner decision 2026-12-27). From 3.15.11 it bundles its HTML packages
+with the fixed `domutils`. No pnpm override is needed, and npm installs get the
+fix too. `pnpm audit` cannot see an advisory in the bundled code, so keep the pin
+current.
 
 ### D4 — Remove `ansi-to-react`
 
@@ -124,8 +132,11 @@ command to its class, and update the version in the comment.
   next refresh change re-triages.
 - A GHSA shared by several copies gets one row (the checker rule). Its
   class follows the most exposed copy and the reason lists every path.
-- npm-channel rows (D7) sit in an undiffed section, like the URL-tarball
-  rows. The checker requires their link and owner but does not diff them.
+- npm-channel rows (D7) sit under the heading "npm channel (undiffed, like
+  URL-tarball rows)". The checker (`check-advisory-triage.mjs:86`) treats a
+  section as undiffed only when its heading contains "URL-tarball"; it then
+  checks the link but not the owner. Task 5.2 checks the owner. No checker
+  change is needed.
 
 ### D7 — The npm channel is triaged by reasoning, audited after release
 
@@ -135,8 +146,13 @@ command to its class, and update the version in the comment.
 - npm channels resolve fresh, so in-range fixes land without overrides;
   exact-pinned transitives do not. Those are listed now: `cross-spawn`
   7.0.6 via `@fission-ai/openspec@1.14.3` → `upgrade-openspec-cli-2`.
-- After the next release, `npm audit --package-lock-only` runs against the
-  published `runtime-lock.json` (manual post-merge task).
+- After the next release, the published `runtime-lock.json` is copied to an empty
+  directory as `package-lock.json` and `npm audit --package-lock-only` runs there
+  (manual post-merge task). Under its own name npm fails with `ENOLOCK`; renamed,
+  the audit of 0.13.0 worked without a `package.json` (1178 packages).
+- Released desktop apps install from the same lock (`release_lock` in
+  `_electron-build.yml`), so that audit covers them. The floating install is used
+  only by on-demand and e2e builds. It is never released and stays unaudited.
 
 ### D8 (durable) — Playwright resolution follows the root pin
 
@@ -146,14 +162,23 @@ command to its class, and update the version in the comment.
 - Without it, every lockfile refresh can move the caret consumers'
   `playwright` and hoist a second browser revision.
 
+### D9 — Mockup-loop `vite` peer: only fixed versions
+
+- **Choice:** `>=6.4.6 <7.0.0 || >=7.3.8 <8.0.0 || >=8.1.7 <8.2.0 || >=8.2.5 <8.3.0 || >=8.3.7`.
+  It leaves out every range listed in GHSA-p4f5-76q4-ffq7. All of 5.x is affected.
+- **Rejected:**
+  - An open `>=7.3.8`: it admits affected Vite 8 releases.
+  - A bound at `<8`: today's range already allows Vite 8, so projects on a fixed
+    Vite 8 would get a peer conflict on install.
+- `upgrade-build-toolchain` narrows this to 8.4 and later for its own reasons.
+
 ## Risks / Trade-offs
 
 - [Fastify 5.12.1 → 5.12.10 changes hook or route edge cases] → full vitest
   run plus docker E2E smoke, focused on the auth guard, CORS and rate-limit
   suites.
-- [`@modelcontextprotocol/sdk` 1.30 → 1.32 under pi-ai] → minor bump of a
-  surface the dashboard does not exercise (accepted in B26r). Run the bridge
-  and model-proxy suites.
+- [`@modelcontextprotocol/sdk` leaves the lockfile] → genai imports only its
+  types. Run the bridge and model-proxy suites.
 - [Biome 2.6 adds rules] → run whole-repo `pnpm exec biome lint .` (the CI
   Tier A gate, `ci.yml:247`), not `quality:changed`. Fix or ratchet new
   error-tier findings in this change, or keep biome at 2.5.11 and record
@@ -185,6 +210,11 @@ hoisted-layout lesson, they check for stale nested orphans
   advisories published after the snapshot.
 - Playwright coherence test (new, `packages/shared/src/__tests__/`): catches
   an override that differs from the root pin.
+- A child process that parses one `.eml` through `lib/eml.ts`, killed from outside
+  after 30 seconds: catches a parser that blocks the event loop, which a timer in
+  the same process cannot. Measured with a 600 KB `To:` header: under 0.1 s on
+  mailparser 3.15.14. On 3.9.14, 390 KB takes 57 s and the time grows with the
+  square of the size.
 - `scripts/verify-lockfile-versions.mjs`: catches workspace cross-ref drift
   in the lockfile.
 - The CI build-warning gate (`ci.yml:253-266` grep set): catches regressed

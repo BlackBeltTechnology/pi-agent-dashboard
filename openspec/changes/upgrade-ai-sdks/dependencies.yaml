@@ -1,5 +1,21 @@
 blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
+    reason: this change removes the @modelcontextprotocol/sdk override that change adds, and lands on its refreshed lockfile
 not_blocked_by: []
-related: []
+related:
+  - change: upgrade-server-libs
+    reason: both edit packages/server/package.json dependencies and pnpm-lock.yaml
+  - change: upgrade-openspec-cli-2
+    reason: both edit packages/server/package.json and pnpm-workspace.yaml overrides (cross-spawn)
+  - change: upgrade-media-libs
+    reason: both regenerate pnpm-lock.yaml and edit packages/server/package.json
+  - change: migrate-pi-veo-model
+    reason: takes over the @google/genai 3.x bump from this change; both regenerate pnpm-lock.yaml
+  - change: fix-acp-config-option-id
+    reason: fixes the ACP v1 bug found while planning this change; both touch the ACP code and its AGENTS.md rows
+  - change: upgrade-mermaid-13
+    reason: both edit the overrides in pnpm-workspace.yaml and their docs row
+  - change: upgrade-electron-45
+    reason: both edit the overrides in pnpm-workspace.yaml and regenerate pnpm-lock.yaml
+  - change: refresh-docker-ci-pins
+    reason: both add rows to packages/shared/src/AGENTS.md, which is near its size cap; both regenerate pnpm-lock.yaml

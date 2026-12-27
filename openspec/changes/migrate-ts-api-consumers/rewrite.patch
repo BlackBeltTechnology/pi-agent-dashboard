@@ -1,0 +1,1105 @@
+--- a/scripts/host-api-surface.mjs
++++ b/scripts/host-api-surface.mjs
+@@ -30,7 +30,8 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+-import ts from "typescript";
++import { isIdentifier, isInterfaceDeclaration, isVariableStatement } from "typescript/ast";
++import { API, JsxEmit, ModuleKind, ModuleResolutionKind, ScriptTarget, SymbolFlags, TypeFlags, TypeFormatFlags } from "typescript/sync";
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+ const RUNTIME_DIR = "packages/dashboard-plugin-runtime";
+@@ -95,10 +96,10 @@
+ // ── TypeScript checker ────────────────────────────────────────────────────
+ 
+ const OPTIONS = {
+-  target: ts.ScriptTarget.ES2022,
+-  module: ts.ModuleKind.ESNext,
+-  moduleResolution: ts.ModuleResolutionKind.Bundler,
+-  jsx: ts.JsxEmit.ReactJSX,
++  target: ScriptTarget.ES2022,
++  module: ModuleKind.ESNext,
++  moduleResolution: ModuleResolutionKind.Bundler,
++  jsx: JsxEmit.ReactJSX,
+   skipLibCheck: true,
+   noEmit: true,
+   strict: true,
+@@ -115,14 +116,14 @@
+     p(`${SHARED_DP}/manifest-types.ts`),
+   ];
+   const options = { ...OPTIONS, paths: { [`${SCOPE}/pi-dashboard-shared/*`]: [p("packages/shared/src/*")] } };
+-  const program = ts.createProgram(files, options);
+-  return { program, checker: program.getTypeChecker(), files };
++  const program = new API().createProgram(files, options);
++  return { program, checker: program.getProject().checker, files };
+ }
+ 
+-const FMT = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
++const FMT = TypeFormatFlags.NoTruncation | TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
+ 
+ function isExternal(type, program) {
+-  const decl = type.symbol?.declarations?.[0] ?? type.aliasSymbol?.declarations?.[0];
++  const decl = (type.getSymbol()?.declarations?.[0] ?? type.getAliasSymbol()?.declarations?.[0])?.resolve(program.getProject());
+   if (!decl) return false;
+   const sf = decl.getSourceFile();
+   return program.isSourceFileDefaultLibrary(sf) || sf.fileName.includes("/node_modules/");
+@@ -130,9 +131,9 @@
+ 
+ /** Object types whose members belong to the plugin contract: declared in shared/dashboard-plugin, or anonymous. */
+ function isContractObject(type) {
+-  const name = type.symbol?.name;
++  const name = type.getSymbol()?.name;
+   if (name === "__type" || name === "__object") return true;
+-  const file = type.symbol?.declarations?.[0]?.getSourceFile().fileName ?? "";
++  const file = type.getSymbol()?.declarations?.[0]?.path ?? "";
+   return file.includes("/shared/src/dashboard-plugin/");
+ }
+ 
+@@ -141,32 +142,32 @@
+ function printMember(ctx, sym, depth, seen) {
+   const { checker } = ctx;
+   const decl = sym.valueDeclaration ?? sym.declarations?.[0];
+-  const t = decl ? checker.getTypeOfSymbolAtLocation(sym, decl) : checker.getDeclaredTypeOfSymbol(sym);
+-  const optional = sym.flags & ts.SymbolFlags.Optional ? "?" : "";
++  const t = decl ? checker.getTypeOfSymbol(sym) : checker.getDeclaredTypeOfSymbol(sym);
++  const optional = sym.flags & SymbolFlags.Optional ? "?" : "";
+   return `${JSON.stringify(sym.name).slice(1, -1)}${optional}: ${printShape(ctx, t, depth + 1, seen)}`;
+ }
+ 
+ /** Print a type, expanding contract object shapes (depth-limited, cycle-safe) so member changes show up. */
+ function printShape(ctx, type, depth = 0, seen = new Set()) {
+   const { checker, program, anchor } = ctx;
+-  const name = () => checker.typeToString(type, anchor, FMT).replace(/import\("[^"]*\/(packages\/[^"]*)"\)\./g, "");
++  const name = () => checker.typeToString(type, anchor, FMT).replace(/import\("[^"]*\/(packages\/[^"]*)"\)\./g, "").replace(/\bReact\./g, "");
+   if (depth > 4) return name();
+-  const aliasProps = COMPONENT_ALIASES.has(type.aliasSymbol?.name) ? type.aliasTypeArguments?.[0] : undefined;
++  const aliasProps = COMPONENT_ALIASES.has(type.getAliasSymbol()?.name) ? type.getAliasTypeArguments()[0] : undefined;
+   if (aliasProps) return `component<${printShape(ctx, aliasProps, depth + 1, seen)}>`;
+-  if (type.isUnion()) {
+-    if (type.types.every((t) => t.flags & ts.TypeFlags.BooleanLiteral)) return "boolean";
+-    return [...new Set(type.types.map((t) => printShape(ctx, t, depth + 1, seen)))].sort().join(" | ");
++  if (type.isUnionType()) {
++    if (type.getTypes().every((t) => t.flags & TypeFlags.BooleanLiteral)) return "boolean";
++    return [...new Set(type.getTypes().map((t) => printShape(ctx, t, depth + 1, seen)))].sort().join(" | ");
+   }
+-  if (type.isIntersection()) return type.types.map((t) => printShape(ctx, t, depth + 1, seen)).join(" & ");
++  if (type.isIntersectionType()) return type.getTypes().map((t) => printShape(ctx, t, depth + 1, seen)).join(" & ");
+   if (checker.isArrayType(type)) return `${printShape(ctx, checker.getTypeArguments(type)[0], depth + 1, seen)}[]`;
+-  const expandable = type.flags & ts.TypeFlags.Object && !isExternal(type, program) && isContractObject(type);
++  const expandable = type.flags & TypeFlags.Object && !isExternal(type, program) && isContractObject(type);
+   const opaqueFn = type.getCallSignatures().length > 0 && type.getProperties().length === 0;
+-  const id = type.id ?? type.symbol;
++  const id = type.id;
+   if (!expandable || opaqueFn || seen.has(id)) return name();
+   const next = new Set(seen).add(id);
+   const members = type
+     .getProperties()
+-    .sort((x, y) => x.name.localeCompare(y.name))
++    .toSorted((x, y) => x.name.localeCompare(y.name))
+     .map((sym) => printMember(ctx, sym, depth, next));
+   return `{ ${members.join("; ")} }`;
+ }
+@@ -182,21 +183,20 @@
+ 
+ function interfaceMembers(ctx, sf, ifaceName) {
+   const { checker } = ctx;
+-  const decl = sf.statements.find((n) => ts.isInterfaceDeclaration(n) && n.name.text === ifaceName);
++  const decl = sf.statements.find((n) => isInterfaceDeclaration(n) && n.name.text === ifaceName);
+   if (!decl) throw new Error(`${sf.fileName}: interface ${ifaceName} not found`);
+   const type = checker.getTypeAtLocation(decl.name);
+   const out = {};
+-  for (const s of type.getProperties().sort((a, b) => a.name.localeCompare(b.name))) {
+-    const d = s.valueDeclaration ?? s.declarations?.[0];
+-    out[s.name] = `${s.flags & ts.SymbolFlags.Optional ? "?" : ""}${printShape(ctx, checker.getTypeOfSymbolAtLocation(s, d))}`;
++  for (const s of type.getProperties().toSorted((a, b) => a.name.localeCompare(b.name))) {
++    out[s.name] = `${s.flags & SymbolFlags.Optional ? "?" : ""}${printShape(ctx, checker.getTypeOfSymbol(s))}`;
+   }
+   return out;
+ }
+ 
+ function findConstDeclaration(sf, constName) {
+   for (const st of sf.statements) {
+-    if (!ts.isVariableStatement(st)) continue;
+-    const hit = st.declarationList.declarations.find((d) => ts.isIdentifier(d.name) && d.name.text === constName);
++    if (!isVariableStatement(st)) continue;
++    const hit = st.declarationList.declarations.find((d) => isIdentifier(d.name) && d.name.text === constName);
+     if (hit) return hit;
+   }
+   throw new Error(`${sf.fileName}: const ${constName} not found`);
+@@ -207,8 +207,8 @@
+   const decl = findConstDeclaration(sf, constName);
+   const out = {};
+   for (const s of checker.getTypeAtLocation(decl.name).getProperties()) {
+-    const t = checker.getTypeOfSymbolAtLocation(s, s.valueDeclaration);
+-    out[s.name] = t.isStringLiteral() ? t.value : checker.typeToString(t);
++    const t = checker.getTypeOfSymbol(s);
++    out[s.name] = t.isStringLiteralType() ? t.value : checker.typeToString(t);
+   }
+   return Object.fromEntries(Object.entries(out).sort(([x], [y]) => x.localeCompare(y)));
+ }
+--- a/scripts/check-client-sinks.mjs
++++ b/scripts/check-client-sinks.mjs
+@@ -43,7 +43,9 @@
+  */
+ import { existsSync, readdirSync, readFileSync } from "node:fs";
+ import { join, relative, resolve, sep } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "./lib/parse-source.mjs";
++
+ 
+ export const REPO_ROOT = resolve(import.meta.dirname, "..");
+ 
+@@ -176,7 +178,7 @@
+           hit("html", "policy-helper-import", `${imported} is a wrap-only policy helper; only its owning module may import it`, spec);
+       }
+     }
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   return hits;
+@@ -194,7 +196,7 @@
+     const file = relative(root, abs).split(sep).join("/");
+     if (FILE_ALLOWLIST.has(file)) continue;
+     const text = readFileSync(abs, "utf8");
+-    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true, scriptKind(abs));
++    const sf = parseSource(abs, text, scriptKind(abs));
+     const lines = text.split("\n");
+     const seen = new Set();
+     for (const h of findSinks(sf, file)) {
+--- a/scripts/lib/parse-source.mjs
++++ b/scripts/lib/parse-source.mjs
+@@ -0,0 +1,19 @@
++/**
++ * Parse one source text with the TypeScript 7 API. One compiler process per Node process, started on first use.
++ * The lease is released at once: the returned tree is a local copy, and unreleased leases make later calls slower.
++ *
++ * @param {string} fileName @param {string} text
++ * @param {import("typescript/ast").ScriptKind} [scriptKind] default: from the file extension
++ * @returns {import("typescript/ast").SourceFile}
++ */
++import { API } from "typescript/sync";
++
++/** @type {API | undefined} */
++let api;
++
++export function parseSource(fileName, text, scriptKind) {
++  api ??= new API();
++  const lease = api.createSourceFile(fileName, text, { scriptKind });
++  lease.dispose();
++  return lease.sourceFile;
++}
+--- a/scripts/lib/parse-source.d.mts
++++ b/scripts/lib/parse-source.d.mts
+@@ -0,0 +1,2 @@
++import type { ScriptKind, SourceFile } from "typescript/ast";
++export function parseSource(fileName: string, text: string, scriptKind?: ScriptKind): SourceFile;
+--- a/scripts/verify-published-imports.mjs
++++ b/scripts/verify-published-imports.mjs
+@@ -41,7 +41,16 @@
+ import { dirname, join, relative, resolve } from "node:path";
+ import { promisify } from "node:util";
+ import semver from "semver";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { createFileSystem } from "typescript/fs";
++import { API, flattenDiagnosticMessage } from "typescript/sync";
++let api;
++const parse = (name, text, scriptKind) => {
++  const lease = (api ??= new API()).createSourceFile(name, text, { scriptKind });
++  lease.dispose();
++  return lease.sourceFile;
++};
++
+ 
+ const execFileAsync = promisify(execFile);
+ 
+@@ -222,22 +231,17 @@
+  * prevent.
+  */
+ export function extractSpecifiers(text, fileName) {
+-  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+-
+-  // `parseDiagnostics` is where the parser records true syntax errors. It is
+-  // internal-ish but stable, and it is the only way to distinguish "no imports"
+-  // from "could not read this file".
+-  const diags = source.parseDiagnostics ?? [];
+-  if (diags.length > 0) {
+-    const d = diags[0];
+-    const msg = ts.flattenDiagnosticMessageText(d.messageText, " ");
+-    const { line } = source.getLineAndCharacterOfPosition(d.start ?? 0);
+-    return { specifiers: [], parseError: `${msg} (line ${line + 1})` };
+-  }
++  const abs = resolve("/", fileName);
++  using snapshot = (api ??= new API()).createSnapshot({ fileSystem: createFileSystem([[abs, text]]), createPrograms: [{ rootFiles: [abs], compilerOptions: { noLib: true, noResolve: true, allowJs: true, noEmit: true, types: [] } }] });
++  const program = snapshot.operation.createdPrograms[0];
++  const source = program.getSourceFile(abs);
++  if (!source) return { specifiers: [], parseError: "not a source file" };
++  const [d] = program.getSyntacticDiagnostics(abs);
++  if (d) return { specifiers: [], parseError: `${flattenDiagnosticMessage(d, " ")} (line ${(d.startPosition?.line ?? 0) + 1})` };
+ 
+   const specifiers = [];
+   const add = (node) => {
+-    if (node && ts.isStringLiteralLike(node)) {
++    if (node && ts.isStringLiteralLikeNode(node)) {
+       specifiers.push({
+         value: node.text,
+         line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+@@ -274,7 +278,7 @@
+     const spec = declSpecifier(node) ?? callSpecifier(node);
+     if (spec) add(spec);
+     const children = [];
+-    ts.forEachChild(node, (child) => {
++    node.forEachChild((child) => {
+       children.push(child);
+     });
+     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+@@ -508,8 +512,8 @@
+ 
+ /** Relative `extends` entries of a JSONC tsconfig, or `{ error }` when it will not parse. */
+ function relativeExtendsOf(abs) {
+-  const { config, error } = ts.parseConfigFileTextToJson(abs, readFileSync(abs, "utf8"));
+-  if (error) return { error: ts.flattenDiagnosticMessageText(error.messageText, " ") };
++  const { config, error } = (api ??= new API()).parseConfigFileTextToJson(abs, readFileSync(abs, "utf8"));
++  if (error) return { error: flattenDiagnosticMessage(error, " ") };
+   if (config === null || typeof config !== "object") return { error: "not a JSON object" };
+   // TS normalises slashes before its `./` / `../` test, so `.\\base.json` is relative too.
+   return {
+--- a/scripts/check-plugin-boundary.mjs
++++ b/scripts/check-plugin-boundary.mjs
+@@ -79,7 +79,9 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "./lib/parse-source.mjs";
++
+ 
+ const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+ const ALLOWLIST_REL = "scripts/plugin-boundary-allowlist.json";
+@@ -169,9 +171,17 @@
+ }
+ 
+ /** Every module specifier of a ts/js file: imports, requires, mock literals. */
+-function tsSpecifiers(content) {
++export function tsSpecifiers(content, file = "x.tsx") {
+   const specs = new Set();
+-  for (const f of ts.preProcessFile(content, true, true).importedFiles) specs.add(f.fileName);
++  const add = (n) => { if (n && ts.isStringLiteralLikeNode(n)) specs.add(n.text); };
++  const visit = (n) => {
++    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) add(n.moduleSpecifier);
++    else if (ts.isExternalModuleReference(n)) add(n.expression);
++    else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) add(n.argument.literal);
++    else if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(n.expression) && n.expression.text === "require"))) add(n.arguments[0]);
++    n.forEachChild(visit);
++  };
++  visit(parseSource(file, content, /\.[cm]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.TSX));
+   return specs;
+ }
+ 
+@@ -199,7 +209,7 @@
+ }
+ 
+ function scanTsFile(rel, content, ctx) {
+-  const specs = new Set([...tsSpecifiers(content), ...literalSpecifiers(content)]);
++  const specs = new Set([...tsSpecifiers(content, rel), ...literalSpecifiers(content)]);
+   const kind = isTestFile(rel) ? "test" : "prod";
+   const refs = [];
+   for (const spec of specs) {
+@@ -298,7 +308,7 @@
+ function hostExportNames(root) {
+   const file = path.join(root, RUNTIME_DIR, "src", "host.ts");
+   if (!fs.existsSync(file)) return new Set();
+-  const sf = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
++  const sf = parseSource(file, fs.readFileSync(file, "utf8"));
+   const names = new Set();
+   for (const n of sf.statements) {
+     if (ts.isExportDeclaration(n) && n.exportClause && ts.isNamedExports(n.exportClause)) {
+@@ -318,7 +328,7 @@
+ 
+ /** Host names a file imports / re-exports from the package ROOT (not a subpath). */
+ function rootHostNamesOf(content, hostNames) {
+-  const sf = ts.createSourceFile("x.tsx", content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const sf = parseSource("x.tsx", content, ts.ScriptKind.TSX);
+   const found = new Set();
+   for (const n of sf.statements) {
+     const named = ts.isImportDeclaration(n) ? n.importClause?.namedBindings : ts.isExportDeclaration(n) ? n.exportClause : undefined;
+@@ -433,7 +443,7 @@
+  */
+ function stringLiterals(rel, content, { skipSpecifiers = false } = {}) {
+   const kind = rel.endsWith(".tsx") || rel.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+-  const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
++  const sf = parseSource(rel, content, kind);
+   const out = [];
+   const visit = (n) => {
+     if (
+@@ -447,7 +457,7 @@
+       out.push({ literal: n.text, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1 });
+     }
+     // JSX attribute string values are StringLiterals too; JSX text is not a literal.
+-    ts.forEachChild(n, visit);
++    n.forEachChild(visit);
+   };
+   visit(sf);
+   return out;
+@@ -644,16 +654,16 @@
+     if (!isRoleVocabScope(rel)) continue;
+     const content = fs.readFileSync(path.join(root, rel), "utf8");
+     const kind = rel.endsWith(".tsx") || rel.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+-    const sf = ts.createSourceFile(rel, content, ts.ScriptTarget.Latest, true, kind);
++    const sf = parseSource(rel, content, kind);
+     const visit = (n) => {
+       let text = null;
+       if (ts.isIdentifier(n)) {
+         if (ROLE_VOCAB_IDENTIFIERS.has(n.text)) text = n.text;
+-      } else if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
++      } else if (ts.isStringLiteralLikeNode(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+         if (!isModuleSpecifier(n) && ROLE_VOCAB_LITERAL.some((re) => re.test(n.text))) text = n.text;
+       }
+       if (text !== null) out.push({ file: rel, line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, literal: text });
+-      ts.forEachChild(n, visit);
++      n.forEachChild(visit);
+     };
+     visit(sf);
+   }
+--- a/scripts/check-mockups.mjs
++++ b/scripts/check-mockups.mjs
+@@ -24,7 +24,9 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "./lib/parse-source.mjs";
++
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+ const MOCK_ID_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
+@@ -62,7 +64,7 @@
+ 
+ const SHAPES = "supported: a `locate` property on the default-exported object literal, or on an object literal bound to a const that is default-exported";
+ /** Unwrap `x as T`, `x satisfies T`, `(x)`, `<T>x`. @param {ts.Expression} e @returns {ts.Expression} */
+-const unwrap = (e) => (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e) || ts.isTypeAssertionExpression(e) ? unwrap(e.expression) : e);
++const unwrap = (e) => (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e) || ts.isTypeAssertion(e) ? unwrap(e.expression) : e);
+ /** @param {ts.ObjectLiteralExpression} o @param {string} name */
+ const prop = (o, name) => o.properties.find((p) => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name && ts.isIdentifier(p.name) && p.name.text === name);
+ 
+@@ -88,7 +90,7 @@
+  * @param {string} src @returns {string | null} `NO LOCATE`, `NO PHONE LOCATE`, `LOCATE UNKNOWN (…)`, or null (ok)
+  */
+ export function locateFinding(src) {
+-  const sf = ts.createSourceFile("mock.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
++  const sf = parseSource("mock.tsx", src, ts.ScriptKind.TSX);
+   const unknown = `LOCATE UNKNOWN (${SHAPES})`;
+   const def = defaultExport(sf);
+   if (!def || !ts.isObjectLiteralExpression(def)) return unknown;
+--- a/packages/mockup-loop/src/__tests__/mock-site-core.test.ts
++++ b/packages/mockup-loop/src/__tests__/mock-site-core.test.ts
+@@ -520,11 +520,13 @@
+     expect(errors).toEqual([]);
+     const repoScan = discoverMocks(repo); // the real helper dir in this repo
+     expect([...repoScan.mocks.map((e) => e.dir), ...repoScan.errors].filter((x) => x.includes("_locate"))).toEqual([]);
+-    const ts = (await import("typescript")).default;
++    const { API } = await import("typescript/sync");
++    const api = new API();
++    onTestFinished(() => api.close());
+     const cfgPath = path.join(repo, "mockups/tsconfig.json");
+-    const cfg = ts.parseJsonConfigFileContent(ts.readConfigFile(cfgPath, ts.sys.readFile).config, ts.sys, path.dirname(cfgPath));
++    const cfg = api.parseConfigFile(cfgPath);
+     expect(cfg.fileNames).toContain(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
+-    const r = ts.resolveModuleName("@locate/dashboard-page.tsx", path.join(repo, "mockups/x/mock.tsx"), cfg.options, ts.sys);
++    const r = api.createModuleResolver(cfg.options).resolveModuleName("@locate/dashboard-page.tsx", path.join(repo, "mockups/x"));
+     expect(r.resolvedModule?.resolvedFileName).toBe(path.join(repo, "mockups/_locate/dashboard-page.tsx"));
+   });
+ });
+--- a/packages/kb/src/__tests__/engine-row-closure.test.ts
++++ b/packages/kb/src/__tests__/engine-row-closure.test.ts
+@@ -10,12 +10,14 @@
+ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { dirname, join, posix } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../scripts/lib/parse-source.mjs";
+ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+ // @ts-expect-error plain-JS lib without type declarations
+ import { ROW_PRODUCING_FILES } from "../../bin/lib/engine-fingerprint.mjs";
+ import { copyKbSrc, KB_PKG } from "./helpers/src-sandbox.js";
+ 
++
+ /** Imported by the indexer closure but deliberately NOT in `rowsHash` (D1): `types.ts` is type-only
+  *  (erased), `sqlite-store.ts` is governed by SCHEMA_VERSION + the DDL golden, `config.ts` by
+  *  `indexOptionsHash` / the gate. */
+@@ -26,16 +28,16 @@
+  *  Walks the real syntax tree, so a comment between `from` and the specifier is no blind spot and a commented-out
+  *  or string-embedded import is not counted. */
+ function importsInText(text: string, rel: string): string[] {
+-  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
++  const sf = parseSource(rel, text, ts.ScriptKind.TS);
+   const specs: string[] = [];
+   const stringArg = (n: ts.Node | undefined): void => {
+-    if (n && ts.isStringLiteralLike(n)) specs.push(n.text);
++    if (n && ts.isStringLiteralLikeNode(n)) specs.push(n.text);
+   };
+   const visit = (n: ts.Node): void => {
+     if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) stringArg(n.moduleSpecifier);
+     else if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) stringArg(n.arguments[0]);
+     else if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) stringArg(n.argument.literal);
+-    ts.forEachChild(n, visit);
++    n.forEachChild(visit);
+   };
+   visit(sf);
+   return specs.filter((spec) => /^\.{1,2}\//.test(spec)).map((spec) => posix.normalize(posix.join(dirname(rel), spec.replace(/\.js$/, ".ts"))));
+--- a/packages/tix-api/src/api/__tests__/boundary.test.ts
++++ b/packages/tix-api/src/api/__tests__/boundary.test.ts
+@@ -4,9 +4,11 @@
+  */
+ import { readdirSync, readFileSync } from "node:fs";
+ import { join } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../scripts/lib/parse-source.mjs";
+ import { describe, expect, it } from "vitest";
+ 
++
+ const NETWORK = new Set(["http", "https", "http2", "net", "tls", "dgram", "dns", "undici", "ws"]);
+ const PROCESS = new Set(["env", "cwd", "exit", "stdout", "stderr", "stdin", "exitCode", "argv", "chdir"]);
+ 
+@@ -22,9 +24,9 @@
+   const visit = (node: ts.Node): void => {
+     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) checkModule(node.moduleSpecifier.text);
+     if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) checkModule(node.moduleSpecifier.text);
+-    if (ts.isCallExpression(node) && ts.isStringLiteralLike(node.arguments[0] ?? node)) {
++    if (ts.isCallExpression(node) && ts.isStringLiteralLikeNode(node.arguments[0] ?? node)) {
+       const callee = node.expression;
+-      if (callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === "require")) checkModule((node.arguments[0] as ts.StringLiteralLike).text);
++      if (callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === "require")) checkModule((node.arguments[0] as ts.StringLiteralLikeNode).text);
+     }
+     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+       if (node.expression.text === "process" && PROCESS.has(node.name.text) && !(isExec && node.name.text === "env")) found.push(`process.${node.name.text}`);
+@@ -34,9 +36,9 @@
+     // The operation of that name is imported from this package; the global one is a network request.
+     if (ts.isIdentifier(node) && node.text === "XMLHttpRequest") found.push("XMLHttpRequest");
+     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "globalThis" && node.name.text === "fetch") found.push("fetch");
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+-  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
++  visit(parseSource(file, source));
+   return found;
+ }
+ 
+--- a/packages/mcp-server-plugin/codegen/generate-tools.ts
++++ b/packages/mcp-server-plugin/codegen/generate-tools.ts
+@@ -20,7 +20,8 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath, pathToFileURL } from "node:url";
+-import ts from "typescript";
++import { getJSDocTags, getTextOfJSDocComment, type SourceFile } from "typescript/ast";
++import { API, type Checker, ModuleKind, ModuleResolutionKind, type Project, ScriptTarget, SymbolFlags, type Type, TypeFlags, type TypeReference } from "typescript/sync";
+ import { MANIFEST, type ToolRow } from "../src/server/tools.manifest.js";
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+@@ -101,15 +102,16 @@
+ 
+ // ── JSON Schema from a TypeScript type ─────────────────────────────────────
+ 
+-function tjs(tsType: ts.Type, checker: ts.TypeChecker): JsonSchema {
+-  const flags = tsType.flags;
++let currentProject: Project;
++function tjs(tsType: Type, checker: Checker): JsonSchema {
++  const flags = tsType.flags; const project = currentProject;
+   // A union of string literals is an enum (e.g. `status?: SessionStatus[]`).
+-  if (tsType.isUnion()) {
++  if (tsType.isUnionType()) {
+     const literals: string[] = [];
+     let allStringLiterals = true;
+-    for (const member of tsType.types) {
+-      if (member.isStringLiteral()) literals.push(member.value);
+-      else if (member.flags & ts.TypeFlags.Undefined) continue;
++    for (const member of tsType.getTypes()) {
++      if (member.isStringLiteralType()) literals.push(member.value);
++      else if (member.flags & TypeFlags.Undefined) continue;
+       else {
+         allStringLiterals = false;
+         break;
+@@ -117,23 +119,23 @@
+     }
+     if (allStringLiterals && literals.length > 0) return { type: "string", enum: literals };
+   }
+-  if (flags & ts.TypeFlags.StringLike) {
+-    if (tsType.isStringLiteral()) return { type: "string", enum: [tsType.value] };
++  if (flags & TypeFlags.StringLike) {
++    if (tsType.isStringLiteralType()) return { type: "string", enum: [tsType.value] };
+     return { type: "string" };
+   }
+-  if (flags & ts.TypeFlags.NumberLike) return { type: "number" };
+-  if (flags & ts.TypeFlags.BooleanLike) return { type: "boolean" };
++  if (flags & TypeFlags.NumberLike) return { type: "number" };
++  if (flags & TypeFlags.BooleanLike) return { type: "boolean" };
+ 
+-  if (checker.isArrayType?.(tsType) || checker.isTupleType?.(tsType)) {
+-    const elem = checker.getTypeArguments(tsType as ts.TypeReference)[0];
++  if (checker.isArrayType(tsType) || checker.isTupleType(tsType)) {
++    const elem = checker.getTypeArguments(tsType as TypeReference)[0];
+     return { type: "array", items: elem ? tjs(elem, checker) : {} };
+   }
+ 
+   // An object type with a string index signature (`Record<string, unknown>`,
+   // or a typed bag like `SessionToolArgs`) is permissive.
+-  const stringIndex = checker.getIndexTypeOfType(tsType, ts.IndexKind.String);
++  const stringIndex = tsType.getStringIndexType();
+ 
+-  if (flags & ts.TypeFlags.Object) {
++  if (flags & TypeFlags.Object) {
+     const props = checker.getPropertiesOfType(tsType);
+     if (props.length === 0) {
+       return stringIndex
+@@ -143,17 +145,17 @@
+     const properties: Record<string, JsonSchema> = {};
+     const required: string[] = [];
+     for (const prop of props) {
+-      const declaration = prop.valueDeclaration ?? prop.declarations?.[0];
+-      const rawPropType = checker.getTypeOfSymbolAtLocation(prop, declaration ?? declaration!);
++      const declaration = (prop.valueDeclaration ?? prop.declarations[0])?.resolve(project);
++      const rawPropType = checker.getTypeOfSymbol(prop);
+       // Optional props are `T | undefined`; strip it so `limit?: number` maps to
+       // `{type:"number"}`, not `{}`.
+       const schema = tjs(checker.getNonNullableType(rawPropType), checker);
+       // JSDoc `@minimum`/`@maximum`/`@integer` carry bounds a plain TS type
+       // cannot express (e.g. the list_sessions page sizes).
+       if (declaration) {
+-        for (const tag of ts.getJSDocTags(declaration)) {
++        for (const tag of getJSDocTags(declaration)) {
+           const name = tag.tagName.text;
+-          const text = typeof tag.comment === "string" ? tag.comment.trim() : "";
++          const text = getTextOfJSDocComment(tag.comment)?.trim() ?? "";
+           if (name === "minimum" || name === "maximum") {
+             const n = Number(text);
+             if (Number.isFinite(n)) schema[name] = n;
+@@ -163,7 +165,7 @@
+         }
+       }
+       properties[prop.name] = schema;
+-      const optional = (prop.flags & ts.SymbolFlags.Optional) !== 0;
++      const optional = (prop.flags & SymbolFlags.Optional) !== 0;
+       if (!optional) required.push(prop.name);
+     }
+     return { type: "object", properties, required, additionalProperties: stringIndex != null };
+@@ -173,16 +175,17 @@
+   return {};
+ }
+ 
+-function loadSharedProgram(): { checker: ts.TypeChecker; source: ts.SourceFile } {
+-  const program = ts.createProgram([SHARED_ENTRY], {
+-    target: ts.ScriptTarget.ES2022,
+-    module: ts.ModuleKind.ESNext,
+-    moduleResolution: ts.ModuleResolutionKind.Bundler,
++function loadSharedProgram(): { checker: Checker; source: SourceFile } {
++  const program = new API().createProgram([SHARED_ENTRY], {
++    target: ScriptTarget.ES2022,
++    module: ModuleKind.ESNext,
++    moduleResolution: ModuleResolutionKind.Bundler,
+     strict: true,
+     skipLibCheck: true,
+     noEmit: true,
+   });
+-  const checker = program.getTypeChecker();
++  currentProject = program.getProject();
++  const checker = currentProject.checker;
+   const source = program.getSourceFile(SHARED_ENTRY);
+   if (!source) throw new Error(`cannot load ${SHARED_ENTRY}`);
+   return { checker, source };
+@@ -191,15 +194,15 @@
+ /** Resolve the exported type `name` from the shared program, or null. */
+ function resolveType(
+   name: string,
+-  checker: ts.TypeChecker,
+-  source: ts.SourceFile,
+-): ts.Type | null {
+-  let found: ts.Type | undefined;
++  checker: Checker,
++  source: SourceFile,
++): Type | null {
++  let found: Type | undefined;
+   const moduleSymbol = checker.getSymbolAtLocation(source);
+   const exports = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : [];
+   for (const sym of exports) {
+     if (sym.name !== name) continue;
+-    const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
++    const target = sym.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
+     found = checker.getDeclaredTypeOfSymbol(target);
+   }
+   return found ?? null;
+@@ -208,8 +211,8 @@
+ /** Input schema for a row: the named shared type + the route's path params. */
+ function schemaForRow(
+   row: ToolRow,
+-  checker: ts.TypeChecker,
+-  source: ts.SourceFile,
++  checker: Checker,
++  source: SourceFile,
+ ): JsonSchema {
+   let base: JsonSchema;
+   if (row.input === "ToolJsonBody") {
+--- a/packages/server/src/__tests__/mcp-manifest-completeness.test.ts
++++ b/packages/server/src/__tests__/mcp-manifest-completeness.test.ts
+@@ -23,7 +23,8 @@
+   ROUTE_TIERS,
+   routeTier,
+ } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
+-import ts from "typescript";
++import { isTypeAliasDeclaration } from "typescript/ast";
++import { API, ModuleKind, ModuleResolutionKind, ScriptTarget, type Type } from "typescript/sync";
+ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+ import { createServer, type DashboardServer } from "../server.js";
+ 
+@@ -55,34 +56,31 @@
+ 
+ /** Every member of the `BrowserToServerMessage` union (its `type` literal). */
+ function enumerateVerbUnion(): string[] {
+-  const program = ts.createProgram([PROTOCOL_FILE], {
+-    target: ts.ScriptTarget.ES2022,
+-    module: ts.ModuleKind.ESNext,
+-    moduleResolution: ts.ModuleResolutionKind.Bundler,
++  const program = new API().createProgram([PROTOCOL_FILE], {
++    target: ScriptTarget.ES2022,
++    module: ModuleKind.ESNext,
++    moduleResolution: ModuleResolutionKind.Bundler,
+     strict: true,
+     skipLibCheck: true,
+     noEmit: true,
+   });
+-  const checker = program.getTypeChecker();
++  const checker = program.getProject().checker;
+   const source = program.getSourceFile(PROTOCOL_FILE);
+   if (!source) throw new Error(`cannot load ${PROTOCOL_FILE}`);
+-  let unionType: ts.Type | undefined;
+-  ts.forEachChild(source, (node) => {
+-    if (ts.isTypeAliasDeclaration(node) && node.name.text === "BrowserToServerMessage") {
++  let unionType: Type | undefined;
++  source.forEachChild((node) => {
++    if (isTypeAliasDeclaration(node) && node.name.text === "BrowserToServerMessage") {
+       unionType = checker.getTypeAtLocation(node);
+     }
+   });
+   if (!unionType) throw new Error("union not found");
+-  const members = unionType.isUnion() ? unionType.types : [unionType];
++  const members = unionType.isUnionType() ? unionType.getTypes() : [unionType];
+   const out: string[] = [];
+   for (const member of members) {
+     const prop = member.getProperty("type");
+     if (!prop) continue;
+-    const propType = checker.getTypeOfSymbolAtLocation(
+-      prop,
+-      prop.valueDeclaration ?? source,
+-    );
+-    if (propType.isStringLiteral()) out.push(propType.value);
++    const propType = checker.getTypeOfSymbol(prop);
++    if (propType.isStringLiteralType()) out.push(propType.value);
+   }
+   return out;
+ }
+--- a/packages/server/src/__tests__/push-dispatcher.test.ts
++++ b/packages/server/src/__tests__/push-dispatcher.test.ts
+@@ -8,12 +8,14 @@
+ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../scripts/lib/parse-source.mjs";
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { createPushDispatcher, type FanoutContext } from "../push/push-dispatcher.js";
+ import { createPushTokenRegistry, type PushTokenRegistry } from "../push/push-token-registry.js";
+ import type { PushLogger, PushPayload, PushToken, PushTransport, PushTransportKind } from "../push/push-transports/types.js";
+ 
++
+ const flush = () => new Promise<void>((r) => setImmediate(r)).then(() => new Promise<void>((r) => setImmediate(r)));
+ 
+ const SUB = (n: number) =>
+@@ -320,7 +322,7 @@
+ 
+ describe("fire-and-forget lint on event-wiring.ts (test-plan #X3)", () => {
+   function findAwaitedFanout(source: string): number {
+-    const sf = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
++    const sf = parseSource("x.ts", source);
+     let hits = 0;
+     const isFanoutCall = (n: ts.Node): boolean =>
+       ts.isCallExpression(n) &&
+@@ -333,7 +335,7 @@
+         if (p && ts.isAwaitExpression(p)) hits++;
+         if (p && ts.isPropertyAccessExpression(p) && ["then", "catch", "finally"].includes(p.name.text)) hits++;
+       }
+-      ts.forEachChild(n, visit);
++      n.forEachChild(visit);
+     };
+     visit(sf);
+     return hits;
+--- a/packages/tix/src/cli/__tests__/boundary.test.ts
++++ b/packages/tix/src/cli/__tests__/boundary.test.ts
+@@ -4,9 +4,11 @@
+  */
+ import { readdirSync, readFileSync } from "node:fs";
+ import { join } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../scripts/lib/parse-source.mjs";
+ import { expect, it } from "vitest";
+ 
++
+ const API = "@blackbelt-technology/tix-api";
+ 
+ /** Modules and string literals of a source file. */
+@@ -19,11 +21,11 @@
+   };
+   const visit = (node: ts.Node): void => {
+     const module = imported(node);
+-    if (module) return void modules.push(ts.isStringLiteralLike(module) ? module.text : "a computed module");
+-    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) strings.push(node.text);
+-    ts.forEachChild(node, visit);
++    if (module) return void modules.push(ts.isStringLiteralLikeNode(module) ? module.text : "a computed module");
++    if (ts.isStringLiteralLikeNode(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) strings.push(node.text);
++    node.forEachChild(visit);
+   };
+-  visit(ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true));
++  visit(parseSource("x.ts", source));
+   return { modules, strings };
+ }
+ 
+--- a/packages/dashboard-plugin-runtime/src/__tests__/runtime-surface-split.test.ts
++++ b/packages/dashboard-plugin-runtime/src/__tests__/runtime-surface-split.test.ts
+@@ -8,15 +8,16 @@
+  * @structural-pin the surface split is a property of which names the barrel files export; the TS checker reads those source files to prove it
+  */
+ import path from "node:path";
+-import ts from "typescript";
++import { createFileSystemLayer } from "typescript/fs";
++import { API, JsxEmit, ModuleKind, ModuleResolutionKind, type RawCompilerOptions, ScriptTarget } from "typescript/sync";
+ import { describe, expect, it } from "vitest";
+ 
+ const SRC = path.resolve(import.meta.dirname, "..");
+-const OPTIONS: ts.CompilerOptions = {
+-  target: ts.ScriptTarget.ES2022,
+-  module: ts.ModuleKind.ESNext,
+-  moduleResolution: ts.ModuleResolutionKind.Bundler,
+-  jsx: ts.JsxEmit.ReactJSX,
++const OPTIONS: RawCompilerOptions = {
++  target: ScriptTarget.ES2022,
++  module: ModuleKind.ESNext,
++  moduleResolution: ModuleResolutionKind.Bundler,
++  jsx: JsxEmit.ReactJSX,
+   skipLibCheck: true,
+   noEmit: true,
+   allowImportingTsExtensions: true,
+@@ -24,9 +25,10 @@
+   paths: { "@blackbelt-technology/pi-dashboard-shared/*": [path.resolve(SRC, "../../shared/src/*")] },
+ };
+ 
++const api = new API();
+ function exportNames(file: string): Set<string> {
+-  const program = ts.createProgram([path.join(SRC, file)], OPTIONS);
+-  const checker = program.getTypeChecker();
++  const program = api.createProgram([path.join(SRC, file)], OPTIONS);
++  const checker = program.getProject().checker;
+   const sf = program.getSourceFile(path.join(SRC, file));
+   const sym = sf && checker.getSymbolAtLocation(sf);
+   if (!sym) throw new Error(`no module symbol for ${file}`);
+@@ -110,22 +112,12 @@
+       "export const a = createSlotRegistry();",
+       "export const b = usePluginConfig;",
+     ].join("\n");
+-    const lsHost: ts.LanguageServiceHost = {
+-      getCompilationSettings: () => OPTIONS,
+-      getScriptFileNames: () => [file],
+-      getScriptVersion: () => "1",
+-      getScriptSnapshot: (f) => {
+-        if (f === file) return ts.ScriptSnapshot.fromString(text);
+-        const content = ts.sys.readFile(f);
+-        return content === undefined ? undefined : ts.ScriptSnapshot.fromString(content);
+-      },
+-      getCurrentDirectory: () => SRC,
+-      getDefaultLibFileName: ts.getDefaultLibFilePath,
+-      fileExists: (f) => f === file || ts.sys.fileExists(f),
+-      readFile: (f) => (f === file ? text : ts.sys.readFile(f)),
+-    };
+-    const diags = ts.createLanguageService(lsHost).getSuggestionDiagnostics(file);
+-    const deprecated = diags.filter((d) => d.code === 6385).map((d) => text.slice(d.start, (d.start ?? 0) + (d.length ?? 0)));
++    const snapshot = api.createSnapshot({
++      fileSystem: createFileSystemLayer([[file, text]]),
++      createPrograms: [{ rootFiles: [file], compilerOptions: OPTIONS }],
++    });
++    const diags = snapshot.operation.createdPrograms[0].getSuggestionDiagnostics(file);
++    const deprecated = diags.filter((d) => d.code === 6385).map((d) => text.slice(d.pos, d.end));
+     expect(deprecated).toContain("createSlotRegistry");
+     expect(deprecated).not.toContain("usePluginConfig");
+   });
+--- a/packages/bus-client/src/codegen/generate-verbs.ts
++++ b/packages/bus-client/src/codegen/generate-verbs.ts
+@@ -11,7 +11,8 @@
+ import fs from "node:fs";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+-import ts from "typescript";
++import { isTypeAliasDeclaration } from "typescript/ast";
++import { API, ModuleKind, ModuleResolutionKind, ScriptTarget, type Type } from "typescript/sync";
+ import { CLIENT_INTERCEPTED_DENYLIST, isDenylisted } from "../denylist.js";
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url));
+@@ -32,37 +33,34 @@
+ 
+ /** Extract the `type`-literal + interface name of every member of a named union. */
+ export function enumerateUnion(protocolFile: string, unionName: string): VerbInfo[] {
+-  const program = ts.createProgram([protocolFile], {
+-    target: ts.ScriptTarget.ES2022,
+-    module: ts.ModuleKind.ESNext,
+-    moduleResolution: ts.ModuleResolutionKind.Bundler,
++  const program = new API().createProgram([protocolFile], {
++    target: ScriptTarget.ES2022,
++    module: ModuleKind.ESNext,
++    moduleResolution: ModuleResolutionKind.Bundler,
+     strict: true,
+     skipLibCheck: true,
+     noEmit: true,
+   });
+-  const checker = program.getTypeChecker();
++  const checker = program.getProject().checker;
+   const source = program.getSourceFile(protocolFile);
+   if (!source) throw new Error(`cannot load ${protocolFile}`);
+ 
+-  let unionType: ts.Type | undefined;
+-  ts.forEachChild(source, (node) => {
+-    if (ts.isTypeAliasDeclaration(node) && node.name.text === unionName) {
++  let unionType: Type | undefined;
++  source.forEachChild((node) => {
++    if (isTypeAliasDeclaration(node) && node.name.text === unionName) {
+       unionType = checker.getTypeAtLocation(node);
+     }
+   });
+   if (!unionType) throw new Error(`union ${unionName} not found in ${protocolFile}`);
+ 
+-  const members = unionType.isUnion() ? unionType.types : [unionType];
++  const members = unionType.isUnionType() ? unionType.getTypes() : [unionType];
+   const out: VerbInfo[] = [];
+   for (const member of members) {
+     const typeProp = member.getProperty("type");
+     if (!typeProp) continue;
+-    const propType = checker.getTypeOfSymbolAtLocation(
+-      typeProp,
+-      typeProp.valueDeclaration ?? source,
+-    );
+-    if (!propType.isStringLiteral()) continue;
+-    const iface = member.aliasSymbol?.name ?? member.getSymbol()?.name ?? "unknown";
++    const propType = checker.getTypeOfSymbol(typeProp);
++    if (!propType.isStringLiteralType()) continue;
++    const iface = member.getAliasSymbol()?.name ?? member.getSymbol()?.name ?? "unknown";
+     out.push({ verb: propType.value, iface });
+   }
+   return out;
+--- a/packages/client/src/components/connectivity/__tests__/secure-context-scan.test.ts
++++ b/packages/client/src/components/connectivity/__tests__/secure-context-scan.test.ts
+@@ -15,9 +15,11 @@
+  */
+ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+ import { dirname, join, relative, resolve } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../../scripts/lib/parse-source.mjs";
+ import { describe, expect, it } from "vitest";
+ 
++
+ const PKG_ROOT = join(import.meta.dirname, "..", "..", "..", "..", "..");
+ 
+ /** Paths (relative to `packages/`) allowed to touch the secure-context APIs. */
+@@ -45,12 +47,12 @@
+ 
+ /** Blank out comments using the TS parser (string/template/regex aware). */
+ function code(src: string): string {
+-  const sf = ts.createSourceFile("x.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
++  const sf = parseSource("x.tsx", src, ts.ScriptKind.TSX);
+   const ranges: Array<[number, number]> = [];
+   const visit = (node: ts.Node): void => {
+     for (const r of ts.getLeadingCommentRanges(src, node.getFullStart()) ?? []) ranges.push([r.pos, r.end]);
+     for (const r of ts.getTrailingCommentRanges(src, node.getEnd()) ?? []) ranges.push([r.pos, r.end]);
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   let out = src;
+--- a/packages/client/src/lib/__tests__/card-pill-surfaces-no-literals.test.ts
++++ b/packages/client/src/lib/__tests__/card-pill-surfaces-no-literals.test.ts
+@@ -16,9 +16,11 @@
+ 
+ import { existsSync, readFileSync } from "node:fs";
+ import { join } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../scripts/lib/parse-source.mjs";
+ import { describe, expect, it } from "vitest";
+ 
++
+ const PACKAGES = join(import.meta.dirname, "..", "..", "..", "..");
+ const CLIENT = join(PACKAGES, "client", "src", "components");
+ const SESSION_LIST = join(CLIENT, "session", "SessionList.tsx");
+@@ -73,7 +75,7 @@
+ }
+ 
+ function literals(file: string, src: string, ranges?: Array<[number, number]>): Lit[] {
+-  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const sf = parseSource(file, src, ts.ScriptKind.TSX);
+   const out: Lit[] = [];
+   const inRange = (pos: number) => !ranges || ranges.some(([s, e]) => pos >= s && pos < e);
+   const visit = (node: ts.Node): void => {
+@@ -96,7 +98,7 @@
+       }
+       out.push({ file, line: sf.getLineAndCharacterOfPosition(pos).line + 1, text: node.text, ariaHidden });
+     }
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   return out;
+@@ -109,7 +111,7 @@
+  * fix-archive-fold-key-and-filter-chips.
+  */
+ function sessionListRegions(src: string): Array<[number, number]> {
+-  const sf = ts.createSourceFile(SESSION_LIST, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const sf = parseSource(SESSION_LIST, src, ts.ScriptKind.TSX);
+   const out: Array<[number, number]> = [];
+   const found = { toggle: false, addToWs: false, pinned: false };
+   const visit = (node: ts.Node): void => {
+@@ -132,7 +134,7 @@
+         found.pinned = true;
+       }
+     }
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   expect(found, "all three SessionList pill regions located").toEqual({ toggle: true, addToWs: true, pinned: true });
+--- a/packages/client/src/lib/__tests__/aligned-surfaces-no-literals.test.ts
++++ b/packages/client/src/lib/__tests__/aligned-surfaces-no-literals.test.ts
+@@ -22,9 +22,11 @@
+ 
+ import { existsSync, readFileSync } from "node:fs";
+ import { join } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../scripts/lib/parse-source.mjs";
+ import { describe, expect, it } from "vitest";
+ 
++
+ const PACKAGES = join(import.meta.dirname, "..", "..", "..", "..");
+ const CLIENT = join(PACKAGES, "client", "src", "components");
+ // The shared UI kits, now scanned too (change: align-ui-contract-recipes, design D8).
+@@ -82,7 +84,7 @@
+ 
+ /** Every string/template literal in `src[start, end)`, with its JSX aria-hidden context. */
+ function literals(file: string, src: string, start = 0, end = src.length): Lit[] {
+-  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
++  const sf = parseSource(file, src, ts.ScriptKind.TSX);
+   const out: Lit[] = [];
+   const visit = (node: ts.Node): void => {
+     const pos = node.getStart(sf);
+@@ -105,7 +107,7 @@
+       }
+       out.push({ file, line: sf.getLineAndCharacterOfPosition(pos).line + 1, text: node.text, ariaHidden });
+     }
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   return out;
+--- a/packages/client/src/lib/__tests__/ui-copy-no-spawn.test.ts
++++ b/packages/client/src/lib/__tests__/ui-copy-no-spawn.test.ts
+@@ -28,10 +28,12 @@
+ 
+ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+ import { join, relative } from "node:path";
+-import ts from "typescript";
++import * as ts from "typescript/ast";
++import { parseSource } from "../../../../../scripts/lib/parse-source.mjs";
+ import { describe, expect, it } from "vitest";
+ import { huCatalog } from "../i18n/i18n-hu.js";
+ 
++
+ const ROOT = join(import.meta.dirname, "..", "..", "..", "..", "..");
+ const PACKAGES = join(ROOT, "packages");
+ const SPAWN = /\b(re)?spawn(s|ed|ing)?\b/i;
+@@ -72,7 +74,7 @@
+ function scanSource(file: string): Hit[] {
+   const src = readFileSync(file, "utf8");
+   if (!SPAWN.test(src)) return [];
+-  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
++  const sf = parseSource(file, src, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+   const hits: Hit[] = [];
+   const visit = (node: ts.Node): void => {
+     let text: string | undefined;
+@@ -88,7 +90,7 @@
+       text = node.text.trim();
+     }
+     if (text && isProse(text) && SPAWN.test(text)) hits.push({ file: relative(ROOT, file), text });
+-    ts.forEachChild(node, visit);
++    node.forEachChild(visit);
+   };
+   visit(sf);
+   return hits;
+@@ -147,20 +149,16 @@
+   });
+ 
+   it("the scanner sees prose, skips identifiers and comments (self-check)", () => {
+-    const sf = ts.createSourceFile(
+-      "probe.tsx",
+-      `// Spawn in a comment is ignored
++    const sf = parseSource("probe.tsx", `// Spawn in a comment is ignored
+ const a = "spawn_session"; const b = "spawnStrategy"; const c = "Spawn a session";
+ const d = <p>We respawn it</p>;`,
+-      ts.ScriptTarget.Latest,
+-      true,
+       ts.ScriptKind.TSX,
+     );
+     const texts: string[] = [];
+     const visit = (n: ts.Node): void => {
+       if (ts.isStringLiteral(n) && isProse(n.text) && SPAWN.test(n.text)) texts.push(n.text);
+       if (ts.isJsxText(n) && isProse(n.text.trim()) && SPAWN.test(n.text)) texts.push(n.text.trim());
+-      ts.forEachChild(n, visit);
++      n.forEachChild(visit);
+     };
+     visit(sf);
+     expect(texts).toEqual(["Spawn a session", "We respawn it"]);
+--- a/packages/client/src/components/editor-pane/__tests__/viewer-registry.test.tsx
++++ b/packages/client/src/components/editor-pane/__tests__/viewer-registry.test.tsx
+@@ -267,7 +267,7 @@
+   // at packages/client, where the hoisted typescript is NOT a direct child. A
+   // bad path makes execFileSync throw, which the negative cases would happily
+   // read as "rejected", false-passing three of the four assertions.
+-  const tsc = require.resolve("typescript/lib/tsc.js");
++  const tsc = require("node:path").join(require("node:path").dirname(require.resolve("typescript/package.json")), "bin", "tsc");
+ 
+   function compile(openPathMembers: string) {
+     const fs = require("node:fs");
+@@ -293,6 +293,7 @@
+       // pre-existing Intl.Segmenter error that would mask the real result.
+       execFileSync(process.execPath, [tsc, "--noEmit", "--strict", "--skipLibCheck", file], {
+         stdio: "pipe",
++        cwd: dir,
+       });
+       return 0;
+     } catch (e: unknown) {
+--- a/packages/mcp-server-plugin/src/server/generated/tools.ts
++++ b/packages/mcp-server-plugin/src/server/generated/tools.ts
+@@ -36,8 +36,8 @@
+ }
+ 
+ export const GENERATED_TOOLS: readonly GeneratedTool[] = [
+-  {"name":"list_sessions","description":"List sessions. Bounded, filterable, cursor-paged; default 25, max 200, hidden excluded.","tier":"observe","annotations":{"readOnlyHint":true,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":200},"status":{"type":"array","items":{"type":"string","enum":["active","idle","streaming","ended"]}},"cwd":{"type":"string"},"since":{"type":"number"},"cursor":{"type":"string"}},"required":[],"additionalProperties":false},"bind":{"kind":"context","member":"sessionManager"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":false},
+-  {"name":"send_prompt","description":"Send prompt to a session; steer = mid-turn (ACP: queued), followUp/absent = after the turn.","tier":"control","annotations":{"readOnlyHint":false,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"sessionId":{"type":"string"},"text":{"type":"string"},"images":{"type":"array","items":{}},"delivery":{"type":"string","enum":["steer","followUp"]}},"required":["sessionId","text"],"additionalProperties":false},"bind":{"kind":"context","member":"sendToSession"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":true},
++  {"name":"list_sessions","description":"List sessions. Bounded, filterable, cursor-paged; default 25, max 200, hidden excluded.","tier":"observe","annotations":{"readOnlyHint":true,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":200},"status":{"type":"array","items":{"type":"string","enum":["active","ended","idle","streaming"]}},"cwd":{"type":"string"},"since":{"type":"number"},"cursor":{"type":"string"}},"required":[],"additionalProperties":false},"bind":{"kind":"context","member":"sessionManager"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":false},
++  {"name":"send_prompt","description":"Send prompt to a session; steer = mid-turn (ACP: queued), followUp/absent = after the turn.","tier":"control","annotations":{"readOnlyHint":false,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"sessionId":{"type":"string"},"text":{"type":"string"},"images":{"type":"array","items":{}},"delivery":{"type":"string","enum":["followUp","steer"]}},"required":["sessionId","text"],"additionalProperties":false},"bind":{"kind":"context","member":"sendToSession"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":true},
+   {"name":"spawn_session","description":"Spawn a new pi session in a working directory.","tier":"control","annotations":{"readOnlyHint":false,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"cwd":{"type":"string"},"agent":{"type":"string"},"model":{"type":"string"},"thinkingLevel":{"type":"string"},"initialPrompt":{"type":"string"}},"required":["cwd"],"additionalProperties":false},"bind":{"kind":"context","member":"spawnSession"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":false},
+   {"name":"abort","description":"Abort the running turn of a session.","tier":"control","annotations":{"readOnlyHint":false,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"sessionId":{"type":"string"}},"required":["sessionId"],"additionalProperties":false},"bind":{"kind":"context","member":"abortSession"},"paramSplit":{"path":[],"bodyAll":true},"sessionTargeting":true},
+   {"name":"resume_session","description":"POST /api/session/:id/resume","tier":"control","annotations":{"readOnlyHint":false,"destructiveHint":false},"inputSchema":{"type":"object","properties":{"sessionId":{"type":"string","description":"Path parameter `sessionId`."}},"required":["sessionId"],"additionalProperties":true},"bind":{"kind":"rest","method":"POST","path":"/api/session/:id/resume"},"paramSplit":{"path":[{"arg":"sessionId","param":"id"}],"bodyAll":true},"sessionTargeting":true},

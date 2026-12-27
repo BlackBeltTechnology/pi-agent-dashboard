@@ -1,0 +1,7 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: upgrade-ai-sdks
+    reason: handed over the @google/genai 3.x bump and its spike evidence (design D3); both regenerate pnpm-lock.yaml
+  - change: bump-runtime-security-advisories
+    reason: both regenerate pnpm-lock.yaml; its @modelcontextprotocol/sdk override matches an optional peer of @google/genai

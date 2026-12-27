@@ -1,0 +1,15 @@
+blocked_by:
+  - change: upgrade-typescript-7
+    reason: needs its typescript-7 alias at 7.1.2, whose API the rewrite uses, and edits the tests it adds
+not_blocked_by:
+  - change: bump-runtime-security-advisories
+    reason: neither needs the other; both regenerate pnpm-lock.yaml, and whichever lands second runs pnpm install again
+related:
+  - change: upgrade-build-toolchain
+    reason: both edit the root, team-app, team-plugin and welcome manifests and pnpm-lock.yaml; whichever lands second re-runs the rewritten tests on the new Vitest
+  - change: add-plugin-connector-kit
+    reason: both edit scripts/host-api-surface.mjs; its task 3a.1 copies the runtime-surface-split test harness, which is rewritten here
+  - change: add-app-bar-status-slot
+    reason: it refreshes host-api-surface.json with the script rewritten here
+  - change: harden-http-auth-boundaries
+    reason: both regenerate packages/mcp-server-plugin/src/server/generated/tools.ts

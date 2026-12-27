@@ -1,0 +1,5 @@
+blocked_by:
+  - change: fix-guard-hidden-markup
+    reason: edits the same handlers in packages/untrusted-content-guard/src/scanner/html.ts, on htmlparser2 12
+not_blocked_by: []
+related: []

@@ -1,5 +1,15 @@
 blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
+    reason: lands on the refreshed lockfile, the cross-spawn override and the advisory triage table
 not_blocked_by: []
-related: []
+related:
+  - change: refresh-docker-ci-pins
+    reason: both edit scripts/verify-release-deps.mjs and pnpm-workspace.yaml
+  - change: upgrade-server-libs
+    reason: both edit packages/server/package.json and pnpm-lock.yaml
+  - change: upgrade-electron-45
+    reason: its build tools also resolve tar 7, which this change re-triages; both remove overrides in pnpm-workspace.yaml and regenerate pnpm-lock.yaml
+  - change: upgrade-media-libs
+    reason: both edit scripts/verify-release-deps.mjs, packages/server/package.json and pnpm-lock.yaml
+  - change: upgrade-ai-sdks
+    reason: both edit packages/server/package.json, the overrides in pnpm-workspace.yaml and pnpm-lock.yaml

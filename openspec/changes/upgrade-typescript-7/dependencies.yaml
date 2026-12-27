@@ -1,5 +1,19 @@
-blocked_by:
+blocked_by: []
+not_blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
-not_blocked_by: []
-related: []
+    reason: this change ships first; task 6.0 there needs the team-app type-check that is fixed here, and the TypeScript bump resolves cleanly on the current lockfile
+  - change: migrate-ts-api-consumers
+    reason: it follows this change and removes typescript 5.9.3, which stays installed until then
+related:
+  - change: upgrade-build-toolchain
+    reason: both edit root package.json devDependencies and pnpm-lock.yaml
+  - change: upgrade-electron-45
+    reason: both regenerate pnpm-lock.yaml
+  - change: refresh-docker-ci-pins
+    reason: both regenerate pnpm-lock.yaml
+  - change: upgrade-mermaid-13
+    reason: both affect the client type-check; whichever lands second re-runs it
+  - change: upgrade-server-libs
+    reason: both regenerate pnpm-lock.yaml; the newer compiler checks its server code
+  - change: fix-guard-hidden-markup
+    reason: both regenerate pnpm-lock.yaml

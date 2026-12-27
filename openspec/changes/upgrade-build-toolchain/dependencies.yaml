@@ -1,5 +1,19 @@
 blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
+    reason: lands on the refreshed lockfile and overrides (Vite 6.4.6, Vitest 4.1.12, Forge 8.1.2); it also edits packages/client/vite.config.ts and the mockup-loop vite peer range
 not_blocked_by: []
-related: []
+related:
+  - change: upgrade-pdfjs-6
+    reason: both edit packages/client/vite.config.ts; its assets plugin uses emitFile and must be checked on Rolldown by whichever lands second
+  - change: upgrade-mermaid-13
+    reason: both depend on the client chunk rules (monaco, katex); whichever lands second re-runs the chunk guards and the boot check
+  - change: upgrade-electron-45
+    reason: both edit packages/electron/package.json and regenerate pnpm-lock.yaml
+  - change: upgrade-server-libs
+    reason: isomorphic-dompurify 4.10.0 there needs jsdom ^31.0.1, so the jsdom 31.3 from here can serve the server too; both edit packages/client/package.json and pnpm-lock.yaml
+  - change: upgrade-typescript-7
+    reason: both change what the typecheck legs see; whichever lands second re-runs them
+  - change: upgrade-media-libs
+    reason: both edit packages/deck3d/package.json, packages/mockup-loop/package.json and pnpm-lock.yaml
+  - change: refresh-docker-ci-pins
+    reason: both edit .github/workflows/ci.yml

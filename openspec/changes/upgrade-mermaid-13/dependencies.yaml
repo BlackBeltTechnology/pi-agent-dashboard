@@ -1,5 +1,24 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
 blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
+    reason: lands on the refreshed lockfile (dompurify 3.5.x) and the overrides block this change extends
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
 not_blocked_by: []
-related: []
+# Changes that are related but impose no order.
+related:
+  - change: upgrade-build-toolchain
+    reason: both depend on vite.config.ts manualChunks (monaco, katex) and on `?worker` bundling; whichever lands second re-runs the chunk guards
+  - change: upgrade-media-libs
+    reason: both edit packages/deck3d/package.json (opentype.js there) and can move deck3d fixtures
+  - change: upgrade-server-libs
+    reason: isomorphic-dompurify there and dompurify here share the sanitize-profiles.ts configurations
+  - change: upgrade-typescript-7
+    reason: both affect the client type-check; this change removes @types/dompurify and changes monaco type entry points
+  - change: upgrade-three
+    reason: both edit packages/deck3d/package.json and can move deck3d fixtures
+  - change: upgrade-pdfjs-6
+    reason: both edit packages/client/package.json and pnpm-lock.yaml
+  - change: upgrade-electron-45
+    reason: removes two overrides in pnpm-workspace.yaml while this change adds the katex one
+  - change: upgrade-ai-sdks
+    reason: both edit the overrides in pnpm-workspace.yaml and their docs row

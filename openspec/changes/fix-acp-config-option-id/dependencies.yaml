@@ -1,0 +1,5 @@
+blocked_by: []
+not_blocked_by: []
+related:
+  - change: upgrade-ai-sdks
+    reason: found this bug while planning (design.md, "Findings outside this change"); it removes the unused ACP SDK whose v1 schema documents the field, and both touch the ACP code

@@ -1,0 +1,17 @@
+# Independent: one package, one source file. It can land on today's lockfile.
+blocked_by: []
+not_blocked_by:
+  - change: bump-runtime-security-advisories
+    reason: htmlparser2 12 resolves on the current lockfile; whichever change lands second runs pnpm install again
+# Changes that are related but impose no order.
+related:
+  - change: bump-runtime-security-advisories
+    reason: its advisory triage names this change as the owner of the domutils 3.x finding; both regenerate pnpm-lock.yaml
+  - change: upgrade-server-libs
+    reason: this change was split from it (owner decision 2026-12-27); both regenerate pnpm-lock.yaml
+  - change: flag-hidden-doctype-text
+    reason: follow-up for the one hidden form this change does not cover; edits the same source file
+  - change: upgrade-typescript-7
+    reason: both regenerate pnpm-lock.yaml
+  - change: refresh-docker-ci-pins
+    reason: both regenerate pnpm-lock.yaml

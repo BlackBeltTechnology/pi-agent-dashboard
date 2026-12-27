@@ -1,5 +1,14 @@
 blocked_by:
   - change: bump-runtime-security-advisories
-    reason: lands on the refreshed lockfile and overrides
+    reason: lands on the refreshed lockfile and overrides; it also edits packages/client/package.json and packages/client/vite.config.ts (removes ansi-to-react)
 not_blocked_by: []
-related: []
+# Changes that are related but impose no order.
+related:
+  - change: enforce-strict-csp-default
+    reason: this change holds up its soak gate. Each opening of a scanned PDF logs one strict script-src violation (wasm-eval) in Chromium and Firefox, also under enforce; its gate needs zero and has no exclusion for that. Accepted by the owner 2026-12-27 (design D2 and "Effect on enforce-strict-csp-default")
+  - change: upgrade-build-toolchain
+    reason: both edit packages/client/vite.config.ts; the new pdfjs assets plugin uses Rollup's emitFile and must be re-checked on Rolldown
+  - change: upgrade-mermaid-13
+    reason: both edit packages/client/package.json and pnpm-lock.yaml
+  - change: upgrade-server-libs
+    reason: "both edit packages/client/package.json and pnpm-lock.yaml; its jsdom 31 supports the @napi-rs/canvas 1.x that this change brings in"

@@ -1,7 +1,11 @@
 # Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
-blocked_by: []
+blocked_by:
+  - change: upgrade-typescript-7
+    reason: task 6.0 needs its team-app type-check fix
 # Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
-not_blocked_by: []
+not_blocked_by:
+  - change: fix-guard-hidden-markup
+    reason: independent; it closes the guard's domutils finding whether it lands before or after this change
 # Changes that are related but impose no order.
 related:
   - change: refresh-docker-ci-pins
@@ -13,4 +17,12 @@ related:
   - change: upgrade-openspec-cli-2
     reason: owns the npm-channel cross-spawn residue
   - change: upgrade-server-libs
-    reason: owns the reachable domutils 3.x residue (htmlparser2 12)
+    reason: owns the iconv-lite 0.7 bump; lands on this lockfile and on the mailparser 3.15.14 pin
+  - change: fix-guard-hidden-markup
+    reason: owns the domutils 3.x finding in the guard (htmlparser2 12); both regenerate pnpm-lock.yaml
+  - change: upgrade-build-toolchain
+    reason: owns the vitest 2, tinypool, vite 5 and parse5 7 findings
+  - change: upgrade-electron-45
+    reason: owns the electron-icon-builder and appdmg findings
+  - change: upgrade-ai-sdks
+    reason: removes the @modelcontextprotocol/sdk override that this change adds

@@ -2,4 +2,20 @@ blocked_by:
   - change: bump-runtime-security-advisories
     reason: lands on the refreshed lockfile and overrides
 not_blocked_by: []
-related: []
+related:
+  - change: upgrade-build-toolchain
+    reason: edits packages/electron/package.json (vite) and its Vite configs; both regenerate pnpm-lock.yaml
+  - change: upgrade-media-libs
+    reason: moves jimp 1 while this change removes the jimp 0.16 copy; both regenerate pnpm-lock.yaml
+  - change: upgrade-openspec-cli-2
+    reason: also removes a cross-spawn override (7.x) in pnpm-workspace.yaml; both regenerate pnpm-lock.yaml
+  - change: upgrade-ai-sdks
+    reason: also removes overrides in pnpm-workspace.yaml; both regenerate pnpm-lock.yaml
+  - change: upgrade-mermaid-13
+    reason: adds a katex override in pnpm-workspace.yaml while this change removes two; both regenerate pnpm-lock.yaml
+  - change: upgrade-server-libs
+    reason: merge it, and cut a production release with it, before this change; no release may go out between this merge and check M2
+  - change: upgrade-typescript-7
+    reason: both regenerate pnpm-lock.yaml
+  - change: refresh-docker-ci-pins
+    reason: both edit _smoke.yml and _electron-build.yml (action pins there, phantomjs leftovers here)
