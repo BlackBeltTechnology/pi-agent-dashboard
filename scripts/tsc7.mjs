@@ -35,4 +35,5 @@ if (r.error) {
   console.error(`tsc7: failed to run ${tscPath}: ${r.error.message}`);
   process.exit(1);
 }
+if (r.signal) console.error(`tsc7: compiler ended by ${r.signal}`);
 process.exit(r.status ?? 1);

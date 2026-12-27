@@ -149,6 +149,8 @@ export function SkillForm({ name }: { name?: string }) {
   }
 
   if (!draft) return null;
+  // The row being edited or viewed; null for a new skill even if an old `entry` is still in state.
+  const existing = isNew ? null : entry;
   const upd = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   const fieldErr = (key: string) =>
@@ -241,7 +243,7 @@ export function SkillForm({ name }: { name?: string }) {
 
   const userListKeys = new Set(draft.userList);
   const targetIds = [WORKSPACE, ...projects.map((p) => p.id)];
-  const title = isNew ? t("sk.newTitle") : readOnly ? t("sk.viewTitle", { name: entry.name }) : t("sk.editTitle", { name: entry.name });
+  const title = !existing ? t("sk.newTitle") : readOnly ? t("sk.viewTitle", { name: existing.name }) : t("sk.editTitle", { name: existing.name });
 
   return (
     <div className="page form-page">
@@ -251,7 +253,7 @@ export function SkillForm({ name }: { name?: string }) {
       </button>
       <h1 className="page-title">
         {title}{" "}
-        {!isNew ? <span className={`chip src-${entry.source}`}>{t(`sk.src.${entry.source}` as never)}</span> : null}
+        {existing ? <span className={`chip src-${existing.source}`}>{t(`sk.src.${existing.source}` as never)}</span> : null}
       </h1>
       {readOnly ? (
         <div className="callout callout-info">
@@ -268,7 +270,7 @@ export function SkillForm({ name }: { name?: string }) {
           void save();
         }}
       >
-        {isNew ? (
+        {!existing ? (
           <fieldset className="field">
             <legend>{t("sk.source")}</legend>
             <div className="radio-cards cols-2">
@@ -345,8 +347,8 @@ export function SkillForm({ name }: { name?: string }) {
         ) : (
           <div className="field">
             <span className="cell-label" style={{ position: "static", width: "auto", height: "auto" }}>{t("sk.path")}</span>
-            <p className="path-line">{entry.path}</p>
-            {entry.valid ? null : (
+            <p className="path-line">{existing.path}</p>
+            {existing.valid ? null : (
               <div className="callout callout-warning">
                 <Icon name="warning" className="ic sm" />
                 <div className="grow"><p>{t("sk.invalidHint")}</p></div>

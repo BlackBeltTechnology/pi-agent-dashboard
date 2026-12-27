@@ -86,7 +86,7 @@
     "i18n:parity": "node scripts/i18n-parity.mjs",
     "i18n:lint": "node scripts/i18n-lint.mjs",
     "settings-kit:guard": "node scripts/settings-kit-guard.mjs",
-    "lint": "node scripts/tsc7.mjs --noEmit && node scripts/tsc7-context-manager.mjs",
+    "lint": "node scripts/tsc7.mjs --noEmit && node scripts/tsc7.mjs --noEmit -p packages/team-app && node scripts/tsc7-context-manager.mjs",
     "lint:e2e": "node scripts/tsc7.mjs -p tests/tsconfig.json --noEmit && node scripts/check-e2e-fixture-import.mjs",
     "lint:biome": "biome lint .",
     "fix:changed": "biome check --changed --write",
@@ -171,7 +171,7 @@
     "semver": "^7.7.1",
     "tsx": "^4.21.0",
     "typescript": "^5.8.0",
-    "typescript-7": "npm:typescript@7.0.2",
+    "typescript-7": "npm:typescript@7.1.2",
     "vite": "^6.0.0",
     "vitest": "^4.0.0",
     "yaml": "^2.9.0"

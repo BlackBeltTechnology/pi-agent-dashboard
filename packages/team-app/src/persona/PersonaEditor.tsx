@@ -189,17 +189,17 @@ export function PersonaEditor({ editKey, forkKey }: { editKey?: string; forkKey?
   const srcForFork = forkKey ? personas.find((p) => p.key === forkKey) : undefined;
 
   const onProjectToggle = (id: string, on: boolean) => {
-    const projects = on ? [...draft.projects, id] : draft.projects.filter((x) => x !== id);
+    const next = on ? [...draft.projects, id] : draft.projects.filter((x) => x !== id);
     const removed = draft.skills.filter((s) => {
       const c = offered.find((x) => x.name === s);
-      return c ? notAllowedIn(c, projects).length > 0 : false;
+      return c ? notAllowedIn(c, next).length > 0 : false;
     });
     if (removed.length > 0) {
       const c = offered.find((x) => x.name === removed[0]);
-      const bad = c ? notAllowedIn(c, projects) : [];
+      const bad = c ? notAllowedIn(c, next) : [];
       setSkillNote(t("ed.skillRemoved", { name: removed.join(", "), list: bad.map((x) => targetName(x, projects, t("target.ws"))).join(", ") }));
     } else setSkillNote(null);
-    upd({ projects });
+    upd({ projects: next });
   };
 
   const validate = (): Record<string, string> => {
