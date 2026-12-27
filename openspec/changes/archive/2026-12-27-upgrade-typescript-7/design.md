@@ -67,11 +67,13 @@ Diagnostics, 7.0.2 against 7.1.2:
 **Goals:**
 - Run the current TypeScript 7 release.
 - Type-check gates that cannot pass without checking.
-- A `quality:changed` that can reach its last step.
+- A `quality:changed` that gets past its type-check legs. (It still stops at
+  `z-layer-lint`, see Follow-up.)
 
 **Non-Goals:**
 - Removing `typescript` 5.9.3 or rewriting its API users (D2).
 - Any `tsconfig` change.
+- The raw z-index debt that `z-layer-lint` reports (see Follow-up).
 - Fixing the two `kb-extension` diagnostics that the context-manager check
   filters out.
 
@@ -201,6 +203,15 @@ about unchanged emitted files is about the switch from 5.x to 7 (#874,
 (2026-12-23), so it never switched and its different spelling in `themes.d.ts` is
 not a violation. This change moves 7.0.2 to 7.1.2, where all seven packages are
 byte-identical (task 3.2 repeats that comparison).
+
+## Follow-up
+
+`quality:changed` now runs past the team-app leg and stops at
+`scripts/z-layer-lint.mjs`: 22 raw z-index entries in client components that
+earlier changes merged while the team-app errors hid this step. CI does not run
+it. Owner decision 2026-12-27: not fixed here, because it changes stacking order
+in about 20 components, and the baseline is not re-frozen, because it may only
+shrink. It needs its own change; until then `quality:changed` exits 1.
 
 ## Open Questions
 

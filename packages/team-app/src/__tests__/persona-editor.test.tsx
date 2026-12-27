@@ -150,7 +150,9 @@ describe("E34: skills follow the targets", () => {
     expect(whyId).toBeTruthy();
     expect(document.getElementById(whyId as string)?.textContent).toContain("crm-web");
     // note announced (polite live region)
-    expect(document.querySelector('[role="status"]')?.textContent).toContain("review");
+    const note = document.querySelector('[role="status"]')?.textContent;
+    expect(note).toContain("review");
+    expect(note).toContain("crm-web"); // project name, not its id
     // focus stays on the project checkbox
     expect(document.activeElement).toBe(crm);
   });
