@@ -418,8 +418,9 @@ Threshold compaction = boundary consumer `om/compaction-trigger.ts`. Draft = `bu
 
 ### Type-check split
 
-- `npm run lint` = `node scripts/tsc7.mjs --noEmit && node scripts/tsc7-context-manager.mjs`.
+- `npm run lint` = `node scripts/tsc7.mjs --noEmit && node scripts/tsc7.mjs --noEmit -p packages/team-app && node scripts/tsc7-context-manager.mjs`.
 - `packages/extension/src/pi-env.d.ts` shadows pi types in root program. Root program excludes `packages/context-manager` (`tsconfig.json`).
 - `scripts/tsc7-context-manager.mjs` runs `tsc7.mjs -p packages/context-manager/tsconfig.check.json` against real pi types. Kernel + fork + tests.
+- Check fails closed: any stderr output, diagnostic without a file location, or error exit without a located diagnostic fails it. See change: context-manager-blackhole-fork; upgrade-typescript-7.
 - `quality:changed` runs it too.
 - Ported upstream tests carry `// @ts-nocheck`. Fork-added tests are checked.

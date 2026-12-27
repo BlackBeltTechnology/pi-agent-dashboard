@@ -93,7 +93,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `knip-harness.test.mjs` | Docker-harness reproducibility for the dead-code oracle (test-plan #H1). → see `knip-harness.test.mjs.AGENTS.md` |
 | `lint-harness-scoping.test.mjs` | Guards that repo-wide lint harnesses judge git-tracked SOU… → see `lint-harness-scoping.test.mjs.AGENTS.md` |
 | `knip-ratchet.test.mjs` | Per-class dead-code ratchet (test-plan #R1-#R6). Load-beari… → see `knip-ratchet.test.mjs.AGENTS.md` |
-| `tsc7-wrapper.test.mjs` | E1–E6, E8, E9, E11, X4: wrapper runs TS 7 from any cwd, fo… → see `tsc7-wrapper.test.mjs.AGENTS.md` |
+| `tsc7-context-manager.test.mjs` | `tsc7-context-manager.mjs` fails closed: missing alias, panic, SIGKILL, diagnostic without location → exit 1, no `ok`; only foreign diagnostics → ok. Stand-in compiler in temp tree. See change: upgrade-typescript-7. |
+| `tsc7-wrapper.test.mjs` | E1–E6, E8, E9, E11: wrapper runs TS 7 from any cwd, fo… → see `tsc7-wrapper.test.mjs.AGENTS.md` |
 | `verify-release-deps-keyring-floor.test.mjs` | E87 `@napi-rs/keyring` floor. → see `verify-release-deps-keyring-floor.test.mjs.AGENTS.md` |
 | `z-layer-lint.test.mjs` | Overlay z-index ratchet tests (test-plan #E4/#E5): `extractRawZ` matches raw… → see `z-layer-lint.test.mjs.AGENTS.md` |
 | `knip-scan.test.mjs` | Live Knip scan assertions. → see `knip-scan.test.mjs.AGENTS.md` |

@@ -1540,7 +1540,7 @@ Prerequisites:
 
 Dev commands:
 - `npm test` / `npm run test:watch` — vitest
-- `npm run lint` — `node scripts/tsc7.mjs --noEmit` (TS 7)
+- `npm run lint` — `node scripts/tsc7.mjs --noEmit && node scripts/tsc7.mjs --noEmit -p packages/team-app && node scripts/tsc7-context-manager.mjs` (TS 7)
 - `npm run build` — Vite client build
 - `npm run dev` — Vite dev server
 
@@ -1549,9 +1549,9 @@ Cross-refs:
 - README.md:111
 - README.md:507
 
-## Bare `tsc` prints `Version 7.0.2` — which compiler runs?
+## Bare `tsc` prints `Version 7.1.2` — which compiler runs?
 
-TS 7 native compiler. Alias `typescript-7` owns `node_modules/.bin/tsc`. Run `node scripts/tsc7.mjs --noEmit` instead of bare `tsc`. Workspace `typescript` stays 5.x for JS API.
+TS 7.1.2 native compiler (npm alias `typescript-7` → `npm:typescript@7.1.2`; macOS 13 or later). Alias owns `node_modules/.bin/tsc`. Run `node scripts/tsc7.mjs --noEmit` instead of bare `tsc`. Workspace `typescript` 5.9.3 stays installed only for its JS API users until change `migrate-ts-api-consumers` lands.
 
 ## How do I build the Electron app?
 
