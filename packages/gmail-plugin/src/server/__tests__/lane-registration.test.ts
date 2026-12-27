@@ -26,9 +26,10 @@ describe("gmail lane handlers are registered hub-local-only", () => {
     } as never);
     await app.close();
     const byType = new Map(register.mock.calls.map((c) => [c[0] as string, c[2]]));
-    expect([...byType.keys()].sort()).toEqual(["gmail/accounts", "gmail/lease"]);
+    expect([...byType.keys()].sort()).toEqual(["gmail/accounts", "gmail/lease", "gmail/unattended"]);
     expect(byType.get("gmail/lease")).toEqual({ hubLocalOnly: true });
     expect(byType.get("gmail/accounts")).toEqual({ hubLocalOnly: true });
+    expect(byType.get("gmail/unattended")).toEqual({ hubLocalOnly: true });
   });
 });
 

@@ -7,12 +7,13 @@
  */
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { resolveGoogleEndpoints } from "../shared/endpoints.js";
-import { ACCOUNTS_TYPE, type DelegateReply, GOOGLE_PLUGIN_ID, LEASE_TYPE } from "../shared/protocol.js";
+import { ACCOUNTS_TYPE, type DelegateReply, GOOGLE_PLUGIN_ID, LEASE_TYPE, UNATTENDED_TYPE } from "../shared/protocol.js";
 import { isOp } from "../shared/scopes.js";
 import { AccountStore, summarize } from "./accounts.js";
 import { createGoogleLink } from "./google-link.js";
 import { createLeaseHandler } from "./lease.js";
 import { mountGmailRoutes } from "./routes.js";
+import { mayFileNewsletters } from "./unattended.js";
 
 const DELEGATE: DelegateReply = { delegate: GOOGLE_PLUGIN_ID };
 
@@ -42,6 +43,11 @@ export default async function registerPlugin(ctx: ServerPluginContext): Promise<
   ctx.registerPiRequestHandler?.(
     ACCOUNTS_TYPE,
     async () => ((await link.ensure()).delegating ? DELEGATE : (await store.list()).map(summarize)),
+    { hubLocalOnly: true },
+  );
+  ctx.registerPiRequestHandler?.(
+    UNATTENDED_TYPE,
+    (_payload, meta) => mayFileNewsletters(ctx.getPluginConfig(), ctx.sessionManager.getSession(meta.sessionId)),
     { hubLocalOnly: true },
   );
   await mountGmailRoutes(ctx.fastify, { networkGuard: ctx.networkGuard, link });

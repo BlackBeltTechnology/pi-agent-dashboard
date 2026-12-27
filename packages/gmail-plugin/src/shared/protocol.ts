@@ -6,6 +6,8 @@ import type { Tier } from "./scopes.js";
 export const PLUGIN_ID = "gmail";
 export const LEASE_TYPE = "gmail/lease";
 export const ACCOUNTS_TYPE = "gmail/accounts";
+/** Reply `true` only for the automation opted in by `newsletterFiling`. */
+export const UNATTENDED_TYPE = "gmail/unattended";
 
 /**
  * Google Connect (add-google-connect D1/D10): the only in-process service Gmail consumes, and the lanes

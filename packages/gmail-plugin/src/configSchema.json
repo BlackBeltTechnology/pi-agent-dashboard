@@ -8,6 +8,25 @@
     "ownerAccount": {
       "type": "string",
       "description": "Email of the Google account that owns the project; sets authuser on console links and --account on gcloud commands."
+    },
+    "newsletterFiling": {
+      "type": "object",
+      "description": "Lets ONE folder automation file newsletters (Newsletters/ labels only) without a confirmation. Absent = every write asks.",
+      "properties": {
+        "cwd": {
+          "type": "string",
+          "description": "Absolute folder that holds the automation."
+        },
+        "automation": {
+          "type": "string",
+          "description": "Automation name (folder under .pi/automation)."
+        }
+      },
+      "required": [
+        "cwd",
+        "automation"
+      ],
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

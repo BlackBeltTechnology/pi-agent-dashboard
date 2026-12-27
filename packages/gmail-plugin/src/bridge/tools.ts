@@ -9,6 +9,8 @@
  *   `gmail_trash`) are confirmed via `ctx.ui.confirm` (account, recipients,
  *   subject, ≤500-char preview). No UI → blocked; dismissed / timed out /
  *   throwing confirm → denied.
+ * - Exception: the one automation opted in by `newsletterFiling` files newsletters
+ *   (`gmail_filter_create`/`gmail_modify`) unprompted, within `newsletter-filing.ts`.
  * - One lease per call (`LeaseClient`); the lease's tier is re-checked.
  * See change: add-gmail-plugin.
  */
@@ -19,6 +21,7 @@ import { MAX_ATTACH_BYTES, readInsideCwd, saveInsideCwd } from "./attachments.js
 import { extractBody, GmailApi, type GmailFilter, type GmailMessage, header, listAttachments } from "./gmail-api.js";
 import { GmailToolError, type LeaseClient } from "./lease-client.js";
 import { buildMime, type MimeAttachment, toRaw } from "./mime.js";
+import { checkFilter, checkMessages } from "./newsletter-filing.js";
 
 export const READ_TOOLS = ["gmail_search", "gmail_get", "gmail_labels", "gmail_attachments", "gmail_filters_list"] as const;
 export const WRITE_TOOLS = [
@@ -569,6 +572,13 @@ export function createGmailTools(deps: GmailToolDeps): GmailToolDef[] {
       execute: withAccount(async (account, p, ctx) => {
         const spec = parseFilterSpec(p);
         await filterPrecheck(account, "filters_write");
+        if (await deps.leases.mayFileNewsletters()) {
+          const lease = await deps.leases.lease(account, "filters_write");
+          const gmail = api(lease);
+          const criteria = await checkFilter(gmail, lease.email, spec.criteria, spec.action);
+          const f = await gmail.createFilter(criteria, spec.action);
+          return text(`Filter ${f.id} created in ${lease.email} (subject guard added).`, { account: lease.email, filterId: f.id });
+        }
         assertInteractive(ctx);
         await confirmWrite(ctx, `Gmail: create filter in ${account}`, [
           `Account: ${account}`,
@@ -693,6 +703,13 @@ export function createGmailTools(deps: GmailToolDeps): GmailToolDef[] {
         const remove = strList(p.removeLabels, "removeLabels", { max: 20 });
         if (!add.length && !remove.length) {
           throw new GmailToolError("invalid_params", "invalid_params: pass `addLabels` and/or `removeLabels`");
+        }
+        if (await deps.leases.mayFileNewsletters()) {
+          await filterPrecheck(account, "filters_read");
+          const lease = await deps.leases.lease(account, "modify");
+          await checkMessages(api(lease), ids, add, remove);
+          await api(lease).modify(ids, add, remove);
+          return text(`Updated labels on ${ids.length} message(s) in ${lease.email}.`, { account: lease.email, ids });
         }
         await confirmWrite(ctx, `Gmail: change labels in ${account}`, [
           `Account: ${account}`,

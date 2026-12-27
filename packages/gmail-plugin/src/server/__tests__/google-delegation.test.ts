@@ -101,6 +101,7 @@ describe("delegation once the legacy accounts are in Google Connect (B124)", () 
     expect(register.mock.calls.map((c) => [c[0], c[2]])).toEqual([
       ["gmail/lease", { hubLocalOnly: true }],
       ["gmail/accounts", { hubLocalOnly: true }],
+      ["gmail/unattended", { hubLocalOnly: true }],
     ]);
   });
 });
