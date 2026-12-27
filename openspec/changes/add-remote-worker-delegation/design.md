@@ -178,7 +178,7 @@ One line: `GET /api/worker/tasks/:taskId/bundle/{base,snapshot}` and `POST /api/
 - Limit: a thief who keeps using the bearer also keeps it alive. Revocation is the remedy. Binding the bearer to the worker's device key is a separate spike (`docs/research/remote-worker-delegation.md`).
 
 ### D5b Credential-carrying requests never follow redirects
-One line: every request of the daemon to the server, the identity challenge included (ticket mint, bundle, return, relay forwarding, and any relay route a later change adds that sends a credential, such as the model route of `add-worker-agent-home-sync` D24) goes through one helper that sets `redirect: "manual"`, treats any 3xx as `redirect_refused` and logs only the target origin; a WS upgrade answered with anything but 101 fails. The D7 proof covers the pinned origin only, so a followed redirect would send the credential to an unproven one.
+One line: every request of the daemon to the server, the identity challenge included (ticket mint, bundle, return, relay forwarding, and any relay route a later change adds that sends a credential, such as the model route of `add-worker-model-subscription` D3) goes through one helper that sets `redirect: "manual"`, treats any 3xx as `redirect_refused` and logs only the target origin; a WS upgrade answered with anything but 101 fails. The D7 proof covers the pinned origin only, so a followed redirect would send the credential to an unproven one.
 
 ### D6 Relay endpoint per task; container holds `relay-placeholder`
 - macOS/Windows (OrbStack, Docker Desktop): the daemon listens on a loopback TCP port. Only the sidecar dials it, as `host.docker.internal:<port>`; the task container dials `pi-relay`.
@@ -278,7 +278,7 @@ One line: the container user (uid 1000 in the default image) must own the worktr
   - Order: the bundle is fetched into the task repository before its container starts; that is the last host-side git there.
 - Consequence: a cache is never repacked, pruned, moved or deleted while a task still borrows its objects. A corrupt cache is only marked bad: new tasks use a new generation `cache/<repoKey>.<n>.git`, and the old one is removed with its last borrower.
 - Stop order: end the task container first, then inspect and bundle in the one-shot container, so nothing can be written after the inspection.
-- Every git call in a container has a 30 s limit and a 1 MiB output cap (a bundle: 256 MiB, and 60 s without output); exceeding one counts as a failed inspection.
+- Every git call that the daemon starts in a container and whose output it reads has a 30 s limit and a 1 MiB output cap (a bundle: 256 MiB, and 60 s without output); exceeding one counts as a failed inspection.
 - Fetches, cache generations and task creation for one `repoKey` are serialized in the daemon. `<workerHome>` has a lock file; a second daemon exits with `already_running`.
 - Containers are removed with their anonymous volumes (`rm -f -v`, `--rm` for one-shot ones), because the image declares volumes that would keep transcripts.
 - The sidecar, its key file, the task network and the task container carry the same task label. Stop, crash and start-up sweep remove all four on every platform.

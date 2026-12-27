@@ -14,7 +14,7 @@ or one `rg` rejects and hands to the fallback) can stall the server.
 
 The endpoint SHALL apply the same security gates as `/api/file`: `cwd` SHALL be admitted by
 the shared cwd admission guard (`core-cwd-admission`: a known folder — session cwd, pinned directory or workspace folder — or a subdirectory / linked worktree whose main checkout is a known folder); resolved match paths SHALL remain within `cwd`; traversal attempts
-SHALL be rejected. When `cwd` resolves to a worker task, the search SHALL run on the worker against the task worktree (`worker-session-broker`), with the same caps, timeout and response shape, and no host scan SHALL run.
+SHALL be rejected. When `cwd` is the cwd of a delegated session, the search SHALL run inside its task container, on the task folder only, from the session's folder, with the same caps, timeout and response shape, and nothing on the host SHALL be searched. There SHALL be no in-process fallback for it: without `rg` in the container the answer SHALL be `worker_unsupported`, and a pattern that `rg` rejects SHALL be answered with HTTP 400 and code `invalid_pattern`.
 
 #### Scenario: ripgrep-backed search returns matches
 - **GIVEN** `ripgrep` is installed
@@ -47,7 +47,15 @@ SHALL be rejected. When `cwd` resolves to a worker task, the search SHALL run on
 - **THEN** the other request SHALL be answered while the scan runs
 - **AND** the search SHALL answer HTTP 504 with `{ success: false, error: "search timed out" }` no later than the timeout
 
-#### Scenario: Search in a worker session cwd
-- **WHEN** the client issues `GET /api/grep` with the cwd of a worker-backed session
-- **THEN** the matches SHALL come from the worker's task worktree, contained in it
+#### Scenario: Search in a delegated session
+- **WHEN** the client issues `GET /api/grep` with the cwd of a running delegated session
+- **THEN** the matches SHALL come from its task folder and none from outside it
 - **AND** the host filesystem SHALL NOT be scanned
+
+#### Scenario: Search in a delegated session times out
+- **WHEN** the container of a delegated session does not answer a search
+- **THEN** the endpoint SHALL answer HTTP 504 with `error: "search timed out"` and code `worker_timeout` no later than the timeout
+
+#### Scenario: Pattern refused in a delegated session
+- **WHEN** the client searches a delegated session with the regular expression `(`
+- **THEN** the endpoint SHALL answer HTTP 400 with code `invalid_pattern`

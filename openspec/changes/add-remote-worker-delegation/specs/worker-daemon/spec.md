@@ -73,7 +73,7 @@ The daemon and its relay SHALL NOT follow a redirect on the identity challenge o
 - **THEN** the daemon SHALL advertise zero slots and `status` SHALL say why
 
 ### Requirement: Worker prepares a task worktree from its repo cache
-On `worker_spawn` the daemon SHALL fetch the base bundle, when there is one, into the bare cache `<workerHome>/cache/<repoKey>.git` (creating it with `git init --bare` when absent) and create a separate task repository `<workerHome>/tasks/<taskId>` that borrows the cache's objects, fetch the snapshot bundle only there, and start on new branch `pi/<taskId>` at the snapshot commit.
+On `worker_spawn` the daemon SHALL fetch the base bundle, when there is one, into the bare cache `<workerHome>/cache/<repoKey>.git` (creating it with `git init --bare` when absent) and create a separate task repository `<workerHome>/tasks/<taskId>` that borrows the cache's objects, fetch the snapshot bundle only there, and start on new branch `pi/<taskId>` at the snapshot commit, or at a later commit in that bundle when another requirement names one.
 
 #### Scenario: Warm task preparation
 - **WHEN** the cache already holds the snapshot's parent and the bundle is a delta
@@ -125,7 +125,7 @@ The container SHALL receive `PI_DASHBOARD_TOKEN=relay-placeholder` and dashboard
 A task container SHALL reach only its relay and its egress proxy. The proxy SHALL allow only exact `host:port` entries from the worker's allowlist, which defaults to the configured model provider hosts and which only the worker's operator can extend. It SHALL refuse IP literals and names that resolve to loopback, private, link-local, tailnet or other non-public addresses.
 
 #### Scenario: No known provider host
-- **WHEN** `start` finds no known provider in the secrets file and no `--allow-egress` was given
+- **WHEN** `start` finds no known provider in the secrets file, and neither `--allow-egress` nor another option that a requirement allows for this was given
 - **THEN** it SHALL exit with `no_provider_host` and name the variables it did not recognise
 
 #### Scenario: Host and local network blocked
@@ -163,7 +163,7 @@ On `start` the daemon SHALL verify that the container user can write under `<wor
 - **THEN** `start` SHALL exit non-zero with `worker_home_not_writable`
 
 ### Requirement: Relay forwards only the bridge's dashboard calls
-Each task SHALL get its own relay endpoint, reachable from the task container only through a sidecar on that task's network. The relay SHALL answer `POST /api/ws-ticket` for scope `bridge` itself, without contacting the server, and SHALL forward the bridge WebSocket to `/ws/worker/bridge/<taskId>` with a ticket the daemon minted. Every other request SHALL be answered 403 `relay_path_not_allowed`.
+Each task SHALL get its own relay endpoint, reachable from the task container only through a sidecar on that task's network. The relay SHALL answer `POST /api/ws-ticket` for scope `bridge` itself, without contacting the server, and SHALL forward the bridge WebSocket to `/ws/worker/bridge/<taskId>` with a ticket the daemon minted. Every other request that no other requirement allows SHALL be answered 403 `relay_path_not_allowed`.
 
 #### Scenario: Bridge registers through the relay
 - **WHEN** the containerized bridge mints a ticket and dials its relay

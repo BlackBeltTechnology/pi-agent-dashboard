@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Relay forwards only the bridge's dashboard calls
-Each task SHALL get its own relay endpoint, reachable from the task container only through a sidecar on that task's network. The relay SHALL answer `POST /api/ws-ticket` for scope `bridge` itself, without contacting the server, and SHALL forward the bridge WebSocket to `/ws/worker/bridge/<taskId>` with a ticket the daemon minted. It SHALL also pass on the child task paths defined in `nested-worker-delegation`. Every other request SHALL be answered 403 `relay_path_not_allowed`.
+Each task SHALL get its own relay endpoint, reachable from the task container only through a sidecar on that task's network. The relay SHALL answer `POST /api/ws-ticket` for scope `bridge` itself, without contacting the server, and SHALL forward the bridge WebSocket to `/ws/worker/bridge/<taskId>` with a ticket the daemon minted. It SHALL also pass on the child task paths defined in `nested-worker-delegation`. Every other request that no other requirement allows SHALL be answered 403 `relay_path_not_allowed`.
 
 #### Scenario: Bridge registers through the relay
 - **WHEN** the containerized bridge mints a ticket and dials its relay

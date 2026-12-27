@@ -1,231 +1,200 @@
-# worker-session-broker
-
 ## Purpose
 
-Lets dashboard features that touch a session's cwd, processes or ports work for sessions that run in a remote worker's task container. The server resolves the session locality and sends the operation to a broker in the worker daemon. Local sessions keep their existing behaviour.
+Lets the dashboard show the files, changes, shell and local web servers of a session that runs in a task container on a worker machine, without giving the container or the worker access to the dashboard host.
 
 ## ADDED Requirements
 
-### Requirement: Session locality is resolved before any cwd, PID or port access
-Before it touches a session's files, processes or ports, the server SHALL resolve the session's locality as one of:
-- `local`
-- `worker`, with worker id, task id, task generation and worktree path
-- `remote` (a foreign device)
+### Requirement: Session operations run inside the task container
+Every file, search, git, shell and port operation for a delegated session SHALL run inside that task's container as the agent's user. The worker daemon SHALL start only operations from a fixed list and SHALL NOT open files of the task folder or run git on it outside a container for these operations.
 
-A request naming a session id SHALL resolve through the session ↔ task binding. A request naming only a cwd SHALL resolve to `worker` when the cwd is inside a known task worktree path, before any host filesystem check.
+#### Scenario: Agent swaps a folder for a link
+- **WHEN** the agent replaces a folder with a link to a path of the worker machine while the user opens a file below it
+- **THEN** no content from the worker machine outside the container SHALL be returned
 
-#### Scenario: Local session unchanged
-- **WHEN** a request targets a session with no worker task binding and no remote origin
-- **THEN** the locality SHALL be `local` and the request SHALL run the existing host code path with identical results
+#### Scenario: Agent plants git configuration
+- **WHEN** the task repository sets a `core.fsmonitor` command and the user opens the changes view
+- **THEN** no command SHALL run on the worker machine outside the container
 
-#### Scenario: Worker cwd wins over a same-named host path
-- **GIVEN** the dashboard host also runs a worker daemon, so `<workerHome>/tasks/T` exists on the host filesystem
-- **WHEN** a file request names cwd `<workerHome>/tasks/T/src`
-- **THEN** the locality SHALL be `worker` for task T and the host filesystem SHALL NOT be read
+#### Scenario: Unknown operation
+- **WHEN** the daemon is asked for an operation that is not on its list
+- **THEN** it SHALL refuse with `worker_unsupported` and start nothing
 
-#### Scenario: Foreign remote device keeps its refusals
-- **WHEN** a request targets a session registered from a paired device that is not a worker task
-- **THEN** the locality SHALL be `remote` and the existing refusal behaviour SHALL apply unchanged
+### Requirement: The viewer stays inside the task folder
+File operations SHALL serve only regular files and folders whose real path is inside the task folder. Links that lead outside, pipes, sockets and devices SHALL be refused with the status of the local file routes for a path outside the folder.
 
-### Requirement: Worker broker operations are gated by a feature flag and a worker capability
-Broker operations SHALL run only when the server setting `worker.broker.enabled` is true and the worker advertised `broker: 1` in `worker_hello`. Otherwise every broker-backed request for a worker session SHALL fail fast with code `worker_broker_disabled` or `worker_unsupported`, and local sessions SHALL be unaffected.
+#### Scenario: Link to the secrets file
+- **WHEN** the project contains a link to the mounted secrets file and the user opens it
+- **THEN** the request SHALL be refused and no content SHALL be returned
 
-#### Scenario: Flag off
-- **WHEN** `worker.broker.enabled` is false and the client opens a file of a worker session
-- **THEN** the response SHALL carry code `worker_broker_disabled` and no frame SHALL be sent to the worker
+#### Scenario: Named pipe
+- **WHEN** the user opens a named pipe in the task folder
+- **THEN** the request SHALL be refused without waiting for a writer
 
-#### Scenario: Older worker
-- **WHEN** the owning worker's hello lacks the `broker` capability
-- **THEN** broker-backed requests SHALL fail with `worker_unsupported` and the UI SHALL show the "Not available on worker" state
+#### Scenario: Absolute path from the chat
+- **WHEN** the user clicks a link to an absolute path inside the task folder as the agent sees it
+- **THEN** that file SHALL open
 
-### Requirement: Broker requests and responses use additive worker-protocol frames
-The control channel SHALL carry these frames:
-- `worker_broker_request {reqId, taskId, generation, op, args, deadlineMs}` (server → worker)
-- `worker_broker_response {reqId, ok, result?, code?, message?}` (worker → server)
-- `worker_broker_progress {reqId, seq, items}` (worker → server)
-- `worker_broker_cancel {reqId}` (server → worker)
+### Requirement: Files of a delegated session open in the existing viewers
+For a running delegated session the text, raw, tree, existence, digest and file-mention routes SHALL answer with the same shapes, tiers and content headers as for a local session. Content from a container SHALL be delivered with the sandbox headers of untrusted files.
 
-Every frame SHALL carry `v`. No control frame SHALL exceed 64 KiB.
+#### Scenario: Browse and open
+- **WHEN** a user with tier `observe` opens the file tree of a running delegated session and selects a text file
+- **THEN** the tree and the file SHALL come from the task folder
 
-#### Scenario: Small result inline
-- **WHEN** a `fs.read` result is at most 256 KiB
-- **THEN** it SHALL be returned inside `worker_broker_response`
+#### Scenario: Session in a subfolder
+- **WHEN** the project was delegated from `packages/a` and the user opens `src/x.ts`
+- **THEN** the file SHALL be `packages/a/src/x.ts` of the task folder, and the tree and search SHALL start in `packages/a`
 
-#### Scenario: Unknown op
-- **WHEN** a worker receives an op it does not implement
-- **THEN** it SHALL answer `ok: false` with code `worker_unsupported`
+#### Scenario: File changes while it is open
+- **WHEN** the agent changes a file that is visible in the viewer
+- **THEN** the viewer SHALL show the new content within 10 s
 
-### Requirement: Bulk broker bodies travel over owner-only HTTP
-- A result larger than 256 KiB SHALL be uploaded by the worker to `POST /api/worker/broker/:reqId/result`.
-- A write payload SHALL be fetched by the worker from `GET /api/worker/broker/:reqId/payload`.
+#### Scenario: Slow reader
+- **WHEN** a browser stops reading a 100 MiB file for two minutes and then goes on
+- **THEN** the file SHALL arrive complete
 
-Both routes SHALL accept only the worker-device bearer of the worker the request was issued to, and only while the request is pending. Bodies SHALL be streamed, never buffered whole.
+#### Scenario: Large image
+- **WHEN** the user opens a 40 MiB image
+- **THEN** it SHALL be streamed and the server SHALL NOT hold the whole file in memory
 
-#### Scenario: Large file streams to the browser
-- **WHEN** the client reads a 50 MiB file of a worker session
-- **THEN** the worker SHALL upload it to the result route and the server SHALL pipe it to the client response without holding the whole body in memory
+#### Scenario: Script in an SVG file
+- **WHEN** the user opens an SVG file with a script from a container
+- **THEN** the script SHALL NOT run with the dashboard's origin
 
-#### Scenario: Foreign worker refused
-- **WHEN** a worker posts to the result route of a request issued to another worker
-- **THEN** the server SHALL answer 404 and SHALL NOT reveal whether the request exists
+### Requirement: Files of a delegated session are read-only
+Write routes SHALL refuse a delegated session's folder with `worker_unsupported`, and the editor SHALL NOT offer editing or saving there.
 
-### Requirement: Worker-side containment confines every file operation to the task worktree
-The worker SHALL check every `fs.*` path against the real path of the task worktree root before it acts, and again on the opened handle. Symlinks resolving outside the root SHALL be refused. The repo cache, secrets file, other tasks' worktrees and the worker home SHALL never be reachable. A refusal SHALL use code `outside_worktree`.
+#### Scenario: Write request
+- **WHEN** a client with tier `control` sends a file write for a delegated session
+- **THEN** the server SHALL answer `worker_unsupported` and change nothing on the host or the worker
 
-#### Scenario: Symlink escape refused
-- **GIVEN** the agent created `link -> /home/worker/.pi-worker/secrets` inside the worktree
-- **WHEN** the client reads `link`
-- **THEN** the worker SHALL answer `outside_worktree` and no bytes SHALL be returned
+### Requirement: Other folder features refuse delegated sessions
+Every HTTP request and every browser WebSocket message that carries the cwd of a delegated session, in any field, SHALL be answered with `worker_unsupported` unless it is explicitly supported. This SHALL include routes added later and routes of plugins. The value SHALL NOT be resolved as a path on the host.
 
-#### Scenario: Swapped path after check
-- **WHEN** a path component is replaced by a symlink between the containment check and the open
-- **THEN** the worker SHALL detect the mismatch on the opened handle and refuse the read
+#### Scenario: Plugin route
+- **WHEN** a plugin route is called with the cwd of a delegated session
+- **THEN** the answer SHALL be `worker_unsupported` and the plugin SHALL NOT be called
 
-### Requirement: File operations on worker sessions mirror the local routes
-For worker sessions, `fs.read`, `fs.list`, `fs.stat`, `fs.write` and `fs.grep` SHALL serve the existing routes with the same response shapes, tiers and caps as the local path:
-- file routes: `/api/file*`, `/api/file/write`, `/api/file/write-binary`, `/api/session-file`
-- content search: `/api/grep`
+#### Scenario: Another field name
+- **WHEN** a plugin route gets the cwd of a delegated session as `worktreePath` or inside an array
+- **THEN** the answer SHALL be `worker_unsupported` and the plugin SHALL NOT be called
 
-`fs.write` SHALL be atomic (temp file + rename in the same directory). Grep matches SHALL stream as progress batches.
+#### Scenario: WebSocket message
+- **WHEN** a client sends `watch_files` or `openspec_refresh` with the cwd of a delegated session
+- **THEN** nothing SHALL be read or watched on the host
 
-#### Scenario: Atomic write
-- **WHEN** the client writes a file of a worker session and the worker dies mid-write
-- **THEN** the target file SHALL hold either the old or the new content, never a partial one
+#### Scenario: Host folder with the same name
+- **WHEN** the server's working directory contains a folder named like the session's cwd
+- **THEN** no request for the session SHALL read it
 
-#### Scenario: Grep streams early results
-- **WHEN** a content search on a worker cwd finds matches
-- **THEN** the first matches SHALL reach the client before the search completes
+### Requirement: Only the task's owner reaches its container
+Each operation SHALL require the tier of the matching local feature and, when signed-in users are required, that the caller owns the task. Another user SHALL get the answer for an unknown folder.
 
-### Requirement: Git reads for worker sessions run inside the task container
-`git.exec` SHALL accept only an allowlist of read verbs: `status`, `diff`, `diff --numstat`, `log`, `show`, `rev-parse`, `branch --list`, `ls-files`, `merge-base`. It SHALL run them inside the task's container with external diff, textconv, fsmonitor and pager disabled. No git command SHALL run on the worker host against a task worktree on behalf of the broker. Git mutations from the git panel SHALL be refused with `worker_unsupported`.
+#### Scenario: Another user
+- **WHEN** user B requests a file, a search, a terminal or a preview for a task of user A
+- **THEN** each SHALL be refused as unknown and the worker SHALL receive nothing
 
-#### Scenario: Status served
-- **WHEN** the git panel requests status for a running worker session
-- **THEN** the result SHALL come from `git status` executed in that task's container
+#### Scenario: Terminal with a lower tier
+- **WHEN** a client with tier `control` asks for a terminal in a delegated session
+- **THEN** it SHALL be refused as for a local terminal
 
-#### Scenario: Mutation refused
-- **WHEN** the client posts `/api/git/commit` for a worker session cwd
-- **THEN** the server SHALL answer `worker_unsupported` and the worker SHALL not be asked
+### Requirement: Streams are admitted once, for the owning worker
+The server SHALL accept `/ws/worker/stream/:streamId` only with a single-use ticket of scope `worker` from the active device that owns the running task the stream was issued for. A stream id SHALL be issued by the server, usable once and valid for 10 s. No other credential, address or network SHALL admit the upgrade.
 
-#### Scenario: Container stopped
-- **WHEN** a git read is requested for a worker task whose container is not running
-- **THEN** the response SHALL carry code `worker_task_not_running`
+#### Scenario: Second use
+- **WHEN** a used stream id is presented again with a valid ticket
+- **THEN** the upgrade SHALL be refused
 
-### Requirement: Terminals for worker sessions are exec TTYs in the task container
-`term.open` SHALL be accepted only at tier `operate`. It SHALL create an exec TTY in the task container as the container user, in the session cwd. Its bytes SHALL flow over a dedicated stream `/ws/worker/stream/:streamId`. Resize and close SHALL be forwarded. A stream id SHALL be single-use, bound to the issuing worker, and expire 10 s after issue if unopened.
+#### Scenario: Another worker
+- **WHEN** worker `w2` presents a stream id issued for a task of `w1`
+- **THEN** the upgrade SHALL be refused with the same answer as for an unknown id
 
-#### Scenario: Open and echo
-- **WHEN** an operator opens a terminal on a worker session and types a character
-- **THEN** the shell in the task container SHALL receive it and its echo SHALL reach the browser terminal
+#### Scenario: Local caller without a ticket
+- **WHEN** a loopback caller with a login cookie opens the path without a `worker` ticket
+- **THEN** the upgrade SHALL be refused
 
-#### Scenario: Stream id replay refused
-- **WHEN** a second WebSocket upgrade presents an already-used stream id
-- **THEN** the server SHALL refuse the upgrade
+#### Scenario: Worker revoked
+- **WHEN** the operator revokes the worker while a terminal and a preview are open
+- **THEN** their streams SHALL close at once
 
-### Requirement: Terminal output applies back-pressure end to end
-The worker SHALL stop reading from the exec TTY when its stream's buffered amount exceeds 1 MiB, and SHALL resume below 256 KiB. The server SHALL apply its existing terminal output buffering and replay to worker terminals unchanged.
+#### Scenario: Container asks for a stream
+- **WHEN** the task container calls the stream path or a stream route through its relay
+- **THEN** the relay SHALL answer 403 `relay_path_not_allowed`
 
-#### Scenario: Flood does not grow memory without bound
-- **WHEN** a command in a worker terminal writes output faster than the browser consumes it
-- **THEN** worker and server memory for that terminal SHALL stay bounded and output SHALL resume once the browser drains
+### Requirement: Operations are bounded
+The server and the daemon SHALL limit the number of operations and streams per task and per worker, the time and output of each operation, and the data that waits to be sent. A container that answers without end or not at all SHALL NOT affect other tasks or local sessions.
 
-### Requirement: Port forwarding reaches only the task container's loopback
-`port.forward` SHALL connect only to `127.0.0.1` or `::1` inside the task container. It SHALL use a connector running in the container and carry raw TCP bytes over a dedicated stream per upstream connection. The preview proxy SHALL apply its existing capability, sandbox and tier rules to the forwarded upstream unchanged.
+#### Scenario: Endless answer
+- **WHEN** the container answers a file request without end
+- **THEN** the request SHALL end at the size limit and the operation SHALL be ended
 
-#### Scenario: Dev server in container previewed
-- **WHEN** the agent in a worker container serves on `127.0.0.1:5173` and the user confirms the preview chip
-- **THEN** the preview SHALL load through the existing preview proxy with the content served by the container
+#### Scenario: Silent container
+- **WHEN** the container does not answer a request for a file
+- **THEN** the request SHALL end with `worker_timeout` within 20 s, also when it had to wait for a free place first
 
-#### Scenario: Non-loopback refused
-- **WHEN** a forward to `10.0.0.5:80` is requested for a worker session
-- **THEN** it SHALL be refused and no connection SHALL be made from the worker or container
+#### Scenario: Shell floods a slow browser
+- **WHEN** a shell writes 200 MiB and the browser does not read
+- **THEN** the server's waiting data for that terminal SHALL stay below 2 MiB
 
-### Requirement: Worker session history survives container removal
-The worker SHALL mount a per-task sessions directory `<workerHome>/sessions/<taskId>` as the container's pi sessions directory. After the task stops, it SHALL keep that directory and the `pi/<taskId>` branch until the retention time (`worker.broker.sessionRetention`, default 7 days). The server task store SHALL record the session id, session file path, generation, `resumable` and `retainUntil`.
-
-#### Scenario: History kept after stop
-- **WHEN** a worker task stops
-- **THEN** `<workerHome>/sessions/<taskId>` SHALL still exist and the task SHALL be reported resumable until `retainUntil`
-
-#### Scenario: Server restart lists ended worker sessions
-- **WHEN** the server restarts after a worker session ended
-- **THEN** the session SHALL be listed from the task store with its retained transcript, without scanning the host sessions directory
-
-### Requirement: Worker sessions are force-killed on their worker
-`proc.kill` SHALL first send SIGTERM to pi in the task container. If pi is still running after 2 s, it SHALL run `stop` with a 5 s timeout, then `kill`. Before it reports, it SHALL make the task's final return. It SHALL report success only after the container is confirmed gone.
-
-#### Scenario: Ladder escalates
-- **WHEN** pi ignores SIGTERM
-- **THEN** the worker SHALL escalate to stop and then kill, make the final return, and report `success: true, forced: true`
+### Requirement: Unavailable features say why
+When an operation cannot be served, the client SHALL show the reason in the panel in place of the content, with a retry when it can help, and SHALL NOT show a generic error.
 
 #### Scenario: Worker offline
-- **WHEN** a force-kill is requested while the owning worker is disconnected
-- **THEN** the result SHALL be `success: false` with code `worker_offline` and the session SHALL NOT be marked ended
+- **WHEN** the worker is offline and the user opens the file tree
+- **THEN** the panel SHALL say that the worker is offline and offer a retry
 
-### Requirement: Spawns inherit worker locality from their parent
-A server-side spawn without a target SHALL target the parent's worker when its parent session or cwd resolves to `worker` locality. This covers plugin `spawnSession`, the agent-teams driver, automation actions and the MCP spawn tool. Its base SHALL be the parent's latest returned head. An explicit `local` target with a worker cwd SHALL be refused with `worker_cwd_not_local`. An explicit worker target SHALL be honoured.
+#### Scenario: Session ended
+- **WHEN** the user opens the files of an ended delegated session
+- **THEN** the panel SHALL say that the session has ended and offer to continue it
 
-#### Scenario: Plugin spawn from a worker session
-- **WHEN** a plugin calls `spawnSession` with the cwd of a worker session and no target
-- **THEN** the new session SHALL run as a task on the same worker, based on `refs/worker/<parentTaskId>`
+#### Scenario: Old worker
+- **WHEN** the worker does not support session streams
+- **THEN** the panels SHALL say that the worker needs an update
 
-#### Scenario: Explicit local with worker cwd
-- **WHEN** a spawn names target `local` and a worker task cwd
-- **THEN** it SHALL be refused with `worker_cwd_not_local` and nothing SHALL be spawned on the host
+#### Scenario: Busy or slow session
+- **WHEN** a request ends with `worker_busy`, `worker_timeout` or `worker_bad_reply`
+- **THEN** the panel or the preview SHALL say what happened in one sentence and offer a retry
 
-### Requirement: Plugins access session cwds through a locality-aware facade
-The plugin server context SHALL expose `cwdAccess(sessionId | cwd)`. It SHALL return:
-- the locality;
-- `readFile`, `list` and `stat`;
-- `writeFile`, which requires the plugin's existing cwd write admission;
-- an allowlisted git read.
+### Requirement: The conversation of a delegated session is kept on the server
+The server SHALL fetch the full transcript of each delegated session from its bridge after registration, after each turn and before a requested stop, and SHALL keep it after the task ended. It SHALL accept only content it asked for.
 
-Each call SHALL apply the same containment, tiers and audit as the matching route. `writeFile` and the git read on a worker locality SHALL go through the broker.
+#### Scenario: Server restart after the end
+- **WHEN** a delegated session ended and the server restarts
+- **THEN** the conversation SHALL still open with its full content
 
-#### Scenario: Flow file opened on a worker session
-- **WHEN** the flows plugin opens a flow file of a worker session through `cwdAccess`
-- **THEN** the content SHALL come from the worker broker
+#### Scenario: Server restart during the session
+- **WHEN** the server restarts while the session runs and the next turn ends
+- **THEN** the kept transcript SHALL contain each entry once
 
-#### Scenario: Unmigrated plugin
-- **WHEN** a plugin reads a worker cwd with host filesystem calls instead of `cwdAccess`
-- **THEN** it SHALL see no host file, and the dashboard SHALL show that plugin's panel as "Not available on worker" when the plugin declares no `cwdAccess` support
+#### Scenario: Transfer breaks off
+- **WHEN** the server restarts, begins to fetch a 20 MB transcript again and the worker disappears after the first part
+- **THEN** the content stored before SHALL be kept
 
-### Requirement: Broker failures produce explicit client states
-A broker-backed request for a worker session SHALL fail as follows:
-- worker disconnected: `worker_offline` at once, with pending requests rejected;
-- deadline passed: `worker_op_timeout`, sending `worker_broker_cancel` (default deadlines: fs 10 s, grep 10 s, git 30 s, term.open 10 s);
-- task generation mismatch: `stale_task`.
+#### Scenario: Unrequested content
+- **WHEN** a task bridge sends transcript content that was not requested
+- **THEN** the stored transcript SHALL be unchanged
 
-The client SHALL render each as a recoverable state, never as a generic error.
+### Requirement: A worker downloads the history of its own task only
+`GET /api/worker/tasks/:taskId/history` SHALL stream the conversation for a task that continues another one, only to the active worker device the task is assigned to and only before the task ended. Every other request SHALL get 404.
 
-#### Scenario: Worker drops mid-read
-- **WHEN** the control channel of the owning worker closes while a file read is pending
-- **THEN** the client SHALL receive `worker_offline` without waiting for the deadline
+#### Scenario: Foreign task
+- **WHEN** worker `w2` requests the history of a task of `w1`
+- **THEN** the answer SHALL be 404 and SHALL NOT reveal the task
 
-#### Scenario: Stale handle after resume
-- **WHEN** a request carries generation 1 for a task that was resumed as generation 2
-- **THEN** the worker SHALL answer `stale_task` and the client SHALL refetch
+#### Scenario: Ordinary task
+- **WHEN** a worker requests the history of a task that does not continue another one
+- **THEN** the answer SHALL be 404
 
-### Requirement: Unsupported features show a "Not available on worker" state
-For a worker session, the client SHALL show a "Not available on worker" state with a one-line reason in place of the feature. This covers the KB panel, CodeGraph panel, automation file triggers, MCP client live list, open-in-system, code-server `/editor/`, macOS-only tools, and git mutations. Requests behind these features SHALL fail with code `worker_unsupported` and SHALL NOT touch the host filesystem.
+### Requirement: Session operations are logged without content
+The server SHALL write one log line per stream with worker, task, operation, user, outcome, duration and bytes. It SHALL NOT log paths, search text, file content or terminal input and output.
 
-#### Scenario: Open in system on a worker file
-- **WHEN** a user views a file of a worker session
-- **THEN** the open-in-system action SHALL be replaced by the unavailable state and `/api/open-in-system` SHALL answer `worker_unsupported` for that path
+#### Scenario: Terminal and search
+- **WHEN** a user opens a terminal, types a command and searches for a word
+- **THEN** two lines SHALL be written and neither SHALL contain the command or the word
 
-### Requirement: Broker operations are audited and measured
-The server SHALL log one structured audit line per broker operation. The line SHALL include worker id, task id, op, principal, tier, outcome, duration and bytes. It SHALL include paths only relative to the worktree, and never file contents or terminal input. The server SHALL export latency and outcome metrics per op.
+### Requirement: Session operations are fast enough to work with
+On a local network with a running task, the p50 SHALL be at most 400 ms to open a text file of up to 256 KiB, 100 ms from a key press to its echo, and 1 s to the result of a search in this repository.
 
-#### Scenario: Audit line per op
-- **WHEN** an operator reads a file and opens a terminal on a worker session
-- **THEN** two audit lines SHALL be written, and neither SHALL contain file bytes or keystrokes
-
-### Requirement: Broker latency budgets hold on a LAN
-On a LAN (RTT ≤ 5 ms) with a warm worker:
-- file read p50 SHALL be ≤ 150 ms for files up to 256 KiB;
-- terminal keystroke echo p50 SHALL be ≤ 100 ms;
-- the first grep result SHALL arrive within 500 ms.
-
-#### Scenario: Budget gate
-- **WHEN** the opt-in E2E harness runs the broker benchmark against a docker worker
-- **THEN** each measured p50 SHALL be within its budget
+#### Scenario: Budget run
+- **WHEN** 20 of each operation run against a real container on the reference machine
+- **THEN** each p50 SHALL be within its limit

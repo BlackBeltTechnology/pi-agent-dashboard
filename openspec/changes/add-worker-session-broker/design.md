@@ -2,351 +2,276 @@
 
 ## Context
 
-See proposal.md (Why). This change builds on `add-remote-worker-delegation` (change 1). It reuses:
-- the `/ws/worker` ticket scope and frames (D1);
-- bulk-over-HTTP (D2);
-- per-task relay pipes to `/ws/bridge` (D3);
-- the `kind: "worker"` device confinement (D5);
-- the worker-pinned server identity (D7);
-- the `remote-worker` seam in `spawnPiSession` (D8);
-- the persisted task store and reconcile (D10);
-- review on `refs/worker/*` (D11);
-- path-identical worktree mounts (worker-daemon *Tasks run in an isolated YOLO container*);
-- session ↔ task linkage (D14).
+See proposal.md (Why). Builds on `add-remote-worker-delegation` (core). Facts this change relies on:
 
-It integrates with `add-nested-worker-delegation` (bridge `delegate_request`, relay `/worker/delegate`, D3 parent-from-connection) and with `add-worker-extension-provisioning` (D6 state exclusion, D7 kb rebuilt in the container).
+- Core D3: a delegated session has the cwd `worker:<workerId>/<taskId>`. It is a name, not a path. The bridge connects on `/ws/worker/bridge/:taskId` with a frame allowlist. `sessionFile` and `pid` are dropped. The session has an immutable `workerTaskId`.
+- Core D5, D5b: a worker bearer works only under `/api/worker/`, for that worker's own tasks, and requests that carry it never follow a redirect.
+- Core D10: a task has an owner. `stopped` and `failed` are final. The task folder is deleted after the final return was acknowledged, unless work is left over.
+- Core D14: the client hides host-folder actions on these sessions. This change makes a part of them available.
+- Core D15: a container has no route out except its relay and the egress proxy.
+- Core D18: the daemon never runs git on a repository the agent can write. It uses a container for that.
+- Nested D4, D7, D8 (`add-nested-worker-delegation`): publish fields are inherited, idle children stop after five minutes, a policy is never widened.
 
-Verified current state (code survey; corrections to the contract inventory are marked ✱):
-- **Origin model.** `session/session-origin.ts` already models non-local sessions. `originOf(session)` is `{local:false, deviceId}` when `originDeviceId` is set, and `decideResume` refuses every non-local origin (`remote-origin-live` / `remote-origin-ended`). Change 1 D3 attributes a relayed bridge to the worker device, so a worker session is "remote" today and hits every remote refusal.
-- **Force kill.** `browser-handlers/session-action-handler.ts` `forceKillSession` (≈1392) refuses non-host pid targets via `operatorMaySignal` / `resolvePidTarget` (`session/pid-target.ts`, `originDeviceId` ⇒ `foreign`). ✱ The terminator is `spawn-process/session-terminator.ts`, not `session-terminator.ts`.
-- **Terminal.** `terminal/terminal-manager.ts` `createTerminalManager` spawns host `node-pty` (`spawn(cwd, opts)`). `terminal/terminal-gateway.ts` serves `/ws/terminal/:id`. The WS messages `create_terminal` / `open_inline_terminal` are tier `operate`.
-- **Files and search.** `routes/file-routes.ts`, `routes/file-write-binary-routes.ts` and `routes/grep-routes.ts` (`runGrep`, `detectRipgrep`) read the host filesystem behind the shared cwd admission and containment guards. Their tiers are listed in `shared/src/route-tiers.ts` (`/api/file*`, `/api/grep` observe; writes control).
-- **Session diff.** `session/session-diff.ts` `enrichWithGitDiff` runs host git. `session/session-diff-source.ts` `resolveDiffSource` gates the transcript read with `mayReadLocalSessionFile` and otherwise falls back to the diff-event store.
-- **Live preview.** `live-server/live-server-manager.ts` and `preview-pool.ts` proxy host-loopback upstreams only. ✱ The pool range is configurable (`range()`), not hard-coded to 18600-18699.
-- **Retained transcripts.** `session/remote-transcript-store.ts` keeps a full-fidelity retained transcript for remote sessions; that file is the `.jsonl` for display and payloads.
-- **Vault.** `vault/vault-delivery-hub.ts` refuses with `transport-insecure` unless `provenTls` and `ticketTls` are both observed on the carrying connection.
-- ✱ **Plugin paths.** Plugin files live under `packages/<plugin>/src/server/…` (the contract omitted `src/`). The plugin server context is `packages/dashboard-plugin-runtime/src/server/server-context.ts`. Plugin spawns go through `createPluginSpawnHook` in `server.ts` and `spawn-process/plugin-spawn-worktree.ts`.
-- ✱ **REST spawn from a container.** `POST /api/session/spawn` from inside a container (the pi-dashboard skill) is not a host spawn today. Change 1's relay answers it with 403 `relay_path_not_allowed`, and the worker bearer is confined to worker routes (D5). The in-container spawn road is change 2's `delegate` tool. This change does not open the REST road (D13).
+Facts from the current code (`packages/server/src/` unless the path says otherwise):
+
+- `routes/file-routes.ts:480` (`gateReadPath`, used by `/api/file` at `:793`) and `:1027` (`admitFileCwd`), `routes/grep-routes.ts:58` and `routes/session-routes.ts:418` take a `cwd` or session and read the host's disk.
+- `browser-handlers/terminal-handler.ts:108` refuses a `cwd` that is not absolute. `handleOpenInlineTerminal` (`:147`) has no such check and starts a host shell in the session's recorded cwd.
+- `terminal/terminal-manager.ts:194` holds an `IPty` per terminal, and only `write`, `resize`, `kill`, `onData`, `onExit` and `pid` of it are used. `TerminalSession` is a data type, not an interface to implement. Output goes to the browser without a look at `bufferedAmount` (`:366`).
+- `live-server/live-server-manager.ts:129` finds a target by host and port only. All three preview entry points forward with `reply.from("http://127.0.0.1:<port>…")` (`live-server/live-server-proxy.ts:387`, plugin registered at `:441`, `live-server/preview-pool.ts:239`, `live-server/preview-dispatch.ts:213`). WebSocket upgrades use `net.connect` (`live-server-proxy.ts:585`).
+- `browser-handlers/session-action-handler.ts:660` and `session/session-api.ts:501` refuse to resume a session of another device (`decideResume`, `session/session-origin.ts:111`).
+- `forceKillSession` (`session-action-handler.ts:1418`) without a pid (`:1443`) closes the socket and reports success. A delegated session has no pid, so today its container would keep running and reconnect.
+- `session/remote-transcript-store.ts:106` keeps transcripts of remote sessions, and `event-wiring.ts:2434` stores `transcript_chunk` frames. The bridge sends a chunk only as the answer to `transcript_request` (`packages/extension/src/bridge-handlers/dispatch.ts:99`), and no code in `packages/server/src` sends that request. **The store therefore stays empty today.** A request without a cursor answers `restarted: false` (`packages/extension/src/transcript-backfill.ts:68`).
+- `pi --fork <file>` starts a new session in the current folder from any session file (`forkFrom`, pi 1.11.0 `dist/main.js:317`). `pi --session <file>` ends with an error in rpc mode when the folder named in the file does not exist (`dist/main.js:611-629`).
+- `docker/Dockerfile:31` installs `ripgrep`, and the image contains the server package with `node-pty` (`packages/server/package.json:114`).
+
+Measured on OrbStack (Docker 29.8.2, `node:26-bookworm-slim`, no network, no capabilities, uid 1000): `docker exec -i … node -e 0` p50 45 ms, max 113 ms. A shell started by `node-pty` in the container behind plain pipes: echo p50 1.5 ms, resize worked, the shell ended when stdin closed. Undici 7.29.0 and `@fastify/reply-from` 12.6.4 accepted a `connect` function that returns a plain `Duplex` for a made-up host name.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Every dashboard feature that touches a cwd, PID or port works for worker sessions, or shows "Not available on worker"; none errors opaquely.
-- The local path is byte-for-byte unchanged. The locality check is the only addition on it, and its result is `local`.
-- A YOLO agent cannot use the broker to reach anything beyond its own worktree and container.
+- Files, search, changes, terminals and web previews of a running delegated session work from the dashboard.
+- An ended delegated session can be continued, also after its container and folder are gone.
+- Nothing that a container or a stolen worker token reports is ever used as a path, port or process on the dashboard host.
+- The daemon never opens the agent's files itself.
+- Local sessions behave exactly as before.
 
 **Non-Goals (design-level):**
-- No general-purpose tunnel. Port forward reaches the container's loopback only.
-- No dashboard server plugins executing on workers.
-- No new worker → server credential. Everything rides the existing worker-device bearer and `worker` ticket scope.
+- No access to files of an ended task. The returned commits are reviewed with core D11.
+- No general tunnel: only loopback ports inside the task's own container.
+- No keeping of containers or folders for a later resume.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI["Browser / Electron"]
+    UI["Browser"]
     subgraph Host["Dashboard server"]
-        R["routes: /api/file*, /api/grep, /api/git/*, /api/session-diff, preview proxy, /ws/terminal, resume/fork, force_kill, spawn"]
-        L{"resolveLocality(sessionId | cwd)"}
-        LOC["existing host code path (unchanged)"]
-        REM["existing remote-origin refusal (unchanged)"]
-        BC["WorkerBroker client + stream hub"]
-        TS[("worker task store: session binding, generation, retainUntil")]
-        PR["plugin runtime ctx.cwdAccess"]
+        G{"cwd or session of a task?"}
+        LOC["existing code"]
+        NO["worker_unsupported"]
+        SC["worker-session-streams: owner, limits, stream ids"]
+        PX["preview proxy, terminal manager"]
     end
     subgraph W["Worker machine"]
-        D["pi-dashboard-worker broker"]
-        WT[("tasks/T worktree + sessions/T")]
-        C["task container (pi YOLO)"]
+        D["daemon: op table, exec, byte pipe"]
+        subgraph C["Task container (untrusted)"]
+            H["session-helper (agent user)"]
+            F[("task folder, shell, loopback ports")]
+        end
     end
-    UI --> R
-    PR --> L
-    R --> L
-    L -->|local| LOC
-    L -->|remote device| REM
-    L -->|worker T| BC
-    L --- TS
-    BC -->|"worker_broker_* on /ws/worker"| D
-    BC <-->|"/ws/worker/stream/:id (term, port)"| D
-    D -->|"POST /api/worker/broker/:reqId/result"| BC
-    D -->|"fs.* / fs.grep (contained)"| WT
-    D -->|"git.exec, term, port connector, kill ladder (runtime exec API)"| C
-    C --- WT
+    UI --> G
+    G -->|no| LOC
+    G -->|"yes, supported"| SC
+    G -->|"yes, other"| NO
+    PX --> SC
+    SC -->|"worker_open_stream on /ws/worker"| D
+    D -->|"/ws/worker/stream/:streamId (worker ticket)"| SC
+    D -->|"exec -i"| H
+    H --- F
 ```
-
-### fs family
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
     participant S as Server
-    participant W as Worker broker
-    B->>S: GET /api/file?cwd=<workerHome>/tasks/T/src&path=a.ts
-    S->>S: tier check (observe) → resolveLocality → worker(T, gen 3)
-    S->>W: worker_broker_request {reqId, T, gen 3, op: fs.read, path, deadline 10s}
-    W->>W: gen check → realpath ⊂ worktree → open O_NOFOLLOW → fstat matches
-    alt size ≤ 256 KiB
-        W-->>S: worker_broker_response {ok, result: bytes+meta}
-    else larger
-        W->>S: POST /api/worker/broker/reqId/result (stream)
-        W-->>S: worker_broker_response {ok, streamed: true}
-    end
-    S-->>B: same response shape as local
-    S->>S: audit {op, rel path, outcome, ms, bytes}
+    participant D as Worker daemon
+    participant H as Helper in the container
+    B->>S: GET /api/file?cwd=worker:w1/T&path=a.ts
+    S->>S: tier, task owner, task running, limits
+    S->>D: worker_open_stream {T, streamId, op: read}
+    D->>S: POST /api/worker/ticket, then upgrade /ws/worker/stream/streamId
+    S->>S: same worker, same task, once, within 10 s
+    D->>H: exec -i session-helper read
+    S->>H: one line with the arguments
+    H-->>S: one line with the result head, then bytes
+    S-->>B: same response shape as a local file
 ```
-
-### terminal family
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
     participant S as Server
-    participant W as Worker broker
-    participant C as Container
-    B->>S: create_terminal {cwd} (tier operate)
-    S->>S: locality → worker(T); register RemoteTerminalSession, mint streamId (single-use, 10 s)
-    S->>W: worker_broker_request {op: term.open, streamId, cwd, cols, rows}
-    W->>C: Engine API exec {Tty:true, User: pi, WorkingDir: cwd} + start (hijacked)
-    W->>S: POST /api/ws-ticket {scope: worker} → WS /ws/worker/stream/streamId
-    W-->>S: worker_broker_response {ok}
-    B->>S: /ws/terminal/:id (unchanged browser path)
-    B->>S: keystrokes (binary)
-    S->>W: stream binary
-    W->>C: exec stdin
-    C-->>W: output
-    W-->>S: stream binary (pause > 1 MiB buffered)
-    S-->>B: output + existing buffer/replay
-    B->>S: resize
-    S->>W: stream text {resize}
-    W->>C: POST /exec/{id}/resize
-```
-
-### port-forward family
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant S as Server preview proxy
-    participant W as Worker broker
-    participant C as Container
-    B->>S: GET capability preview path (existing tiers / sandbox)
-    S->>S: target localhost:5173 of worker session → upstream = worker(T)
-    S->>W: worker_broker_request {op: port.forward, streamId, port: 5173}
-    W->>C: exec -i node /app/worker-portfwd.mjs 127.0.0.1 5173 (stdio = TCP)
-    W->>S: WS /ws/worker/stream/streamId
-    S->>W: raw HTTP bytes (agent socket = stream Duplex, keep-alive ≤ 6/preview)
-    W->>C: stdin
-    C-->>W: stdout
-    W-->>S: raw bytes
-    S-->>B: proxied response (headers rewritten as today)
-```
-
-### resume family
-
-```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant S as Server
-    participant W as Worker
-    participant C as Container
-    B->>S: resume_session {sessionId}
-    S->>S: locality → worker(T, resumable, retainUntil ok, gen 3)
-    alt worker online
-        S->>W: worker_broker_request {op: session.resume, T, gen 4, spawnToken}
-        W->>W: worktree add tasks/T from pi/T (no transfer), mount sessions/T
-        W->>C: run container, pi --session <retained file>
-        W-->>S: worker_task_status starting (watchdog arms, change 1 D9)
-        C-->>S: session_register {spawnToken} via relay
-        S-->>B: resume_result ok
-    else worker offline / retention passed
-        S-->>B: resume_result {code: worker_offline, offerFork: true}
-        B->>S: fork_session (any worker)
-        S->>S: new task T2 base refs/worker/T, seed jsonl from retained transcript
-    end
+    participant D as Worker daemon
+    participant C as New container
+    B->>S: resume_session {sessionId of ended task T}
+    S->>S: owner, transcript kept, checks of delegateToWorker()
+    S->>D: worker_spawn {T2, snapshot = returned head of T, history: true}
+    D->>S: GET bundles, GET /api/worker/tasks/T2/history
+    D->>C: pi --fork <history file>
+    C-->>S: session_register, new session linked to T2
+    S-->>B: resume_result, the new session opens
 ```
 
 ## Decisions
 
-### D1 Session locality seam layered on the origin model (durable)
-- Context: worker sessions already look "remote" through `originOf`, and every remote refusal fires. The existing refusals must stay for genuinely foreign devices (the #E15 path-collision rationale).
-- Choice: new `packages/server/src/worker/session-locality.ts`. It exports:
-
-  ```ts
-  type SessionLocality =
-    | { kind: "local" }
-    | { kind: "worker"; workerId; taskId; generation; worktreePath }
-    | { kind: "remote"; deviceId };
-  resolveLocality(ref: { sessionId } | { cwd }): SessionLocality;
-  ```
-
-  - The order is: task binding by session id (task store), then cwd prefix ⊂ any known task worktree path, then `originOf`.
-  - Worker task ids are random, so a cwd-prefix match is authoritative even when the dashboard host also runs a worker (same path on disk).
-  - Routes branch once, at the top of their handler. The `local` branch is the untouched existing body.
-- Rejected:
-  - A per-route ad-hoc check of `originDeviceId`: it duplicates logic, and a worker-relayed session cannot be told apart from a foreign device without the task store.
-  - Teaching `originOf` about tasks: it is a security primitive with many callers; widening it risks re-opening #E15 paths.
-
-### D2 Transport: control frames, per-stream WS, HTTP bodies (durable)
-- Context: change 1 forbids bulk bytes on `/ws/worker` (D2) and chose one socket per bridge stream over multiplexing (D3). The broker needs three shapes of traffic: request/response, interactive duplex, and bulk bodies.
+### D1 Every operation runs inside the task container (durable)
+- Context: the agent can write the task folder at any time. A file read by the daemon would need protection against swapped folders, links, pipes and devices on each operating system, and git must not run there at all.
 - Choice:
-  - Request/response: the four `worker_broker_*` frames on `/ws/worker`, each ≤ 64 KiB, `v` on every frame.
-  - Interactive duplex: a dedicated WS per terminal or per forwarded TCP connection at `/ws/worker/stream/:streamId`.
-    - `routeScopeForUrl` maps the prefix to the existing `worker` scope, minted per stream by `POST /api/ws-ticket {scope:"worker"}`.
-    - The stream id is single-use and bound to the issuing worker, with a 10 s TTL.
-    - Binary frames carry data; text JSON carries control (`resize`).
-  - Bulk bodies: `POST /api/worker/broker/:reqId/result` and `GET /api/worker/broker/:reqId/payload`. They take the worker bearer and pending requests of the caller only, 404 otherwise; they are added to `route-tiers.ts` at `operate` and to the D5 worker allowlist.
-  - Hello capability `broker: 1`.
-- Why: the same arguments as change 1 D3. One noisy terminal cannot block the control channel, and WS/TCP flow control gives back-pressure for free. No new ticket scope is needed, so nothing changes for old servers beyond the capability.
-- Rejected:
-  - Multiplexing streams in `/ws/worker` frames: needs stream ids, credit-based flow control, and couples liveness to volume.
-  - An HTTP long-poll per op: latency kills the 100 ms echo budget.
+  - One script, `session-helper`, is mounted read-only into the container next to core's entry script. The daemon starts it with `exec -i` as the agent user, once per operation, and connects its stdin and stdout to a stream (D2).
+  - The daemon has a fixed table of seven operations: `read`, `list`, `stat`, `grep`, `changes`, `term`, `port`. It passes the operation name and nothing else on the command line. Arguments travel inside the stream. The daemon does not read them.
+  - The helper resolves real paths and serves only regular files and folders below the task folder. This keeps the viewer to the project. It is not the security boundary: the agent runs as the same user and can change the helper's behaviour. The boundary is the container.
+  - Everything that comes back is untrusted. The server checks the head line against a schema, caps sizes, and gives file content the same headers as a local file of unknown origin (`RAW_SANDBOX_CSP`, `routes/file-routes.ts:153`).
+- Consequence: a link to the mounted secrets file or to the cache is refused by the helper. If the agent defeats that, the user sees something the agent could already print.
+- Rejected: file access by the daemon (needs safe opens per platform and leaves races); a permanent helper per task (about 45 ms saved, but needs request numbering and supervision); the runtime's HTTP API (a second way to talk to the runtime).
 
-### D3 File and grep ops run on the worker host; git and everything executable runs in the container (durable)
-- Context: the agent is YOLO and controls the worktree, including `.git` config through the writable cache mount. Running `git` on the worker host against that repo would let agent-written `core.fsmonitor`, `diff.external`, `filter.*.process` or `core.pager` execute on the worker host. That is a container escape. Pure file reads cannot execute anything, and the containment check stops symlink escapes.
+### D2 One stream per operation, opened by the worker (durable)
+- Context: the worker dials out. Core uses one socket per task bridge for the same reason.
 - Choice:
-  - `fs.*` run in the daemon on the worker host against `<workerHome>/tasks/<taskId>`. They reuse `packages/shared/src/containment-guard.ts`: realpath ⊂ realpath(worktree), `O_NOFOLLOW` open, and an fstat dev/ino match against the decided real path. The root is the worktree only, with no git-common-root widening, because the common root is the shared cache.
-  - `fs.grep` runs `rg --no-config --no-follow` on the worker host, or the bounded JS scan in a worker thread with the same caps and 10 s timeout as the server. Matches are re-filtered by containment.
-  - `git.exec` runs inside the task container through the runtime exec API, with the allowlisted verbs and `-c core.fsmonitor=false -c core.pager=cat --no-ext-diff --no-textconv`. Inside the container the agent can already run anything, so nothing escalates.
-- Rejected:
-  - Host-side git with hardened `-c` flags: the denylist of executable config keys is open-ended (filters, hooks, credential helpers, `include.path`).
-  - fs via container exec: about 100–200 ms per op breaks the 150 ms read budget, and it gains nothing over containment.
+  - The server sends `worker_open_stream {v, taskId, streamId, op}` on `/ws/worker`. The daemon mints a normal `worker` ticket and opens `/ws/worker/stream/:streamId`. If it cannot start the operation it sends `worker_stream_refused {v, streamId, code}`.
+  - The upgrade is decided like core's task bridge path: only by a `worker` ticket, before `authorizeWsUpgrade`. The server also checks that the stream id is a random UUID it issued, was not used, is not older than 10 s, and belongs to this device, token generation and task, and that the task runs. Every refusal looks the same.
+  - Revoking or renewing the worker, the end of the task, or the loss of the control socket closes its streams.
+  - A stream carries bytes. The server sends the arguments as a first JSON line. `read`, `list`, `stat`, `grep` and `changes` answer with one JSON line and then raw bytes. `port` is raw both ways. `term` gets framed input (data or resize) and answers raw.
+  - The daemon advertises `sessionStreams: 1` in its hello. It covers everything of this change that needs the worker, also `startSha` and `history` (D9). Without it the server answers `worker_unsupported`, and a continue or fork never chooses that worker.
+  - The container's relay does not change. It refuses this path like any other.
+- Limits: per task 8 short operations, 4 terminals and 16 preview connections at a time, per worker 128 streams. Further short operations and preview connections wait up to 5 s, then `worker_busy`. A frame is at most 256 KiB. Both sides stop reading while more than 1 MiB waits to be sent.
+- Each short operation has one deadline that starts with the request and includes waiting and opening: 10 s for search, as locally, 20 s for the others, then `worker_timeout`. Text answers are capped at 10 MiB.
+- A raw file read has 20 s until its head line. After that it may take as long as the browser needs. It ends when the size from the head line is reached, when the browser leaves, or when the server is ready to read and gets no byte for 30 s. Time in which the browser does not read does not count, so a paused video goes on.
+- The main listener closes a silent socket after 10 s (`MAIN_CONNECTION_TIMEOUT_MS`). Requests that wait for a worker, and a REST force kill, lift this for their duration, as `access/hold-request.ts` does.
+- Core D2 keeps bulk bytes off `/ws/worker`, so that control frames are never held up. This holds here too: each operation has its own socket with its own back-pressure. Bundles and history stay on HTTP.
+- Rejected: result frames on `/ws/worker` (bulk on the control channel); separate HTTP routes for large bodies (a second path for the same bytes).
 
-### D4 Terminal = runtime Engine API exec TTY (durable)
-- Context: the worker package has no native dependencies (change 1). `docker exec -it` needs a client-side TTY, which would mean shipping `node-pty` on the worker.
-- Choice: the worker uses the Engine HTTP API over the runtime socket on the worker host: `POST /containers/{id}/exec {Tty:true,User:"pi",WorkingDir}`, a hijacked `POST /exec/{id}/start`, and `POST /exec/{id}/resize`. Docker and podman (`podman system service`, compatible API) both serve it; the socket path comes from worker config.
-  - When there is no API socket, the worker advertises `brokerOps` without `term`/`port`, and the UI shows "Not available on worker (runtime API socket not configured)".
-  - The socket stays on the worker host and is never mounted into containers, which keeps the change 1 profile.
-- Server side: `terminal-manager.ts` gains a `RemoteTerminalSession` that implements the existing `TerminalSession` interface. The gateway, replay ring, naming, keep-alive and inline-terminal logic stay unchanged.
-- Back-pressure: the worker pauses the hijacked stream above 1 MiB `bufferedAmount` and resumes below 256 KiB. The server's existing ring bounds memory per terminal.
-- Rejected:
-  - `node-pty` on the worker: a native build per platform and a new runtime dependency.
-  - `script -qfc` in the container: resize cannot be propagated.
+### D3 One place decides about `worker:` cwds
+- Choice: `packages/server/src/worker/worker-session-access.ts` maps a session with a `workerTaskId`, or a cwd that starts with `worker:`, to its task. The caller must own the task (core D10); else the answer is that for an unknown folder. No other form of a worker path is accepted.
+- A request hook looks at every string in the path parameters, the query and the parsed JSON body, under any name and in arrays. A value that as a whole has the form `worker:<workerId>/<taskId>`, alone or followed by a path, is refused with `worker_unsupported`. The exceptions are one single `cwd` field on a route of the list below, and free text: `q`, `text`, `prompt` and `content`, which no route uses as a path. New routes and plugin routes (some call the field `repo` or `worktreePath`) are covered without a change.
+- The same check runs in the browser gateway before a WebSocket message is dispatched. Only `create_terminal` and `open_inline_terminal` may carry such a cwd, in their `cwd` field. `watch_files`, `openspec_get`, `openspec_refresh`, `openspec_bulk_archive` and `spawn_session` get their normal error with `worker_unsupported`. The value never reaches `path.resolve`.
 
-### D5 Port forward = in-container connector over a stream per TCP connection (durable)
-- Context: dev servers usually bind `127.0.0.1` inside the container, so a published port or the per-task network cannot reach them. The preview proxy (tiers, capabilities, sandbox) must stay the single trust boundary.
+| Route | Tier, unchanged (`packages/shared/src/route-tiers.ts`) | Operation |
+|---|---|---|
+| `/api/file`, `/api/file/raw`, `/api/file/digest`, `/api/file/exists`, `/api/file/tree`, `/api/session-file` | observe | `read`, `stat`, `list` |
+| `/api/file/resolve-mention`, `/api/file/resolve-mentions` | observe | `stat` for exact paths, one call per batch, no fuzzy search |
+| `/api/grep` | observe | `grep` (`rg --no-config --no-follow`, caps and timeout of the local search) |
+| `/api/session-diff` | observe | `changes` |
+| `POST /api/live-server/start` | operate | `port` |
+| `create_terminal`, `open_inline_terminal` (WebSocket) | operate | `term` |
+
+- The session folder is the task folder plus core's `cwdRel`, where pi was started. Relative paths, the tree, search and new shells start there, as for a local session in a subfolder. The daemon sets it as the working folder of the `exec` from its own task state. The helper accepts any real path below the task folder, so other files of the repository open from the chat and the changes view.
+- One line: a path in a request may be relative or start with the task folder as the agent sees it, so links in the chat work. The worker reports that folder once in `worker_task_status`; the server stores it as text for shortening names and never uses it as a path.
+- Open files stay current without `watch_files`: for a delegated session the client asks `/api/file/digest` for the visible file every 5 s and after each finished tool call, and not while the tab is hidden.
+- Rejected: teaching `originOf` about tasks (a security check with many callers).
+
+### D4 Files are read-only
+One line: write routes answer `worker_unsupported` and the editor opens these files without save, because the agent and a terminal can already change them and a write path would need conflict handling through a container that may be hostile.
+
+### D5 Changes view
+- `changes` returns, in one call, porcelain status, numstat, the batched `git diff HEAD` with the byte limit of the local path (5 MiB), and up to 200 untracked text files of at most 256 KiB, together at most 4 MiB; further ones are listed without content. The whole answer stays below the 10 MiB of D2. The 1 MiB limit of core D18 is for the daemon's own git calls, whose output it reads. This output is only passed on.
+- Its status part also covers the whole repository with deletions, the stash and other local branches, as names only. The changes view uses the part of the session folder; D9 uses all of it. Git runs in the container's session folder as the agent user, with paths and scope as for a local session in that folder, without external diff, textconv, pager and fsmonitor.
+- `buildSessionDiff` (`session/session-diff.ts:740`) gets these results as an input. When they are given it makes no file or git call on the host, also not `safeMtime` and `existsSync`. The existing cache cannot be used, because its key needs git on the host. Instead requests for one task that arrive together share one call, and the result serves later requests for 5 s, unless a tool call started or ended meanwhile.
+- When the container cannot answer, the list built from session events is returned with a code. The events are on the server.
+
+### D6 Terminals keep the existing manager
+- `TerminalManager.spawn` takes an optional object with the used part of `IPty`. For a task that object is backed by a `term` stream. Its `pid` is always undefined and the container's pid is never sent: on Windows `TerminalManager.kill` ends the process tree of any numeric pid. Closing the tab closes the stream. Replay, naming, limits, owner and the browser path `/ws/terminal/:id` stay the same.
+- In the container the helper starts the login shell with the image's own `node-pty`, so the worker package needs no native module and no terminal of its own. An image without it answers `terminal_unavailable`.
+- The branch comes before the cwd checks in both handlers, and a task terminal is not written to the host's folder order.
+- While a browser holds more than 1 MiB of unsent output, the server stops reading the stream.
+- When the stream ends, the terminal ends, as when a shell exits. There is no re-attach. The transcript of an inline terminal is kept as today.
+- An open terminal does not keep a child task alive (nested D7) and does not delay a stop.
+- Limit: the agent runs as the same user and can read what is typed. The docs page says not to type passwords there.
+- Rejected: `docker exec -t` (needs a terminal on the worker side); re-attach after a lost stream.
+
+### D7 Previews reach the container by name, not by a local port (durable)
+- Context: a host port that forwards to the container would be a local web origin with content from an untrusted container. The dashboard trusts local origins (`live-server/live-server-manager.ts:16-19`).
 - Choice:
-  - For each upstream TCP connection the preview proxy wants, the server asks `port.forward {port}`.
-  - The worker runs `exec -i node /app/worker-portfwd.mjs <port>` in the container: about 20 lines, image-provided, and it connects only to `127.0.0.1` / `::1`. It pipes the exec stdio onto a fresh stream WS.
-  - The server's HTTP agent for that preview uses a `createConnection` that returns a Duplex backed by the stream, keep-alive ≤ 6 per preview.
-  - Static targets of worker sessions use `fs.read`.
-  - Agent-declared URLs still need the confirm chip.
-- Rejected:
-  - Publishing container ports: exposes them on the worker's network and fails for loopback-bound servers.
-  - An HTTP-level proxy in the worker: re-implements the preview proxy's header and capability rules off-host.
+  - `POST /api/live-server/start` with the `sessionId` of a task creates a target with that `workerTaskId`, in memory only. Targets are matched by task and port, so port 5173 of a container never becomes port 5173 of the host. The rule against the dashboard's own ports protects the host, so it does not apply to a port of a container, which is never opened on the host. The target is not returned by `getByPort` and `list`.
+  - The three proxy registrations get one shared `connect` function. The upstream name `<taskId>.worker.invalid` opens a `port` stream, everything else connects as before. Only the forwarder can create that name. `.invalid` never resolves, so a mistake fails instead of reaching a host. The WebSocket upgrade uses the same function.
+  - The `Host` header stays `127.0.0.1:<port>`. Capability, sandbox, CSP and cookie rules are untouched. Mint and use of a capability also check the task's owner. The end of the task removes the target and its capabilities.
+  - The client sends `sessionId` for every preview that starts in a delegated session, also for a port typed by the user (`LiveServerViewer.tsx:108` sends it only for declared servers today). The answer marks the target as `workerTarget: true`. For such a target `LiveFrame.tsx:224` must not build its direct `http://localhost:<port>` link for a local operator, since that opens the user's own machine; "open" uses the proxied address.
+  - A site that must know its own base path (preview tier 5) is not supported: it needs bridge frames that core D3 refuses.
+- Rejected: a listener on the host's loopback; publishing container ports (against core D15 and does not reach servers bound to loopback).
 
-### D6 Session persistence and resume on the same task id (durable)
-- Context: change 1 removes the container and worktree on stop. pi's session file records the cwd, and worker cwds are path-identical per task id, so resuming into a different task id changes the cwd.
+### D8 The server fetches the transcript of a delegated session (durable)
+- Context: the store exists, but nothing asks for the content (Context). Core D3 relies on it, and D9 needs it.
+- Choice: for sessions with a `workerTaskId` the server sends `transcript_request` after each accepted register and after each `agent_end`, 256 KiB at a time until the end of the file. One request is open per session, with a 30 s timeout. The cursor is held in memory. A transfer from the beginning (no cursor, or the bridge answers `restarted: true`) is written to a second file and replaces the stored one in one step when its end is reached. Until then, and when it fails, the old content stays. `remote-transcript-store.ts` deletes first today, so it gets this mode. A chunk that nobody asked for is dropped.
+- Before a requested stop the server fetches the rest for up to 5 s, then sends `worker_stop`. After a crash the transcript ends with the last finished turn.
+- Scope: only delegated sessions. Other remote sessions stay as they are.
+
+### D9 Continue and fork are a new task (durable)
+- Context: core deletes the container and the folder when a task ends, and a final state stays final. The kept transcript and `refs/worker/<id>` on the host outlive both. pi refuses to open a session file whose folder is gone, and supports `--fork` into another folder.
 - Choice:
-  - Each task mounts `<workerHome>/sessions/<taskId>` as the container's `~/.pi/agent/sessions` (separate from change 3's excluded host sessions).
-  - Stop keeps that directory and branch `pi/<taskId>` in the cache until `retainUntil` (`worker.broker.sessionRetention`, default 7 d); the worker GC sweeps both after it.
-  - The task store gains `sessionId`, `sessionFile`, `generation`, `resumable` and `retainUntil`.
-  - A new transition `stopped → preparing` (resume) increments `generation`, re-adds the worktree from `pi/<taskId>` with no transfer, and launches `pi --session <file>` at the same cwd.
-  - Every broker request carries `generation`. A mismatch gives `stale_task`.
-- Rejected:
-  - A new task id per resume: a different cwd breaks pi's session-to-cwd association and the session-diff/cwd keyed state.
-  - Keeping containers alive while idle: costs slots (sleep/wake stays deferred by change 1).
+  - `resume_session` (`continue` or `fork`) and the REST twin go to `continueWorkerSession()` before `decideResume` when the session has a `workerTaskId`. It needs the task's owner, the existing `control` tier, a stored transcript and the task record. `continue` needs an ended task (`resume.task_not_ended`); `fork` also works while it runs or is `lost`. A session that is not the newest of its task can be continued too: it uses its own transcript and the task's returned state.
+  - It uses `delegateToWorker()` with all its checks, including the folder policy and a free slot.
+  - The new task keeps the snapshot of the source task and starts at its last returned commit: `refs/worker-snap/<new>`, `refs/worker-base/<new>`, `publishFrom`, `publishOnto` and `sourceBranch` are copied, and `refs/worker/<new>` is set to the returned commit. A continue also copies `pushBranch` and core D11's last published source and result, so a second push goes on from the first and a rewrite is noticed as `history_rewritten`. A fork copies neither and gets a branch name of its own, because source and fork would overwrite each other's branch. The snapshot bundle also holds that commit as `refs/worker-start/<new>` and is built whenever the start differs from the base, also for a task from `baseRef`. The agent's branch starts there (`worker_spawn.startSha`). Core's leftover check leaves this one ref out, else every rewrite would count as unreturned work. So the agent may amend or squash its earlier commits, core's return check and publishing work without a change, and the user's uncommitted files stay out of the shared cache and out of a push. A snapshot of the returned commit was rejected: core would refuse every return after such a rewrite.
+  - The owner is copied. What the task may use depends on what the source stored, not on its place in a tree. A source with `restricted: true` or a narrowed `policy` (`add-nested-worker-delegation`), also one that was detached or continued before, passes both on, cut with the target worker's policy. Only workers that qualify under nested D8 are chosen; else `policy_not_satisfiable`. Every other source is a new delegation: it gets the network list and keys of the worker it runs on. That can be another worker only after the user's choice, and the client then says that this worker's keys are used.
+  - A continued child becomes a root of its own in the tree: it no longer reports to its parent and does not stop when idle. The client says so.
+  - One continue per source session at a time: the guard is keyed by the session id and ends when the new session registers or the start fails, not by a register with the same cwd. A second request gets `resume.in_progress`; a second prompt in that time stays in the composer.
+  - The server copies the transcript for the new task before the start (`~/.pi/dashboard/workers/history/<new>.jsonl`, 0600) and deletes the copy when the task ends or its start fails; at server start it deletes copies without a live task. The history route takes a task id and never a path, so the rules for file routes on dashboard state do not change. Later changes to the source session, or its removal, have no effect.
+  - The daemon downloads the transcript from `GET /api/worker/tasks/:taskId/history` (worker bearer, own task, no redirect), stores it as a read-only file outside the task folder, readable for the agent user, and starts pi with `--fork`. The file goes with the task.
+  - pi gives the session a new id. The ended session stays as it was. This also keeps core's rule that a session id belongs to one task. For both modes the client learns the new id the way it does for a local fork and opens it. The existing requirements say that continue keeps the id; the deltas for `session-resume` and `shared-protocol` add the exception.
+- A prompt sent to an ended delegated session goes the same way (`handleSendPrompt`, `session-action-handler.ts:411`), with the prompt as the first prompt of the new task. When an answer from the user is needed first (work left behind, another worker), nothing starts, the text stays in the composer and the client opens the dialog.
+- The same worker is used. If it is offline or full, the answer is core's `worker_unavailable`, and the client offers "Continue on another worker", which sends `anyWorker: true`. The project is never moved to another machine without that choice.
+- **Retention rule:** a worker keeps nothing for a later continue. Core's rules for the task folder stay as they are. A session can be continued while its task record, its returned refs and its transcript exist, which is until the user removes the task.
+- Work that was not returned is not part of the new task (user decision). The server enforces that the user knows: when there is such work, or it is unknown, every entry point answers `resume.leftover_unconfirmed` with at most 200 names or `unknown: true` and a digest of that answer. It starts only when the request is repeated with `acceptLeftover: "<digest>"`; another value answers again, as in core D11. For an ended task the names are core's `leftover` list. Commits whose return failed (`return_failed`) count as such work, and a task that ended without the check counts as unknown. For a fork of a running task the names come from the whole-repository part of `changes` (D5), and the text says that commits since the last return are missing too. When the stored conversation does not reach the end of the session (D8), the server gives the same answer with `historyIncomplete: true`, also when no work was left behind, and the client says that the last messages may be missing. The folder stays on the worker until the user discards it.
+- Fork from an earlier message (`entryId`) is refused with `worker_unsupported` and hidden.
+- Rejected: restarting the same task (needs a way out of a final state, kept folders, a counter on every message and a retention time); copying the session file from the worker (gone after a crash of the machine).
 
-### D7 Fork and cross-worker resume = new task from the returned head (one line)
-Before forking, the worker forces a return (as change 2 D5 step 4) and branches `pi/<T2>` locally from `pi/<T>` (change 2 D6 `snapshotLocal`), copying the `.jsonl` (fork-from-entry truncation is done by the same pi fork invocation the local path builds); on another worker the base is `refs/worker/<T>` plus a jsonl seeded from the server-retained transcript (`remote-transcript-store.ts`, full-fidelity).
+### D10 Force kill stops the task
+One line: `forceKillSession` branches on `workerTaskId` before it looks at a pid and requests core's task stop, which ends the container first and still returns the commits; it answers success only when the task ended, `worker_offline` with the stop stored when the worker is away, and `stop_not_confirmed` when the stop timeout passes. Every other server-side end of a delegated session (idle reaper, session caps, end of an automation) uses the same task stop, since there is no host pid to signal. A shutdown of the dashboard leaves tasks running, as core does. In the last two cases the session shows the state that core gives the task (`lost` or stopping), and its socket is closed by the end of the container, not by the server.
 
-### D8 Force-kill ladder on the worker (one line)
-`forceKillSession` branches on locality: `worker` → `proc.kill` runs SIGTERM to pi through `kill --signal TERM` on the container (`--init` forwards it), waits 2 s, then `stop -t 5`, then `kill`; the worker then runs the change 1 stop path (final return, cleanup per D6 retention) and reports; `success` only after the container is confirmed gone. The host PID registry and `session-terminator` are never consulted for worker sessions.
+### D11 Observability
+One line: one log line per stream with worker, task, operation, user, outcome, duration and bytes, and one per continue with both task ids; never a path, an argument, file content or keystrokes.
 
-### D9 Spawn locality inheritance in `spawnPiSession` (one line)
-Before change 1's D8 branch, when `options.target` is absent and `parentSessionId` or `cwd` resolves to `worker(T)`, the server sets `target = worker(T.workerId)` and `baseRef = refs/worker/<T>` (after a forced return). An explicit `local` with a worker cwd gives `worker_cwd_not_local`. This covers `createPluginSpawnHook`, the agent-teams driver, automation actions and the MCP spawn tool without per-caller edits.
+### D12 The client never builds a host path from a `worker:` cwd
+- Context: `fileKind()` throws for a path that is not absolute (`packages/shared/src/file-kind.ts:323`), and the client joins the session cwd with a relative path before each call. With `worker:<id>/<task>` the shipped components crash. Paths below are in `packages/client/src/`.
 
-### D10 Plugin `cwdAccess` facade; migrate OpenSpec, flows, session-diff (one line)
-`ServerPluginContext.cwdAccess(ref)` returns `{locality, readFile, list, stat, writeFile, git}`:
-- local → the existing guarded host functions;
-- worker → broker ops;
-- `writeFile` requires the plugin's existing cwd write admission (harden-plugin-cwd-admission).
+| Use of the cwd | Callers |
+|---|---|
+| `fileKind` on the joined path: crash | `components/split/SplitWorkspaceContext.tsx:313`, `:357`, `:417`; `components/editor-pane/EditorFileTree.tsx:385`, `viewer-registry.tsx:88`, `MarkdownViewer.tsx:42`, `EditorPane.tsx:307`; `components/diff/DiffFilePreview.tsx:85`; `components/canvas/useOpenCanvasTarget.ts:34` |
+| "Copy full path" and titles show the internal value | `EditorFileTree.tsx:182`, `DocumentBar.tsx:96`, `:176`; `lib/util/link-origin.ts:36` |
+| Image and link folder: the joined value is sent as a path | `MarkdownViewer.tsx:125`; `components/preview/MarkdownPreview.tsx:56`, `FilePreviewOverlay.tsx:196`, `resolve-relative-link.ts:45`, `:63` |
+| An absolute path from the chat is not recognised as inside the project | `lib/util/normalize-path.ts:28`, used by `ChatView.tsx`, `FileLink.tsx`, `MentionPicker.tsx`, `DiffViewer.tsx`, `file-handler-claims.ts` |
+| Last part of the cwd as a name: shows the task id | `lib/session/session-display-name.ts:12`, `session-grouping.ts:344`; `lib/nav/document-title.ts:4` |
+| Git requests with the session cwd: refused by D3, so not sent | `components/session/SessionCard.tsx:519` (`/api/git/status`), `:661` (`/api/git/branches`) |
 
-Migrated in this change:
-- The OpenSpec poll uses the local-derivation path over `cwdAccess`, never the CLI, for worker directories. The gate is one recursive `fs.list` with mtimes; the poll runs every 15 s while subscribed, because there is no fs watch on workers. Task toggle goes through `writeFile`.
-- `flows-plugin/src/server/flow-files.ts` file open.
-- Session-diff enrichment.
-
-A plugin that does not declare `cwdAccess` support shows "Not available on worker".
-
-### D11 KB, CodeGraph, automation watcher, MCP client list = unsupported on workers (one line)
-Running dashboard server plugins on workers would be a new remote code-execution surface (indexes of about 229 MB, native drivers), and the agent-side kb already works in the container through change 3 D7. These panels and triggers declare no `cwdAccess` support and show "Not available on worker"; a worker-side plugin runner is a follow-up.
-
-### D12 Vault over relay: allowed only with hub-proven TLS, task binding and per-worker opt-in (durable)
-- Context: the hub refuses relayed sessions over plain transport (`transport-insecure`). The contract offered two options: trust the worker channel as transport proof, or keep the worker-local secrets file only. The container hop is on the worker machine (per-task network or loopback relay), the same trust class as a local unix socket there. The YOLO agent can read anything delivered to it.
-- Choice:
-  - Keep the existing remote-TLS proof unchanged. The hub must observe TLS on the connection that carries the relayed bridge, which is the worker → server hop. No "relay attests TLS" shortcut is added.
-  - Add two conditions: (a) the session is bound by the register gate to a live task of that worker device, and (b) the worker device has `vaultDelivery: true`, set by an operator in Settings → Workers with a confirm that names the risk ("the agent can read and exfiltrate delivered values").
-  - Refusal causes: `worker-relay-plain`, `worker-task-unbound`, `worker-not-opted-in`.
-  - Deactivating the worker withdraws its values (existing rule).
-- Rejected:
-  - Treating the pinned worker channel as TLS proof: the hub would trust a claim about a hop it cannot observe.
-  - Secrets file only: it forces model and tool credentials onto disk on every worker and loses rotation and revocation.
-
-### D13 REST spawn from a container stays blocked (one line)
-The relay allowlist is not widened. In-container spawns use change 2's `delegate` tool, which already inherits the locality, and the pi-dashboard skill text points to it when `PI_WORKER_RELAY` is set; widening the relay would give a YOLO container a control-tier dashboard road.
-
-### D14 Transcript-backed features use the retained transcript (one line)
-Attachment original zoom (`attachments/original-store.ts` `findOriginalInTranscript`), diff-event extraction and session listing after restart read the server-retained transcript for worker sessions, with no broker round trip; an end-to-end test proves retention through the relay (the contract marked it unverified).
-
-### D15 Memory continuity = non-goal (one line)
-hermes-memory and context-mode stores are SQLite or JSON with no merge semantics, and change 3 D6 excludes them as secret-bearing by default; sync would need conflict rules and a new opt-in surface, so containers stay memoryless and this is listed as a follow-up.
-
-### D16 Feature flag and audit (one line)
-`worker.broker.enabled` (server config, default `false`) is checked in the seam, so when it is off worker sessions get `worker_broker_disabled` and nothing reaches workers. Every op writes one audit line (`worker.broker` logger: workerId, taskId, op, principal, tier, outcome, ms, bytes, worktree-relative path; never content or keystrokes) and updates per-op latency histograms.
+- `/api/git/head` is not in the list: only `WorktreeSpawnDialog.tsx:168` calls it, with a host folder. The file tree makes no git request.
+- Choice: one new module, `lib/session/session-path.ts`, replaces the nine private copies of `absOf`. For a delegated session it gives the file kind by calling the shared `fileKind()` with `/` and the file name, since only the name counts, and for a host session with the joined path as today, so there is no second classifier; the full path for display; and the base for links and for shortening. For a delegated session, full path and base use the task's `taskDir` plus `cwdRel`, which the owner's task update carries, and the relative path while it is unknown. Names use the source folder (`task.hostCwd`). Requests keep the `worker:` cwd with a relative path. Host sessions get the same values as before.
+- Rejected: letting `fileKind` accept relative paths (hides the same mistake on the server); a made-up absolute cwd in the client (could reach a host route).
 
 ## Failure modes
 
 | Failure | Behaviour |
 |---|---|
-| Worker offline mid-op | Control-channel close rejects all pending requests of that worker with `worker_offline` at once. Open streams continue until their own socket drops. The UI shows "Worker offline — retry when it reconnects". The session card keeps change 1's `disconnected` badge. |
-| Stream lost (terminal) | The server marks the terminal disconnected and keeps its transcript. The worker keeps the exec 30 s for re-attach by a new stream id issued for the same terminal, then kills it. |
-| Stale handle | Generation mismatch → `stale_task`. The client refetches the session and retries once. Unknown stream id → upgrade refused. |
-| Op timeout | Deadline (fs 10 s, grep 10 s, git 30 s, term.open 10 s, port.forward connect 5 s) → 504 `worker_op_timeout` and `worker_broker_cancel`. The worker aborts the child process or read. |
-| Large file | > 256 KiB → HTTP result stream. The same size caps as the local routes apply. A client abort cancels the request, and the worker stops uploading. |
-| PTY flood | Back-pressure as in D4. The server ring caps memory. A browser that never drains is dropped by the existing gateway rules. |
-| Container not running | git/term/port → `worker_task_not_running`. fs ops still work while the worktree exists (stopped and retained tasks: read-only, `fs.write` refused). |
-| Retention expired | Resume becomes a fork offer (D7). fs ops → `worker_task_gone`. |
-| Worker reconnects with a different generation | The change 1 reconcile wins. Server-side pending requests for that task fail `stale_task`. |
+| Worker offline | `worker_offline` at once, open streams end. The panel offers a retry. |
+| Task ended | `task_not_running`. The panel points to the returned work and to Continue. |
+| Old worker | `worker_unsupported`; the panels say that the worker needs an update. |
+| Helper killed or changed by the agent | Bad head line or early end → `worker_bad_reply`. No other effect. |
+| Endless output | Cut at the cap, helper ended. |
+| Too many operations | `worker_busy`; the panel says that the session is busy and offers a retry. A preview shows the same sentence as its page. |
+| No answer in time | `worker_timeout`, for a search with HTTP 504 as locally; the panel offers a retry. |
+| Search pattern refused by `rg` | HTTP 400 `invalid_pattern`; there is no second search engine in the container. |
+| Preview port closed | The stream ends, the preview shows the existing "bad gateway" state. |
+| Server restart | Streams, terminals and preview targets are gone, as for local terminals. Tasks go on. |
+| Transcript transfer breaks off | The older stored content stays and can be continued. |
+| Transcript missing or too large | Continue is not offered; the server answers `resume.no_history`. |
+| Repository moved or refs deleted | Core's error for a new delegation. |
 
 ## Risks / Trade-offs
 
-- [Container escape through git config executed on the worker host] → git runs only in the container (D3). Return bundling in change 1 runs `git bundle` with hooks off; filters do not run on bundle creation. That is noted for change 1's review.
-- [Symlink and TOCTOU races by the agent] → realpath plus opened-handle verification on every op. Writes go to a temp file opened `O_EXCL` in the target directory, which is re-verified before rename.
-- [Terminal = arbitrary exec] → explicit operator action at tier `operate`, inside the container only, audited. No broker op lets the agent or a lower tier execute.
-- [Engine API socket on the worker host is root-equivalent] → it is used only by the daemon and never mounted. The daemon was already trusted with the runtime CLI (change 1).
-- [Per-connection exec for port forward adds 100–200 ms on new connections] → keep-alive pool. The preview budget is not in scope.
-- [Polling OpenSpec on workers costs requests] → one `fs.list` per 15 s per subscribed worker directory; zero when unsubscribed.
-- [Vault values in a YOLO container] → per-worker opt-in with an explicit risk confirm; default off.
+- [A stolen worker token answers for its tasks with false files, shells or pages] → it can already do that for the session itself. It gets no stream for another worker's task and no host access.
+- [An operator types a secret into a shell the agent can watch] → documented; no technical barrier inside one container.
+- [Each operation starts a process, 45 ms and one place in the container's process limit] → limits in D2; a permanent helper can replace this later without a protocol change.
+- [A page with many files opens many connections] → keep-alive, 16 connections, the rest wait.
+- [The whole transcript crosses the network and stays on the server] → same data the server already shows; existing cap of 256 MiB per session.
+- [Continuing does not carry uncommitted files] → named before the start. A follow-up can return them as a commit.
 
 ## Migration Plan
 
-- State: the task store gains optional fields. Older servers ignore them and treat resumable `stopped` tasks as terminal. `<workerHome>/sessions/` is created lazily. Worker paired-device rows gain optional `vaultDelivery`; when absent it is false.
-- Compatibility:
-  - Local sessions: the seam returns `local` and runs the unchanged body. Tests assert identical responses.
-  - Old worker (no `broker` capability): `worker_unsupported`, and the UI shows the unavailable state.
-  - Old server: never sends broker frames, so a new worker is idle on that path.
-  - New frames follow change 1 D1 (`v`, unknown types ignored).
-  - Clients without the new `code` values show the generic error text, which is acceptable.
-- Deploy: server + client, then worker update. Enable `worker.broker.enabled` after the E2E budget gate passes.
-- Rollback:
-  - Set `worker.broker.enabled=false`. All worker-session features return the unavailable state, and local behaviour never changed.
-  - A full revert also deletes `<workerHome>/sessions/*` (the worker GC does this at retention) and ignores the extra task-store fields.
-  - No host repo or host session file is written by this change.
+- Order: after core. No change to `add-nested-worker-delegation` is needed. `add-worker-agent-home-sync` refers to the removed decisions of this change (per-task sessions folder, vault over relay, kill steps) and must be adapted before it is built.
+- State: task records get optional `continuedFrom` and `taskDir`. New are the transcript copies in `~/.pi/dashboard/workers/history/`.
+- Compatibility: old workers and old servers keep working; the panels are unavailable. The new fields in `worker_task_status`, `worker_spawn` and `resume_session` are optional. The bridge is unchanged.
+- Rollback: deploy the previous server. The panels disappear, continued tasks are normal root tasks and still publish correctly. Delete `~/.pi/dashboard/workers/history/`; an older server does not know it.
 
 ## Seams under test
 
-- `resolveLocality` (new: the single dispatch point) — catches local / worker / remote classification, cwd-prefix precedence and the binding after restart. It misses route wiring.
-- Existing route handlers through fastify `inject` with a fake broker client (`/api/file*`, `/api/grep`, `/api/session-diff`, `/api/git/*`, `/api/open-in-system`) — catch the unchanged local path, worker delegation, unsupported codes and tiers. They miss real workers.
-- `worker-protocol.ts` codec — catches frame shape, `v` and the 64 KiB cap. It misses timing.
-- The worker broker against temp worktrees with planted symlinks and races — catches containment, atomic write, grep caps and the gen check. It misses containers.
-- The worker runtime adapter stub (change 1 seam) extended with exec-TTY and connector calls — catches the git argv, the kill ladder order and terminal resize. It misses real Engine API quirks.
-- `TerminalManager` with `RemoteTerminalSession` — catches gateway, replay and back-pressure behaviour. It misses the network.
-- `forceKillSession` and the resume/fork handlers (existing seams) — catch the worker branch, `worker_offline` and the generation increment.
-- `spawnPiSession` with no target and a worker cwd (existing seam) — catches inheritance and `worker_cwd_not_local`.
-- `vault-delivery-hub` decide function (existing seam) — catches the three new refusal causes.
-- Opt-in Playwright + docker worker E2E — catches the real round trip per family, the budgets and the retained transcript through the relay. It is slow and CI-optional.
+- `worker-protocol.ts` codec — catches the two new frames and the operation list.
+- Stream upgrade (core's ticket and upgrade seam) with a scripted worker — catches owner, single use, expiry, revocation, limits.
+- Existing routes through Fastify `inject` with a scripted worker — catches response shapes, owner rule, default refusal, unchanged local answers; misses a real container.
+- `session-helper` as a child process on temporary folders (new: the only code that opens agent files) — catches links, special files, caps, git options, shell and resize.
+- Worker daemon against a fake server and the runtime adapter stub (core seam) — catches the operation table, pipe, back-pressure and cleanup.
+- `TerminalManager` and the two terminal handlers — catches no host shell, limits, end of stream.
+- Preview proxy with a scripted worker — catches that the host's port is never contacted, for HTTP and WebSocket.
+- `resume_session` and `forceKillSession` handlers with temporary repositories — catches D9 and D10.
+- Real container script `qa/tests/30-worker-container.sh` (core), extended — catches runtime behaviour and timings.
+- Rendered dashboard with the scripted fake worker (core Playwright helper) — catches the visible states.
 
 ## Open Questions
 
-- The default retention (7 d) and the per-worker disk quota for retained sessions: tune after first use.
-- Whether `fs.watch`-based push for OpenSpec on workers is worth a follow-up once poll cost is measured.
+- Whether podman's `exec -i` closes stdin of the helper as Docker does. Task 1.1 checks it first.

@@ -2,236 +2,213 @@
 
 ## Context
 
-See proposal.md (Why). This design builds on `add-remote-worker-delegation` (worker daemon, `/ws/worker`, `worker_spawn`, repo cache `<workerHome>/cache/<repoKey>.git`, task worktree `<workerHome>/tasks/<taskId>`, YOLO container, relay, 0600 secret file mounts).
+See proposal.md, Why. This change extends `add-remote-worker-delegation` ("core"; D-numbers with the prefix "core") and must hold for `add-nested-worker-delegation` ("nested").
 
-Facts that shape the approach:
+Facts:
 
-- **How pi resolves resources** (pi docs `packages.md`, `settings.md`, `configuration.md`):
-  - `packages[]` entries take the forms `npm:`, `git:`/URL, absolute path, relative path (resolved from the settings file's dir) and the object form `{source, extensions|skills|prompts|themes: [...]}` with `!glob`, `+path` and `-path` filters.
-  - The top-level arrays `extensions`, `skills` and `prompts` accept the same filters; `-builtin:<name>` disables a built-in extension.
-  - npm installs live under `<agent-dir>/npm/node_modules`; git checkouts live under `<agent-dir>/git/<host>/<path>`.
-  - Auto-discovered dirs: `<agent-dir>/extensions/`, `<agent-dir>/skills/`, `~/.agents/skills/`, `.pi/extensions/`, `.pi/skills/`, `.agents/skills/` (ancestors up to the repo root).
-  - Project resources load only after project trust.
-  - Identity: npm by name, git by URL without ref, local by resolved absolute path. A project entry replaces the user entry.
-  - Pi auto-installs missing configured packages at startup and checks unpinned npm specs for updates.
-- **Observed host** (this machine):
-  - About 50 user `packages[]` entries. npm: `pi-web-access`, `context-mode` and others.
-  - About 30 absolute paths into `/Users/robson/Project/pi-agent-dashboard/packages/*`, including plugin bridge entry files and the dashboard bridge `packages/extension`.
-  - `/Users/robson/Project/pi-flows`, relative `../../Project/pi-marnevall`, and an `/Applications/pi-dashboard.app/...` bridge.
-  - `extensions: ["-builtin:mcp"]`; `dashboardPluginBridges` and `_dashboardManagedPackages`, both dual-written by `registerPluginBridge`.
-  - `~/.pi/agent/extensions/{pi-dashboard-subagents,pi-rtk-optimizer}` contain only `config.json`; `skill-search` contains code.
-  - The agent dir also holds `auth.json`, `mcp-auth.json`, `plugin-credentials.json`, `models.json`, `providers.json`, `mcp.json` and state dirs (`pi-hermes-memory/`, `pi-web-access/`, `web-search-cache/`).
-  - `~/.pi/context-mode/` holds session DBs.
-- **This repo's project settings:**
-  - `packages: [{source: "..", extensions: ["+packages/kb-extension/src/index.ts"]}]`. kb is in-repo; it imports the workspace dep `@blackbelt-technology/pi-dashboard-kb` and uses `node:sqlite` (no native addon).
-  - `worktreeInit` (`script`): `pnpm install`, `openspec init`, kb build, `kb index`.
-  - kb DB at `.pi/dashboard/kb/index.db`: gitignored, 229 MB plus WAL on this host.
-- **Existing seams:**
-  - `packages/shared/src/pi-package-resolver.ts` `listPiPackages` (read-only scope walk: string and object `source` forms, npm root, git layout, relative paths; ignores filters and top-level arrays).
-  - `packages/server/src/pi/pi-resource-scanner.ts` (skills via pi's resolver), `source-matching.ts` `sourcesMatch`.
-  - `spawn-env-contributors.ts` (mechanism union), `process-manager.ts` `applyExtensionConfigNamespaces` (`PI_EXT_<NAME>_<KEY>`).
-  - `git-worktree/worktree-init.ts` and `worktree-init-trust.ts` (TOFU by `hookDefHash`); credential detection (`credential-detection` spec); vault delivery (`credential-delivery` spec).
-  - The bridge reports `commands_list` (`CommandInfo.path`); pi exposes `sourceInfo` on `getAllTools()` and `getCommands()`.
-- **Spike lessons:**
-  - Spike S3 (containerized-spawn): pi needs write access to the agent dir and `<cwd>/.pi`; context-mode needs `~/.pi/context-mode/sessions` writable; darwin `better-sqlite3` fails on Linux; offline auto-install fails.
-  - Spikes D/E: Linux deps per lockfile; pnpm store hazards.
-  - S6: docker `--env-file` leaks; use 0600 file mounts.
+- pi resolves `packages[]` entries of the forms `npm:`, git URL, absolute path and path relative to the settings file, as a string or as `{source, extensions, skills, prompts, themes}` with filters. `extensions`, `skills` and `prompts` exist as top-level arrays too. It also discovers `<agent-dir>/{extensions,skills,prompts}`, `~/.agents/skills` and the project's `.pi/{extensions,skills}` and `.agents/skills`.
+- `listPiPackages` (`packages/shared/src/pi-package-resolver.ts:144`) walks both settings scopes but ignores filters and top-level arrays.
+- With `PI_OFFLINE` set pi skips every package install and update (`node_modules/@earendil-works/pi-coding-agent/dist/core/package-manager.js:52`).
+- The reference host lists 11 npm packages and 34 local paths. 33 point into this repository and one into `pi-flows`. `<agent-dir>/npm/` holds a complete `package-lock.json`.
+- Measured: the host lockfile, cut to three of these packages, installed the exact host versions in `node:26-bookworm-slim` on arm64 with `--ignore-scripts`, 173 MB, no compiler needed.
+- The worker image removes `build-essential` and `python3` after its own build (`docker/Dockerfile:234`), so nothing can be compiled in it.
+- The setup hook of a project is read by `readInitHook` (`packages/server/src/git-worktree/worktree-init.ts:57`) and trusted per folder and hash (`isTrusted`, `packages/server/src/git-worktree/worktree-init-trust.ts:147`). This repository's hook runs `pnpm install`, builds kb and runs `kb index`.
+- pi loads project-scope npm packages from `<cwd>/.pi/npm` and project git packages from `<cwd>/.pi/git`, each with its own lockfile, and reads the project's settings itself (`package-manager.js` `getNpmInstallRoot`, `getGitInstallRoot`). It ignores all of them in a project that is not trusted. A project entry with `autoload: false` adds to the user entry instead of replacing it (`dedupePackages`).
+- `packages/shared/src/secret-patterns.ts` has token patterns and assignment patterns. It was made for redaction. In this repository the patterns `auth-header`, `sk-key` and `url-userinfo` hit 21 ordinary source files; the private-key, JWT, GitHub, GitLab, Slack and AWS patterns hit none.
+- Two commits without a parent share no delta: a one-line change in a test repository gave a bundle of 8.3 MB, with the older commit as parent 377 bytes.
+- Core D3: a frame from a task socket passes only when it is on a default-deny list. Core D8: a delegation never goes through `spawnPiSession`, so plugin environment contributions do not apply. Core D15: a task container reaches only its relay and the operator's hosts. Core D18: nothing an agent can write is trusted by the daemon, and git on it runs only in a container.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Same effective resource set in the container as on the host, minus reported exclusions.
-- Zero host secrets or extension state in the agent container by default.
-- Warm repeat spawns pay only for hashing (≤ 2 s added).
+- The agent on a worker has the project's tools, or the user sees before the start which one is missing and why.
+- No credential reaches a container through this path.
+- Project code never runs with a credential, and never with more network than package registries.
+- One task cannot change what another user's task loads.
 
-**Non-Goals:**
-- Making extensions behave identically when they depend on host services (Apple tools, desktop apps). They are excluded or degrade, and the manifest reports it.
-- Live sync of host extension edits into a running task. A new spawn picks them up.
-- Server-side Linux builds. All Linux installs happen on the worker.
+**Non-Goals:** see proposal.md.
+
+## Flow
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as Server
+    participant W as Worker
+    participant P as Setup container
+    participant C as Agent container
+    B->>S: preview (folder, base, worker)
+    S-->>B: available, sent, left out with reason
+    B->>S: spawn_session {target, extensions.exclude}
+    S->>S: snapshot, then manifest from the snapshot; artifacts
+    S->>W: worker_spawn {..., extensions}
+    W->>S: GET missing artifacts
+    W->>P: npm sets, dependencies, project hook (registries only)
+    P-->>W: exit code, log tail
+    W->>W: remove setup container and its network
+    W->>C: start agent (extensions read-only, generated settings)
+    C-->>S: resource_report
+    S-->>B: missing extensions on the card
+```
 
 ## Decisions
 
-### D1 — Manifest resolved on the server, delivered as data (durable)
+### D1 The server resolves the manifest from the snapshot (durable)
+- Choice:
+  - `resolveExtensionManifest({snapshotSha, repoRoot, cwdRel, owner, exclude})` in `packages/server/src/worker/extension-manifest.ts`. User scope comes from the host agent folder. Project scope is read from the snapshot commit (`git show`), not from the checkout, because a task from `baseRef` may hold other settings. If the host has project settings that git ignores, the manifest says `settings_not_in_git`.
+  - Identity, precedence, filters and `autoload: false` follow pi.
+  - The host's trust decision for the project counts. In an untrusted project pi loads no project resources, so its entries are `project_not_trusted` and the container gets `defaultProjectTrust: "never"`.
+  - Entry: `{id, scope: "project"|"user", kind: "npm"|"project"|"repo"|"files"|"image", source, pin, filters?, artifactId?, status: "included"|"excluded", reason?, notes?}`. `source` never contains user info or a query; an entry whose URL has them is `secret_found`.
+  - Kinds: `npm`; `project` = real path inside the delegated repository; `repo` = a path inside another git repository, pi's own git packages included; `files` = a personal folder outside git; `image` = the dashboard bridge, which the worker starts itself and which must not load twice.
+  - pi also loads `.agents/skills` of folders above the repository. These are `files` sources and need an approval like others (D1a).
+  - The manifest groups `repo` entries: `repos: [{root, name, entries, uncommitted, requestedBy, approved}]`, with the number of uncommitted files. `POST /api/worker-tasks/extension-manifest` answers with this manifest; the dialog shows nothing else.
+  - What pi finds in the project's own folders (`.pi/*`, `.agents/skills`) is in the task folder anyway. The manifest shows it as one line, not entry by entry.
+  - The manifest also carries the user's top-level `extensions`, `skills`, `prompts` and `themes` lists. It is stored on the task and sent in `worker_spawn.extensions`: at most 256 KiB and 512 entries, else 413 `manifest_too_large`. At most 200 left-out paths are listed, the rest is a number.
+- With login enforced, users share one host agent folder today, as local sessions do. The owner id is part of every cache key and artifact check.
+- Rejected: copying or mounting the agent folder (macOS binaries, write locks, credentials); letting pi install in the agent container (no network there, versions drift); resolving on the worker (it cannot see the host).
 
-**Context:** the host config is the source of truth and lives only on the server machine. Workers must not read host paths.
+### D1a Another repository or folder leaves the host only after the user agreed to it (durable)
+- Context: project settings are repository content. An agent, or a repository someone just cloned, can write any host path into them.
+- Choice:
+  - Every `repo` and `files` source needs an approval. For `repo` it is given for the whole repository, by its root, because the whole repository is sent; all entries in it are then approved. For `files` it is given for the folder. It is stored per project, owner and real path in `~/.pi/dashboard/workers/projects.json`. The dialog names the sources; its start request carries exactly the list that was shown, and the server stores it.
+  - The server sends a source only when it is approved. A source that appeared after the preview, and one in a request without a list (an agent's delegation, a plain REST call), is left out as `needs_approval`.
+  - A list is accepted only from a dashboard user with tier `control`, never from a bridge.
+  - A source that only project settings name is marked "requested by this project" in the dialog and is switched off at first.
+- Consequence: an unattended delegation gets the npm packages, the project's own extensions and what the user approved before.
 
-**Choice:**
-- `extension-manifest-resolver` (server) builds an `ExtensionManifest` from both scopes. It extends `listPiPackages` semantics: entries that do not exist are kept (reported as `unresolvable`), and filters plus the top-level arrays are honored.
-- It adds `dashboardPluginBridges` and the auto-discovered dirs, then dedupes with pi's identity rules (`sourcesMatch` for npm and git, realpath for local).
-- `worker_spawn` carries the manifest, and the worker executes it. The type lives in `packages/shared/src/extension-manifest.ts`:
+### D2 A setup container does everything that needs the network or runs project code (durable)
+- Context: core D15 gives the agent container no registry. Install scripts and the project hook are untrusted code.
+- Choice (user decision: registries allowed by default):
+  - One container per step, from the task's image, as the agent user, with core D13's limits, dropped capabilities and task label. Of core D13's environment it gets only the git and `NODE_OPTIONS` values and, with the profile `registries`, `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for its own sidecar. It has no `PI_DASHBOARD_*` or `PI_WORKER_*` variable, no secrets file and no inbound port.
+  - There are two network profiles. `registries`: its own isolated network `pi-setup-<taskId>` with its own sidecar. `none`: `--network none`, no sidecar.
+  - In the profile `registries` the daemon's egress proxy applies a separate setup list to that sidecar. All address checks of core D15 stay.
+  - Default list, exact hosts on port 443: `registry.npmjs.org`, `registry.yarnpkg.com`, `pypi.org`, `files.pythonhosted.org`, `index.crates.io`, `static.crates.io`, `repo.maven.apache.org`, `proxy.golang.org`, `sum.golang.org`. `start --allow-setup-egress <host:port>` adds hosts, `start --no-setup-egress` empties the list. Neither the repository nor the server can change it.
+  - The setup container and its network are removed before the agent container is created. No setup step runs while an agent container of that task exists.
+- Limit: a package or script can send project files to a registry it may write to. A proxy that matches hosts cannot see this. `--no-setup-egress` is the remedy.
+- Rejected: opening registries to the agent container; an unrestricted setup network.
 
-```ts
-type ExtKind = "npm" | "git" | "local-in-repo" | "local-external" | "dir" | "skill" | "image-provided";
-interface ManifestEntry {
-  id: string;                 // stable: kind + canonical source
-  scope: "project" | "user" | "plugin-bridge" | "auto-dir";
-  kind: ExtKind;
-  source: string;             // original spec as written
-  pin: { version?: string; commit?: string; contentHash?: string };
-  filters?: Partial<Record<"extensions" | "skills" | "prompts", string[]>>;
-  containsNative: boolean;
-  artifactId?: string;        // for shipped content
-  containerPath?: string;
-  status: "included" | "excluded" | "opted_in";
-  reason?: ExclusionReason;   // platform_unsupported | unresolvable | excluded_by_profile | excluded_by_override | secret_detected | registry_unreachable | registry_auth_required | deps_not_initialized | opt_in_requires_operator | install_failed
-  required: boolean;
-}
-interface ExtensionManifest { version: 1; manifestHash: string; entries: ManifestEntry[]; topLevel: { extensions: string[]; skills: string[]; prompts: string[] }; excludedPaths: { path: string; reason: ExclusionReason }[] }
-```
+### D3 npm packages come from the host's lockfiles
+- There are up to two sets: user scope from `<agent-dir>/npm/package-lock.json`, project scope from the host's `<project>/.pi/npm/package-lock.json`. The server sets the root to the included packages at their installed versions and sends both files. npm drops what is no longer reachable. A project package that is not installed on the host is `not_installed`. Entries that resolve to a file, link or git source, or to a URL with user info or a query, are `not_portable`.
+- The worker installs each set into `<workerHome>/ext/npm/<key>`, key = sha256 of owner id, both files, image digest and architecture:
+  1. `npm install --ignore-scripts --omit=dev --legacy-peer-deps` with profile `registries`. An optional worker-local file `start --registry-auth-file <f>` (0600) is mounted in this step only. No package code runs here.
+  2. `npm rebuild` with profile `none` and without that file.
+- A package whose rebuild fails is `install_failed` and is removed from the set. The names of failed packages are stored with the set, so a later task does not repeat the attempt until the key changes or 24 hours have passed. An unreachable registry gives `registry_unreachable` and stores nothing.
+- A set is written to a temporary folder and renamed when complete. Two tasks that need the same set wait for one install. The user set is mounted read-only at `<agent-dir>/npm`, the project set at `<task folder>/<cwdRel>/.pi/npm`.
+- An npm package whose `os` or `cpu` field excludes the container platform is `platform_unsupported` and is left out of the lockfile.
 
-**Rejected:**
-- (a) Mounting or rsyncing `~/.pi/agent`. Spike S3 shows it breaks on native addons, write locks and offline installs, and it leaks secrets.
-- (b) Letting pi in the container install from the raw host settings. Host paths do not exist there, and unpinned npm specs drift.
-- (c) A worker-side resolver. The worker cannot see host paths.
+### D4 Other repositories travel as a filtered tree without history (durable)
+- Context: 34 of 45 entries are local paths; one repository often serves many. User decision: the whole repository including uncommitted changes, visible to that task only. Sending git history could reveal secrets that were removed later.
+- Choice:
+  - Trees are made in a scratch bare repository that borrows the source's objects, never in the source repository. `base` is the tree of `HEAD` minus D6. `work` is the same for the working tree (temporary index, ignored files left out). Without uncommitted changes there is no `work`.
+  - Caches and comparisons use tree ids. For the transfer each tree is wrapped in a commit with fixed author, date and message. Its parent is the newest `base` commit of this source that this worker advertises and the server still has, else none. So a delta is possible, and the history on a worker consists only of trees it already received.
+  - The server keeps the last three `base` commits per source in `~/.pi/dashboard/workers/artifacts/<key>.git`, key = owner id and the source's root commit. The transfer uses core's bundle code and limits.
+  - On the worker, `base` goes into `<workerHome>/ext/repos/<key>.git`. `work` goes only into the task's own copy, as in core D4.
+  - The task's copy is `<workerHome>/ext/tasks/<taskId>/<key>`. When there is no `work`, a prepared read-only copy per `base` tree, image digest and architecture is shared between tasks of the same owner.
+  - "That task" includes its child tasks: their parent's agent can read the files already (D9).
+  - Dependencies: when the source repository has a trusted `script` hook (D5) that hook runs in the copy; otherwise the package manager of the lockfile runs, and nothing when there is no lockfile. The copy is mounted read-only into the agent container.
+  - After the setup the worker checks that every extension file which the entry or its `package.json` names exists, else `entry_missing`. This also covers build output that git ignores.
+- Refused before anything is read, for `repo` and `files` sources alike: core's folder-policy and state-folder checks (`cwd_policy_restricted`, `repo_contains_dashboard_state`). The only places inside the agent folder that may be sent are its `extensions`, `skills`, `prompts`, `themes` and `git` folders. A repository with submodules or Git LFS pointers in the needed package is `not_portable`.
+- Rejected: only the package folder (workspace imports break); the repository with history (secrets, 276 MB for this one).
 
-### D2 — Delivery per kind, all content-addressed (durable)
+### D5 The project's setup hook runs before the agent (durable)
+- The server reads the hook from the snapshot commit and sends its text only when its hash is trusted for that folder on the host and the text has no token (D6 rule 4, all token patterns); else `setup_not_trusted` or `secret_found`. The worker never reads a hook from the task folder.
+- Gate and command run in a setup container with the task folder writable, 10 min limit, `NODE_OPTIONS` heap from the memory limit. Afterwards the daemon treats the folder as agent-writable (core D18).
+- Package store: `<workerHome>/ext/store/<owner>/<repoKey>`, writable in setup containers only and never mounted into an agent container. Packages are copied or cloned, not hard-linked (`package-import-method=clone-or-copy`), so an agent cannot change the store through its `node_modules`. Code of one project can therefore affect only later setups of the same project and user.
+- kb: the hook builds the index inside the task folder. kb refreshes it on use. No index is sent or shared; it can contain uncommitted text.
+- An `agent` hook gives `setup_not_supported`. Without a hook run, a project entry is included only when neither its own `package.json` nor that of the project lists a dependency; else it has the hook's reason, or `no_setup_script`.
+- Files that the hook changes or creates and that git does not ignore are committed by nobody. Core's leftover check would report them at every stop, so the worker records path, status and content hash of every file that `git status` reports after setup, new files included, in a one-shot container as core D18 requires. A file is left out of `leftover` only while all three are the same.
 
-```mermaid
-flowchart TD
-    M["ExtensionManifest entry"] --> K{kind}
-    K -->|npm| N["provisioner container: npm install exact pins → ext-cache/npm/&lt;setHash&gt;"]
-    K -->|git| G["clone at commit → ext-cache/git/&lt;url&gt;@&lt;commit&gt;"]
-    K -->|local-in-repo| R["already in task worktree; deps via worktreeInit in container"]
-    K -->|local-external in git repo| X["repo snapshot via repo cache (delta bundle) → ext-cache/src/&lt;repoKey&gt;/&lt;tree&gt; + deps by lockfile hash"]
-    K -->|dir / skill / non-git local| T["tar artifact → ext-cache/art/&lt;sha256&gt;"]
-    K -->|image-provided| I["skip (image bridge)"]
-    N --> S["provisioned set ext-cache/sets/&lt;manifestHash&gt;"]
-    G --> S
-    X --> S
-    T --> S
-    S --> C["agent container: ro mounts + generated settings.json"]
-```
+### D6 What is never sent (durable)
+- Applied to every `repo` and `files` artifact, on real paths. The first rule that matches gives the reason, so a `.env` with a token is a credential file and not `secret_found`. A symbolic link that leaves the artifact's root is left out.
+  1. Ignored files, `.git`, `node_modules`.
+  2. Names: every name of `packages/shared/src/agent-credential-files.ts`, `vault.json`, `plugin-credentials.json`, `models.json`, `mcp.json`, each also as `<name>.*`; `.npmrc`, `.netrc`, `.env*` except `.env.example`, `*.pem`, `*.key`, `*.p12`, `id_*` key files, `*.db`, `*.sqlite*`, `*-wal`, `*-shm`.
+  3. State folders of the agent and the dashboard (`dashboard-state-guard.ts`), wherever they are.
+  4. Files with a secret. The private-key, JWT, GitHub, GitLab, Slack and AWS patterns of `secret-patterns.ts` count in every file. The other token patterns (`sk-` keys, authorization headers, user info in URLs) and the assignment patterns count in data and config files (`json`, `yaml`, `toml`, `ini`, `conf`, `txt`, no extension). In all other files these token patterns count when the value has at least 24 characters with a digit, an upper-case and a lower-case letter, and an assignment counts when its value is a quoted text of at least 24 letters and digits without any other character. In this repository that rule hits only test fixtures, where the plain patterns hit 21 source files. A hit gives `secret_found`.
+  5. Files above 16 MiB (`too_large`). Files are read as bytes, so binary files are checked too.
+- Source files are judged by content, not by name, so `auth.ts` is sent.
+- When a file inside an entry's own package folder was left out by rule 2, 4 or 5, the entry gets the note `files_left_out`, and the dialog shows it, because the extension may not work.
+- The manifest lists what was left out by path and reason, never by content. Ignored files are only counted.
+- An operator can release one `secret_found` file for one project and one worker (`PUT /api/worker-projects/:repoKey/extensions`, tier `operate`). Nothing else can be released. The release is bound to the file's hash and ends when the file changes. A released file is an artifact part of its own, bound to that worker; the manifest lists it as `releases: [{path, artifactId}]`. It is never in `base` or `work`, so a child on another worker does not get it.
+- The files of the delegated project itself are core's snapshot (core D4), not an artifact of this change; core's rules and its list of uncommitted files apply there.
+- Limit: patterns miss unknown secret formats and short passwords written into source code. Stricter rules would drop ordinary source files and break the extension. The dialog names every repository that will be sent.
 
-- **npm.** The pin is the version in the host's installed `package.json` (`<agent-dir>/npm/node_modules/<name>`), or the version spec in the entry when not installed. The worker runs `npm install --prefix <set dir> name@ver...` in a short-lived provisioner container: same image, non-root, network on, no task mounts. The cache key is sha256 over the sorted `name@version` list plus platform, arch and Node ABI. The agent container mounts the set read-only at `<container agent dir>/npm`. Exact pins in the generated settings stop pi's update check and auto-install. Rejected: an npm install inside the agent container, which needs network and tokens in the YOLO container and pays the cost per task.
-- **git.** `git clone` + `checkout <commit>` into the cache, mounted read-only at pi's layout path `<container agent dir>/git/<host>/<path>`. Dependencies are installed in the provisioner, as pi does for git packages.
-- **local-in-repo.** Classified by realpath containment in the git toplevel of the spawn cwd (the snapshotted tree). No transfer is needed: the worktree carries the code. Dependencies come from D5.
-- **local-external.**
-  - Group by enclosing git toplevel. One artifact per repo uses the same snapshot technique and the same `repoKey` and delta bundles as `add-remote-worker-delegation`, so the worker's existing repo cache dedupes it.
-  - The worker checks out the snapshot tree once into `ext-cache/src/<repoKey>/<treeSha>`, read-only and shared across tasks.
-  - Dependencies: `pnpm|npm|yarn` install chosen by lockfile, filtered to the referenced workspace packages, cached by `sha256(lockfile)` plus platform and ABI.
-  - Non-git sources (e.g. the `/Applications/...` bridge, `~/.pi/agent/extensions/skill-search`) become a tar of files minus D6 exclusions, keyed by sha256.
-  - Rejected: per-package tar, which breaks hoisted monorepo resolution (every `packages/*` entry imports root `node_modules`) and multiplies transfers.
-- **dir / skill.** User auto-dirs ship as tar artifacts and mount read-only at the matching container auto-discovery path (`/home/pi/.pi/agent/skills`, `/home/pi/.agents/skills`, `/home/pi/.pi/agent/extensions/<name>`). Project dirs travel in the worktree.
-- **image-provided.** `@blackbelt-technology/pi-dashboard-extension` is dropped. The image bridge is launched by the worker (`-e`). Loading both would register the bridge twice under different realpaths.
+### D7 Generated settings; the project's file stays as it is
+- The worker writes `settings.json` into a per-task agent folder with exactly these keys: `packages` (user-scope entries with container paths and their filters), `extensions`, `skills`, `prompts`, `themes` (the user's lists from the manifest, paths rewritten, `±builtin:` kept) and `defaultProjectTrust` (D1). It sets `PI_OFFLINE=1`. Every other setting belongs to `add-worker-agent-home-sync`.
+- Project entries are not repeated there, because pi reads the project's own settings from the task folder. A host path in them works through a read-only mount at the same path, but only for an approved source (D1a). A relative path that leaves the repository is mounted at the place it points to when that is free, else `not_portable`.
+- The user's `extensions`, `skills`, `prompts` and `themes` folders are mounted read-only at pi's discovery paths.
 
-### D3 — Container settings generated; project file untouched (durable)
+### D8 Required and optional entries
+- An entry of project scope is required, as the user asked for the project's extensions. Entries of a project that is not trusted are not, because pi does not load them on the host either; the dialog says so. When it cannot be provided the task fails before the agent starts with `extension_setup_failed`, the entry and the reason. A user-scope entry that fails is left out and reported.
+- What the server already knows is shown in the dialog. A user-scope entry can be switched off; the choice is stored per project and owner. pi reads project entries from the project itself, so these cannot be switched off. "Start without <name>" makes one optional for this start: `spawn_session.extensions.startWithout: [entryId]`, stored on the task only. `extensions.approved: [root or folder]` is the list of D1a, `extensions.exclude` the switched-off entries.
+- A start without a person (REST, a bridge) treats project entries whose reason is already known before the start as optional and reports them, so that it does not fail each time.
+- A worker without the capability `extensions: 1` gets no manifest; the dialog and the card say "Only built-in tools".
 
-**Choice:**
-- The worker writes `<container agent dir>/settings.json` (the agent dir is a per-task writable tmp dir; pi needs it writable per Spike S3) from the manifest:
-  - included entries with container sources and their original filters;
-  - top-level arrays with paths rewritten and `±builtin:` kept;
-  - `dashboardPluginBridges` and `_dashboardManagedPackages` rewritten consistently;
-  - `defaultProjectTrust: "always"` (the container is the trust boundary, per the YOLO decision);
-  - non-resource host keys copied only from an allowlist: `defaultThinkingLevel`, `retry`, `compaction`, `defaultTools`. Model and provider keys are left to credential delivery and the spawn request.
-- The worktree's `.pi/settings.json` is never modified. A rewrite would show up in return bundles and could clobber agent edits. A relative project entry resolves inside the worktree. An absolute host path outside the repo resolves through a read-only path-identical mount of its artifact (Spike S3 proved such mounts work).
-- `.pi` in the worktree stays writable (Spike S3 needs `settings.json.lock`), as does `~/.pi/context-mode`, which is task-local and empty.
+### D9 Child tasks inherit, and their code runs without a network (durable)
+- When a task's agent delegates a child, the server copies the manifest stored on the parent task to the child in the step that creates it (nested D2). A detached child keeps its copy. A child of a host session has no parent task; it is resolved as a root (D1, D1a).
+- The copied manifest holds the source, pin and both uncut lockfiles. The platform filter of D3 runs for the worker that the child gets, so another architecture gets its own set.
+- Never used to send or install something for a child: settings, hooks and lockfiles that differ from the root's. pi in the child still reads the settings file in the task folder, and may load code an agent wrote there. That code has no more access than the agent. `project` entries resolve in the child's own tree; entries an agent added there are not in the manifest, and what they need is not installed.
+- npm sets and `repo` artifacts hold nothing from the agent, so they are fetched and installed as for the root, with registries. An artifact is therefore kept while any task of the tree is active. `work` parts go to children too (D4). Releases (D6) apply only when they also name the child's worker.
+- The project hook of a child runs over files an agent wrote. It uses the network profile `none` and a read-only store, because registry access would give the agent a way out that nested D8 forbids. On the parent's worker the store usually has everything. For a child every entry is optional: what is missing is reported to its parent and on its card.
 
-**Rejected:**
-- `git update-index --skip-worktree` on a rewritten project file. It hides agent edits.
-- Path-identical mounting for everything. It would place host usernames and paths throughout the container and contradicts the contract's "rewritten for the container".
+### D10 Task phase, limits, cleanup
+- New phase `setup` between `fetching` and `starting`. The worker reports the current step and entry at least every 10 s, so core's prepare timeout keeps running (core D9). Limits: 10 min per step, 20 min for the whole phase.
+- Failure reports carry the last 4 KiB of output after `redaction.ts`. Output is untrusted text.
+- Setup containers, sidecar and network carry the task label and fall under core's stop and sweep. Stopping during `setup` ends them.
+- `<workerHome>/ext` is limited to 20 GiB (configurable), least recently used first; items that a live task uses are kept. The server deletes an artifact when no active task tree needs it; of `base` commits it keeps the last three. `<workerHome>/ext/tasks/<taskId>` is deleted with the agent container, it never holds agent work.
+- Artifacts: at most 512 MiB each and 1 GiB per task, else `too_large`.
 
-### D4 — Native and platform handling
+### D11 The bridge reports what pi loaded
+- After `session_start` and `/reload` the bridge sends `resource_report {tools, commands, skills}` with source paths (at most 1000, 64 KiB). Skills are the entries with source `skill` of pi's `getCommands()`. The frame joins the allowlist of core D3. From a task socket it is stored on the task, from a local bridge only as knowledge about the host.
+- The server maps paths to entries. Shown: an included entry of either scope that is known to add tools or commands and has none in the report. "Known" means the host's own bridge reported it for the same source and pin, or it is the kb extension. No statement is made about other entries.
+- The report comes from the container and is used for display only.
 
-`containsNative` comes from a scan of the installed tree (`binding.gyp`, `*.node`, `gypfile`). The worker always installs Linux builds, so native code is never copied from the host. The pure-JS offline fallback ships the host's installed package dir (with its `node_modules`) as a tar artifact only when `containsNative` is false. An npm `os` field without linux is excluded before transfer. Install failures become `install_failed` with a log excerpt.
+### D12 Caches known to the server
+One line: `worker_hello` gains `extensions: {capability, repoHeads, npmKeys}` with the caps of core D10, and `worker_cache_update` reports changes, so only missing artifacts are sent; the scheduler does not consider them.
 
-### D5 — In-repo dependencies via `worktreeInit` in the container
+## Budgets
 
-The worker runs the trusted (`hookDefHash` recorded in the host's `worktree-init-trust.json`, sent in `worker_spawn`) `script` hook's gate and run inside the task container before pi starts, using the same image and the same timeout (10 min).
-- A persistent per-worker package-manager store volume (pnpm store / npm cache) makes warm installs link-only.
-- Task containers have default-deny egress (`add-remote-worker-delegation` D15). A hook that needs a package registry works only when the worker's operator listed that host (`--allow-egress`) or the store volume already holds the packages; otherwise it is reported `deps_not_initialized`.
-- `NODE_OPTIONS=--max-old-space-size` follows the container memory limit (Spike E OOM).
-- An interrupted install wipes the store (Spike E hazard).
-- `agent`-type hooks are not run in this change: they need model credentials and recursion. Their entries are reported `deps_not_initialized`.
+- Manifest with nothing changed: ≤ 300 ms p95 for 50 entries.
+- Extensions without a project hook, everything cached, no uncommitted changes in other repositories: ≤ 2 s added to a warm start.
+- With a project hook the time is that of the hook, as for a new local worktree. It is shown, not limited to a budget. Uncommitted changes in another repository mean its dependencies are set up for this task again.
 
-Rejected: shipping host `node_modules`. They are darwin-native (Spike S3).
+## Failure modes
 
-### D6 — Secret/state exclusion: deny by default, opt-in only host-side (durable)
-
-**Context:** extension config and state sit next to credentials, and repo content is untrusted.
-
-**Choice:**
-- Shipping is limited to package code and resource dirs. The agent dir root is never shipped: the container agent dir is generated.
-- Inside shipped trees, a fixed exclusion list applies: names matching `/auth|token|credential|secret/i`, `*.pem`, `*.key`, `.env*`, `*.db`, `*.sqlite*`, `*-wal`, `*-shm`, `mcp.json`, `models.json`, `providers.json`. Plus `.gitignore`d files for git sources.
-- Every remaining `*.json`/`*.yaml`/`*.toml`/`*.env`-like config file under 1 MB is scanned with the dashboard credential detection. A hit is omitted (`secret_detected`).
-- Known state roots are never in scope unless opted in: `~/.pi/context-mode`, `<agent-dir>/pi-hermes-memory`, `<agent-dir>/pi-web-access`, `<agent-dir>/web-search-cache`, `<agent-dir>/sessions`, `<agent-dir>/projects-memory`.
-- Opt-ins live in dashboard preferences: `workerExtensionPolicy[projectRoot|workerId] = { optInPaths: [...], registryTokens: vault refs }`. They are set through the spawn dialog with a confirm naming path and worker.
-- `.pi/worker.json` (repo-controlled) can only narrow (`include`/`exclude`/`required`) and request. A request surfaces as `opt_in_requires_operator`.
-- Opted-in files are delivered as 0600 file mounts (S6), never as env.
-- Registry tokens come from the vault into the provisioner container only.
-
-**Rejected:**
-- An allowlist in `.pi/worker.json`: a malicious repo could exfiltrate host memory or MCP tokens to its own worker task.
-- Env-file delivery: it leaks through `docker inspect` (S6).
-
-### D7 — kb: rebuild in container, seed from a worker-local cache (durable)
-
-**Context:** kb-extension is in-repo here and may be npm-installed elsewhere. It uses `node:sqlite`, so it has no native build. Its index is gitignored. The host index is 229 MB plus WAL, built against the host checkout (including git scope from the host repo).
-
-**Choice:**
-- Rebuild inside the container: the `worktreeInit` `kb index` and kb-extension's cold-start populate on first `kb_search`.
-- After a task stops, the worker keeps the task's `index.db` (WAL checkpointed) as a seed at `ext-cache/kb/<repoKey>/<schemaVersion>.db`, newest wins.
-- A new task copies the seed into `.pi/dashboard/kb/` before init. kb's mtime and hash change detection then reindexes only changed files. kb's integrity check discarding a mismatched seed falls back to a full rebuild.
-
-**Rejected:**
-- Shipping the host index: hundreds of MB per repo over WAN, host-path and host-state coupling, and it may index host-only files.
-- Ignoring kb: the user requirement names kb explicitly.
-
-**Cost:** a cold build is bounded by the `worktreeInit` budget. A warm seed costs a copy plus an incremental reindex.
-
-### D8 — Caching and warm path
-
-- `manifestHash = sha256(canonical JSON of included entries {id, pin, filters, containerPath} + imageDigest + piVersion + generator version)`.
-- `worker_hello` adds `extensionCache: { artifacts: string[≤512], sets: string[≤64] }`, plus capability `extensionProvisioning: 1`.
-- Warm path: when the set exists, the worker mounts the prepared `ext-cache/sets/<manifestHash>` tree (generated settings plus symlink farm to the read-only caches) and starts. Target ≤ 2 s p95.
-- Server resolver memo: keyed per source by (realpath, mtime, size) for files; for git sources, by `HEAD` + index mtime + `git status --porcelain` hash. Target ≤ 300 ms p95 when unchanged.
-- GC: worker LRU by bytes (default 20 GB) excluding sets referenced by live tasks; server artifact store LRU (default 5 GB) excluding artifacts referenced by live tasks.
-
-### D9 — Verification by bridge provenance
-
-- The bridge sends `resource_provenance {sessionId, tools: sourceInfo[], commands: sourceInfo[]}` once after `session_start` and after reload. It is a top-level message, so older servers ignore it.
-- The server maps each `sourceInfo.path` to the manifest entry whose container path contains it. Statuses: `loaded`, `no_evidence` (entry exposes no tools, commands or skills, e.g. hook-only extensions), `missing` (entry known to contribute: kb, or an entry that loaded on the host per the host's own provenance report for the same cwd), `unexpected`.
-- The worker attaches pi startup stderr lines (first 4 KB) to `worker_task_status` for diagnosis.
-
-### D10 — One-liners
-
-- Profile file name `.pi/worker.json`, schema version 1; unknown keys are rejected.
-- Required default = project-scope entries (the project asked for them; e.g. kb). User-scope failures degrade.
-- Artifact route `GET /api/worker/tasks/:taskId/extensions/:artifactId`. It is task-scoped, so the authorization check is the same as for the bundle route. A 404 never reveals existence.
-- Preview route `POST /api/worker-tasks/extension-manifest` at tier `control`. Only resolver data is returned, never contents.
-- Status phases are additive on `worker_task_status`: `provisioning` with `entries[] {id, state, ms}`.
-- Spawn-env contributors: on `remote-worker` the contributor input is filtered by manifest membership, credential detection and host-path rewrite (D6, D3).
+| Failure | Behaviour |
+|---|---|
+| Registry not reachable | Entry `registry_unreachable`; D8 decides |
+| Hook fails or takes too long | `extension_setup_failed` with the end of its output; slot freed |
+| Source repository changes while it is read | The commits are made from one index; the manifest names their ids |
+| Source gone between preview and start | Entry `not_found`; D8 decides |
+| Source added between preview and start | `needs_approval`, not sent |
+| Artifact damaged | Hash differs → fetched once more, then `artifact_corrupt` |
+| Daemon restarts during `setup` | The step is started again from the beginning |
+| Older worker | No manifest is sent, "Only built-in tools" |
 
 ## Risks / Trade-offs
 
-- [Pi writes into the read-only `npm` or `git` mount at startup (locks, changelog state)] → Verify in task 1.2. Fallback: an overlay per task (podman `:O`) or a per-task reflink copy of the set.
-- [Monorepo external artifact is large (this repo, 276 MB cold)] → It reuses the repo cache and delta bundles: one cold transfer per worker, then KB-sized deltas (S1).
-- [Filtered workspace install misses a dependency that a host hoist hid] → Fall back to a full frozen install for that lockfile hash. Cost is recorded in the status.
-- [Credential detection false negatives in config files] → Deny-by-name list first, detection second. Docs state "best effort, not a sandbox", the same as `credential-file-guard`.
-- [Version drift: host package updated after resolve] → The pin is captured at resolve time and travels in the manifest. The next spawn picks up the new pin.
-- [`defaultProjectTrust: "always"` loads repo-declared extensions without a prompt] → Intended: the container is the boundary (YOLO decision), and host secrets are absent by D6.
-- [kb seed from a sibling task with different content] → kb hash-gated reindex corrects content. The seed is keyed by schema version so incompatible seeds are never used.
-- [Plugin bridges whose server-side plugin is disabled or a different version] → Same as for host spawns. Out of scope.
+- [Delegating one project copies other repositories to a worker] → the dialog names them and how many uncommitted files go along; folder policies apply; entries can be switched off.
+- [Project code uploads data to a registry] → accepted with the default list, see D2.
+- [`npm install` with a cut lockfile resolves something new] → the worker compares versions and checksums after the install; a package that is not in the host's lockfile fails the set.
+- [Core D18 forbids host git on agent-writable folders; setup makes the task folder untrusted] → all host-side git on it happens before setup.
+- [pi writes into a read-only npm folder] → checked first in task 4.1; fallback is a per-task overlay.
 
 ## Migration Plan
 
-- State migration: none on the host. New worker directories `ext-cache/` are created lazily. New server dir `~/.pi/dashboard/workers/artifacts/` and the preferences key `workerExtensionPolicy` are additive and default empty.
-- Compatibility:
-  - All protocol additions are optional fields and capabilities.
-  - A worker without `extensionProvisioning` gets no manifest (bridge-only, as in `add-remote-worker-delegation`).
-  - An older server never sends a manifest.
-  - An older bridge never sends `resource_provenance`, so entries show `no_evidence`.
-- Rollout behind server setting `workers.extensionProvisioning` (default on once shipped; `off` → bridge-only spawns).
-- Rollback: set the flag `off`, or downgrade the server. Workers keep caches, which are harmless and GC-able. No host repo or settings files are ever modified, so there is nothing to revert.
+- Additive frames and routes; `extensions` is optional everywhere. New worker, old server: no manifest arrives. New server, old worker: none is sent.
+- Server setting `workers.extensions` (default on); off gives the core behaviour.
+- Rollback: switch it off or downgrade; delete `<workerHome>/ext` and `~/.pi/dashboard/workers/artifacts`. No host repository or settings file is ever changed.
 
 ## Seams under test
 
-- `resolveExtensionManifest(cwd, opts)` (new, server). Unit tests over fixture agent dirs and repos. Catches classification, pinning, filters, dedupe, exclusions and secret scanning. Misses real Linux install behavior.
-- `generateContainerSettings(manifest, layout)` (new, worker). Golden JSON tests. Catches path rewrite, filter preservation and bridge-key consistency. Misses pi's actual loading.
-- `worker-protocol.ts` frame validators (existing seam from change 1). Catch additive-field compatibility.
-- HTTP route `GET /api/worker/tasks/:taskId/extensions/:artifactId` (route-level tests). Catch ownership and 404 rules.
-- Bridge `resource_provenance` emitter plus server `classifyDrift` (new). Unit tests. Miss hook-only extensions by design.
-- Docker E2E on the worker harness (existing `docker/` test harness): real container with kb, an npm package and an external repo package. Catches end-to-end loading. Slow and opt-in.
+- `resolveExtensionManifest()` on fixture agent folders and repositories: kinds, precedence, filters, reasons, timing; misses real installs.
+- Artifact builder on temporary repositories: filter, no history, delta size, task-only part, policy refusals; misses transfer.
+- Server routes through fastify inject: preview, artifact ownership, releases and tiers.
+- Worker daemon against a fake server and the runtime adapter stub: setup argv, network separation, order, cache keys, limits, child rules; misses real package managers.
+- `generateContainerSettings()`: paths, filters, omitted keys.
+- pi-gateway with a tagged socket: `resource_report` accepted there only, caps, mapping to missing entries.
+- `qa/tests/30-worker-container.sh`: real setup container, registry reachable and other hosts not, kb tools present; needs Docker.
+- Rendered dashboard with the scripted fake worker: dialog list, setup progress, missing extension on the card.
 
 ## Open Questions
 
-- Default GC sizes (20 GB worker, 5 GB server) may be tuned after S6 multi-machine runs. This changes no spec or task.
+- None that change the requirements. Cache sizes are tuned after first use.

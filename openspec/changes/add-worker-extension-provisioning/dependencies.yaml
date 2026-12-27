@@ -5,7 +5,7 @@ blocked_by:
 # Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
 not_blocked_by:
   - change: add-nested-worker-delegation
-    reason: independent sibling; both extend add-remote-worker-delegation without touching each other's capabilities
+    reason: either can ship first; the child-task rules (design D9) apply once both are present
 # Changes that are related but impose no order.
 related:
   - change: add-nested-worker-delegation

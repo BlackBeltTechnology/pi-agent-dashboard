@@ -300,7 +300,7 @@ sequenceDiagram
 
 - User-run script sent only short-lived Anthropic OAuth access token as `ANTHROPIC_OAUTH_TOKEN` (0400 file mount). Refresh token stayed on Mac.
 - Model turn worked with it. Token lifetime bounds session length; no renewal path tested.
-- → subscription token lifetime + token readable by agent: `add-worker-agent-home-sync` D24; worker relay adds token; proven in S8 on macOS.
+- → subscription token lifetime + token readable by agent: `add-worker-model-subscription` D2, D3; worker relay adds token; proven in S8 on macOS.
 
 ### Result
 
@@ -379,7 +379,7 @@ sequenceDiagram
 
 ### Setup
 
-- Purpose: test D24. Worker relay adds short-lived token. Agent process never sees it.
+- Purpose: test `add-worker-model-subscription` D3. Worker relay adds short-lived token. Agent process never sees it.
 - Scripts: `~/.pi-spike-login` (local, not in repo).
 - pi 1.10.0 on macOS.
 - Run: `--mode rpc --provider anthropic --model haiku --no-tools`.
@@ -488,7 +488,7 @@ Why model not portable whole: t3code workers = persistent machines already signe
 |---|---|---|
 | server identity | core D7: pin server fingerprint, re-prove before sending bearer | stronger than `answersAs` |
 | confined credential | core D5: device kind `worker`; nested D1: `PI_WORKER_CAP` container-only capability | matches peer scope |
-| model credentials | agent-home-sync D24: relay adds short-lived token, container never sees it | stronger than machine login |
+| model credentials | `add-worker-model-subscription` D3: relay adds short-lived token, container never sees it | stronger than machine login |
 | origin/tree | nested D3: parent from connection + `rootId`/depth on task tree | ≈ `linkOrigin` |
 | secrets stay behind | extension-provisioning D6; agent-home-sync D10 | matches |
 
@@ -498,7 +498,7 @@ Why model not portable whole: t3code workers = persistent machines already signe
 |---|---|---|---|---|
 | Sliding expiry | worker bearer no expiry rule; `PairedDevice.expiresAt` absent = non-expiring | 30 d idle deadline on server row; new field `idleExpiresAt`, NOT `expiresAt`: `expiresAt` also triggers browser ceiling (30 d after pairing) in `currentVerdict`, would log out active worker. Heartbeats count as use. Expired → re-pair | `add-remote-worker-delegation` D5a | High |
 | Narrow-only policy for children | nested limits depth, budget, ownership, rate, capacity; no rule for what child may use | policy = `{egress, grants}`; child = parent ∩ target worker, server computes, worker enforces with own settings; no request field for policy. Root and host-session child = worker policy. Restricted host session → narrower child: open question in nested design, not covered | `add-nested-worker-delegation` D11 | High |
-| Refuse redirects on credential-carrying requests | no redirect rule (worker→server, relay `/model/<provider>/*`) | `redirect: "manual"`, 3xx = error | `add-remote-worker-delegation` D5b (covers later relay routes incl. agent-home-sync D24) | High, small |
+| Refuse redirects on credential-carrying requests | no redirect rule (worker→server, relay `/model/<provider>/*`) | `redirect: "manual"`, 3xx = error | `add-remote-worker-delegation` D5b (covers later relay routes incl. `add-worker-model-subscription` D3) | High, small |
 | Fail closed when worker cannot enforce policy | hello version check + capability flags only | capability `taskPolicy: 1`; code `policy_not_satisfiable`; scheduler skips worker lacking required capability, visible reason | nested D11 | Medium |
 | Retry-safe delegation | no replay rule found for `worker_delegate_reserve.requestId` | dedupe on (parent, `requestId`), `request_id_conflict` on changed content; tool reports `outcome` `not_run` / `unknown` | nested D12 | Medium |
 | Revoke on unpair | none | worker `unpair` best-effort revokes own device row; needs one new worker-allowed route | open | Low |
@@ -512,11 +512,11 @@ Why model not portable whole: t3code workers = persistent machines already signe
 
 ### Reject
 
-- Refresh-token transfer (two machines rotate one login; D24 forbids).
+- Refresh-token transfer (two machines rotate one login; `add-worker-model-subscription` D2 forbids).
 - Unfenced full-access link.
 - Self-reported environment id as identity proof.
 - Machine-level provider login readable by agent as default for untrusted repos.
-- Note: worker-local secrets file (core D13) nearest equivalent to t3code model, same exposure (agent can read key); D24 relay path preferred where it works.
+- Note: worker-local secrets file (core D13) nearest equivalent to t3code model, same exposure (agent can read key); `add-worker-model-subscription` D3 relay path preferred where it works.
 
 ### Suggested order
 
@@ -532,7 +532,7 @@ Why model not portable whole: t3code workers = persistent machines already signe
 
 1. ~~Worker channel: core scope `worker` vs plugin WS route with `peerCredential`.~~ RESOLVED (S4): plugin WS routes enforce local peer → remote unusable. Spike uses HTTP long-poll with paired-device bearer. Production: core `worker` WS scope (ticketed) or keep long-poll.
 2. ~~Per-session credential shape for relay (bridge + spawn, short-lived, tree-scoped).~~ RESOLVED (S5): worker-local capability `PI_WORKER_CAP` (24 random bytes, base64url, worker-local, meaningless to server). Relay maps cap → taskId; allowlist `RELAY_API_ALLOW = ["POST /api/ws-ticket"]` else 403 `relay_path_not_allowed`; relay adds `POST /worker/delegate`. Bad cap → 403 `bad_capability`.
-3. pi model credentials into container: mount `auth.json` 0600 vs server-brokered (credential vault). Direction chosen in `add-worker-agent-home-sync` D24 (relay adds short-lived token; still unimplemented).
+3. pi model credentials into container: mount `auth.json` 0600 vs server-brokered (credential vault). Direction chosen in `add-worker-model-subscription` D3 (relay adds short-lived token; still unimplemented).
 4. Return cadence: per turn vs on idle vs on demand; conflict policy when host branch moves.
 5. Dependency cache keying (lockfile hash) + cleanup.
 6. VM backend (Lima/Apple container/Gondolin) vs docker/podman for untrusted repos.

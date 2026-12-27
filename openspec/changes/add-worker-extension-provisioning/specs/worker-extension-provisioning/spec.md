@@ -2,299 +2,313 @@
 
 ## Purpose
 
-Make the pi extensions, packages, skills and dashboard plugin bridges that the host would load for a project present in a session delegated to a remote worker container, without leaking host secrets or extension state, and report any difference between what was meant to load and what loaded.
+Give a session on a remote worker the pi extensions, packages, skills and prompts that the host would load for the same project, without sending credentials, and tell the user what is missing.
 
 ## ADDED Requirements
 
-### Requirement: Effective extension set is resolved per spawn
-For every `remote-worker` spawn, the server SHALL resolve an extension manifest for the spawn's cwd and host user. The sources SHALL be: project `.pi/settings.json`, user `~/.pi/agent/settings.json` (packages, extensions, skills, prompts, dashboardPluginBridges), the user auto-discovered dirs and the in-repo dirs. Identity and precedence SHALL follow pi's own rules (a project entry replaces the user entry for the same package).
+### Requirement: The server resolves an extension manifest for every worker task
+For a worker target the server SHALL resolve which packages, extensions, skills and prompts pi would load on the host for the delegated folder. User scope SHALL come from the host agent folder, project scope from the delegated commit. Identity and precedence SHALL follow pi's rules. Each entry SHALL carry scope, kind, source, pin, filters and a status `included` or `excluded` with a reason code. The manifest SHALL be stored with the task.
 
-#### Scenario: Project and user packages are merged
-- **WHEN** user settings list `npm:context-mode` and a local package, and project settings list `{"source": "..", "extensions": ["+packages/kb-extension/src/index.ts"]}`
-- **THEN** the manifest SHALL contain one entry for each, with the project entry's filter preserved verbatim
+#### Scenario: Both scopes merged
+- **WHEN** user settings list `npm:context-mode` and project settings list a package with a filter
+- **THEN** the manifest SHALL contain both, with the filter unchanged
 
-#### Scenario: Same package declared in both scopes
-- **WHEN** the same npm package name appears in user and project settings
-- **THEN** the manifest SHALL contain a single entry whose scope is `project`
+#### Scenario: Same package in both scopes
+- **WHEN** one npm package is listed in user and project settings
+- **THEN** the manifest SHALL contain one entry with scope `project`
 
-#### Scenario: Relative user path
-- **WHEN** user settings contain `../../Project/pi-marnevall`
-- **THEN** the entry SHALL resolve against the user settings directory to the same absolute path pi would load
+#### Scenario: Start from another branch
+- **WHEN** a task starts from a `baseRef` whose `.pi/settings.json` differs from the checkout
+- **THEN** the project entries SHALL be those of the `baseRef` commit
 
-### Requirement: Manifest entries are classified and pinned
-Each manifest entry SHALL carry: id, scope, kind (`npm`, `git`, `local-in-repo`, `local-external`, `dir`, `skill`, `image-provided`), source spec, resolved pin, filters, `containsNative`, container path and status (`included`, or `excluded` with a reason code). Npm entries SHALL pin the host-installed version, git entries the commit, and local or dir entries a content hash.
+#### Scenario: Path inside the delegated repository
+- **WHEN** user settings contain an absolute path inside the delegated repository
+- **THEN** the container settings SHALL point to the same folder inside the task folder
 
-#### Scenario: npm entry pinned to host-installed version
-- **WHEN** the host has `context-mode` 2.2.4 installed for `npm:context-mode`
-- **THEN** the entry SHALL be kind `npm` with pin `2.2.4`
+#### Scenario: Project not trusted
+- **WHEN** the project is not trusted by pi on the host
+- **THEN** its project-scope entries SHALL be excluded as `project_not_trusted`, pi in the container SHALL NOT load them, and the task SHALL start
 
-#### Scenario: Absolute path inside the snapshotted repo
-- **WHEN** an absolute package path lies inside the git toplevel of the spawn's cwd
-- **THEN** the entry SHALL be kind `local-in-repo` with its repo-relative path
+#### Scenario: Project entry that adds to a user entry
+- **WHEN** a project entry with `autoload: false` names a package that user settings also list
+- **THEN** both entries SHALL be kept
 
-#### Scenario: Absolute path outside the snapshotted repo
-- **WHEN** an absolute package path lies outside that toplevel
-- **THEN** the entry SHALL be kind `local-external`, pinned by the content hash of its enclosing git repository snapshot, or by its file content when not in a git repository
+### Requirement: Other sources need the user's approval
+A repository or folder outside the delegated repository SHALL be sent only when a dashboard user approved it for that project. A repository SHALL be approved as a whole. The start request SHALL carry the list that was shown. A source that is not approved SHALL be excluded as `needs_approval`. A request from a session SHALL NOT approve a source.
 
-#### Scenario: Native code detected
-- **WHEN** a package or its installed dependency tree contains a `binding.gyp`, a `*.node` file or a `gypfile: true` manifest
-- **THEN** the entry SHALL set `containsNative: true`
+#### Scenario: Settings changed after the preview
+- **WHEN** a new source appears in the settings between the preview and the start
+- **THEN** it SHALL NOT be sent and SHALL be reported as `needs_approval`
 
-### Requirement: Dashboard bridge is image-provided
-The dashboard bridge package (`@blackbelt-technology/pi-dashboard-extension`) SHALL be classified `image-provided` and SHALL NOT be shipped or listed in the container settings, so that the worker image's bridge loads exactly once.
+#### Scenario: Agent names a host folder
+- **WHEN** an agent writes `/Users/me/private-repo` into the project's settings and delegates
+- **THEN** nothing of that folder SHALL be sent
 
-#### Scenario: Host lists the bridge package
-- **WHEN** user settings contain the host path of `packages/extension`
-- **THEN** the manifest SHALL list it as `image-provided` and the container settings SHALL NOT reference it
+#### Scenario: Source requested by the project
+- **WHEN** only the project's settings name another repository
+- **THEN** the dialog SHALL mark it as requested by the project and SHALL have it switched off
 
-### Requirement: Host-only entries are excluded with a reason
-The resolver SHALL exclude an entry, with a machine-readable reason code and a human message, when any of these holds: its package `os` field excludes linux (`platform_unsupported`), its source cannot be resolved on the host (`unresolvable`), or a profile or override excludes it (`excluded_by_profile`, `excluded_by_override`).
+### Requirement: The dashboard bridge loads once
+The dashboard bridge package SHALL NOT be sent or listed in the container settings.
 
-#### Scenario: macOS-only package
-- **WHEN** a package's `package.json#os` is `["darwin"]`
-- **THEN** the entry SHALL be `excluded` with reason `platform_unsupported` and the spawn SHALL proceed
+#### Scenario: Host lists the bridge
+- **WHEN** user settings contain the path of the dashboard bridge package
+- **THEN** its entry SHALL have kind `image` and the container settings SHALL NOT name it
 
-#### Scenario: Missing local path
-- **WHEN** a local package path does not exist on the host
-- **THEN** the entry SHALL be `excluded` with reason `unresolvable`
+### Requirement: Setup runs in its own container before the agent
+Dependency installation and project setup code SHALL run only in a setup container that has no model credential, no relay, no spawn token and no secrets file. The setup container and its network SHALL be removed before the agent container is created.
 
-### Requirement: npm entries are installed for Linux on the worker
-The worker SHALL install npm entries for the container platform at their pinned versions, in a provisioning step separate from the agent container. It SHALL reuse a cache keyed by the sorted spec@version set, platform, architecture and Node ABI. The agent container SHALL receive the installed set read-only.
+#### Scenario: Setup container inspected
+- **WHEN** a setup container is inspected while it runs
+- **THEN** its environment SHALL have no `PI_DASHBOARD_*` or `PI_WORKER_*` variable and its mounts no secrets file
 
-#### Scenario: Warm npm set
-- **WHEN** a second task resolves the same npm spec set on the same worker
-- **THEN** no npm install SHALL run and the cached set SHALL be mounted
+#### Scenario: Order
+- **WHEN** a task with setup steps starts
+- **THEN** the agent container SHALL be created only after the setup container and its network are gone
 
-#### Scenario: Native addon rebuilt for Linux
-- **WHEN** an npm entry with `containsNative: true` is provisioned
-- **THEN** its native code SHALL be built or fetched for the container platform, never copied from the host
+### Requirement: Setup reaches package registries only
+Setup containers SHALL reach only the hosts of a built-in package registry list and hosts that the worker's operator adds. The operator SHALL be able to switch setup network off. Neither the repository nor the server SHALL change the list. The agent container's own network rules SHALL stay unchanged.
 
-### Requirement: npm fallback when the registry is unreachable
-When the worker cannot reach the npm registry for an entry with `containsNative: false`, the worker SHALL obtain the host's installed package tree from the server as an artifact and use it. An entry with `containsNative: true` SHALL be excluded with reason `registry_unreachable`.
+#### Scenario: Registry reachable, other host not
+- **WHEN** a setup step requests `registry.npmjs.org:443` and `github.com:443` with default settings
+- **THEN** the first SHALL succeed and the second SHALL be refused
 
-#### Scenario: Pure-JS package offline
-- **WHEN** the registry is unreachable and the entry is pure JavaScript
-- **THEN** the session SHALL load the package from the host-shipped artifact
+#### Scenario: Agent tries the registry
+- **WHEN** the agent requests `registry.npmjs.org:443` through its proxy
+- **THEN** the request SHALL be refused unless the operator allowed that host for agents
 
-#### Scenario: Native package offline
-- **WHEN** the registry is unreachable and the entry contains native code
-- **THEN** the entry SHALL be `excluded` with reason `registry_unreachable`
+#### Scenario: Setup network switched off
+- **WHEN** the worker runs with `--no-setup-egress`
+- **THEN** every setup request SHALL be refused
 
-### Requirement: git entries are provisioned at the pinned commit
-The worker SHALL provision `git` entries at the host-resolved commit in a pi-compatible location. It SHALL reuse a cache keyed by repository URL and commit, and SHALL NOT follow the remote branch.
+### Requirement: npm packages match the host's lockfile
+npm entries SHALL be installed for the container platform from the host's lockfile of their scope, limited to the included packages, at the place where pi looks for that scope. A package whose version or checksum is not in that lockfile SHALL fail the install. Installed sets SHALL be cached per owner and mounted read-only.
 
-#### Scenario: Cached commit
-- **WHEN** the pinned commit is already in the worker's cache
-- **THEN** no network fetch SHALL occur
+#### Scenario: Same versions as the host
+- **WHEN** the host has `context-mode` 2.2.25 installed
+- **THEN** the task SHALL load version 2.2.25
 
-### Requirement: Local-external sources ship as content-addressed artifacts
-`local-external`, `dir` and user `skill` entries SHALL ship as artifacts keyed by content hash. A source in a git repository SHALL ship as one repo snapshot (uncommitted and untracked non-ignored files included) through the worker repo cache. A source outside git SHALL ship as a tar of its files. Excluded files SHALL NOT be shipped.
+#### Scenario: Project package
+- **WHEN** the project's settings list an npm package that is installed for the project on the host
+- **THEN** pi in the container SHALL load it at the host's version
 
-#### Scenario: Many packages from one external repo
-- **WHEN** twenty user packages point into the same external monorepo
-- **THEN** exactly one artifact for that repository snapshot SHALL be transferred
+#### Scenario: Failing package
+- **WHEN** a package failed to build for a set and a second task needs the same set
+- **THEN** the build SHALL NOT be tried again within 24 hours
 
-#### Scenario: Artifact already cached
-- **WHEN** the worker advertises an artifact hash that the manifest needs
-- **THEN** the server SHALL NOT transfer that artifact again
+#### Scenario: Cached set
+- **WHEN** a second task of the same owner needs the same set
+- **THEN** no install SHALL run
 
-#### Scenario: Delta for a changed external repo
-- **WHEN** an external repo changed since the worker cached an earlier snapshot of it
-- **THEN** the transfer SHALL be a git bundle that excludes the commits the worker advertised
+#### Scenario: Two users
+- **WHEN** two owners need the same set
+- **THEN** each SHALL get its own copy
 
-### Requirement: External artifact dependencies are installed for Linux
-When an artifact needs dependencies that it does not ship, the worker SHALL install them for the container platform from the artifact's own lockfile. The installed dependencies SHALL be cached by lockfile hash, platform and Node ABI, and the install SHALL be limited to the workspace packages the manifest references when the repo is a workspace.
+#### Scenario: Package for macOS only
+- **WHEN** a package's `os` field names only `darwin`
+- **THEN** its entry SHALL be excluded with reason `platform_unsupported`
 
-#### Scenario: Same lockfile on second task
-- **WHEN** a later task needs an artifact whose lockfile hash is already installed
-- **THEN** no dependency install SHALL run
+### Requirement: Registry credentials never meet package code
+A registry credential file SHALL be available only to an install step that runs no package scripts. Package scripts SHALL run without that file and without network.
 
-### Requirement: In-repo extensions get their dependencies from worktreeInit
-Before pi starts, the worker SHALL run the project's `worktreeInit` gate and, when the gate needs it, the `script` run inside the task container, provided the hook hash is trusted on the host. An untrusted or `agent`-type hook SHALL NOT run, and its `local-in-repo` entries SHALL be reported `deps_not_initialized`.
+#### Scenario: Install script looks for the token
+- **WHEN** a package with an install script is installed on a worker with a registry credential file
+- **THEN** the script SHALL run in a container without that file and without network
 
-#### Scenario: Trusted script hook
-- **WHEN** the project's `worktreeInit` is a trusted `script` hook
-- **THEN** the worker SHALL run it inside the container before pi starts and `local-in-repo` entries SHALL load with their dependencies
+### Requirement: Other repositories travel without history
+An extension in another git repository SHALL be sent as one filtered copy of that repository's files without git history. Uncommitted content SHALL be sent separately and SHALL be readable only by that task and its child tasks. The source repository SHALL NOT be changed.
+
+#### Scenario: One copy for many packages
+- **WHEN** twenty entries point into one other repository
+- **THEN** one copy of that repository SHALL be sent
+
+#### Scenario: Removed secret in history
+- **WHEN** an older commit of the source repository contains a file that `HEAD` no longer has
+- **THEN** no object of that file SHALL reach the worker
+
+#### Scenario: Uncommitted change stays with the task
+- **WHEN** task A was started with an uncommitted change in the other repository and task B starts after it was undone
+- **THEN** task B's container SHALL NOT be able to read that change
+
+#### Scenario: Unchanged repository
+- **WHEN** one file of a repository changed since the worker received it
+- **THEN** the transfer SHALL be smaller than 1 MiB for a repository of 200 MiB
+
+#### Scenario: Source untouched
+- **WHEN** a copy was made
+- **THEN** the source repository's index, refs and working tree SHALL be unchanged
+
+### Requirement: Protected folders are never sent
+A repository or folder SHALL NOT be sent when a delegation of it would be refused because of a folder policy or because it holds dashboard or agent state. Its entries SHALL be excluded with the reason.
+
+#### Scenario: Folder policy on an extension's repository
+- **WHEN** an extension lies in a repository with a folder policy
+- **THEN** its entry SHALL be excluded as `cwd_policy_restricted` and nothing of the repository SHALL be sent
+
+### Requirement: Credentials and state are left out
+In every sent repository and folder, credential files and their backups, `.env` files, key files, databases, ignored files and agent state SHALL be left out. Every other file SHALL be checked for secrets and left out when one is found. The manifest SHALL list left-out paths and reasons without content, at most 200, and count the rest. An entry whose own package folder is affected SHALL say so. Symbolic links that leave the sent folder SHALL be left out.
+
+#### Scenario: Agent credentials
+- **WHEN** a manifest is resolved on a host whose agent folder holds `auth.json`
+- **THEN** no artifact of the task SHALL contain it
+
+#### Scenario: Key inside a config file
+- **WHEN** an extension's `config.json` contains a value that matches a secret pattern
+- **THEN** the file SHALL be left out and listed as `secret_found`
+
+#### Scenario: Key inside a source file
+- **WHEN** an extension's `src/client.ts` contains a real provider key
+- **THEN** the file SHALL be left out and listed as `secret_found`
+
+#### Scenario: Code that only handles keys
+- **WHEN** a source file contains the text `Authorization: Bearer ${token}`
+- **THEN** the file SHALL be sent
+
+#### Scenario: Source file named auth
+- **WHEN** an extension contains `src/auth.ts` without a secret
+- **THEN** the file SHALL be sent
+
+#### Scenario: Backup of a credential file
+- **WHEN** a sent folder contains `auth.json.bak`
+- **THEN** the file SHALL be left out
+
+#### Scenario: Token in a package address
+- **WHEN** a package source is a URL with user name and token
+- **THEN** its entry SHALL be excluded and the token SHALL NOT appear in the manifest, a log or a frame
+
+#### Scenario: Link to a credential
+- **WHEN** a skill folder contains a symbolic link to a file outside that folder
+- **THEN** neither the link nor its target SHALL be sent
+
+### Requirement: Only an operator can release a left-out file
+A file left out as `secret_found` SHALL be sent only after an operator released that path for one project and one worker on the host. The release SHALL end when the file changes. A child task on another worker SHALL NOT get the file. No other left-out file SHALL be releasable. Nothing in a repository SHALL grant a release.
+
+#### Scenario: Release and later change
+- **WHEN** an operator released a file and its content changes
+- **THEN** the next task SHALL leave the file out again
+
+#### Scenario: Credential file requested
+- **WHEN** a release names `auth.json` or `.env`
+- **THEN** the server SHALL refuse it
+
+### Requirement: The project's trusted setup hook runs before the agent
+When the delegated commit has a `script` setup hook that is trusted on the host for that folder, the worker SHALL run it in a setup container before the agent starts. The worker SHALL use the hook text sent by the server. An untrusted hook, and one whose text contains a token, SHALL NOT run.
+
+#### Scenario: kb available
+- **WHEN** a project with a trusted hook that installs dependencies and builds the kb index is delegated
+- **THEN** the agent SHALL have the kb tools and `kb_search` SHALL return results from the task folder
 
 #### Scenario: Untrusted hook
-- **WHEN** the host has not trusted the current hook hash
-- **THEN** the hook SHALL NOT run and the affected entries SHALL be reported `deps_not_initialized`
+- **WHEN** the hook in the delegated commit is not trusted
+- **THEN** it SHALL NOT run and the preview SHALL say that the setup script is not trusted
 
-### Requirement: Container settings are generated, project settings untouched
-The worker SHALL generate the container agent `settings.json` with container paths, the original resource filters, exact npm pins, rewritten `dashboardPluginBridges` and `_dashboardManagedPackages`, and `defaultProjectTrust: "always"`. The worker SHALL NOT modify the worktree's `.pi/settings.json`. Absolute host paths in project settings SHALL resolve through read-only path-identical mounts.
+#### Scenario: Setup leaves a new file
+- **WHEN** the hook creates a file that git does not ignore and the agent changes nothing
+- **THEN** the task SHALL end without unreturned work
 
-#### Scenario: Filters preserved
-- **WHEN** a host entry is `{"source": "/host/pkg", "extensions": ["!legacy.ts"]}`
-- **THEN** the container entry SHALL be `{"source": "<container path>", "extensions": ["!legacy.ts"]}`
+#### Scenario: Agent edits a file that setup changed
+- **WHEN** the hook changed `package.json` and the agent then edits it without a commit
+- **THEN** the task SHALL report the file as unreturned work
 
-#### Scenario: No diff from provisioning
-- **WHEN** a provisioned task returns its first bundle with no agent edits
-- **THEN** the returned diff SHALL contain no change to `.pi/settings.json`
+#### Scenario: Agent cannot change the package store
+- **WHEN** an agent overwrites a file in its `node_modules`
+- **THEN** the worker's package store SHALL be unchanged
 
-#### Scenario: Disabled built-in kept
-- **WHEN** user settings contain `"extensions": ["-builtin:mcp"]`
-- **THEN** the container settings SHALL contain `-builtin:mcp`
+### Requirement: Project settings stay untouched
+The worker SHALL generate pi's settings outside the task folder and SHALL NOT change `.pi/settings.json`. Resource filters and disabled built-ins SHALL be kept.
 
-### Requirement: Secret-bearing config and state are excluded by default
-Excluded by default, and never placed in the container: credential files (`auth.json`, `mcp-auth.json`, `plugin-credentials.json`, names matching auth, token, credential or secret), `mcp.json`, `models.json`, `providers.json`, extension state (memory stores, caches, session databases, `*.db` and `*.sqlite*` files), and `.env*` files. Every shipped config file SHALL pass the dashboard credential detection; a hit SHALL be excluded as `secret_detected`.
+#### Scenario: First return
+- **WHEN** a task returns without an edit by the agent
+- **THEN** the returned change SHALL NOT contain `.pi/settings.json`
 
-#### Scenario: Agent dir credential files
-- **WHEN** a manifest is resolved on a host whose agent dir holds `auth.json` and `plugin-credentials.json`
-- **THEN** neither file SHALL be present in any artifact or mount of the task
+### Requirement: A missing project extension stops the start
+For a task that a person started from the dialog, an entry of project scope that cannot be provided SHALL fail the task before the agent starts, with code `extension_setup_failed`, the entry and the reason, unless the person chose to start without it. A user-scope entry that cannot be provided SHALL be left out and reported. For a start without a person, a project entry whose problem is known before the start SHALL be left out and reported. Child tasks follow their own requirement.
 
-#### Scenario: Extension config with an embedded key
-- **WHEN** `~/.pi/agent/extensions/<name>/config.json` contains a value detected as a credential
-- **THEN** that file SHALL be omitted and listed in the manifest with reason `secret_detected`
+#### Scenario: Project extension fails
+- **WHEN** the setup hook that a project extension needs exits with an error
+- **THEN** the task SHALL end `failed` with `extension_setup_failed`, the end of the output SHALL be shown, and the slot SHALL be freed
 
-#### Scenario: Context-mode state
-- **WHEN** `npm:context-mode` is included
-- **THEN** its package SHALL be provisioned and the host `~/.pi/context-mode` directory SHALL NOT be shipped
+#### Scenario: Personal package fails
+- **WHEN** a user-scope npm package cannot be installed
+- **THEN** the session SHALL start and the package SHALL be listed as missing
 
-### Requirement: Secret opt-in comes only from host-controlled config
-An excluded config or state path SHALL be shipped only after an operator opts in through host-side dashboard configuration (per project, per worker, or per spawn with explicit confirmation). A file inside the repository, including `.pi/worker.json`, SHALL NOT grant an opt-in. The confirmation SHALL name each path and its destination worker.
+### Requirement: The user sees and controls what goes along
+With a worker target the dialog SHALL show what will be available, every other repository that will be sent with its number of uncommitted files, and every left-out entry with its reason. The user SHALL be able to switch off a user-scope entry; the choice SHALL be remembered per project and owner. For a project entry with a known problem the dialog SHALL offer to start without it. The list SHALL NOT be shown for a local target.
 
-#### Scenario: Repo file requests a secret
-- **WHEN** `.pi/worker.json` lists `~/.pi/agent/mcp.json` under an opt-in key
-- **THEN** the file SHALL NOT be shipped and the manifest SHALL report `opt_in_requires_operator`
+#### Scenario: Other repository named
+- **WHEN** the user selects a worker and an extension lies in `pi-flows` with three uncommitted files
+- **THEN** the dialog SHALL say before the start that `pi-flows` is sent with three uncommitted files
 
-#### Scenario: Operator opt-in
-- **WHEN** the operator opts in to an extension state dir for a project and confirms it
-- **THEN** later spawns of that project SHALL ship that dir and the manifest SHALL mark it `opted_in`
+#### Scenario: Entry switched off
+- **WHEN** the user switches a personal package off and starts
+- **THEN** the task SHALL run without it and the next dialog for that project SHALL show it switched off
 
-### Requirement: Model credentials never travel through provisioning
-The provisioning path SHALL NOT deliver model or provider credentials. Delegated sessions SHALL obtain them only through the core change's credential path (`add-remote-worker-delegation` D13: worker-local 0600 `--secrets-file`; server-brokered vault delivery is a later change).
+#### Scenario: Preview tier
+- **WHEN** a client with tier `observe` requests the preview
+- **THEN** the server SHALL answer 403
 
-#### Scenario: Provider keys on host
-- **WHEN** the host has provider credentials configured
-- **THEN** no provisioning artifact, mount or generated settings file SHALL contain them
+### Requirement: Child tasks inherit the manifest of their parent task
+A task delegated by the agent of another task SHALL get a copy of that task's manifest. Settings, hooks and lockfiles that an agent changed SHALL NOT cause anything to be sent or installed. The project's setup hook of such a child SHALL run without network. Entries that cannot be provided for a child SHALL be left out and reported.
 
-### Requirement: Private registry tokens stay out of the agent container
-A registry token needed to install a private npm entry SHALL count as a secret. It SHALL be used only with operator opt-in, only inside the provisioning step, and SHALL NOT be present in the agent container's environment, mounts or generated files.
+#### Scenario: Agent changes the settings
+- **WHEN** an agent adds a package to `.pi/settings.json` and delegates a child
+- **THEN** that package SHALL NOT be installed for the child
 
-#### Scenario: Private package without opt-in
-- **WHEN** a private npm entry needs a token and none is opted in
-- **THEN** the entry SHALL be `excluded` with reason `registry_auth_required`
+#### Scenario: Child setup tries the registry
+- **WHEN** a script in the setup hook of a child requests `registry.npmjs.org:443`
+- **THEN** the request SHALL fail
 
-#### Scenario: Private package with opt-in
-- **WHEN** the token is opted in for that worker
-- **THEN** the entry SHALL be installed, and inspecting the agent container SHALL show no token
+#### Scenario: Child on another worker
+- **WHEN** a child starts on a worker that does not have the npm set yet
+- **THEN** the set SHALL be installed there and the child SHALL load the packages
 
-### Requirement: Spawn-env contributions to worker containers are filtered
-For `remote-worker` spawns, plugin spawn-env contributions and `extensionConfig` projections SHALL reach the container only when the owning extension is included. Values detected as credentials SHALL be dropped unless opted in. Values holding host paths that map to provisioned entries SHALL be rewritten to container paths.
+#### Scenario: Child on another platform
+- **WHEN** a child starts on a worker with another processor architecture
+- **THEN** its npm set SHALL be installed for that architecture
 
-#### Scenario: Contribution for an excluded extension
-- **WHEN** a plugin contributes env for an extension that the manifest excludes
-- **THEN** the variable SHALL NOT be set in the container
+#### Scenario: Child started later
+- **WHEN** a child starts an hour after its parent and the source repository changed meanwhile
+- **THEN** the child SHALL get the content its parent got
 
-#### Scenario: Credential-looking contribution
-- **WHEN** a contributed value is detected as a credential and not opted in
-- **THEN** it SHALL be dropped and recorded as `secret_detected`
+### Requirement: Artifacts are served only to the task's worker
+An artifact SHALL be served only for an active task of the calling worker and only when that task's manifest names it. Any other request with a valid worker bearer SHALL get 404. Requests without one are answered as core defines.
 
-### Requirement: kb is available and its index is rebuilt in the container
-When the manifest includes the kb extension, the session SHALL have working kb tools. The kb index SHALL be built inside the container. When the worker holds a cached index for the same repo key and kb schema version, it SHALL seed it first so that only changed files reindex. The host index SHALL NOT be shipped.
+#### Scenario: Another worker's task
+- **WHEN** a worker requests an artifact through a task of another worker
+- **THEN** the server SHALL answer 404
 
-#### Scenario: First task for a repo
-- **WHEN** no kb index seed exists on the worker
-- **THEN** the index SHALL be built in the container and `kb_search` SHALL return results from the task worktree
+### Requirement: Setup is visible and bounded
+During setup the worker SHALL report phase `setup` with the current step at least every 10 seconds. A step SHALL end after 10 minutes and the phase after 20 minutes. Setup output sent to the server SHALL be limited and redacted.
 
-#### Scenario: Seeded task
-- **WHEN** a seed exists for the repo key and schema version
-- **THEN** the task SHALL start from the seed and reindex only changed markdown
+#### Scenario: Pending card
+- **WHEN** a task installs dependencies
+- **THEN** its pending card SHALL show the current step
 
-### Requirement: Project worker profile narrows and requires entries
-An optional `.pi/worker.json` SHALL accept `include`, `exclude` and `required` lists of manifest ids or source patterns. If `required` is absent, all project-scope entries SHALL be required. An invalid profile SHALL fail the spawn with `worker_profile_invalid`.
+#### Scenario: Stop during setup
+- **WHEN** the user stops a task during setup
+- **THEN** the setup container and its network SHALL be removed and the slot freed
 
-#### Scenario: Required entry fails
-- **WHEN** a required entry cannot be provisioned
-- **THEN** the spawn SHALL fail with `extension_provisioning_failed` naming the entry and reason
+### Requirement: Missing extensions are shown on the session
+After the start the bridge SHALL report the sources of loaded tools, commands and skills. The session SHALL show an included entry that is known to add tools or commands and has none in the report. Entries about which nothing is known SHALL NOT cause a warning.
 
-#### Scenario: Optional entry fails
-- **WHEN** a non-required user-scope entry cannot be provisioned
-- **THEN** the session SHALL start without it and the entry SHALL be reported excluded with its reason
-
-### Requirement: Per-spawn overrides adjust the manifest
-Spawn requests targeting a worker SHALL accept `extensions.include` and `extensions.exclude` lists. These SHALL apply after the project profile. An override SHALL NOT include an entry excluded for `platform_unsupported` or a secret path without operator opt-in.
-
-#### Scenario: Exclude for one spawn
-- **WHEN** a spawn passes `extensions.exclude: ["npm:pi-agent-browser"]`
-- **THEN** that spawn's manifest SHALL mark the entry `excluded_by_override`, and later spawns SHALL be unaffected
-
-### Requirement: Spawn dialog shows the resolved extension list
-When the spawn or worktree dialog's "Run on" target is a worker, the dialog SHALL show the resolved manifest: included entries by scope, excluded entries with reason text, and pending secret opt-ins. The user SHALL be able to toggle per-spawn include/exclude. The list SHALL be accessible by keyboard and screen reader.
-
-#### Scenario: Excluded entries visible
-- **WHEN** the user selects a worker target for a project with a macOS-only package
-- **THEN** the dialog SHALL list that package as excluded with its platform reason
-
-#### Scenario: Local target
-- **WHEN** the target is Local
-- **THEN** the extension list SHALL NOT be shown
-
-### Requirement: Manifest preview endpoint
-The server SHALL expose an endpoint that returns the resolved manifest for a cwd, optional worker and optional overrides without spawning. It SHALL require tier `control` and SHALL return paths and reasons but never file contents.
-
-#### Scenario: Preview without spawn
-- **WHEN** a control-tier client requests a preview for a cwd
-- **THEN** the response SHALL contain the manifest and `manifestHash`, and no worker SHALL be contacted to install anything
-
-#### Scenario: Observe tier
-- **WHEN** an observe-tier client requests a preview
-- **THEN** the server SHALL respond 403
-
-### Requirement: Artifacts are served only to the owning worker's task
-Artifact downloads SHALL require the worker device bearer, a task that belongs to the calling worker, and an artifact id referenced by that task's manifest. Any other request SHALL be refused without revealing whether the artifact exists.
-
-#### Scenario: Artifact of another worker's task
-- **WHEN** worker B requests an artifact through a task owned by worker A
-- **THEN** the server SHALL respond 404
-
-#### Scenario: Artifact not in the manifest
-- **WHEN** a worker requests an artifact id absent from its task's manifest
-- **THEN** the server SHALL respond 404
-
-### Requirement: Manifest hash enables warm provisioning
-The server SHALL compute a `manifestHash` over the canonical included entries, their pins and container paths, the image digest and the pi version. Workers SHALL advertise cached artifact and manifest hashes. A spawn whose `manifestHash` is cached SHALL add at most 2 s at the 95th percentile to spawn time.
-
-#### Scenario: Identical manifest twice
-- **WHEN** two consecutive spawns of the same project resolve the same `manifestHash` on one worker
-- **THEN** the second spawn SHALL transfer no artifacts and run no installs
-
-#### Scenario: One entry changed
-- **WHEN** only one local-external source changed
-- **THEN** only that entry's artifact SHALL be transferred and reprovisioned
-
-### Requirement: Resolver stays cheap when sources are unchanged
-When no settings file, local source or dir changed since the previous resolution, re-resolving a manifest SHALL take at most 300 ms at the 95th percentile and SHALL NOT access the network.
-
-#### Scenario: Repeat preview
-- **WHEN** the dialog requests a preview twice with no host change in between
-- **THEN** the second resolution SHALL reuse cached pins and hashes
-
-### Requirement: Provisioning progress is reported
-During provisioning, the worker's task status SHALL report phase `provisioning` with per-entry state (cached, transferring, installing, done, failed) and timings. The dashboard SHALL show this phase on the pending session card.
-
-#### Scenario: Cold provisioning
-- **WHEN** a task needs npm installs and artifact transfers
-- **THEN** the pending card SHALL show the provisioning phase until pi starts
-
-### Requirement: Loaded resources are verified against the manifest
-After a delegated session registers, the bridge SHALL report the provenance paths of its loaded tools, commands and skills. The server SHALL classify each included entry as `loaded`, `no_evidence` or `missing`, flag loaded paths outside the manifest as `unexpected`, and show a drift summary on the session.
-
-#### Scenario: All entries loaded
-- **WHEN** every included entry that contributes tools, commands or skills appears in the report
-- **THEN** the session SHALL show no drift warning
-
-#### Scenario: kb missing
-- **WHEN** the kb extension is included but no kb tool appears in the report
-- **THEN** the session SHALL show a drift warning naming the kb entry as `missing`
+#### Scenario: kb did not load
+- **WHEN** kb is included and the report names no kb tool
+- **THEN** the session card SHALL say that kb is missing
 
 #### Scenario: Older bridge
-- **WHEN** the container bridge does not send the provenance report
-- **THEN** every entry SHALL be shown as `no_evidence` without a warning
+- **WHEN** no report arrives
+- **THEN** no warning SHALL be shown
 
-### Requirement: Compatibility with workers without provisioning
-A worker that does not advertise extension provisioning support SHALL receive spawns without a manifest and SHALL run only the image-bundled bridge. The dashboard SHALL show that the session runs without host extensions.
+### Requirement: Workers without this feature still work
+A worker that does not announce the capability SHALL get no manifest. The dialog and the session SHALL say that only built-in tools are available.
 
-#### Scenario: Old worker
-- **WHEN** a worker's `worker_hello` lacks the provisioning capability
-- **THEN** the spawn SHALL proceed without a manifest and the session SHALL show "host extensions not provisioned"
+#### Scenario: Older worker
+- **WHEN** a task starts on a worker without the capability
+- **THEN** it SHALL run with the image's bridge only and the card SHALL say so
+
+### Requirement: Extension handling stays fast
+Resolving an unchanged manifest of 50 entries SHALL take at most 300 ms at the 95th percentile. When everything is cached, no other repository has uncommitted changes and the project has no setup hook, extensions SHALL add at most 2 s to a warm start.
+
+#### Scenario: Second start
+- **WHEN** the same project starts twice on one worker without a change
+- **THEN** the second start SHALL transfer no artifact and run no install

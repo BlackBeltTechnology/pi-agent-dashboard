@@ -1,0 +1,14 @@
+# Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
+blocked_by:
+  - change: add-remote-worker-delegation
+    reason: provides the worker daemon, worker device rows, relay and sidecar, the no-redirect request helper, the scheduler and Settings › Workers
+# Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
+not_blocked_by:
+  - change: add-nested-worker-delegation
+    reason: without it there are only root tasks; with it a child follows the grants of its parent and its worker (D6)
+  - change: add-worker-agent-home-sync
+    reason: both use the grants list of a worker (D1); the change that ships first builds it
+# Changes that are related but impose no order.
+related:
+  - change: add-worker-agent-home-sync
+    reason: may deliver a `models.json` to the same container; this change sets one field in it (D4)

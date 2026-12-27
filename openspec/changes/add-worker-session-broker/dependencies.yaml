@@ -1,7 +1,7 @@
 # Changes that must ship before this one. Each entry: `- change: <name>` with an optional `reason: <why>`.
 blocked_by:
   - change: add-remote-worker-delegation
-    reason: provides the worker daemon, /ws/worker scope and frames, worker-device confinement, persisted task store with session↔task linkage, path-identical task worktrees and the remote-worker spawn seam that the locality seam and broker extend
+    reason: provides the worker daemon, the ticketed worker sockets, the worker cwd value, the task store with owners, the task container and delegateToWorker(), all of which this change extends
 # Changes the dashboard may infer a dependency on that are NOT one (suppresses the inferred edge).
 not_blocked_by:
   - change: ab-test-rlm-delegation-claim
@@ -9,6 +9,8 @@ not_blocked_by:
 # Changes that are related but impose no order.
 related:
   - change: add-nested-worker-delegation
-    reason: its delegate tool is the in-container spawn road this change keeps (relay REST stays blocked); fork reuses its force-return and snapshotLocal mechanics; no order
+    reason: a continued child keeps its policy and publish fields; an open terminal does not hold back the idle stop; no order
   - change: add-worker-extension-provisioning
-    reason: its D6 state exclusion keeps containers memoryless (this change leaves memory sync a non-goal) and its D7 in-container kb is why the KB panel is marked unavailable on workers; no order
+    reason: starts pi in the same container; no order
+  - change: add-worker-agent-home-sync
+    reason: refers to decisions this change no longer has (per-task sessions folder, vault over relay, kill steps) and must be adapted; no order
