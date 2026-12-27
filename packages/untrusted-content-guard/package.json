@@ -31,7 +31,7 @@
     "!**/*.AGENTS.md"
   ],
   "dependencies": {
-    "htmlparser2": "^10.1.0"
+    "htmlparser2": "^12.0.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.11.0"
