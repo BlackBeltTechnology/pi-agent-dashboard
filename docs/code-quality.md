@@ -254,15 +254,19 @@ jq -r '.testResults[].assertionResults[] | select(.status=="passed" and (.failur
 
 ## Type-check — TypeScript 7
 
-- CI type-checker = TS 7.0.2 (native Go compiler). Invoke: `node scripts/tsc7.mjs --noEmit`.
-- Used by `lint`, `lint:e2e`, `quality:changed`, `packages/team-app` typecheck.
-- Wrapper `scripts/tsc7.mjs` resolves npm alias `typescript-7` by path. Forwards argv, stdio, exit code.
-- Never call bare `tsc` or `node_modules/.bin/tsc`. Alias bin owns that link → `tsc --version` prints `Version 7.0.2`.
-- `typescript` stays 5.x. JS API only: codegen (`bus-client`, `mcp-server-plugin`), 4 tests, `scripts/verify-published-imports.mjs`. TS 7 has no classic JS API.
+- CI type-checker = TS 7.1.2 (native Go compiler). Exact pin via npm alias `typescript-7` → `npm:typescript@7.1.2`. Invoke: `node scripts/tsc7.mjs --noEmit`.
+- Requires macOS 13 or later (previous 7.0.x pin required macOS 12).
+- `lint` runs three legs: `node scripts/tsc7.mjs --noEmit` (root), `node scripts/tsc7.mjs --noEmit -p packages/team-app`, `node scripts/tsc7-context-manager.mjs`.
+- Also used by `lint:e2e`, `quality:changed`.
+- `packages/team-app` type-checks clean (0 errors). Previously 8 known errors made `quality:changed` stop.
+- Wrapper `scripts/tsc7.mjs` resolves npm alias `typescript-7` by path. Forwards argv, stdio, exit code. Killed compiler → stderr `tsc7: compiler ended by <signal>`.
+- `scripts/tsc7-context-manager.mjs` fails closed: any stderr output, diagnostic without a file location, or error exit without a located diagnostic fails the check.
+- Never call bare `tsc` or `node_modules/.bin/tsc`. Alias bin owns that link → `tsc --version` prints `Version 7.1.2`.
+- `typescript` 5.9.3 stays installed ONLY for the JS API users until change `migrate-ts-api-consumers` lands. TS 7 has no classic JS API. 18 files: codegen (`bus-client/src/codegen/generate-verbs.ts`, `mcp-server-plugin/codegen/generate-tools.ts`); repo scripts (`check-client-sinks`, `check-mockups`, `check-plugin-boundary`, `host-api-surface`, `verify-published-imports`, all `.mjs`); tests (4 under `client/src/lib` + `client/src/components/connectivity`, `server` `push-dispatcher` + `mcp-manifest-completeness`, `dashboard-plugin-runtime` `runtime-surface-split`, `kb` `engine-row-closure`, `mockup-loop` `mock-site-core`, `tix`/`tix-api` `boundary`). A 19th, `scripts/__tests__/tsc7-wrapper.test.mjs`, only asserts the 5.x API is present. Current list: `openspec/changes/migrate-ts-api-consumers/design.md`.
 - Editors: VS Code uses workspace TS 5.9 unless TS 7 selected. Diagnostics can differ slightly. CI authoritative.
 - `tsc-rs` 0.3.0 evaluated: matches TS 7 diagnostics, ~2x faster (1.1 s vs 2.3 s). Not adopted: v0.3.0, single maintainer. Switch = one line in `scripts/tsc7.mjs`.
 - Rollback: point `pkgName` in `scripts/tsc7.mjs` at `typescript` (5.x).
-- See change: migrate-typecheck-to-ts7
+- See change: migrate-typecheck-to-ts7; upgrade-typescript-7
 
 ## Oracle — `quality:changed`
 
@@ -730,7 +734,7 @@ If `--write` marks rule FIXABLE but leaves it, fix unsafe.
 | `fix:changed` | `biome check --changed --write` |
 | `quality:changed` | oracle above |
 | `quality:report` | `biome lint . --reporter=github` |
-| `lint` | `node scripts/tsc7.mjs --noEmit` (TS 7; was 5.9 `tsc`) |
+| `lint` | `node scripts/tsc7.mjs --noEmit && node scripts/tsc7.mjs --noEmit -p packages/team-app && node scripts/tsc7-context-manager.mjs` (TS 7; was 5.9 `tsc`) |
 | `test:parallel` | `vitest run` (concurrent root projects) |
 | `test:coverage` | `vitest run --coverage` under isolated-HOME wrapper; writes `coverage/coverage-summary.json` (gitignored); full run only for unloaded-file accuracy; not a CI threshold |
 | `test:real-process` | `vitest run --config packages/server/vitest.real-process.config.ts` |

@@ -70,7 +70,7 @@ Pull-only condensed map. Source: docs/code-quality.md. Rule → severity tier + 
 - `biome check --write` = SAFE fixes only. Safe: useConst, useImportType, noUnusedImports. Unsafe: useTemplate, useOptionalChain, noUnusedVariables (manual / `--unsafe`, never in loop).
 
 ## npm scripts
-- `lint:biome` — `biome lint .` · `fix:changed` — `biome check --changed --write` · `quality:report` — `biome lint . --reporter=github` · `lint` — `node scripts/tsc7.mjs --noEmit` (TS 7).
+- `lint:biome` — `biome lint .` · `fix:changed` — `biome check --changed --write` · `quality:report` — `biome lint . --reporter=github` · `lint` — `node scripts/tsc7.mjs --noEmit && node scripts/tsc7.mjs --noEmit -p packages/team-app && node scripts/tsc7-context-manager.mjs` (TS 7).
 
 ## CI
 - `ci.yml` — `npx biome lint . --reporter=github` after `npm run lint`, before `npm test`. Triggers `develop`. Tier A error gates; B/C annotate.

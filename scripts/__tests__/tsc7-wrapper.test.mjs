@@ -1,14 +1,14 @@
 /**
  * TypeScript 7 wrapper (`scripts/tsc7.mjs`) + the two-version split
  * (TS 7 compiles, `typescript` stays 5.x for the JS API).
- * test-plan E1–E6, E8, E9, E11, X4. E7 lives in
+ * test-plan E1–E6, E8, E9, E11. E7 lives in
  * packages/kb/src/__tests__/engine-fingerprint.test.ts, E10 in
  * tests/e2e/helpers/__tests__/anchor-probe-send.test.ts.
  * Pattern: loader-neutral-source.test.mjs (spawn + temp fixtures).
- * See change: migrate-typecheck-to-ts7.
+ * See change: migrate-typecheck-to-ts7, upgrade-typescript-7 (team-app legs, E4 `lint`).
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -139,6 +139,7 @@ describe("built-package emit is identical on 5.9 and the wrapper (E8)", () => {
     ["bus-client", "tsconfig.json"],
     ["context-budget", "tsconfig.json"],
     ["kb", "tsconfig.json"],
+    ["openspec-pipeline", "tsconfig.json"],
   ]) {
     it(pkg, () => {
       const cwd = path.join(ROOT, "packages", pkg);
@@ -192,11 +193,46 @@ describe("docs and skills name the wrapper (E11)", () => {
   });
 });
 
-describe("team-app does not regress on TS 7 (X4)", () => {
-  it("≤ 8 errors, only TS18049 / TS2339 / TS2345", () => {
-    const r = run(ROOT, ["--noEmit", "-p", "packages/team-app"]);
-    const codes = [...r.stdout.matchAll(/error (TS\d+)/g)].map((m) => m[1]);
-    expect(codes.length).toBeLessThanOrEqual(8);
-    for (const c of codes) expect(["TS18049", "TS2339", "TS2345"]).toContain(c);
+/** Root `package.json` script, split into its `&&` legs. */
+const rootScript = (name) => JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts[name];
+const sh = (command, cwd) => spawnSync(command, { cwd, shell: true, encoding: "utf8" });
+
+describe("team-app type-checks clean in both gates (upgrade-typescript-7 E2)", () => {
+  for (const name of ["lint", "quality:changed"]) {
+    it(name, () => {
+      const legs = rootScript(name).split("&&").filter((l) => l.includes("packages/team-app"));
+      expect(legs).toHaveLength(1);
+      const r = sh(legs[0].trim(), ROOT);
+      expect(r.stdout + r.stderr).not.toContain("error TS");
+      expect(r.status, r.stderr).toBe(0);
+    }, 120_000);
+  }
+});
+
+describe("a team-app type error fails `lint` (upgrade-typescript-7 E4)", () => {
+  it("non-zero naming the file; 0 once the error is gone", () => {
+    const d = tmp("tsc7-lint-");
+    mkdirSync(path.join(d, "scripts"));
+    for (const f of ["tsc7.mjs", "tsc7-context-manager.mjs"]) copyFileSync(path.join(ROOT, "scripts", f), path.join(d, "scripts", f));
+    symlinkSync(path.join(ROOT, "node_modules"), path.join(d, "node_modules"), "junction");
+    const project = (dir, config, source) => {
+      mkdirSync(path.join(d, dir), { recursive: true });
+      const compilerOptions = { noEmit: true, strict: true, types: [] };
+      writeFileSync(path.join(d, dir, config), JSON.stringify({ compilerOptions, files: ["a.ts"] }));
+      writeFileSync(path.join(d, dir, "a.ts"), source);
+    };
+    const good = "export const n: number = 1;\n";
+    project(".", "tsconfig.json", good);
+    project("packages/context-manager", "tsconfig.check.json", good);
+    project("packages/team-app", "tsconfig.json", 'export const n: number = "x";\n');
+
+    const bad = sh(rootScript("lint"), d);
+    expect(bad.status).not.toBe(0);
+    expect(bad.stdout + bad.stderr).toContain("packages/team-app/");
+    expect(bad.stdout + bad.stderr).toContain("TS2322");
+
+    writeFileSync(path.join(d, "packages/team-app/a.ts"), good);
+    const ok = sh(rootScript("lint"), d);
+    expect(ok.status, ok.stdout + ok.stderr).toBe(0);
   }, 120_000);
 });
