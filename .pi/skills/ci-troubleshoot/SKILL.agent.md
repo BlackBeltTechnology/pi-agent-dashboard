@@ -29,7 +29,8 @@ Triggers: "CI run is red", "release is stuck", "workflow won't dispatch", "which
 - `nightly-tests` issue: opens only after the rerun (`nightly-tests-rerun.yml`, failed jobs once) also fails; first attempt defers (red, no issue). "Passed on rerun (flaky)" = failed once, passed on rerun. Watchdog-opened issue (`nightly-tests-watchdog.yml`, "rerun not performed or not reported") = read both attempts. "no report" = infra; "no new commits" = flake/env. Timings: artifact `test-timings` → `scripts/test-selection/timings.json` by hand.
 
 ## Vitest report (read FIRST on unit failure)
-- Artifacts: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`, `vitest-report-stress` (`if: always()`, 14-day retention).
+- Artifacts: `vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios` (`if: always()`, 14-day retention).
+- `vitest-report-stress`: one folder per round (`round-<n>/vitest.json`); only when the job had files to test, else read the job log.
 - PR unit shard reruns ≤3 failed, unchanged files once. Record: `rerun-record-unit-<n>-attempt-<a>` (90 days). Refusal: log `[rerun-failed-tests] not re-running: <reason>`. `ci-result` red on >3 excused in total or missing/incomplete record.
 - Load samples: `host-load-unit-<n>-attempt-<a>`; `[test-run]` lines per failed file. Hint, not cause.
 - `stress` job: changed unit tests, ≤10 rounds under load. Local: `npm run test:stress -- <files>`. Skip: label `stress:skip` + re-run job.

@@ -128,11 +128,15 @@ function startLoad() {
   const worker = fileURLToPath(new URL("./lib/load-worker.mjs", import.meta.url));
   const jobs = [["disk", path.join(dir, "data")], ...Array.from({ length: settings.cpuWorkers }, () => ["cpu"])];
   const children = jobs.map((args) => spawn(process.execPath, [worker, ...args], { stdio: ["pipe", "ignore", "ignore"] }));
-  const ended = children.map((c) => new Promise((resolve) => c.once("error", resolve).once("exit", resolve)));
-  return async () => {
-    for (const c of children) c.kill("SIGKILL");
-    await Promise.all(ended);
-    fs.rmSync(dir, { recursive: true, force: true });
+  let running = children.length;
+  const ended = children.map((c) => new Promise((resolve) => c.once("error", resolve).once("exit", resolve)).then(() => running--));
+  return {
+    complete: () => running === children.length,
+    async stop() {
+      for (const c of children) c.kill("SIGKILL");
+      await Promise.all(ended);
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
   };
 }
 
@@ -172,14 +176,15 @@ async function runRound(name, files, deadline, onStart) {
   const outside = readOutsideErrors(written.outsideErrors);
   // Vitest matches names by substring and may run a sibling too: only the requested files count.
   const siblingFailed = [...(results?.values() ?? [])].some((r) => !r.passed && !files.includes(r.file));
-  const failed = files.filter((f) => results?.get(f) && !results.get(f).passed);
+  // A requested file that is missing from the report did not pass either.
+  const failed = files.filter((f) => !results?.get(f)?.passed);
   const unexplained = code !== 0 && failed.length === 0 && !siblingFailed;
   if (!results || outside !== 0 || unexplained) {
     const why = !results ? "no usable report" : outside !== 0 ? "an error outside a test" : `exit code ${code}`;
     report(`round ${name}: ${why}; it counts as failed`);
     return { failed: files, idle: [] };
   }
-  const idle = files.filter((f) => !results.get(f)?.tests.some((t) => t.status === "passed" || t.status === "failed") && !failed.includes(f));
+  const idle = files.filter((f) => !failed.includes(f) && !results.get(f).tests.some((t) => t.status === "passed"));
   return { failed, idle };
 }
 
@@ -197,10 +202,15 @@ async function calmRound(files, deadline, onStart) {
 async function loadedRounds(files, deadline, onStart) {
   let completed = 0;
   const failures = new Map(files.map((f) => [f, 0]));
-  stopLoad = startLoad();
+  const load = startLoad();
+  stopLoad = load.stop;
   while (completed < settings.rounds && Date.now() < deadline) {
     const round = await runRound(`round-${completed + 1}`, files, deadline, onStart);
     if (!round) break;
+    if (!load.complete()) {
+      report("a load process ended early, so the last round was not under full load and does not count", "warning");
+      break;
+    }
     completed++;
     for (const file of [...round.failed, ...round.idle]) failures.set(file, failures.get(file) + 1);
   }
@@ -222,7 +232,7 @@ async function check(files, onStart) {
   }
   const anyFailed = [...failures.values()].some((n) => n > 0);
   if (!anyFailed && completed < MIN_ROUNDS) {
-    report(`only ${completed} rounds were completed in the time limit: the files were not sufficiently tested`, "warning");
+    report(`only ${completed} rounds were completed: the files were not sufficiently tested`, "warning");
   }
   return anyFailed;
 }

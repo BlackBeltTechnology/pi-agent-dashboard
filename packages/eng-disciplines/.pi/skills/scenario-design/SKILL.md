@@ -171,8 +171,9 @@ lives in a process/CLI smoke row.
 >    └────────────────────────────┴──────────────────────────────────────────┘
 > ```
 >
-> A `*.budget.test.ts` file keeps level `L1`, but its name alone keeps it out of
-> every blocking run; name the file in the row.
+> A `*.budget.test.ts` file keeps level `L1`; name the file in the row. The vitest
+> config of its package must spread `BUDGET_TEST_EXCLUDE` into `test.exclude`, or
+> blocking runs collect it (`scripts/check-budget-lane.mjs` fails then).
 >
 > † The docker e2e harness port is NOT a fixed `:18000` — `docker/test-up.sh`
 > hash-derives a free port per worktree and records it in `.pi-test-harness.json`

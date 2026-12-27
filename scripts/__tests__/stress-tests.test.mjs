@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { loadManifest } from "../slow-tier-args.mjs";
 import { loadEnvGated } from "../test-selection/verify-executed.mjs";
-import { alive, cleanEnv, freePort, RUNNER, readLines, start, tempDir, until } from "./helpers/test-runs.mjs";
+import { alive, cleanEnv, freePort, RUNNER, readLines, script, start, tempDir, until } from "./helpers/test-runs.mjs";
 
 const STRESS = path.resolve(import.meta.dirname, "..", "stress-tests.mjs");
 const SLOW_TEST = 60_000;
@@ -56,10 +56,10 @@ if (round.hang) {
 }
 
 /** Start the check in `dir`; the slot is off unless a test is about it. */
-function stress(dir, args, env = {}) {
+function stress(dir, args, env = {}, file = STRESS) {
   const PATH = `${path.join(dir, "bin")}${path.delimiter}${process.env.PATH}`;
   const base = { PATH, PI_TEST_GATE: "off", PI_STRESS_CPU_WORKERS: "1", GITHUB_STEP_SUMMARY: path.join(dir, "summary.md"), GITHUB_OUTPUT: path.join(dir, "output") };
-  return start(STRESS, args, { cwd: dir, env: cleanEnv({ ...base, ...env }) });
+  return start(file, args, { cwd: dir, env: cleanEnv({ ...base, ...env }) });
 }
 
 const calls = (dir) => readLines(path.join(dir, "calls"));
@@ -105,7 +105,24 @@ describe("rounds under load", () => {
 
   it("X14: the round in progress at the time limit is stopped and not counted", async () => {
     const dir = project([passed, passed, passed, passed, { ...passed, hang: true }]);
-    const { code, output } = await stress(dir, [A], { PI_STRESS_LIMIT_MS: "8000" }).done;
+    // The time limit (minutes) is reached when the file `expire` appears, not when a clock says so.
+    const wrapper = script(
+      dir,
+      "limit.mjs",
+      `import fs from "node:fs";
+const real = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...args) => {
+  if (!(ms > 60_000)) return real(fn, ms, ...args);
+  const timer = setInterval(() => { if (fs.existsSync("expire")) { clearInterval(timer); fn(...args); } }, 20);
+  return timer;
+};
+await import(${JSON.stringify(STRESS)});
+`,
+    );
+    const run = stress(dir, [A], {}, wrapper);
+    await until(() => calls(dir).length === 5, "round 4 to start");
+    fs.writeFileSync(path.join(dir, "expire"), "");
+    const { code, output } = await run.done;
     expect(calls(dir)).toHaveLength(5);
     expect(output).toMatch(/passed 3 rounds/);
     expect(output).not.toMatch(/warning|error/);
@@ -132,6 +149,13 @@ describe("round without load (X15)", () => {
     expect(code).toBe(1);
     expect(output).toMatch(/a\.test\.ts` failed without load/);
     expect(calls(dir)).toHaveLength(1);
+  });
+
+  it("a requested file that is missing from the report fails the check", async () => {
+    const both = [A, "b.test.ts"];
+    const { code, output } = await stress(project([passed], both), both, { PI_STRESS_ROUNDS: "3" }).done;
+    expect(code).toBe(1);
+    expect(output).toMatch(/b\.test\.ts` failed without load/);
   });
 
   it("a file whose tests all skip is left out and listed", async () => {
@@ -255,5 +279,18 @@ describe("load processes (X17)", () => {
     else fs.writeFileSync(path.join(dir, "go"), "");
     expect((await run.done).code).toBe(expected);
     await until(() => !load.some(alive), "the load processes to end");
+  });
+
+  it("a round in which a load process died does not count as a round under load", async () => {
+    const dir = project([passed, { ...passed, hang: true }]);
+    const run = stress(dir, [A], { PI_STRESS_ROUNDS: "3" });
+    const [first] = await until(() => calls(dir).length === 2 && loadOf(run.pid).length === 2 && loadOf(run.pid), "the load processes");
+    process.kill(first, "SIGKILL");
+    await until(() => !loadOf(run.pid).includes(first), "the load process to end");
+    fs.writeFileSync(path.join(dir, "go"), "");
+    const { code, output } = await run.done;
+    expect(output).toMatch(/warning: a load process ended early/);
+    expect(output).toMatch(/warning: only 0 rounds/);
+    expect(code).toBe(0);
   });
 });

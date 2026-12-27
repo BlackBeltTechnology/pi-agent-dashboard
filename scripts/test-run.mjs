@@ -91,7 +91,11 @@ async function runNested(command, args) {
   delete env.PI_TEST_REPORT;
   const run = startCommand(command, args, { env });
   const code = await finishOrStop(run);
-  fs.rmSync(scratch, { recursive: true, force: true });
+  try {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  } catch (e) {
+    log(`warning: cannot remove ${scratch} (${e.code ?? e.message})`);
+  }
   return code;
 }
 

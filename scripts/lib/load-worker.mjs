@@ -32,7 +32,7 @@ const work = kind === "disk" ? write : burn;
   try {
     work();
   } catch {
-    process.exit(0); // The folder is gone: the check has ended.
+    process.exit(1); // For example a full disk: the check sees that this load has ended.
   }
   setImmediate(loop);
 })();

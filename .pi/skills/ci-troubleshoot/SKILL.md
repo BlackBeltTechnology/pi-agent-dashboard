@@ -76,14 +76,15 @@ Mode `full` has a reason: a global input (lockfile, root `package.json`, any vit
 
 **Unit-test failure → read the `vitest-report-*` artifact FIRST, not the log.**
 Each vitest job uploads its own report on every run (`if: always()`, 14-day retention):
-`vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`, `vitest-report-stress`.
+`vitest-report-unit-<n>`, `vitest-report-real-process`, `vitest-report-ci-scenarios`. `vitest-report-stress` holds one folder per round and exists only when the
+job had files to test; without it, read the log of the `stress` job.
 
 ```bash
 gh run download <run-id> -p 'vitest-report-*' -D /tmp/vr
 # failures
-jq -r '.testResults[].assertionResults[] | select(.status=="failed") | .fullName' /tmp/vr/*/vitest*.json
+jq -r '.testResults[].assertionResults[] | select(.status=="failed") | .fullName' $(find /tmp/vr -name 'vitest*.json')
 # RETRIED PASSES — passed, but a failed attempt's error is still retained
-jq -r '.testResults[].assertionResults[] | select(.status=="passed" and (.failureMessages|length)>0) | .fullName' /tmp/vr/*/vitest*.json
+jq -r '.testResults[].assertionResults[] | select(.status=="passed" and (.failureMessages|length)>0) | .fullName' $(find /tmp/vr -name 'vitest*.json')
 ```
 
 There is **no `retryCount` field**. Vitest 4.1.11's JSON reporter emits only

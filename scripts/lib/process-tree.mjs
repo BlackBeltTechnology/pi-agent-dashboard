@@ -62,8 +62,7 @@ function signal(pid, name) {
  */
 function trackTree(root) {
   const known = new Map();
-  return function live() {
-    const rows = processList();
+  return function live(rows) {
     const groupOf = new Map(rows.map((r) => [r.pid, r.pgid]));
     for (const { pid, pgid } of rows) if (pid === root || pgid === root) known.set(pid, pgid);
     for (const from of [root, ...known.keys()]) {
@@ -80,7 +79,9 @@ async function endTree(root, name, graceMs) {
   const signalled = new Set();
   const deadline = Date.now() + graceMs;
   for (;;) {
-    const pids = live();
+    const rows = processList();
+    // Without `ps` only the group is known: signal it as a whole.
+    const pids = rows.length > 0 ? live(rows) : [-root].filter(() => groupAlive(root));
     const kill = Date.now() >= deadline;
     if (pids.length === 0 || Date.now() >= deadline + KILL_WAIT_MS) break;
     for (const pid of pids) {
@@ -90,8 +91,6 @@ async function endTree(root, name, graceMs) {
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
-  // Without `ps` only the group is known.
-  if (groupAlive(root)) signal(-root, "SIGKILL");
 }
 
 /** 128 + signal number, as a shell reports it. */

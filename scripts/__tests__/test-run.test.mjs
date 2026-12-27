@@ -98,6 +98,42 @@ describe("test-run", () => {
     expect(code).toBe(signal === "SIGTERM" ? 143 : 130);
   });
 
+  it("lets the command clean up on SIGTERM when `ps` is not available", async () => {
+    const dir = tempDir();
+    const command = script(
+      dir,
+      "polite.mjs",
+      `import fs from "node:fs";
+process.on("SIGTERM", () => { fs.writeFileSync("cleaned", ""); process.exit(0); });
+setInterval(() => {}, 1000);
+fs.writeFileSync("ready", "");`,
+    );
+    const run = start(RUNNER, [NODE, command], { cwd: dir, env: ungated({ PATH: dir }) });
+    await until(() => fs.existsSync(path.join(dir, "ready")), "the command to start");
+    process.kill(run.pid, "SIGTERM");
+    expect((await run.done).code).toBe(143);
+    expect(fs.existsSync(path.join(dir, "cleaned"))).toBe(true);
+  });
+
+  it("a nested run keeps the exit code when its scratch folder cannot be removed", async () => {
+    const dir = tempDir();
+    const command = script(
+      dir,
+      "locked.mjs",
+      `import fs from "node:fs";
+const locked = process.env.PI_TEST_REPORT_DIR + "/locked";
+fs.mkdirSync(locked + "/inner", { recursive: true });
+fs.chmodSync(locked, 0o500);
+fs.writeFileSync("scratch", process.env.PI_TEST_REPORT_DIR);`,
+    );
+    const run = await start(RUNNER, [NODE, command], { cwd: dir, env: cleanEnv({ PI_TEST_RUNNER_ACTIVE: "1" }) }).done;
+    const scratch = fs.readFileSync(path.join(dir, "scratch"), "utf8");
+    fs.chmodSync(path.join(scratch, "locked"), 0o700);
+    fs.rmSync(scratch, { recursive: true });
+    expect(run.code).toBe(0);
+    expect(run.output).toMatch(/warning: cannot remove/);
+  });
+
   it("X2: SIGKILL to the runner's process group ends the command tree", async () => {
     const dir = tempDir();
     const run = start(RUNNER, [NODE, stubbornTree(dir)], { cwd: dir, env: ungated() });
