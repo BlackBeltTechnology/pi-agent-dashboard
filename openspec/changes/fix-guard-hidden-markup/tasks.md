@@ -13,7 +13,7 @@ The new tests may fail until 1.6 is done; group 1 is one commit and ends green.
 
 ## 2. Verify and record
 
-- [ ] 2.1 Run `npm run lint`, `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs`, `pnpm install --frozen-lockfile` and the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify all pass
+- [x] 2.1 Run `npm run lint`, `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs`, `pnpm install --frozen-lockfile` and the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify all pass
 - [x] 2.2 Run `pnpm audit --prod`; verify no `domutils` path starts at `packages/untrusted-content-guard`
 - [ ] 2.3 Run the `security-hardening` checklist and `review-code` on the diff; verify every finding is fixed or recorded
 - [ ] 2.4 Update the `AGENTS.md` rows of `packages/untrusted-content-guard/package.json`, `README.md` and `src/scanner/html.ts` with `See change: fix-guard-hidden-markup`; verify `node scripts/dox-byte-gate.mjs` passes
