@@ -42,7 +42,7 @@ The skill's routing step SHALL instruct the agent to map each scenario's nature 
 #### Scenario: dashboard behaviour preserved via example callout
 
 - **WHEN** the skill runs inside pi-agent-dashboard
-- **THEN** an "Example: pi-agent-dashboard levels" callout reproduces the prior `unit / qa VM smoke / Playwright e2e` routing table verbatim in intent
+- **THEN** an "Example: pi-agent-dashboard levels" callout reproduces the prior `unit / qa VM smoke / Playwright e2e` routing table verbatim in intent, except that speed and memory checks go to the nightly budget lane
 - **AND** the AGENTS.md hard rule (rendered-UI asserts are Playwright only; qa/ stays CLI/process smoke) is still honoured for this repo
 
 ### Requirement: Output target and compatibility are decoupled from OpenSpec
@@ -71,3 +71,22 @@ expected value computed the same way the code under test computes it.
 
 - **WHEN** the skill's guardrails are read
 - **THEN** they state that an expected observable recomputed by the implementation's own formula is not acceptable
+
+### Requirement: Asynchronous scenarios name the signal they wait for
+For a scenario whose outcome arrives later (background work, process, timer, file or network), `scenario-design` SHALL state the observable signal that the test waits for. A scenario that expects something *not* to happen SHALL name a later event after which the absence can be checked. A fixed time SHALL NOT be used as the signal. If the spec offers no signal, the skill SHALL report a spec gap.
+
+#### Scenario: Background job
+- **WHEN** a scenario covers a job that finishes in the background
+- **THEN** its test-plan row SHALL name the state or event that shows completion
+
+#### Scenario: Something must not happen
+- **WHEN** a scenario expects that no message is sent
+- **THEN** its row SHALL name the later event after which the check is made
+
+### Requirement: Speed and memory checks are not routed to a blocking test level
+`scenario-design` SHALL route a scenario that measures speed or memory to a non-blocking performance lane, or flag it as new infrastructure when the project has none. Its example for this repository SHALL name the nightly budget lane, not a timed unit test.
+
+#### Scenario: Function-level speed limit
+- **WHEN** a spec sets a time limit for a function
+- **THEN** the scenario SHALL be routed to the performance lane
+- **AND** SHALL NOT be routed to a blocking unit test

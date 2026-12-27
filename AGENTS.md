@@ -62,6 +62,7 @@ Pipe once to a tmp file, then grep — never rerun to inspect errors. Keep `pipe
 set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log
 grep -nE 'FAIL|Error|✗|✘|Tests +[0-9]+ (failed|passed)' /tmp/pi-test.log
 ```
+`npm test` runs one full suite at a time per machine: a "waiting for …" line is normal, not a hang (`PI_TEST_GATE=off` skips it).
 
 ## Build & Restart Workflow
 
@@ -97,7 +98,7 @@ Delegate specialist work to the matching subagent (isolated context). Explicit `
 
 **Apply-loop spawn checkpoints** (signal in diff/tasks.md → spawn): touches auth/secrets/PII/untrusted-input/webhooks or a latency budget → `Audit`; contextFiles list large → `Explore`; a change landed + `docs/` needs prose → `DocScribe`; ≥3 React components touched, or a hook added/reworked, or a render-perf fix → `react-expert`; ≥3 server modules touched, or new async/stream/WS path → `nodejs-expert`.
 
-**Discipline-skill checkpoints** (invoke the `eng-disciplines` skill when the signal appears): auth/untrusted-input/secrets/PII → `security-hardening`; latency/throughput budget or large-data path → `performance-optimization`; new endpoint/job/external-call → `observability-instrumentation`; irreversible step (migration/public-API) before it stands → `doubt-driven-review`; bug mid-implementation → `systematic-debugging`; opaque runtime state (jiti/PTY/WS) → `node-inspect-debugger`; non-trivial change + tests pass before commit → `review-code`; works but feels heavy → `code-simplification`.
+**Discipline-skill checkpoints** (invoke the `eng-disciplines` skill when the signal appears): auth/untrusted-input/secrets/PII → `security-hardening`; latency/throughput budget or large-data path → `performance-optimization`; new endpoint/job/external-call → `observability-instrumentation`; irreversible step (migration/public-API) before it stands → `doubt-driven-review`; new/changed test that waits, uses timers, starts a process, touches real files/ports or runs in parallel → `stable-tests`; bug mid-implementation → `systematic-debugging`; opaque runtime state (jiti/PTY/WS) → `node-inspect-debugger`; non-trivial change + tests pass before commit → `review-code`; works but feels heavy → `code-simplification`.
 
 **Mock routing**: any mock / mockup / UI-option / variant request → load the `frontend-mockup-loop-dashboard` skill (live-component mocks on the mock site; never off-loop static HTML).
 

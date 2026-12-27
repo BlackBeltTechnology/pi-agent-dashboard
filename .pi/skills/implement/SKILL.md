@@ -105,6 +105,16 @@ grep -nE 'FAIL|Error|✗|✘' /tmp/pi-test.log    # find failures
 grep -n -A 20 'FAIL ' /tmp/pi-test.log         # failure + context
 ```
 
+**`npm test` may wait before it starts.** One full suite runs at a time per machine, across all worktrees; the output names the run it waits for. Then it waits at most 3 minutes for a calm machine. Let it wait; `PI_TEST_GATE=off` skips both. After a failure, the `[test-run]` lines say whether the machine was overloaded while each failed file ran. That is a hint, not a cause.
+
+## Writing tests — `stable-tests`
+
+Load the **`stable-tests`** skill (eng-disciplines) before you write or change a test that waits, uses timers, starts a process, touches real files or ports, or runs in parallel. Then run the file repeatedly under load, as CI does for every changed unit test:
+
+```bash
+npm run test:stress -- packages/x/src/__tests__/y.test.ts   # up to 10 rounds, 10 min at most
+```
+
 For deeper test triage (per-package vitest configs, watch mode, coverage), see the **`debug-dashboard`** skill — its `references/test-failure-triage.md`.
 
 ## When the running system misbehaves
