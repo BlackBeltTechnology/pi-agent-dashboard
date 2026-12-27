@@ -216,7 +216,34 @@ unscoped root and exceptions for sensitive paths, which removes all of its rules
 The remaining modes of T3 Code belong to `add-supervised-tool-approval`. Its Supervised state and session
 YOLO are mutually exclusive; whichever ships second adds the combined control and its transition rules.
 
+### D12 - Allowing a whole project from the agent's card
+
+The card offered only the containing folder, so work in a second project asked once per folder: 75 of the
+93 saved grants on the author's machine came from agent cards, many for neighbouring folders.
+
+- **Which folder:** the innermost Git checkout root, found with `checkoutRootsAsync` and `isBoundCheckoutAsync`,
+  which containment already uses. Only `thisCheckout` counts, so a worktree never opens its main checkout.
+  A free choice of parent, as in the dashboard's dialog, was rejected: the agent chooses which path is asked
+  about, and a list of parents invites a grant of `~/Project`. Folders without Git keep today's options;
+  the user can add them in Settings.
+- **When it is looked up:** only when a card is about to be shown, starting from the nearest existing folder, with
+  a time limit. In-root calls and "Stop asking" answers do not wait for it.
+- **Server check:** `handlePathGrantRequest` derives the folder from the confirmed path and refuses any other. It
+  gains a second accepted result, the project root it resolves itself, but only when the confirmation named
+  that root. The confirmation is consumed before the asynchronous lookup, so it cannot be used twice.
+- **Prompt data:** the first card keeps `subject` as the containing folder, because `Deny` and "Stop asking" use it.
+  The project folder travels in its own field; the confirmation's `subject` is the folder to be saved.
+- **Compatibility:** the server announces support beside the grant store id. Without it the option is hidden;
+  an older server would otherwise refuse the grant after the user confirmed it. The stored format is unchanged,
+  so a rollback keeps project grants working; they stay listed and revocable in Settings.
+
 ## Risks / Trade-offs
+
+- **[A project grant is wider and lasts in every session]** -> the confirmation names the folder and says "read and
+  change". Sensitive locations are never covered: a root that contains one is not offered. As with every saved folder, the dashboard's own file
+  viewer may open the files too.
+- **[An unsandboxed script can run `git init` in a parent folder to make it look like a project]** -> such a
+  script already has the user's access. The full path is shown twice, and home and system folders are never offered.
 
 - **[A stolen or unattended signed-in device can switch YOLO on]** -> accepted by the user, who chose no
   extra local approval. Limited to the `operate` tier, logged with the device, and visible everywhere.

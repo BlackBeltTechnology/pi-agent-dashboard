@@ -44,6 +44,9 @@ time-boxed, folder-scoped and does not cover `bash`.
 - **Ask, then let the agent decide to re-run.** When a command fails because a folder was blocked,
   the operator is asked with the path gate's own card. Approval never re-runs the command by itself,
   because a half-finished script may repeat side effects.
+- **Allow a whole project.** Today "Always allow" on the agent's card saves only the file's own folder, so every
+  neighbouring folder asks again. When the file is in another Git project, the card also offers "Always
+  allow the whole project", with the same second confirmation. It applies to file and shell cards.
 - **Access requested up front.** The `bash` tool gains two optional parameters: `access` (folders the
   command needs) and `unsandboxed` (a reason to run this one command outside the sandbox). `access` asks unless the folder is
   already allowed or "Stop asking" covers it; `unsandboxed` always asks. `access` is what makes Linux usable, where blocked reads are not reported.
@@ -77,7 +80,9 @@ while the operator decides, and copy-on-write or undo.
 
 ### Modified Capabilities
 
-- `agent-path-confinement`: session YOLO is a further way an out-of-root call may run without asking.
+- `agent-path-confinement`: session YOLO is a further way an out-of-root call may run without asking; the
+  card may offer one parent folder, the root of the file's Git project, which was forbidden until now.
+- `path-anchor-grants`: a confirmed agent card may save the project folder the server itself determines.
 - `access-settings-tab`: the path check leaves Advanced for the new section "What the agent can use", which
   also holds the shell switch.
 - `access-grant-yolo`: its rules are stated to govern "Stop asking" only, because its time limit and its
@@ -93,6 +98,8 @@ while the operator decides, and copy-on-write or undo.
   sandbox state field on the session protocol.
 - **Server:** `config-api.ts` merge for the new object; env-override and state pass-through, next to `agentPathGateEnvOverride`; the new prompt kinds
   in the confirmation registry, attention flag and question store.
+- **Project grants:** `path-gate/` handler and options; `access/agent-grant.ts` determines the project itself; the
+  server announces support, so an older server or bridge keeps today's options.
 - **Protocol:** a browser message to switch session YOLO, a bridge message, and the mode in session state.
 - **Client:** composer YOLO button, Folder access page, Security overview, settings search index, session indicator,
   approval card copy. Translations: `i18n-hu.ts`, `i18n-zh-CN.ts`.

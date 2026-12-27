@@ -60,6 +60,11 @@
 - [ ] 4.10 Test in `packages/extension/src/bash-sandbox/__tests__/prompt-text.test.ts`, modelled on `packages/extension/src/path-gate/__tests__/handler.test.ts`. Input: a reason of 300 and 301 characters; a command with a newline, U+202E, Markdown and a vault value. Trigger: build the question. Observable: 300 shown whole, 301 cut with the mark; no control or direction character, no rendered Markdown, value masked (test-plan #E13)
 - [ ] 4.11 Test in `packages/server/src/__tests__/unsandboxed-approval-tier.test.ts`, modelled on `packages/server/src/pairing/__tests__/ws-tier-gate.test.ts`. Input: signed-in or paired at `operate` and `control`; loopback with and without proof. Trigger: approve an `unsandboxed` card. Observable: accepted only for `operate` and for loopback with proof (test-plan #E14)
 - [ ] 4.12 Test in `packages/server/src/__tests__/file-access-prompt-kinds.test.ts`, modelled on `packages/server/src/__tests__/config-api.test.ts`. Input: each new question kind. Trigger: answer Deny, then Always allow with confirmation. Observable: the denial is listed in Access; the grant is stored once; attention and question stack treat it as file access (test-plan #E15)
+- [ ] 4.13 Write failing tests, then add the bounded project lookup and the `Always allow the whole project` option to `path-gate/decide.ts` and `handler.ts`, for file and shell cards; re-check saved grants when a waiting call's turn comes
+- [ ] 4.14 Write failing tests, then let `packages/server/src/access/agent-grant.ts` accept a project root it resolved itself, consuming the confirmation before the lookup; announce support with the grant store id and hide the option without it
+- [ ] 4.15 Test in `packages/extension/src/path-gate/__tests__/project-offer.test.ts`, modelled on `packages/extension/src/path-gate/__tests__/handler.test.ts`. Input: target in a project subfolder, its root, a nested checkout, a linked worktree, a folder without Git, a home folder under Git, a sensitive folder; server with and without support; a lookup that times out. Trigger: gate a read. Observable: the project option appears only for the subfolder, nested checkout and worktree with support, naming the innermost root; every other case has today's options (test-plan #E26)
+- [ ] 4.16 Test in `packages/server/src/access/__tests__/agent-grant.test.ts`, modelled on `packages/server/src/access/__tests__/agent-grant.test.ts`. Input: a confirmed path with subject = own folder, project root, parent of the root, main checkout of a worktree; a root that became ungrantable; one confirmation used twice at once. Trigger: request the grant. Observable: only the first two are saved, each once; the rest save nothing (test-plan #E27)
+- [ ] 4.17 Test in `packages/extension/src/path-gate/__tests__/project-offer.test.ts`, modelled on `packages/extension/src/path-gate/__tests__/handler.test.ts`. Input: a card for one project folder and a waiting call for a sibling folder. Trigger: confirm the project; separately, cancel the confirmation. Observable: confirmed: the waiting call runs without a card and a later sibling write runs; cancelled: the first call is blocked, nothing is saved (test-plan #E28)
 
 ## 5. Self-test and state
 
@@ -74,7 +79,7 @@
 
 ## 6. User interface
 
-- [ ] 6.1 Build the UI to the accepted mock in `mockups/2026-12-27-access-gate`, adding what the mock lacks: the Checking state and the search tools in the note on what is not covered
+- [ ] 6.1 Build the UI to the accepted mock in `mockups/2026-12-27-access-gate`, adding what the mock lacks: the "Always allow the whole project" option and its confirmation, the Checking state and the search tools in the note on what is not covered
 - [ ] 6.2 Add one agent access section to `FolderAccessPage.tsx`, move "Check files outside the session folder" there (its answer time stays in Advanced) from `FolderAccessAdvanced.tsx`, and update the search entries, env-locked state and Security overview entry
 - [ ] 6.3 Add the session indicator, with text and an accessible name
 - [ ] 6.4 Add the approval card copy for blocked folders, `access` and `unsandboxed`
@@ -118,7 +123,7 @@
 
 ## 10. User documentation
 
-- [ ] 10.1 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx`: the new cards, and why a command is not re-run
+- [ ] 10.1 Update `packages/docs-site/src/content/docs/chat/questions-approvals.mdx`: the new cards, allowing a folder or a whole project, and why a command is not re-run
 - [ ] 10.2 Update `packages/docs-site/src/content/docs/mobile-sharing-settings/network-access-settings.mdx`: turning it on, Linux packages, what is not covered
 - [ ] 10.3 Update `packages/docs-site/src/content/docs/chat/composer-shortcuts.mdx`: the YOLO button, what it removes and how long it lasts
 - [ ] 10.4 Add capture targets and re-record the affected screens

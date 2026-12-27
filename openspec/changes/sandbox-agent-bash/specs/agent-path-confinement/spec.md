@@ -88,3 +88,118 @@ While session YOLO (`agent-session-yolo`) is on for the session, every call this
 - **GIVEN** session YOLO is on for the session
 - **WHEN** the agent reads `~/.aws/credentials`
 - **THEN** the tool SHALL run without a prompt and one record SHALL name outcome `session-yolo`
+
+### Requirement: Always allow requires a second deliberate step
+
+`Always allow <directory>` SHALL be offered only when the gated path's containing directory is grantable under the path-grant store's forbidden-subject rules and the attached dashboard has proven that it writes the same grant store the gate reads. That proof SHALL NOT be inferred from the dashboard URL's hostname; when it is absent (an older dashboard, no dashboard, or a different store), the prompt SHALL say the answer cannot be remembered. Choosing it SHALL raise a second confirmation naming the exact directory to be persisted and stating that it can be revoked in Settings ▸ Access. Only an explicit confirmation SHALL persist the grant. The directory SHALL be the gated file's containing directory (or the gated path itself when it is a directory). This is the directory other requirements mean when they refer to the one this requirement names. No ancestor of it SHALL be offered, except the project folder defined below. Cancelling the confirmation SHALL be treated as `Deny`. It SHALL NOT be offered for a path of the requirement "Some agent-directory paths are asked about even for reads", wherever its containing directory lies.
+
+Beside that option, the prompt SHALL offer `Always allow the whole project <directory>` when every one of these holds: `Always allow <directory>` is offered; the containing directory lies inside a Git checkout; the root of the innermost such checkout is a strict ancestor of the containing directory; that root is itself grantable under the same forbidden-subject rules; and the attached dashboard has announced that it accepts project grants. For a linked worktree the root SHALL be the worktree's own, never the main checkout's. The root SHALL be confirmed as belonging to the repository it was resolved from, as file-read containment does. When the root cannot be determined within a bounded time the option SHALL be left out and the prompt shown without it. No other ancestor SHALL be offered.
+
+Choosing the project option SHALL raise the same second confirmation, naming the project folder, and saying that the agent may then read and change everything in it, including nested repositories, in every session. Both always-allow options SHALL say that they cover reading and changing files. Both SHALL admit the whole subtree of the saved directory.
+
+Before saving a project grant, the server SHALL determine the project folder itself from the confirmed path, and SHALL refuse when it differs from the folder the confirmation named or is not grantable. A refusal SHALL be treated as a failed grant write. `Deny` SHALL be remembered for the containing directory only, never for the project.
+
+A call that waited behind another prompt SHALL be checked against the grants saved meanwhile before it is asked about.
+
+#### Scenario: Confirmed always-allow persists and runs
+
+- **WHEN** the operator chooses `Always allow /w/other/docs` and confirms
+- **THEN** `/w/other/docs` SHALL be recorded in the path-grant store and the call SHALL run
+
+#### Scenario: Cancelled confirmation denies
+
+- **WHEN** the operator chooses `Always allow /w/other/docs` and cancels the confirmation
+- **THEN** the call SHALL be blocked and no grant SHALL be recorded
+
+#### Scenario: No ancestor is offered
+
+- **GIVEN** `/w/other/docs` is not inside a Git checkout
+- **WHEN** a read of `/w/other/docs/a.md` is gated
+- **THEN** no option SHALL name `/w/other` or any other ancestor of `/w/other/docs`
+
+#### Scenario: The whole project is offered and covers sibling folders
+
+- **GIVEN** `/w/other` is the root of a Git checkout and the dashboard accepts project grants
+- **WHEN** a read of `/w/other/docs/a.md` is gated, and the operator chooses `Always allow the whole project /w/other` and confirms
+- **THEN** only `/w/other` SHALL be recorded, the call SHALL run, and a later write of `/w/other/src/deep/b.ts` SHALL run without a prompt
+
+#### Scenario: Only the innermost project is offered
+
+- **GIVEN** a Git checkout at `/w/other/lib` inside another at `/w/other`
+- **WHEN** a read of `/w/other/lib/src/a.ts` is gated
+- **THEN** the project option SHALL name `/w/other/lib`, and no option SHALL name `/w/other`
+
+#### Scenario: A linked worktree does not offer the main checkout
+
+- **GIVEN** `/w/wt` is a linked worktree of the repository checked out at `/w/other`
+- **WHEN** a read of `/w/wt/src/a.ts` is gated
+- **THEN** the project option SHALL name `/w/wt`
+
+#### Scenario: A file in the project root gets one always-allow option
+
+- **WHEN** a read of `/w/other/README.md` is gated and `/w/other` is the checkout root
+- **THEN** the prompt SHALL offer `Always allow /w/other` and no separate project option
+
+#### Scenario: A home directory under Git is not offered
+
+- **GIVEN** the user's home directory is a Git checkout
+- **WHEN** a read of `~/notes/a.md` is gated
+- **THEN** the prompt MAY offer `Always allow ~/notes` and SHALL NOT offer the home directory
+
+#### Scenario: An older dashboard does not get the project option
+
+- **GIVEN** the attached dashboard has not announced project grants
+- **WHEN** a read inside another project is gated
+- **THEN** the prompt SHALL offer the same options as before this change
+
+#### Scenario: The server refuses a folder that is not the project
+
+- **WHEN** a bridge asks to save `/w` for the confirmed path `/w/other/docs/a.md`, whose project is `/w/other`
+- **THEN** the server SHALL save nothing
+
+#### Scenario: Cancelling the project confirmation denies
+
+- **WHEN** the operator chooses the project option and cancels the confirmation
+- **THEN** the call SHALL be blocked and no grant SHALL be recorded
+
+#### Scenario: A waiting call uses a grant saved meanwhile
+
+- **GIVEN** a call on `/w/other/src/b.ts` waits behind the prompt for `/w/other/docs/a.md`
+- **WHEN** the operator allows the whole project `/w/other`
+- **THEN** the waiting call SHALL run without a prompt
+
+#### Scenario: Not offered through a forwarded remote dashboard
+
+- **GIVEN** the session reaches a dashboard on another machine through a loopback port forward
+- **WHEN** an out-of-root read is gated
+- **THEN** the prompt SHALL offer only `Allow once` and `Deny`
+
+#### Scenario: Offered for a same-machine dashboard reached by a public URL
+
+- **GIVEN** the session and the dashboard share one machine and the session reaches it through a public tunnel URL
+- **WHEN** a grantable out-of-root read is gated
+- **THEN** the prompt SHALL offer `Always allow <directory>`
+
+#### Scenario: Not offered by a dashboard that cannot prove its store
+
+- **GIVEN** the attached dashboard does not announce which grant store it writes
+- **WHEN** a grantable out-of-root read is gated
+- **THEN** the prompt SHALL offer only `Allow once` and `Deny` and say the answer cannot be remembered
+
+#### Scenario: Not offered without a local dashboard
+
+- **GIVEN** the session is attached to a dashboard on a different machine, or to none
+- **WHEN** an out-of-root read is gated
+- **THEN** the prompt SHALL offer only `Allow once` and `Deny`
+
+#### Scenario: Grant write failure still honours the approval once
+
+- **GIVEN** the operator confirms `Always allow` and the grant cannot be recorded
+- **WHEN** the gate settles
+- **THEN** the call SHALL run once and the operator SHALL be told the grant was not saved
+
+#### Scenario: Not offered for the agent-directory carve-out
+
+- **GIVEN** `PI_CODING_AGENT_DIR` is `/srv/pi-agent`, whose containing directory is grantable
+- **WHEN** the agent reads `/srv/pi-agent/mcp.json`
+- **THEN** the prompt SHALL offer only `Allow once` and `Deny`
