@@ -281,8 +281,11 @@ describe("load processes (X17)", () => {
     await until(() => !load.some(alive), "the load processes to end");
   });
 
-  it("a round in which a load process died does not count as a round under load", async () => {
-    const dir = project([passed, { ...passed, hang: true }]);
+  it.each([
+    ["does not count when its tests passed", passed, 0, /warning: only 0 rounds/],
+    ["still fails the check when a test failed", failed, 1, /a\.test\.ts` failed 1 of 1 rounds/],
+  ])("a round in which a load process died %s", async (_name, outcome, expected, says) => {
+    const dir = project([passed, { ...outcome, hang: true }]);
     const run = stress(dir, [A], { PI_STRESS_ROUNDS: "3" });
     const [first] = await until(() => calls(dir).length === 2 && loadOf(run.pid).length === 2 && loadOf(run.pid), "the load processes");
     process.kill(first, "SIGKILL");
@@ -290,7 +293,7 @@ describe("load processes (X17)", () => {
     fs.writeFileSync(path.join(dir, "go"), "");
     const { code, output } = await run.done;
     expect(output).toMatch(/warning: a load process ended early/);
-    expect(output).toMatch(/warning: only 0 rounds/);
-    expect(code).toBe(0);
+    expect(output).toMatch(says);
+    expect(code).toBe(expected);
   });
 });

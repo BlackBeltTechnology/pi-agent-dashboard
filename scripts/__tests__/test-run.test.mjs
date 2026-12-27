@@ -115,7 +115,8 @@ fs.writeFileSync("ready", "");`,
     expect(fs.existsSync(path.join(dir, "cleaned"))).toBe(true);
   });
 
-  it("a nested run keeps the exit code when its scratch folder cannot be removed", async () => {
+  // Root ignores folder permissions.
+  it.skipIf(process.getuid?.() === 0)("a nested run keeps the exit code when its scratch folder cannot be removed", async () => {
     const dir = tempDir();
     const command = script(
       dir,

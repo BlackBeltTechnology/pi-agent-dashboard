@@ -207,12 +207,13 @@ async function loadedRounds(files, deadline, onStart) {
   while (completed < settings.rounds && Date.now() < deadline) {
     const round = await runRound(`round-${completed + 1}`, files, deadline, onStart);
     if (!round) break;
-    if (!load.complete()) {
-      report("a load process ended early, so the last round was not under full load and does not count", "warning");
-      break;
-    }
-    completed++;
-    for (const file of [...round.failed, ...round.idle]) failures.set(file, failures.get(file) + 1);
+    const missed = [...round.failed, ...round.idle];
+    const fullLoad = load.complete();
+    if (!fullLoad) report("a load process ended early; stopping, because the last round was not under full load", "warning");
+    // Without full load a pass proves nothing, but a failure is still a failure.
+    if (fullLoad || missed.length > 0) completed++;
+    for (const file of missed) failures.set(file, failures.get(file) + 1);
+    if (!fullLoad) break;
   }
   await stopLoad();
   return { completed, failures };
