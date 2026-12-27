@@ -16,7 +16,8 @@ It SHALL run these jobs in parallel:
 - a real-process job over the selected real-process files;
 - a packaging-scenarios job when the selection requires it;
 - a macOS and a Windows pool job over the selector's OS pool, each started only when that pool is non-empty;
-- the existing Docker plugin-load job.
+- the existing Docker plugin-load job;
+- on pull requests, a stress job over the changed unit test files, per the `flaky-test-prevention` capability.
 
 Python quick-tier suites SHALL run inside the unit-test job as selected test files, not as separate jobs.
 
@@ -25,9 +26,10 @@ A shard or job with nothing selected SHALL skip its test steps and succeed.
 An aggregate result job SHALL depend on every job, including the selection job. It SHALL fail in any of these cases:
 - any job failed or was cancelled;
 - the selection job did not succeed;
-- a job that the recorded selection expected to run tests did not succeed.
+- a job that the recorded selection expected to run tests did not succeed;
+- on a pull request, the rerun records or the stress job do not meet the `affected-test-selection` rules, or more than 3 failed test files were excused in total.
 
-It SHALL succeed only when every job the selection expected to run tests succeeded and every other job succeeded or was skipped.
+It SHALL succeed only when none of these cases applies, every job the selection expected to run tests succeeded, and every other job succeeded or was skipped.
 
 The workflow SHALL be triggered by `push` to `develop`, by `pull_request` targeting `develop` (default event types), and by `workflow_dispatch`, which always runs in full mode. Runs for the same pull request SHALL share a concurrency group that cancels superseded runs. Pushes to `develop` SHALL NOT be cancelled.
 
@@ -42,7 +44,7 @@ The workflow SHALL NOT include the standalone-install-smoke matrix. That matrix 
 - **THEN** the CI workflow SHALL run the same jobs, selecting unit tests for the pushed range (`before`..`after`)
 
 #### Scenario: CI failure blocks merge
-- **WHEN** any guard, selected test shard, real-process run, or required packaging-scenario run fails
+- **WHEN** any guard, selected test shard (after its permitted rerun), real-process run, or required packaging-scenario run fails
 - **THEN** the aggregate result job SHALL fail and the workflow SHALL report a failed status check on the PR
 
 #### Scenario: A failed or skipped selection is never green

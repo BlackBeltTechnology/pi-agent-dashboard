@@ -27,7 +27,7 @@ Seams: `machine-load.mjs`, the `test-run.mjs` CLI, the Vitest configs and the wo
 - [x] 1.15 Add to `scripts/__tests__/test-run.test.mjs` · input: the wrapped command starts the runner again · trigger: both end · observable: report and load record of the outer run have the outer content; the inner run printed no wait line. Exemplar: `scripts/__tests__/rerun-failed-tests.test.mjs`. (test-plan #X5)
 - [x] 1.16 Implement `scripts/lib/machine-load.mjs`: parsers, sampler and overload rule. Verify E1 to E4 pass on macOS and in Linux CI.
 - [x] 1.17 Implement `scripts/test-run.mjs` with its watchdog, the recording and the comparison with failed files; no gate yet. Verify E5 to E7 and X1 to X5 pass.
-- [ ] 1.18 Move today's `test` command to `test:suite`, make `test` call the runner with a trailing `--`, and let both Vitest configs read `PI_TEST_REPORT`. Verify E8 and E9 pass, and that `npm test` and `pnpm test` give the same result as before.
+- [x] 1.18 Move today's `test` command to `test:suite`, make `test` call the runner with a trailing `--`, and let both Vitest configs read `PI_TEST_REPORT`. Verify E8 and E9 pass, and that `npm test` and `pnpm test` give the same result as before.
 - [x] 1.19 Run the `ci.yml` unit shards through the runner, upload the load record and set `overwrite: true` on the other uploads. Verify E10 passes and the artifact exists in a real run. If more than 10% of samples in a green shard count as overloaded, raise the Linux limits and record the values in `design.md`.
 
 ## 2. Local gate
@@ -120,7 +120,7 @@ Seam: the instruction files themselves.
 - [x] 6.2 Add `stable-tests` to the root `AGENTS.md` checkpoint table and to the `implement` skill, together with `test:stress`, the gate and `PI_TEST_GATE`. Verify E35 and `node scripts/dox-byte-gate.mjs` pass.
 - [x] 6.3 Update the `ci-troubleshoot` skill: rerun records, load records and the stress job. Verify that its artifact names match `ci.yml`.
 - [x] 6.4 Have DocScribe update `docs/ci.md` and `docs/faq.md`, and record durable design decision 4 there. Verify with `kb_search` that "npm test waits" and "flaky warning on a pull request" find the new text.
-- [ ] 6.5 Run the full suite and `openspec validate prevent-flaky-tests --strict`. Verify both pass.
+- [x] 6.5 Run the full suite and `openspec validate prevent-flaky-tests --strict`. Verify both pass.
 
 ## Workflow follow-up
 
