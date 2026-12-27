@@ -42,7 +42,7 @@ export async function chatEmbedMock() {
           "aria-invalid": invalid ? "true" : undefined,
           value: draft ?? "",
           onChange: (e: { target: { value: string } }) => onDraftChange?.(e.target.value),
-          onKeyDown: (e: { key: string; preventDefault(): void; target: { value: string } }) => {
+          onKeyDown: (e: { key: string; shiftKey: boolean; preventDefault(): void; target: { value: string } }) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               onSend(e.target.value);

@@ -12,7 +12,7 @@ import { Icon } from "../ui/icons.js";
 import { MenuButton, type MenuItem } from "../ui/menu.js";
 import { useToast } from "../ui/toast.js";
 
-export function targetName(t: Target, projects: ProjectInfo[], wsLabel: string): string {
+export function targetName(t: Target, projects: Pick<ProjectInfo, "id" | "name">[], wsLabel: string): string {
   return t === WORKSPACE ? wsLabel : (projects.find((p) => p.id === t)?.name ?? t);
 }
 
