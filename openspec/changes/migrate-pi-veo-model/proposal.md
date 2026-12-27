@@ -1,62 +1,62 @@
 ## Why
 
-`pi-veo render` depends on two things that Google has moved away from:
+`pi-veo render` cannot work as it is today, for two reasons:
 
-- **The models.** Google's video and deprecations pages list `veo-3.1-generate-preview` and `veo-3.1-fast-generate-preview` as shut down on 2026-10-22. They are the only models in `MODEL_ALIASES` (`packages/video-production/src/shots.ts:14-19`). This is **not confirmed by a live call**, which needs the owner's API key. If it is right, rendering already fails today.
-- **The SDK call.** We use `@google/genai` 1.x; the latest is 3.12.0. Since 3.0.0, `generateVideos` throws for Gemini API keys before it sends a request. A version bump alone would therefore break rendering for certain.
+- **The models are gone.** Google's video page says that Veo 3.1 Preview in the Gemini API "was shut down on October 22, 2026". It names all three models, including `veo-3.1-generate-preview` and `veo-3.1-fast-generate-preview`, the only two in `MODEL_ALIASES` (`packages/video-production/src/shots.ts:14-19`). The replacement is `gemini-omni-1.2-flash`. Not yet confirmed by a live call: that needs the owner's API key.
+- **The SDK call is gone.** We call `models.generateVideos` from `@google/genai` 1.52.0. Since 3.0.0 this method throws for Gemini API keys before it sends a request. A version bump alone would break rendering for certain.
 
-The owner split this from `upgrade-ai-sdks` (owner decision 2026-12-27).
-
-This is a scoped stub on purpose. Plan it with `plan-proposal` before implementation. The plan must first confirm the shutdown with one live call, re-check Google's current model and the latest SDK, add the spec deltas and resolve the `Docs:` line.
+The owner split this from `upgrade-ai-sdks` (2026-12-27).
 
 ## What Changes
 
-- Bump `@google/genai` to 3.x in `packages/video-production`.
-- Move rendering from `models.generateVideos` to `interactions.create` with Google's current video model, Gemini Omni Flash (`gemini-omni-1.2-flash`).
-- Adapt model aliases, prompts, CLI flags and the two Veo skills to what the new model supports.
-- Add a test that runs the real SDK with a fake `fetch`. Today's tests inject `clientFactory`, so they would not notice that the call throws.
+- Bump `@google/genai` to `^3.12.0` in `packages/video-production`.
+- Render with `interactions.create` and `gemini-omni-1.2-flash`: send one request per shot, wait until the video file is ready, then download it.
+- **Bill each shot at most once per run.** By default the new SDK repeats a request up to 4 times, even after a lost connection, when the first one may already be billed. We repeat a request only after an HTTP error, which Google does not bill.
+- **BREAKING** `--model`: only `standard` still works as a short name. `fast`, `veo3.1`, `veo-3.1` and all full Veo ids stop with a hint before any request.
+- **BREAKING** `--enhance-prompt` stops with an error. The new model has no such option.
+- New flag `--duration 3-15`. Without it, a shot uses its planned length from `shots/shot_NN.json`, or 8 seconds when there is none.
+- New lower resolution `--resolution 360p` for cheap drafts. It replaces `--model fast`.
+- Negative prompts move into the prompt text, because the new model has no separate field for them.
+- Each prompt now asks for one continuous shot. Without that, the new model likes to cut between several shots inside a clip.
+- `pi-veo plan` shows the length of each clip and the total number of seconds, because Google bills per second. It warns when a clip will be shorter than planned.
+- `--poll` accepts only whole seconds from 1 to 60. It now sets how often we check whether the finished file is ready.
+- Add tests that run the real SDK against a fake server. Today's tests replace the whole client, so they would not notice that the call throws.
+- Update the README, the skills `veo-generator` and `veo-showreel-production-kit`, and the end-user docs.
 
-Evidence so far (spike with a fake `fetch`, and Google's docs):
-
-- 3.12.0 sends `interactions.create` with an image, a prompt and `response_format { type: "video", aspect_ratio, resolution, duration, delivery: "uri" }` to `/v1/interactions`. Google's REST examples use `/v1beta`. Which version serves this model is `unverified`.
-- With `delivery: "uri"` the flow is: create, poll `files.get` until `ACTIVE`, then `files.download`. That fits the existing `VeoClient` interface (`render.ts:43-47`).
-- Negative prompts are not supported and must be merged into the prompt.
-- Aspect ratios are 16:9 and 9:16. Resolutions are 360p, 720p (default), 1080p and 4k; the last two are upscaled.
-- Clips are 3 to 15 seconds, 10 by default. Up to 6 reference images are allowed; we send at most 3.
-- The effect of `seed` on video is `unverified`.
-
-Questions for planning:
-
-- What do the old aliases (`standard`, `fast`, `veo3.1`, `veo-3.1`) do: map to the new model, or fail with a hint?
-- What happens to `seed`, `--enhance-prompt` and other flags the new model may not support?
-- Does the CLI keep the name `pi-veo`?
-- How many paid test renders may the plan use?
+The command name `pi-veo`, the skill names and the "Full Veo prompt" heading in shot files stay. Existing projects and scripts depend on them.
 
 Rejected by the owner: rendering through Google's enterprise platform (needs a Google Cloud project), and retiring `pi-veo render`.
+
+Mockup: skipped, because this changes a command-line tool and has no user interface.
 
 ## Capabilities
 
 ### New Capabilities
 
-TBD during planning.
+None.
 
 ### Modified Capabilities
 
-- `video-production-render`: names `generateVideos`, `negativePrompt`, the Veo aliases and the default model.
-- `video-production-cli` and others: TBD during planning.
+- `video-production-render`: request format, model names, clip length, waiting, retries, download and log.
+- `video-production-cli`: the new `--duration` flag, the removed option and model names, and the plan output.
 
 ## Impact
 
-- Packages: `packages/video-production` (`src/render.ts`, `src/shots.ts`, `src/bin/veo.ts`, tests, README, the skills `veo-generator` and `veo-showreel-production-kit`), `pnpm-lock.yaml`.
-- Users: rendering needs the same Gemini API key. Cost per clip can change; check Google's price list during planning.
-- Not affected: `pi-veo export render` (hands the shots to pi-video-gen).
-- Related: `upgrade-ai-sdks` (evidence in its design.md, "`@google/genai`" and D3).
-- Docs: TBD during planning. `packages/docs-site/src/content/docs/tools/bundled-tools.mdx` mentions Veo.
-- Mockup: TBD during planning (a CLI change, so probably none).
+- Packages: `packages/video-production` (`src/render.ts`, `src/shots.ts`, `src/bin/veo.ts`, tests, `package.json`, README, two skills, three `AGENTS.md` files), the description in `packages/shared/src/recommended-extensions.ts`, `pnpm-lock.yaml`.
+- Users: the same Gemini API key, but its project needs billing, because the new model has no free tier.
+- Cost, from Google's price list in December 2026: about $0.02 per second at 360p, $0.07 at 720p, $0.10 at 1080p, $0.21 at 4K. An 8-second clip at 1080p costs about $0.83.
+- Privacy: Google stores each request and its result, by default for 55 days on the paid tier. The way we fetch videos requires this. The README will say so.
+- Code that imports `render.js` directly: the type of the injectable client changes.
+- Users who send Gemini traffic through a proxy with `GOOGLE_GEMINI_BASE_URL`: rendering now ignores this variable, so that the key goes only to Google.
+- Not affected: `pi-veo export`, `storyboard`, `mux` and `parse`.
+- Related: `upgrade-ai-sdks` and `bump-runtime-security-advisories` also regenerate `pnpm-lock.yaml`.
+- Docs: packages/docs-site/src/content/docs/tools/bundled-tools.mdx
+- Docs: catalog
 
 ## Discipline Skills
 
-- `security-hardening`: the renderer handles the user's API key and downloads files from a URI in the response.
-- `observability-instrumentation`: external call with polling, errors and cost.
-- `stable-tests`: the new test covers a poll loop.
+- `security-hardening`: the renderer handles the user's API key and downloads a file named by the server's response.
+- `observability-instrumentation`: a paid external call that needs clear errors and a log that helps to recover a clip.
+- `stable-tests`: the new tests cover waiting and retries.
+- `doubt-driven-review`: the change breaks options of a published command.
 - `review-code`: before commit.
