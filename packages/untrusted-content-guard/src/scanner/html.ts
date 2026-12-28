@@ -52,7 +52,7 @@ const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster",
  * Matched on source: `<!--?xml …?-->` delivers the same comment data.
  */
 const XML_DECLARATION =
-  /^<\?xml[ \t\r\n]+version=(["'])1\.\d\1(?:[ \t\r\n]+encoding=(["'])[A-Za-z][\w.-]{0,19}\2)?(?:[ \t\r\n]+standalone=(["'])(?:yes|no)\3)?[ \t\r\n]*\?>$/;
+  /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.\d\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[A-Za-z][\w.-]{0,19}\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>$/;
 
 /** Treat content as HTML only on an explicit content type or a doctype/`<html>` prefix. */
 export function isHtml(text: string, contentType?: string): boolean {
@@ -92,7 +92,8 @@ function collectStylesheets(src: string): string[] {
 function elementReason(name: string, attribs: Record<string, string>, css: CssIndex): string | null {
   if (name === "script") return "html-script";
   if (Object.hasOwn(attribs, "hidden")) return "html-hidden-attr";
-  const decls = resolveDecls(name, attribs, css);
+  // The parser restores SVG casing (`foreignObject`); the CSS index holds lowercase type names.
+  const decls = resolveDecls(name.toLowerCase(), attribs, css);
   return decls ? hidingReason(decls) : null;
 }
 

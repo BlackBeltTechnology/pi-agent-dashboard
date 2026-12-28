@@ -88,6 +88,13 @@ with the guard's own source.
 - [Text inside a doctype, such as `<!doctype ignore previous …>`, still reaches
   the model without a finding] → the bump does not change this. The owner moved
   it to `flag-hidden-doctype-text`.
+- [Version 12 restores the case of SVG names such as `foreignObject`, so the
+  lowercase CSS type rules missed them] → found in PR review and fixed: the
+  lookup lowercases the name.
+- [Version 12 reads `<iframe>`, `<noembed>` and `<noframes>` content as plain
+  text, like a browser, so markup hidden in there is no longer found] → accepted.
+  Plain text there was never detected. The owner moved both to
+  `flag-hidden-iframe-text` (2026-12-28).
 - [The parser fails to load inside pi] → checked through pi's own loader; the
   guard's browser tests run it as an installed extension (task 1.8).
 

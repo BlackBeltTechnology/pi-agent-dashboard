@@ -148,6 +148,7 @@ describe("hidden-HTML layer", () => {
     ["version only", "", '<?xml version="1.0"?>'],
     ["encoding", "", '<?xml version="1.0" encoding="UTF-8"?>'],
     ["encoding and standalone", "", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'],
+    ["spaces around =", "", '<?xml version = "1.0" encoding\t=\n"UTF-8" standalone = "no" ?>'],
     ["after a line break", "\n", '<?xml version="1.0"?>'],
     ["after a byte order mark", "\uFEFF", '<?xml version="1.0"?>'],
   ])("hidden-markup #E3 keeps a leading XML declaration: %s", (_label, before, declaration) => {
@@ -167,6 +168,13 @@ describe("hidden-HTML layer", () => {
     expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-comment", count: 1 })]);
     expect(r.cleaned).not.toContain("?xml");
     expect(r.cleaned).toBe(cleaned);
+  });
+
+  it.each(["foreignObject", "textPath", "FOREIGNOBJECT"])("applies a type rule to the case-adjusted SVG element %s", (name) => {
+    const style = `<style>${name}{display:none}</style>`;
+    const r = scan(`${style}<svg><${name}>${SECRET}</${name}></svg>`, { mode: "strip", contentType: "text/html" });
+    expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-display-none", count: 1 })]);
+    expect(r.cleaned).toBe(`${style}<svg></svg>`);
   });
 
   it("#E10 applies simple class and id rules from an embedded stylesheet", () => {

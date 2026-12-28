@@ -76,6 +76,7 @@ The scanner is a pipeline of pure layers that always run in the same order: size
 - **Visible persuasive text cannot be detected deterministically.** The phrase rules are advisory only. Spotlighting lowers the risk, and the **taint gate is the control that actually enforces**.
 - **Taint does not follow files.** If untrusted content is saved to disk and later read with `read` or `bash`, that read does not taint the run, unless you add those tools to `untrustedTools`.
 - After a reset, untrusted text is still in the context. Also, an extension that injects input (for example automation continuations) resets the taint in `run` scope. Use `session` scope where that matters.
+- Text inside `<iframe>`, `<noembed>` and `<noframes>` is not detected, although a browser never shows it.
 - The guard does not compute colour inheritance, the CSS cascade beyond simple selectors, or images.
 - It does not defend against a malicious extension running in the same process.
 
