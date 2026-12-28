@@ -161,10 +161,10 @@
     "@earendil-works/pi-ai": "^1.11.0",
     "@playwright/test": "1.66.1",
     "@types/node": "^26.4.0",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "5.1.2",
     "acorn": "^8.17.0",
     "jiti": "^2.7.0",
-    "jsdom": "^29.0.2",
+    "jsdom": "^31.3.0",
     "jsqr": "^1.4.0",
     "knip": "6.33.0",
     "patch-package": "^8.0.1",
@@ -173,7 +173,7 @@
     "typescript": "^5.8.0",
     "typescript-7": "npm:typescript@7.1.2",
     "vite": "^6.0.0",
-    "vitest": "^4.0.0",
+    "vitest": "5.1.2",
     "yaml": "^2.9.0"
   },
   "peerDependencies": {

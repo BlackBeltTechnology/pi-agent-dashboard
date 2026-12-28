@@ -36,7 +36,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     // CI-only, single, and scoped to this project alone: a real-process test
     // that fails twice still blocks. A retried PASS stays a visible event
-    // rather than a silent one via the JSON report CI uploads: vitest 4 has no
+    // rather than a silent one via the JSON report CI uploads: vitest has no
     // `retryCount` field, but it keeps the failed attempt's error, so the
     // retried-pass signature is `status: passed` + non-empty `failureMessages`
     // (triage recipe in .pi/skills/ci-troubleshoot/SKILL.md).

@@ -2163,7 +2163,7 @@
  "tests/e2e/helpers/__tests__/playwright-config.test.ts": 0.357,
  "packages/document-converter/src/__tests__/pytest-engine.test.ts": 2.789,
  "packages/blender/src/__tests__/mcp-register.test.ts": 0.027,
- "packages/blender/src/__tests__/provision.test.ts": 1.283,
+ "packages/blender/src/__tests__/blender-provision.test.ts": 1.283,
  "packages/blender/src/__tests__/skills.test.ts": 0.029,
  "packages/blender/src/__tests__/jobs.test.ts": 0.36,
  "packages/blender/src/__tests__/packaging.test.ts": 1.607,

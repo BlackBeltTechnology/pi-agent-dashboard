@@ -119,6 +119,26 @@ Checked and not used here: `test.sequential`, nested `vi.mock`,
 browser mode, `plugin-react` Babel options, object-form `manualChunks`. The
 Vitest JSON reports keep their paths, because the configs set `outputFile`.
 
+### Baseline (task 1.1)
+
+Measured on `e412fb0bd`, the commit this branch starts from: Node 26.13.1,
+macOS arm64, 18 cores, machine shared with other work (load 6-9, memory
+pressure 2).
+
+| | Vite 6.4.6, Vitest 4.1.12 |
+|---|---|
+| Client build | 20.71 s |
+| JavaScript on the first page (gzip) | 1,149,959 bytes in 8 files |
+| `npm test` wall time | 2,928 s, parallel phase only |
+| Test files, parallel phase | 4,860 |
+| Test files, real-process phase | 27 |
+
+The parallel phase had 5 failures, so `npm test` never started the
+real-process phase. Four pass alone (`deepen-glossary-skills`,
+`role-bindings-watcher`, `git-floor`, `git-scope`). The fifth,
+`music-production` `pytest-quick-tier`, fails because the local Python venv has
+no `librosa`.
+
 ## Goals / Non-Goals
 
 **Goals**
