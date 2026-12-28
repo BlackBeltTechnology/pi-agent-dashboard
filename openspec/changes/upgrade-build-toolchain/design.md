@@ -260,6 +260,20 @@ A test next to the existing chunk guards follows static imports in
 The client needed no edits for it. If a project fails only because of it, fix
 the test. Do not switch it off globally.
 
+### D10 — jsdom stays on 31.2 until Vitest supports 31.3 (found in task 2.10)
+
+- jsdom 31.3.0 renamed an internal file (`generated/idl/utils.js`) that Vitest
+  5.1.2, the latest release, reads to turn a jsdom `Blob` into a Node one.
+  `URL.createObjectURL(blob)` then throws in every jsdom test; `FormData` and
+  `Request` bodies with a `Blob` take the same path.
+- **Choice:** `jsdom` is `~31.2.0`, the last version with that file. Raise it
+  when a Vitest release reads the new one.
+- **Rejected:** mocking `createObjectURL` in the one test that failed. The
+  other uses would stay broken.
+- Two more Vitest 5 changes reached the repo: the console reporter for agent
+  sessions is now `minimal` (`vitest.report.ts`), and `clearMocks` broke one
+  test that counted calls made in `beforeAll` (`alias-provider`).
+
 ### D9 — Welcome page size (owner decision 2026-12-27)
 
 - The spike sizes are over the blocking ceilings by 0.4-0.9%:

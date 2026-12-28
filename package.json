@@ -164,7 +164,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "acorn": "^8.17.0",
     "jiti": "^2.7.0",
-    "jsdom": "^31.3.0",
+    "jsdom": "~31.2.0",
     "jsqr": "^1.4.0",
     "knip": "6.33.0",
     "patch-package": "^8.0.1",
