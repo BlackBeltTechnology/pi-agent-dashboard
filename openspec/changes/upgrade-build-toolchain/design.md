@@ -211,6 +211,17 @@ Same machine as the baseline, commit after the review fixes.
   - `includeDependenciesRecursively: false`: blank page;
   - the same with `strictExecutionOrder`: 11% larger first page.
 
+- **Known limits** (adversarial review, task 6.6; none occurs in today's build):
+  - Two modules of one package land in one chunk, so code between their imports
+    runs later than in the source. This is normal for chunk groups; packages with
+    import-time side effects do not belong in a group.
+  - A new library that is imported through a package of a higher group, such as
+    `wouter`, is taken by that group and becomes eager. Only the first-page cap
+    sees that, and only above its headroom of 19 kB. Check the landing graph
+    when you add a lazy library.
+  - `chunk-graph.test.ts` does not follow imports between `assets/` and `host/`.
+    A one-time check of both directories found no cycle.
+
 ### D3 (durable) — Check the built client in a browser
 
 - **Choice:** `packages/client/scripts/boot-check.mjs` serves `dist/` on a free

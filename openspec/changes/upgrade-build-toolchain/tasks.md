@@ -68,8 +68,8 @@ Part of the second commit.
 - [ ] 6.2 Dispatch `ci-e2e-browser.yml`, `ci-e2e-electron.yml`, `ci-electron.yml`, `ci-smoke.yml` and `nightly-tests.yml` on the change branch. Verify: every run ends in `success`, including the Windows and Linux legs; put the links in the pull request
 - [ ] 6.3 On the pull request, check the `stress` job and the four rerun records from `prevent-flaky-tests`. The `stress` job has no Chromium, so it skips the four browser cases of `boot-check.test.ts`; run `npm run test:stress -- packages/client/src/__tests__/boot-check.test.ts` locally with Chromium installed. Verify: `stress` ran the changed test files, every record is complete, and the local run passes with all five cases executed and none skipped
 - [ ] 6.4 With the change committed, run the existing `qa/tests/15-omit-dev-build.sh` on Node 26. It clones the current commit and runs `npm install --omit=dev` at the repo root, with and without `engine-strict`, as `pi install git:` does. Verify: all three arms pass and none is skipped
-- [ ] 6.5 Compare build time, first-page size and suite time with 1.1. Verify: the numbers are in design.md, and the first page is not larger
-- [ ] 6.6 Review the chunk rules with the `doubt-driven-review` skill and the whole diff with `review-code`. Verify: every finding is fixed or recorded
+- [x] 6.5 Compare build time, first-page size and suite time with 1.1. Verify: the numbers are in design.md, and the first page is not larger
+- [x] 6.6 Review the chunk rules with the `doubt-driven-review` skill and the whole diff with `review-code`. Verify: every finding is fixed or recorded
 - [ ] 6.7 Manual, after merge: on an iPhone or iPad with iOS 16.4 or later, open the dashboard through a tunnel, then a chat, a text file in the editor, a diff and a formula. Compare with the previous release (test-plan: manual-only) #M1. Verify: note the device, the iOS version and the result in the pull request
 
 ## 7. Docs and closeout
