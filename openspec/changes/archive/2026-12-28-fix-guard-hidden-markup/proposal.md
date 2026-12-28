@@ -57,6 +57,8 @@ None.
   - `packages/untrusted-content-guard/package.json`, `README.md` and
     `src/scanner/html.ts`
   - `packages/untrusted-content-guard/src/__tests__/scanner.test.ts`
+  - `tests/e2e/untrusted-content-guard.spec.ts`: selector only. The guard's
+    prompt has offered "Allow once" instead of "Yes" since 296f7e3eb
   - `pnpm-lock.yaml` and the `AGENTS.md` rows of the touched files
 - Users: `block` mode can refuse a page that passed before, if the page holds
   such markup. 20 live pages showed no difference.

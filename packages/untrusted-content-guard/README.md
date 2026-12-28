@@ -65,7 +65,7 @@ The scanner is a pipeline of pure layers that always run in the same order: size
 | Size cap | Hiding a payload past a scan limit | Content over 2 MiB is truncated before scanning: `oversize_truncated`. Nothing reaches the model unscanned. | — |
 | Unicode | Invisible text: ASCII smuggled in tag characters, zero-width splits (`pay` + U+200B + `pal`), BIDI reordering (Trojan Source) | Zero-width chars; tags U+E0000–E007F; two or more variation selectors in a row, or one on a non-emoji base; BIDI embed, override and isolate controls in text with no RTL script | ZWJ/ZWNJ in emoji sequences and Brahmic/Arabic clusters; ZWSP next to Thai, Lao, Khmer, Myanmar or CJK; LRM/RLM. BIDI controls in RTL text are reported low and kept. |
 | ANSI | Terminal escapes that hide or rewrite text | CSI/OSC/ESC sequences | — |
-| HTML | Text a human never sees | `display:none`, `visibility:hidden`, `font-size:0`, `opacity:0`, text colour equal to background colour on the same element, off-screen absolute positioning, the `hidden` attribute, `<script>` contents, comments. Styles come from inline `style` and from `<style>` rules with a single type, `.class` or `#id` selector. | Rules with more complex selectors that hide text are reported low (`unresolved_css`) and not applied. |
+| HTML | Text a human never sees | `display:none`, `visibility:hidden`, `font-size:0`, `opacity:0`, text colour equal to background colour on the same element, off-screen absolute positioning, the `hidden` attribute, `<script>` contents, comments. Unknown declarations (`<!foo …>`) and processing instructions (`<?foo …?>`) count as comments; an XML declaration at the start of the page is kept. Styles come from inline `style` and from `<style>` rules with a single type, `.class` or `#id` selector. | Rules with more complex selectors that hide text are reported low (`unresolved_css`) and not applied. |
 | URL | Exfiltration and lookalikes | `data:` URLs (strip/block replace them with `[data-url removed: <mime>, <n> bytes]`) | Images with a query string pointing to a host not in `allowHosts` (`tracking-image`). Mixed-script link text or domains (`confusable`). Both are reported low and never removed. |
 | Phrases | Visible "ignore previous instructions" text | — | A small, versioned list (v1), reported low only |
 
@@ -76,6 +76,7 @@ The scanner is a pipeline of pure layers that always run in the same order: size
 - **Visible persuasive text cannot be detected deterministically.** The phrase rules are advisory only. Spotlighting lowers the risk, and the **taint gate is the control that actually enforces**.
 - **Taint does not follow files.** If untrusted content is saved to disk and later read with `read` or `bash`, that read does not taint the run, unless you add those tools to `untrustedTools`.
 - After a reset, untrusted text is still in the context. Also, an extension that injects input (for example automation continuations) resets the taint in `run` scope. Use `session` scope where that matters.
+- Text inside `<iframe>`, `<noembed>` and `<noframes>` is not detected, although a browser never shows it.
 - The guard does not compute colour inheritance, the CSS cascade beyond simple selectors, or images.
 - It does not defend against a malicious extension running in the same process.
 

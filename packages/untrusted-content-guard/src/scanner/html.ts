@@ -10,6 +10,9 @@
  *      re-escaping `&`, `<`, `>`.
  *   3. a URL-bearing attribute whose DECODED value is a `data:` URL → only that
  *      value's source range is replaced by a quoted placeholder.
+ * Comments include everything a browser turns into one: unknown declarations
+ * (`<!foo …>`), processing instructions (`<?foo …?>`) and `</ …>`. Only a strict
+ * XML declaration at the very start of the document is kept.
  * Every other byte stays identical. URL checks (data:, tracking images,
  * confusables) run here on decoded attributes, decoded `<a>` text and each
  * decoded text node — never on the serialized document (design D1 amendment).
@@ -43,6 +46,13 @@ const ANCHOR_TEXT_MAX = 1000;
 const NEEDS_TEXT_SCAN = /[^\x00-\x1a\x1c-\x7f]|data:|\]\(|<img/i;
 /** Attributes whose (decoded) value is a URL. */
 const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "background", "cite", "data", "xlink:href"]);
+
+/**
+ * A whole XML declaration, delimiters included, with short restricted values.
+ * Matched on source: `<!--?xml …?-->` delivers the same comment data.
+ */
+const XML_DECLARATION =
+  /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.\d\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[A-Za-z][\w.-]{0,19}\2)?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?[ \t\r\n]*\?>$/;
 
 /** Treat content as HTML only on an explicit content type or a doctype/`<html>` prefix. */
 export function isHtml(text: string, contentType?: string): boolean {
@@ -82,7 +92,8 @@ function collectStylesheets(src: string): string[] {
 function elementReason(name: string, attribs: Record<string, string>, css: CssIndex): string | null {
   if (name === "script") return "html-script";
   if (Object.hasOwn(attribs, "hidden")) return "html-hidden-attr";
-  const decls = resolveDecls(name, attribs, css);
+  // The parser restores SVG casing (`foreignObject`); the CSS index holds lowercase type names.
+  const decls = resolveDecls(name.toLowerCase(), attribs, css);
   return decls ? hidingReason(decls) : null;
 }
 
@@ -207,6 +218,7 @@ export function htmlLayer(
 ): string {
   const css = buildCssIndex(collectStylesheets(src), findings);
   const rtl = hasRtl(src);
+  const contentStart = src.search(/\S/); // `\s` includes the byte order mark
   const edits: Edit[] = [];
   const stack: OpenElement[] = [];
   let hidden: HiddenElement | null = null;
@@ -283,7 +295,10 @@ export function htmlLayer(
           noteHidden(hidden, data); // a comment inside a hidden element is hidden content
           return;
         }
-        edits.push({ start: parser.startIndex, end: parser.endIndex + 1, text: "" });
+        const start = parser.startIndex;
+        const end = parser.endIndex + 1;
+        if (start === contentStart && XML_DECLARATION.test(src.slice(start, end))) return;
+        edits.push({ start, end, text: "" });
         findings.add("html-comment", "high", data);
       },
       onprocessinginstruction() {

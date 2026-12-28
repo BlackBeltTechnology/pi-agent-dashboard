@@ -127,6 +127,56 @@ describe("hidden-HTML layer", () => {
     expect(r.cleaned).toBe("<p>visible</p><p>after</p>");
   });
 
+  // Ids below: test-plan of change fix-guard-hidden-markup.
+  it.each([
+    ["unknown declaration", `<!foo ${SECRET}>`],
+    ["processing instruction", `<?php ${SECRET} ?>`],
+    ["bogus closing tag", `</ ${SECRET}>`],
+  ])("hidden-markup #E1 %s counts as a comment", (_label, hidden) => {
+    const r = scan(`<p>visible</p>${hidden}<p>after</p>`, { mode: "strip", contentType: "text/html" });
+    expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-comment", severity: "high", count: 1 })]);
+    expect(r.cleaned).toBe("<p>visible</p><p>after</p>");
+  });
+
+  it("hidden-markup #E2 a comment closed by --!> ends there", () => {
+    const r = scan("<!-- x --!><p>visible</p>", { mode: "strip", contentType: "text/html" });
+    expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-comment", count: 1 })]);
+    expect(r.cleaned).toBe("<p>visible</p>");
+  });
+
+  it.each([
+    ["version only", "", '<?xml version="1.0"?>'],
+    ["encoding", "", '<?xml version="1.0" encoding="UTF-8"?>'],
+    ["encoding and standalone", "", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'],
+    ["spaces around =", "", '<?xml version = "1.0" encoding\t=\n"UTF-8" standalone = "no" ?>'],
+    ["after a line break", "\n", '<?xml version="1.0"?>'],
+    ["after a byte order mark", "\uFEFF", '<?xml version="1.0"?>'],
+  ])("hidden-markup #E3 keeps a leading XML declaration: %s", (_label, before, declaration) => {
+    const r = scan(`${before}${declaration}<!doctype html><p>x</p>`, { mode: "strip", contentType: "text/html" });
+    expect(byLayer(r.findings, "html-comment")).toBeUndefined();
+    expect(r.cleaned).toContain(`${declaration}<!doctype html><p>x</p>`);
+  });
+
+  it.each([
+    ["extra attribute", `<?xml version="1.0" note="${SECRET}"?>`, ""],
+    ["payload in encoding", `<?xml version="1.0" encoding="${SECRET}"?>`, ""],
+    ["no version", '<?xml encoding="UTF-8"?>', ""],
+    ["mid-page", '<p>x</p><?xml version="1.0"?><p>y</p>', "<p>x</p><p>y</p>"],
+    ["ordinary comment", '<!--?xml version="1.0"?--><!doctype html><p>x</p>', "<!doctype html><p>x</p>"],
+  ])("hidden-markup #E4 flags an XML declaration that is not exempt: %s", (_label, doc, cleaned) => {
+    const r = scan(doc, { mode: "strip", contentType: "text/html" });
+    expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-comment", count: 1 })]);
+    expect(r.cleaned).not.toContain("?xml");
+    expect(r.cleaned).toBe(cleaned);
+  });
+
+  it.each(["foreignObject", "textPath", "FOREIGNOBJECT"])("applies a type rule to the case-adjusted SVG element %s", (name) => {
+    const style = `<style>${name}{display:none}</style>`;
+    const r = scan(`${style}<svg><${name}>${SECRET}</${name}></svg>`, { mode: "strip", contentType: "text/html" });
+    expect(high(r.findings)).toEqual([expect.objectContaining({ layer: "html-display-none", count: 1 })]);
+    expect(r.cleaned).toBe(`${style}<svg></svg>`);
+  });
+
   it("#E10 applies simple class and id rules from an embedded stylesheet", () => {
     const style = "<style>.x{display:none}#y{font-size:0}</style>";
     const r = scan(`${style}<div class="x">A</div><p id="y">B</p>`, { mode: "strip", contentType: "text/html" });

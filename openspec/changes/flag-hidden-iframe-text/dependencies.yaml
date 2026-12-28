@@ -1,0 +1,7 @@
+blocked_by:
+  - change: fix-guard-hidden-markup
+    reason: the gap for markup inside iframes comes with its htmlparser2 12
+not_blocked_by: []
+related:
+  - change: flag-hidden-doctype-text
+    reason: edits the same handlers in packages/untrusted-content-guard/src/scanner/html.ts
