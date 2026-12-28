@@ -274,6 +274,31 @@ the test. Do not switch it off globally.
   sessions is now `minimal` (`vitest.report.ts`), and `clearMocks` broke one
   test that counted calls made in `beforeAll` (`alias-provider`).
 
+### D11 (durable) — Default imports of CommonJS packages (found in task 6.2)
+
+- Vite 8 follows Node's rule: in a `"type": "module"` package, the default
+  import of a CommonJS file is the whole `module.exports`. Vite 6 returned its
+  `default` property when `__esModule` was set.
+- Ten files had `import Icon from "@mdi/react"`. In the built client React got
+  an object and crashed the shell (error #130) as soon as a queued prompt, the
+  Plugins page, a workspace header or a grammar panel appeared.
+- Type checks, 75,000 unit tests and the boot check all passed: Vitest applies
+  its own interop, and none of these parts is on the first page. The browser
+  suite found it.
+- **Choice:** use the named import `{ Icon }`, which works under both rules. A
+  Biome rule (`noRestrictedImports`) now rejects the default import.
+- Every other CommonJS default import in the built client was checked: `dayjs`,
+  its plugins, `fastdom` and `qrcode` do not set `__esModule`, so nothing
+  changes for them.
+- **Rejected:** `legacy.inconsistentCjsInterop`. It hides the problem and is
+  meant to go away.
+
+### D12 — The JSON test report goes through a file (found in task 6.2)
+
+Vitest 5 no longer prints the JSON report; it writes `.vitest/json/output.json`
+unless `outputFile` is set. Two helpers read it from the output and now use
+`scripts/__tests__/helpers/vitest-json.mjs`.
+
 ### D9 — Welcome page size (owner decision 2026-12-27)
 
 - The spike sizes are over the blocking ceilings by 0.4-0.9%:
