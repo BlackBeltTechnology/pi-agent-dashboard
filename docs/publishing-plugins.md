@@ -326,6 +326,7 @@ export default dashboardClientViteConfig({
 Options: `root`, `entry` (→ `<outDir>/index.js`), `lazyModules` (name → source, each → `<outDir>/<name>.js`), `outDir` (default `dist/client`), `styles` (`false` = none; `{sources}` = Tailwind scan dirs), `vite` (deep-merged extra config).
 
 - Preset needs Vite 8.4 or later (`vite` peer `^8.4.0`). See change: upgrade-build-toolchain.
+- CommonJS default-import trap (Vite 8, Node rule): in `"type": "module"` package, default import of a CommonJS file = whole `module.exports`, not its `default`. Named import when package exports one (e.g. `import { Icon } from "@mdi/react"`); wrong default import passes type check + Vitest, crashes built client. See change: upgrade-build-toolchain (D11).
 - Extra `vite` options in `vite` field use `rolldownOptions` / `oxc`, not `rollupOptions` / `esbuild`.
 - Never set `rolldownOptions.external` for host modules. Preset externalizes host modules with `esmExternalRequirePlugin` (turns CommonJS `require` into import); with both set the `require` stays in bundle and throws in browser.
 - Already-built plugin bundles are plain ES modules and keep working.
