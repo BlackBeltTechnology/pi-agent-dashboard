@@ -65,6 +65,7 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `fixtures/mutation-journal-child.mjs` | Child-process fixture for the mutation-journal crash-safety tests. → see `fixtures/mutation-journal-child.mjs.AGENTS.md` |
 | `fixtures/npm-view-stub.mjs` | Gate CLI npm-view stub. → see `fixtures/npm-view-stub.mjs.AGENTS.md` |
 | `helpers/ensure-dashboard-harness.mjs` | `makeCtx()` sandbox for the bootstrap tests: temp HOME, logging stub executables, fixture/pid helpers, async `run()`. |
+| `helpers/vitest-json.mjs` | `vitestJson(args, env)`: child `vitest run --reporter=json` through `--outputFile` (Vitest 5 prints no JSON) → `{ status, report }`. See change: upgrade-build-toolchain. |
 | `helpers/build-test-index.mjs` | `buildIndex()` builds the affected-test index of the real tree in a child node; returns `{ index, wallMs }`. See change: migrate-budget-assertions. `buildIndex(root)` takes a fixture root. See change: upgrade-build-toolchain. |
 | `helpers/client-run.mjs` | Client isolate gate runner: `REPO_ROOT`, `config`, `adopted`, `ISOLATED_BASELINE_MS`, `childEnv` (drops lane var, `CI: ""`), `runClient`. See change: migrate-budget-assertions. |
 | `helpers/coverage-report-run.mjs` | Shared constants + `runCoverage` for live `test:coverage` scenarios (blocking + budget copy). See change: migrate-budget-assertions. |
