@@ -533,7 +533,6 @@
     "context-manager-session-index": "unified-memory",
     "context-manager-web-and-codemode": "unified-memory",
     "context-manager-plugin-cutover": "unified-memory",
-    "upgrade-typescript-7": "upgrade-wave-1",
     "upgrade-media-libs": "dependency-upgrades",
     "upgrade-server-libs": "dependency-upgrades",
     "upgrade-ai-sdks": "dependency-upgrades",
@@ -599,7 +598,6 @@
     ],
     "dependency-upgrades": [
       "fix-guard-hidden-markup",
-      "upgrade-typescript-7",
       "refresh-docker-ci-pins",
       "bump-runtime-security-advisories",
       "migrate-ts-api-consumers",
@@ -618,7 +616,6 @@
     ],
     "upgrade-wave-1": [
       "fix-guard-hidden-markup",
-      "upgrade-typescript-7",
       "fix-acp-config-option-id"
     ]
   }
