@@ -14,7 +14,7 @@
 - [x] 2.8 Update version-specific comments in `vitest.config.ts` and add `.vitest/` to `.gitignore`. Verify: `git grep -n 'vitest 4' vitest.config.ts` returns nothing
 - [x] 2.9 L1 in a new `scripts/__tests__/vitest-retry-record.test.mjs` (exemplar `scripts/__tests__/vitest-outside-errors.test.mjs`, which already starts the installed Vitest on a fixture). Input: a fixture file with one test that fails on its first attempt and one that passes, `retry: 1`. Trigger: a child Vitest run with the JSON reporter. Observable: the run passes; the first test has `status: passed` and one `failureMessages` entry, the second has none; the `jq` filter in `docs/code-quality.md` selects only the first. Seam: child Vitest run (test-plan #E6). Verify: the test passes, and fails with `retry: 0`
 - [x] 2.10 Run the full suite. Fix tests at their cause; keep the `clearMocks` default (design D8). Verify: `npm test` passes and its wall time is at most 10% above 1.1
-- [ ] 2.11 Run `npm run test:coverage`. Verify: the report covers the same source files as before the bump, including files no test loads
+- [x] 2.11 Run `npm run test:coverage`. Verify: the report covers the same source files as before the bump, including files no test loads
 
 ## 3. Vite 8 and plugin-react 6 (second commit)
 

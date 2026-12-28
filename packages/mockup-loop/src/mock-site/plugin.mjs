@@ -129,7 +129,7 @@ export function isLanSafeVite(version) {
 }
 
 /** An absolute path as a glob that matches only it: Vite 7+ reads every `optimizeDeps.entries` item as a glob. @param {string} p */
-const literalGlob = (p) => p.replace(/\\/g, "/").replace(/[()[\]{}*?!|]/g, "\\$&");
+const literalGlob = (p) => p.split(path.sep).join("/").replace(/[\\()[\]{}*?!|]/g, "\\$&");
 
 export function mockSite(options) {
   const projectRoot = path.resolve(options.projectRoot);
