@@ -5,7 +5,7 @@
 - Date: 2026-12-28, after the refresh, the overrides and the pin bumps.
 - Command: `pnpm audit --json` (full tree). Snapshot: `advisory-audit-snapshot.json` beside this file.
 - 70 audit entries, 69 GHSA ids: 5 critical, 32 high, 30 moderate, 2 low. The full audit before the change listed 10 critical, 99 high, 105 moderate and 25 low.
-- No critical or high advisory in the pnpm tree is reachable at runtime. The npm channel keeps one (last section).
+- No critical or high advisory in the pnpm tree is reachable at runtime. The npm channel keeps one package, `cross-spawn` 7.0.6 with three GHSAs (last section).
 - Checker: `node scripts/check-advisory-triage.mjs --snapshot <this dir>/advisory-audit-snapshot.json --triage <this dir>/advisory-triage.md --xlsx`.
 - The path column shows the shortest path per vulnerable version. `(+N more)` counts the other paths in the snapshot. A GHSA shared by several copies has one row, classed by its most exposed copy.
 

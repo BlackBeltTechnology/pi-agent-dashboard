@@ -65,8 +65,10 @@ they ship together.
     leave the lockfile)
   - root and `docs-site` `@playwright/test` 1.62.1 → 1.66.1 (explicit, per
     `playwright-e2e-qa`)
-  - `@biomejs/biome` 2.5.11 → 2.6.12
+  - `@biomejs/biome` stays at 2.5.11 and `knip` is pinned to 6.33.0: newer versions
+    add findings in untouched files (outcome, design D3)
   - `@tanstack/react-virtual` 3.14.10 → 3.15.4
+- Add `semver` to the `frontend-mockup-loop` devDependencies for its peer-range test.
 - Not edited:
   - `@napi-rs/keyring`: `verify-release-deps.mjs` pins 2.1.2 literally.
   - Caret-ranged packages (`@types/mailparser`, `@git-diff-view/*`,
@@ -155,7 +157,7 @@ sets `skip_specs: true`. The `playwright-e2e-qa` pin requirement is kept
   - The `@modelcontextprotocol/sdk` override removes an unused optional peer of
     `@google/genai` from the lockfile. Fastify patch
   releases have changed hook and route-matching edge cases before. Biome
-  2.6 may add lint findings, which the quality ratchet must absorb.
+  2.6 added lint findings, so it is not bumped here (design D3).
 - Verification:
   - full vitest suite
   - the CI build-warning gate
