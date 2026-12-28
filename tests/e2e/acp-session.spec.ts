@@ -11,6 +11,7 @@ import { sendPrompt } from "./helpers/index.js";
  * reducer and rendering are all real.
  *
  * See change: add-acp-session-driver (tasks 7.51, 7.56, 7.71).
+ * Model switch: fix-acp-config-option-id (test-plan #F1).
  */
 test.describe("ACP session (non-durable host)", () => {
   test("spawns via the picker, shows the driver chip and streams a turn", async ({ page }) => {
@@ -25,6 +26,20 @@ test.describe("ACP session (non-durable host)", () => {
     await expect(page.getByText("Read src/a.ts").first()).toBeVisible();
     // The turn settled: the user can send again.
     await expect(page.getByTestId("send-button").first()).toBeVisible();
+  });
+
+  test("the model chip shows the agent's options and converges after a switch", async ({ page }) => {
+    await spawnAcpSession(page, "qmt");
+    const chip = page.getByTestId("model-selector-button").first();
+    await expect(chip).toContainText("GPT-5", { timeout: 30_000 });
+    await expect(chip).toHaveAccessibleName(/thinking low/);
+
+    await chip.click();
+    await page.getByTestId("model-dropdown").getByTestId("model-row").filter({ hasText: "anthropic/claude" }).click();
+
+    // The id alone also shows while the change is pending; name + title only once the agent confirmed it.
+    const confirmed = chip.locator('[title="acp:qmt/anthropic/claude"]');
+    await expect(confirmed).toHaveText("Claude", { timeout: 15_000 });
   });
 
   test("pi-only controls are not offered on an ACP session", async ({ page }) => {

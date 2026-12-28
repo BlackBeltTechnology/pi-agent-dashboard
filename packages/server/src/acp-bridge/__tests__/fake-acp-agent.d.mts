@@ -13,6 +13,7 @@ export interface FakeAgentKnobs {
   permission?: boolean;
   initializeVersion?: number;
   acceptedMessageId?: string;
+  configReply?: "notification" | "response";
 }
 
 export function runFakeAgent(opts: {

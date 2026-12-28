@@ -150,7 +150,22 @@ describe("fake ACP agent", () => {
     h.send({ id: 8, method: "nope/nope", params: {} });
     await h.waitFor(() => h.parsed().some((m) => m.id === 8));
     const cfg = updates(h.parsed()).find((u) => u.sessionUpdate === "config_option_update");
-    expect(cfg.configOptions.find((o: Msg) => o.configId === "model").currentValue).toBe("anthropic/claude");
+    expect(cfg.configOptions.find((o: Msg) => o.id === "model").currentValue).toBe("anthropic/claude");
+    expect(h.parsed().find((m) => m.id === 7)!.result.configOptions).toEqual([]);
     expect(h.parsed().find((m) => m.id === 8)!.error.code).toBe(-32601);
+  });
+
+  // See change: fix-acp-config-option-id.
+  it("configReply response: the option list comes in the response only and keeps earlier values", async () => {
+    const h = harness(1, { configReply: "response" });
+    const set = (id: number, configId: string, value: string) =>
+      h.send({ id, method: "session/set_config_option", params: { sessionId: "s", configId, value } });
+    set(7, "model", "anthropic/claude");
+    set(8, "thought_level", "high");
+    await h.waitFor(() => h.parsed().some((m) => m.id === 8));
+    const values = (id: number) => h.parsed().find((m) => m.id === id)!.result.configOptions.map((o: Msg) => [o.id, o.currentValue]);
+    expect(values(7)).toEqual([["model", "anthropic/claude"], ["thought_level", "low"]]);
+    expect(values(8)).toEqual([["model", "anthropic/claude"], ["thought_level", "high"]]);
+    expect(updates(h.parsed())).toEqual([]);
   });
 });

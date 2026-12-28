@@ -22,7 +22,7 @@
     "sessionId": "sess_synthetic_1",
     "configOptions": [
       {
-        "configId": "model",
+        "id": "model",
         "name": "Model",
         "category": "model",
         "type": "select",
@@ -39,7 +39,7 @@
         ]
       },
       {
-        "configId": "thought_level",
+        "id": "thought_level",
         "name": "Thinking",
         "category": "thought_level",
         "type": "select",
