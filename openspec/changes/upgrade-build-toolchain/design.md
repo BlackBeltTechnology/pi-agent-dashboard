@@ -139,6 +139,23 @@ real-process phase. Four pass alone (`deepen-glossary-skills`,
 `music-production` `pytest-quick-tier`, fails because the local Python venv has
 no `librosa`.
 
+### Results (tasks 4.9, 6.5)
+
+Same machine as the baseline, commit after the review fixes.
+
+| | Vite 6, Vitest 4 | Vite 8, Vitest 5 |
+|---|---|---|
+| Client build | 20.71 s | 1.2-2.4 s |
+| JavaScript on the first page (gzip) | 1,149,959 bytes in 8 files | 1,130,677 bytes in 7 files |
+| Everything the landing page downloads | 1,190,119 bytes | 1,167,861 bytes |
+| `npm test`, parallel phase, clean temp directory | 1,103 s | 1,048 s |
+
+- The first baseline (2,928 s) was slowed by a temp directory with 475,000
+  entries; both numbers above use an empty one.
+- `boot-check.mjs --browser webkit` exits 0: all three cases pass.
+- With `includeDependenciesRecursively: false`, which left the page blank in the
+  spike, the boot check exits 1 with `n is not a function`.
+
 ## Goals / Non-Goals
 
 **Goals**
@@ -268,6 +285,8 @@ the test. Do not switch it off globally.
   `Request` bodies with a `Blob` take the same path.
 - **Choice:** `jsdom` is `~31.2.0`, the last version with that file. Raise it
   when a Vitest release reads the new one.
+- A pnpm override (`vitest>jsdom`) gives the same version to packages that do
+  not declare jsdom; as Vitest's optional peer they would get the newest one.
 - **Rejected:** mocking `createObjectURL` in the one test that failed. The
   other uses would stay broken.
 - Two more Vitest 5 changes reached the repo: the console reporter for agent
@@ -298,6 +317,18 @@ the test. Do not switch it off globally.
 Vitest 5 no longer prints the JSON report; it writes `.vitest/json/output.json`
 unless `outputFile` is set. Two helpers read it from the output and now use
 `scripts/__tests__/helpers/vitest-json.mjs`.
+
+### D13 — The smoke test forces its tarball upgrade (found in task 6.2)
+
+- `_smoke.yml` installs 85 tarballs as direct dependencies over release 0.9.0.
+  npm then checks the new `vite ^8.4.0` peer of `dashboard-plugin-runtime`
+  against old packages it has not replaced yet, and stops with `ERESOLVE`.
+- What users run was tested against a local registry with these tarballs:
+  upgrading `pi-agent-dashboard`, alone or with `pi-dashboard-server`, from
+  0.9.0 and 0.12.1, locally and globally. All succeed.
+- **Choice:** `npm install --force` in that one step. The result has one copy
+  of the runtime, Vite 8.4.6 and no invalid dependency.
+- **Rejected:** an optional peer. npm reports the same conflict.
 
 ### D9 — Welcome page size (owner decision 2026-12-27)
 

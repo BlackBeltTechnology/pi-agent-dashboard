@@ -18,10 +18,8 @@ const SHELL = '<div data-testid="header-app-bar">Dashboard</div>';
 
 // `npm test` runs with a throwaway HOME, where Playwright finds no browser: point it at the account's real cache.
 // Playwright reads the variable when it loads, hence the late import.
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(
-  os.userInfo().homedir,
-  process.platform === "darwin" ? "Library/Caches/ms-playwright" : ".cache/ms-playwright",
-);
+const CACHES: Partial<Record<NodeJS.Platform, string>> = { darwin: "Library/Caches", win32: "AppData/Local" };
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(os.userInfo().homedir, CACHES[process.platform] ?? ".cache", "ms-playwright");
 const { chromium } = await import("@playwright/test");
 const hasChromium = await chromium.launch().then(
   (browser) => browser.close().then(() => true),
@@ -58,8 +56,9 @@ function bootCheck(dist: string, env: Record<string, string> = {}): Promise<{ co
   });
 }
 
+/** Browser processes of the run that are still alive. Windows has no `ps`; the check runs on the other systems. */
 const leftovers = (dist: string): string[] =>
-  execFileSync("ps", ["-axww", "-o", "command="], { encoding: "utf8" }).split("\n").filter((line) => line.includes(dist));
+  process.platform === "win32" ? [] : execFileSync("ps", ["-axww", "-o", "command="], { encoding: "utf8" }).split("\n").filter((line) => line.includes(dist));
 
 describe("boot-check.mjs on broken builds (#X1)", () => {
   it.skipIf(!hasChromium).each([

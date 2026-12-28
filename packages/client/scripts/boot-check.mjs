@@ -200,8 +200,8 @@ try {
 } catch (error) {
   problems = [error.message];
 } finally {
-  await browser?.close();
-  await server?.app.close();
+  // Both, whatever happens to the first: an open listener would keep a failing check alive.
+  await Promise.allSettled([browser?.close(), server?.app.close()]);
 }
 for (const problem of problems) console.error(`boot-check: ${problem}`);
 process.exit(problems.length > 0 ? 1 : 0);
