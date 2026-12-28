@@ -63,6 +63,9 @@ export const REAL_PROCESS_TESTS: readonly string[] = [
   "src/__tests__/shutdown-terminates-any-strategy.test.ts",
   // loader — spawns node with the real jiti-register loader to exercise jsdom/DOMPurify loading.
   "src/lib/__tests__/purify-jiti.test.ts",
+  // loader — #X1 parses a hostile `.eml` in a real node child and kills it on a hang.
+  // See change: bump-runtime-security-advisories.
+  "src/lib/__tests__/eml.test.ts",
   // keeper — real keeper + SIGTERM-trapping mock-pi, observed via the process table.
   "src/rpc-keeper/__tests__/keeper-shutdown-kills-pi.test.ts",
   // keeper — real keeper + mock-pi; E5 polls the rotated child log file.

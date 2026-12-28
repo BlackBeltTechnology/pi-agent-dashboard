@@ -27,7 +27,7 @@ export type MethodClass =
 /** Domains whose every method must be classified. */
 export const CLASSIFIED_DOMAINS: readonly string[] = ["Browser", "Target", "Storage", "Tethering", "SystemInfo", "Extensions"];
 
-/** Every command of `CLASSIFIED_DOMAINS` in playwright-core 1.62.1's protocol. */
+/** Every command of `CLASSIFIED_DOMAINS` in playwright-core 1.66.1's protocol. */
 export const METHOD_CLASSIFICATION: Readonly<Record<string, MethodClass>> = {
   // ── Browser ──
   "Browser.setPermission": "denied",
@@ -48,8 +48,9 @@ export const METHOD_CLASSIFICATION: Readonly<Record<string, MethodClass>> = {
   "Browser.setContentsSize": "allowed",
   "Browser.setDockTile": "denied",
   "Browser.executeBrowserCommand": "denied",
-  "Browser.addPrivacySandboxEnrollmentOverride": "denied",
-  "Browser.addPrivacySandboxCoordinatorKeyConfig": "denied",
+  "Browser.addMockCamera": "denied",
+  "Browser.getGlobalPrivacyControl": "denied",
+  "Browser.setGlobalPrivacyControl": "denied",
   // ── Extensions (all denied) ──
   "Extensions.triggerAction": "denied",
   "Extensions.loadUnpacked": "denied",
@@ -79,27 +80,21 @@ export const METHOD_CLASSIFICATION: Readonly<Record<string, MethodClass>> = {
   "Storage.untrackIndexedDBForStorageKey": "allowed",
   "Storage.getTrustTokens": "denied",
   "Storage.clearTrustTokens": "denied",
-  "Storage.getInterestGroupDetails": "denied",
-  "Storage.setInterestGroupTracking": "denied",
-  "Storage.setInterestGroupAuctionTracking": "denied",
-  "Storage.getSharedStorageMetadata": "allowed",
-  "Storage.getSharedStorageEntries": "allowed",
-  "Storage.setSharedStorageEntry": "denied",
-  "Storage.deleteSharedStorageEntry": "denied",
-  "Storage.clearSharedStorageEntries": "denied",
-  "Storage.resetSharedStorageBudget": "denied",
-  "Storage.setSharedStorageTracking": "denied",
+  "Storage.getPrivateVerificationTokens": "denied",
+  "Storage.getPrivateVerificationTokensIssuerConfigs": "denied",
+  "Storage.clearPrivateVerificationTokens": "denied",
+  "Storage.deletePrivateVerificationToken": "denied",
+  "Storage.setPrivateVerificationTokensTracking": "denied",
   "Storage.setStorageBucketTracking": "allowed",
   "Storage.deleteStorageBucket": "denied",
   "Storage.runBounceTrackingMitigations": "denied",
-  "Storage.getRelatedWebsiteSets": "allowed",
-  "Storage.setProtectedAudienceKAnonymity": "denied",
   // ── SystemInfo (read-only) ──
   "SystemInfo.getInfo": "allowed",
   "SystemInfo.getFeatureState": "allowed",
   "SystemInfo.getProcessInfo": "allowed",
   // ── Target ──
   "Target.activateTarget": "allowed",
+  "Target.loadTarget": "denied",
   "Target.attachToTarget": "proxy",
   "Target.attachToBrowserTarget": "denied",
   "Target.closeTarget": "allowed",

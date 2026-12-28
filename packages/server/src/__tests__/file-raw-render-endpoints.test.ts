@@ -570,7 +570,7 @@ describe("GET /api/file/render (AsciiDoc) — sanitization", () => {
     ];
     const doc = (await (await import("../lib/purify.js")).loadPurify())
       .sanitize("", { RETURN_DOM: true })
-      .ownerDocument as Document;
+      ?.ownerDocument as Document;
     for (const [i, payload] of payloads.entries()) {
       const res = await render(`m${i}.adoc`, `= T\n\n++++\n${payload}\n++++\n`);
       expect(res.statusCode, payload).toBe(200);

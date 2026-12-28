@@ -1,0 +1,2555 @@
+{
+  "advisories": {
+    "1088783": {
+      "findings": [
+        {
+          "version": "4.2.1",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>yargs>yargs-parser"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1088783,
+      "title": "yargs-parser Vulnerable to Prototype Pollution",
+      "module_name": "yargs-parser",
+      "vulnerable_versions": "<=5.0.0",
+      "patched_versions": ">=5.0.1",
+      "severity": "moderate",
+      "cwe": "CWE-915, CWE-1321",
+      "github_advisory_id": "GHSA-p9pc-299p-vxgp",
+      "url": "https://github.com/advisories/GHSA-p9pc-299p-vxgp"
+    },
+    "1089754": {
+      "findings": [
+        {
+          "version": "4.1.1",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1089754,
+      "title": "XSS in svg2png (NPM package)",
+      "module_name": "svg2png",
+      "vulnerable_versions": "<=4.1.1",
+      "patched_versions": ">=4.1.2",
+      "severity": "moderate",
+      "cwe": "CWE-79",
+      "github_advisory_id": "GHSA-mpp5-2x55-49xw",
+      "url": "https://github.com/advisories/GHSA-mpp5-2x55-49xw"
+    },
+    "1096727": {
+      "findings": [
+        {
+          "version": "2.88.2",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1096727,
+      "title": "Server-Side Request Forgery in Request",
+      "module_name": "request",
+      "vulnerable_versions": "<=2.88.2",
+      "patched_versions": ">=2.88.3",
+      "severity": "moderate",
+      "cwe": "CWE-918",
+      "github_advisory_id": "GHSA-p8p7-x288-28g6",
+      "url": "https://github.com/advisories/GHSA-p8p7-x288-28g6"
+    },
+    "1096967": {
+      "findings": [
+        {
+          "version": "2.9.3",
+          "paths": [
+            "packages__electron>electron-icon-builder>jimp>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-blit>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-blur>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-circle>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-color>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-blit>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-scale>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-crop>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-scale>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-crop>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-displace>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-dither>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-fisheye>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-blit>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-crop>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-gaussian>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-invert>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-mask>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-normalize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-print>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-print>@jimp/plugin-blit>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-blit>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-crop>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-scale>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/plugin-blur>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/plugin-color>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/plugin-resize>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/bmp>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/gif>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/jpeg>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/png>@jimp/custom>@jimp/core>phin",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/tiff>@jimp/custom>@jimp/core>phin"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1096967,
+      "title": "phin may include sensitive headers in subsequent requests after redirect",
+      "module_name": "phin",
+      "vulnerable_versions": "<3.7.1",
+      "patched_versions": ">=3.7.1",
+      "severity": "moderate",
+      "cwe": "CWE-200",
+      "github_advisory_id": "GHSA-x565-32qp-m3vf",
+      "url": "https://github.com/advisories/GHSA-x565-32qp-m3vf"
+    },
+    "1097682": {
+      "findings": [
+        {
+          "version": "2.5.0",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>tough-cookie"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1097682,
+      "title": "tough-cookie Prototype Pollution vulnerability",
+      "module_name": "tough-cookie",
+      "vulnerable_versions": "<4.1.3",
+      "patched_versions": ">=4.1.3",
+      "severity": "moderate",
+      "cwe": "CWE-1321",
+      "github_advisory_id": "GHSA-72xf-g2v4-qvf3",
+      "url": "https://github.com/advisories/GHSA-72xf-g2v4-qvf3"
+    },
+    "1102341": {
+      "findings": [
+        {
+          "version": "0.21.5",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite>esbuild",
+            "packages__blender>vitest>vite>esbuild",
+            "packages__blender>vitest>vite-node>vite>esbuild",
+            "packages__craft-apps>vitest>@vitest/mocker>vite>esbuild",
+            "packages__craft-apps>vitest>vite>esbuild",
+            "packages__craft-apps>vitest>vite-node>vite>esbuild",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite>esbuild",
+            "packages__dashboard-plugin-skill>vitest>vite>esbuild",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite>esbuild",
+            "packages__music-production>vitest>@vitest/mocker>vite>esbuild",
+            "packages__music-production>vitest>vite>esbuild",
+            "packages__music-production>vitest>vite-node>vite>esbuild",
+            "packages__nano-banana>vitest>@vitest/mocker>vite>esbuild",
+            "packages__nano-banana>vitest>vite>esbuild",
+            "packages__nano-banana>vitest>vite-node>vite>esbuild",
+            "packages__photocraft>vitest>@vitest/mocker>vite>esbuild",
+            "packages__photocraft>vitest>vite>esbuild",
+            "packages__photocraft>vitest>vite-node>vite>esbuild",
+            "packages__video-production>vitest>@vitest/mocker>vite>esbuild",
+            "packages__video-production>vitest>vite>esbuild",
+            "packages__video-production>vitest>vite-node>vite>esbuild",
+            "packages__video-transcription>vitest>@vitest/mocker>vite>esbuild",
+            "packages__video-transcription>vitest>vite>esbuild",
+            "packages__video-transcription>vitest>vite-node>vite>esbuild"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1102341,
+      "title": "esbuild enables any website to send any requests to the development server and read the response",
+      "module_name": "esbuild",
+      "vulnerable_versions": "<=0.24.2",
+      "patched_versions": ">=0.24.3",
+      "severity": "moderate",
+      "cwe": "CWE-346",
+      "github_advisory_id": "GHSA-67mh-4wv8-2f99",
+      "url": "https://github.com/advisories/GHSA-67mh-4wv8-2f99"
+    },
+    "1109540": {
+      "findings": [
+        {
+          "version": "2.3.3",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>form-data"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1109540,
+      "title": "form-data uses unsafe random function in form-data for choosing boundary",
+      "module_name": "form-data",
+      "vulnerable_versions": "<2.5.4",
+      "patched_versions": ">=2.5.4",
+      "severity": "critical",
+      "cwe": "CWE-330",
+      "github_advisory_id": "GHSA-fjxv-7rqg-78g4",
+      "url": "https://github.com/advisories/GHSA-fjxv-7rqg-78g4"
+    },
+    "1113719": {
+      "findings": [
+        {
+          "version": "6.5.6",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>qs"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1113719,
+      "title": "qs's arrayLimit bypass in its bracket notation allows DoS via memory exhaustion",
+      "module_name": "qs",
+      "vulnerable_versions": "<6.14.1",
+      "patched_versions": ">=6.14.1",
+      "severity": "moderate",
+      "cwe": "CWE-20",
+      "github_advisory_id": "GHSA-6rw7-vpxm-498p",
+      "url": "https://github.com/advisories/GHSA-6rw7-vpxm-498p"
+    },
+    "1114301": {
+      "findings": [
+        {
+          "version": "16.5.4",
+          "paths": [
+            "packages__electron>electron-icon-builder>jimp>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-blit>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-blur>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-circle>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-color>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-blit>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-scale>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-contain>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-crop>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-scale>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-cover>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-crop>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-displace>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-dither>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-fisheye>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-blit>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-crop>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-flip>@jimp/plugin-rotate>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-gaussian>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-invert>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-mask>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-normalize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-print>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-print>@jimp/plugin-blit>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-blit>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-crop>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-rotate>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-scale>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-scale>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/plugin-blur>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-shadow>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/plugin-color>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/plugins>@jimp/plugin-threshold>@jimp/plugin-resize>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/bmp>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/gif>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/jpeg>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/png>@jimp/custom>@jimp/core>file-type",
+            "packages__electron>electron-icon-builder>jimp>@jimp/types>@jimp/tiff>@jimp/custom>@jimp/core>file-type"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1114301,
+      "title": "file-type affected by infinite loop in ASF parser on malformed input with zero-size sub-header",
+      "module_name": "file-type",
+      "vulnerable_versions": ">=13.0.0 <21.3.1",
+      "patched_versions": ">=21.3.1",
+      "severity": "moderate",
+      "cwe": "CWE-835",
+      "github_advisory_id": "GHSA-5v7r-6r5c-r473",
+      "url": "https://github.com/advisories/GHSA-5v7r-6r5c-r473"
+    },
+    "1116229": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1116229,
+      "title": "Vite Vulnerable to Path Traversal in Optimized Deps `.map` Handling",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.1",
+      "patched_versions": ">=6.4.2",
+      "severity": "moderate",
+      "cwe": "CWE-22, CWE-200",
+      "github_advisory_id": "GHSA-4w7w-66w2-5vf9",
+      "url": "https://github.com/advisories/GHSA-4w7w-66w2-5vf9"
+    },
+    "1119441": {
+      "findings": [
+        {
+          "version": "3.4.0",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>uuid"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        },
+        {
+          "version": "8.3.2",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>uuid"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1119441,
+      "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+      "module_name": "uuid",
+      "vulnerable_versions": "<11.1.1",
+      "patched_versions": ">=11.1.1",
+      "severity": "moderate",
+      "cwe": "CWE-787, CWE-1285",
+      "github_advisory_id": "GHSA-w5hq-g745-h8pq",
+      "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq"
+    },
+    "1120745": {
+      "findings": [
+        {
+          "version": "2.3.3",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>form-data"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1120745,
+      "title": "form-data: CRLF injection in form-data via unescaped multipart field names and filenames",
+      "module_name": "form-data",
+      "vulnerable_versions": "<2.5.6",
+      "patched_versions": ">=2.5.6",
+      "severity": "high",
+      "cwe": "CWE-93",
+      "github_advisory_id": "GHSA-hmw2-7cc7-3qxx",
+      "url": "https://github.com/advisories/GHSA-hmw2-7cc7-3qxx"
+    },
+    "1120784": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1120784,
+      "title": "launch-editor: NTLMv2 hash disclosure via UNC path handling on Windows",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.2",
+      "patched_versions": ">=6.4.3",
+      "severity": "moderate",
+      "cwe": "CWE-73, CWE-522",
+      "github_advisory_id": "GHSA-v6wh-96g9-6wx3",
+      "url": "https://github.com/advisories/GHSA-v6wh-96g9-6wx3"
+    },
+    "1124066": {
+      "findings": [
+        {
+          "version": "0.33.5",
+          "paths": [
+            "packages__electron>sharp"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1124066,
+      "title": "sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591",
+      "module_name": "sharp",
+      "vulnerable_versions": "<0.35.0",
+      "patched_versions": ">=0.35.0",
+      "severity": "high",
+      "cwe": "CWE-1395",
+      "github_advisory_id": "GHSA-f88m-g3jw-g9cj",
+      "url": "https://github.com/advisories/GHSA-f88m-g3jw-g9cj"
+    },
+    "1139346": {
+      "findings": [
+        {
+          "version": "1.7.0",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>extract-zip"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1139346,
+      "title": "extract-zip unvalidated symlink path traversal",
+      "module_name": "extract-zip",
+      "vulnerable_versions": "<=2.0.1",
+      "patched_versions": ">=2.0.2",
+      "severity": "high",
+      "cwe": "CWE-22",
+      "github_advisory_id": "GHSA-jmr9-qjv8-65gv",
+      "url": "https://github.com/advisories/GHSA-jmr9-qjv8-65gv"
+    },
+    "1139528": {
+      "findings": [
+        {
+          "version": "2.1.9",
+          "paths": [
+            "packages__blender>vitest",
+            "packages__craft-apps>vitest",
+            "packages__dashboard-plugin-skill>vitest",
+            "packages__music-production>vitest",
+            "packages__nano-banana>vitest",
+            "packages__photocraft>vitest",
+            "packages__video-production>vitest",
+            "packages__video-transcription>vitest"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1139528,
+      "title": "When Vitest UI server is listening, arbitrary file can be read and executed",
+      "module_name": "vitest",
+      "vulnerable_versions": "<3.2.6",
+      "patched_versions": ">=3.2.6",
+      "severity": "critical",
+      "cwe": "CWE-22, CWE-862",
+      "github_advisory_id": "GHSA-5xrq-8626-4rwp",
+      "url": "https://github.com/advisories/GHSA-5xrq-8626-4rwp"
+    },
+    "1158507": {
+      "findings": [
+        {
+          "version": "6.5.6",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>request>qs"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1158507,
+      "title": "qs: Denial of Service via Attacker Controlled isBuffer",
+      "module_name": "qs",
+      "vulnerable_versions": ">=2.2.5 <6.16.0",
+      "patched_versions": ">=6.16.0",
+      "severity": "moderate",
+      "cwe": "CWE-248, CWE-703",
+      "github_advisory_id": "GHSA-4mjr-xmp4-gh2g",
+      "url": "https://github.com/advisories/GHSA-4mjr-xmp4-gh2g"
+    },
+    "1193683": {
+      "findings": [
+        {
+          "version": "2.1.9",
+          "paths": [
+            "packages__blender>vitest",
+            "packages__craft-apps>vitest",
+            "packages__dashboard-plugin-skill>vitest",
+            "packages__music-production>vitest",
+            "packages__nano-banana>vitest",
+            "packages__photocraft>vitest",
+            "packages__video-production>vitest",
+            "packages__video-transcription>vitest"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1193683,
+      "title": "Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock",
+      "module_name": "vitest",
+      "vulnerable_versions": ">=2.1.0 <4.1.11",
+      "patched_versions": ">=4.1.11",
+      "severity": "moderate",
+      "cwe": "CWE-22",
+      "github_advisory_id": "GHSA-82fw-gwwq-j7x9",
+      "url": "https://github.com/advisories/GHSA-82fw-gwwq-j7x9"
+    },
+    "1193684": {
+      "findings": [
+        {
+          "version": "2.1.9",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker",
+            "packages__craft-apps>vitest>@vitest/mocker",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker",
+            "packages__music-production>vitest>@vitest/mocker",
+            "packages__nano-banana>vitest>@vitest/mocker",
+            "packages__photocraft>vitest>@vitest/mocker",
+            "packages__video-production>vitest>@vitest/mocker",
+            "packages__video-transcription>vitest>@vitest/mocker"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1193684,
+      "title": "Vitest: Path Traversal / Arbitrary File Read via @vitest/mocker Redirect Mock",
+      "module_name": "@vitest/mocker",
+      "vulnerable_versions": ">=2.1.0 <4.1.11",
+      "patched_versions": ">=4.1.11",
+      "severity": "moderate",
+      "cwe": "CWE-22",
+      "github_advisory_id": "GHSA-82fw-gwwq-j7x9",
+      "url": "https://github.com/advisories/GHSA-82fw-gwwq-j7x9"
+    },
+    "1193685": {
+      "findings": [
+        {
+          "version": "1.7.0",
+          "paths": [
+            "packages__electron>electron-icon-builder>icon-gen>svg2png>phantomjs-prebuilt>extract-zip"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1193685,
+      "title": "extract-zip allows arbitrary file writes through symlink archive entries",
+      "module_name": "extract-zip",
+      "vulnerable_versions": "<=2.0.1",
+      "patched_versions": ">=2.0.2",
+      "severity": "high",
+      "cwe": "CWE-22",
+      "github_advisory_id": "GHSA-7pqw-9j4j-h8q3",
+      "url": "https://github.com/advisories/GHSA-7pqw-9j4j-h8q3"
+    },
+    "1193725": {
+      "findings": [
+        {
+          "version": "0.33.5",
+          "paths": [
+            "packages__electron>sharp"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1193725,
+      "title": "sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545",
+      "module_name": "sharp",
+      "vulnerable_versions": "<0.35.4",
+      "patched_versions": ">=0.35.4",
+      "severity": "high",
+      "cwe": "CWE-122",
+      "github_advisory_id": "GHSA-rgj7-g3m4-5g8c",
+      "url": "https://github.com/advisories/GHSA-rgj7-g3m4-5g8c"
+    },
+    "1239766": {
+      "findings": [
+        {
+          "version": "0.7.4",
+          "paths": [
+            ".>appdmg>image-size"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1239766,
+      "title": "image-size: ICNS parser allows denial of service through an infinite loop",
+      "module_name": "image-size",
+      "vulnerable_versions": ">=0.6.3 <=2.0.2",
+      "patched_versions": ">=2.0.3",
+      "severity": "high",
+      "cwe": "CWE-835",
+      "github_advisory_id": "GHSA-w3rx-r6r6-pgpr",
+      "url": "https://github.com/advisories/GHSA-w3rx-r6r6-pgpr"
+    },
+    "1241206": {
+      "findings": [
+        {
+          "version": "0.16.47",
+          "paths": [
+            "packages__client>katex",
+            "packages__client>mermaid>katex",
+            "packages__client>rehype-katex>katex",
+            "packages__client>remark-math>micromark-extension-math>katex",
+            "packages__deck3d>mermaid>katex"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1241206,
+      "title": "KaTeX: Existing prototype pollution can bypass trust restrictions",
+      "module_name": "katex",
+      "vulnerable_versions": ">=0.11.0 <0.18.2",
+      "patched_versions": ">=0.18.2",
+      "severity": "low",
+      "cwe": "CWE-807",
+      "github_advisory_id": "GHSA-238p-pmpm-9mq7",
+      "url": "https://github.com/advisories/GHSA-238p-pmpm-9mq7"
+    },
+    "1241260": {
+      "findings": [
+        {
+          "version": "1.1.1",
+          "paths": [
+            "packages__blender>vitest>tinypool",
+            "packages__craft-apps>vitest>tinypool",
+            "packages__dashboard-plugin-skill>vitest>tinypool",
+            "packages__music-production>vitest>tinypool",
+            "packages__nano-banana>vitest>tinypool",
+            "packages__photocraft>vitest>tinypool",
+            "packages__video-production>vitest>tinypool",
+            "packages__video-transcription>vitest>tinypool"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1241260,
+      "title": "Tinypool: Prototype Pollution gadget in worker options leads to Remote Code Execution",
+      "module_name": "tinypool",
+      "vulnerable_versions": "<=2.1.0",
+      "patched_versions": ">=2.1.1",
+      "severity": "critical",
+      "cwe": "CWE-1321",
+      "github_advisory_id": "GHSA-5gmw-xhrv-c9v3",
+      "url": "https://github.com/advisories/GHSA-5gmw-xhrv-c9v3"
+    },
+    "1241261": {
+      "findings": [
+        {
+          "version": "1.1.1",
+          "paths": [
+            "packages__blender>vitest>tinypool",
+            "packages__craft-apps>vitest>tinypool",
+            "packages__dashboard-plugin-skill>vitest>tinypool",
+            "packages__music-production>vitest>tinypool",
+            "packages__nano-banana>vitest>tinypool",
+            "packages__photocraft>vitest>tinypool",
+            "packages__video-production>vitest>tinypool",
+            "packages__video-transcription>vitest>tinypool"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1241261,
+      "title": "Tinypool: Prototype Pollution Gadget to RCE in run() options",
+      "module_name": "tinypool",
+      "vulnerable_versions": "<2.1.2",
+      "patched_versions": ">=2.1.2",
+      "severity": "critical",
+      "cwe": "CWE-94, CWE-1321",
+      "github_advisory_id": "GHSA-85c8-ppgw-ccpr",
+      "url": "https://github.com/advisories/GHSA-85c8-ppgw-ccpr"
+    },
+    "1241331": {
+      "findings": [
+        {
+          "version": "0.33.5",
+          "paths": [
+            "packages__electron>sharp"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1241331,
+      "title": "sharp : Vulnerability in librsvg dependency CVE-2026-96889",
+      "module_name": "sharp",
+      "vulnerable_versions": "<0.35.5",
+      "patched_versions": ">=0.35.5",
+      "severity": "high",
+      "cwe": "CWE-416, CWE-1395",
+      "github_advisory_id": "GHSA-wq5f-xc86-pv6w",
+      "url": "https://github.com/advisories/GHSA-wq5f-xc86-pv6w"
+    },
+    "1242622": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242622,
+      "title": "launch-editor: escapeCmdArgs() omits % escaping on Windows",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.3",
+      "patched_versions": ">=6.4.4",
+      "severity": "moderate",
+      "cwe": "CWE-78",
+      "github_advisory_id": "GHSA-698v-4r3x-3vcv",
+      "url": "https://github.com/advisories/GHSA-698v-4r3x-3vcv"
+    },
+    "1242651": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242651,
+      "title": "launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.3",
+      "patched_versions": ">=6.4.4",
+      "severity": "moderate",
+      "cwe": "CWE-88",
+      "github_advisory_id": "GHSA-r825-w8mm-5pxw",
+      "url": "https://github.com/advisories/GHSA-r825-w8mm-5pxw"
+    },
+    "1242658": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242658,
+      "title": "launch-editor: `fs.existsSync()` existence check can be bypassed on Windows",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.3",
+      "patched_versions": ">=6.4.4",
+      "severity": "high",
+      "cwe": "CWE-77",
+      "github_advisory_id": "GHSA-587h-7wmj-h5pm",
+      "url": "https://github.com/advisories/GHSA-587h-7wmj-h5pm"
+    },
+    "1242724": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242724,
+      "title": "Vite: Cross origin script execution through Vite custom middleware",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.3",
+      "patched_versions": ">=6.4.4",
+      "severity": "low",
+      "cwe": "CWE-80",
+      "github_advisory_id": "GHSA-9jrq-w75r-8gcw",
+      "url": "https://github.com/advisories/GHSA-9jrq-w75r-8gcw"
+    },
+    "1242730": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242730,
+      "title": "Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.3",
+      "patched_versions": ">=6.4.4",
+      "severity": "moderate",
+      "cwe": "CWE-22, CWE-284",
+      "github_advisory_id": "GHSA-rq7h-c2jc-7f22",
+      "url": "https://github.com/advisories/GHSA-rq7h-c2jc-7f22"
+    },
+    "1242767": {
+      "findings": [
+        {
+          "version": "2.1.9",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker",
+            "packages__craft-apps>vitest>@vitest/mocker",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker",
+            "packages__music-production>vitest>@vitest/mocker",
+            "packages__nano-banana>vitest>@vitest/mocker",
+            "packages__photocraft>vitest>@vitest/mocker",
+            "packages__video-production>vitest>@vitest/mocker",
+            "packages__video-transcription>vitest>@vitest/mocker"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1242767,
+      "title": "Vitest: Code injection via unauthenticated manual mock registration",
+      "module_name": "@vitest/mocker",
+      "vulnerable_versions": ">=2.1.0-beta.7 <4.1.12",
+      "patched_versions": ">=4.1.12",
+      "severity": "moderate",
+      "cwe": "CWE-94, CWE-116, CWE-306",
+      "github_advisory_id": "GHSA-qxg6-89mg-rqv8",
+      "url": "https://github.com/advisories/GHSA-qxg6-89mg-rqv8"
+    },
+    "1243432": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1243432,
+      "title": "vite: `server.fs.deny` bypass on Windows alternate paths",
+      "module_name": "vite",
+      "vulnerable_versions": "<=6.4.2",
+      "patched_versions": ">=6.4.3",
+      "severity": "moderate",
+      "cwe": "CWE-22, CWE-200",
+      "github_advisory_id": "GHSA-fx2h-pf6j-xcff",
+      "url": "https://github.com/advisories/GHSA-fx2h-pf6j-xcff"
+    },
+    "1244623": {
+      "findings": [
+        {
+          "version": "9.0.9",
+          "paths": [
+            "packages__electron>electron-builder>app-builder-lib>@electron/universal>minimatch",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/universal>minimatch"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        },
+        {
+          "version": "10.2.6",
+          "paths": [
+            "packages__electron>electron-builder>app-builder-lib>minimatch",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>minimatch"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1244623,
+      "title": "minimatch has potential denial of service via globparts amplification",
+      "module_name": "minimatch",
+      "vulnerable_versions": ">=7.0.0 <11.0.1",
+      "patched_versions": ">=11.0.1",
+      "severity": "moderate",
+      "cwe": "CWE-405",
+      "github_advisory_id": "GHSA-g3hv-75wg-m249",
+      "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249"
+    },
+    "1251034": {
+      "findings": [
+        {
+          "version": "9.0.9",
+          "paths": [
+            "packages__electron>electron-builder>app-builder-lib>@electron/universal>minimatch",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/universal>minimatch"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        },
+        {
+          "version": "10.2.6",
+          "paths": [
+            "packages__electron>electron-builder>app-builder-lib>minimatch",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>minimatch"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251034,
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "module_name": "minimatch",
+      "vulnerable_versions": ">=7.4.0 <=11.0.7",
+      "patched_versions": ">=11.0.8",
+      "severity": "moderate",
+      "cwe": "CWE-116",
+      "github_advisory_id": "GHSA-c859-jr93-m5j4",
+      "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+    },
+    "1251040": {
+      "findings": [
+        {
+          "version": "5.51.2",
+          "paths": [
+            ".>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            ".>@vitest/coverage-v8>vitest>vite>terser",
+            ".>vite>terser",
+            ".>vitest>@vitest/mocker>vite>terser",
+            ".>vitest>vite>terser",
+            "packages__blender>vitest>@vitest/mocker>vite>terser",
+            "packages__blender>vitest>vite>terser",
+            "packages__blender>vitest>vite-node>vite>terser",
+            "packages__client>@tailwindcss/vite>vite>terser",
+            "packages__client>@vitejs/plugin-react>vite>terser",
+            "packages__client>vite>terser",
+            "packages__client>@testing-library/jest-dom>vitest>@vitest/mocker>vite>terser",
+            "packages__client>@testing-library/jest-dom>vitest>vite>terser",
+            "packages__client>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__client>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__client>vitest>@vitest/mocker>vite>terser",
+            "packages__client>vitest>vite>terser",
+            "packages__client>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__client>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__craft-apps>vitest>@vitest/mocker>vite>terser",
+            "packages__craft-apps>vitest>vite>terser",
+            "packages__craft-apps>vitest>vite-node>vite>terser",
+            "packages__dashboard-plugin-runtime>@tailwindcss/vite>vite>terser",
+            "packages__dashboard-plugin-runtime>@testing-library/jest-dom>vitest>@vitest/mocker>vite>terser",
+            "packages__dashboard-plugin-runtime>@testing-library/jest-dom>vitest>vite>terser",
+            "packages__dashboard-plugin-runtime>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__dashboard-plugin-runtime>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__dashboard-plugin-runtime>@vitejs/plugin-react>vite>terser",
+            "packages__dashboard-plugin-runtime>vite>terser",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite>terser",
+            "packages__dashboard-plugin-skill>vitest>vite>terser",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite>terser",
+            "packages__deck3d>vitest>@vitest/mocker>vite>terser",
+            "packages__deck3d>vitest>vite>terser",
+            "packages__deck3d>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__deck3d>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>@astrojs/vite-plugin-astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>vitefu>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro>@astrojs/vite-plugin-astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro>vitefu>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>@astrojs/vite-plugin-astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>vite>terser",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>vitefu>vite>terser",
+            "packages__docs-site>astro>@astrojs/vite-plugin-astro>vite>terser",
+            "packages__docs-site>astro>vite>terser",
+            "packages__docs-site>astro>vitefu>vite>terser",
+            "packages__electron>vite>terser",
+            "packages__grammar-plugin>vitest>@vitest/mocker>vite>terser",
+            "packages__grammar-plugin>vitest>vite>terser",
+            "packages__grammar-plugin>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__grammar-plugin>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__mcp-client-plugin>vitest>@vitest/mocker>vite>terser",
+            "packages__mcp-client-plugin>vitest>vite>terser",
+            "packages__mcp-client-plugin>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__mcp-client-plugin>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__mcp-core>vitest>@vitest/mocker>vite>terser",
+            "packages__mcp-core>vitest>vite>terser",
+            "packages__mcp-core>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__mcp-core>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__mockup-loop>@vitejs/plugin-react>vite>terser",
+            "packages__mockup-loop>vite>terser",
+            "packages__music-production>vitest>@vitest/mocker>vite>terser",
+            "packages__music-production>vitest>vite>terser",
+            "packages__music-production>vitest>vite-node>vite>terser",
+            "packages__nano-banana>vitest>@vitest/mocker>vite>terser",
+            "packages__nano-banana>vitest>vite>terser",
+            "packages__nano-banana>vitest>vite-node>vite>terser",
+            "packages__photocraft>vitest>@vitest/mocker>vite>terser",
+            "packages__photocraft>vitest>vite>terser",
+            "packages__photocraft>vitest>vite-node>vite>terser",
+            "packages__shell>@tailwindcss/vite>vite>terser",
+            "packages__shell>@vitejs/plugin-react>vite>terser",
+            "packages__shell>vite>terser",
+            "packages__skap>vitest>@vitest/mocker>vite>terser",
+            "packages__skap>vitest>vite>terser",
+            "packages__skap>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__skap>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__subagents-plugin>vitest>@vitest/mocker>vite>terser",
+            "packages__subagents-plugin>vitest>vite>terser",
+            "packages__subagents-plugin>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__subagents-plugin>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__team-app>@tailwindcss/vite>vite>terser",
+            "packages__team-app>@testing-library/jest-dom>vitest>@vitest/mocker>vite>terser",
+            "packages__team-app>@testing-library/jest-dom>vitest>vite>terser",
+            "packages__team-app>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__team-app>@testing-library/jest-dom>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__team-app>@vitejs/plugin-react>vite>terser",
+            "packages__team-app>vite>terser",
+            "packages__team-app>vitest>@vitest/mocker>vite>terser",
+            "packages__team-app>vitest>vite>terser",
+            "packages__team-app>vitest>@vitest/coverage-v8>vitest>@vitest/mocker>vite>terser",
+            "packages__team-app>vitest>@vitest/coverage-v8>vitest>vite>terser",
+            "packages__team-plugin>@vitejs/plugin-react>vite>terser",
+            "packages__video-production>vitest>@vitest/mocker>vite>terser",
+            "packages__video-production>vitest>vite>terser",
+            "packages__video-production>vitest>vite-node>vite>terser",
+            "packages__video-transcription>vitest>@vitest/mocker>vite>terser",
+            "packages__video-transcription>vitest>vite>terser"
+          ],
+          "dev": false,
+          "optional": true,
+          "bundled": false
+        }
+      ],
+      "id": 1251040,
+      "title": "Terser: Input sourcemap sourcesContent leaks, revealing input source code",
+      "module_name": "terser",
+      "vulnerable_versions": ">=5.0.0 <5.51.3",
+      "patched_versions": ">=5.51.3",
+      "severity": "moderate",
+      "cwe": "CWE-540",
+      "github_advisory_id": "GHSA-6jpm-p5cq-9q44",
+      "url": "https://github.com/advisories/GHSA-6jpm-p5cq-9q44"
+    },
+    "1251052": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251052,
+      "title": "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.22 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-667, CWE-696, CWE-911",
+      "github_advisory_id": "GHSA-25mm-r35j-6hgm",
+      "url": "https://github.com/advisories/GHSA-25mm-r35j-6hgm"
+    },
+    "1251100": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251100,
+      "title": "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-59",
+      "github_advisory_id": "GHSA-mhqm-9wj8-w7r4",
+      "url": "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4"
+    },
+    "1251101": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251101,
+      "title": "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.5 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22",
+      "github_advisory_id": "GHSA-jmj2-9c5q-vw73",
+      "url": "https://github.com/advisories/GHSA-jmj2-9c5q-vw73"
+    },
+    "1251102": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251102,
+      "title": "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-59",
+      "github_advisory_id": "GHSA-hqgx-p3r3-2cfg",
+      "url": "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg"
+    },
+    "1251103": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251103,
+      "title": "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-59",
+      "github_advisory_id": "GHSA-gvrf-jx37-rjv5",
+      "url": "https://github.com/advisories/GHSA-gvrf-jx37-rjv5"
+    },
+    "1251104": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251104,
+      "title": "node-tar: Nested symlink target can escape node-tar extraction root",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.22 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-59",
+      "github_advisory_id": "GHSA-6wwr-g865-f46r",
+      "url": "https://github.com/advisories/GHSA-6wwr-g865-f46r"
+    },
+    "1251105": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251105,
+      "title": "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.5 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-59",
+      "github_advisory_id": "GHSA-4pf9-5fpx-xmr6",
+      "url": "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6"
+    },
+    "1251106": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251106,
+      "title": "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.5 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-59",
+      "github_advisory_id": "GHSA-3wwj-8j6r-q339",
+      "url": "https://github.com/advisories/GHSA-3wwj-8j6r-q339"
+    },
+    "1251107": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251107,
+      "title": "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.22 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-667, CWE-833",
+      "github_advisory_id": "GHSA-98v3-7xjr-fg83",
+      "url": "https://github.com/advisories/GHSA-98v3-7xjr-fg83"
+    },
+    "1251110": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251110,
+      "title": "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-158",
+      "github_advisory_id": "GHSA-wpwg-r92p-fjjh",
+      "url": "https://github.com/advisories/GHSA-wpwg-r92p-fjjh"
+    },
+    "1251111": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251111,
+      "title": "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.0 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-20, CWE-436",
+      "github_advisory_id": "GHSA-rgjp-p5j7-w36x",
+      "url": "https://github.com/advisories/GHSA-rgjp-p5j7-w36x"
+    },
+    "1251112": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251112,
+      "title": "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-436",
+      "github_advisory_id": "GHSA-qv2w-fc3h-pm27",
+      "url": "https://github.com/advisories/GHSA-qv2w-fc3h-pm27"
+    },
+    "1251113": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251113,
+      "title": "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling ",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.0.0 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "moderate",
+      "cwe": "CWE-436",
+      "github_advisory_id": "GHSA-p96f-8xj2-g85p",
+      "url": "https://github.com/advisories/GHSA-p96f-8xj2-g85p"
+    },
+    "1251114": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251114,
+      "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-22, CWE-93",
+      "github_advisory_id": "GHSA-mpg7-vg3p-wc3m",
+      "url": "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m"
+    },
+    "1251115": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251115,
+      "title": "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-20, CWE-345",
+      "github_advisory_id": "GHSA-ffhw-4r4q-5cwv",
+      "url": "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv"
+    },
+    "1251116": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251116,
+      "title": "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.2",
+      "patched_versions": ">=8.0.2",
+      "severity": "high",
+      "cwe": "CWE-401, CWE-407, CWE-770",
+      "github_advisory_id": "GHSA-7c32-79xj-j3jp",
+      "url": "https://github.com/advisories/GHSA-7c32-79xj-j3jp"
+    },
+    "1251117": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251117,
+      "title": "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd",
+      "module_name": "tar",
+      "vulnerable_versions": ">=7.5.22 <8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-248, CWE-755",
+      "github_advisory_id": "GHSA-72fp-85cc-g945",
+      "url": "https://github.com/advisories/GHSA-72fp-85cc-g945"
+    },
+    "1251319": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251319,
+      "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-400",
+      "github_advisory_id": "GHSA-xm6h-2993-3ch9",
+      "url": "https://github.com/advisories/GHSA-xm6h-2993-3ch9"
+    },
+    "1251320": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251320,
+      "title": "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-409, CWE-770",
+      "github_advisory_id": "GHSA-9hmx-4f52-v64x",
+      "url": "https://github.com/advisories/GHSA-9hmx-4f52-v64x"
+    },
+    "1251785": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251785,
+      "title": "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-400, CWE-407",
+      "github_advisory_id": "GHSA-5qxq-cgm8-6j7r",
+      "url": "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r"
+    },
+    "1251786": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251786,
+      "title": "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-400, CWE-407",
+      "github_advisory_id": "GHSA-343g-5v7x-x325",
+      "url": "https://github.com/advisories/GHSA-343g-5v7x-x325"
+    },
+    "1252497": {
+      "findings": [
+        {
+          "version": "7.0.0",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-what",
+            "packages__docs-site>astro>svgo>css-select>css-what",
+            "packages__docs-site>astro>svgo>css-what"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1252497,
+      "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+      "module_name": "css-what",
+      "vulnerable_versions": ">=3.0.0 <8.1.0",
+      "patched_versions": ">=8.1.0",
+      "severity": "moderate",
+      "cwe": "CWE-116",
+      "github_advisory_id": "GHSA-4x64-245j-54h4",
+      "url": "https://github.com/advisories/GHSA-4x64-245j-54h4"
+    },
+    "1252498": {
+      "findings": [
+        {
+          "version": "7.0.0",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-what",
+            "packages__docs-site>astro>svgo>css-select>css-what",
+            "packages__docs-site>astro>svgo>css-what"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1252498,
+      "title": "css-what: Deeply nested selectors overflow the parser call stack",
+      "module_name": "css-what",
+      "vulnerable_versions": ">=2.0.0 <8.1.0",
+      "patched_versions": ">=8.1.0",
+      "severity": "moderate",
+      "cwe": "CWE-674",
+      "github_advisory_id": "GHSA-2xp8-p559-r942",
+      "url": "https://github.com/advisories/GHSA-2xp8-p559-r942"
+    },
+    "1252499": {
+      "findings": [
+        {
+          "version": "7.0.0",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>css-what",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-what",
+            "packages__docs-site>astro>svgo>css-select>css-what",
+            "packages__docs-site>astro>svgo>css-what"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1252499,
+      "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+      "module_name": "css-what",
+      "vulnerable_versions": ">=3.0.0 <8.1.0",
+      "patched_versions": ">=8.1.0",
+      "severity": "moderate",
+      "cwe": "CWE-674",
+      "github_advisory_id": "GHSA-9j36-46c5-8qff",
+      "url": "https://github.com/advisories/GHSA-9j36-46c5-8qff"
+    },
+    "1253088": {
+      "findings": [
+        {
+          "version": "7.8.5",
+          "paths": [
+            ".>@earendil-works/pi-coding-agent>semver",
+            "packages__agent-teams-plugin>@blackbelt-technology/pi-dashboard-subagents>@earendil-works/pi-coding-agent>semver",
+            "packages__codegraph-extension>@earendil-works/pi-coding-agent>semver",
+            "packages__context-budget>@earendil-works/pi-coding-agent>semver",
+            "packages__context-manager>@earendil-works/pi-coding-agent>semver",
+            "packages__context-manager>pi-blackhole>@earendil-works/pi-coding-agent>semver",
+            "packages__deck3d>@earendil-works/pi-coding-agent>semver",
+            "packages__extension>@earendil-works/pi-coding-agent>semver",
+            "packages__image-fit-extension>@earendil-works/pi-coding-agent>semver",
+            "packages__kb-extension>@earendil-works/pi-coding-agent>semver",
+            "packages__mockup-loop>@earendil-works/pi-coding-agent>semver",
+            "packages__nano-banana>@earendil-works/pi-coding-agent>semver",
+            "packages__path-containment-guard>@earendil-works/pi-coding-agent>semver",
+            "packages__server>@earendil-works/pi-coding-agent>semver",
+            "packages__sim-extension>@earendil-works/pi-coding-agent>semver",
+            "packages__ticket-cycle-extension>@earendil-works/pi-coding-agent>semver",
+            "packages__untrusted-content-guard>@earendil-works/pi-coding-agent>semver",
+            "packages__video-production>@earendil-works/pi-coding-agent>semver",
+            "packages__video-transcription>@earendil-works/pi-coding-agent>semver"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        },
+        {
+          "version": "7.7.4",
+          "paths": [
+            "packages__electron>electron-updater>semver",
+            "packages__electron>electron-builder>app-builder-lib>semver",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>semver"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1253088,
+      "title": "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing",
+      "module_name": "semver",
+      "vulnerable_versions": ">=7.0.0 <7.8.6",
+      "patched_versions": ">=7.8.6",
+      "severity": "moderate",
+      "cwe": "CWE-400, CWE-770",
+      "github_advisory_id": "GHSA-rfgr-cjwv-66j6",
+      "url": "https://github.com/advisories/GHSA-rfgr-cjwv-66j6"
+    },
+    "1253286": {
+      "findings": [
+        {
+          "version": "5.4.21",
+          "paths": [
+            "packages__blender>vitest>@vitest/mocker>vite",
+            "packages__blender>vitest>vite",
+            "packages__blender>vitest>vite-node>vite",
+            "packages__craft-apps>vitest>@vitest/mocker>vite",
+            "packages__craft-apps>vitest>vite",
+            "packages__craft-apps>vitest>vite-node>vite",
+            "packages__dashboard-plugin-skill>vitest>@vitest/mocker>vite",
+            "packages__dashboard-plugin-skill>vitest>vite",
+            "packages__dashboard-plugin-skill>vitest>vite-node>vite",
+            "packages__music-production>vitest>@vitest/mocker>vite",
+            "packages__music-production>vitest>vite",
+            "packages__music-production>vitest>vite-node>vite",
+            "packages__nano-banana>vitest>@vitest/mocker>vite",
+            "packages__nano-banana>vitest>vite",
+            "packages__nano-banana>vitest>vite-node>vite",
+            "packages__photocraft>vitest>@vitest/mocker>vite",
+            "packages__photocraft>vitest>vite",
+            "packages__photocraft>vitest>vite-node>vite",
+            "packages__video-production>vitest>@vitest/mocker>vite",
+            "packages__video-production>vitest>vite",
+            "packages__video-production>vitest>vite-node>vite",
+            "packages__video-transcription>vitest>@vitest/mocker>vite",
+            "packages__video-transcription>vitest>vite",
+            "packages__video-transcription>vitest>vite-node>vite"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1253286,
+      "title": "Vite: Network-exposed development server permits remote code execution",
+      "module_name": "vite",
+      "vulnerable_versions": ">=4.0.0 <6.4.6",
+      "patched_versions": ">=6.4.6",
+      "severity": "critical",
+      "cwe": "CWE-116",
+      "github_advisory_id": "GHSA-p4f5-76q4-ffq7",
+      "url": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7"
+    },
+    "1253684": {
+      "findings": [
+        {
+          "version": "7.5.24",
+          "paths": [
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/publisher-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/cli>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/maker-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/maker-deb>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/core-utils>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/plugin-base>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>@electron-forge/plugin-vite>@electron-forge/shared-types>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>app-builder-lib>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>@electron/rebuild>node-gyp>tar",
+            "packages__electron>electron-builder>dmg-builder>app-builder-lib>tar",
+            "packages__electron>tar"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1253684,
+      "title": "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio",
+      "module_name": "tar",
+      "vulnerable_versions": "<8.0.0",
+      "patched_versions": ">=8.0.0",
+      "severity": "high",
+      "cwe": "CWE-770",
+      "github_advisory_id": "GHSA-9239-v992-p74f",
+      "url": "https://github.com/advisories/GHSA-9239-v992-p74f"
+    },
+    "1253787": {
+      "findings": [
+        {
+          "version": "7.3.0",
+          "paths": [
+            "packages__client>@testing-library/jest-dom>vitest>jsdom>parse5",
+            "packages__client>jsdom>parse5",
+            "packages__client>vitest>jsdom>parse5",
+            "packages__team-app>@testing-library/jest-dom>vitest>jsdom>parse5",
+            "packages__team-app>jsdom>parse5",
+            "packages__team-app>vitest>jsdom>parse5",
+            "packages__team-plugin>jsdom>parse5",
+            "packages__welcome>jsdom>parse5",
+            "packages__welcome>vitest>jsdom>parse5"
+          ],
+          "dev": true,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1253787,
+      "title": "parse5: denial of service through incorrect low-surrogate pairing",
+      "module_name": "parse5",
+      "vulnerable_versions": ">=7.0.0 <8.1.1",
+      "patched_versions": ">=8.1.1",
+      "severity": "high",
+      "cwe": "CWE-248",
+      "github_advisory_id": "GHSA-wp8c-jm64-5g84",
+      "url": "https://github.com/advisories/GHSA-wp8c-jm64-5g84"
+    },
+    "1254456": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254456,
+      "title": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets()",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=1.3.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "high",
+      "cwe": "CWE-407",
+      "github_advisory_id": "GHSA-42h4-gpjh-8xhf",
+      "url": "https://github.com/advisories/GHSA-42h4-gpjh-8xhf"
+    },
+    "1254457": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254457,
+      "title": "domutils: Deeply nested documents make find() and findAll() take quadratic time",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=3.1.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "moderate",
+      "cwe": "CWE-407",
+      "github_advisory_id": "GHSA-qx47-vpjg-465w",
+      "url": "https://github.com/advisories/GHSA-qx47-vpjg-465w"
+    },
+    "1254458": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254458,
+      "title": "domutils: Deeply nested documents overflow the call stack during text extraction",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=1.1.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "moderate",
+      "cwe": "CWE-674",
+      "github_advisory_id": "GHSA-f3vc-4w2g-4762",
+      "url": "https://github.com/advisories/GHSA-f3vc-4w2g-4762"
+    },
+    "1254459": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254459,
+      "title": "domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById()",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=1.0.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "moderate",
+      "cwe": "CWE-674",
+      "github_advisory_id": "GHSA-5pwf-qwq7-cwxj",
+      "url": "https://github.com/advisories/GHSA-5pwf-qwq7-cwxj"
+    },
+    "1254460": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254460,
+      "title": "domutils: Comparing the positions of deeply nested nodes takes quadratic time",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=1.5.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "moderate",
+      "cwe": "CWE-407",
+      "github_advisory_id": "GHSA-pvqx-4ghw-x6gp",
+      "url": "https://github.com/advisories/GHSA-pvqx-4ghw-x6gp"
+    },
+    "1254538": {
+      "findings": [
+        {
+          "version": "3.2.2",
+          "paths": [
+            "packages__docs-site>@astrojs/starlight>@astrojs/mdx>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro>svgo>css-select>domutils",
+            "packages__docs-site>@astrojs/starlight>astro-expressive-code>astro>svgo>css-select>domutils",
+            "packages__docs-site>astro>svgo>css-select>domutils"
+          ],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1254538,
+      "title": "domutils: Nested feed items multiply media objects in getFeed()",
+      "module_name": "domutils",
+      "vulnerable_versions": ">=2.8.0 <=4.0.2",
+      "patched_versions": ">=4.0.3",
+      "severity": "high",
+      "cwe": "CWE-770",
+      "github_advisory_id": "GHSA-67qx-9g9r-35qr",
+      "url": "https://github.com/advisories/GHSA-67qx-9g9r-35qr"
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 2,
+      "moderate": 31,
+      "high": 32,
+      "critical": 5
+    },
+    "dependencies": 1163,
+    "devDependencies": 520,
+    "optionalDependencies": 651,
+    "totalDependencies": 2217
+  }
+}

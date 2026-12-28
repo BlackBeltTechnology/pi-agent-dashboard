@@ -13,6 +13,7 @@ export default ReactDOM;
 // Present at runtime but absent from @types/react-dom: read off the same module object.
 export const __DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = (ReactDOM as unknown as Record<string, unknown>).__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 export {
+  browser,
   createPortal,
   flushSync,
   preconnect,

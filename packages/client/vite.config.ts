@@ -163,7 +163,7 @@ export default defineConfig({
             // Rollup cannot fold it into `markdown` (modulepreloaded) or `index`.
             // See change: shrink-client-entry-lazy-islands.
             "katex": ["katex", "rehype-katex"],
-            "util": ["fuse.js", "qrcode", "wouter", "ansi-to-react"],
+            "util": ["fuse.js", "qrcode", "wouter"],
             // Monaco is heavy + only referenced by the lazily-imported
             // MonacoBuffer, so this chunk is fetched on first text-file open.
             // See change: add-internal-monaco-editor-pane.

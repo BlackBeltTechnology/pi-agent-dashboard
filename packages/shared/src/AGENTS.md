@@ -207,7 +207,8 @@ Files in this directory. One row per source file.
 | `__tests__/redaction.budget.test.ts` | Nightly budget lane: `redactSecrets` ReDoS bound. → see `__tests__/redaction.budget.test.ts.AGENTS.md` |
 | `__tests__/source-matching.budget.test.ts` | Source-matching budget test. → see `source-matching.budget.test.ts.AGENTS.md` |
 | `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` throughput. → see `__tests__/url-policy.budget.test.ts.AGENTS.md` |
-| `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: direct refs pass; alias refs expand via the expander, ref level beats literal level;… → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
-| `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` (roles enabled) with `PI_DASHBOARD_DISABLE_PLUGIN_BRIDGE_PACKAGES_WRITE=1` →… → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
+| `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: aliases expand. → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
+| `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` with bridge-package writes disabled. → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
+| `__tests__/security-overrides-contract.test.ts` | pnpm overrides. → see `__tests__/security-overrides-contract.test.ts.AGENTS.md` |
 
 - `live-server.ts` + `LiveCapabilityMintResponse` (mint body; tier `1|2|3|4|5|"legacy"`). Change: serve-live-previews-on-capability-origin.

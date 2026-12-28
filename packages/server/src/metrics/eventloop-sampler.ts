@@ -15,7 +15,7 @@
  *
  * See change: attribute-openspec-poll-eventloop-stalls.
  */
-import { type IntervalHistogram, monitorEventLoopDelay } from "node:perf_hooks";
+import { type ELDHistogram, monitorEventLoopDelay } from "node:perf_hooks";
 
 export interface EventLoopSampler {
   stop(): void;
@@ -32,7 +32,7 @@ export interface EventLoopSamplerOptions {
    * Injectable histogram for tests. When omitted a fresh dedicated
    * `monitorEventLoopDelay` instance is created and enabled.
    */
-  histogram?: IntervalHistogram;
+  histogram?: ELDHistogram;
 }
 
 export function startEventLoopSampler(opts: EventLoopSamplerOptions): EventLoopSampler {

@@ -66,6 +66,35 @@ overrides:
   "@earendil-works/pi-ai": 1.11.0
   "@earendil-works/pi-tui": 1.11.0
   "@earendil-works/pi-agent-core": 1.11.0
+  # Security overrides (change: bump-runtime-security-advisories, design D2). Rule: one
+  # entry per vulnerable transitive copy; the selector is bounded on both sides
+  # inside ONE major; the comment above each entry names its GHSA ids and when to drop it.
+  # pnpm does not re-resolve transitive copies, so most of these are already in
+  # range of their parent: "standard removal" = drop the entry when a lockfile
+  # regenerated without it still resolves to the fixed version or newer.
+  #
+  # GHSA-22jm-h49p-29qw GHSA-46jr-4wx8-v453 GHSA-f897-62hf-6gxq GHSA-6qxp-vccf-f47h;
+  # also drops the express subtree: GHSA-jqcg-44mw-7w3h (proxy-addr),
+  # GHSA-27r3-jxmh-p828 (body-parser). Optional, types-only peer of @google/genai.
+  # Standard removal.
+  "@modelcontextprotocol/sdk@>=1 <1.32.0": 1.32.3
+  # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, glob > minimatch 3. Standard removal.
+  "brace-expansion@>=1 <1.1.21": 1.1.22
+  # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, @electron/universal. Standard removal.
+  "brace-expansion@>=2 <2.1.7": 2.1.8
+  # GHSA-ghv9-86vm-4v8m GHSA-m6qr-m48x-3xhh GHSA-w3gc-668g-rf8f. The one entry OUTSIDE
+  # its parent's range: @fission-ai/openspec 1.14.3 pins exactly 7.0.6. npm installs
+  # ignore this file and keep 7.0.6. Remove with upgrade-openspec-cli-2.
+  "cross-spawn@>=7 <7.1.1": 7.1.2
+  # GHSA-qw65-cvwx-89v3 GHSA-58mr-gqgx-xq4g, app-builder-lib > ajv. Standard removal.
+  "fast-uri@>=3 <3.1.7": 3.1.9
+  # GHSA-ph3c-p786-j4rp, app-builder-lib. Standard removal.
+  "tar@>=7 <7.5.24": 7.5.24
+  # ONE Playwright: every copy follows the root `@playwright/test` pin (design D8), so a
+  # lockfile refresh cannot move the caret consumers (deck3d, welcome) to a second
+  # browser revision. Bump all three together; security-overrides-contract.test.ts checks it.
+  playwright: 1.66.1
+  playwright-core: 1.66.1
 
 # pnpm 11 treats un-approved dependency build scripts as a FATAL error
 # (ERR_PNPM_IGNORED_BUILDS, non-zero exit) — which would red every CI

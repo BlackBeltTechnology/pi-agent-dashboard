@@ -9,12 +9,12 @@
  * See change: attribute-openspec-poll-eventloop-stalls.
  */
 
-import { type IntervalHistogram, monitorEventLoopDelay } from "node:perf_hooks";
+import { type ELDHistogram, monitorEventLoopDelay } from "node:perf_hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startEventLoopSampler } from "../metrics/eventloop-sampler.js";
 
 /** Minimal injectable histogram: only `max` (getter) + `reset` are used. */
-function fakeHistogram(maxMsSequence: number[]): { hist: IntervalHistogram; state: { resets: number } } {
+function fakeHistogram(maxMsSequence: number[]): { hist: ELDHistogram; state: { resets: number } } {
   let i = 0;
   const state = { resets: 0 };
   const hist = {
@@ -26,7 +26,7 @@ function fakeHistogram(maxMsSequence: number[]): { hist: IntervalHistogram; stat
       state.resets++;
       i++; // advance to the next scripted max
     },
-  } as unknown as IntervalHistogram;
+  } as unknown as ELDHistogram;
   return { hist, state };
 }
 
