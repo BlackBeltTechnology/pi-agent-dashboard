@@ -94,6 +94,8 @@ afterEach(() => {
 
 /** Mount at the bottom of a transcript so follow is engaged. */
 function mountFollowing(state: SessionState, opts: Opts = {}, clientHeight = 600, scrollHeight = 1000) {
+  // The virtualizer measures the viewport once, at mount, from `clientHeight`.
+  setGeometry(0, clientHeight, clientHeight);
   const view = render(tree(state, opts));
   setGeometry(scrollHeight - clientHeight, scrollHeight, clientHeight);
   fireEvent.scroll(scroller());

@@ -109,6 +109,32 @@ with the fixed `domutils`. No pnpm override is needed, and npm installs get the
 fix too. `pnpm audit` cannot see an advisory in the bundled code, so keep the pin
 current.
 
+**Biome stays at 2.5.11** (outcome of task 3.6). With 2.6.12, `biome lint .`
+reports 52 new error-tier findings: 46 `nursery/noMisusedPromises` and 6
+`nursery/noFloatingPromises` in about 50 files this change does not touch. The
+`code-quality-loop` spec requires both rules at error severity, so they cannot be
+relaxed. Biome has no advisory. Fixing them belongs in a change of its own.
+
+**knip is pinned to exact 6.33.0.** The refresh moved it to 6.58.0, which reports 26
+more unused exports and types (15 + 11) in files this change does not touch;
+`knip-ratchet` has a baseline of 0. Same reasoning as Biome: a dev tool without an
+advisory, cleanup in a change of its own. This is the one added specifier edit.
+
+**React moves to 19.3.1 with the refresh** (owner decision 2026-12-28). `react-dom`
+19.3 adds about 29 KB to each welcome page, over the regression ceilings in
+`packages/welcome/scripts/bundle-budget.mjs`. The owner approved new ceilings, 4%
+above the new measurement. The host shims export React's new names
+(`ViewTransition`, `addTransitionType`, `browser` of react-dom).
+
+**One Starlight inline-script hash changed** (owner decision 2026-12-28). Starlight
+0.43.4 changed the text of its theme-select script. The new hash replaces the old
+one in the docs-site CSP allowlist.
+
+**Final override list** (the audit after D1 decides, not the D2 seed): the refresh
+already moved `cross-spawn` 6 to 6.0.10, `hast-util-raw` to 9.2.2 and
+`hast-util-from-html` to 2.1.0, so they need no override. The audit added
+`fast-uri` 3.1.6 and `tar` 7.5.22, both under `app-builder-lib`.
+
 ### D4 — Remove `ansi-to-react`
 
 Drop the dependency and its `manualChunks` entry. Rewording the historical

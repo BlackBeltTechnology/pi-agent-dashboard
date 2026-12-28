@@ -25,8 +25,12 @@ export const PAGE_BUDGET_BYTES = 1 * MB;
 /** `false`: exceeding `PAGE_BUDGET_BYTES` is reported, not failed. */
 export const ENFORCE_PAGE_BUDGET = false;
 
-/** Regression ceiling per language (decimal bytes, ≈ +4% over the measurement of 2026-07: en 1 147 827, hu ~1 480 000, zh-CN ~1 435 000). */
-export const PAGE_CEILING_BYTES = { en: 1_200_000, hu: 1_540_000, "zh-CN": 1_500_000 };
+/**
+ * Regression ceiling per language (decimal bytes, ≈ +4% over the measurement of 2026-12-28: en 1 211 125,
+ * hu 1 560 011, zh-CN 1 512 500). Raised once by owner decision for react-dom 19.3 (+29 KB per page).
+ * See change: bump-runtime-security-advisories.
+ */
+export const PAGE_CEILING_BYTES = { en: 1_260_000, hu: 1_622_000, "zh-CN": 1_573_000 };
 
 /** Exclusive rendered bytes of one chapter (measured today: 2.8 KB – 13 KB). */
 export const CHAPTER_BUDGET_BYTES = 20 * 1024;

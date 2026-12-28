@@ -30,3 +30,5 @@ Enforced by `packages/shared/src/__tests__/virtualizer-drain-scope.test.ts`. If 
 The 160 ms wait is a bounded but real wall-clock cost for each matching ChatView `afterEach`. Unrelated client tests skip it. Scroll and windowing behavior remain Playwright concerns; this shim supports rendered-output assertions only.
 
 `noteScrollerAccess` named for effect — answers layout question AND arms the drain. Getter access is the only available hook. Pure predicate is `isDrainedScroller`.
+
+Fakes `clientHeight`/`clientWidth` besides `offset*` for the scroll container: virtual-core 3.22 `getRect` reads `client*`. A suite that redefines `clientHeight` on the prototype must set a non-zero viewport BEFORE mount, else zero rows. See change: bump-runtime-security-advisories.

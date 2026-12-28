@@ -29,6 +29,11 @@ function protocolCommandMethods(): string[] {
   return [...block.matchAll(/^\s+"([A-Za-z]+\.[A-Za-z0-9]+)":/gm)].map((m) => m[1]);
 }
 
+/** Commands of the classified domains that `METHOD_CLASSIFICATION` does not list. */
+function unclassifiedOf(methods: readonly string[]): string[] {
+  return methods.filter((m) => CLASSIFIED_DOMAINS.includes(m.split(".")[0]) && !(m in METHOD_CLASSIFICATION));
+}
+
 describe("#E10 classification table", () => {
   const methods = protocolCommandMethods();
   const scoped = methods.filter((m) => CLASSIFIED_DOMAINS.includes(m.split(".")[0]));
@@ -39,8 +44,12 @@ describe("#E10 classification table", () => {
     expect(scoped).toContain("Target.createTarget");
   });
 
+  it("names an unclassified command of a synthetic newer protocol (test-plan #E5)", () => {
+    expect(unclassifiedOf([...scoped, "Target.addedInNextRelease", "Runtime.evaluate"])).toEqual(["Target.addedInNextRelease"]);
+  });
+
   it("classifies every Browser./Target./Storage./Tethering./SystemInfo./Extensions. command", () => {
-    const unclassified = scoped.filter((m) => !(m in METHOD_CLASSIFICATION));
+    const unclassified = unclassifiedOf(methods);
     expect(unclassified, `classify these in METHOD_CLASSIFICATION: ${unclassified.join(", ")}`).toEqual([]);
   });
 

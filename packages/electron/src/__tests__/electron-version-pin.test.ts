@@ -67,6 +67,19 @@ describe("E1: the electron devDependency is a literal version, not a range", () 
   });
 });
 
+describe("E4 (bump-runtime-security-advisories): the pin carries the GHSA-jr5w-w6x2-84p9 fix", () => {
+  /** First fixed release of the 44 line; an intentional bump updates this literal. */
+  const EXPECTED_PIN = "44.9.1";
+
+  it(`is the literal ${EXPECTED_PIN}`, () => {
+    expect(pkg.devDependencies.electron).toBe(EXPECTED_PIN);
+  });
+
+  it("would fail on the last affected release 44.9.0", () => {
+    expect("44.9.0").not.toBe(EXPECTED_PIN);
+  });
+});
+
 describe("E2: the pinned major is on a supported release line", () => {
   const major = Number(String(pkg.devDependencies.electron).split(".")[0]);
 

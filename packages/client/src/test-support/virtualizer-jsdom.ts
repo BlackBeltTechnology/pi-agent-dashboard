@@ -12,9 +12,10 @@
  * mount its rows under jsdom:
  *   1. Provides a no-op `ResizeObserver` (TanStack guards for its absence, but a
  *      constructor must exist for the observe path in other components).
- *   2. Reports a very tall `offsetHeight` for ONLY the ChatView scroll container
+ *   2. Reports a very tall viewport for ONLY the ChatView scroll container
  *      (matched by `data-testid="chat-scroll-container"`; TanStack's `getRect`
- *      reads `offsetWidth`/`offsetHeight`). Rows still measure 0 (their offsets
+ *      reads `clientWidth`/`clientHeight` since virtual-core 3.22, `offset*`
+ *      before that, so both are faked). Rows still measure 0 (their offsets
  *      are untouched), so ALL rows fall inside the tall window and mount. No
  *      other element's layout is altered.
  *
@@ -103,7 +104,7 @@ function isDrainedScroller(el: unknown): boolean {
 
 // Named for its effect, not as an `is*` predicate: it BOTH answers the layout
 // question and arms the `afterEach` drain. Getter access is the only hook we
-// get — the virtualizer reads `offsetHeight`/`offsetWidth` when it measures,
+// get — the virtualizer reads the container's size when it measures,
 // including on a later manual unmount.
 function noteScrollerAccess(el: unknown): boolean {
   const matches = isDrainedScroller(el);
@@ -111,15 +112,16 @@ function noteScrollerAccess(el: unknown): boolean {
   return matches;
 }
 
-Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
-  configurable: true,
-  get(this: HTMLElement) {
-    return noteScrollerAccess(this) ? TALL_VIEWPORT : 0;
-  },
-});
-Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
-  configurable: true,
-  get(this: HTMLElement) {
-    return noteScrollerAccess(this) ? WIDE_VIEWPORT : 0;
-  },
-});
+for (const [prop, size] of [
+  ["offsetHeight", TALL_VIEWPORT],
+  ["clientHeight", TALL_VIEWPORT],
+  ["offsetWidth", WIDE_VIEWPORT],
+  ["clientWidth", WIDE_VIEWPORT],
+] as const) {
+  Object.defineProperty(HTMLElement.prototype, prop, {
+    configurable: true,
+    get(this: HTMLElement) {
+      return noteScrollerAccess(this) ? size : 0;
+    },
+  });
+}

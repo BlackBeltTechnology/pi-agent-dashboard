@@ -5,7 +5,7 @@
 import os from "node:os";
 import {
   constants as perfConstants,
-  type IntervalHistogram,
+  type ELDHistogram,
   monitorEventLoopDelay,
   PerformanceObserver,
 } from "node:perf_hooks";
@@ -16,7 +16,7 @@ const ELD_RESOLUTION_MS = 20;
 
 let lastCpuUsage: NodeJS.CpuUsage | undefined;
 let lastCpuTime: number | undefined;
-let eld: IntervalHistogram | undefined;
+let eld: ELDHistogram | undefined;
 
 // ── GC counters (change: bound-session-heap-and-gc-telemetry, D6) ──────────
 // THREE SCALARS, folded in the observer callback and reset on each heartbeat

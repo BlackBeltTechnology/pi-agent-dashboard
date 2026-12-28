@@ -52,6 +52,45 @@ Bullets in **end-user language**, not commit-subject shorthand. Link to
 relevant docs when helpful. Missing bullet does **not** block PR —
 release author back-fills during curation.
 
+## Dependency refresh
+
+Security refresh of lockfile resolutions. Run from repo root.
+
+### Refresh lockfile
+
+```bash
+pnpm update -r --no-save --lockfile-only
+pnpm install
+```
+
+`--no-save` leaves every manifest untouched. Never bare `pnpm update -r`: rewrites workspace specifiers (`^0.12.1` → `workspace:^`, pi ranges → exact), breaks `scripts/verify-release-deps.mjs` and `scripts/verify-lockfile-versions.mjs`.
+Full `pnpm install` after lockfile step clears stale nested orphans in hoisted layout. Check `pnpm exec openspec --version` after last install (checks workspace copy, not global one).
+
+### Override rule
+
+Advisory list comes from `pnpm audit --json` taken AFTER refresh — not from prior list.
+
+- Critical/high transitive copy with fix inside parent range → one `pnpm-workspace.yaml` `overrides` entry.
+- Selector bounded both sides inside one major: `"<pkg>@>=<major> <<fixed>"`.
+- Comment names GHSA ids + removal condition (drop when lockfile regenerated without it resolves ≥ fixed).
+- Fix needing a major bump → owner change, not an override.
+
+### npm channel
+
+npm ignores `pnpm-workspace.yaml` overrides. `runtime-lock.json` resolves at release against publish-time registry. After release: copy published `runtime-lock.json` to empty dir as `package-lock.json`, run `npm audit --package-lock-only` there. Own name → `ENOLOCK`.
+
+### Playwright
+
+Root `@playwright/test` pin + `playwright`/`playwright-core` overrides move together (coherence test: `packages/shared/src/__tests__/security-overrides-contract.test.ts`). Also bump docs-site pin and browser skill `npx playwright@<v>`. Re-audit `packages/browser-plugin/src/server/dedicated/dedicated-deny.ts` command inventory against new protocol.
+
+### Triage
+
+Commit `advisory-audit-snapshot.json` + `advisory-triage.md` in change dir. Check:
+
+```bash
+node scripts/check-advisory-triage.mjs --snapshot <dir>/advisory-audit-snapshot.json --triage <dir>/advisory-triage.md
+```
+
 ## Cutting a Release
 
 ### 1. Curate `Unreleased`

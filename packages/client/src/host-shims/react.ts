@@ -18,6 +18,7 @@ export const unstable_useCacheRefresh = untyped.unstable_useCacheRefresh;
 export {
   Activity,
   act,
+  addTransitionType,
   Children,
   Component,
   cache,
@@ -56,5 +57,6 @@ export {
   useState,
   useSyncExternalStore,
   useTransition,
+  ViewTransition,
   version,
 } from "react";
