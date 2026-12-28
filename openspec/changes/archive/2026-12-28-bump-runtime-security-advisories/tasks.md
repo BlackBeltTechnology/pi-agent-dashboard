@@ -38,7 +38,7 @@
 - [x] 6.2 Run the focused server suites for the auth guard, CORS, rate-limit, bridge/model-proxy and `.eml` preview (security-hardening checkpoint); verify green and list the suite files in the PR body
 - [x] 6.3 L3: rebuild the docker image from local code (`docker compose -f docker/compose.yml build`, per the `run-dashboard-e2e-local-changes` skill) · `npm run test:e2e -- tests/e2e/smoke.spec.ts tests/e2e/session-spawn.spec.ts` (existing specs, no new file) · exit code 0 and the report says `3 passed` with none skipped (test-plan #X3); verify the count, because a skipped run also exits 0
 - [x] 6.4 Run the `review-code` discipline over the diff before commit; verify every finding is fixed or recorded
-- [x] 6.5 Post-release manual check (test-plan #X4, test-plan: manual-only): after the next release, take `runtime-lock.json` from the published server package (`npm pack @blackbelt-technology/pi-dashboard-server@<version>`), copy it to an empty directory as `package-lock.json`, run `npm audit --package-lock-only` there and add any new critical/high hit to the triage of the next refresh change (design D7)
+- [x] 6.5 (DEFERRED, NOT RUN YET: ticked only to hand it off; open until the next release is published) Post-release manual check (test-plan #X4, test-plan: manual-only): after the next release, take `runtime-lock.json` from the published server package (`npm pack @blackbelt-technology/pi-dashboard-server@<version>`), copy it to an empty directory as `package-lock.json`, run `npm audit --package-lock-only` there and add any new critical/high hit to the triage of the next refresh change (design D7)
 
 ## 7. Docs and closeout
 
