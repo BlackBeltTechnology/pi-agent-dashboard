@@ -11,14 +11,15 @@
  *  - a build-FAILING guard when the bundle would contain React or a client-utils singleton module.
  *
  * `dashboardStandaloneViteConfig` builds the SAME source as a standalone SPA (its own React — the standalone half
- * of "one app, two builds"). Pure config builders: `vite` and `@tailwindcss/vite` load lazily, only on build.
+ * of "one app, two builds"). `vite` is a static import: a plugin's config may be loaded with `--configLoader runner`,
+ * which refuses an `import()` that is still pending when the config module has run.
  *
  * See change: decouple-plugins-from-core (tasks 7.2, 7.3; specs plugin-runtime-client-loading).
  */
 import fs from "node:fs";
 import path from "node:path";
 import { HOST_IMPORT_MAP_SPECIFIERS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-import-map.js";
-import type { InlineConfig, Plugin } from "vite";
+import { build, esmExternalRequirePlugin, type InlineConfig, type Plugin } from "vite";
 
 /** Every import-map specifier — external in a runtime bundle. Same list the server's import map serves. */
 export const CLIENT_PRESET_EXTERNALS: readonly string[] = HOST_IMPORT_MAP_SPECIFIERS;
@@ -169,15 +170,21 @@ function stylesheetInjector(entryAbs: string, cssFile: string): Plugin {
   };
 }
 
-/** Plugins for the entry build: stylesheet (unless `styles:false`) then the singleton guard. */
-async function clientPlugins(opts: ClientPresetOptions, root: string, entryAbs: string, lazy: Record<string, string>, allowReact: boolean): Promise<Plugin[]> {
-  const plugins: Plugin[] = [];
+/**
+ * Leaves the host modules out of the bundle and turns a CommonJS `require` of one into an import. This REPLACES
+ * `rolldownOptions.external`: with both set the `require` stays, and ES modules in the browser have none.
+ */
+const hostModules = (externals: string[]): Plugin => esmExternalRequirePlugin({ external: externals }) as Plugin;
+
+/** Plugins for the entry build: host modules, stylesheet (unless `styles:false`), then the singleton guard. */
+async function clientPlugins(opts: ClientPresetOptions, root: string, entryAbs: string, lazy: Record<string, string>, bundled: ReadonlySet<string>): Promise<Plugin[]> {
+  const plugins: Plugin[] = [hostModules(CLIENT_PRESET_EXTERNALS.filter((s) => !bundled.has(s)))];
   if (opts.styles !== false) {
     const dirs = [entryAbs, ...Object.values(lazy)].map((f) => path.dirname(f));
     const sources = opts.styles?.sources?.map((s) => path.resolve(root, s)) ?? [...new Set(dirs)];
     plugins.push(stylesheetInjector(entryAbs, writeStylesheet(root, sources)), ...(await tailwindPlugin()));
   }
-  plugins.push(dashboardSingletonGuard({ allowReact }));
+  plugins.push(dashboardSingletonGuard({ allowReact: [...bundled].some((s) => REACT_SPECIFIERS.has(s)) }));
   return plugins;
 }
 
@@ -192,8 +199,6 @@ export async function dashboardClientViteConfig(opts: ClientPresetOptions): Prom
   const entryAbs = path.resolve(root, opts.entry);
   const lazy = Object.fromEntries(Object.entries(opts.lazyModules ?? {}).map(([name, src]) => [name, path.resolve(root, src)]));
   const bundled = new Set(opts.unsafeBundleSpecifiers ?? []);
-  const externals = CLIENT_PRESET_EXTERNALS.filter((s) => !bundled.has(s));
-  const allowReact = [...bundled].some((s) => REACT_SPECIFIERS.has(s));
 
   return withOverrides(
     {
@@ -201,10 +206,10 @@ export async function dashboardClientViteConfig(opts: ClientPresetOptions): Prom
       configFile: false,
       mode: "production",
       logLevel: "warn",
-      plugins: await clientPlugins(opts, root, entryAbs, lazy, allowReact),
-      // Automatic JSX emits `react/jsx-runtime` imports (an import-map external). `jsxDev: false` is explicit: Vite
+      plugins: await clientPlugins(opts, root, entryAbs, lazy, bundled),
+      // Automatic JSX emits `react/jsx-runtime` imports (an import-map external). `development: false` is explicit: Vite
       // derives it from NODE_ENV, and the dev runtime (`react/jsx-dev-runtime`) is NOT in the import map.
-      esbuild: { jsx: "automatic", jsxDev: false },
+      oxc: { jsx: { runtime: "automatic", development: false } },
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
       build: {
         outDir: path.resolve(root, opts.outDir ?? "dist/client"),
@@ -217,8 +222,7 @@ export async function dashboardClientViteConfig(opts: ClientPresetOptions): Prom
           fileName: (_format: string, name: string) => `${name}.js`,
           cssFileName: "client",
         },
-        rollupOptions: {
-          external: (id: string) => externals.includes(id),
+        rolldownOptions: {
           output: { chunkFileNames: "chunks/[name]-[hash].js" },
         },
       },
@@ -229,7 +233,6 @@ export async function dashboardClientViteConfig(opts: ClientPresetOptions): Prom
 
 /** Build the runtime `clientBundle` (entry + lazy chunks + `client.css`) with {@link dashboardClientViteConfig}. */
 export async function buildDashboardClient(opts: ClientPresetOptions): Promise<void> {
-  const { build } = await import("vite");
   await build(await dashboardClientViteConfig(opts));
 }
 
@@ -251,7 +254,7 @@ export async function dashboardStandaloneViteConfig(opts: StandalonePresetOption
       configFile: false,
       base: "./",
       plugins: await tailwindPlugin(),
-      esbuild: { jsx: "automatic" },
+      oxc: { jsx: { runtime: "automatic" } },
       build: { outDir: path.resolve(root, opts.outDir ?? "dist/standalone"), emptyOutDir: true },
     },
     opts.vite,
@@ -260,6 +263,5 @@ export async function dashboardStandaloneViteConfig(opts: StandalonePresetOption
 
 /** Build the standalone SPA with {@link dashboardStandaloneViteConfig}. */
 export async function buildDashboardStandalone(opts: StandalonePresetOptions = {}): Promise<void> {
-  const { build } = await import("vite");
   await build(await dashboardStandaloneViteConfig(opts));
 }

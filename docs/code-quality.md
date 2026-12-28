@@ -245,7 +245,7 @@ npm run test:parallel && npm run test:real-process
 jq -r '.testResults[].assertionResults[] | select(.status=="passed" and (.failureMessages|length)>0) | .fullName' test-results/vitest*.json
 ```
 
-- Signature verified empirically against Vitest 4.1.11 fail-once fixture. Re-verify after Vitest major upgrade. No automated guard — a nested Vitest run inside `npm test` starves the real-process phase it would protect.
+- Guard: `scripts/__tests__/vitest-retry-record.test.mjs` — child Vitest run on one-file fail-once fixture in parallel phase (not real-process phase; no phase starvation) asserts retry-record signature and runs the documented jq filter against report. See change: upgrade-build-toolchain.
 
 ### Repo guards
 

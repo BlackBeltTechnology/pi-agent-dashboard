@@ -88,7 +88,7 @@ async function statusOf(site: Site): Promise<SiteStatus> {
 function orphanSite(root: string, p: SiteProof): Site {
   return {
     port: p.port, root, rootId: rootIdOf(root), lan: p.lan, base: p.base === "/" ? null : p.base, child: null, pid: p.pid, owned: false, startedAt: p.startedAt || Date.now(),
-    stage: "ready", status: "up", ready: Promise.resolve({ ok: false, error: "" }), launcher: "", config: "", generated: "", baseFlag: null, forceFlag: null,
+    stage: "ready", status: "up", ready: Promise.resolve({ ok: false, error: "" }), launcher: "", config: "", generated: "", baseFlag: null, forceFlag: null, lockFlag: null,
     abortReservation: () => {}, aborted: false, expectExit: false, exited: false, tail: "", progressAt: Date.now(), restarts: 0, reuseCount: 0,
     lanIp: p.lan ? lanIp() : null, lanStale: false, warm: "skipped", failedProbes: 0,
   };

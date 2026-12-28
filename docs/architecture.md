@@ -124,6 +124,25 @@ React-based responsive web UI that:
 
 **Enforcement:** `scripts/z-layer-lint.mjs` frozen baseline ratchet (`scripts/z-layer-baseline.json`). Freezes current raw `z-[NNNN]`/`z-<n>` in `packages/client/src`; FAILS on new occurrence outside `z-<layer>` utilities; baseline may only shrink. Wired into `quality:changed`. Phased: FolderActionsMenu fixed + Tier-A already-portaled overlays token-swapped now. ~12 inline-absolute popovers + FilePreviewOverlay deferred to follow-up `portal-inline-popovers` (allowlisted in baseline). Spec: `openspec/changes/add-overlay-layering-system/specs/overlay-layering/spec.md`.
 
+#### Client build & chunking
+
+`packages/client/vite.config.ts` runs Vite 8.4.6 (Rolldown). `build.rolldownOptions.output.codeSplitting.groups` (`CHUNK_GROUPS`) replaces `manualChunks`. A Rolldown group also takes the DEPENDENCIES of its members, so group order decides chunk membership: everything the first page needs is claimed before any lazy library, or that lazy chunk becomes a static import of the first page (Monaco alone is ~1 MB gzipped). See change: upgrade-build-toolchain.
+
+| Priority | Group | Members / rule |
+|---|---|---|
+| 40 | `react-vendor` | react, react-dom, scheduler, `vite/preload-helper` |
+| 30 | `markdown`, `jsdiff`, `util` | markdown packages, npm `diff`, fuse.js/qrcode/wouter |
+| 25 | `runtime` | `packages/dashboard-plugin-runtime/src`, `packages/app-kit/src` |
+| 20 | `app` | tag `$initial`, excludes `src/main.tsx` and `src/host-shims/` |
+| 10 | `diff`, `xterm`, `katex`, `monaco` | lazy libraries |
+
+- Rule for new lazy library: priority 10 group. First-page need goes in a higher-priority group before lazy groups.
+- `includeDependenciesRecursively: false` wrong: page stays blank (wrong execution order). Rolldown also refuses it with `preserveEntrySignatures: "exports-only"`. `strictExecutionOrder: true` repairs blank page but adds 11% to first page.
+- `app` group emits no `app-*.js`: entry sources excluded, Rolldown folds group into entry chunk `index` (the chunk `INDEX_GZ_CAP_BYTES` = 630 KiB measures in `mdi-chunk-size.test.ts`). Same test caps gzipped JS of whole first page: `LANDING_GZ_CAP_BYTES` = 1,149,959 B (Vite 6 baseline). Entry cap alone misses a library moved into another first-page chunk.
+- Paths compared with forward slashes, so Windows matches same.
+- Chunk graph guard `packages/client/src/__tests__/chunk-graph.test.ts`: follows static imports in `dist/assets` and fails on any cycle; counts React core marker `"takes an object of state variables"` and asserts one copy across `assets/` and `host/`. Reads files only, runs every PR; build-conditional while `dist/` exists.
+- Browser boot check `packages/client/scripts/boot-check.mjs`: serves `dist/` on free loopback port, answers `/api` and `/ws` with 404, enforces strict CSP + Trusted Types. Policy and import map come from server code (`registerCsp`, `createIndexHtmlSender`, loaded via `tsx`), not copies. Needed because a wrong chunk order left a blank page while 53 of 54 file-level chunk tests passed. Three cases: (1) shell renders with no uncaught error; (2) every host import-map specifier loads and a React `useState` hook works through it; (3) Monaco editor with JSON content and both workers run. Flags: `--dist <dir>` (default `packages/client/dist`), `--browser chromium|webkit|firefox` (default `chromium`; `--browser webkit` runs same check on WebKit), `--timeout <ms>` (default `30000`). Runs in `ci` job of `.github/workflows/ci.yml` right after build, never optional; `ci-affected-selection-contract.test.ts` fails if removed, made optional, or moved before build. Failure cases tested by `boot-check.test.ts` on small broken builds; skips without Chromium (release job runs suite without browser), `ci.yml` step never skips.
+
 ### 4. Shared Types (`src/shared/`)
 TypeScript type definitions shared across all components:
 
@@ -6851,7 +6870,7 @@ The Fastify server registers `@fastify/compress` globally with `gzip` + `deflate
 
 Additionally, the client build generates `.gz` sibling files (via `packages/client/scripts/precompress.mjs`, run from the `build` / `prepare` scripts) and `@fastify/static` is registered with `preCompressed: true`. This serves pre-compressed assets directly with a stable `Content-Length` header, avoiding any streaming-compression edge cases in intermediate HTTP/2 proxies. Dynamic compression via `@fastify/compress` still handles API responses and other non-file routes.
 
-Combined with client bundle splitting (see `packages/client/vite.config.ts` → `rollupOptions.output.manualChunks`), the main initial chunk ships at ~150 KB gzipped (down from 3.1 MB uncompressed), well under tunnel abort thresholds.
+Combined with client bundle splitting (see `packages/client/vite.config.ts` → `build.rolldownOptions.output.codeSplitting.groups` and "Client build & chunking" above), the main initial chunk ships at ~150 KB gzipped (down from 3.1 MB uncompressed), well under tunnel abort thresholds.
 
 ### PWA Support
 
@@ -9518,7 +9537,7 @@ See change: `add-dashboard-model-proxy`, `collapse-model-proxy-onto-modelruntime
 
 ## Test execution & isolation
 
-Vitest 4. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= resolveParallelMaxWorkers()`, default `"50%"` of logical cores; override env `PI_VITEST_MAX_WORKERS`: positive int or `"1%"`–`"100%"`; malformed → `"50%"`; parallel; was `1`). Client jsdom project (`packages/client/vitest.config.ts`) uses `pool: "threads"` + `isolate: true` (~99s → ~60s); other projects stay `forks`. Threads hazard: client tests must not assign `process.env.TZ` (process-global under threads). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`, `speed-up-vitest-suite`.
+Vitest 5.1.2 (Vite 8.4.6, jsdom 31.3, `@testing-library/jest-dom` 8). See change: upgrade-build-toolchain. Root `vitest.config.ts` lists projects under `test.projects`. Parallel projects carry `pool: "forks"` + `maxWorkers: PARALLEL_MAX_WORKERS` imported from repo-root `vitest.workers.ts` (`= resolveParallelMaxWorkers()`, default `"50%"` of logical cores; override env `PI_VITEST_MAX_WORKERS`: positive int or `"1%"`–`"100%"`; malformed → `"50%"`; parallel; was `1`). Client jsdom project (`packages/client/vitest.config.ts`) uses `pool: "threads"` + `isolate: true` (~99s → ~60s); other projects stay `forks`. Threads hazard: client tests must not assign `process.env.TZ` (process-global under threads). Deliberately serial projects retain `maxWorkers: 1`. See change: `make-test-suite-deterministic`, `speed-up-vitest-suite`.
 
 Per-file HOME isolation via `setupFiles` → `packages/shared/src/test-support/setup-home-perfile.ts`. Fresh `mkdtemp` HOME per test file. `globalSetup` `setup-home.ts` tripwire kept.
 
@@ -9536,7 +9555,7 @@ Runtime `packages/electron/src/lib/app-updater.ts`. Wraps `electron-updater`.
 
 Bundle rule: main-process code ESM only (`.vite/build/main.js`, `"type":"module"`). Asar ships no `node_modules`. Third-party modules bundled (`electron-updater`, `ws`). Externals = Node builtins + `electron` only (`packages/electron/vite.main.config.ts`). Bare `require` throws in packaged app; unit tests do not catch it.
 
-Guard: `mainBundleGuard()` (`packages/electron/scripts/main-bundle-guard.mjs`), Rollup `generateBundle` plugin. Runs in every `electron-forge package`. Fails build on external non-builtin import or `require` identifier in any chunk. `commonjsOptions.ignoreTryCatch: false` converts `require` inside `try` (`sax` has one). Not detected: `createRequire`, computed `import(x)`.
+Guard: `mainBundleGuard()` (`packages/electron/scripts/main-bundle-guard.mjs`), Rolldown `generateBundle` plugin. Runs in every `electron-forge package`. Fails build on external non-builtin import or `require` identifier in any chunk. Main config sets `rolldownOptions.platform: "node"` (`packages/electron/vite.main.config.ts`): a bundled `require` of a Node module or `electron` goes through `createRequire`. `commonjsOptions.ignoreTryCatch` removed (Vite 8 ignores `commonjsOptions`; `sax`/`electron-updater` path now bundled under Node target). Not detected: `createRequire`, computed `import(x)`. See change: upgrade-build-toolchain.
 
 Updater load: `initAutoUpdater()` returns at once. `loadAutoUpdater()` does dynamic `import("electron-updater")` (own lazy chunk). Listeners + timers registered after load. Cleanup cancels pending load. Outcome kept per process. Success → `info` line `auto-updater ready v<version>`. Failure → one `error` line, no timers; manual check says updater unavailable in this build + log path.
 

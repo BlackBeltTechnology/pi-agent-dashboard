@@ -73,12 +73,64 @@ const HOST_SHIMS = [
   "wouter",
 ] as const;
 
+/** Matches a module of one of the npm packages, or a path fragment that starts with `/`. Forward slashes on every OS. */
+const inPackages = (...names: string[]) => {
+  const parts = names.map((name) => (name.startsWith("/") ? name : `/node_modules/${name}/`));
+  return (id: string) => {
+    const file = id.replaceAll("\\", "/");
+    return parts.some((part) => file.includes(part));
+  };
+};
+const isEntrySource = inPackages("/packages/client/src/main.tsx", "/packages/client/src/host-shims/");
+
+/**
+ * Chunk rules (change: upgrade-build-toolchain, design D2). A Rolldown group also takes the DEPENDENCIES of its
+ * members, so order decides everything: whatever the first page needs is taken by a higher priority before any lazy
+ * library can pull it into its own chunk. Otherwise that lazy chunk becomes a static import of the first page
+ * (Monaco alone is ~1 MB gzipped). Because no group is left with a dependency in a lower one, chunks never import
+ * each other. A new lazy library gets priority 10.
+ *
+ * Do not set `includeDependenciesRecursively: false`: the page stays blank (wrong execution order).
+ */
+const CHUNK_GROUPS = [
+  // An eager leaf. `vite/preload-helper` is the wrapper of every dynamic `import()`; next to its heaviest importer it
+  // would make that chunk eager. See change: fix-monaco-eager-preload.
+  { name: "react-vendor", priority: 40, test: inPackages("react", "react-dom", "scheduler", "/preload-helper") },
+  // react-syntax-highlighter is in `markdown` because MarkdownContent.tsx statically imports both.
+  {
+    name: "markdown",
+    priority: 30,
+    test: inPackages("react-markdown", "remark-gfm", "rehype-raw", "dompurify", "react-syntax-highlighter"),
+  },
+  // The npm `diff` package is on the hot chat path (`lineDelta.ts`), so it stays out of the lazy `diff` chunk. The
+  // name must NOT start with `diff`: the build guard matches /^diff-/. See change: add-lazy-terminal-diff-bootstrap.
+  { name: "jsdiff", priority: 30, test: inPackages("diff") },
+  { name: "util", priority: 30, test: inPackages("fuse.js", "qrcode", "wouter") },
+  // Keeps the entry chunk under its cap (mdi-chunk-size.test.ts).
+  { name: "runtime", priority: 25, test: inPackages("/packages/dashboard-plugin-runtime/src/", "/packages/app-kit/src/") },
+  // Everything else that loads before the first render. With the entry sources left out, Rolldown folds this group
+  // into the entry chunk `index`, the one the entry cap measures.
+  { name: "app", priority: 20, tags: ["$initial" as const], test: (id: string) => !isEntrySource(id) },
+  // Lazy libraries. No `@mdi/js` rule on purpose: named icons tree-shake into `app`, the full set loads through
+  // `@mdi/js/commonjs/mdi.js`. See change: harden-ios-safari-memory-and-ws-diagnostics.
+  {
+    name: "diff",
+    priority: 10,
+    test: inPackages("@git-diff-view/core", "@git-diff-view/file", "@git-diff-view/lowlight", "@git-diff-view/react"),
+  },
+  { name: "xterm", priority: 10, test: inPackages("@xterm/xterm", "@xterm/addon-attach", "@xterm/addon-fit") },
+  // Lazy math engine (lib/preview/math-engine.ts). See change: shrink-client-entry-lazy-islands.
+  { name: "katex", priority: 10, test: inPackages("katex", "rehype-katex") },
+  // Only MonacoBuffer imports it, on the first text file. See change: add-internal-monaco-editor-pane.
+  { name: "monaco", priority: 10, test: inPackages("monaco-editor", "@monaco-editor/react") },
+];
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    viteDashboardPluginsPlugin(path.resolve(__dirname, "../..")),
-    trustedTypesDevPlugin(path.resolve(__dirname, "../..")),
+    viteDashboardPluginsPlugin(path.resolve(import.meta.dirname, "../..")),
+    trustedTypesDevPlugin(path.resolve(import.meta.dirname, "../..")),
   ],
   root: "src",
   // publicDir is resolved relative to `root` (= packages/client/src/), so three
@@ -86,15 +138,17 @@ export default defineConfig({
   // holds icon-192.png, manifest.json, sw.js, etc.
   publicDir: "../../../public",
   resolve: {
+    // plugin-react 5+ no longer does this; two React copies break every hook.
+    dedupe: ["react", "react-dom"],
     alias: {
-      "@blackbelt-technology/pi-dashboard-shared": path.resolve(__dirname, "../shared/src"),
-      "@blackbelt-technology/pi-dashboard-client-utils": path.resolve(__dirname, "../client-utils/src"),
+      "@blackbelt-technology/pi-dashboard-shared": path.resolve(import.meta.dirname, "../shared/src"),
+      "@blackbelt-technology/pi-dashboard-client-utils": path.resolve(import.meta.dirname, "../client-utils/src"),
       // app-kit ships dist-only exports; `<EmbeddedApp>` (runtime
       // `./embedded-app`) imports its React half, so resolve it to source
       // (no prebuilt dist needed). `/react` MUST precede the bare key (alias
       // matches by prefix). See change: add-plugin-app-host.
-      "@blackbelt-technology/pi-dashboard-app-kit/react": path.resolve(__dirname, "../app-kit/src/react/index.ts"),
-      "@blackbelt-technology/pi-dashboard-app-kit": path.resolve(__dirname, "../app-kit/src/index.ts"),
+      "@blackbelt-technology/pi-dashboard-app-kit/react": path.resolve(import.meta.dirname, "../app-kit/src/react/index.ts"),
+      "@blackbelt-technology/pi-dashboard-app-kit": path.resolve(import.meta.dirname, "../app-kit/src/index.ts"),
     },
   },
   build: {
@@ -103,83 +157,22 @@ export default defineConfig({
     // Split the main bundle so no single chunk exceeds ~500 KB. This avoids
     // zrok / free-tunnel aborts on large static assets and improves caching
     // (only changed chunks invalidate).
-    rollupOptions: {
+    rolldownOptions: {
       // Host shims (design D9/D21, task 6.3): one extra entry per import-map specifier, emitted at
       // exactly `host/<name>.js` (no hash — the server's static import map names them). They
       // re-export the app's own react / dashboard-plugin-runtime instances (shared chunks), so a
       // runtime plugin and the shell run ONE React. `exports-only` keeps each shim's export surface.
       input: {
-        index: path.resolve(__dirname, "src/index.html"),
+        index: path.resolve(import.meta.dirname, "src/index.html"),
         ...Object.fromEntries(
-          HOST_SHIMS.map((name) => [`host/${name}`, path.resolve(__dirname, `src/host-shims/${name}.ts`)]),
+          HOST_SHIMS.map((name) => [`host/${name}`, path.resolve(import.meta.dirname, `src/host-shims/${name}.ts`)]),
         ),
       },
       preserveEntrySignatures: "exports-only",
       output: {
         entryFileNames: (chunk: { name: string }) =>
           chunk.name.startsWith("host/") ? "[name].js" : "assets/[name]-[hash].js",
-        manualChunks(id: string) {
-          // Vite's synthetic `\0vite/preload-helper.js` (the `__vite__preload`
-          // wrapper every dynamic `import()` goes through) has no node_modules
-          // path, so left unassigned Rollup co-locates it with its heaviest
-          // importer — the `monaco` chunk — which turns `monaco` into a STATIC
-          // dependency of `index` and every chunk with a dynamic import (~1 MB
-          // gz eagerly fetched). Pin it into `react-vendor`: an eager leaf chunk
-          // with no outgoing imports, so no circular-chunk warning is possible.
-          // See change: fix-monaco-eager-preload.
-          if (id.includes("vite/preload-helper")) return "react-vendor";
-          const chunks: Record<string, string[]> = {
-            "react-vendor": ["react", "react-dom"],
-            // react-syntax-highlighter is folded into `markdown` (not a
-            // standalone chunk) because MarkdownContent.tsx statically imports
-            // both — a separate `syntax` chunk only re-created a
-            // `syntax → markdown → syntax` circular-chunk warning.
-            "markdown": ["react-markdown", "remark-gfm", "rehype-raw", "dompurify", "react-syntax-highlighter"],
-            // D1 (change: add-lazy-terminal-diff-bootstrap): the npm `diff`
-            // package is split OUT of the `diff` chunk. `lineDelta.ts` and the
-            // mobile HomegrownDiff path import it on the always-hot chat path,
-            // so keeping it beside `@git-diff-view/*` pinned the whole rich
-            // viewer family into the entry graph and no lazy boundary could
-            // pay off. `jsdiff` is a cheap standalone chunk; the chunk key must
-            // NOT start with `diff` (the build guard matches /^diff-/).
-            "diff": [
-              "@git-diff-view/core",
-              "@git-diff-view/file",
-              "@git-diff-view/lowlight",
-              "@git-diff-view/react",
-            ],
-            "jsdiff": ["diff"],
-            "xterm": [
-              "@xterm/xterm",
-              "@xterm/addon-attach",
-              "@xterm/addon-fit",
-            ],
-            "dnd": [
-              "@dnd-kit/core",
-              "@dnd-kit/sortable",
-              "@dnd-kit/utilities",
-            ],
-            // Lazy math engine (lib/preview/math-engine.ts). Its own chunk so
-            // Rollup cannot fold it into `markdown` (modulepreloaded) or `index`.
-            // See change: shrink-client-entry-lazy-islands.
-            "katex": ["katex", "rehype-katex"],
-            "util": ["fuse.js", "qrcode", "wouter"],
-            // Monaco is heavy + only referenced by the lazily-imported
-            // MonacoBuffer, so this chunk is fetched on first text-file open.
-            // See change: add-internal-monaco-editor-pane.
-            "monaco": ["monaco-editor", "@monaco-editor/react"],
-            // No `@mdi/js` entry on purpose: named icon imports tree-shake
-            // into `index`, and the full set loads lazily via
-            // `@mdi/js/commonjs/mdi.js` (client-utils `mdi-by-key`). A matcher
-            // here would pull that lazy module back into an eager chunk.
-            // See change: harden-ios-safari-memory-and-ws-diagnostics.
-          };
-          for (const [chunk, deps] of Object.entries(chunks)) {
-            if (deps.some((dep) => id.includes(`/node_modules/${dep}/`))) {
-              return chunk;
-            }
-          }
-        },
+        codeSplitting: { groups: CHUNK_GROUPS },
       },
     },
     // Raise the warning limit — mermaid and cytoscape chunks are already

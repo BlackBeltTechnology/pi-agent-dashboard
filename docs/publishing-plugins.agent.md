@@ -15,6 +15,9 @@ Pull-only condensed map. Source: docs/publishing-plugins.md. See change: decoupl
 ## Runtime client build
 - Manifest `clientBundle` `./dist/client/index.js` (dedicated dir), `clientStyles`, `i18nCatalog`.
 - `dashboardClientViteConfig` (`@…/dashboard-plugin-runtime/vite-plugin`). Script `vite build --config vite.dashboard.config.ts --configLoader runner` (runner required: TS sources in `node_modules`).
+- Needs Vite 8.4+ (`vite` peer `^8.4.0`). Extra `vite` options use `rolldownOptions` / `oxc`, not `rollupOptions` / `esbuild`.
+- Never set `rolldownOptions.external` for host modules. Preset uses `esmExternalRequirePlugin`; with both set CommonJS `require("react")` stays in bundle and throws in browser.
+- Already-built plugin bundles keep working. See change: upgrade-build-toolchain.
 - Entry exports claim fns, eager components, optional reducer/finalizers, i18n catalog. Claim `module` = lazy chunk.
 - Singleton guard fails build on bundled React / client-utils singletons.
 - CSS: utilities-only, no preflight, host vars.

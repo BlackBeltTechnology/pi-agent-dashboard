@@ -207,7 +207,7 @@
     "fastify": "^5.0.0",
     "typescript": "^5.9.3",
     "@testing-library/react": "^16.1.0",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0"
   },
   "scripts": {

@@ -34,7 +34,7 @@ if (baseArg.base && !prep.baseFlag) {
   process.stderr.write(`mock-site: the ${prep.adapter} adapter cannot apply a base; start without --base\n`);
   process.exit(1);
 }
-const child = spawn(process.execPath, [prep.launcher, "--config", prep.generated, "--port", String(port), "--strictPort", ...(baseArg.base && prep.baseFlag ? [prep.baseFlag, baseArg.base] : [])], {
+const child = spawn(process.execPath, [prep.launcher, "--config", prep.generated, "--port", String(port), "--strictPort", ...(baseArg.base && prep.baseFlag ? [prep.baseFlag, baseArg.base] : []), ...(prep.lockFlag ? [prep.lockFlag] : [])], {
   cwd: root,
   env: { ...process.env, MOCK_SITE_LAN: lan ? "1" : "0" },
   stdio: "inherit",

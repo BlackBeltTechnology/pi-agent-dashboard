@@ -6,8 +6,8 @@
  * It runs the builder in a child process — never inside this vitest worker —
  * and asserts facts that only hold if both configs were resolved and the walk
  * tolerated the known transform failure:
- *   - monaco-setup.ts is a recorded leaf error, not an aborted walk (X1);
- *   - SettingsPanel.test.tsx still reaches SettingsPanel.tsx through it;
+ *   - a module with a syntax error (fixture project) is a recorded leaf error, not an aborted walk (X1);
+ *   - SettingsPanel.test.tsx reaches SettingsPanel.tsx and monaco-setup.ts;
  *   - keeper.test.ts is collected by the real-process config only;
  *   - check-conventions.test.mjs names `openspec` by literal;
  *   - project setupFiles / globalSetup are global inputs (2.5);
@@ -20,6 +20,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { decide } from "../test-selection/decide.mjs";
 import { buildIndex, repoRoot } from "./helpers/build-test-index.mjs";
+import { script, tempDir } from "./helpers/test-runs.mjs";
 
 let index;
 
@@ -32,7 +33,18 @@ const MONACO = "packages/client/src/components/editor-pane/monaco-setup.ts";
 
 describe("graph builder on the current tree", () => {
   it("X1: a module that fails to transform is a recorded leaf, not an aborted walk", () => {
-    expect(index.leafErrors.map(([f]) => f)).toContain(MONACO);
+    // A syntax error, because no module of the real tree is sure to fail: Vite 8 transforms monaco-setup.ts.
+    const root = tempDir();
+    script(root, "vitest.config.mjs", 'export default { test: { include: ["*.test.mjs"] } };');
+    script(root, "broken.mjs", "export const = ;");
+    script(root, "fine.mjs", "export const fine = 1;");
+    script(root, "a.test.mjs", 'import "./broken.mjs"; import "./fine.mjs";');
+    const { index: fixture } = buildIndex(root);
+    expect(fixture.leafErrors.map(([f]) => f)).toEqual(["broken.mjs"]);
+    expect(fixture.tests["a.test.mjs"].deps).toEqual(["broken.mjs", "fine.mjs"]);
+  });
+
+  it("a page test reaches the lazily loaded modules behind it", () => {
     const deps = index.tests[SETTINGS_TEST].deps;
     expect(deps).toContain("packages/client/src/components/settings/SettingsPanel.tsx");
     expect(deps).toContain(MONACO);

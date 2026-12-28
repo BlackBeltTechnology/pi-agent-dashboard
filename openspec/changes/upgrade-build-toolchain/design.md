@@ -181,8 +181,10 @@ no `librosa`.
 - The rule: everything the first page needs is taken before any lazy library.
   A new lazy library gets priority 10.
 - `dnd` needs no group; `app` takes it. `runtime` keeps the entry chunk under
-  its cap of 630 KiB (645,120 bytes). The spike measured about 624 kB; task 3.3
-  records the exact bytes.
+  its cap of 630 KiB (645,120 bytes). Task 3.3 measured 630,044 bytes for the
+  entry chunk and 1,130,690 bytes for the whole first page.
+- No `app-*.js` file is emitted. The entry sources are excluded from the group,
+  so Rolldown folds it into the entry chunk `index`, which the cap measures.
 - The total JavaScript of the first page gets a cap too: the size measured in
   task 1.1. The entry cap alone does not see a library that moves into another
   first-page chunk.
@@ -276,6 +278,15 @@ the test. Do not switch it off globally.
   sizes. An approved ceiling is the measured size plus 1%, with the reason in
   that file.
 - **Rejected:** approving a higher ceiling now, or ruling one out in advance.
+- **Result (task 5.3):** the blocker had raised the ceilings by then (owner
+  decision, react-dom 19.3). `viewer-kinds.ts` no longer enters the pages, and
+  every page is under its ceiling. No ceiling was changed.
+
+| Page | Vite 6 (bytes) | Vite 8 (bytes) | Ceiling |
+|---|---|---|---|
+| en | 1,211,125 | 1,233,964 | 1,260,000 |
+| hu | 1,560,011 | 1,582,763 | 1,622,000 |
+| zh-CN | 1,512,500 | 1,535,252 | 1,573,000 |
 
 ## Risks / Trade-offs
 

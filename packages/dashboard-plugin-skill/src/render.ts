@@ -42,7 +42,7 @@ const CLIENT_BUNDLE_DIR = "dist/client";
 const BUILD_DEV_DEPS: Record<string, string> = {
   "@types/react": "^19.0.0",
   react: "^19.0.0",
-  vite: "^6.0.0",
+  vite: "^8.4.0", // the `vite` peer of dashboard-plugin-runtime
 };
 const STYLES_DEV_DEPS: Record<string, string> = { "@tailwindcss/vite": "^4.1.0", tailwindcss: "^4.1.0" };
 

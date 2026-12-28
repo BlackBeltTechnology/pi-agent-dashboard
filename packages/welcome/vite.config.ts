@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { inlineSingleFile } from "./scripts/inline-single-file.mjs";
 import { forbiddenImports, specimenCss, stubLanguageCatalogs, swapModules } from "./scripts/specimen-build.mjs";
-import { aliases } from "./vite.aliases";
+import { aliases } from "./vite.aliases.ts";
 
 /**
  * Welcome tutorial app. Dev: `vite` (use `?mock=1` — there is no dashboard parent). Build: one
@@ -34,6 +34,6 @@ export default defineConfig({
     assetsInlineLimit: Number.MAX_SAFE_INTEGER,
     chunkSizeWarningLimit: 4000,
     // Single-file output: `import()` stays lazy-evaluated but every chapter lands in the one script.
-    rollupOptions: { output: { inlineDynamicImports: true } },
+    rolldownOptions: { output: { codeSplitting: false } },
   },
 });

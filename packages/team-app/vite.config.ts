@@ -2,7 +2,7 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { aliases } from "./vite.aliases";
+import { aliases } from "./vite.aliases.ts";
 
 // Same-origin build served by team-plugin at /apps/team/ (D14): base is fixed
 // in every deployment. Proxy /api + /ws to a running dashboard in dev.
@@ -19,5 +19,5 @@ export default defineConfig({
     },
   },
   build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 4000 },
-  root: path.resolve(__dirname),
+  root: path.resolve(import.meta.dirname),
 });

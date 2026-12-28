@@ -325,6 +325,11 @@ export default dashboardClientViteConfig({
 
 Options: `root`, `entry` (→ `<outDir>/index.js`), `lazyModules` (name → source, each → `<outDir>/<name>.js`), `outDir` (default `dist/client`), `styles` (`false` = none; `{sources}` = Tailwind scan dirs), `vite` (deep-merged extra config).
 
+- Preset needs Vite 8.4 or later (`vite` peer `^8.4.0`). See change: upgrade-build-toolchain.
+- Extra `vite` options in `vite` field use `rolldownOptions` / `oxc`, not `rollupOptions` / `esbuild`.
+- Never set `rolldownOptions.external` for host modules. Preset externalizes host modules with `esmExternalRequirePlugin` (turns CommonJS `require` into import); with both set the `require` stays in bundle and throws in browser.
+- Already-built plugin bundles are plain ES modules and keep working.
+
 Preset output:
 - ES entry module + one stable-named chunk per lazy module. Shared code in `chunks/`.
 - EVERY import-map specifier external (`CLIENT_PRESET_EXTERNALS` = `HOST_IMPORT_MAP_SPECIFIERS`): `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`, the runtime root, `…/embedded-app`, app-kit `/react`, `wouter`. Host serves one instance of each.
@@ -338,7 +343,7 @@ Preset output:
 ```
 
 - `--configLoader runner` REQUIRED. Published runtime ships TypeScript sources. Node will not type-strip inside `node_modules`. Default config loader cannot import the preset.
-- Dev deps: `vite`, `react`, `@types/react`; plus `tailwindcss` + `@tailwindcss/vite` when `styles` on.
+- Dev deps: `vite` (8.4 or later), `react`, `@types/react`; plus `tailwindcss` + `@tailwindcss/vite` when `styles` on.
 - Scaffold: skill `dashboard-plugin-scaffold` mode `augment` emits manifest fields, `vite.dashboard.config.ts`, script, `files` entries. Mode `new` stays build-time (in-repo).
 - Standalone half of same app: `dashboardStandaloneViteConfig` / `buildDashboardStandalone` (own React, own CSS, `dist/standalone`). See [`plugin-apps.md`](plugin-apps.md).
 

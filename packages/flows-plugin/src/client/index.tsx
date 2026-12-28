@@ -25,7 +25,6 @@ export { FlowAgentsToolRenderer } from "./FlowAgentsToolRenderer.js";
 // session-card-badge claim was dropped because the badge belongs in the
 // FLOWS subcard, not WORKSPACE. SessionFlowActions now renders the badge
 // directly via the FlowActivityBadge component.
-export { computeLayout, FlowGraph, flowStateToGraphSteps } from "./FlowGraph.js";
 // Input-wiring editor claimed into automation-plugin's `plugin:automation:action-editor`
 // slot for `flows.run`. See change: wire-flow-inputs-in-automation.
 export { FlowLaunchDialog } from "./FlowLaunchDialog.js";
