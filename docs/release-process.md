@@ -64,7 +64,7 @@ pnpm install
 ```
 
 `--no-save` leaves every manifest untouched. Never bare `pnpm update -r`: rewrites workspace specifiers (`^0.12.1` → `workspace:^`, pi ranges → exact), breaks `scripts/verify-release-deps.mjs` and `scripts/verify-lockfile-versions.mjs`.
-Full `pnpm install` after lockfile step clears stale nested orphans in hoisted layout. Check `openspec --version` after last install.
+Full `pnpm install` after lockfile step clears stale nested orphans in hoisted layout. Check `pnpm exec openspec --version` after last install (checks workspace copy, not global one).
 
 ### Override rule
 
