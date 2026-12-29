@@ -294,8 +294,8 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
   // A header click folded the row: blocks `openByDefault` only, never the openers below.
   const [dismissed, setDismissed] = useState(rememberedOpen === false);
   const shown = expanded || (openByDefault && !dismissed);
-  // Set only by the header click: the claim-stop expand is not a user toggle.
-  const userToggled = React.useRef(false);
+  // Set only by the header click (also one from before a remount): the claim-stop expand is not a user toggle.
+  const userToggled = React.useRef(rememberedOpen !== undefined);
   // Hook always called (rules of hooks); inactive when a burst controller is supplied.
   const ownStop = useToolStopState({ active: status === "running" && !stopController, onAbort, onForceKill });
   const stop = withClaimStop(stopController ?? ownStop, pluginClaim, toolName, { sessionId: context.sessionId, toolCallId, toolDetails }, () => setExpanded(true));

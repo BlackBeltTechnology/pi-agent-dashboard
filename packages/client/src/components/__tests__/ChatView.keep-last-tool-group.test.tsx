@@ -302,6 +302,16 @@ describe("Keep last: a manual fold wins for the rest of the turn", () => {
     expect(v.open()).toEqual([false]);
   });
 
+  it("a fold survives switching which tool types are shown", () => {
+    const v = mount(play([runStart, user("go"), call("a"), call("b", "bash", { command: "ls" })]), {
+      override: { toolCalls: { bash: false } },
+    });
+    fireEvent.click(v.header());
+    expect(v.open()).toEqual([false]);
+    v.set({ override: { toolCalls: { read: false } } });
+    expect(v.open()).toEqual([false]);
+  });
+
   it("opening the group again forgets the fold", () => {
     const v = mount(play([runStart, user("go"), call("a")]));
     fireEvent.click(v.header());

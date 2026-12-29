@@ -182,7 +182,8 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill, held 
     const key = toolCallPrefKey(name ?? "", getClaimDisplayCategory(name ?? "", registry));
     return key === null || isToolCallKindVisible(prefs.toolCalls, key, registry);
   };
-  const visibleMembers = underlyingCalls(burst.items).filter((m) => isVisible(m.toolName));
+  const members = underlyingCalls(burst.items);
+  const visibleMembers = members.filter((m) => isVisible(m.toolName));
 
   // Live-arrival entry (latched per instance): the group enters only when ALL its
   // visible members are new. Lines present in that first commit ride the group's
@@ -199,16 +200,18 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill, held 
   // auto-expands a running group, and neither does a large one (#1100).
   const mode = toolGroupMode(prefs);
   // Keep last: a fold lives in the session's memory, where it ends with the run.
+  // Keyed by ALL members, so changing which tool types are shown does not lose it.
   const foldMemory = mode === "keep" ? openMemory : undefined;
+  const foldIds = members.map(callKey);
   const autoOpen =
     mode === "folded" || isMobile
       ? false
       : (isRunning || held) &&
         visibleMembers.length <= RUNNING_AUTO_OPEN_MAX_MEMBERS &&
-        !(foldMemory && isGroupFolded(foldMemory, memberIds, runId));
+        !(foldMemory && isGroupFolded(foldMemory, foldIds, runId));
   const expanded = override && (override.open || !foldMemory) ? override.open : autoOpen;
   const toggle = () => {
-    if (openMemory) rememberGroupToggle(openMemory, memberIds, runId, !expanded);
+    if (openMemory) rememberGroupToggle(openMemory, foldIds, runId, !expanded);
     setOverride({ open: !expanded });
   };
   // One stop state per burst, shared by header + running rows. Called before
