@@ -18,7 +18,7 @@ function spa404Fallback(): Plugin {
   return {
     name: "spa-404-fallback",
     closeBundle() {
-      const outDir = path.resolve(__dirname, "dist");
+      const outDir = path.resolve(import.meta.dirname, "dist");
       const index = path.join(outDir, "index.html");
       if (fs.existsSync(index)) {
         fs.copyFileSync(index, path.join(outDir, "404.html"));
@@ -32,6 +32,8 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss(), spa404Fallback()],
   root: "src",
+  // plugin-react 5+ no longer does this; two React copies break every hook.
+  resolve: { dedupe: ["react", "react-dom"] },
   build: {
     outDir: "../dist",
     emptyOutDir: true,

@@ -353,7 +353,7 @@ discussing a mock: "reject `#2026-11-03-x/1/proposed/2`: label too long".
 Show the URL to the user. `npm run`-style foreground start:
 `node node_modules/@blackbelt-technology/frontend-mockup-loop/src/mock-site/serve-cli.mjs --port 5299`.
 LAN mode relies on Vite's `server.fs.deny`; the package's optional `vite` peer
-range (`>=5.4.21 <6 || >=6.4.1` minus 6.4.4, `7.0.8+`, `7.1.11+`) excludes the versions with
+range (`>=6.4.6 <7`, `>=7.3.8 <8`, `>=8.4.0`) excludes the versions with
 known deny bypasses, and LAN mode refuses to start on one (fail closed).
 `serve_mock_site{lan:true}` adds a LAN URL for phones (view-only); project
 sources are readable on the LAN while it runs.

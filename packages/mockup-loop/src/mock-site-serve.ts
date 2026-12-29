@@ -56,6 +56,7 @@ export interface Site {
   generated: string;
   baseFlag: string | null;
   forceFlag: string | null;
+  lockFlag: string | null;
   abortReservation: () => void;
   /** Set by stop / abort while the start is still running. */
   aborted: boolean;
@@ -355,7 +356,7 @@ function registerAdopted(root: string, rootId: string, p: SiteProof): Site {
   const site: Site = {
     port: p.port, root, rootId, lan: p.lan, base: baseOf(p.base), child: null, pid: p.pid, owned: false, startedAt: p.startedAt || Date.now(),
     stage: "ready", status: "up", ready: Promise.resolve(null as unknown as ServeResult), launcher: "(started by another process)", config: "(started by another process)",
-    generated: "", baseFlag: null, forceFlag: null, abortReservation: () => {}, aborted: false, expectExit: false, exited: false, tail: "",
+    generated: "", baseFlag: null, forceFlag: null, lockFlag: null, abortReservation: () => {}, aborted: false, expectExit: false, exited: false, tail: "",
     progressAt: Date.now(), restarts: 0, reuseCount: 0, lanIp: p.lan ? lanIp() : null, lanStale: false, warm: "skipped", failedProbes: 0,
   };
   site.ready = Promise.resolve(okResult(site, { reused: true }));
@@ -376,7 +377,7 @@ async function findAdoptable(root: string, rootId: string, onlyPort?: number): P
 
 function spawnChild(site: Site, force: boolean): ChildProcess {
   const args = [site.launcher, "--config", site.generated, "--port", String(site.port), "--strictPort",
-    ...(site.base && site.baseFlag ? [site.baseFlag, site.base] : []), ...(force && site.forceFlag ? [site.forceFlag] : [])];
+    ...(site.base && site.baseFlag ? [site.baseFlag, site.base] : []), ...(force && site.forceFlag ? [site.forceFlag] : []), ...(site.lockFlag ? [site.lockFlag] : [])];
   const child = spawn(process.execPath, args, {
     cwd: site.root,
     env: { ...process.env, MOCK_SITE_LAN: site.lan ? "1" : "0", FORCE_COLOR: "0" },
@@ -777,7 +778,7 @@ async function attemptStart(ctx: Ctx, prep: Prep, port: number, cacheDir: string
   const site: Site = {
     port, root, rootId, lan: ctx.lan, base, child: null, pid: null, owned: true, startedAt: Date.now(), stage: "preparing", status: "starting",
     ready: undefined as unknown as Promise<ServeResult>, launcher: prep.launcher, config: prep.config, generated: prep.generated, baseFlag: prep.baseFlag,
-    forceFlag: prep.forceFlag, abortReservation, aborted: false, expectExit: false, exited: false, tail: "", progressAt: Date.now(), restarts: 0,
+    forceFlag: prep.forceFlag, lockFlag: prep.lockFlag, abortReservation, aborted: false, expectExit: false, exited: false, tail: "", progressAt: Date.now(), restarts: 0,
     reuseCount: 0, lanIp: ip, lanStale: false, warm: "skipped", failedProbes: 0,
   };
   let resolveReady!: (r: ServeResult) => void;

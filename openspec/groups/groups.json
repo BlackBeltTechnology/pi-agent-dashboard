@@ -539,7 +539,6 @@
     "upgrade-pdfjs-6": "dependency-upgrades",
     "upgrade-mermaid-13": "dependency-upgrades",
     "upgrade-openspec-cli-2": "dependency-upgrades",
-    "upgrade-build-toolchain": "dependency-upgrades",
     "upgrade-electron-45": "dependency-upgrades",
     "refresh-docker-ci-pins": "dependency-upgrades",
     "add-gcloud-accounts": "queue",

@@ -3,10 +3,16 @@
  * self-contained ESM. Rollup-shaped chunks are checked with `findBundleViolations`;
  * code is parsed by Vite's `parseAst`, the parser `this.parse` uses in the plugin.
  *
+ * E8 (upgrade-build-toolchain) runs real builds with `vite.main.config.ts`, without Forge.
+ *
  * See change: fix-electron-updater-packaging.
  */
-import { parseAst } from "vite";
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { build, parseAst } from "vite";
+import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { findBundleViolations } from "../../scripts/main-bundle-guard.mjs";
 
@@ -67,4 +73,35 @@ describe("findBundleViolations", () => {
       { chunk: "main.js", kind: "require", specifier: "y" },
     ]);
   });
+});
+
+describe("a build with vite.main.config.ts, without Forge (upgrade-build-toolchain, test-plan #E8)", () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Bundle an entry that imports `cjsSource`, a CommonJS module; returns the output directory. */
+  async function buildMain(cjsSource: string): Promise<string> {
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "main-bundle-")));
+    dirs.push(dir);
+    writeFileSync(path.join(dir, "optional.cjs"), cjsSource);
+    writeFileSync(path.join(dir, "main.ts"), 'import loaded from "./optional.cjs";\nconsole.log(typeof loaded.Readable);\n');
+    await build({
+      configFile: path.resolve(import.meta.dirname, "../../vite.main.config.ts"),
+      logLevel: "silent",
+      build: { outDir: path.join(dir, "out"), emptyOutDir: true, lib: { entry: path.join(dir, "main.ts") } },
+    });
+    writeFileSync(path.join(dir, "out", "package.json"), '{ "type": "module" }');
+    return path.join(dir, "out");
+  }
+
+  it("a bundled `require` of a Node module works in the ES module output", async () => {
+    const out = await buildMain('try { module.exports = require("stream"); } catch { module.exports = {}; }');
+    expect(execFileSync(process.execPath, [path.join(out, "main.js")], { encoding: "utf8" }).trim()).toBe("function");
+  }, 60_000);
+
+  it("a bundled `require` of a module that is not there fails the build and names it", async () => {
+    await expect(buildMain('try { module.exports = require("missing-optional"); } catch { module.exports = {}; }')).rejects.toThrow(/missing-optional/);
+  }, 60_000);
 });

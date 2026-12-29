@@ -135,11 +135,11 @@ Pure reducer also exported (React-free, testable):
 
 ## Single React
 
-`react`/`react-dom` are `dependencies` (not peer) on `packages/client`. Workspace MUST dedupe to single React copy. Dual-copy boundary breaks hooks.
+`react`/`react-dom` are `dependencies` (not peer) on `packages/client`. Workspace MUST dedupe to single React copy. Dual-copy boundary breaks hooks. `@vitejs/plugin-react` 6 no longer dedupes `react`/`react-dom`; embedder MUST set `resolve.dedupe: ["react", "react-dom"]`. See change: upgrade-build-toolchain.
 
 ## Vite JSX transform
 
-Consumer `@vitejs/plugin-react` skips `node_modules` by default. chat-embed ships raw `.tsx`. Consumer must include this package in transform: `optimizeDeps.include` and/or plugin `include`.
+Consumer `@vitejs/plugin-react` skips `node_modules` by default. chat-embed ships raw `.tsx`. Consumer must include this package in transform: `optimizeDeps.include` and/or plugin `include`. plugin-react 6 has no `babel` option. See change: upgrade-build-toolchain.
 
 ## Tailwind content glob
 

@@ -271,6 +271,9 @@ const MDI_MARKER = "mdiZodiacAquarius";
 // (152 B under the old cap) -> 644,455 B locally (+2,559 B), 2,407 B over; 630 KiB (645,120 B) leaves 665 B.
 // Owner-approved raise; not a general raise.
 const INDEX_GZ_CAP_BYTES = 630 * 1024;
+// upgrade-build-toolchain (2026-12-28): all JavaScript of the first page, measured on Vite 6 just before the move to
+// Vite 8. The entry cap does not see a library that moves into another first-page chunk; this one does.
+const LANDING_GZ_CAP_BYTES = 1_149_959;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(here, "../../dist");
@@ -340,6 +343,17 @@ describe("@mdi/js full icon set is off the cold landing (test-plan #E1)", () => 
       gzipped,
       `index entry chunk ${kb} KB gzipped exceeds the ${INDEX_GZ_CAP_BYTES / 1024} KB cap`,
     ).toBeLessThanOrEqual(INDEX_GZ_CAP_BYTES);
+  });
+
+  it("keeps the gzipped JavaScript of the whole first page under the cap (upgrade-build-toolchain, test-plan #P1)", () => {
+    const html = readIndexHtml();
+    if (!html) return;
+    const sizes = [...landingGraph(html)]
+      .map((file) => ({ file, bytes: gzipSync(readFileSync(path.join(assetsDir, file))).length }))
+      .sort((a, b) => b.bytes - a.bytes);
+    const total = sizes.reduce((sum, s) => sum + s.bytes, 0);
+    const largest = sizes.slice(0, 5).map((s) => `${s.file} ${s.bytes}`).join(", ");
+    expect(total, `first page loads ${total} B gzipped; largest: ${largest}`).toBeLessThanOrEqual(LANDING_GZ_CAP_BYTES);
   });
 });
 

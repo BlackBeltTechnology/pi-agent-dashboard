@@ -9,7 +9,7 @@ The client build and the test tools are one to six majors behind (checked
 | `@vitejs/plugin-react` | 4.7.0 | 6.4.0 |
 | `vitest` | 4.1.11, and 2.1.9 in 8 packages | 5.1.2 |
 | `@vitest/coverage-v8` | 4.1.11 | 5.1.2 |
-| `jsdom` | 29.1.1 (root), 25.0.1 (client, team-app, team-plugin, welcome) | 31.3.0 |
+| `jsdom` | 29.1.1 (root), 25.0.1 (client, team-app, team-plugin, welcome) | 31.2.0 (design D10) |
 | `@testing-library/jest-dom` | 7.0.1 | 8.0.0 |
 
 - Vite 6 now gets backports only (npm tag `previous`).
@@ -30,7 +30,7 @@ chunk rules and adds a real browser check.
 ## What Changes
 
 - **Test tools:** `vitest` and `@vitest/coverage-v8` 5.1.2, `jest-dom` 8,
-  `jsdom` 31.3 everywhere, including the 8 packages on `vitest` 2.
+  `jsdom` 31.2 everywhere (not 31.3: design D10), including the 8 packages on `vitest` 2.
   - `scripts/test-selection/graph.mjs`: pass the real-process config's own
     root. Vitest 5 otherwise finds 0 of its 26 files.
   - Rename `provision.test.ts` in `packages/blender`. Vitest 5 applies

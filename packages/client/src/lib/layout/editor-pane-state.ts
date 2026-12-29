@@ -413,9 +413,10 @@ function keyFor(sessionId: string): string {
 /**
  * Derived from the viewer partition, so a new `ViewerKind` can never be
  * silently missing (the hand-kept set lacked six kinds and wiped any pane
- * holding one). See change: add-browser-editor-pane-tab (D2).
+ * holding one). See change: add-browser-editor-pane-tab (D2). A function, not a module-level set: a bundler
+ * keeps the evaluated set, and with it the viewer list, in pages that never use it (the welcome tutorial).
  */
-const VALID_VIEWERS: ReadonlySet<string> = new Set<string>([...OPEN_PATH_VIEWERS, ...PSEUDO_TAB_VIEWERS]);
+const isValidViewer = (viewer: unknown): boolean => [...OPEN_PATH_VIEWERS, ...PSEUDO_TAB_VIEWERS].some((kind) => kind === viewer);
 
 /**
  * Drop only entries whose `viewer` is unknown (stale kind from a reverted or
@@ -428,7 +429,7 @@ function dropUnknownViewers(v: unknown): unknown {
   const s = v as Record<string, unknown>;
   if (!Array.isArray(s.openFiles) || !Number.isInteger(s.activeIndex)) return v;
   const known = (f: unknown) =>
-    !f || typeof f !== "object" || VALID_VIEWERS.has((f as { viewer?: unknown }).viewer as string);
+    !f || typeof f !== "object" || isValidViewer((f as { viewer?: unknown }).viewer);
   if (s.openFiles.every(known)) return v;
   const ai = s.activeIndex as number;
   const active = s.openFiles[ai];
@@ -483,7 +484,7 @@ function isValidState(v: unknown): v is EditorPaneState {
     const autoOk = file.autoOpened === undefined || typeof file.autoOpened === "boolean";
     // Explicit `typeof` check (change: add-editor-pane-file-handlers D2).
     const modeOk = file.handlerMode === undefined || typeof file.handlerMode === "string";
-    return typeof file.path === "string" && VALID_VIEWERS.has(file.viewer) && unreadOk && autoOk && modeOk;
+    return typeof file.path === "string" && isValidViewer(file.viewer) && unreadOk && autoOk && modeOk;
   });
   if (!filesOk) return false;
   // activeIndex must address an open tab, or be -1 only when no tabs are open.

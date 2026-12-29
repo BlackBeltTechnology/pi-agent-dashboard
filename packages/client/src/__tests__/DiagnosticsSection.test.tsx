@@ -120,6 +120,8 @@ describe("DiagnosticsSection", () => {
       return m;
     });
     expect(modal.textContent).toMatch(/clipboard access/);
+    // The modal listens for Escape from an effect, which can run after its DOM appears.
+    await act(async () => {});
     // Escape dismisses.
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(queryByTestId("diagnostics-copy-modal")).toBeNull());

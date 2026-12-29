@@ -10,7 +10,7 @@ related:
   - change: upgrade-electron-45
     reason: both edit packages/electron/package.json and regenerate pnpm-lock.yaml
   - change: upgrade-server-libs
-    reason: isomorphic-dompurify 4.10.0 there needs jsdom ^31.0.1, so the jsdom 31.3 from here can serve the server too; both edit packages/client/package.json and pnpm-lock.yaml
+    reason: isomorphic-dompurify 4.10.0 there needs jsdom ^31.0.1, so the jsdom 31.2 from here can serve the server too; both edit packages/client/package.json and pnpm-lock.yaml
   - change: upgrade-typescript-7
     reason: both change what the typecheck legs see; whichever lands second re-runs them
   - change: upgrade-media-libs
