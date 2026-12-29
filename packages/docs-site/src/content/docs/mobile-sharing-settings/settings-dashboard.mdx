@@ -24,6 +24,13 @@ Use this page to see the default model for new sessions (**Open in Models** jump
 
 <Frame name="settings-sessions" alt="The Sessions page of Settings with new session defaults and session list options" />
 
+### Chat
+
+The **Chat** page under *Workspace* sets what every chat shows. A session can override it from its **View** menu. In the **Tool calls** section:
+
+- **Tool groups** decides when a group of tool calls opens. **Auto** opens it while it runs and folds it when it is done. **Keep last open** holds the newest group open until the next one starts or the turn ends. **Folded** never opens a group by itself.
+- **Open the last call's output** shows the result of the newest finished call in every open group. It is unavailable while **Show what a tool returned** is off.
+
 ### Retry
 
 Lower on the Sessions page, the **Reliability** section controls how hard pi retries when an AI provider fails before the turn gives up. **Retry when the provider fails** switches retrying on or off, **Tries** sets the number of attempts, and **First wait** and **Longest wait** set the delays. A preview shows the total wait before a turn finally fails. The same section also covers what happens after a shutdown or crash, how long a question waits for your answer and how long a new session may take to connect.

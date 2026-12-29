@@ -18,9 +18,12 @@
  * top-level reasoning block; only non-empty `assistant` prose renders as flat
  * narration.
  *
- * Default open state: `expanded = override ?? ((toolGroupDefaultCollapsed ||
- * isMobile) ? false : isRunning && visibleMembers.length <= MAX)` (MAX =
- * `RUNNING_AUTO_OPEN_MAX_MEMBERS`). The pref only
+ * Default open state: `expanded = override ?? ((mode === "folded" || isMobile)
+ * ? false : (isRunning || held) && visibleMembers.length <= MAX)` (MAX =
+ * `RUNNING_AUTO_OPEN_MAX_MEMBERS`). `held` = the chat view keeps this group
+ * open in the Keep last mode; there a fold by the user is remembered per run
+ * (`ToolOpenMemory`), so it survives a remount and ends with the run. See
+ * change: keep-last-tool-call-open. The pref only
  * changes the body's default open state; the live header + animation key off
  * `isRunning`, not `expanded`. On mobile viewports a running group never
  * auto-expands (caps DOM growth in the non-virtualized streaming tail); a tap
@@ -33,7 +36,7 @@
  */
 
 import { useSlotClaimsVersion, useSlotRegistryOrNull } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { toolCallPrefKey } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
+import { toolCallPrefKey, toolGroupMode } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { mdiCheck, mdiChevronDown, mdiChevronRight, mdiConsoleLine, mdiLoading, mdiMinusCircleOutline } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -44,6 +47,7 @@ import { CHAT_CUE_CLASS, CHAT_ENTER_CLASS, useCompletionCue, useGroupEntering } 
 import type { ChatMessage } from "../../lib/chat/event-reducer.js";
 import type { ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
 import type { ChatItem, ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
+import { callKey, isGroupFolded, rememberGroupToggle, type ToolOpenMemory, underlyingCalls } from "../../lib/chat/held-tool-group.js";
 import { getClaimDisplayCategory, getSummary, getToolIcon, isToolCallKindVisible, type ToolClaimSource } from "../../lib/chat/tool-summary.js";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
@@ -60,6 +64,12 @@ interface Props {
   /** Session-scoped abort; enables the shared burst stop control. See change: fix-chat-burst-tool-stop. */
   onAbort?: () => void;
   onForceKill?: () => void;
+  /** Keep last mode: this is the running turn's newest group. See change: keep-last-tool-call-open. */
+  held?: boolean;
+  /** The session's current run, for run-scoped folds. */
+  runId?: number;
+  /** The session's memory of manual folds and row toggles; absent = local state only. */
+  openMemory?: ToolOpenMemory;
 }
 
 /** Largest running burst (visible members, running one included) that auto-expands. */
@@ -67,16 +77,6 @@ const RUNNING_AUTO_OPEN_MAX_MEMBERS = 8;
 
 function isGroup(item: ChatItem): item is ToolCallGroup {
   return (item as ToolCallGroup).type === "group";
-}
-
-/** Flatten burst items to their underlying `toolResult` messages (a ×N group → its members). */
-function underlyingCalls(items: ChatItem[]): ChatMessage[] {
-  const out: ChatMessage[] = [];
-  for (const it of items) {
-    if (isGroup(it)) out.push(...it.messages);
-    else if ((it as ChatMessage).role === "toolResult") out.push(it as ChatMessage);
-  }
-  return out;
 }
 
 function formatDuration(ms: number): string {
@@ -170,8 +170,8 @@ function GroupFrame({
   );
 }
 
-export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Props) {
-  const prefs = useDisplayPrefs();
+export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill, held = false, runId, openMemory }: Props) {
+  const prefs = useDisplayPrefs(toolContext.sessionId);
   const isMobile = useMobile();
   useSlotClaimsVersion();
   const registry = useSlotRegistryOrNull();
@@ -187,20 +187,30 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
   // Live-arrival entry (latched per instance): the group enters only when ALL its
   // visible members are new. Lines present in that first commit ride the group's
   // entry; a member joining later animates its own line. See change: add-fluid-chat-motion.
-  const memberIds = visibleMembers.map((m) => m.toolCallId ?? m.id);
+  const memberIds = visibleMembers.map(callKey);
   const entering = useGroupEntering(memberIds);
   const [initialMemberIds] = useState<ReadonlySet<string> | null>(() => (entering ? new Set(memberIds) : null));
 
-  const [override, setOverride] = useState<boolean | null>(null); // null = follow auto
+  // null = follow auto. An object, so folding twice in a row still re-renders.
+  const [override, setOverride] = useState<{ open: boolean } | null>(null);
   const isRunning = visibleMembers.some((m) => m.toolStatus === "running");
   // Pref only changes the body's default open state; the live header keys off
   // isRunning, not expanded. Manual override always wins. Mobile never
   // auto-expands a running group, and neither does a large one (#1100).
+  const mode = toolGroupMode(prefs);
+  // Keep last: a fold lives in the session's memory, where it ends with the run.
+  const foldMemory = mode === "keep" ? openMemory : undefined;
   const autoOpen =
-    prefs.toolGroupDefaultCollapsed || isMobile
+    mode === "folded" || isMobile
       ? false
-      : isRunning && visibleMembers.length <= RUNNING_AUTO_OPEN_MAX_MEMBERS;
-  const expanded = override ?? autoOpen;
+      : (isRunning || held) &&
+        visibleMembers.length <= RUNNING_AUTO_OPEN_MAX_MEMBERS &&
+        !(foldMemory && isGroupFolded(foldMemory, memberIds, runId));
+  const expanded = override && (override.open || !foldMemory) ? override.open : autoOpen;
+  const toggle = () => {
+    if (openMemory) rememberGroupToggle(openMemory, memberIds, runId, !expanded);
+    setOverride({ open: !expanded });
+  };
   // One stop state per burst, shared by header + running rows. Called before
   // the vanish early-return (rules of hooks). See change: fix-chat-burst-tool-stop.
   const runningId = visibleMembers.find((m) => m.toolStatus === "running")?.id;
@@ -310,6 +320,15 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
     </span>
   );
 
+  // The newest finished call shows its output. `ask_user` rows keep their own
+  // rule; a call inside a nested ×N matches no direct row, so nothing opens.
+  // See change: keep-last-tool-call-open (D3).
+  const openLast = prefs.openLastToolCall && prefs.toolResults;
+  const lastFinished = openLast
+    ? visibleMembers.findLast((m) => m.toolStatus !== "running" && m.toolStatus !== "elided")
+    : undefined;
+  const openRowId = lastFinished?.toolName === "ask_user" ? undefined : lastFinished?.id;
+
   const { title, meta } = headerSlots({
     isRunning,
     single,
@@ -331,7 +350,7 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
       meta={meta}
       motionClass={motionClass}
       expanded={expanded}
-      onToggle={() => setOverride(!expanded)}
+      onToggle={toggle}
       isRunning={isRunning}
       entering={entering}
       stopSlot={<ToolStopControl controller={stopController} testIdPrefix="tool-burst" labeled />}
@@ -344,11 +363,14 @@ export function ToolBurstGroup({ burst, toolContext, onAbort, onForceKill }: Pro
           // Burst-SCOPED, not session-scoped: absorbed reasoning is "live for the
           // turn" only while THIS group runs. Passing the session-wide streaming
           // status would let an older completed burst's ThinkingBlocks re-open
-          // during a later turn.
-          turnActive={isRunning}
+          // during a later turn. A held group is the running turn's own.
+          turnActive={isRunning || held}
           isVisible={isVisible}
           stopController={stopController}
           initialMemberIds={initialMemberIds}
+          openRowId={openRowId}
+          rowMemory={openMemory?.rows}
+          recallRows={openLast}
         />
       ))}
     </GroupFrame>
@@ -363,6 +385,9 @@ function BurstBodyItem({
   isVisible,
   stopController,
   initialMemberIds,
+  openRowId,
+  rowMemory,
+  recallRows,
 }: {
   item: ChatItem;
   toolContext: ToolContext;
@@ -371,8 +396,13 @@ function BurstBodyItem({
   stopController?: StopController | null;
   /** Members present when the enclosing group entered; their lines ride the group's entry. */
   initialMemberIds?: ReadonlySet<string> | null;
+  /** Row whose output `openLastToolCall` shows. */
+  openRowId?: string;
+  /** The user's row toggles: always written, read only while `recallRows`. */
+  rowMemory?: Map<string, boolean>;
+  recallRows?: boolean;
 }) {
-  const prefs = useDisplayPrefs();
+  const prefs = useDisplayPrefs(toolContext.sessionId);
   if (isGroup(item)) {
     return <CollapsedToolGroup group={item} toolContext={toolContext} />;
   }
@@ -427,6 +457,9 @@ function BurstBodyItem({
       showResultBody={prefs.toolResults || msg.toolName === "ask_user"}
       stopController={msg.toolStatus === "running" ? stopController : undefined}
       enterSuppressed={initialMemberIds?.has(msg.toolCallId ?? msg.id) ?? false}
+      openByDefault={msg.id === openRowId}
+      rememberedOpen={recallRows ? rowMemory?.get(callKey(msg)) : undefined}
+      onUserToggle={(open) => rowMemory?.set(callKey(msg), open)}
     />
   );
 }

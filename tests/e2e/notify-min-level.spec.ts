@@ -23,13 +23,15 @@ function notifyRow(page: Page, level: (typeof LEVELS)[number]) {
 }
 
 /** Set the per-session notify floor through the ⚙ View popover. */
-async function setNotifyFloor(page: Page, value: string): Promise<void> {
+const STOP_LABEL = { all: "All", success: "Outcomes", warnings: "Problems", errors: "Failures" } as const;
+async function setNotifyFloor(page: Page, value: keyof typeof STOP_LABEL): Promise<void> {
   await page.getByRole("button", { name: /view/i }).first().click();
-  const select = page
+  const stop = page
     .locator('[data-testid="chat-view-popover"] [data-testid="notify-min-level"]')
-    .first();
-  await select.waitFor({ state: "visible", timeout: 15_000 });
-  await select.selectOption(value);
+    .getByRole("radio", { name: STOP_LABEL[value], exact: true });
+  await stop.waitFor({ state: "visible", timeout: 15_000 });
+  await stop.click();
+  await expect(stop).toHaveAttribute("aria-checked", "true");
   // Close the popover so it cannot overlay the transcript assertions.
   await page.keyboard.press("Escape");
 }

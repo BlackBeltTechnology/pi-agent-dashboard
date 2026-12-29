@@ -6,3 +6,4 @@
 
 `toolCallPrefKey(tool, claimCategory?)`: `ask_user`→null; read/bash/edit/write core; else `claimCategory ?? "generic"`. No `Agent` branch. See change: externalize-flows-and-subagents.
 - `ToolCallPrefs` = core keys (`read`,`bash`,`edit`,`generic`) + open plugin keyspace; presets drop `agent`; `resolveToolCallPref(toolCalls,key,defaults)`; `toolCallPrefKey` claim category is a string. See change: externalize-flows-and-subagents (phase 7).
+- `keepLastToolGroupOpen` + `openLastToolCall` (both `false` in every preset). `ToolGroupMode` = `auto|keep|folded`; `toolGroupMode(prefs)` derives it (Folded wins when both booleans true); `toolGroupModePrefs(mode)` gives the pair a choice stores. See change: keep-last-tool-call-open.

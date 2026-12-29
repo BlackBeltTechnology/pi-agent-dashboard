@@ -33,7 +33,7 @@ async function setInlineFlow(page: import("@playwright/test").Page, on: boolean)
     await page.getByRole("button", { name: /view/i }).first().click();
     const popover = page.locator('[data-testid="chat-view-popover"]');
     await popover.waitFor({ state: "visible", timeout: 15_000 });
-    const box = popover.getByRole("checkbox", { name: "Inline reasoning flow" });
+    const box = popover.getByRole("checkbox", { name: "Full height" });
     if (on) await box.check();
     else await box.uncheck();
     await expect(box).toBeChecked({ checked: on });

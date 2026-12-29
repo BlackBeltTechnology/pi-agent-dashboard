@@ -148,6 +148,12 @@ export const SCREENSHOT_INLINE = {
 const TINY_PNG_B64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+/** `tool-then-slow-text`: the tool's output, and the first and last words of the text streamed after it. */
+export const KEEP_LAST_OUTPUT = "keep-last-42";
+export const KEEP_LAST_TEXT_HEAD = "keep-last text begins";
+export const KEEP_LAST_TEXT_TAIL = "keep-last text ends";
+const KEEP_LAST_TEXT_BODY = "the assistant keeps explaining what the tool returned ".repeat(40);
+
 /** Long text used by the slow-stream/abort scenario (paired with FAUX_TPS=2). */
 const SLOW_TEXT = Array.from(
   { length: 40 },
@@ -1116,6 +1122,17 @@ export const SCENARIOS: Record<string, Scenario> = {
   "chat-motion-stream": {
     script: [fauxAssistantMessage([fauxText(CHAT_MOTION_STREAM_TEXT)])],
     expect: { text: CHAT_MOTION_STREAM_TAIL },
+  },
+
+  // One finished tool call, then ~10 s of streamed text in the SAME turn: the window in which "Keep last" holds the
+  // finished group open. The output marker is computed, so it never appears in the command shown in the row header.
+  // See change: keep-last-tool-call-open (test-plan #F23).
+  "tool-then-slow-text": {
+    script: [
+      fauxAssistantMessage([fauxToolCall("bash", { command: "echo keep-last-$((40 + 2))" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText(`${KEEP_LAST_TEXT_HEAD} ${KEEP_LAST_TEXT_BODY} ${KEEP_LAST_TEXT_TAIL}`)]),
+    ],
+    expect: { text: KEEP_LAST_TEXT_TAIL },
   },
 
   "chat-motion-glide": {

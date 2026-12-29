@@ -42,3 +42,5 @@ Owned events (default branch): `ownerOfEventType(type)` (module store `lib/plugi
 Custom arms (`message_end` role custom, `custom_entry`): `projectCustomEntryContent(customType, raw)` runs enabled plugin `customEntryProjectors` entry BEFORE `extractCustomEntryBody` + truncate. Throw → raw content, one `console.warn` per (plugin, type). Core names no type. Test: `lib/__tests__/event-reducer.custom-entry-projector.test.ts`. See change: externalize-flows-and-subagents.
 
 `command_feedback`: terminal `completed`/`error` upserts the latest matching `started` OR `deferred` row in place (one pending row → one terminal row). `SessionState.rebuild?` = hidden transcript a post-`session_state_reset` replay folds into; shown `messages` stay until the `isLast` batch merges via `mergeRebuiltTranscript`. See change: fix-reload-during-run.
+
+`SessionState.runId` = timestamp of the last REAL `agent_start` (`data.synthetic` keeps it); tool rows stamped `ChatMessage.runId`. Unknown when loaded history has no run start. See change: keep-last-tool-call-open.

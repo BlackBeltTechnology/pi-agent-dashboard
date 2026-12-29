@@ -29,3 +29,30 @@ On a desktop screen, a slim rail to the left of the chat shows one mark for each
 With the keyboard, move to the rail with Tab, choose a prompt with the arrow keys, Home or End, and press Enter. Escape closes the preview.
 
 The rail appears when a chat has at least two prompts and enough room. It is not shown on phones.
+
+## Choose what the chat shows
+
+Press **View** at the top of a session to change what this session's chat shows. Other sessions keep their own view. The **?** beside each heading explains the short labels below it.
+
+- **Messages**: token counts, the context bar, a line between turns, and the table of changed files.
+- **Reasoning**: show the model's thinking, keep it open until the turn ends, or show it at full height.
+- **Tool groups**: when a group of tool calls opens and folds (see below).
+- **Tool types**: which kinds of tool calls appear.
+- **Extensions**: entries that extensions add to the chat.
+- **Notifications**: all extension messages, only outcomes and problems, only problems, or only failures.
+- **Layout**: motion, the space for the status line, and raw events for debugging.
+
+A small dot marks every control that differs from your global settings. **Reset** returns the session to the global settings. **Set as global** makes this session's view the default for all sessions.
+
+### Keep the last tool call readable
+
+Tool calls fold away as soon as they finish. Two settings under **Tool groups** keep the newest one in sight:
+
+- **Auto** opens a group while it runs and folds it when it is done. This is the default.
+- **Keep last** holds the newest group open until the next group starts or the turn ends. If you fold it yourself, it stays folded for the rest of the turn.
+- **Folded** never opens a group by itself.
+- **Open last** shows the output of the last finished call in every open group. It needs **Results** to be on.
+
+On a phone, and for groups with more than 8 calls, groups never open by themselves. Tap one to open it.
+
+To change these for every session, open **Settings**, then **Chat** (see [Dashboard settings](../../mobile-sharing-settings/settings-dashboard/)).

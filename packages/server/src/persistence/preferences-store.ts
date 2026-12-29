@@ -379,6 +379,13 @@ function backfillDisplayPrefs(
   if (typeof out.toolGroupDefaultCollapsed !== "boolean") {
     out = { ...out, toolGroupDefaultCollapsed: false };
   }
+  // See change: keep-last-tool-call-open.
+  if (typeof out.keepLastToolGroupOpen !== "boolean") {
+    out = { ...out, keepLastToolGroupOpen: false };
+  }
+  if (typeof out.openLastToolCall !== "boolean") {
+    out = { ...out, openLastToolCall: false };
+  }
   // Legacy prefs predating the change-summary block default it ON, matching
   // the standard/everything presets. See change: add-change-summary-table.
   if (typeof out.changeSummaryTable !== "boolean") {
@@ -1211,6 +1218,8 @@ let dirty =
         reasoningAutoCollapseMs: 30000,
         keepReasoningOpenUntilTurnEnds: false,
         toolGroupDefaultCollapsed: false,
+        keepLastToolGroupOpen: false,
+        openLastToolCall: false,
         changeSummaryTable: false,
         reserveProcessLineAtIdle: false,
         showOutOfCwdSessionDiffs: false,
@@ -1236,6 +1245,8 @@ let dirty =
           partial.keepReasoningOpenUntilTurnEnds ?? base.keepReasoningOpenUntilTurnEnds,
         toolGroupDefaultCollapsed:
           partial.toolGroupDefaultCollapsed ?? base.toolGroupDefaultCollapsed,
+        keepLastToolGroupOpen: partial.keepLastToolGroupOpen ?? base.keepLastToolGroupOpen,
+        openLastToolCall: partial.openLastToolCall ?? base.openLastToolCall,
         changeSummaryTable: partial.changeSummaryTable ?? base.changeSummaryTable,
         reserveProcessLineAtIdle:
           partial.reserveProcessLineAtIdle ?? base.reserveProcessLineAtIdle,

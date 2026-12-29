@@ -63,7 +63,7 @@ describe("ChatViewMenu footer", () => {
   it("an edit right after Reset does not restore the cleared override", () => {
     const { send } = open(CHANGED);
     fireEvent.click(screen.getByTestId("chat-view-reset"));
-    fireEvent.click(screen.getByText("Debug events"));
+    fireEvent.click(screen.getByText("Debug"));
     const last = send.mock.calls.at(-1)?.[0];
     expect(last.override).toBeTruthy();
     expect(last.override).not.toHaveProperty("reasoning");
@@ -80,7 +80,7 @@ describe("ChatViewMenu footer", () => {
     fireEvent.click(screen.getByText("View"));
     fireEvent.click(screen.getByTestId("chat-view-reset"));
     rerender(ui({ ...CHANGED })); // older echo, new object, same content
-    fireEvent.click(screen.getByText("Debug events"));
+    fireEvent.click(screen.getByText("Debug"));
     expect(send.mock.calls.at(-1)?.[0].override).not.toHaveProperty("reasoning");
   });
 
@@ -96,7 +96,7 @@ describe("ChatViewMenu footer", () => {
     fireEvent.click(screen.getByTestId("chat-view-reset"));
     const B = { tokenStatsBar: !G.tokenStatsBar };
     rerender(ui("s2", B)); // switched before s1's echo
-    fireEvent.click(screen.getByText("Debug events"));
+    fireEvent.click(screen.getByText("Debug"));
     const last = send.mock.calls.at(-1)?.[0];
     expect(last.sessionId).toBe("s2");
     expect(last.override).toMatchObject(B);
@@ -155,6 +155,16 @@ describe("ChatViewMenu footer", () => {
     // test-plan #T6
     expect(screen.queryByTestId("chat-view-popover")).not.toBeNull();
   });
+
+  // See change: keep-last-tool-call-open (test-plan X2).
+  it("X2: a 500 on Set as global keeps the Keep last override and shows the error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+    const { send } = open({ toolGroupDefaultCollapsed: false, keepLastToolGroupOpen: true });
+    fireEvent.click(screen.getByTestId("chat-view-set-global"));
+    await waitFor(() => expect(screen.getByTestId("chat-view-set-global-error")).toBeTruthy());
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Keep last" }).getAttribute("aria-checked")).toBe("true");
+  });
 });
 
 describe("ChatViewMenu placement", () => {
@@ -165,10 +175,10 @@ describe("ChatViewMenu placement", () => {
     expect(screen.getByTestId("chat-view-popover").className).toContain("bottom-full");
   });
 
-  it("never scrolls sideways: the list clips x and the notify select can shrink", () => {
+  it("never scrolls sideways: the list clips x and the picker segments can shrink", () => {
     open();
     expect(screen.getByTestId("chat-view-list").className).toContain("overflow-x-hidden");
-    expect(screen.getByTestId("notify-min-level").className).toMatch(/(^| )min-w-0( |$)/);
+    for (const seg of screen.getAllByRole("radio")) expect(seg.className).toMatch(/(^| )min-w-0( |$)/);
   });
 
   it("renders as a bottom sheet with a scrim on phones", () => {
@@ -179,9 +189,9 @@ describe("ChatViewMenu placement", () => {
 });
 
 describe("ChatViewMenu changed count matches the row dots", () => {
-  function openWithGlobal(override: Record<string, unknown>) {
+  function openWithGlobal(override: Record<string, unknown>, global = DISPLAY_PRESETS.standard) {
     render(
-      <DisplayPrefsProvider value={{ global: DISPLAY_PRESETS.standard, getSessionOverride: () => override as never }}>
+      <DisplayPrefsProvider value={{ global, getSessionOverride: () => override as never }}>
         <ChatViewMenu sessionId="s1" send={vi.fn()} currentOverride={override as never} />
       </DisplayPrefsProvider>,
     );
@@ -200,6 +210,21 @@ describe("ChatViewMenu changed count matches the row dots", () => {
     openWithGlobal({ reasoning: !g.reasoning, debugTools: g.debugTools, toolCalls: { bash: !g.toolCalls.bash } });
     expect(screen.getByTestId("chat-view-footer").textContent).toMatch(/2 changed/);
     expect(screen.getByTestId("chat-view-modified-pill")).toBeTruthy();
+  });
+
+  // See change: keep-last-tool-call-open (test-plan E13).
+  it("E13: the tool-group mode counts once, and not at all when it equals global's", () => {
+    openWithGlobal({ toolGroupDefaultCollapsed: false, keepLastToolGroupOpen: true });
+    expect(screen.getByTestId("chat-view-footer").textContent).toMatch(/1 changed/);
+    expect((screen.getByTestId("chat-view-reset") as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    // The keep flag differs from the global's, but Folded wins on both sides.
+    openWithGlobal(
+      { toolGroupDefaultCollapsed: true, keepLastToolGroupOpen: false },
+      { ...DISPLAY_PRESETS.standard, toolGroupDefaultCollapsed: true, keepLastToolGroupOpen: true },
+    );
+    expect(screen.getByTestId("chat-view-footer").textContent).not.toMatch(/changed/);
+    expect((screen.getByTestId("chat-view-reset") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

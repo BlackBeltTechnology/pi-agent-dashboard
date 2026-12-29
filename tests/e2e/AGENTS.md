@@ -26,7 +26,6 @@ One row per file.
 | `canvas-loopback-url-chip.spec.ts` | L3 |
 | `canvas-static-mockup.spec.ts` | L3 |
 | `changed-on-disk-content-gate.spec.ts` | L3 |
-| `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-prompt-rail.spec.ts` | → `chat-prompt-rail.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
@@ -55,6 +54,7 @@ One row per file.
 | `folder-banner-contrast.spec.ts` | → `folder-banner-contrast.spec.ts.AGENTS.md` |
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
+| `keep-last-tool-call.spec.ts` | → `keep-last-tool-call.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | → `live-preview/.AGENTS.md` |
@@ -226,7 +226,6 @@ One row per file.
 | `overlay-layout.spec.ts` | → `overlay-layout.spec.ts.AGENTS.md` |
 | `oversize-turn-end.spec.ts` | → `oversize-turn-end.spec.ts.AGENTS.md` |
 | `oversized-event-liveness.spec.ts` | → `oversized-event-liveness.spec.ts.AGENTS.md` |
-| `package-queue-visible.spec.ts` | → `package-queue-visible.spec.ts.AGENTS.md` |
 | `pairing-qr.spec.ts` | → `pairing-qr.spec.ts.AGENTS.md` |
 | `raw-active-content-sandbox.spec.ts` | → `raw-active-content-sandbox.spec.ts.AGENTS.md` |
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
@@ -352,10 +351,10 @@ One row per file.
 | `uncommitted-indicator-commit.spec.ts` | → `uncommitted-indicator-commit.spec.ts.AGENTS.md` |
 | `untrusted-content-guard.spec.ts` | → `untrusted-content-guard.spec.ts.AGENTS.md` |
 | `vault-request-access.spec.ts` | → `vault-request-access.spec.ts.AGENTS.md` |
+| `view-menu-layout.spec.ts` | → `view-menu-layout.spec.ts.AGENTS.md` |
 | `worktree-grouping-survives-remove.spec.ts` | → `worktree-grouping-survives-remove.spec.ts.AGENTS.md` |
 | `worktree-init-feedback.spec.ts` | → `worktree-init-feedback.spec.ts.AGENTS.md` |
 | `yolo-indicator-layout.spec.ts` | → `yolo-indicator-layout.spec.ts.AGENTS.md` |
-| `zrok-v2-tunnel.spec.ts` | → `zrok-v2-tunnel.spec.ts.AGENTS.md` |
 | `mcp-session-token.spec.ts` | → `mcp-session-token.spec.ts.AGENTS.md` |
 | `mcp-builtin-registration.spec.ts` | → `mcp-builtin-registration.spec.ts.AGENTS.md` |
 | `apple-tools-activation.spec.ts` | → `apple-tools-activation.spec.ts.AGENTS.md` |

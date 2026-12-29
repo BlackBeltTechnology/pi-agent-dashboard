@@ -12,6 +12,7 @@ import {
   NOTIFY_MIN_LEVELS,
   normalizeNotifyMinLevel,
   toolCallPrefKey,
+  toolGroupMode,
 } from "../display-prefs.js";
 
 const PRESET_NAMES = ["simple", "standard", "everything"] as const;
@@ -518,5 +519,27 @@ describe("dockSurfaceAutoHide — presets and merge", () => {
     expect(mergeDisplayPrefs(off, {}).dockSurfaceAutoHide).toBe(false);
     expect(mergeDisplayPrefs(global, { dockSurfaceAutoHide: false }).dockSurfaceAutoHide).toBe(false);
     expect(mergeDisplayPrefs(global, { reasoning: true }).dockSurfaceAutoHide).toBe(true);
+  });
+});
+
+// ── keep-last-tool-call-open (E1) ─────────────────────────────────────────────
+describe("toolGroupMode and the tool-call open-state fields", () => {
+  it.each([
+    [false, false, "auto"],
+    [false, true, "keep"],
+    [true, false, "folded"],
+    [true, true, "folded"],
+  ] as const)("E1: folded=%s keep=%s → %s", (toolGroupDefaultCollapsed, keepLastToolGroupOpen, mode) => {
+    expect(toolGroupMode({ ...global, toolGroupDefaultCollapsed, keepLastToolGroupOpen })).toBe(mode);
+  });
+
+  it("every preset defaults both fields off; an override wins per field", () => {
+    for (const name of PRESET_NAMES) {
+      expect(DISPLAY_PRESETS[name].keepLastToolGroupOpen).toBe(false);
+      expect(DISPLAY_PRESETS[name].openLastToolCall).toBe(false);
+    }
+    const merged = mergeDisplayPrefs({ ...global, openLastToolCall: true }, { keepLastToolGroupOpen: true });
+    expect(merged.keepLastToolGroupOpen).toBe(true);
+    expect(merged.openLastToolCall).toBe(true);
   });
 });

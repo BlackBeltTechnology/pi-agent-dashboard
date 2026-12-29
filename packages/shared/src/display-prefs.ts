@@ -171,6 +171,19 @@ export interface DisplayPrefs {
    */
   toolGroupDefaultCollapsed: boolean;
   /**
+   * When true, the newest tool group of the running turn stays open after its
+   * last call finishes, until the next group starts or the turn ends. Loses to
+   * `toolGroupDefaultCollapsed`; read the pair through {@link toolGroupMode}.
+   * Default `false`. See change: keep-last-tool-call-open.
+   */
+  keepLastToolGroupOpen: boolean;
+  /**
+   * When true, an expanded tool group shows the output of its newest finished
+   * call. No effect while `toolResults` is off. Default `false`.
+   * See change: keep-last-tool-call-open.
+   */
+  openLastToolCall: boolean;
+  /**
    * When true (default), the per-turn change-summary block renders in the chat
    * stream at each assistant turn boundary that changed files (a compact table
    * of files + `+adds −dels`, derived client-side from Edit/Write events). When
@@ -274,6 +287,8 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
+    keepLastToolGroupOpen: false,
+    openLastToolCall: false,
     changeSummaryTable: false,
     reserveProcessLineAtIdle: false,
     showOutOfCwdSessionDiffs: false,
@@ -294,6 +309,8 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
+    keepLastToolGroupOpen: false,
+    openLastToolCall: false,
     changeSummaryTable: true,
     reserveProcessLineAtIdle: false,
     showOutOfCwdSessionDiffs: false,
@@ -314,6 +331,8 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     reasoningAutoCollapseMs: 30000,
     keepReasoningOpenUntilTurnEnds: false,
     toolGroupDefaultCollapsed: false,
+    keepLastToolGroupOpen: false,
+    openLastToolCall: false,
     changeSummaryTable: true,
     reserveProcessLineAtIdle: true,
     showOutOfCwdSessionDiffs: false,
@@ -324,6 +343,28 @@ export const DISPLAY_PRESETS: Record<"simple" | "standard" | "everything", Displ
     dockSurfaceAutoHide: true,
   },
 };
+
+/** The three-way tool-group choice shown in the View menu and Settings. */
+export type ToolGroupMode = "auto" | "keep" | "folded";
+
+/**
+ * Derive the tool-group mode from its two stored booleans. Folded wins when
+ * both are true (hand-edited file, or an older client that flips only the first).
+ * See change: keep-last-tool-call-open (D1).
+ */
+export function toolGroupMode(
+  prefs: Pick<DisplayPrefs, "toolGroupDefaultCollapsed" | "keepLastToolGroupOpen">,
+): ToolGroupMode {
+  if (prefs.toolGroupDefaultCollapsed) return "folded";
+  return prefs.keepLastToolGroupOpen ? "keep" : "auto";
+}
+
+/** The field pair a chosen mode stores; a choice always writes BOTH. */
+export function toolGroupModePrefs(
+  mode: ToolGroupMode,
+): Pick<DisplayPrefs, "toolGroupDefaultCollapsed" | "keepLastToolGroupOpen"> {
+  return { toolGroupDefaultCollapsed: mode === "folded", keepLastToolGroupOpen: mode === "keep" };
+}
 
 /**
  * Shallow field-by-field merge of two group-id → boolean records — the
@@ -374,6 +415,8 @@ export function mergeDisplayPrefs(
       override.keepReasoningOpenUntilTurnEnds ?? global.keepReasoningOpenUntilTurnEnds,
     toolGroupDefaultCollapsed:
       override.toolGroupDefaultCollapsed ?? global.toolGroupDefaultCollapsed,
+    keepLastToolGroupOpen: override.keepLastToolGroupOpen ?? global.keepLastToolGroupOpen,
+    openLastToolCall: override.openLastToolCall ?? global.openLastToolCall,
     changeSummaryTable: override.changeSummaryTable ?? global.changeSummaryTable,
     reserveProcessLineAtIdle:
       override.reserveProcessLineAtIdle ?? global.reserveProcessLineAtIdle,
