@@ -174,6 +174,12 @@ export interface SessionRegisterMessage {
    * See change: add-btw-side-thread (design D2).
    */
   capabilities?: SessionCapabilities;
+  /**
+   * The bridge holds its replay until the server answers `replay_plan` (or a
+   * short timeout). Absent on old bridges and the ACP adapter.
+   * See change: negotiate-bridge-replay.
+   */
+  awaitsReplayPlan?: boolean;
   model?: string;
   /**
    * The model's real context window as pi reports it. Only sent beside `model`
@@ -973,6 +979,21 @@ export interface PathGrantResultMessage {
   ok: boolean;
   subject?: string;
   error?: string;
+}
+
+/** `dashboard_identity.features` flag: the server answers `awaitsReplayPlan`. */
+export const REPLAY_PLAN_FEATURE = "replay-plan";
+/** `none`: the server holds the registered branch. `full`: replay all of it. */
+export type ReplayPlan = "none" | "full";
+
+/**
+ * Server → bridge: answer to a `session_register` with `awaitsReplayPlan`.
+ * See change: negotiate-bridge-replay.
+ */
+export interface ReplayPlanMessage {
+  type: "replay_plan";
+  sessionId: string;
+  plan: ReplayPlan;
 }
 
 /**
@@ -1912,6 +1933,7 @@ export type ServerToExtensionMessage =
   | PathYoloResultMessage
   | VaultSnapshotMessage
   | DashboardIdentityMessage
+  | ReplayPlanMessage
   | CredentialsUpdatedMessage
   | McpTokenMintedExtensionMessage
   | PluginReplyMessage

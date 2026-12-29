@@ -30,7 +30,7 @@ const SESSION_START = (() => {
 })();
 
 it("E16: reconnect passes the shared liveTailOpen to sendStateSync", () => {
-  expect(RECONNECT).toMatch(/sendStateSync\(\{\s*liveTailOpen\s*\}\)/);
+  expect(RECONNECT).toMatch(/sendStateSync\(\{\s*liveTailOpen\b[^}]*\}\)/);
 });
 
 it("E16: session_start register carries the shared liveTailOpen", () => {
@@ -44,7 +44,7 @@ describe.each([
 ])("%s", (_name, body) => {
   it("replays with liveTailOpen decided by isLive(...)", () => {
     expect(body).toMatch(/const liveTailOpen\s*=\s*isLive\(/);
-    expect(body).toMatch(/replaySessionEntries\(\{\s*liveTailOpen\s*\}\)/);
+    expect(body).toMatch(/replaySessionEntries\(\{\s*liveTailOpen\s*(,\s*entries\s*)?\}\)/);
   });
 
   // test-plan #E16: the register's `liveTailOpen` and the replay's are ONE value.
@@ -73,4 +73,14 @@ it("reconnect drops the buffered rows the replay carried, after replaying them",
   const discard = RECONNECT.search(/discardReplayedRows\((?:inst\.)?sessionId, replayedRowKeys\(replayed\)\)/);
   expect(replay).toBeGreaterThan(-1);
   expect(discard).toBeGreaterThan(replay);
+});
+
+// See change: negotiate-bridge-replay. Behaviour: replay-plan.test.ts.
+it("reconnect registers and replays one branch snapshot, and only a `full` plan replays", () => {
+  const snapshot = RECONNECT.search(/const entries[^=]*=[^;]*getBranch/);
+  const register = RECONNECT.indexOf("sendStateSync({ liveTailOpen, awaitsReplayPlan })");
+  expect(snapshot).toBeGreaterThan(-1);
+  expect(register).toBeGreaterThan(snapshot);
+  expect(RECONNECT).toMatch(/if \(plan === "full"\) \{[\s\S]*replaySessionEntries\(\{ liveTailOpen, entries \}\)/);
+  expect(readBridgeSource("bridge.ts")).toMatch(/if \(awaitsReplayPlan\) replayPlan\.wait\(connection, sessionId, finish\);\s*else finish\("full"\);/);
 });

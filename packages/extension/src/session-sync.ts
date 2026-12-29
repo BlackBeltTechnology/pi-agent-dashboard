@@ -121,7 +121,7 @@ export function btwCapabilityField(bc: Pick<BridgeContext, "btwCapabilities">): 
  */
 export function sendStateSync(
   bc: BridgeContext,
-  opts?: { liveTailOpen?: boolean },
+  opts?: { liveTailOpen?: boolean; awaitsReplayPlan?: boolean },
 ): void {
   const model = getCurrentModelString(bc);
   const thinkingLevel = (bc.pi as any).getThinkingLevel?.() ?? undefined;
@@ -182,6 +182,7 @@ export function sendStateSync(
     eventCount,
     ...(leafEntryId !== undefined ? { leafEntryId } : {}),
     ...(opts?.liveTailOpen !== undefined ? { liveTailOpen: opts.liveTailOpen } : {}),
+    ...(opts?.awaitsReplayPlan ? { awaitsReplayPlan: true } : {}),
     pid: process.pid,
     // See change: scope-pids-to-namespace.
     pidNamespace: processPidNamespace(),
@@ -251,11 +252,17 @@ export function isLive(ctx: { isIdle?: unknown } | undefined, isAgentStreaming: 
  * assistant message open instead of fabricating a `session_ended` end.
  * See change: fix-replay-fabricates-orphan-end-for-live-calls (D1, D3).
  *
+ * `opts.entries` replays that branch instead of the current one: a replay that
+ * waited must match what was registered. See change: negotiate-bridge-replay (D3).
+ *
  * Returns the replayed entries; empty when nothing, or not everything, was sent.
  */
-export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: boolean }): readonly unknown[] {
+export function replaySessionEntries(
+  bc: BridgeContext,
+  opts?: { liveTailOpen?: boolean; entries?: readonly unknown[] },
+): readonly unknown[] {
   try {
-    const entries = bc.cachedCtx?.sessionManager?.getBranch?.();
+    const entries = (opts?.entries as any[] | undefined) ?? bc.cachedCtx?.sessionManager?.getBranch?.();
     if (!entries || entries.length === 0) return [];
     // `btwEntries` = ALL session entries: the side thread is session-scoped, not
     // branch-scoped (design D3). See change: add-btw-side-thread.
@@ -263,7 +270,7 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
     // `stats_update` never falls back to the name heuristic (200k for every Claude).
     // See change: authoritative-context-window (design D1/D2).
     const events = replayEntriesAsEvents(bc.sessionId, entries, resolveBridgeContextWindow(bc.cachedCtx), {
-      ...opts,
+      liveTailOpen: opts?.liveTailOpen,
       replayEntryTypes: bc.replayEntryTypes?.(),
       btwEntries: bc.cachedCtx?.sessionManager?.getEntries?.(),
     });

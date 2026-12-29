@@ -298,6 +298,14 @@ interface FrameOutcome {
   sent: number | "withheld";
 }
 
+/**
+ * Frames that end or replace the session a reconnect is waiting for. They end the
+ * wait: buffered, they would miss a `disconnect()` that follows, or drag the next
+ * session's whole replay through the bounded buffer.
+ * See change: negotiate-bridge-replay (D3).
+ */
+const ENDS_HOLD = new Set(["session_register", "session_unregister", "session_moved"]);
+
 /** A serialized outbound frame; `type` is read once at send time, never re-parsed. */
 interface BufferedFrame {
   data: string;
@@ -447,6 +455,9 @@ export class ConnectionManager {
     "sudo_credential_response",
     "sudo_credential_cancel",
     "sudo_credential_forget",
+    // The reconnect waits for it with a short timeout; it depends on no queued message.
+    // See change: negotiate-bridge-replay (D2).
+    "replay_plan",
   ]);
 
   private static readonly INITIAL_BACKOFF = 1000;
@@ -672,6 +683,7 @@ export class ConnectionManager {
   }
 
   send(message: unknown): void {
+    if (this.isHolding() && ENDS_HOLD.has(ConnectionManager.frameType(message))) this.hold?.release();
     for (const frame of this.outbound(message)) {
       const r = this.capFrame(frame);
       if (r.outcome) this.recordFrameOversize(r.outcome);
@@ -806,8 +818,56 @@ export class ConnectionManager {
     }
   }
 
+  /**
+   * Set while a reconnect waits before it finishes: `send` buffers instead of
+   * writing. Bound to one socket, so a disconnect makes it inert and the buffer
+   * waits for the next reconnect. See change: negotiate-bridge-replay (D3).
+   */
+  private hold: { ws: unknown; release: () => void } | null = null;
+
+  /**
+   * Call from `onReconnect`: keep buffering `send`s after it returns. The returned
+   * function, or the timeout, runs `finish` (whose sends are written at once) and
+   * then flushes the buffer. Only the first of them has an effect.
+   */
+  holdFlush(finish: () => void, timeoutMs: number): () => void {
+    const ws = this.ws;
+    const release = () => {
+      clearTimeout(timer);
+      if (this.hold !== hold) return;
+      this.hold = null;
+      // A closing socket swallows sends: keep the buffer for the next one.
+      if (this.ws === ws && ws?.readyState === 1) this.finishReconnect(finish);
+    };
+    const hold = { ws, release };
+    this.hold = hold;
+    const timer = setTimeout(release, timeoutMs);
+    timer.unref?.();
+    return release;
+  }
+
+  private isHolding(): boolean {
+    return this.hold !== null && this.hold.ws === this.ws;
+  }
+
+  private finishReconnect(finish: () => void): void {
+    try {
+      finish();
+    } catch (err) {
+      // May run from the timer, where a throw would take pi down.
+      console.error("[bridge] finishing the reconnect failed:", err);
+    }
+    this.flushAfterOpen();
+    this.onPostFlush?.();
+  }
+
+  private flushAfterOpen(): void {
+    for (const data of this.drainBuffer()) this.ws?.send(data);
+    this.flushIdentityReports();
+  }
+
   private sendOne(data: string, frame: unknown): void {
-    if (this.ws?.readyState === 1) {
+    if (this.ws?.readyState === 1 && !this.isHolding()) {
       try {
         this.ws.send(data);
       } catch {
@@ -1388,12 +1448,7 @@ export class ConnectionManager {
         this.hasConnectedBefore = true;
         this.onOpen?.();
 
-        // Flush buffer
-        const buffered = this.drainBuffer();
-        for (const data of buffered) {
-          this.ws?.send(data);
-        }
-        this.flushIdentityReports();
+        if (!this.isHolding()) this.flushAfterOpen();
       } finally {
         this.holdFrameReports = false;
       }
@@ -1402,7 +1457,7 @@ export class ConnectionManager {
 
       // Strictly after the flush — see the `onPostFlush` doc comment. Paired
       // with `onReconnect`, so it skips the first open for the same reason.
-      if (isReconnect) {
+      if (isReconnect && !this.isHolding()) {
         this.onPostFlush?.();
       }
     };

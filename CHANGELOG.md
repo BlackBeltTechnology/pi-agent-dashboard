@@ -14,6 +14,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Lighter reconnects** (negotiate-bridge-replay): an idle session whose history the server already holds no longer sends all of it again after a short disconnect. Update the server and the bridge extension together to benefit; mixed versions behave as before.
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
 - The flows plugin no longer exports `FlowGraph`, `computeLayout` and `flowStateToGraphSteps` from its client entry; nothing in this repository used them there (upgrade-build-toolchain).
 - The mock site accepts Vite 6.4.6+, 7.3.8+ and 8.4+; Vite 8.0 to 8.3 are refused on the network, and `@vitejs/plugin-react` 6 is supported (upgrade-build-toolchain).

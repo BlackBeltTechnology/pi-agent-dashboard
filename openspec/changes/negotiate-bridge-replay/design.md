@@ -1,48 +1,51 @@
 # Design
 
-## D1. The server decides, the bridge verifies
+## D1. When the server may answer `none`
 
-The register already carries `eventCount` and `leafEntryId`. The server compares them with what it holds and replies:
+Even on a register that keeps the store, the server uses replayed events for two things: it passes them to plugin `onEvent` subscribers, and it derives `currentTool` / `compacting` from them. `none` is allowed only when neither can matter:
 
-| Plan | Server holds | Bridge sends |
-|---|---|---|
-| `none` | the same leaf and count | nothing, then `replay_complete` |
-| `after` | a proven earlier state ending at entry E | entries after E |
-| `full` | nothing provable | the whole branch (today) |
+| Condition | Why |
+|---|---|
+| the skip reason is `bridge-learned` (same count and leaf as the last register) | the store came from this bridge's replay. A disk-hydrated store never went through plugin subscribers |
+| `liveTailOpen === false` | with no call in flight, the replay leaves the session record as the register set it |
+| the last replay that filled the store ended with `replay_complete` | a socket lost mid-replay leaves a store with a hole behind a matching count |
+| the session was not unregistered since | on session end, plugins drop state they rebuild from the replay |
 
-For `after`, the bridge checks that E is on its current branch at the expected position. If it is not (the user moved in the tree, or the session was compacted), it sends a full replay and says so, and the server wipes.
+Everything else is `full`. The wipe decision does not change, so a bridge that ignores the plan gets today's behaviour.
 
-## D2. When the bridge waits for a plan
+A register that keeps the store of an incomplete replay does not become provable by its own `replay_complete`: the server dropped those events.
 
-Today the replay follows the register in the same tick. Waiting must never cost an old server's users anything.
+## D2. When the bridge waits
 
-- The bridge waits only if this endpoint announced the feature on an earlier connection. Otherwise it replays in full at once.
-- No plan within a short bound: full replay.
-- Live frames produced while waiting are held in order and sent after the replay.
+The bridge sets `awaitsReplayPlan` and waits only if the agent is idle and `dashboard_identity.features` of the last connection contained `replay-plan`. It waits at most 2 s, below the server's 5 s idle exit, then replays in full.
+
+`replay_plan` is dispatched outside the serialized inbound queue: a slow handler ahead of it must not turn every reconnect into a timeout.
+
+## D3. Nothing may be lost while waiting
+
+- Frames sent while waiting are buffered and flushed after `replay_complete`, in order.
+- The replay uses the branch as it was at the register. If it used the current branch, an entry persisted while waiting would be replayed (and dropped by a server that kept its store), and its live row discarded as already replayed: lost on both paths.
+- A plan or timer belongs to one socket. After a disconnect it does nothing, and the buffer waits for the next reconnect.
+- A frame that ends or replaces the session (`session_unregister`, `session_moved`, another `session_register`) ends the wait first, with a full replay. Buffered, a quit would lose it, and a session switch would push the next session's replay through the bounded buffer.
+- When the socket is closing as the wait ends, the buffer is kept: `ws` drops such sends silently.
+- An error while finishing is logged; the buffer is still flushed.
 
 ```mermaid
 sequenceDiagram
   participant B as Bridge
   participant S as Server
-  B->>S: session_register (count, leaf, capabilities.replayPlan)
-  S->>B: replay_plan none / after E / full
-  B->>S: replayed entries the plan asks for
-  B->>S: replay_complete
-  B->>S: held live frames
+  B->>S: session_register (count, leaf, awaitsReplayPlan)
+  Note over B: live frames are buffered
+  S->>B: replay_plan none / full
+  B->>S: branch as of the register (only for full)
+  B->>S: pending prompts, replay_complete
+  B->>S: buffered live frames
 ```
 
-## D3. Proving what the server holds (open, decides the scope)
+## D4. Measuring
 
-The server knows the leaf from the last register, not from live events, so after one live turn it cannot name its real leaf. Options:
+The server logs `plan=` on the register line, and the gateway logs `[replay] received <session> events=<n> bytes=<b>` at `replay_complete`.
 
-1. **`none` only.** Small change. Saves the skipped replays (about half of the estimated bytes). Any new message still means a full replay.
-2. **Live leaf tracking.** The bridge stamps each persisted entry's id onto the live stream, so the server can advance its leaf. Enables `after`. The server must also prove no live frame was lost before E, and must handle entries that produce no live frame.
-3. **Rewind to the last register.** The server keeps the store position of the last proven leaf, drops what came later, and asks for entries after it. No new live stamping, but browsers viewing the session need a partial reset.
+## D5. Not done here: sending only new entries
 
-Recommendation: ship option 1 first and measure. Then choose between 2 and 3 with real byte counts.
-
-## D4. Risks
-
-- A wrong `after` loses rows without an error. Mitigation: a count check at `replay_complete`; a mismatch triggers one full replay.
-- Trimmed stores (`trimmedEvents` is large in practice) must never answer `after` across a trimmed range.
-- The ACP adapter replays from its own event log and keeps `full`.
+After one live turn the server cannot name its real leaf, so any new entry since the last register still causes a full replay. Closing that needs either entry ids on the live stream or a rewind to the last register. Decide with the numbers from D4.

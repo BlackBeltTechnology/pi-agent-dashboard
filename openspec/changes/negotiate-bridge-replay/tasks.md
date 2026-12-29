@@ -1,9 +1,9 @@
 # Tasks
 
-Blocked: the design needs approval, D3 in particular. Full task list follows from `plan-proposal`.
-
-- [ ] 1. Approve the scope (design D3)
-- [ ] 2. Count replayed bytes per register, so the change can be measured
-- [ ] 3. Plan `none` with capability announcement and fallback
-- [ ] 4. Log unknown message types once per type and connection
-- [ ] 5. Measure, then decide on `after`
+- [x] 1. Protocol: `awaitsReplayPlan`, `replay_plan`, feature flag `replay-plan`
+- [x] 2. Server: decide `none` / `full` (design D1), announce the feature, log the plan; tests against a real server
+- [x] 3. Gateway: log events and bytes received per replay (D4)
+- [x] 4. Bridge: ask, hold, finish on plan, timeout or session end (D2, D3); tests with the real `ConnectionManager`
+- [x] 5. Adversarial review of the hold; findings fixed with tests
+- [x] 6. Docs, per-file notes, changelog
+- [x] 7. Type check, build and repo gates pass; full suite passes except `pytest-quick-tier` (needs `librosa`) and three load-dependent tests that pass alone

@@ -7,7 +7,7 @@ import type { BrowserNotifyMessage } from "@blackbelt-technology/pi-dashboard-sh
 import { loadConfig } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import { normalizeNotifyLevel } from "@blackbelt-technology/pi-dashboard-shared/notify.js";
 import { detectOpenSpecActivity, isValidOpenSpecChangeSlug } from "@blackbelt-technology/pi-dashboard-shared/openspec-activity-detector.js";
-import type { ExtensionToServerMessage, PluginRequestMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
+import { type ExtensionToServerMessage, type PluginRequestMessage, REPLAY_PLAN_FEATURE, type ReplayPlan } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { mergeSessionMeta, readSessionMeta, type SessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
 import { extractTurnStats, type StatsData } from "@blackbelt-technology/pi-dashboard-shared/stats-extractor.js";
 import { SUDO_CREDENTIAL_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
@@ -676,7 +676,7 @@ export function wireEvents(deps: EventWiringDeps): void {
       piGateway.sendToSession(sessionId, {
         type: "dashboard_identity",
         ...(grantStoreId ? { grantStoreId } : {}),
-        features: deps.vaultDelivery ? ["path-yolo", VAULT_DELIVERY_FEATURE, SUDO_CREDENTIAL_FEATURE] : ["path-yolo", SUDO_CREDENTIAL_FEATURE],
+        features: ["path-yolo", ...(deps.vaultDelivery ? [VAULT_DELIVERY_FEATURE] : []), SUDO_CREDENTIAL_FEATURE, REPLAY_PLAN_FEATURE],
       });
     }
 
@@ -1888,6 +1888,7 @@ export function wireEvents(deps: EventWiringDeps): void {
         });
       }
       replayController.complete(sessionId);
+      hydration.completeReplay(sessionId);
     }
 
     if (msg.type === "session_register") {
@@ -1933,7 +1934,17 @@ export function wireEvents(deps: EventWiringDeps): void {
         fingerprint: hydration.getFingerprint(sessionId),
       });
       const canSkipWipe = skipDecision.skip;
-      console.log(`[replay] register ${sessionId} skipWipe=${canSkipWipe} reason=${skipDecision.reason}`);
+      // `none` only when the replay could change nothing here: a skipped replay is
+      // still shown to plugins and still updates the record. See change:
+      // negotiate-bridge-replay (D1).
+      const held = hydration.beginReplay(sessionId, skipDecision);
+      const plan: ReplayPlan =
+        held && skipDecision.reason === "bridge-learned" && msg.liveTailOpen === false ? "none" : "full";
+      const asked = msg.awaitsReplayPlan === true;
+      if (asked) piGateway.sendToSession(sessionId, { type: "replay_plan", sessionId, plan });
+      console.log(
+        `[replay] register ${sessionId} skipWipe=${canSkipWipe} reason=${skipDecision.reason} plan=${asked ? plan : "not-asked"}`,
+      );
       hydration.clearFingerprint(sessionId);
       // Store the bridge's entry count + leaf for future reconnect comparisons
       if (msg.eventCount !== undefined) {

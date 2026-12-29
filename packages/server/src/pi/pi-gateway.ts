@@ -664,6 +664,8 @@ export function createPiGateway(
         // immediately followed by events; without this queue a later message
         // would overtake the deferred register and be dropped as unowned.
         let queue: Promise<void> = Promise.resolve();
+        /** Replayed frames received since this socket's last register, for the log. */
+        let replayed = { events: 0, bytes: 0 };
         // Set once this socket has been terminally refused; it must never
         // influence gateway state again, even for in-flight frames.
         let refused = false;
@@ -896,6 +898,7 @@ export function createPiGateway(
           try {
 
             if (msg.type === "session_register") {
+              replayed = { events: 0, bytes: 0 };
               await handleRegister(msg);
               return;
             }
@@ -1104,6 +1107,15 @@ export function createPiGateway(
 
             const named = "sessionId" in msg ? (msg as any).sessionId : undefined;
             if (named && connections.get(named) !== ws) return;
+
+            // What a replay costs on the wire. See change: negotiate-bridge-replay (D4).
+            if (msg.type === "event_forward" && msg.replay === true) {
+              replayed.events++;
+              replayed.bytes += Buffer.isBuffer(raw) ? raw.length : 0;
+            } else if (msg.type === "replay_complete") {
+              console.log(`[replay] received ${named} events=${replayed.events} bytes=${replayed.bytes}`);
+              replayed = { events: 0, bytes: 0 };
+            }
 
             handleOwnedMessage(msg);
           } catch (err) {
