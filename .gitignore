@@ -63,6 +63,7 @@ blob-report/
 # Electron-E2E outputs. See change: electron-attach-ownership-fixes.
 playwright-report-electron/
 test-results/
+.vitest/
 coverage/
 .playwright/
 doc-example/

@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as url from "node:url";
+import { satisfies, subset } from "semver";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextSteps } from "../next-steps.js";
 import type { AugmentModeAnswers } from "../render.js";
@@ -136,6 +137,27 @@ describe("render augment — minimal", () => {
     const sink = render(answers()) as InMemorySink;
     const written = Array.from(sink.files.keys()).sort();
     expect(written).toEqual(["package.json", "src/dashboard/client.tsx", "vite.dashboard.config.ts"]);
+  });
+});
+
+// change: upgrade-build-toolchain (design D7, test-plan #E9)
+describe("generated tool versions fit the build", () => {
+  const manifest = (rel: string) => JSON.parse(fs.readFileSync(url.fileURLToPath(new URL(rel, import.meta.url)), "utf8"));
+  const generated = (sink: unknown, file: string) => JSON.parse((sink as InMemorySink).files.get(file)!) as { devDependencies: Record<string, string> };
+
+  it("augment: the vite range lies inside the preset's peer range, and the next steps name the version", () => {
+    const peer: string = manifest("../../../dashboard-plugin-runtime/package.json").peerDependencies.vite;
+    expect(subset(generated(render(answers()), "package.json").devDependencies.vite, peer)).toBe(true);
+    const install = nextSteps(answers()).split("\n").find((line) => line.includes("npm install"));
+    expect(install).toMatch(/Vite 8\.4 or later/);
+  });
+
+  it("new: the vitest range allows the version of this repo, and not 2.x", () => {
+    const sink = render({ mode: "new", id: "sample", displayName: "Sample", priority: 100, slots: ["content-view"], server: false } as never);
+    const file = [...(sink as InMemorySink).files.keys()].find((f) => f.endsWith("package.json"))!;
+    const range = generated(sink, file).devDependencies.vitest;
+    expect(satisfies(manifest("../../../../package.json").devDependencies.vitest, range)).toBe(true);
+    expect(satisfies("2.1.9", range)).toBe(false);
   });
 });
 

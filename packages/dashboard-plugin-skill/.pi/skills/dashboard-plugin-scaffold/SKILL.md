@@ -256,7 +256,8 @@ The bin prints these (`src/next-steps.ts`); relay them verbatim. **Never run the
 
 ```
 Next steps:
-  1. npm install
+  1. npm install                   # build:dashboard needs Vite 8.4 or later; raise an older
+                                   # `vite` in package.json first
   2. npm run build                 # build your project (the TUI surface still works in pi)
   3. npm run build:dashboard       # build the dashboard client bundle into dist/client/
   4. npm publish                   # the package must carry dist/client/ and src/dashboard/

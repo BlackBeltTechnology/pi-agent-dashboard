@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 const root = ${JSON.stringify(ROOT)};
 const { resolveConfig } = await import(pathToFileURL(createRequire(root + "/package.json").resolve("vitest/node")).href);
 const read = async (dir, config) => {
-  const { vitestConfig: c } = await resolveConfig({ root: dir, config });
+  const { test: c } = await resolveConfig({ root: dir, config });
   return { console: c.reporters[0][0], names: c.reporters.map((r) => r[0]), json: c.outputFile?.json, retry: c.retry ?? 0 };
 };
 console.log(JSON.stringify({
@@ -52,7 +52,7 @@ describe("E8: report switch of both vitest configs", () => {
     }
     expect([main.retry, realProcess.retry]).toEqual([0, env.CI ? 1 : 0]);
     if (!env.CI) {
-      expect(own.console).toBe(env.AI_AGENT ? "agent" : "default");
+      expect(own.console).toBe(env.AI_AGENT ? "minimal" : "default");
       expect([main.console, realProcess.console]).toEqual([own.console, own.console]);
     }
   });

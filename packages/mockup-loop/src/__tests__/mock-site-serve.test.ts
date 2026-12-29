@@ -9,13 +9,16 @@
  * @structural-pin no-vite-import: X8 scans mock-site-serve.ts + plugin.mjs for a static `vite` import; absence of text is the contract (a pi session without Vite must still load the extension)
  */
 
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { children } from "../mock-site-serve.js";
+import { launchLog, makeFakeLauncherProject } from "./mock-site-fake-launcher";
 import { makeServableFixture } from "./mock-site-fixture";
 import { fakePi, freePort, refused, roots, useServeCleanup } from "./mock-site-serve-harness";
 
@@ -145,4 +148,41 @@ describe("serve_mock_site", () => {
     expect(res.content[0].text).toMatch(/exited during start/);
     expect(children.size).toBe(0);
   }, 60_000);
+});
+
+// change: upgrade-build-toolchain (design D6, test-plan #E4). Vite 8.4 refuses a second dev server of one project;
+// older versions refuse the flag that switches the refusal off.
+describe("the dev-server lock flag follows the project's Vite", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  function project(version: string) {
+    const p = makeFakeLauncherProject();
+    roots.push(p.root);
+    // The fixture LINKS node_modules to the repo: writing through the link would overwrite the repo's own Vite.
+    fs.unlinkSync(path.join(p.root, "node_modules"));
+    fs.mkdirSync(path.join(p.root, "node_modules/vite"), { recursive: true });
+    fs.writeFileSync(path.join(p.root, "node_modules/vite/package.json"), JSON.stringify({ name: "vite", version }));
+    return p;
+  }
+  const bypassed = (log: string) => launchLog(log).map((l) => l.argv.includes("--bypass-lock"));
+  const CASES: [string, boolean][] = [["6.4.6", false], ["8.3.8", false], ["8.4.0", true], ["9.0.0", true]];
+
+  it.each(CASES)("serve_mock_site on Vite %s: %s", async (version, expected) => {
+    const { root, log } = project(version);
+    vi.stubEnv("FAKE_LOG", log);
+    const t = fakePi().tools.get("serve_mock_site")!;
+    const port = await freePort();
+    expect((await t.execute("t", { dir: root, port })).content[0].text).toContain(`http://localhost:${port}`);
+    await t.execute("t", { stop: true, port });
+    expect(bypassed(log)).toEqual([expected]);
+  }, 30_000);
+
+  it.each(CASES)("serve-cli.mjs on Vite %s: %s", async (version, expected) => {
+    const { root, log } = project(version);
+    const cli = path.resolve(__dirname, "../mock-site/serve-cli.mjs");
+    // The launcher logs its arguments, then exits: the CLI ends with it.
+    const child = spawn(process.execPath, [cli, "--port", String(await freePort())], { cwd: root, env: { ...process.env, FAKE_LOG: log, FAKE_CRASH: "1" }, stdio: "ignore" });
+    await once(child, "exit");
+    expect(bypassed(log)).toEqual([expected]);
+  }, 30_000);
 });

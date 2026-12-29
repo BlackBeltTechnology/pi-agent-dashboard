@@ -39,6 +39,6 @@
   },
   "devDependencies": {
     "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   }
 }

@@ -191,6 +191,7 @@ export function PackageDetailsDialog({
   useEffect(
     () => () => {
       setTimeout(() => {
+        if (typeof document === "undefined") return; // the page went away before the timer fired
         const active = document.activeElement;
         if (!active || active === document.body) fallbackRef.current?.()?.focus();
       }, 0);

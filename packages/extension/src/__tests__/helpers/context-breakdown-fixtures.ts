@@ -3,7 +3,7 @@
  * recording `send`, and transcript builders.
  * See change: add-context-breakdown-view.
  */
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 import { createContextBreakdownHandler, type ContextBreakdownHandlerDeps } from "../../bridge-handlers/context-breakdown.js";
 
 export const a = (n: number, ch = "x") => ch.repeat(n);
@@ -30,7 +30,7 @@ export const SECTIONS = { preamble: a(1000), project_context: a(17200), skills: 
 
 export function makeHarness(opts: { tools?: any[]; allTools?: any[]; sessionId?: string; homedir?: string; overrides?: Partial<ContextBreakdownHandlerDeps> } = {}) {
   const sent: any[] = [];
-  const log = vi.fn();
+  const log: Mock<(...args: any[]) => any> = vi.fn();
   const state = { sessionId: opts.sessionId ?? "S-A" };
   const handlers = new Map<string, ((e: any, c: any) => unknown)[]>();
   const pi = { on: (n: string, h: (e: any, c: any) => unknown) => { handlers.set(n, [...(handlers.get(n) ?? []), h]); } };

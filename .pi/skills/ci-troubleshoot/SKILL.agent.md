@@ -36,7 +36,7 @@ Triggers: "CI run is red", "release is stuck", "workflow won't dispatch", "which
 - `stress` job: changed unit tests, ≤10 rounds under load. Local: `npm run test:stress -- <files>`. Skip: label `stress:skip` + re-run job.
 - `gh run download <id> -p 'vitest-report-*' -D /tmp/vr`
 - Failures: `jq` `.testResults[].assertionResults[] | select(.status=="failed")`.
-- Retried passes: `status=="passed"` AND non-empty `failureMessages`. No `retryCount` field (vitest 4.1.11 JSON). Re-verify after vitest major upgrade.
+- Retried passes: `status=="passed"` AND non-empty `failureMessages`. No `retryCount` field (vitest 5.1.2 JSON). Guard: `scripts/__tests__/vitest-retry-record.test.mjs`.
 - Retry: only `server-real-process` project, only `CI`, once (`retry: process.env.CI ? 1 : 0`). Local retry 0.
 - Local `npm test` = `test:parallel` then `test:real-process`.
 

@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 // Fake child factory: an EventEmitter with stdout/stderr streams + a pid.
 function fakeChild() {
@@ -11,6 +11,7 @@ function fakeChild() {
   return child;
 }
 
+let killMock: MockInstance<typeof process.kill>;
 const spawnMock = vi.fn();
 const execSyncMock = vi.fn();
 
@@ -26,6 +27,14 @@ beforeEach(() => {
   execSyncMock.mockReset();
   _resetNgrokBinaryCache();
   _setNgrokBinaryAvailable(true);
+  // 4242 is made up, but the runtime signals it for real. On Linux it can be a THREAD of the test runner itself, and a
+  // signal to a thread id ends its whole process: this stopped a CI shard. See change: upgrade-build-toolchain.
+  let alive = true;
+  killMock = vi.spyOn(process, "kill").mockImplementation((_pid, signal) => {
+    if (!alive) throw new Error("ESRCH");
+    alive = signal === 0;
+    return true;
+  });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -62,6 +71,7 @@ describe("ngrok spec — URL parsing (3.1)", () => {
     expect(url).toBe("https://myapp.ngrok.app");
     expect(spawnMock).toHaveBeenCalledWith(expect.stringMatching(/ngrok/), expect.arrayContaining(["http", "8000"]), expect.any(Object));
     await ngrokRuntime.deleteTunnel(8000);
+    expect(killMock).toHaveBeenCalledWith(4242, "SIGTERM");
   });
 
   it("keeps a 30s spawn timeout (zrok's 90s is provider-specific)", async () => {
@@ -110,7 +120,6 @@ describe("ngrok reuses child scavenge (3.3)", () => {
         ].join("\n"),
       ),
     );
-    vi.spyOn(process, "kill").mockReturnValue(true);
     const killed = ngrokRuntime.scavengeOrphans(8000);
     expect(killed).toEqual([5555]);
   });

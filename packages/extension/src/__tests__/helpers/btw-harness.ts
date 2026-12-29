@@ -8,7 +8,7 @@
  */
 import { BTW_ENTRY_TYPE, type BtwRecord, type BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import type { BtwDeltaMessage, BtwStateMessage } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 import { type BtwController, type BtwModelResolution, createBtwController, createBtwHandoffDelivery } from "../../btw-controller.js";
 import { requestChars } from "../../btw-seed.js";
 import { createFollowupBuffer, type FollowupBufferOptions } from "../../followup-buffer.js";
@@ -119,9 +119,9 @@ export function makeBtwHarness(opts: BtwHarnessOptions = {}) {
     }
     entries.push({ type: "custom", customType, data, id: nextEntryId() });
   });
-  const sendUserMessage = vi.fn();
-  const sendMessage = vi.fn();
-  const queueUpdates = vi.fn();
+  const sendUserMessage: Mock<(...args: any[]) => any> = vi.fn();
+  const sendMessage: Mock<(...args: any[]) => any> = vi.fn();
+  const queueUpdates: Mock<(...args: any[]) => any> = vi.fn();
   const buffer = createFollowupBuffer(opts.followup);
   let ids = 0;
 

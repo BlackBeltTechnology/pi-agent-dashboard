@@ -142,7 +142,10 @@ export async function buildTestIndex({ root, withGraph = true, concurrency = 16 
   const { rel, local } = makeRel(fs.realpathSync(root));
   const configs = [{ phase: "parallel", options: {} }];
   if (fs.existsSync(path.join(root, REAL_PROCESS_CONFIG))) {
-    configs.push({ phase: "real-process", options: { config: path.join(root, REAL_PROCESS_CONFIG) } });
+    // Vitest 5 lets an explicit `root` win over the config's own, so pass that config's directory
+    // (its `include` is relative to it). See change: upgrade-build-toolchain.
+    const config = path.join(root, REAL_PROCESS_CONFIG);
+    configs.push({ phase: "real-process", options: { config, root: path.dirname(config) } });
   }
   const topLevel = topLevelEntries(root);
   const state = { rel, local, leafErrors: new Map(), openModules: new Set() };

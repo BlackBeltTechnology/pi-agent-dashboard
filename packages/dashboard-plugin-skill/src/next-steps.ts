@@ -37,7 +37,7 @@ export function nextSteps(answers: Answers): string {
   }
   const pkg = augmentPackageName(answers.outDir);
   return numbered([
-    "npm install",
+    "npm install                   # build:dashboard needs Vite 8.4 or later; raise an older `vite` in package.json first",
     "npm run build                 # build your project (the original TUI surface still works in pi)",
     "npm run build:dashboard       # build the dashboard client bundle into dist/client/",
     `Publish: npm publish   # the package must carry dist/client/ and src/dashboard/ (check "files" and .npmignore)`,

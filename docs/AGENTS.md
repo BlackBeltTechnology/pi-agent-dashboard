@@ -99,4 +99,4 @@ Files in this directory. One row per file. Topic docs + repo-root config (root c
 | `ui-contract.md` | (root) Cross-screen design control plane. Single source of truth for visual consistency. → see `ui-contract.md.AGENTS.md` |
 | `untrusted-plugin-ui-gap.md` | Read-only gap analysis. Untrusted plugin UI via descriptor protocol vs React path. 53% claims blocked. → see `untrusted-plugin-ui-gap.md.AGENTS.md` |
 | `user-features.md` | End-user feature subset curated from features.md. → see `user-features.md.AGENTS.md` |
-| `vitest.config.ts` | (root) Root Vitest config. `defineConfig`. Vitest 4 dropped `vitest.workspace.ts`. → see `vitest.config.ts.AGENTS.md` |
+| `vitest.config.ts` | (root) Root Vitest config. `defineConfig`. Vitest 5 current. `vitest.workspace.ts` dropped in Vitest 4. → see `vitest.config.ts.AGENTS.md` |

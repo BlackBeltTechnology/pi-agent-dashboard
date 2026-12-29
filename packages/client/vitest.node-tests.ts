@@ -16,6 +16,8 @@ export const NODE_ENV_TESTS = [
   "src/__tests__/app-no-subagent-detail-import.test.ts",
   "src/__tests__/app-sudo-bus-reset.test.ts",
   "src/__tests__/badge-claims-gated.test.ts",
+  "src/__tests__/boot-check.test.ts",
+  "src/__tests__/chunk-graph.test.ts",
   "src/__tests__/document-title.test.ts",
   "src/__tests__/eml-bundle-exclusion.test.ts",
   "src/__tests__/event-reducer.test.ts",

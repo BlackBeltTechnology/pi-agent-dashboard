@@ -19,7 +19,7 @@ const BUILTINS = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
 /**
  * Chunks allowed to keep a `require` identifier: `{ chunk }` is the file name
  * without content hash and extension. An entry hides the whole chunk, so fix the
- * conversion first (`commonjsOptions` in vite.main.config.ts) and comment why.
+ * conversion first (`rolldownOptions.platform` in vite.main.config.ts) and comment why.
  */
 const REQUIRE_EXEMPTIONS = [];
 
