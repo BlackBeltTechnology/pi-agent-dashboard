@@ -4,7 +4,7 @@
  * `checkIndexDrift`. Stubs copied from `settings/__tests__/settings-page-composition.test.tsx`.
  * See change: settings-search-coverage (design D1, D6).
  */
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 import type { PageRows, RenderedRow } from "./index-drift-check.js";
 
 /** Config with the gated rows turned on where cheap (auto shutdown, tunnel, replay > 0). */
@@ -45,7 +45,7 @@ const DRIFT_ENDPOINTS: Record<string, Json> = {
  * `fetch` stub for the drift fixture. `fail500` makes every URL starting with one of its prefixes answer
  * 500 (fault injection, test-plan #X1).
  */
-export function driftFetch(fail500: string[] = []) {
+export function driftFetch(fail500: string[] = []): Mock<(...args: any[]) => any> {
   return vi.fn().mockImplementation((url: string, options?: { method?: string }) => {
     const path = String(url).split("?")[0];
     if (fail500.some((p) => path.startsWith(p))) return fail(500);

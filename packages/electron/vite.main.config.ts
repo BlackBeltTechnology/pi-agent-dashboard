@@ -31,10 +31,11 @@ export default defineConfig({
       formats: ["es"],
       fileName: () => "main.js",
     },
-    // By default a `require` inside `try` is copied verbatim and throws in ESM:
-    // `sax` (via electron-updater) has `try { require("stream") }`.
-    commonjsOptions: { ignoreTryCatch: false },
-    rollupOptions: {
+    rolldownOptions: {
+      // A bundled `require` of a Node module then goes through `createRequire`; otherwise it throws in ES module
+      // output (`sax`, via electron-updater, has `try { require("stream") }`). Forge sets a Node target too, but the
+      // E2E dev build runs plain `vite build`. See change: upgrade-build-toolchain (D5).
+      platform: "node",
       external: nodeExternals,
     },
   },

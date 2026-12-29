@@ -70,7 +70,7 @@ import { encodeFolderPath } from "../../lib/util/folder-encoding.js";
 import { truncatePathMiddle } from "../../lib/util/truncate-path.js";
 import { useYoloAppBar, YoloBarLink } from "../access-grant/YoloIndicators.js";
 import { FolderActionBanner } from "../folder/FolderActionBanner.js";
-import { FolderActionsMenu, type FolderMenuItem } from "../folder/FolderActionsMenu.js";
+import { FOLDER_MENU_ROW, FolderActionsMenu, type FolderMenuItem } from "../folder/FolderActionsMenu.js";
 import { FolderSpawnButtons } from "../folder/FolderSpawnButtons.js";
 import { FolderStatusCapsule, WidgetBarProbe } from "../folder/FolderStatusCapsule.js";
 import { RemoveFromSidebarConfirm } from "../folder/RemoveFromSidebarConfirm.js";
@@ -1779,7 +1779,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
       onCreateWorkspace || (workspaces && workspaces.length > 0)
         ? renderAddToWorkspaceButton(
             group.cwd,
-            t("sessionList.addToWorkspace", undefined, "Add to workspace"),
+            t("sessionList.addToWorkspace", undefined, "Add to workspace…"),
             `folder:${group.cwd}`,
             `add-to-workspace-btn-${group.cwd}`,
             "",
@@ -1790,12 +1790,12 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
   }
 
   /**
-   * Add-to-workspace affordance: an `mdiViewGridPlus` + "Workspace" pill.
-   * PRESENTATION is add-to-workspace-affordance's labelled pill (a bare icon
-   * or the old `+ws` token did not read as "add to a workspace"). BEHAVIOUR is
-   * ours: the popover flag is keyed by SCOPE, and `aria-label`/`title` carry
-   * the full verb while `aria-expanded` tracks the popover.
-   * See change: redesign-folder-workspace-add-flow.
+   * Add-to-workspace affordance: a folder menu row that owns its own popover.
+   * It paints the menu's shared neutral row style and is named by its visible
+   * label. The popover flag is keyed by SCOPE; `aria-expanded` tracks it. The
+   * focus ring is inset because the menu panel clips horizontally (`!` beats
+   * the unlayered `.focus-ring` rule).
+   * See change: redesign-folder-workspace-add-flow, align-add-to-workspace-menu-row.
    */
   function renderAddToWorkspaceButton(cwd: string, label: string, scopeKey: string, testId: string, wrapperClass = "", asMenuItem = false) {
     const owningWsId = folderWorkspaceMap.get(cwd) ?? null;
@@ -1803,7 +1803,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
     // so a cwd-keyed flag would pop both menus at once.
     const menuOpen = addToWsMenuFor === scopeKey;
     return (
-      <span className={`relative inline-flex ${wrapperClass}`}>
+      <span className={`relative flex w-full ${wrapperClass}`}>
         <button
           ref={menuOpen ? wsTriggerRef : undefined}
           type="button"
@@ -1811,16 +1811,15 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
             e.stopPropagation();
             setAddToWsMenuFor(menuOpen ? null : scopeKey);
           }}
-          className="focus-ring text-xs px-2 py-1 min-h-[44px] md:min-h-0 rounded border inline-flex items-center gap-0.5 text-[var(--text-primary)] border-[var(--border-secondary)] hover:bg-[var(--bg-hover)]"
-          title={label}
-          aria-label={label}
+          className={`${FOLDER_MENU_ROW} focus-ring focus-visible:-outline-offset-2!`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           // When hosted inside FolderActionsMenu this button IS the menu item.
           role={asMenuItem ? "menuitem" : undefined}
           data-testid={testId}
         >
-          <Icon path={mdiViewGridPlus} size={0.55} /> {t("sessionList.workspace", undefined, "Workspace")}
+          <Icon path={mdiViewGridPlus} size={0.6} className="shrink-0" />
+          <span className="truncate">{label}</span>
         </button>
         {menuOpen && (
           <AddToWorkspaceMenu
@@ -1942,7 +1941,7 @@ export function SessionList({ sessions, selectedId, onSelect: onSelectProp, reve
       items.push({
         id: "add-to-workspace",
         group: "workspace",
-        label: t("sessionList.addToWorkspace", undefined, "Add to workspace"),
+        label: t("sessionList.addToWorkspace", undefined, "Add to workspace…"),
         icon: mdiViewGridPlus,
         onSelect: () => {},
         node: headerAction,

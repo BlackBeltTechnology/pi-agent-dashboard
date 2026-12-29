@@ -133,9 +133,30 @@ describe("LAN mode (E11)", () => {
   }, 15_000);
 
   it("refuses LAN mode on Vite versions with known fs.deny bypasses", () => {
-    for (const v of ["5.0.12", "5.2.5", "5.4.20", "6.3.4", "6.4.0", "6.4.4", "7.0.7", "7.1.10"]) expect(isLanSafeVite(v), v).toBe(false);
-    for (const v of ["5.4.21", "6.4.1", "6.4.3", "6.4.5", "7.0.8", "7.1.11", "7.3.7", "8.0.0"]) expect(isLanSafeVite(v), v).toBe(true);
+    for (const v of ["5.0.12", "5.2.5", "5.4.20", "5.4.21", "6.3.4", "6.4.0", "6.4.1", "6.4.3", "6.4.4", "6.4.5", "7.0.7", "7.0.8", "7.1.10", "7.1.11", "7.3.7", "8.0.0", "8.3.99"]) expect(isLanSafeVite(v), v).toBe(false);
+    for (const v of ["6.4.6", "7.3.8", "8.4.0", "8.4.6"]) expect(isLanSafeVite(v), v).toBe(true);
   });
+});
+
+// change: upgrade-build-toolchain (test-plan #E5): Vite 7+ reads every `optimizeDeps.entries` item as a glob.
+describe("dependency scan", () => {
+  it("scans the mock files of a project whose path has glob characters", async () => {
+    const parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ms-glob-")));
+    const root = path.join(parent, "[x] (y)");
+    const plain = makeFixture();
+    fs.renameSync(plain, root);
+    fs.writeFileSync(path.join(root, "mockups/2026-11-03-a/mock.tsx"), 'import Fuse from "fuse.js";\nexport default { title: String(Fuse), category: "C", frames: [{ title: "F", proposed: "x" }] };\n');
+    const { server } = await start(root);
+    try {
+      // Nothing is requested, so only the scan at start can find the package.
+      const metadata = path.join(server.config.cacheDir, "deps", "_metadata.json");
+      const optimized = () => (fs.existsSync(metadata) ? Object.keys(JSON.parse(fs.readFileSync(metadata, "utf8")).optimized) : []);
+      await expect.poll(optimized, { timeout: 20_000, interval: 100 }).toContain("fuse.js");
+    } finally {
+      await stop(server);
+      fs.rmSync(parent, { recursive: true, force: true });
+    }
+  }, 40_000);
 });
 
 describe("mock-decide CLI (E16, E17)", () => {

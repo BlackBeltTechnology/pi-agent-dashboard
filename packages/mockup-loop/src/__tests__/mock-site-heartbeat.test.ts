@@ -40,7 +40,7 @@ afterEach(() => {
 function fakeSite(port: number, over: Partial<Site> = {}): Site {
   const site = {
     port, root: "/nowhere", rootId: "x", lan: false, base: null, child: null, pid: 1, owned: true, startedAt: 0, stage: "ready", status: "up",
-    ready: Promise.resolve({ ok: false, error: "" }), launcher: "", config: "", generated: "", baseFlag: null, forceFlag: null, abortReservation: () => {},
+    ready: Promise.resolve({ ok: false, error: "" }), launcher: "", config: "", generated: "", baseFlag: null, forceFlag: null, lockFlag: null, abortReservation: () => {},
     aborted: false, expectExit: false, exited: false, tail: "", progressAt: 0, restarts: 0, reuseCount: 0, lanIp: "10.0.0.1", lanStale: false,
     warm: "skipped", failedProbes: 0, ...over,
   } as unknown as Site;

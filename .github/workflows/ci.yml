@@ -250,7 +250,9 @@ jobs:
       # `fix-vite-build-warnings`, plus the @mdi/js dynamic-import warning
       # removed by `shrink-client-index-chunk`. The oversized-chunk (>700 kB)
       # aggregate warning stays OUT of scope (monaco is the floor) and must NOT
-      # fail this gate.
+      # fail this gate. A CSS parse error also stops the build itself since
+      # Vite 8. Import cycles between chunks print no warning there; the built
+      # files are tested instead (packages/client/src/__tests__/chunk-graph.test.ts).
       - name: Build (fail on regressed warnings)
         run: |
           set -o pipefail
@@ -259,9 +261,6 @@ jobs:
           if grep -q "Unexpected token" /tmp/build.log; then
             echo "::error::CSS parse error (Unexpected token) re-appeared in the build log"; fail=1
           fi
-          if grep -q "Circular chunk" /tmp/build.log; then
-            echo "::error::Circular chunk warning re-appeared in the build log"; fail=1
-          fi
           if grep -qE "(PdfPreview\.tsx|known-servers-api\.ts) is dynamically imported" /tmp/build.log; then
             echo "::error::PdfPreview / known-servers-api dynamic-import warning re-appeared"; fail=1
           fi
@@ -269,6 +268,13 @@ jobs:
             echo "::error::@mdi/js dynamic-import warning re-appeared (harden-ios-safari-memory-and-ws-diagnostics)"; fail=1
           fi
           exit $fail
+      # A wrong chunk order leaves a blank page while every file-level chunk test
+      # passes, so open the built client in a real browser. Never optional.
+      # See change: upgrade-build-toolchain.
+      - name: Install chromium (boot check)
+        run: npx playwright install chromium --with-deps
+      - name: Built client starts in a browser
+        run: node packages/client/scripts/boot-check.mjs
       # Utilities that only plugin source applies must survive the build: the
       # plugin `@source` lines come from the generated plugin-sources.css. Checks
       # the BUILT stylesheet (`hover:text-indigo-400` from the spec is no longer
@@ -352,7 +358,7 @@ jobs:
           if [ "$UNENUMERATED" = "true" ] || grep -qE '/pytest-[^/]*\.test\.ts$' assigned.txt; then echo "pytest=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -qE '(/pytest-[^/]*|^packages/video-production/src/__tests__/footage-redaction)\.test\.ts$' assigned.txt; then echo "ffmpeg=true" >> "$GITHUB_OUTPUT"; fi
           if [ "$UNENUMERATED" = "true" ] || grep -q '^packages/blender/' assigned.txt; then echo "blender=true" >> "$GITHUB_OUTPUT"; fi
-          if [ "$UNENUMERATED" = "true" ] || grep -qE '^packages/(deck3d|mockup-loop|browser-plugin|docs-site|welcome)/' assigned.txt; then echo "chromium=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$UNENUMERATED" = "true" ] || grep -qE '^packages/((deck3d|mockup-loop|browser-plugin|docs-site|welcome)/|client/src/__tests__/boot-check\.test\.ts$)' assigned.txt; then echo "chromium=true" >> "$GITHUB_OUTPUT"; fi
           node -e "const path=require('path'),os=require('os');require('fs').appendFileSync(process.env.GITHUB_OUTPUT,'uv_cache='+path.join(os.tmpdir(),'pi-uv-cache')+'\n')"
       # deck3d browser rows (mermaid harvest, check, snapshot) are opt-in behind
       # `describe.skipIf(!chromiumAvailable())`. Install chromium only on shards that need it.

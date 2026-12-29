@@ -74,8 +74,8 @@ export function isInternalCapability(spec: string): boolean {
 export { FIXTURE_GIT };
 
 // ── Wave-1 walk building blocks (change: add-public-docs-animated-tutorials, D15) ──
-/** The "Workspace" pill inside the folder actions menu (its own test id is passed down as a call argument). */
-const WORKSPACE_MENU_BUTTON: Loc = { css: `[data-testid="folder-actions-menu-panel-${FIXTURE_GIT}"] button:has-text("Workspace")` };
+/** The "Add to workspace…" row inside the folder actions menu (its own test id is passed down as a call argument). */
+const WORKSPACE_MENU_BUTTON: Loc = { css: `[data-testid="folder-actions-menu-panel-${FIXTURE_GIT}"] button:has-text("Add to workspace")` };
 /** A new session registers over the bridge; in a fresh non-git folder that takes well over the default 8 s. */
 const SPAWN_WAIT_MS = 45_000;
 const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
@@ -253,7 +253,7 @@ export const REGISTRY: FeatureNode[] = [
               do: [{ click: { testid: `folder-actions-menu-${FIXTURE_GIT}` } }, { waitFor: { testid: `folder-actions-menu-panel-${FIXTURE_GIT}` } }],
             },
             {
-              caption: "Choose Workspace in the menu",
+              caption: "Choose Add to workspace in the menu",
               target: WORKSPACE_MENU_BUTTON,
               do: [{ click: WORKSPACE_MENU_BUTTON }, { waitFor: { testid: "add-to-workspace-new" } }],
             },

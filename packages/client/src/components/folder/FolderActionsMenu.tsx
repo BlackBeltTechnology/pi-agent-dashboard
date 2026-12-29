@@ -59,6 +59,10 @@ import { DialogPortal } from "../primitives/DialogPortal.js";
 // existing host call site imports it from this module.
 export { type FolderMenuGroup };
 
+const FOLDER_MENU_ROW_LAYOUT = "flex w-full min-h-[44px] items-center gap-3 px-3 py-2 text-left text-sm";
+/** The neutral row style. A `node` item paints it too, so both kinds of row look the same. */
+export const FOLDER_MENU_ROW = `${FOLDER_MENU_ROW_LAYOUT} text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]`;
+
 /**
  * Resolved per RENDER, not once at module init: a language switch re-renders the
  * menu but cannot re-run module-scope code, so module-init labels would stay
@@ -120,6 +124,12 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   radioGroup?: FolderMenuRadioGroup;
+}
+
+function rowClass({ disabled, tone }: FolderMenuItem): string {
+  if (disabled) return `${FOLDER_MENU_ROW_LAYOUT} text-[var(--text-muted)] cursor-not-allowed`;
+  const toned = toneRowClass(tone, { disabled: false });
+  return toned ? `${FOLDER_MENU_ROW_LAYOUT} text-[var(--text-secondary)] ${toned}` : FOLDER_MENU_ROW;
 }
 
 export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }: Props) {
@@ -328,9 +338,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
             )}
             {groupItems.map((item) =>
               item.node !== undefined ? (
-                <div key={item.id} className="px-2 py-1">
-                  {item.node}
-                </div>
+                <div key={item.id}>{item.node}</div>
               ) : (
                 <button
                   key={item.id}
@@ -357,14 +365,7 @@ export function FolderActionsMenu({ cwd, items, open, onOpenChange, radioGroup }
                       console.error(`[folder-menu] item "${item.id}" onSelect threw:`, err);
                     }
                   }}
-                  className={`flex w-full min-h-[44px] items-center gap-3 px-3 py-2 text-left text-sm ${
-                    item.disabled
-                      ? "text-[var(--text-muted)] cursor-not-allowed"
-                      : `text-[var(--text-secondary)] ${
-                          toneRowClass(item.tone, { disabled: false }) ||
-                          "hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                        }`
-                  }`}
+                  className={rowClass(item)}
                 >
                   <Icon
                     path={item.icon}

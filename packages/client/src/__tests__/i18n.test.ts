@@ -8,6 +8,8 @@ import {
   registerPluginCatalog,
   t,
 } from "../lib/i18n/i18n.js";
+import { huCatalog } from "../lib/i18n/i18n-hu.js";
+import { zhCNCatalog } from "../lib/i18n/i18n-zh-CN.js";
 
 /**
  * @structural-pin locale parity: zh-CN and hu catalogs are plain object literals checked key-by-key against the en source; no runtime path enumerates all keys
@@ -36,6 +38,14 @@ describe("LANGUAGE_OPTIONS", () => {
     const values = LANGUAGE_OPTIONS.map((o) => o.value);
     expect(values).toEqual(["en", "zh-CN", "hu"]);
     expect(LANGUAGE_OPTIONS.find((o) => o.value === "hu")?.label).toBe("Magyar");
+  });
+});
+
+// See change: align-add-to-workspace-menu-row (test-plan #E2).
+describe("add-to-workspace menu label", () => {
+  it("ends with an ellipsis in Hungarian and Chinese", () => {
+    expect(huCatalog["sessionList.addToWorkspace"]).toBe("Hozzáadás munkaterülethez…");
+    expect(zhCNCatalog["sessionList.addToWorkspace"]).toBe("添加到工作区…");
   });
 });
 

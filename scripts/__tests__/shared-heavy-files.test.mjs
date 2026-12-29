@@ -10,11 +10,9 @@
  *
  * See change: test-trust-audit (design D7).
  */
-import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { vitestJson } from "./helpers/vitest-json.mjs";
 
-const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const CI_SCENARIOS = process.env.RUN_CI_SCENARIOS === "1";
 // 10 s on a dev machine. A CI runner has 2-4 cores shared by every file in the run (and each
 // parity shard fans out 8 CLI spawns), so wall-clock per file is contention-dominated there:
@@ -32,13 +30,7 @@ const GROUPS = {
 describe.skipIf(!CI_SCENARIOS)("heavy shared test groups (E14)", () => {
   it("each file is under 10 s and each group keeps all its assertions", () => {
     const filters = Object.values(GROUPS).map(([f]) => f);
-    const res = spawnSync("npx", ["vitest", "run", "--project", "@blackbelt-technology/pi-dashboard-shared", "--reporter=json", ...filters], {
-      cwd: REPO_ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, CI: "" },
-    });
-    const report = JSON.parse(res.stdout.slice(res.stdout.indexOf("{")));
+    const { report } = vitestJson(["--project", "@blackbelt-technology/pi-dashboard-shared", ...filters], { ...process.env, CI: "" });
     expect(report.numFailedTests).toBe(0);
     // Collect every violation first: one CI round-trip should show them all, not the first.
     const problems = [];

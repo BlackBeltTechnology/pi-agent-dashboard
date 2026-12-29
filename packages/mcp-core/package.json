@@ -36,6 +36,6 @@
     "ajv": "^8.17.1"
   },
   "devDependencies": {
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   }
 }

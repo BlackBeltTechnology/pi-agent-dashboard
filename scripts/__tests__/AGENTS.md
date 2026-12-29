@@ -65,7 +65,8 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `fixtures/mutation-journal-child.mjs` | Child-process fixture for the mutation-journal crash-safety tests. → see `fixtures/mutation-journal-child.mjs.AGENTS.md` |
 | `fixtures/npm-view-stub.mjs` | Gate CLI npm-view stub. → see `fixtures/npm-view-stub.mjs.AGENTS.md` |
 | `helpers/ensure-dashboard-harness.mjs` | `makeCtx()` sandbox for the bootstrap tests: temp HOME, logging stub executables, fixture/pid helpers, async `run()`. |
-| `helpers/build-test-index.mjs` | `buildIndex()` builds the affected-test index of the real tree in a child node; returns `{ index, wallMs }`. See change: migrate-budget-assertions. |
+| `helpers/vitest-json.mjs` | `vitestJson(args, env)`: child `vitest run --reporter=json` through `--outputFile` (Vitest 5 prints no JSON) → `{ status, report }`. See change: upgrade-build-toolchain. |
+| `helpers/build-test-index.mjs` | `buildIndex()` builds the affected-test index of the real tree in a child node; returns `{ index, wallMs }`. See change: migrate-budget-assertions. `buildIndex(root)` takes a fixture root. See change: upgrade-build-toolchain. |
 | `helpers/client-run.mjs` | Client isolate gate runner: `REPO_ROOT`, `config`, `adopted`, `ISOLATED_BASELINE_MS`, `childEnv` (drops lane var, `CI: ""`), `runClient`. See change: migrate-budget-assertions. |
 | `helpers/coverage-report-run.mjs` | Shared constants + `runCoverage` for live `test:coverage` scenarios (blocking + budget copy). See change: migrate-budget-assertions. |
 | `helpers/fixture-dashboard-server.mjs` | Standalone fixture `/api/health` server (modes dashboard/wrong-pid/no-pid/recovery/foreign-html/hung). |
@@ -138,8 +139,9 @@ Vitest tests for `scripts/*.mjs`. One row per file. Split out of `scripts/AGENTS
 | `machine-load.test.mjs` | Overload limits, parsers (E1-E4). See change: prevent-flaky-tests. |
 | `test-run.test.mjs` | Runner: load lines, exit codes, signals (E5-E7, X1-X5). See change: prevent-flaky-tests. |
 | `test-gate.test.mjs` | Slot + calm wait (E11-E15, X6-X9). See change: prevent-flaky-tests. |
-| `test-report-switch.test.mjs` | Reports, retry, console reporter per env (E8). See change: prevent-flaky-tests. |
+| `test-report-switch.test.mjs` | Reports, retry, console reporter per env (E8). See change: prevent-flaky-tests. Agent sessions: `minimal` (Vitest 5). See change: upgrade-build-toolchain. |
 | `check-result-records.test.mjs` | Rerun records + stress in `ci-result` (E20, E21, E29, X13). See change: prevent-flaky-tests. |
+| `vitest-retry-record.test.mjs` | JSON report of a retried pass keeps `failureMessages`; the jq filter in `docs/code-quality.md` selects only it (#E6). See change: upgrade-build-toolchain. |
 | `vitest-outside-errors.test.mjs` | Reporter on real vitest (X12). See change: prevent-flaky-tests. |
 | `stress-tests.test.mjs` | Stress check with stub npm (E23-E28, X14-X17). See change: prevent-flaky-tests. |
 | `stable-tests-pointers.test.mjs` | Instructions name `stable-tests` (E35). See change: prevent-flaky-tests. |

@@ -34,7 +34,7 @@ import {
   mdiImageMultipleOutline,
   mdiPencilOutline,
 } from "@mdi/js";
-import Icon from "@mdi/react";
+import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { QUEUE_ATTACHMENTS_CLASS, QUEUE_REMOVE_BUTTON_CLASS } from "../chat/queue-control-classes.js";

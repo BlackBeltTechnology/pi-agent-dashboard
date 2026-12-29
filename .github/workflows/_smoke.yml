@@ -281,7 +281,10 @@ jobs:
           fi
 
           echo "== upgrade in place to the packed tarballs =="
-          npm install --no-audit --no-fund "$RUNNER_TEMP"/packs/*.tgz 2>&1 | tail -3
+          # --force: every tarball becomes a direct dependency here, and npm then checks the new `vite` 8 peer against
+          # the old packages it has not replaced yet (ERESOLVE). A user upgrades the root package, where npm replaces
+          # them together. Peers of a clean install are checked by the other jobs. See change: upgrade-build-toolchain.
+          npm install --force --no-audit --no-fund "$RUNNER_TEMP"/packs/*.tgz 2>&1 | tail -3
           node -e "const d=require(process.argv[1]).dependencies||{};if(!d.amaro){console.error('packed shared is missing amaro');process.exit(1)}" \
             "$PWD/node_modules/@blackbelt-technology/pi-dashboard-shared/package.json"
 

@@ -5,6 +5,7 @@
  * We test the generation logic without spinning up a real Vite server.
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -385,6 +386,29 @@ describe("dashboard client preset", () => {
     }
   }, BUILD_TIMEOUT);
 
+  // change: upgrade-build-toolchain (design D7, test-plan #E3). ES modules have no `require`: one left in the bundle
+  // builds fine and throws in the browser.
+  it("a CommonJS dependency that requires React gets the host's React through an import", async () => {
+    const out = await presetBuild("cjs-react", { styles: false });
+    try {
+      // Node resolves the bare imports from here, like the host's import map does in the browser.
+      const repoModules = path.resolve(FIXTURES, "../../../../../../node_modules");
+      fs.mkdirSync(path.join(out, "node_modules"));
+      for (const pkg of ["react", "react-dom"]) fs.symlinkSync(path.join(repoModules, pkg), path.join(out, "node_modules", pkg), "dir");
+      fs.writeFileSync(path.join(out, "package.json"), '{ "type": "module" }');
+      fs.writeFileSync(
+        path.join(out, "render.js"),
+        'import { createElement } from "react";\nimport { renderToStaticMarkup } from "react-dom/server";\nimport { Panel } from "./index.js";\nconsole.log(renderToStaticMarkup(createElement(Panel)));\n',
+      );
+      expect(execFileSync(process.execPath, [path.join(out, "render.js")], { encoding: "utf8" }).trim()).toBe("<b>from cjs</b>");
+      const entry = read(out, "index.js");
+      expect(entry).toMatch(/from\s*["']react["']/);
+      expect(entry).not.toMatch(/react\.transitional\.element|takes an object of state variables/);
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+    }
+  }, BUILD_TIMEOUT);
+
   it("(a) bundling React fails the build, naming the module and the import-map specifier", async () => {
     await expect(presetBuild("bundle-react")).rejects.toThrow(/node_modules\/react\/[\s\S]*"react", "react\/jsx-runtime", "react-dom" or "react-dom\/client"/);
   }, BUILD_TIMEOUT);
@@ -440,6 +464,7 @@ describe("dashboard client preset", () => {
     const cfg = await dashboardStandaloneViteConfig({ root: path.join(FIXTURES, "clean") });
     expect(cfg.base).toBe("./");
     expect(cfg.build?.outDir).toBe(path.join(FIXTURES, "clean", "dist", "standalone"));
-    expect(cfg.build?.rollupOptions?.external).toBeUndefined();
+    expect(cfg.build?.rolldownOptions?.external).toBeUndefined();
+    expect((cfg.plugins ?? []).flat().map((p) => (p as { name?: string }).name)).not.toContain("builtin:esm-external-require");
   });
 });

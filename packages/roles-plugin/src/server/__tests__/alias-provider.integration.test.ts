@@ -37,7 +37,8 @@ let tmp: ReturnType<typeof useTmpHome>;
 let app: FastifyInstance;
 let facade: ModelAliasesFacade;
 let owner: (prefix: string) => string | undefined;
-const seed = vi.fn();
+/** A plain counter: registration runs in `beforeAll`, and mock calls are cleared before each test. */
+let seeded = 0;
 
 function deps(fastify: FastifyInstance, registry: ReturnType<typeof createPluginServiceRegistry>, aliases: ReturnType<typeof createAliasProviderRegistry>): ServerContextDeps {
   return {
@@ -77,7 +78,7 @@ function deps(fastify: FastifyInstance, registry: ReturnType<typeof createPlugin
 beforeAll(async () => {
   tmp = useTmpHome();
   const registry = createPluginServiceRegistry({ warn: () => {} });
-  const aliases = createAliasProviderRegistry({ log: () => {}, warn: () => {}, onFirstRegister: () => seed() });
+  const aliases = createAliasProviderRegistry({ log: () => {}, warn: () => {}, onFirstRegister: () => { seeded += 1; } });
   registry.set(MODEL_ALIASES_SERVICE, aliases.facade);
   app = Fastify();
   const ctx = createServerPluginContext(deps(app, registry, aliases), "roles");
@@ -93,7 +94,7 @@ afterAll(async () => {
 describe("registration", () => {
   it("owns the @ prefix and seeded the re-mirror once", () => {
     expect(owner("@")).toBe("roles");
-    expect(seed).toHaveBeenCalledTimes(1);
+    expect(seeded).toBe(1);
     expect(facade.has("@fast")).toBe(true);
     expect(facade.has("anthropic/claude-haiku-4-5")).toBe(false);
   });
