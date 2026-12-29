@@ -156,6 +156,20 @@ Same machine as the baseline, commit after the review fixes.
 - With `includeDependenciesRecursively: false`, which left the page blank in the
   spike, the boot check exits 1 with `n is not a function`.
 
+### Verification exceptions (owner decision 2026-12-29)
+
+Two checks are red on `develop` too, so they cannot pass here:
+
+- **Browser E2E (task 6.2).** `develop` (`e412fb0bd`) fails 328 tests, many with
+  `local_proof_required`. In CI, 296 failures of this branch also fail there, 28
+  pass on retry, and 150 have no result on `develop`, because its harness crashed
+  in those shards. Those files were run on both trees on one machine: 120
+  failures and 76 passes each. `role-aware-model-refs` is flaky on both.
+- **`qa/tests/15-omit-dev-build.sh` (task 6.4).** The `prepare` script of
+  `openspec-pipeline` needs `typescript-7`, a dev dependency, so all three arms
+  stop before the client build. Without install scripts, the client builds after
+  `npm install --omit=dev` and after `pnpm install --prod`.
+
 ## Goals / Non-Goals
 
 **Goals**
