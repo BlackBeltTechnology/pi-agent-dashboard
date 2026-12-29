@@ -271,6 +271,16 @@ describe("claim expandWhenComplete seeds and settles expansion (F1)", () => {
     expect(open(folded.view.container)).toBe(false);
   });
 
+  it("a remembered fold wins over the claim's openers after a remount", () => {
+    const claim = { expandWhileRunning: true, expandWhenComplete: byFlag };
+    const running = mountRow(claim, { status: "running", rememberedOpen: false });
+    expect(open(running.view.container)).toBe(false);
+    running.rerenderWith({ status: "complete", details: { open: false } });
+    expect(open(running.view.container)).toBe(false);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", details: { open: true }, rememberedOpen: false }).view.container)).toBe(false);
+  });
+
   it("a user toggle while running is kept across completion", () => {
     const { view, rerenderWith } = mountRow({ expandWhileRunning: true, expandWhenComplete: byFlag }, { status: "running" });
     fireEvent.click(view.container.querySelector("button")!); // user collapses

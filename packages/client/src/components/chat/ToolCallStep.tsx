@@ -290,8 +290,10 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
   // running→complete transition below) unless the user toggled it. See change: add-agent-control-renderer (D3).
   const hasExpandWhenComplete = typeof pluginClaim?.expandWhenComplete === "function";
   const opensWhenComplete = status === "complete" && claimExpandWhenComplete(pluginClaim, toolName, toolDetails, context.session);
-  const [expanded, setExpanded] = useState(hasImages || expandsWhileRunning || (isAskUser && !isFailedAskUser) || toolName === "canvas" || opensWhenComplete || rememberedOpen === true);
-  // A header click folded the row: blocks `openByDefault` only, never the openers below.
+  // A remembered fold beats the claim's openers, as it did before the remount.
+  const claimOpens = rememberedOpen !== false && (expandsWhileRunning || opensWhenComplete);
+  const [expanded, setExpanded] = useState(hasImages || claimOpens || (isAskUser && !isFailedAskUser) || toolName === "canvas" || rememberedOpen === true);
+  // A header click folded the row: blocks `openByDefault` only, never the later openers below.
   const [dismissed, setDismissed] = useState(rememberedOpen === false);
   const shown = expanded || (openByDefault && !dismissed);
   // Set only by the header click (also one from before a remount): the claim-stop expand is not a user toggle.
