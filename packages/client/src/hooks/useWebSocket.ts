@@ -230,7 +230,7 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
           try {
             handler(msg);
           } catch (err) {
-            console.error(`[ws] message handler failed type=${(msg as { type?: string } | null)?.type}`, err);
+            console.error("[ws] message handler failed type=%s", (msg as { type?: string } | null)?.type, err);
           }
         }
       };

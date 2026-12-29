@@ -1,3 +1,4 @@
+import { format } from "node:util";
 /**
  * A throwing event handler is a server bug, not a malformed frame: it must be
  * logged, and must not take the connection or the following frames with it.
@@ -44,7 +45,9 @@ describe("pi-gateway handler errors", () => {
       if (msg.type === "session_register") return;
       if (msg.type === "event_forward") {
         calls++;
-        throw new Error("handler exploded");
+        // Real errors quote their input, also over several lines and as properties.
+        const { secret } = (msg as unknown as { event: { data: { secret: string } } }).event.data;
+        throw Object.assign(new TypeError(`bad value ${secret}\n    at ${secret}`), { input: secret });
       }
       seen.push(msg.type);
     });
@@ -59,7 +62,23 @@ describe("pi-gateway handler errors", () => {
     expect(lines).toHaveLength(1);
     expect(String(lines[0]![0])).toContain("type=event_forward");
     expect(String(lines[0]![0])).toContain("session=S");
-    expect(JSON.stringify(lines)).not.toContain("hunter2");
+    const rendered = format(...lines[0]!);
+    expect(rendered).toContain("TypeError");
+    expect(rendered).toMatch(/pi-gateway-handler-errors\.test\.ts:\d+/);
+    expect(rendered).not.toContain("hunter2");
+  });
+
+  it("ignores a frame that is valid JSON but not an object", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const seen: string[] = [];
+    const ws = await start((_sid, msg) => void seen.push(msg.type));
+    ws.send(JSON.stringify({ type: "session_register", sessionId: "S", cwd: "/tmp/x", source: "tui" }));
+    ws.send(JSON.stringify("hunter2"));
+    ws.send("null");
+    ws.send("42");
+    ws.send(JSON.stringify({ type: "commands_list", sessionId: "S", commands: [] }));
+    await vi.waitFor(() => expect(seen).toContain("commands_list"));
+    expect(error.mock.calls.map((c) => format(...c)).join("\n")).not.toMatch(/handler error|hunter2/);
   });
 
   it("logs a throwing register handler", async () => {

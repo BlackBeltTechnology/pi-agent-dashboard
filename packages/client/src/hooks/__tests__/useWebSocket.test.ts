@@ -1,3 +1,4 @@
+import { format } from "node:util";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OUTBOX_CAPACITY, OUTBOX_EXPIRY_MS, useWebSocket } from "../useWebSocket.js";
@@ -346,10 +347,12 @@ describe("useWebSocket — send verdict & outbox", () => {
       result.current.onMessage((m) => seen.push(m));
     });
     act(() => lastSocket().open());
-    act(() => lastSocket().onmessage?.({ data: JSON.stringify({ type: "event", sessionId: "s1" }) }));
+    // The type comes off the wire: it is an argument, never part of the format
+    // string, where its "%s" would swallow the error.
+    act(() => lastSocket().onmessage?.({ data: JSON.stringify({ type: "event%s", sessionId: "s1" }) }));
     expect(seen).toHaveLength(1);
     expect(error).toHaveBeenCalledTimes(1);
-    expect(String(error.mock.calls[0]![0])).toContain("type=event");
+    expect(format(...error.mock.calls[0]!)).toMatch(/type=event%s .*reducer exploded/);
 
     // A malformed frame is still ignored quietly.
     act(() => lastSocket().onmessage?.({ data: "{nope" }));

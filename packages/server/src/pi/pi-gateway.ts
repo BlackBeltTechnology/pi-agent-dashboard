@@ -56,6 +56,21 @@ const MAX_ORIGIN_REFUSED_FIRST_FRAMES = 3;
 export const HEARTBEAT_TIMEOUT = 180_000;
 export const WS_PING_INTERVAL = 60_000;
 const HANDLER_ERROR_WINDOW_MS = 5_000;
+
+/**
+ * Error name and stack frames, without the message: messages quote their input
+ * (`Cannot use 'in' operator … in <frame>`), which would put chat content in the
+ * log. A stack that does not carry the message verbatim yields the name only.
+ */
+function errorSite(err: unknown): string {
+  if (!(err instanceof Error)) return "non-Error thrown";
+  const name = /^\w{1,64}$/.test(err.name) ? err.name : "Error";
+  const stack = String(err.stack ?? "");
+  const at = stack.indexOf(err.message);
+  if (at < 0) return name;
+  const frames = stack.slice(at + err.message.length).split("\n").filter((l) => /^\s+at /.test(l));
+  return [name, ...frames.slice(0, 8)].join("\n");
+}
 export { CONTENTION_PROBE_WINDOW };
 
 /**
@@ -571,7 +586,7 @@ export function createPiGateway(
     if (handlerErrorLog.size >= 256) handlerErrorLog.clear();
     handlerErrorLog.set(name, { at: now, suppressed: 0 });
     const session = typeof sessionId === "string" ? sessionId.slice(0, 64).replace(/[^\w-]/g, "?") : "n/a";
-    console.error(`[gateway] handler error type=${name} session=${session} suppressed=${prev?.suppressed ?? 0}:`, err);
+    console.error(`[gateway] handler error type=${name} session=${session} suppressed=${prev?.suppressed ?? 0}: ${errorSite(err)}`);
   };
 
   /**
@@ -877,6 +892,7 @@ export function createPiGateway(
           } catch {
             return; // malformed frame
           }
+          if (typeof msg !== "object" || msg === null) return; // valid JSON, not a message
           try {
 
             if (msg.type === "session_register") {
