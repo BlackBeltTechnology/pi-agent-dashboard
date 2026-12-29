@@ -53,7 +53,7 @@ test.describe("customEntryFallback — the kill switch, end to end", () => {
     // The checkbox is React-controlled over a WS round-trip; a click can land
     // on a re-rendered input, so retry until the state commits.
     await expect(async () => {
-      await page.getByRole("button", { name: /view/i }).first().click();
+      await page.getByTitle("View options").first().click();
       const popover = page.locator('[data-testid="chat-view-popover"]');
       await popover.waitFor({ state: "visible", timeout: 15_000 });
       const box = popover.getByRole("checkbox", { name: "Other entries" });

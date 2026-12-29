@@ -1,6 +1,6 @@
 # Chat display preferences
 
-See change: configurable-chat-display, fix-first-launch-display-modal-stuck-on-mobile, gate-notify-rows-by-level, keep-last-tool-call-open.
+See change: configurable-chat-display, fix-first-launch-display-modal-stuck-on-mobile, gate-notify-rows-by-level.
 
 ## What
 
@@ -70,7 +70,9 @@ See change: configurable-chat-display, fix-first-launch-display-modal-stuck-on-m
 - Level survives without colour: accent bar + per-level icon + level word.
 - `InlineMessage.Severity` gained `"success"`.
 
-## Tool groups
+## Group fold mode
+
+See change: keep-last-tool-call-open.
 
 - Two booleans: `toolGroupDefaultCollapsed` + `keepLastToolGroupOpen` = one three-way choice.
 - `toolGroupMode(prefs)` in `packages/shared/src/display-prefs.ts` → `folded` (first true, wins) / `keep` (second true) / `auto`.

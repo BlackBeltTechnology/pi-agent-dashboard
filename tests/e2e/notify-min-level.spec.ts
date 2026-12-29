@@ -25,7 +25,7 @@ function notifyRow(page: Page, level: (typeof LEVELS)[number]) {
 /** Set the per-session notify floor through the ⚙ View popover. */
 const STOP_LABEL = { all: "All", success: "Outcomes", warnings: "Problems", errors: "Failures" } as const;
 async function setNotifyFloor(page: Page, value: keyof typeof STOP_LABEL): Promise<void> {
-  await page.getByRole("button", { name: /view/i }).first().click();
+  await page.getByTitle("View options").first().click();
   const stop = page
     .locator('[data-testid="chat-view-popover"] [data-testid="notify-min-level"]')
     .getByRole("radio", { name: STOP_LABEL[value], exact: true });

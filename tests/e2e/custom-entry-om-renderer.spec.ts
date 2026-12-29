@@ -32,7 +32,7 @@ test.describe("om custom entries render through the plugin", () => {
 
     // Enable the `memory` event group (default HIDDEN) through the View popover.
     await expect(async () => {
-      await page.getByRole("button", { name: /view/i }).first().click();
+      await page.getByTitle("View options").first().click();
       const popover = page.locator('[data-testid="chat-view-popover"]');
       await popover.waitFor({ state: "visible", timeout: 15_000 });
       const box = popover.getByRole("checkbox", { name: "Memory", exact: true });
