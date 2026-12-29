@@ -1300,7 +1300,7 @@ export class ConnectionManager {
     // Silence is measured from dial start: each dial (first or reconnect) gets
     // the full watchdogTimeout as its handshake budget, never the previous
     // socket's leftover silence, and a never-completing handshake still times out.
-    this.lastMessageAt = Date.now();
+    this.markPeerActivity();
 
     // Verify the server's identity on the upgrade response, BEFORE `open`: the
     // buffered `session_register` flushes in `onopen`, so nothing is sent to —
@@ -1365,7 +1365,7 @@ export class ConnectionManager {
       // Reset backoff on successful connection
       this.backoff = 0;
       this.quarantineFailures = 0;
-      this.lastMessageAt = Date.now();
+      this.markPeerActivity();
 
       // A registration noted while this dial was in flight is now real: the
       // buffered `session_register` flushes onto THIS live socket below, so
@@ -1408,7 +1408,7 @@ export class ConnectionManager {
     };
 
     this.ws.onmessage = (ev: { data: string }) => {
-      this.lastMessageAt = Date.now();
+      this.markPeerActivity();
       try {
         const parsed = JSON.parse(ev.data);
         // A contention refusal is TERMINAL. The server closes us right after
@@ -1547,7 +1547,7 @@ export class ConnectionManager {
       // this, every laptop wake force-closed a healthy socket on every bridge.
       // See change: harden-protocol-reconnect.
       if (drift >= ConnectionManager.WATCHDOG_CHECK_INTERVAL) {
-        this.silenceFrom = Math.min(now, Math.max(this.lastMessageAt, this.silenceFrom) + drift);
+        this.silenceFrom = Math.min(now, this.silenceFrom + drift);
       }
 
       if (!this.isSilentPastThreshold()) return;
@@ -1590,12 +1590,16 @@ export class ConnectionManager {
     }, ConnectionManager.WATCHDOG_CHECK_INTERVAL);
   }
 
+  /** A new dial or a received frame: silence is counted from now, with nothing excused yet. */
+  private markPeerActivity(): void {
+    this.lastMessageAt = Date.now();
+    this.silenceFrom = this.lastMessageAt;
+  }
+
   /** Inbound silence has passed the configured threshold on a live socket. */
   private isSilentPastThreshold(): boolean {
     return (
-      !!this.ws &&
-      this.lastMessageAt > 0 &&
-      Date.now() - Math.max(this.lastMessageAt, this.silenceFrom) >= this.watchdogTimeout
+      !!this.ws && this.silenceFrom > 0 && Date.now() - this.silenceFrom >= this.watchdogTimeout
     );
   }
 

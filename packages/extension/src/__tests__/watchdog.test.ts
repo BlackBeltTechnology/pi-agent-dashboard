@@ -247,6 +247,30 @@ describe("ConnectionManager watchdog", () => {
     cm.disconnect();
   });
 
+  it("a received frame clears the excused time, even when the clock is then set back", () => {
+    const onWatchdogFire = vi.fn();
+    const cm = new ConnectionManager({
+      url: "ws://localhost:9999",
+      WebSocketImpl: MockWebSocket as any,
+      watchdogTimeout: 60_000,
+      onWatchdogFire,
+    });
+    cm.connect();
+    const ws = MockWebSocket.instances[0];
+    ws.simulateOpen();
+
+    // A bogus clock jump is excused as drift, then corrected backwards.
+    advance(15_000);
+    vi.setSystemTime(Date.now() + 600_000);
+    advance(15_000);
+    vi.setSystemTime(Date.now() - 600_000);
+    ws.simulateMessage(JSON.stringify({ type: "heartbeat_ack" }));
+
+    advance(75_000);
+    expect(onWatchdogFire).toHaveBeenCalledTimes(1);
+    cm.disconnect();
+  });
+
   // Field: 206 of 230 force-closes followed a laptop sleep, one burst per wake,
   // each making every bridge re-register and replay over a healthy socket.
   it("keeps a healthy connection across a suspend/resume", () => {
