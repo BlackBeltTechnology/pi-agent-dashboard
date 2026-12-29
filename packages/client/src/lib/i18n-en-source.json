@@ -808,6 +808,7 @@
   "session.archived": "archived",
   "session.archiveIdleTitle": "Archive session?",
   "session.archiveIdleMessage": "This session is still running. Archiving will end it and move it to the folder archive.",
+  "session.actionNotSentConnection": "Dashboard is offline. Your last action was not sent; try again when it is back.",
   "session.deleteArchivedTitle": "Delete archived session?",
   "session.deleteArchivedMessage": "Deletes this session's transcript and metadata permanently. This cannot be undone.",
   "session.archiveBrokenSessions": "Archive broken sessions?",

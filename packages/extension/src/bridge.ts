@@ -78,6 +78,7 @@ import { getOwnPgid, } from "./process-scanner.js";
 import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
+import { replayedRowKeys } from "./replay-coverage.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
@@ -1407,7 +1408,10 @@ function initBridge(pi: ExtensionAPI) {
       } catch { /* probe failure non-fatal */ }
       // A live reconnect keeps in-flight calls open (no fabricated end).
       // See change: fix-replay-fabricates-orphan-end-for-live-calls (D3).
-      replaySessionEntries({ liveTailOpen });
+      const replayed = replaySessionEntries({ liveTailOpen });
+      // The buffer flushes after this callback: rows the replay carried must not
+      // go out again. See change: harden-protocol-reconnect.
+      inst.connection.discardReplayedRows(inst.sessionId, replayedRowKeys(replayed));
       // Flush plugin latest/stream messages retained while the socket was down.
       // Unlike session_start, a transient WS reconnect keeps `sessionReady` true,
       // so they sit in the registry's buffer; drain them now that the transport
@@ -1968,7 +1972,7 @@ function initBridge(pi: ExtensionAPI) {
 
   // Local wrappers that sync bc around extracted module calls
   function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); contextBreakdown.onConnectionRegistered(); }
-  function replaySessionEntries(opts?: { liveTailOpen?: boolean }) { _replaySessionEntries(syncBc(), opts); }
+  function replaySessionEntries(opts?: { liveTailOpen?: boolean }) { return _replaySessionEntries(syncBc(), opts); }
   inst.replaySessionEntries = replaySessionEntries;
   function sendModelUpdateIfChanged() { const bc = syncBc(); _sendModelUpdateIfChanged(bc); applyBc(bc); }
   inst.sendModelUpdateIfChanged = sendModelUpdateIfChanged;

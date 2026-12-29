@@ -16,6 +16,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- **Safer reconnects** (harden-protocol-reconnect): a turn that finishes while a session is disconnected shows once; waking a laptop no longer drops every session's connection; an action clicked while offline expires after 10 seconds with a notice instead of running later; switching servers never leaves a second connection open; errors while handling a message are logged.
+
 ## [0.13.0] - 2026-12-26
 
 ### Added

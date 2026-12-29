@@ -112,6 +112,58 @@ describe("useWebSocket ticket minting for the identity plane (§12.3)", () => {
   });
 });
 
+// See change: harden-protocol-reconnect.
+describe("a server switch supersedes connect work still in flight", () => {
+  beforeEach(() => {
+    MockWebSocket.instances = [];
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    clearDeviceBearer();
+    setAccessToken("identity-access-tok", 300);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearAccessToken();
+  });
+
+  it("a ticket minted for the old server never opens a socket after the switch", async () => {
+    const mints: ((r: Response) => void)[] = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => mints.push(r))));
+    const ticket = (t: string) => new Response(JSON.stringify({ success: true, data: { ticket: t } }));
+
+    const { rerender } = renderHook(({ url }: { url: string }) => useWebSocket(url), {
+      initialProps: { url: "ws://a/ws" },
+    });
+    await vi.waitFor(() => expect(mints).toHaveLength(1));
+    rerender({ url: "ws://b/ws" });
+    await vi.waitFor(() => expect(mints).toHaveLength(2));
+
+    // The old answer resolves first, so by the time the new server's socket
+    // exists the stale one would have opened too.
+    mints[0]!(ticket("A"));
+    mints[1]!(ticket("B"));
+    await vi.waitFor(() => expect(MockWebSocket.instances.some((i) => i.url.startsWith("ws://b/ws"))).toBe(true));
+
+    expect(MockWebSocket.instances.map((s) => s.url.split("?")[0])).toEqual(["ws://b/ws"]);
+  });
+
+  it("a re-acquire pending from the old socket does not open a second one", async () => {
+    clearAccessToken();
+    vi.useFakeTimers();
+    let finish!: () => void;
+    const reacquire = () => new Promise<void>((r) => { finish = r; });
+    const { rerender } = renderHook(({ url }: { url: string }) => useWebSocket(url, reacquire), {
+      initialProps: { url: "ws://localhost/a" },
+    });
+    MockWebSocket.instances[0]!.fireClose(IDENTITY_EXPIRED_CLOSE_CODE);
+    rerender({ url: "ws://localhost/b" });
+    expect(MockWebSocket.instances).toHaveLength(2);
+    finish();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(MockWebSocket.instances).toHaveLength(2);
+    vi.useRealTimers();
+  });
+});
+
 describe("reconnect on identity expiry (§12.4)", () => {
   beforeEach(() => {
     MockWebSocket.instances = [];

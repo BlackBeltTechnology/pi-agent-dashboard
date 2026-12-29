@@ -5,3 +5,5 @@ WebSocket lifecycle: connects `url`, parses `ServerToBrowserMessage`, exposes `s
 `connect()` probes a cookie-mode ticket (`mintWsTicket("browser", {probeCookie})`) when no bearer/marker AND page host is non-loopback (`isLoopbackHost` from `lib/gateway/gateway-connection.ts`) — heals Electron server windows whose device cookie was planted from main. See change: fix-electron-server-window-ws-ticket.
 
 `refuseUnqueueable` also refuses `worktree_init_confirm`: a trust grant never waits for a reconnect. See change: worktree-init-confirm-over-ws.
+
+`isOutboxAction(msg)` = tier ≠ `observe` (`WS_MESSAGE_TIERS`; unlisted = action): actions expire after `OUTBOX_EXPIRY_MS`, reads/subscriptions wait. `connectGenRef`: ticket mint / identity re-acquire of an older connect opens no socket. Handler throw → `[ws] message handler failed type=…`, later handlers still run. See change: harden-protocol-reconnect.

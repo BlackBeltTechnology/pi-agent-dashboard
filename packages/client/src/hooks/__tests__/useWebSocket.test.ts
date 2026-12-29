@@ -302,6 +302,61 @@ describe("useWebSocket — send verdict & outbox", () => {
     expect(ws.sent).toHaveLength(0);
   });
 
+  // See change: harden-protocol-reconnect.
+  it.each(["shutdown", "abort", "force_kill", "some_plugin_action"])(
+    "a queued %s expires undelivered instead of running on a late reconnect",
+    (type) => {
+      const { result } = renderHook(() => useWebSocket("ws://test"));
+      const seen: any[] = [];
+      act(() => {
+        result.current.onOutboxExpiry((m) => seen.push(m));
+      });
+      act(() => {
+        result.current.send({ type, sessionId: "s1" } as any);
+      });
+      act(() => {
+        vi.advanceTimersByTime(OUTBOX_EXPIRY_MS + 1);
+      });
+      expect(seen).toEqual([{ type, sessionId: "s1" }]);
+      act(() => lastSocket().open());
+      expect(lastSocket().sent).toHaveLength(0);
+    },
+  );
+
+  it("a queued read/subscribe message still flushes after a long outage", () => {
+    const { result } = renderHook(() => useWebSocket("ws://test"));
+    act(() => {
+      result.current.send({ type: "subscribe", sessionId: "s1", lastSeq: 0 } as any);
+    });
+    act(() => {
+      vi.advanceTimersByTime(OUTBOX_EXPIRY_MS * 10);
+    });
+    act(() => lastSocket().open());
+    expect(lastSocket().sent).toHaveLength(1);
+  });
+
+  it("a throwing handler is logged and does not starve the handlers after it", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useWebSocket("ws://test"));
+    const seen: any[] = [];
+    act(() => {
+      result.current.onMessage(() => {
+        throw new Error("reducer exploded");
+      });
+      result.current.onMessage((m) => seen.push(m));
+    });
+    act(() => lastSocket().open());
+    act(() => lastSocket().onmessage?.({ data: JSON.stringify({ type: "event", sessionId: "s1" }) }));
+    expect(seen).toHaveLength(1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]![0])).toContain("type=event");
+
+    // A malformed frame is still ignored quietly.
+    act(() => lastSocket().onmessage?.({ data: "{nope" }));
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+
   it("a url change drops queued entries as undelivered instead of flushing them to the new endpoint", () => {
     const { result, rerender } = renderHook(({ url }: { url: string }) => useWebSocket(url), {
       initialProps: { url: "ws://a" },

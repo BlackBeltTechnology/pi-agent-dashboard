@@ -128,6 +128,7 @@ Files in this directory. One row per source file.
 | `provider-model-cache.ts` | Per-provider cache of the last successful `/v1/models` discovery, read at bridge activation so a… → see `provider-model-cache.ts.AGENTS.md` |
 | `provider-register.ts` | Register custom LLM providers + auto-discovered models from `~/.pi/agent/providers.json`. → see `provider-register.ts.AGENTS.md` |
 | `remote-upgrade-preparer.ts` | `createRemoteUpgradePreparer({env,fetchImpl?,log,record,isPinned})` → `(endpoint)` mints a bridge ticket from… → see `remote-upgrade-preparer.ts.AGENTS.md` |
+| `replay-coverage.ts` | `liveRowKey(frame)` / `replayedRowKeys(entries)`: row identity of a buffered live frame vs. a replayed branch; tool results, `turn_end`, `agent_end` never keyed. See change: harden-protocol-reconnect. |
 | `server-proof-probe.ts` | `probeServerProof(candidateUrl,deps?)`: upgrade handshake with this HOME's proof, verifies counter-proof,… → see `server-proof-probe.ts.AGENTS.md` |
 | `session-move.ts` | `createMoveCoordinator()` + `MOVE_TIMEOUT` — two-connection move handover; forwards path-gate frames via `onServerMessage`. → see `session-move.ts.AGENTS.md` |
 | `spawn-new-session.ts` | `buildSpawnNewSessionMessage(sessionId, cwd, readBc)` → `spawn_new_session` frame + current `model`… → see `spawn-new-session.ts.AGENTS.md` |

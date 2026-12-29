@@ -55,6 +55,7 @@ const MAX_ORIGIN_REFUSED_FIRST_FRAMES = 3;
 
 export const HEARTBEAT_TIMEOUT = 180_000;
 export const WS_PING_INTERVAL = 60_000;
+const HANDLER_ERROR_WINDOW_MS = 5_000;
 export { CONTENTION_PROBE_WINDOW };
 
 /**
@@ -551,6 +552,29 @@ export function createPiGateway(
   };
 
   /**
+   * A frame that parsed but whose handling threw is a server bug: say so, never
+   * drop it as "malformed". One line per message type per window (a per-token
+   * event could otherwise flood the log); never the payload.
+   * See change: harden-protocol-reconnect.
+   */
+  const handlerErrorLog = new Map<string, { at: number; suppressed: number }>();
+  const logHandlerError = (msg: ExtensionToServerMessage, err: unknown): void => {
+    const { type, sessionId } = (msg ?? {}) as { type?: unknown; sessionId?: unknown };
+    // Peer-controlled key: anything but a plausible type name shares one slot.
+    const name = typeof type === "string" && /^[\w-]{1,64}$/.test(type) ? type : "unknown";
+    const now = Date.now();
+    const prev = handlerErrorLog.get(name);
+    if (prev && now - prev.at < HANDLER_ERROR_WINDOW_MS) {
+      prev.suppressed++;
+      return;
+    }
+    if (handlerErrorLog.size >= 256) handlerErrorLog.clear();
+    handlerErrorLog.set(name, { at: now, suppressed: 0 });
+    const session = typeof sessionId === "string" ? sessionId.slice(0, 64).replace(/[^\w-]/g, "?") : "n/a";
+    console.error(`[gateway] handler error type=${name} session=${session} suppressed=${prev?.suppressed ?? 0}:`, err);
+  };
+
+  /**
    * One connection handler, shared by every transport (D10). Registered on a
    * `noServer` WebSocketServer for the unix socket and on the TCP listener
    * alike, so the transport is a per-bridge property rather than a
@@ -847,8 +871,13 @@ export function createPiGateway(
           // via frames already in flight when it lost.
           // See change: fix-duplicate-bridge-registration (D0).
           if (refused) return;
+          let msg: ExtensionToServerMessage;
           try {
-            const msg = JSON.parse(String(raw)) as ExtensionToServerMessage;
+            msg = JSON.parse(String(raw)) as ExtensionToServerMessage;
+          } catch {
+            return; // malformed frame
+          }
+          try {
 
             if (msg.type === "session_register") {
               await handleRegister(msg);
@@ -1061,8 +1090,8 @@ export function createPiGateway(
             if (named && connections.get(named) !== ws) return;
 
             handleOwnedMessage(msg);
-          } catch {
-            // Ignore malformed messages
+          } catch (err) {
+            logHandlerError(msg, err);
           }
         }
 
@@ -1229,8 +1258,8 @@ export function createPiGateway(
               // The routing entry now points at THIS socket: re-evaluate trust against its own channel.
               declaredCertValidation = msg.certValidation === "enforced" ? "enforced" : undefined;
               options?.onRoutingChanged?.(msg.sessionId, { certValidation: declaredCertValidation });
-          } catch {
-            // Ignore malformed messages
+          } catch (err) {
+            logHandlerError(msg, err);
           }
         }
 
