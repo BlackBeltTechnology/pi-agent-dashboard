@@ -11,6 +11,7 @@ import { exceedsCap, FRAME_CAP_BYTES, shortenCoreFrame } from "./frame-shortenin
 import { bridgeDialUrl } from "./connect-target.js";
 import { isLoopbackEndpoint as defaultLoopbackClassifier } from "./endpoint-resolution.js";
 import { isRemoteEndpoint } from "./remote-registration-gate.js";
+import { liveRowKey } from "./replay-coverage.js";
 
 /** One migration decision, accepted or refused. The bridge's ONLY record
  * channel for re-targeting — wired to `transportDiagnostics` in bridge.ts so
@@ -303,6 +304,9 @@ interface BufferedFrame {
   type: string;
   /** Monotonic send order, so the two queues merge back into wire order on flush. */
   seq: number;
+  sessionId: string | undefined;
+  /** Chat-row identity of a live frame, for {@link ConnectionManager.discardReplayedRows}. */
+  rowKey: string | undefined;
 }
 
 export class ConnectionManager {
@@ -470,6 +474,8 @@ export class ConnectionManager {
   private static readonly MIGRATION_COOLDOWN_MS = 60_000;
 
   private lastMessageAt = 0;
+  /** Start of the silence the watchdog judges: later than `lastMessageAt` after time this process did not run. */
+  private silenceFrom = 0;
   private watchdogTimer: ReturnType<typeof setInterval> | null = null;
   private onWatchdogFire?: (info: WatchdogFireInfo) => void;
   private watchdogLastTickAt = 0;
@@ -669,7 +675,7 @@ export class ConnectionManager {
     for (const frame of this.outbound(message)) {
       const r = this.capFrame(frame);
       if (r.outcome) this.recordFrameOversize(r.outcome);
-      if (r.data !== undefined) this.sendOne(r.data, ConnectionManager.frameType(frame));
+      if (r.data !== undefined) this.sendOne(r.data, frame);
     }
     this.flushFrameReports();
   }
@@ -800,16 +806,16 @@ export class ConnectionManager {
     }
   }
 
-  private sendOne(data: string, type: string): void {
+  private sendOne(data: string, frame: unknown): void {
     if (this.ws?.readyState === 1) {
       try {
         this.ws.send(data);
       } catch {
         // Connection died between readyState check and send — buffer instead
-        this.bufferMessage(data, type);
+        this.bufferMessage(data, frame);
       }
     } else {
-      this.bufferMessage(data, type);
+      this.bufferMessage(data, frame);
     }
   }
 
@@ -935,8 +941,16 @@ export class ConnectionManager {
    * `maxBufferSize`). Overflow evicts only the oldest frame of the overflowing
    * queue, in O(1) and without parsing — `type` was read once at send time.
    */
-  private bufferMessage(data: string, type: string): void {
-    const frame: BufferedFrame = { data, type, seq: this.bufferSeq++ };
+  private bufferMessage(data: string, source: unknown): void {
+    const type = ConnectionManager.frameType(source);
+    const sessionId = (source as { sessionId?: unknown } | null | undefined)?.sessionId;
+    const frame: BufferedFrame = {
+      data,
+      type,
+      seq: this.bufferSeq++,
+      sessionId: typeof sessionId === "string" ? sessionId : undefined,
+      rowKey: liveRowKey(source),
+    };
     if (PINNED_FRAME_TYPES.has(type)) {
       this.controlQueue.push(frame);
       if (this.controlQueue.length > MAX_CONTROL_FRAMES) this.recordEviction(this.controlQueue.shift());
@@ -953,6 +967,23 @@ export class ConnectionManager {
         this.recordEviction(evicted);
       }
     }
+  }
+
+  /**
+   * Drop buffered live chat rows that the replay just sent already carries, so
+   * the flush does not render them twice. Rows buffered after a later
+   * `session_register` of the same session stay: that register may make the
+   * server wipe the replay these keys describe. Not counted as evictions.
+   * See change: harden-protocol-reconnect.
+   */
+  discardReplayedRows(sessionId: string, keys: ReadonlySet<string>): void {
+    if (keys.size === 0) return;
+    const register = this.controlQueue.findLast((f) => f.type === "session_register" && f.sessionId === sessionId);
+    const before = register?.seq ?? Number.POSITIVE_INFINITY;
+    this.otherQueue = this.otherQueue
+      .slice(this.otherHead)
+      .filter((f) => !(f?.rowKey && f.sessionId === sessionId && f.seq < before && keys.has(f.rowKey)));
+    this.otherHead = 0;
   }
 
   private recordEviction(evicted: BufferedFrame | undefined): void {
@@ -1269,7 +1300,7 @@ export class ConnectionManager {
     // Silence is measured from dial start: each dial (first or reconnect) gets
     // the full watchdogTimeout as its handshake budget, never the previous
     // socket's leftover silence, and a never-completing handshake still times out.
-    this.lastMessageAt = Date.now();
+    this.markPeerActivity();
 
     // Verify the server's identity on the upgrade response, BEFORE `open`: the
     // buffered `session_register` flushes in `onopen`, so nothing is sent to —
@@ -1334,7 +1365,7 @@ export class ConnectionManager {
       // Reset backoff on successful connection
       this.backoff = 0;
       this.quarantineFailures = 0;
-      this.lastMessageAt = Date.now();
+      this.markPeerActivity();
 
       // A registration noted while this dial was in flight is now real: the
       // buffered `session_register` flushes onto THIS live socket below, so
@@ -1377,7 +1408,7 @@ export class ConnectionManager {
     };
 
     this.ws.onmessage = (ev: { data: string }) => {
-      this.lastMessageAt = Date.now();
+      this.markPeerActivity();
       try {
         const parsed = JSON.parse(ev.data);
         // A contention refusal is TERMINAL. The server closes us right after
@@ -1511,6 +1542,13 @@ export class ConnectionManager {
       const drift = now - this.watchdogLastTickAt - ConnectionManager.WATCHDOG_CHECK_INTERVAL;
       this.watchdogLastTickAt = now;
       if (drift > this.watchdogMaxTickDrift) this.watchdogMaxTickDrift = drift;
+      // Time this process was not running (suspended host, blocked loop) is not
+      // peer silence: nothing could have been received or answered in it. Without
+      // this, every laptop wake force-closed a healthy socket on every bridge.
+      // See change: harden-protocol-reconnect.
+      if (drift >= ConnectionManager.WATCHDOG_CHECK_INTERVAL) {
+        this.silenceFrom = Math.min(now, this.silenceFrom + drift);
+      }
 
       if (!this.isSilentPastThreshold()) return;
 
@@ -1552,10 +1590,16 @@ export class ConnectionManager {
     }, ConnectionManager.WATCHDOG_CHECK_INTERVAL);
   }
 
+  /** A new dial or a received frame: silence is counted from now, with nothing excused yet. */
+  private markPeerActivity(): void {
+    this.lastMessageAt = Date.now();
+    this.silenceFrom = this.lastMessageAt;
+  }
+
   /** Inbound silence has passed the configured threshold on a live socket. */
   private isSilentPastThreshold(): boolean {
     return (
-      !!this.ws && this.lastMessageAt > 0 && Date.now() - this.lastMessageAt >= this.watchdogTimeout
+      !!this.ws && this.silenceFrom > 0 && Date.now() - this.silenceFrom >= this.watchdogTimeout
     );
   }
 

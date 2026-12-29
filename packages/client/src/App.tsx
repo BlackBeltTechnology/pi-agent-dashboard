@@ -77,7 +77,7 @@ import { usePiResourceFileFetch } from "./hooks/usePiResourceFileFetch.js";
 import { useRemoteAccessIndicator } from "./hooks/useRemoteAccessIndicator.js";
 import { useSidebarState } from "./hooks/useSidebarState.js";
 import { useStaleToolReconcile } from "./hooks/useStaleToolReconcile.js";
-import { useWebSocket } from "./hooks/useWebSocket.js";
+import { isOutboxAction, useWebSocket } from "./hooks/useWebSocket.js";
 import { fetchArchivedSessionById } from "./lib/api/archived-sessions-api.js";
 import { getInitialWsUrl, LAST_SERVER_KEY, performServerSwitch } from "./lib/api/server-switch.js";
 import { openStagingSocket } from "./lib/api/staging-socket.js";
@@ -2074,9 +2074,17 @@ export default function App() {
     return onOutboxExpiry((msg, entryId) => {
       if (msg.type === "send_prompt") {
         markPromptUndelivered(msg.sessionId, entryId);
+      } else if (isOutboxAction(msg)) {
+        // One keyed toast however many actions were dropped.
+        // See change: harden-protocol-reconnect.
+        showToast(
+          t("session.actionNotSentConnection", undefined, "Dashboard is offline. Your last action was not sent; try again when it is back."),
+          "warning",
+          { key: "outbox-action-dropped" },
+        );
       }
     });
-  }, [onOutboxExpiry, markPromptUndelivered]);
+  }, [onOutboxExpiry, markPromptUndelivered, showToast, t]);
 
   // Stabilized ChatView callbacks: hoisted from inline arrows at the call site
   // so keystrokes into the command input (which re-render App) do not defeat

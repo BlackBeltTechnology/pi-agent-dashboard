@@ -2576,6 +2576,7 @@ export const zhCNCatalog: Record<string, string> = {
   "session.archived": "已归档",
   "session.archiveIdleTitle": "归档会话？",
   "session.archiveIdleMessage": "该会话仍在运行。归档将结束它并移入文件夹归档。",
+  "session.actionNotSentConnection": "仪表板已离线。您的上一个操作未发送；请在恢复连接后重试。",
   "session.deleteArchivedTitle": "删除已归档会话？",
   "session.deleteArchivedMessage": "永久删除该会话的记录和元数据。此操作不可撤销。",
   "session.archiveBrokenSessions": "归档损坏的会话？",

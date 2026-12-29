@@ -250,11 +250,13 @@ export function isLive(ctx: { isIdle?: unknown } | undefined, isAgentStreaming: 
  * by the caller via {@link isLive}) leaves the in-flight calls of the last
  * assistant message open instead of fabricating a `session_ended` end.
  * See change: fix-replay-fabricates-orphan-end-for-live-calls (D1, D3).
+ *
+ * Returns the replayed entries; empty when nothing, or not everything, was sent.
  */
-export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: boolean }): void {
+export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: boolean }): readonly unknown[] {
   try {
     const entries = bc.cachedCtx?.sessionManager?.getBranch?.();
-    if (!entries || entries.length === 0) return;
+    if (!entries || entries.length === 0) return [];
     // `btwEntries` = ALL session entries: the side thread is session-scoped, not
     // branch-scoped (design D3). See change: add-btw-side-thread.
     // The authoritative window for the SAME ctx the entries come from, so replayed
@@ -271,7 +273,10 @@ export function replaySessionEntries(bc: BridgeContext, opts?: { liveTailOpen?: 
       bc.connection.send({ ...msg, replay: true });
     }
     bc.onEntriesReplayed?.(entries);
-  } catch { /* ignore */ }
+    return entries;
+  } catch {
+    return [];
+  }
 }
 
 /**

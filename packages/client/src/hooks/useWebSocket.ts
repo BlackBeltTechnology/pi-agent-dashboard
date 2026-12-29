@@ -3,6 +3,7 @@ import {
 } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { clearAccessToken } from "@blackbelt-technology/pi-dashboard-client-utils/identity/token-store";
 import type { BrowserToServerMessage, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import { WS_MESSAGE_TIERS } from "@blackbelt-technology/pi-dashboard-shared/ws-message-tiers.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiBase } from "../lib/api/api-context.js";
 import { isLoopbackHost } from "../lib/gateway/gateway-connection.js";
@@ -31,12 +32,20 @@ export const IDENTITY_EXPIRED_CLOSE_CODE = 4001;
 export const OUTBOX_CAPACITY = 100;
 
 /**
- * How long a queued `send_prompt` survives. Strictly below the 30 000 ms
+ * How long a queued action survives. Strictly below the 30 000 ms
  * pending-prompt safety deadline (`usePendingPromptTimeout.ts`) so a queued
  * prompt can never flush after the UI has already declared it failed — see
  * design D3.
  */
 export const OUTBOX_EXPIRY_MS = 10_000;
+
+/**
+ * A read or subscription (`observe` tier) changes nothing on the server, so it
+ * may wait out an outage. Everything else is an action the user took at a moment:
+ * a `shutdown` or `abort` must not run on a reconnect minutes later. Fail-closed:
+ * an unlisted (plugin) type expires. See change: harden-protocol-reconnect.
+ */
+export const isOutboxAction = (msg: { type: string }): boolean => WS_MESSAGE_TIERS[msg.type] !== "observe";
 
 /**
  * What happened to a message handed to `send`. Deliberately avoids the word
@@ -96,6 +105,10 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
   // Holds the latest `connect` so the onclose reconnect timer always re-runs
   // the current ticket-minting path (avoids capturing a stale closure).
   const connectRef = useRef<() => void>(() => {});
+  // Bumped by every connect and by teardown: asynchronous connect work (a ticket
+  // mint, an identity re-acquire) that finishes under an older generation must
+  // not open a second socket. See change: harden-protocol-reconnect.
+  const connectGenRef = useRef(0);
   // Latest identity-expiry callback, kept in a ref so the long-lived `onclose`
   // closure always calls the current one (§12.4).
   const onIdentityExpiredRef = useRef(onIdentityExpired);
@@ -205,13 +218,20 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
       };
 
       ws.onmessage = (ev) => {
+        let msg: ServerToBrowserMessage;
         try {
-          const msg = JSON.parse(ev.data) as ServerToBrowserMessage;
-          for (const handler of handlersRef.current) {
-            handler(msg);
-          }
+          msg = JSON.parse(ev.data) as ServerToBrowserMessage;
         } catch {
-          // Ignore malformed
+          return; // malformed frame
+        }
+        // Isolated per handler: a throw is a client bug to report, and must not
+        // hide the frame from the handlers after it.
+        for (const handler of handlersRef.current) {
+          try {
+            handler(msg);
+          } catch (err) {
+            console.error("[ws] message handler failed type=%s", (msg as { type?: string } | null)?.type, err);
+          }
         }
       };
 
@@ -226,7 +246,9 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
           backoffRef.current = 1000;
           failCountRef.current = 0;
           setStatus("connecting");
+          const gen = connectGenRef.current;
           void Promise.resolve(onIdentityExpiredRef.current?.()).finally(() => {
+            if (gen !== connectGenRef.current) return;
             reconnectTimerRef.current = setTimeout(() => connectRef.current(), 0);
           });
           return;
@@ -294,12 +316,16 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
   // A non-loopback page with neither may still hold a device cookie planted out of
   // band (Electron server window): probe a cookie ticket so the socket is admitted.
   const connect = useCallback(() => {
+    const gen = ++connectGenRef.current;
+    const openIfCurrent = (finalUrl: string): void => {
+      if (gen === connectGenRef.current) openSocket(finalUrl);
+    };
     const credentialed = Boolean(getApiBearer()) || isDevicePaired();
     const probeCookie = !credentialed && !isLoopbackHost(window.location.hostname);
     if (credentialed || probeCookie) {
       mintWsTicket("browser", { probeCookie })
-        .then((ticket) => openSocket(ticket ? appendWsTicket(url, ticket) : url))
-        .catch(() => openSocket(url));
+        .then((ticket) => openIfCurrent(ticket ? appendWsTicket(url, ticket) : url))
+        .catch(() => openIfCurrent(url));
     } else {
       openSocket(url);
     }
@@ -309,6 +335,7 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
   useEffect(() => {
     connect();
     return () => {
+      connectGenRef.current++;
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       for (const timer of expiryTimersRef.current) clearTimeout(timer);
       expiryTimersRef.current.clear();
@@ -322,6 +349,8 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
       }
       if (wsRef.current) {
         wsRef.current.onclose = null;
+        // Frames still in flight belong to the server being left.
+        wsRef.current.onmessage = null;
         wsRef.current.close();
       }
     };
@@ -344,13 +373,12 @@ export function useWebSocket(url: string, onIdentityExpired?: () => void | Promi
     const refused = refuseUnqueueable(socket, msg);
     if (refused) return refused;
     // A socket exists but is CONNECTING/CLOSING/CLOSED: retain the message for
-    // flush on reconnect. Prompts expire before the pending-prompt deadline;
-    // every other message waits for capacity eviction.
-    const isPrompt = (msg as { type?: string }).type === "send_prompt";
+    // flush on reconnect. Actions expire (see `isOutboxAction`); reads and
+    // subscriptions wait for the reconnect or capacity eviction.
     const entry: OutboxEntry = {
       id: nextEntryIdRef.current++,
       msg,
-      expiresAt: isPrompt ? Date.now() + OUTBOX_EXPIRY_MS : Number.POSITIVE_INFINITY,
+      expiresAt: isOutboxAction(msg) ? Date.now() + OUTBOX_EXPIRY_MS : Number.POSITIVE_INFINITY,
     };
     outboxRef.current.push(entry);
     scheduleEntryExpiry(entry);

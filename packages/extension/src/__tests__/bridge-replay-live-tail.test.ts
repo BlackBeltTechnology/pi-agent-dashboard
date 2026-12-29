@@ -66,3 +66,11 @@ describe.each([
     expect(complete).toBeLessThan(start);
   });
 });
+
+// See change: harden-protocol-reconnect. Behaviour: connection-replay-coverage.test.ts.
+it("reconnect drops the buffered rows the replay carried, after replaying them", () => {
+  const replay = RECONNECT.indexOf("const replayed = replaySessionEntries(");
+  const discard = RECONNECT.search(/discardReplayedRows\((?:inst\.)?sessionId, replayedRowKeys\(replayed\)\)/);
+  expect(replay).toBeGreaterThan(-1);
+  expect(discard).toBeGreaterThan(replay);
+});

@@ -1955,6 +1955,7 @@ export const huCatalog: Record<string, string> = {
   "session.archived": "archivált",
   "session.archiveIdleTitle": "Munkamenet archiválása?",
   "session.archiveIdleMessage": "Ez a munkamenet még fut. Az archiválás lezárja, és a mappa archívumába kerül.",
+  "session.actionNotSentConnection": "A dashboard nem érhető el. Az utolsó művelet nem lett elküldve; próbáld újra, ha a kapcsolat helyreállt.",
   "session.deleteArchivedTitle": "Archivált munkamenet törlése?",
   "session.deleteArchivedMessage": "Véglegesen törli a munkamenet átiratát és metaadatait. Nem vonható vissza.",
   "session.archiveBrokenSessions": "Elrontott munkamenetek archiválása?",
