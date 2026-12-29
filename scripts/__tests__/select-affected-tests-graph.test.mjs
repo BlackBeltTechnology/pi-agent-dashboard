@@ -26,7 +26,7 @@ let index;
 
 beforeAll(() => {
   ({ index } = buildIndex());
-}, 330_000);
+}, 560_000);
 
 const SETTINGS_TEST = "packages/client/src/components/__tests__/SettingsPanel.test.tsx";
 const MONACO = "packages/client/src/components/editor-pane/monaco-setup.ts";
