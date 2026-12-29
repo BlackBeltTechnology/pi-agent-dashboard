@@ -94,7 +94,7 @@ export const ChatViewPrimitive: React.FC<UiChatViewProps> = ({ sessionId, readOn
     <SessionAssetsProvider assets={session?.assets}>
       <div className="flex flex-col flex-1 min-h-0 h-full" data-testid="ui-chat-view" data-compact={compact || undefined}>
         <div className="flex flex-col flex-1 min-h-0">
-          <ChatView sessionId={sessionId} state={state} toolContext={toolContext} onAbort={readOnly ? undefined : abort} onRespondToUi={readOnly ? undefined : respondToUi} />
+          <ChatView sessionId={sessionId} state={state} sessionEnded={session?.status === "ended"} toolContext={toolContext} onAbort={readOnly ? undefined : abort} onRespondToUi={readOnly ? undefined : respondToUi} />
         </div>
         {readOnly ? null : (
           <CommandInput
