@@ -885,10 +885,10 @@ Reconnect duplicates chat rows: branch replay + buffered live frames both land. 
 - **Row identity.** `packages/extension/src/replay-coverage.ts`: user/assistant message = role + message timestamp; custom row = entry id. Drop only if replay carried key, same session, buffered before last buffered `session_register` of session (later register may wipe replay).
 - **Always kept.** Tool-result `message_end` + `turn_end` (server's only live usage sources), `agent_end` (status, unread), frames of not-yet-persisted message.
 - **Known limit.** Compaction divider + per-turn usage chart still repeat for work done while disconnected.
-- **Watchdog.** `startWatchdog` (`packages/extension/src/connection.ts`): tick late by ≥ 15 s check interval → lateness added to `lastMessageAt`; laptop sleep / blocked loop not counted as silence. Dead peer after wake noticed ≤ 60 s later.
+- **Watchdog.** `startWatchdog` (`packages/extension/src/connection.ts`): tick late by ≥ 15 s check interval → lateness moves `silenceFrom` (start of silence watchdog judges); `lastMessageAt` stays real receipt time, so reported `silentForMs` stays real age of last frame. Laptop sleep / blocked loop not counted as silence. Dead peer after wake noticed ≤ 60 s later.
 - **Browser outbox.** `isOutboxAction` (`packages/client/src/hooks/useWebSocket.ts`): every type whose `WS_MESSAGE_TIERS` tier ≠ `observe` expires after `OUTBOX_EXPIRY_MS` = 10 s; unlisted type expires. `App.tsx` shows one keyed toast. Reads/subscriptions wait.
 - **Superseded connect.** `connectGenRef`: ticket mint / identity re-acquire of superseded connect opens no socket.
-- **Handler throw.** Gateway logs `[gateway] handler error type= session= suppressed=` max once per type per 5 s, no payload. Client logs + still runs later handlers. Malformed JSON still ignored.
+- **Handler throw.** Gateway logs `[gateway] handler error type= session= suppressed=` max once per type per 5 s, no payload — error name + stack frames only (`errorSite` in `packages/server/src/pi/pi-gateway.ts`), never `err.message` (messages quote input). Client logs + still runs later handlers. Malformed JSON + non-object JSON ignored alike.
 
 See change: `harden-protocol-reconnect`.
 

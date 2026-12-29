@@ -2,7 +2,7 @@
 
 ### Requirement: Time the process was not running is not silence
 
-When a watchdog tick is late by at least one check interval, the watchdog SHALL exclude that lateness from the measured silence before it applies the threshold. Nothing could be received or answered while the host was suspended or the event loop was blocked. The threshold, check interval and reported `maxTickDriftMs` are unchanged.
+When a watchdog tick is late by at least one check interval, the watchdog SHALL exclude that lateness from the measured silence before it applies the threshold. Nothing could be received or answered while the host was suspended or the event loop was blocked. The threshold, check interval and reported `maxTickDriftMs` are unchanged. The reported `silentForMs` SHALL stay the real age of the last received frame.
 
 #### Scenario: Laptop wakes with a healthy connection
 

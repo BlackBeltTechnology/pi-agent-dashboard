@@ -2,7 +2,7 @@
 
 ### Requirement: Only reads and subscriptions outlive the outbox expiry
 
-Every queued message SHALL expire after the outbox expiry window unless its declared WebSocket tier is `observe`. A type without a declared tier SHALL expire. An action the user took while offline SHALL NOT run on a later reconnect.
+Every queued message SHALL expire after the outbox expiry window unless its declared WebSocket tier is `observe`. A type without a declared tier SHALL expire. An action still unsent after that window SHALL NOT run on a later reconnect.
 
 #### Scenario: A shutdown clicked during an outage
 

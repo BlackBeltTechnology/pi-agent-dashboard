@@ -474,6 +474,8 @@ export class ConnectionManager {
   private static readonly MIGRATION_COOLDOWN_MS = 60_000;
 
   private lastMessageAt = 0;
+  /** Start of the silence the watchdog judges: later than `lastMessageAt` after time this process did not run. */
+  private silenceFrom = 0;
   private watchdogTimer: ReturnType<typeof setInterval> | null = null;
   private onWatchdogFire?: (info: WatchdogFireInfo) => void;
   private watchdogLastTickAt = 0;
@@ -1545,7 +1547,7 @@ export class ConnectionManager {
       // this, every laptop wake force-closed a healthy socket on every bridge.
       // See change: harden-protocol-reconnect.
       if (drift >= ConnectionManager.WATCHDOG_CHECK_INTERVAL) {
-        this.lastMessageAt = Math.min(now, this.lastMessageAt + drift);
+        this.silenceFrom = Math.min(now, Math.max(this.lastMessageAt, this.silenceFrom) + drift);
       }
 
       if (!this.isSilentPastThreshold()) return;
@@ -1591,7 +1593,9 @@ export class ConnectionManager {
   /** Inbound silence has passed the configured threshold on a live socket. */
   private isSilentPastThreshold(): boolean {
     return (
-      !!this.ws && this.lastMessageAt > 0 && Date.now() - this.lastMessageAt >= this.watchdogTimeout
+      !!this.ws &&
+      this.lastMessageAt > 0 &&
+      Date.now() - Math.max(this.lastMessageAt, this.silenceFrom) >= this.watchdogTimeout
     );
   }
 

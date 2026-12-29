@@ -241,6 +241,8 @@ describe("ConnectionManager watchdog", () => {
     const info = onWatchdogFire.mock.calls[0][0];
     // Blocked-loop signature: the watchdog's OWN tick was late.
     expect(info.maxTickDriftMs).toBeGreaterThanOrEqual(85_000);
+    // The report still gives the real age of the last frame, jump included.
+    expect(info.silentForMs).toBeGreaterThanOrEqual(150_000);
 
     cm.disconnect();
   });

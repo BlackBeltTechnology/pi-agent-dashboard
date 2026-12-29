@@ -2,11 +2,11 @@
 
 ### Requirement: Reconnect replay and buffered frames do not repeat a row
 
-After replaying the session branch on reconnect, the bridge SHALL discard buffered live frames whose only effect is a user, assistant or custom chat row the replay already carried. It SHALL match by identity (role and message timestamp, or entry id) within the same session, never by text.
+After replaying the session branch on reconnect, the bridge SHALL discard buffered live frames whose only effect is a user, assistant or custom chat row the replay already carried. It SHALL match by identity (role and message timestamp, or entry id) within the same session, never by text. Rows buffered after a later `session_register` of that session are exempt.
 
 #### Scenario: A turn finishes while disconnected
 
-- **GIVEN** a user prompt and its answer were emitted and persisted while the socket was down
+- **GIVEN** a user prompt and its answer were emitted and persisted while the socket was down, with no `session_register` buffered
 - **WHEN** the bridge reconnects, replays and flushes its buffer
 - **THEN** each message SHALL reach the server once
 
