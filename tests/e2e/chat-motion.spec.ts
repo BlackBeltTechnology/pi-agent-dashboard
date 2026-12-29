@@ -419,8 +419,8 @@ test.describe("chat motion disabled equals today", () => {
     await scroller(page).waitFor({ state: "visible", timeout: 30_000 });
     await page.getByTitle("View options").click();
     // The override round-trips through the server before the checkbox reflects it.
-    await page.getByLabel("Fluid chat motion").click();
-    await expect(page.getByLabel("Fluid chat motion")).not.toBeChecked({ timeout: 10_000 });
+    await page.getByTestId("chat-view-popover").getByRole("checkbox", { name: "Motion" }).click();
+    await expect(page.getByTestId("chat-view-popover").getByRole("checkbox", { name: "Motion" })).not.toBeChecked({ timeout: 10_000 });
     await page.keyboard.press("Escape");
     await assertMotionAbsent(page);
   });

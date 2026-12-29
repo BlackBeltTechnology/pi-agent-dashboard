@@ -807,3 +807,96 @@ describe("ToolBurstGroup — running auto-open size cap (fix-chat-transcript-lay
     });
   });
 });
+
+// ── keep-last-tool-call-open ──────────────────────────────────────────────────
+describe("session scope of tool-group preferences", () => {
+  it("E6: a session's tool-type override reaches grouped calls; another session keeps the global value", () => {
+    const items = () => [
+      tool({ toolName: "read", args: { path: "/a" } }),
+      tool({ toolName: "read", args: { path: "/b" } }),
+      tool({ toolName: "bash", args: { command: "ls" } }),
+    ];
+    const rows = (sessionId: string) => {
+      const { container, unmount } = render(
+        <ThemeProvider>
+          <DisplayPrefsProvider
+            value={{
+              global: DISPLAY_PRESETS.standard,
+              getSessionOverride: (id) => (id === "A" ? { toolCalls: { read: false } } : undefined),
+            }}
+          >
+            <ToolBurstGroup burst={{ type: "burst", id: "b1", items: items() }} toolContext={{ sessionId }} />
+          </DisplayPrefsProvider>
+        </ThemeProvider>,
+      );
+      fireEvent.click(container.querySelector('[data-testid="tool-burst-header"]')!);
+      const names = [...container.querySelectorAll('[data-testid="tool-call-step"]')].map((r) => r.getAttribute("data-tool-name"));
+      unmount();
+      return names;
+    };
+    expect(rows("A")).toEqual(["bash"]);
+    expect(rows("B")).toEqual(["read", "read", "bash"]);
+  });
+});
+
+describe("openLastToolCall: an expanded group shows its newest finished call's output", () => {
+  const prefs: DisplayPrefs = { ...DISPLAY_PRESETS.standard, openLastToolCall: true };
+  const out = (n: number, over: Partial<ChatMessage> = {}) =>
+    tool({ id: `m${n}`, toolCallId: `c${n}`, toolName: "read", args: { path: `/f${n}` }, result: `output-${n}`, ...over });
+  const ui = (items: ChatItem[], p: DisplayPrefs = prefs) => (
+    <ThemeProvider>
+      <DisplayPrefsProvider value={{ global: p, getSessionOverride: () => undefined }}>
+        <ToolBurstGroup burst={{ type: "burst", id: "b1", items }} toolContext={toolContext} />
+      </DisplayPrefsProvider>
+    </ThemeProvider>
+  );
+  /** Numbers of the outputs on screen. */
+  const shown = (c: HTMLElement) => [...(c.textContent ?? "").matchAll(/output-(\d)/g)].map((m) => Number(m[1]));
+  function expand(items: ChatItem[], p?: DisplayPrefs) {
+    const view = render(ui(items, p));
+    if (!view.queryByTestId("tool-burst-body")) fireEvent.click(view.getByTestId("tool-burst-header"));
+    expect(view.getByTestId("tool-burst-body")).toBeTruthy();
+    return view;
+  }
+
+  it("E8: skips calls that are running or whose result was not loaded", () => {
+    expect(shown(expand([out(1), out(2, { toolStatus: "elided" })]).container)).toEqual([1]);
+    cleanup();
+    expect(shown(expand([out(1), out(2, { toolStatus: "running", result: undefined })]).container)).toEqual([1]);
+  });
+
+  it("E9: opens no direct row when the newest finished call is ask_user or sits in a nested ×3", () => {
+    const ask = out(2, { toolName: "ask_user", args: { title: "Sure?" }, toolStatus: "error" });
+    expect(shown(expand([out(1), ask]).container)).toEqual([]);
+    cleanup();
+    const polls = [out(2), out(3), out(4)];
+    const nested = { type: "group", toolName: "read", messages: polls, rendered: polls, summary: "read" } as ChatItem;
+    expect(shown(expand([out(1), nested]).container)).toEqual([]);
+  });
+
+  it("E10: opens nothing while tool results are off", () => {
+    expect(shown(expand([out(1)], { ...prefs, toolResults: false }).container)).toEqual([]);
+  });
+
+  it("F13: the output follows the newest finished call", () => {
+    const view = expand([out(1), out(2, { toolStatus: "running", result: undefined })]);
+    expect(shown(view.container)).toEqual([1]);
+    view.rerender(ui([out(1), out(2), out(3, { toolStatus: "running", result: undefined })]));
+    expect(shown(view.container)).toEqual([2]);
+  });
+
+  it("F15: an old folded group opened by hand shows only its last output; a folded one shows none", () => {
+    const view = render(ui([out(1), out(2), out(3)]));
+    expect(shown(view.container)).toEqual([]);
+    fireEvent.click(view.getByTestId("tool-burst-header"));
+    expect(shown(view.container)).toEqual([3]);
+  });
+
+  it("X1: a failed newest call shows its error", () => {
+    expect(shown(expand([out(1), out(2, { toolStatus: "error" })]).container)).toEqual([2]);
+  });
+
+  it("off: no output opens by itself", () => {
+    expect(shown(expand([out(1), out(2)], DISPLAY_PRESETS.standard).container)).toEqual([]);
+  });
+});

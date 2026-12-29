@@ -26,6 +26,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Grouped tool calls, per-turn change summary with line counts, clickable URLs in output
 - Smooth on huge transcripts — virtualized, no lag on long sessions
 - Prompt rail beside the chat: one mark per prompt, hover to preview, click to jump, step with arrows
+- View menu per session: choose which messages, reasoning, tool calls and notifications show; keep the newest tool group open and its last output visible until the turn ends
 - Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line
 
 ## Workspace

@@ -921,6 +921,33 @@ describe("preferences-store", () => {
       fresh.dispose();
     });
 
+    // change: keep-last-tool-call-open
+    it("backfills the tool-call open-state fields to false and keeps a stored folded choice (E2)", () => {
+      fs.writeFileSync(filePath, JSON.stringify({
+        displayPrefs: { ...NEW_FIELDS_LEGACY_DISPLAY_PREFS, toolGroupDefaultCollapsed: true },
+      }));
+      const store = createPreferencesStore(filePath);
+      const prefs = store.getDisplayPrefs();
+      expect(prefs?.keepLastToolGroupOpen).toBe(false);
+      expect(prefs?.openLastToolCall).toBe(false);
+      expect(prefs?.toolGroupDefaultCollapsed).toBe(true);
+      store.dispose();
+    });
+
+    it("a PATCH of another field keeps the tool-call open-state fields, also after reload (E3)", () => {
+      fs.writeFileSync(filePath, JSON.stringify({
+        displayPrefs: { ...NEW_FIELDS_LEGACY_DISPLAY_PREFS, keepLastToolGroupOpen: true, openLastToolCall: true },
+      }));
+      const store = createPreferencesStore(filePath);
+      const returned = store.setDisplayPrefs({ reasoning: true });
+      expect(returned).toMatchObject({ reasoning: true, keepLastToolGroupOpen: true, openLastToolCall: true });
+      store.flush();
+      store.dispose();
+      const reloaded = createPreferencesStore(filePath);
+      expect(reloaded.getDisplayPrefs()).toMatchObject({ reasoning: true, keepLastToolGroupOpen: true, openLastToolCall: true });
+      reloaded.dispose();
+    });
+
     it("migrates a legacy customEntryFallback=false onto customEventGroups.other at load (task 6.1)", () => {
       fs.writeFileSync(filePath, JSON.stringify({
         displayPrefs: { ...NEW_FIELDS_LEGACY_DISPLAY_PREFS, customEntryFallback: false },

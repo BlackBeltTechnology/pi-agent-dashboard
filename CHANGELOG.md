@@ -12,7 +12,11 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **Keep the last tool call readable** (keep-last-tool-call-open). Two new display settings, both off by default, for all sessions in Settings, Chat or for one session in its View menu: **Keep last** holds the newest tool group open until the next one starts or the turn ends, and **Open last** shows the output of the last finished call in every open group. Keep last does not open groups on phones or groups with more than 8 visible calls.
+
 ### Changed
+
+- **The View menu is regrouped** (keep-last-tool-call-open): seven headings with a `?` that explains the short labels, an even three-column grid, and pickers for tool groups and notifications. In Settings, Chat, "Start tool groups folded" became the **Tool groups** choice (Auto / Keep last open / Folded); a stored choice is kept.
 
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
 - The flows plugin no longer exports `FlowGraph`, `computeLayout` and `flowStateToGraphSteps` from its client entry; nothing in this repository used them there (upgrade-build-toolchain).
@@ -20,6 +24,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- **View menu settings now reach tool groups** (keep-last-tool-call-open). A session's folded override was ignored by tool groups, and its tool-type and result overrides were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
+- The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).
 - **Safer reconnects** (harden-protocol-reconnect): a turn that finishes while a session is disconnected shows once; waking a laptop no longer drops every session's connection; an action clicked while offline expires after 10 seconds with a notice instead of running later; switching servers never leaves a second connection open; errors while handling a message are logged.
 
 ## [0.13.0] - 2026-12-26

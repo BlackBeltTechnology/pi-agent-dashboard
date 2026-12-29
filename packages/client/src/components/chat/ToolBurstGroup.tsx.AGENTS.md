@@ -11,3 +11,4 @@ See change: fix-chat-transcript-layout (D1, #1100) — file-local `RUNNING_AUTO_
 
 `useSlotRegistryOrNull` + `useSlotClaimsVersion`; registry feeds `getSummary`/`getToolIcon`/`getClaimDisplayCategory` (claim-supplied presentation). See change: externalize-flows-and-subagents.
 - Visibility via `isToolCallKindVisible`. See change: externalize-flows-and-subagents (phase 7).
+- Resolves prefs with `toolContext.sessionId` (View overrides reach grouped calls). Props `held`, `runId`, `openMemory`. `autoOpen` = not folded mode, not mobile, ≤ 8 visible, `(isRunning || held)`, not folded by the user in this run. In `keep` mode a fold lives in `ToolOpenMemory` (run-scoped), not local state. Absorbed reasoning `turnActive = isRunning || held`. `openLastToolCall`: `openByDefault` on the direct row of the newest finished member (skips running/elided; none for `ask_user` or nested ×N). See change: keep-last-tool-call-open.

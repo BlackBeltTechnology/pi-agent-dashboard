@@ -49,6 +49,12 @@ describe("19.37 AE37 what search finds", () => {
     expect(hit?.why).toBe("matches “oom”");
     expect(hit?.keyName).toBe("sessionHeap.maxOldSpaceMb");
   });
+  // See change: keep-last-tool-call-open (test-plan F22).
+  it("F22: 'folded' still finds the tool-group choice after its row was renamed", () => {
+    const hit = find(searchSettings("folded", pages()), "Tool groups");
+    expect(hit?.heading).toBe("Workspace › Chat");
+    expect(find(searchSettings("keepLastToolGroupOpen", pages()), "Tool groups")).toBeTruthy();
+  });
   it("is case-insensitive", () => {
     const ids = (q: string) => searchSettings(q, pages()).map((h) => h.id);
     expect(ids("TUNNEL")).toEqual(ids("tunnel"));

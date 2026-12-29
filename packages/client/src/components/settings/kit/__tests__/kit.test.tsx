@@ -29,6 +29,44 @@ describe("HelpTip", () => {
     fireEvent.keyDown(btn, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
+
+  // See change: keep-last-tool-call-open (test-plan F18, F20, settings-panel "Escape closes only the help").
+  it("F18: the first tap opens it and the second closes it", () => {
+    render(<HelpTip label="X">why</HelpTip>);
+    const btn = screen.getByRole("button", { name: "About X" });
+    fireEvent.pointerDown(btn);
+    fireEvent.mouseEnter(btn.parentElement as HTMLElement); // touch browsers emulate the mouse before the click
+    fireEvent.focus(btn);
+    fireEvent.click(btn, { detail: 1 });
+    expect(screen.queryByRole("tooltip")).not.toBeNull();
+    fireEvent.pointerDown(btn);
+    fireEvent.click(btn, { detail: 1 });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+  it("F20: Enter closes the help that keyboard focus opened", async () => {
+    const user = userEvent.setup();
+    render(<HelpTip label="X">why</HelpTip>);
+    await user.tab();
+    expect(screen.queryByRole("tooltip")).not.toBeNull();
+    fireEvent.click(document.activeElement as HTMLElement, { detail: 0 }); // what Enter on a button dispatches
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+  it("Escape closes a hover-opened help wherever focus is, and only the help", () => {
+    const outer = vi.fn();
+    document.addEventListener("keydown", outer);
+    try {
+      render(<HelpTip label="X">why</HelpTip>);
+      fireEvent.mouseEnter(screen.getByRole("button", { name: "About X" }).parentElement as HTMLElement);
+      expect(screen.queryByRole("tooltip")).not.toBeNull();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(screen.queryByRole("tooltip")).toBeNull();
+      expect(outer).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(outer).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("keydown", outer);
+    }
+  });
 });
 
 describe("Row", () => {
