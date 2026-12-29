@@ -23,7 +23,8 @@ export function buildIndex(root = repoRoot) {
     process.exit(0);
   `;
   const t0 = Date.now();
-  execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 });
+  // Only a hang guard: about 60 s on a CI runner, several times that in the stress job. The time budget is its own test.
+  execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 });
   const wallMs = Date.now() - t0;
   const index = JSON.parse(fs.readFileSync(out, "utf8"));
   fs.rmSync(path.dirname(out), { recursive: true, force: true });
