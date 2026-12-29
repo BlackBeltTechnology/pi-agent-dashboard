@@ -63,6 +63,8 @@ export interface DashboardPageProps {
   contextUsage?: ContextUsageValue;
   /** Sidebar header row content (right-aligned status group, e.g. the question-stack pill). See change: add-review-rows-to-question-stack. */
   sidebarHeader?: ReactNode;
+  /** The header's View menu, as `App.tsx` passes it (omitted = no View button). See change: keep-last-tool-call-open. */
+  viewMenu?: (opts: { iconOnly: boolean }) => ReactNode;
   /** Seed the page's slot registry (e.g. a `session-card-badge` claim on the real cards). See change: add-app-bar-status-slot. */
   setupRegistry?: (registry: ReturnType<typeof createSlotRegistry>) => void;
 }
@@ -91,7 +93,7 @@ export function DashboardPage(props: DashboardPageProps) {
   );
 }
 
-function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage, sidebarHeader, setupRegistry }: DashboardPageProps) {
+function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, landing: landingOverride, contextUsage, sidebarHeader, viewMenu, setupRegistry }: DashboardPageProps) {
   const [sel, setSelState] = useState<string | undefined>(open);
   const [, navigate] = useLocation();
   const [overlayOpen] = useRoute(overlay?.path ?? "/__no-overlay__");
@@ -124,7 +126,7 @@ function PageBody({ sessions, open, part, phone, folderSection, overlay, bare, l
   ) : null;
   const view = overlayOpen ? overlayPart : selected ? (
     <>
-      <SessionHeader session={selected} state={state} showBack={phone} onBack={() => setSel(undefined)} contextUsage={contextUsage} />
+      <SessionHeader session={selected} state={state} showBack={phone} onBack={() => setSel(undefined)} contextUsage={contextUsage} renderViewMenu={viewMenu} />
       <div className="min-h-0 flex-1 overflow-hidden" data-testid="locate-session-view">{part}</div>
     </>
   ) : null;
