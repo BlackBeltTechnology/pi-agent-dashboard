@@ -31,6 +31,10 @@ confirmModulesPurge: false
 # consts (values) instead of types, breaking `import { type Service }` in
 # packages/shared/src/mdns-discovery.ts. See change: adopt-pnpm-for-dev-ci.
 overrides:
+  # Vitest 5.1.2 cannot read a Blob of jsdom 31.3 (an internal file moved). Packages that do not declare jsdom would
+  # otherwise get the newest one as Vitest's optional peer. Raise with the `jsdom` ranges in the manifests.
+  # See change: upgrade-build-toolchain (design D10).
+  "vitest>jsdom": ~31.2.0
   bonjour-service: 1.4.2
   # ONE `which` (2.x). phantomjs-prebuilt (optional, via electron-icon-builder)
   # pins which@1.3.1; once the Forge 8 tree is installed the hoister puts 1.3.1 at

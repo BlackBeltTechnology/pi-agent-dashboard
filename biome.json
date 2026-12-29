@@ -74,6 +74,17 @@
         "noDangerouslySetInnerHtmlWithChildren": "error"
       },
       "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@mdi/react": {
+                "importNames": ["default"],
+                "message": "Write `import { Icon } from \"@mdi/react\"`. The package is CommonJS: in a Vite 8 build its default import is the whole module object, and React crashes on it (error #130). Tests do not show it."
+              }
+            }
+          }
+        },
         "useConst": "warn",
         "useImportType": "error",
         "useTemplate": "warn"

@@ -7,9 +7,9 @@
  *
  * See change: migrate-budget-assertions (D8, D10).
  */
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { vitestJson } from "./vitest-json.mjs";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 export const config = readFileSync(resolve(REPO_ROOT, "packages/client/vitest.config.ts"), "utf8");
@@ -26,11 +26,6 @@ export function childEnv(parentEnv = process.env) {
 
 export function runClient(extra) {
   const started = Date.now();
-  const res = spawnSync(
-    "npx",
-    ["vitest", "run", "--project", "@blackbelt-technology/pi-dashboard-web", "--reporter=json", ...extra],
-    { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: childEnv() },
-  );
-  const json = JSON.parse(res.stdout.slice(res.stdout.indexOf("{")));
-  return { status: res.status, passed: json.numPassedTests, failed: json.numFailedTests, wallMs: Date.now() - started };
+  const { status, report } = vitestJson(["--project", "@blackbelt-technology/pi-dashboard-web", ...extra], childEnv());
+  return { status, passed: report.numPassedTests, failed: report.numFailedTests, wallMs: Date.now() - started };
 }

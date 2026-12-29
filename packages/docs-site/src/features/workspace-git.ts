@@ -51,7 +51,7 @@ export const FEATURES: FeatureNode[] = [
         ready: { testid: MENU },
         openVia: [
           ...OPEN_FOLDER_MENU,
-          { click: { css: `[data-testid="${MENU_PANEL}"] button:has-text("Workspace")` } },
+          { click: { css: `[data-testid="${MENU_PANEL}"] button:has-text("Add to workspace")` } },
           { waitFor: { testid: "add-to-workspace-new" } },
           { click: { testid: "add-to-workspace-new" } },
           { waitFor: { testid: "new-workspace-dialog" } },

@@ -251,7 +251,7 @@ describe("persistence", () => {
     spy.mockRestore();
   });
 
-  it("retains a persisted terminal tab across reload (VALID_VIEWERS includes terminal)", () => {
+  it("retains a persisted terminal tab across reload (isValidViewer accepts terminal)", () => {
     // change: terminals-in-tabbed-panes — `term:<id>` tabs must survive reload
     // (reconcile against live terminals happens after load, not at validation).
     const state: EditorPaneState = {
@@ -263,7 +263,7 @@ describe("persistence", () => {
     expect(loadEditorPaneState("termsess")).toEqual(seeded(state));
   });
 
-  it("retains a persisted diff tab across reload (VALID_VIEWERS includes diff)", () => {
+  it("retains a persisted diff tab across reload (isValidViewer accepts diff)", () => {
     // change: add-change-summary-table — diff tabs must survive reload.
     const state: EditorPaneState = {
       openFiles: [{ path: "diff:src/a.ts", viewer: "diff", addedAt: 1 }],

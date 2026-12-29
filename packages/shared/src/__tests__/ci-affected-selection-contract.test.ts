@@ -35,6 +35,23 @@ const needsOf = (job: string): string[] => [CI.jobs[job]?.needs ?? []].flat();
 /** Non-comment workflow text. */
 const CODE = CI_TEXT.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
 
+const isBootCheck = (s: Step): boolean => /node packages\/client\/scripts\/boot-check\.mjs/.test(s.run ?? "");
+
+/** Why the job's steps are not: build, one Chromium install, then a boot check that always blocks (empty = they are). */
+function bootCheckProblems(list: Step[]): string[] {
+  const installs = list.filter((s) => /playwright install/.test(s.run ?? ""));
+  const checks = list.filter(isBootCheck);
+  if (checks.length !== 1) return [`1 boot check expected, found ${checks.length}`];
+  if (installs.length !== 1 || !/playwright install chromium/.test(installs[0].run ?? "")) return ["1 Chromium install expected"];
+  const problems = ["if", "continue-on-error"].flatMap((key) => [
+    ...(key in checks[0] ? [`the boot check has ${key === "if" ? "an" : "a"} \`${key}\``] : []),
+    ...(key in installs[0] ? [`the Chromium install has ${key === "if" ? "an" : "a"} \`${key}\``] : []),
+  ]);
+  const order = [list.findIndex((s) => /pnpm run build\b/.test(s.run ?? "")), list.indexOf(installs[0]), list.indexOf(checks[0])];
+  if (order[0] < 0 || order[0] > order[1] || order[1] > order[2]) problems.push("order must be: build, Chromium install, boot check");
+  return problems;
+}
+
 describe("ci.yml — select job", () => {
   it("exists and checks out full history", () => {
     const checkout = steps("select").find((s) => s.uses?.startsWith("actions/checkout@"));
@@ -137,8 +154,28 @@ describe("ci.yml — parallel, selector-driven test jobs (E30)", () => {
     expect(CI.permissions).toEqual({ contents: "read" });
   });
 
-  it("the guards job no longer installs chromium or runs the suite", () => {
-    expect(runs("ci")).not.toMatch(/playwright install/);
+  // change: upgrade-build-toolchain (test-plan #E2)
+  it("the guards job checks the built client in a browser, and runs no test suite", () => {
+    expect(bootCheckProblems(steps("ci"))).toEqual([]);
+    expect(runs("ci")).not.toMatch(/\btest:(parallel|real-process|ci-scenarios|slow)\b/);
+  });
+
+  it("a guards job with a missing, optional or misplaced boot check is reported", () => {
+    const list = steps("ci");
+    const at = list.findIndex((s) => isBootCheck(s));
+    const boot = list[at];
+    const without = list.filter((s) => s !== boot);
+    const changed = (patch: Record<string, unknown>) => list.map((s) => (s === boot ? { ...s, ...patch } : s));
+    expect(bootCheckProblems(without)).toEqual(["1 boot check expected, found 0"]);
+    expect(bootCheckProblems(changed({ if: "always()" }))).toEqual(["the boot check has an `if`"]);
+    expect(bootCheckProblems(changed({ "continue-on-error": true }))).toEqual(["the boot check has a `continue-on-error`"]);
+    expect(bootCheckProblems([boot, ...without])).toEqual(["order must be: build, Chromium install, boot check"]);
+  });
+
+  it("a unit shard that runs the boot check's own test installs chromium", () => {
+    const pattern = /grep -qE '([^']+)' assigned\.txt; then echo "chromium=true"/.exec(runs("unit"))?.[1];
+    expect("packages/client/src/__tests__/boot-check.test.ts").toMatch(new RegExp(pattern ?? "$^"));
+    expect("packages/client/src/__tests__/chunk-graph.test.ts").not.toMatch(new RegExp(pattern ?? "$^"));
   });
 });
 

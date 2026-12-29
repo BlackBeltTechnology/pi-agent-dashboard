@@ -14,9 +14,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const ifPresent = (project: string): string[] => (existsSync(resolve(here, project)) ? [project] : []);
 
 /**
- * Root Vitest config (Vitest 4+).
+ * Root Vitest config.
  *
- * Vitest 4 dropped `vitest.workspace.ts` support — projects must live under
+ * Vitest has no `vitest.workspace.ts` support since version 4 — projects must live under
  * `test.projects` here. Each entry points at a per-package vitest.config.ts
  * which carries the package-specific `environment` (jsdom for client, node
  * for server/shared/extension), include globs, and pool settings.
@@ -36,7 +36,7 @@ export default defineConfig({
       "./packages/openspec-pipeline/scripts/vitest-global-setup.mjs",
     ],
     // Coverage is enabled ONLY by `npm run test:coverage` (`vitest run --coverage`).
-    // The explicit `include` is what makes vitest 4 report source files no test
+    // The explicit `include` is what makes vitest report source files no test
     // loads (at 0%); without it the report covers loaded files only and an
     // untested entry point (packages/extension/src/bridge.ts) is invisible.
     // `reportOnFailure` keeps the report when a test is red.
@@ -53,7 +53,7 @@ export default defineConfig({
     // Under CI the run also emits a machine-readable report, uploaded by
     // ci.yml as an artifact on success AND failure. A test that passed on
     // retry is attributable from it (`status: passed` + a retained
-    // `failureMessages` entry — vitest 4 has no `retryCount` field) without
+    // `failureMessages` entry — vitest has no `retryCount` field) without
     // log mining. See change: isolate-real-process-tests.
     ...reportOptions("vitest.json", { outsideErrors: true }),
     projects: [

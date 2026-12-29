@@ -87,7 +87,7 @@ jq -r '.testResults[].assertionResults[] | select(.status=="failed") | .fullName
 jq -r '.testResults[].assertionResults[] | select(.status=="passed" and (.failureMessages|length)>0) | .fullName' $(find /tmp/vr -name 'vitest*.json')
 ```
 
-There is **no `retryCount` field**. Vitest 4.1.11's JSON reporter emits only
+There is **no `retryCount` field**. Vitest 5.1.2's JSON reporter emits only
 `{ancestorTitles, fullName, status, title, duration, failureMessages, meta, tags}`; `retryCount`
 lives on the runner API, not the report. The retried-pass signature is therefore
 `status == "passed"` **with a non-empty `failureMessages`**. Verified empirically against a

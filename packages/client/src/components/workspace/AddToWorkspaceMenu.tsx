@@ -41,6 +41,8 @@ export function AddToWorkspaceMenu({
   const { flipUp, maxHeight, anchorRight, maxWidth, triggerRect } = usePopoverFlip(triggerRef, {
     open: true,
     estimatedWidth: MENU_WIDTH,
+    // The trigger is a full-width menu row; stay next to its label.
+    preferredAnchor: "left",
     minPopoverHeight: 0,
   });
 

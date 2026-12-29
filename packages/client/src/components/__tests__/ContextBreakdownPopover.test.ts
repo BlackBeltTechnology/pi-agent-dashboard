@@ -46,7 +46,8 @@ describe("ContextBreakdownPopover", () => {
     expect(cells(p, "free").tokens).toBe("0");
     expect(cells(p, "free").text).not.toContain("≈");
     const widths = [...p.querySelectorAll<HTMLElement>('[data-testid^="context-bar-"]')].map((s) => Number.parseFloat(s.style.width));
-    expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 6);
+    // jsdom rounds each percentage, so the sum is not exact.
+    expect(Math.abs(widths.reduce((a, b) => a + b, 0) - 100)).toBeLessThan(0.001);
     for (const li of p.querySelectorAll('[data-testid^="context-row-"]')) {
       const m = /([\d.]+)%$/.exec(li.textContent ?? "");
       if (m) expect(Number(m[1])).toBeLessThanOrEqual(100);

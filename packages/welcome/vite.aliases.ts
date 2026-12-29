@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 
-const root = path.resolve(__dirname, "..");
+const root = path.resolve(import.meta.dirname, "..");
 const p = (...s: string[]) => path.join(root, ...s);
 
 export const aliases = [

@@ -6,7 +6,9 @@
  * match) is scanned for a raw Tailwind palette class, a hex literal, `rgba(` or
  * a `var(--token, <literal>)` fallback. `--text-muted` is allowed only on a
  * `disabled:` variant or an `aria-hidden` element. In `SessionList.tsx` only the
- * three pill regions are scanned — the rest of that file stays baselined.
+ * three pill regions are scanned — the rest of that file stays baselined. In
+ * `FolderActionsMenu.tsx` only the shared neutral row style is scanned (the
+ * add-to-workspace node paints it). See change: align-add-to-workspace-menu-row.
  *
  * Deliberately NOT part of `aligned-surfaces-no-literals.test.ts`: that list
  * pulls in the 3:1 / 44 px floors (design D7).
@@ -22,6 +24,7 @@ import { describe, expect, it } from "vitest";
 const PACKAGES = join(import.meta.dirname, "..", "..", "..", "..");
 const CLIENT = join(PACKAGES, "client", "src", "components");
 const SESSION_LIST = join(CLIENT, "session", "SessionList.tsx");
+const FOLDER_MENU = join(CLIENT, "folder", "FolderActionsMenu.tsx");
 
 const ALL_FILES: readonly string[] = [
   join(CLIENT, "folder", "FolderActionBanner.tsx"),
@@ -139,6 +142,21 @@ function sessionListRegions(src: string): Array<[number, number]> {
   return out;
 }
 
+/** The shared neutral row style: `FOLDER_MENU_ROW` and the layout constant it is built from. */
+function folderMenuRowRegions(src: string): Array<[number, number]> {
+  const sf = ts.createSourceFile(FOLDER_MENU, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out = new Map<string, [number, number]>();
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const d of stmt.declarationList.declarations) {
+      const name = d.name.getText(sf);
+      if (name === "FOLDER_MENU_ROW" || name === "FOLDER_MENU_ROW_LAYOUT") out.set(name, [d.getStart(sf), d.getEnd()]);
+    }
+  }
+  expect([...out.keys()].sort(), "shared neutral row style located").toEqual(["FOLDER_MENU_ROW", "FOLDER_MENU_ROW_LAYOUT"]);
+  return [...out.values()];
+}
+
 const rel = (f: string) => f.slice(PACKAGES.length + 1);
 const colourHits = (lits: Lit[]): string[] =>
   lits
@@ -150,6 +168,8 @@ function allLiterals(): Lit[] {
   for (const f of FILES) out.push(...literals(f, readFileSync(f, "utf8")));
   const sl = readFileSync(SESSION_LIST, "utf8");
   out.push(...literals(SESSION_LIST, sl, sessionListRegions(sl)));
+  const fm = readFileSync(FOLDER_MENU, "utf8");
+  out.push(...literals(FOLDER_MENU, fm, folderMenuRowRegions(fm)));
   return out;
 }
 
@@ -159,8 +179,8 @@ function allLiterals(): Lit[] {
 describe("card pill surfaces — source gates (#E7)", () => {
   const lits = allLiterals();
 
-  it("reads literals from every listed file and the SessionList regions (anti-vacuity)", () => {
-    for (const f of [...FILES, SESSION_LIST]) {
+  it("reads literals from every listed file, the SessionList regions and the folder menu row style (anti-vacuity)", () => {
+    for (const f of [...FILES, SESSION_LIST, FOLDER_MENU]) {
       expect(lits.some((l) => l.file === f), `no literals read from ${rel(f)}`).toBe(true);
     }
   });

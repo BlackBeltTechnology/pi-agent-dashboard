@@ -119,6 +119,57 @@ Checked and not used here: `test.sequential`, nested `vi.mock`,
 browser mode, `plugin-react` Babel options, object-form `manualChunks`. The
 Vitest JSON reports keep their paths, because the configs set `outputFile`.
 
+### Baseline (task 1.1)
+
+Measured on `e412fb0bd`, the commit this branch starts from: Node 26.13.1,
+macOS arm64, 18 cores, machine shared with other work (load 6-9, memory
+pressure 2).
+
+| | Vite 6.4.6, Vitest 4.1.12 |
+|---|---|
+| Client build | 20.71 s |
+| JavaScript on the first page (gzip) | 1,149,959 bytes in 8 files |
+| `npm test` wall time | 2,928 s, parallel phase only |
+| Test files, parallel phase | 4,860 |
+| Test files, real-process phase | 27 |
+
+The parallel phase had 5 failures, so `npm test` never started the
+real-process phase. Four pass alone (`deepen-glossary-skills`,
+`role-bindings-watcher`, `git-floor`, `git-scope`). The fifth,
+`music-production` `pytest-quick-tier`, fails because the local Python venv has
+no `librosa`.
+
+### Results (tasks 4.9, 6.5)
+
+Same machine as the baseline, commit after the review fixes.
+
+| | Vite 6, Vitest 4 | Vite 8, Vitest 5 |
+|---|---|---|
+| Client build | 20.71 s | 1.2-2.4 s |
+| JavaScript on the first page (gzip) | 1,149,959 bytes in 8 files | 1,130,677 bytes in 7 files |
+| Everything the landing page downloads | 1,190,119 bytes | 1,167,861 bytes |
+| `npm test`, parallel phase, clean temp directory | 1,103 s | 1,048 s |
+
+- The first baseline (2,928 s) was slowed by a temp directory with 475,000
+  entries; both numbers above use an empty one.
+- `boot-check.mjs --browser webkit` exits 0: all three cases pass.
+- With `includeDependenciesRecursively: false`, which left the page blank in the
+  spike, the boot check exits 1 with `n is not a function`.
+
+### Verification exceptions (owner decision 2026-12-29)
+
+Two checks are red on `develop` too, so they cannot pass here:
+
+- **Browser E2E (task 6.2).** `develop` (`e412fb0bd`) fails 328 tests, many with
+  `local_proof_required`. In CI, 296 failures of this branch also fail there, 28
+  pass on retry, and 150 have no result on `develop`, because its harness crashed
+  in those shards. Those files were run on both trees on one machine: 120
+  failures and 76 passes each. `role-aware-model-refs` is flaky on both.
+- **`qa/tests/15-omit-dev-build.sh` (task 6.4).** The `prepare` script of
+  `openspec-pipeline` needs `typescript-7`, a dev dependency, so all three arms
+  stop before the client build. Without install scripts, the client builds after
+  `npm install --omit=dev` and after `pnpm install --prod`.
+
 ## Goals / Non-Goals
 
 **Goals**
@@ -161,8 +212,10 @@ Vitest JSON reports keep their paths, because the configs set `outputFile`.
 - The rule: everything the first page needs is taken before any lazy library.
   A new lazy library gets priority 10.
 - `dnd` needs no group; `app` takes it. `runtime` keeps the entry chunk under
-  its cap of 630 KiB (645,120 bytes). The spike measured about 624 kB; task 3.3
-  records the exact bytes.
+  its cap of 630 KiB (645,120 bytes). Task 3.3 measured 630,044 bytes for the
+  entry chunk and 1,130,690 bytes for the whole first page.
+- No `app-*.js` file is emitted. The entry sources are excluded from the group,
+  so Rolldown folds it into the entry chunk `index`, which the cap measures.
 - The total JavaScript of the first page gets a cap too: the size measured in
   task 1.1. The entry cap alone does not see a library that moves into another
   first-page chunk.
@@ -171,6 +224,17 @@ Vitest JSON reports keep their paths, because the configs set `outputFile`.
   - keep `manualChunks`: deprecated, and it causes the regression;
   - `includeDependenciesRecursively: false`: blank page;
   - the same with `strictExecutionOrder`: 11% larger first page.
+
+- **Known limits** (adversarial review, task 6.6; none occurs in today's build):
+  - Two modules of one package land in one chunk, so code between their imports
+    runs later than in the source. This is normal for chunk groups; packages with
+    import-time side effects do not belong in a group.
+  - A new library that is imported through a package of a higher group, such as
+    `wouter`, is taken by that group and becomes eager. Only the first-page cap
+    sees that, and only above its headroom of 19 kB. Check the landing graph
+    when you add a lazy library.
+  - `chunk-graph.test.ts` does not follow imports between `assets/` and `host/`.
+    A one-time check of both directories found no cycle.
 
 ### D3 (durable) — Check the built client in a browser
 
@@ -238,6 +302,59 @@ A test next to the existing chunk guards follows static imports in
 The client needed no edits for it. If a project fails only because of it, fix
 the test. Do not switch it off globally.
 
+### D10 — jsdom stays on 31.2 until Vitest supports 31.3 (found in task 2.10)
+
+- jsdom 31.3.0 renamed an internal file (`generated/idl/utils.js`) that Vitest
+  5.1.2, the latest release, reads to turn a jsdom `Blob` into a Node one.
+  `URL.createObjectURL(blob)` then throws in every jsdom test; `FormData` and
+  `Request` bodies with a `Blob` take the same path.
+- **Choice:** `jsdom` is `~31.2.0`, the last version with that file. Raise it
+  when a Vitest release reads the new one.
+- A pnpm override (`vitest>jsdom`) gives the same version to packages that do
+  not declare jsdom; as Vitest's optional peer they would get the newest one.
+- **Rejected:** mocking `createObjectURL` in the one test that failed. The
+  other uses would stay broken.
+- Two more Vitest 5 changes reached the repo: the console reporter for agent
+  sessions is now `minimal` (`vitest.report.ts`), and `clearMocks` broke one
+  test that counted calls made in `beforeAll` (`alias-provider`).
+
+### D11 (durable) — Default imports of CommonJS packages (found in task 6.2)
+
+- Vite 8 follows Node's rule: in a `"type": "module"` package, the default
+  import of a CommonJS file is the whole `module.exports`. Vite 6 returned its
+  `default` property when `__esModule` was set.
+- Ten files had `import Icon from "@mdi/react"`. In the built client React got
+  an object and crashed the shell (error #130) as soon as a queued prompt, the
+  Plugins page, a workspace header or a grammar panel appeared.
+- Type checks, 75,000 unit tests and the boot check all passed: Vitest applies
+  its own interop, and none of these parts is on the first page. The browser
+  suite found it.
+- **Choice:** use the named import `{ Icon }`, which works under both rules. A
+  Biome rule (`noRestrictedImports`) now rejects the default import.
+- Every other CommonJS default import in the built client was checked: `dayjs`,
+  its plugins, `fastdom` and `qrcode` do not set `__esModule`, so nothing
+  changes for them.
+- **Rejected:** `legacy.inconsistentCjsInterop`. It hides the problem and is
+  meant to go away.
+
+### D12 — The JSON test report goes through a file (found in task 6.2)
+
+Vitest 5 no longer prints the JSON report; it writes `.vitest/json/output.json`
+unless `outputFile` is set. Two helpers read it from the output and now use
+`scripts/__tests__/helpers/vitest-json.mjs`.
+
+### D13 — The smoke test forces its tarball upgrade (found in task 6.2)
+
+- `_smoke.yml` installs 85 tarballs as direct dependencies over release 0.9.0.
+  npm then checks the new `vite ^8.4.0` peer of `dashboard-plugin-runtime`
+  against old packages it has not replaced yet, and stops with `ERESOLVE`.
+- What users run was tested against a local registry with these tarballs:
+  upgrading `pi-agent-dashboard`, alone or with `pi-dashboard-server`, from
+  0.9.0 and 0.12.1, locally and globally. All succeed.
+- **Choice:** `npm install --force` in that one step. The result has one copy
+  of the runtime, Vite 8.4.6 and no invalid dependency.
+- **Rejected:** an optional peer. npm reports the same conflict.
+
 ### D9 — Welcome page size (owner decision 2026-12-27)
 
 - The spike sizes are over the blocking ceilings by 0.4-0.9%:
@@ -256,6 +373,15 @@ the test. Do not switch it off globally.
   sizes. An approved ceiling is the measured size plus 1%, with the reason in
   that file.
 - **Rejected:** approving a higher ceiling now, or ruling one out in advance.
+- **Result (task 5.3):** the blocker had raised the ceilings by then (owner
+  decision, react-dom 19.3). `viewer-kinds.ts` no longer enters the pages, and
+  every page is under its ceiling. No ceiling was changed.
+
+| Page | Vite 6 (bytes) | Vite 8 (bytes) | Ceiling |
+|---|---|---|---|
+| en | 1,211,125 | 1,233,964 | 1,260,000 |
+| hu | 1,560,011 | 1,582,763 | 1,622,000 |
+| zh-CN | 1,512,500 | 1,535,252 | 1,573,000 |
 
 ## Risks / Trade-offs
 

@@ -61,6 +61,17 @@ function viteDir(root) {
   }
 }
 
+/**
+ * `--bypass-lock` for the project's Vite, or null. Vite 8.4+ refuses a second dev server of one project, and two mock
+ * sites of one project may run at once (they have their own start lock); older versions refuse the flag.
+ * @param {string} root
+ */
+function lockFlag(root) {
+  const dir = viteDir(root);
+  const [major, minor] = String(dir && readJson(path.join(dir, "package.json"))?.version).split(".").map(Number);
+  return major > 8 || (major === 8 && minor >= 4) ? "--bypass-lock" : null;
+}
+
 /** @param {string} root @param {any} pkg */
 function detectViteConfig(root, pkg) {
   for (const f of VITE_CONFIGS) if (fs.existsSync(path.join(root, f))) return path.join(root, f);
@@ -171,7 +182,7 @@ export async function loadOptions(root, vite) {
  * Everything a start needs: options, launcher, app config, and the generated config
  * (rewritten on every call).
  * @param {string} root
- * @returns {Promise<{ ok: true, launcher: string, config: string, generated: string, source: string, optionsFile: string|null, adapter: "vite", baseFlag: string|null, forceFlag: string|null } | { ok: false, error: string }>}
+ * @returns {Promise<{ ok: true, launcher: string, config: string, generated: string, source: string, optionsFile: string|null, adapter: "vite", baseFlag: string|null, forceFlag: string|null, lockFlag: string|null } | { ok: false, error: string }>}
  */
 export async function prepareMockSite(root) {
   /** @type {MockSiteUserOptions} */
@@ -190,7 +201,8 @@ export async function prepareMockSite(root) {
   const generated = writeGeneratedConfig(root, { config: l.config, options, optionsFile: file });
   return { ok: true, launcher: l.launcher, config: l.config, generated, source: l.source, optionsFile: file, adapter: l.adapter, baseFlag: BASE_FLAGS[l.adapter] ?? null,
     // Only Vite's own bin is known to understand `--force`; a declared launcher script may not (D5).
-    forceFlag: /[\\/]vite[\\/]bin[\\/]vite\.js$/.test(l.launcher) ? (FORCE_FLAGS[l.adapter] ?? null) : null };
+    forceFlag: /[\\/]vite[\\/]bin[\\/]vite\.js$/.test(l.launcher) ? (FORCE_FLAGS[l.adapter] ?? null) : null,
+    lockFlag: lockFlag(root) };
 }
 
 /**
