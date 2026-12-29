@@ -1,0 +1,16 @@
+blocked_by: []
+not_blocked_by: []
+# These edit packages/server/src/event-wiring.ts. No order: whichever lands second moves its edit into
+# packages/server/src/bridge-messages/ (or this change picks it up while rebasing).
+related:
+  - migrate-ts-api-consumers  # removes the TypeScript 5.9 API that scripts/function-size-ratchet.mjs parses with; the later one converts the script
+  - add-buzz-connector
+  - add-extension-ui-action-result-contract
+  - add-extension-ui-module-lifecycle
+  - add-extension-ui-rjsf-form
+  - add-extension-ui-safety-bounds
+  - add-plugin-isolation-and-public-routes
+  - add-supervised-tool-approval
+  - add-worker-session-broker
+  - extract-git-as-plugin
+  - extract-openspec-as-plugin

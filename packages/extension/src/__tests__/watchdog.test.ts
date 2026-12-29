@@ -232,12 +232,68 @@ describe("ConnectionManager watchdog", () => {
     advance(15_000);
     vi.setSystemTime(Date.now() + 90_000);
     advance(15_000);
+    // The jump itself is not silence (harden-protocol-reconnect); the peer has
+    // to stay silent for the rest of the threshold with the loop running.
+    expect(onWatchdogFire).not.toHaveBeenCalled();
+    advance(30_000);
 
     expect(onWatchdogFire).toHaveBeenCalledTimes(1);
     const info = onWatchdogFire.mock.calls[0][0];
     // Blocked-loop signature: the watchdog's OWN tick was late.
     expect(info.maxTickDriftMs).toBeGreaterThanOrEqual(85_000);
+    // The report still gives the real age of the last frame, jump included.
+    expect(info.silentForMs).toBeGreaterThanOrEqual(150_000);
 
+    cm.disconnect();
+  });
+
+  it("a received frame clears the excused time, even when the clock is then set back", () => {
+    const onWatchdogFire = vi.fn();
+    const cm = new ConnectionManager({
+      url: "ws://localhost:9999",
+      WebSocketImpl: MockWebSocket as any,
+      watchdogTimeout: 60_000,
+      onWatchdogFire,
+    });
+    cm.connect();
+    const ws = MockWebSocket.instances[0];
+    ws.simulateOpen();
+
+    // A bogus clock jump is excused as drift, then corrected backwards.
+    advance(15_000);
+    vi.setSystemTime(Date.now() + 600_000);
+    advance(15_000);
+    vi.setSystemTime(Date.now() - 600_000);
+    ws.simulateMessage(JSON.stringify({ type: "heartbeat_ack" }));
+
+    advance(75_000);
+    expect(onWatchdogFire).toHaveBeenCalledTimes(1);
+    cm.disconnect();
+  });
+
+  // Field: 206 of 230 force-closes followed a laptop sleep, one burst per wake,
+  // each making every bridge re-register and replay over a healthy socket.
+  it("keeps a healthy connection across a suspend/resume", () => {
+    const onWatchdogFire = vi.fn();
+    const cm = new ConnectionManager({
+      url: "ws://localhost:9999",
+      WebSocketImpl: MockWebSocket as any,
+      watchdogTimeout: 60_000,
+      onWatchdogFire,
+    });
+    cm.connect();
+    const ws = MockWebSocket.instances[0];
+    ws.simulateOpen();
+    advance(15_000);
+
+    vi.setSystemTime(Date.now() + 15 * 60_000); // asleep: no timer runs
+    advance(15_000);
+    ws.simulateMessage(JSON.stringify({ type: "heartbeat_ack" }));
+    advance(45_000);
+
+    expect(onWatchdogFire).not.toHaveBeenCalled();
+    expect(cm.isConnected).toBe(true);
+    expect(MockWebSocket.instances).toHaveLength(1);
     cm.disconnect();
   });
 

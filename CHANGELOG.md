@@ -26,6 +26,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 - **View menu settings now reach tool groups** (keep-last-tool-call-open). Tool-type, result and folded overrides of a session were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
 - The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).
+- **Safer reconnects** (harden-protocol-reconnect): a turn that finishes while a session is disconnected shows once; waking a laptop no longer drops every session's connection; an action clicked while offline expires after 10 seconds with a notice instead of running later; switching servers never leaves a second connection open; errors while handling a message are logged.
 
 ## [0.13.0] - 2026-12-26
 
