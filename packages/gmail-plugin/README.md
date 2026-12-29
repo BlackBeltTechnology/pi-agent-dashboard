@@ -53,8 +53,6 @@ stores no accounts or clients of its own.
 | `gmail_send` / `gmail_reply` | send | Confirmed; replies thread via `In-Reply-To` / `References` / `threadId`. |
 | `gmail_modify` / `gmail_trash` | send | Confirmed. Archive = remove label `INBOX`. |
 
-**Unattended newsletter filing (off by default).** Plugin config `newsletterFiling: {"cwd": "/abs/folder", "automation": "<name>"}` lets that one folder automation create filters and move mail into `Newsletters/…` labels without a prompt. Limits are in code (`src/bridge/newsletter-filing.ts`): full sender addresses only, with an unsubscribe header and no account, security or billing mail in their history; a subject guard is added to every filter; only unstarred mail that a filter already covers is moved. Every other write still asks. Remove the key to turn it off.
-
 Writes need a UI to confirm: a headless session is blocked, and a dismissed or timed-out prompt counts as "no".
 
 Gmail API `403` errors are classified from Google's machine-readable reason only (its free text is never echoed):

@@ -45,6 +45,6 @@ describe("#B136 Gmail works without Google Connect", () => {
       oauth: undefined,
     } as never);
     await app.close();
-    expect(register.mock.calls.map((c) => c[0] as string).sort()).toEqual(["gmail/accounts", "gmail/lease", "gmail/unattended"]);
+    expect(register.mock.calls.map((c) => c[0] as string).sort()).toEqual(["gmail/accounts", "gmail/lease"]);
   });
 });
