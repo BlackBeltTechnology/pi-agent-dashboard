@@ -1473,7 +1473,7 @@ export const zhCNCatalog: Record<string, string> = {
   "landing.setCredentialsFirst": "请先配置凭据",
   "landing.pinFolderFirst": "请先固定文件夹",
   "landing.welcome": "欢迎使用 pi-dashboard",
-  "sessionList.addToWorkspace": "添加到工作区",
+  "sessionList.addToWorkspace": "添加到工作区…",
   "sessionList.discord": "加入我们的 Discord",
   "sessionList.emptyWorkspace": "空工作区。请在文件夹操作里使用“+ 添加到工作区”分配文件夹。",
   "sessionList.filterFolders": "按路径筛选文件夹",

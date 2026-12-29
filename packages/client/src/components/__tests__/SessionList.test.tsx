@@ -506,7 +506,7 @@ describe("SessionList dashboard add buttons", () => {
 });
 
 describe("SessionList add-to-workspace affordance", () => {
-  it("renders a labelled Workspace pill (not the cryptic +ws) on a top-level folder", () => {
+  it("renders the labelled row (not the cryptic +ws) on a top-level folder", () => {
     render(
       <TestRouter>
         <ThemeProvider>
@@ -522,7 +522,7 @@ describe("SessionList add-to-workspace affordance", () => {
     // Now hosted inside the folder actions menu. See change: add-folder-actions-menu.
     fireEvent.click(screen.getByTestId("folder-actions-menu-/root/proj"));
     const btn = screen.getByTestId("add-to-workspace-btn-/root/proj");
-    expect(btn.textContent).toContain("Workspace");
+    expect(btn.textContent).toBe("Add to workspace…");
     expect(btn.textContent).not.toContain("+ws");
   });
 
@@ -806,10 +806,9 @@ describe("SessionList workspace-folder open affordance (enable-workspace-folder-
 
 // redesign-folder-workspace-add-flow — the `+ws` text token becomes a real
 // affordance living INSIDE the header icon cluster (order: sort · add-to ·
-// home · pin). PRESENTATION is add-to-workspace-affordance's labelled
-// `mdiViewGridPlus` + "Workspace" pill (which superseded this change's
-// icon-plus-caret while it was still unmerged); the SCOPE-keyed popover state
-// and the a11y contract asserted below remain this change's.
+// home · pin). PRESENTATION is a neutral folder menu row reading
+// "Add to workspace…" (align-add-to-workspace-menu-row); the SCOPE-keyed
+// popover state asserted below remains this change's.
 describe("SessionList add-to-workspace button", () => {
   const CWD = "/home/user/project";
 
@@ -836,17 +835,15 @@ describe("SessionList add-to-workspace button", () => {
     fireEvent.click(screen.getByTestId(`folder-actions-menu-${CWD}`));
   }
 
-  it("renders a labelled pill whose accessible name carries the add-to-workspace verb", () => {
+  // See change: align-add-to-workspace-menu-row (test-plan #E1).
+  it("reads as a menu row named by its visible label, with one icon", () => {
     renderList();
     openMenu();
     const btn = screen.getByTestId(`add-to-workspace-btn-${CWD}`);
-    // The visible label is the noun ("Workspace", per add-to-workspace-affordance);
-    // the accessible name still carries the full verb, so the two do not collapse.
-    expect(btn.getAttribute("aria-label")).toMatch(/add to workspace/i);
-    expect(btn.getAttribute("title")).toMatch(/add to workspace/i);
-    expect(btn.textContent).toMatch(/workspace/i);
-    // Glyph + label, never a bare text token.
-    expect(btn.querySelectorAll("svg path").length).toBeGreaterThanOrEqual(1);
+    expect(btn.textContent).toBe("Add to workspace…");
+    expect(btn.hasAttribute("aria-label")).toBe(false);
+    expect(btn.hasAttribute("title")).toBe(false);
+    expect(btn.querySelectorAll("svg")).toHaveLength(1);
   });
 
   it("exposes aria-haspopup and reflects popover state in aria-expanded", () => {
