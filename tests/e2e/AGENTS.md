@@ -20,7 +20,7 @@ One row per file.
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
-| `browser-tool-screenshot.spec.ts` | L3 #BF1 inline screenshot → `browser-tool-screenshot.spec.ts.AGENTS.md` |
+| `browser-tool-screenshot.spec.ts` | → `browser-tool-screenshot.spec.ts.AGENTS.md` |
 | `canvas-chip-tray-overlay.spec.ts` | → `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
@@ -71,6 +71,7 @@ One row per file.
 | `local-credential-proof-nat.spec.ts` | → `local-credential-proof-nat.spec.ts.AGENTS.md` |
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
+| `monaco-languages.spec.ts` | → `monaco-languages.spec.ts.AGENTS.md` |
 | `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `google-builtin-remote.spec.ts` | → `google-builtin-remote.spec.ts.AGENTS.md` |
@@ -201,6 +202,7 @@ One row per file.
 | `mcp-client-project-override.spec.ts` | → `mcp-client-project-override.spec.ts.AGENTS.md` |
 | `mcp-token-settings.spec.ts` | → `mcp-token-settings.spec.ts.AGENTS.md` |
 | `mermaid-colorize.spec.ts` | → `mermaid-colorize.spec.ts.AGENTS.md` |
+| `mermaid-contrast.spec.ts` | → `mermaid-contrast.spec.ts.AGENTS.md` |
 | `mermaid-repair.spec.ts` | → `mermaid-repair.spec.ts.AGENTS.md` |
 | `model-proxy-oauth-filter.spec.ts` | → `model-proxy-oauth-filter.spec.ts.AGENTS.md` |
 | `navigation.spec.ts` | → `navigation.spec.ts.AGENTS.md` |
@@ -283,7 +285,7 @@ One row per file.
 | `session-heap-settings.spec.ts` | → `session-heap-settings.spec.ts.AGENTS.md` |
 | `session-history-load-state.spec.ts` | → `session-history-load-state.spec.ts.AGENTS.md` |
 | `session-list-group-by.spec.ts` | → `session-list-group-by.spec.ts.AGENTS.md` |
-| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline… → see `session-not-found.spec.ts.AGENTS.md` |
+| `session-not-found.spec.ts` | → `session-not-found.spec.ts.AGENTS.md` |
 | `session-reap.spec.ts` | → `session-reap.spec.ts.AGENTS.md` |
 | `session-spawn.spec.ts` | → `session-spawn.spec.ts.AGENTS.md` |
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
@@ -295,7 +297,7 @@ One row per file.
 | `settings-a11y.spec.ts` | → `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |
-| `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
+| `settings-open-perf.spec.ts` | → `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | → `settings-phone.spec.ts.AGENTS.md` |
 | `settings-search.spec.ts` | → `settings-search.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |

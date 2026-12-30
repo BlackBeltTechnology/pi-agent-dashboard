@@ -16,7 +16,7 @@ pnpm install                 # repo root; pnpm only
 npx playwright install chromium   # for mermaid harvest / check / snapshot
 ```
 
-Deps: `three@0.160.0`, `mermaid@11.17.2` (exact pin, harvest), `opentype.js`,
+Deps: `three@0.160.0`, `mermaid@13.0.0` (exact pin, harvest), `opentype.js`,
 `ajv`, `esbuild`, `playwright`. `render` / `validate` never need a browser.
 
 ## Commands

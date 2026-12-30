@@ -139,6 +139,18 @@ export function hashId(id: string): number {
   return h >>> 0;
 }
 
+/** Mix the node's accent into every theme fill and draw every border in it. */
+function tintNode(g: Element): void {
+  const shapes = [...g.querySelectorAll("rect, path, circle, ellipse, polygon")];
+  // The first shape is the node's body: authored (literal) or nothing to fill (`none`) → leave alone.
+  if (!shapes[0] || !isThemeFill(shapes[0])) return;
+  const accent = `var(${ACCENT_VARS[hashId(g.getAttribute("data-id") ?? "") % ACCENT_VARS.length]})`;
+  for (const shape of shapes) {
+    if (isThemeFill(shape)) shape.setAttribute("fill", `color-mix(in srgb, ${accent} 12%, ${shape.getAttribute("fill")})`);
+    if ((shape.getAttribute("stroke") ?? "none") !== "none") shape.setAttribute("stroke", accent);
+  }
+}
+
 /**
  * Sanitize a rendered mermaid SVG into a DOM FIRST, then tint default
  * (un-authored) nodes and serialize the result: 12% accent in the node's own
@@ -156,17 +168,7 @@ export function colorizeDefaultNodes(svg: string): string {
   const root = body.querySelector("svg");
   if (!root) return "";
 
-  const nodes = TINTED_TYPES.has(root.getAttribute("aria-roledescription") ?? "") ? root.querySelectorAll("g.node") : [];
-  for (const g of nodes) {
-    // The first shape is the node's body: authored (literal) or nothing to fill (`none`) → skip.
-    const shapes = [...g.querySelectorAll("rect, path, circle, ellipse, polygon")];
-    if (!shapes[0] || !isThemeFill(shapes[0])) continue;
-    const accent = `var(${ACCENT_VARS[hashId(g.getAttribute("data-id") ?? "") % ACCENT_VARS.length]})`;
-    for (const shape of shapes) {
-      if (isThemeFill(shape)) shape.setAttribute("fill", `color-mix(in srgb, ${accent} 12%, ${shape.getAttribute("fill")})`);
-      if ((shape.getAttribute("stroke") ?? "none") !== "none") shape.setAttribute("stroke", accent);
-    }
-  }
+  if (TINTED_TYPES.has(root.getAttribute("aria-roledescription") ?? "")) root.querySelectorAll("g.node").forEach(tintNode);
 
   // Namespaces are intrinsic to the parsed elements; an explicit `xmlns`
   // attribute would serialize twice.

@@ -10577,7 +10577,8 @@ Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-form
 `packages/deck3d` (`@blackbelt-technology/pi-dashboard-deck3d`) — deterministic Markdown → one self-contained offline 3D `deck.html`. Independent CLI + pi skill; not part of dashboard runtime.
 
 - Pipeline: markdown → schema-validated Deck IR (`deck.json`) → `deck.html` (three.js runtime + IR + subset Poppins inlined).
-- Harvest: `flowchart`/`sequenceDiagram` parsed in headless chromium at parse time (`mermaid@11.17.2` exact pin); output carries no diagram engine.
+- Harvest: `flowchart`/`sequenceDiagram` parsed in headless chromium at parse time (`mermaid@13.0.0` exact pin); output carries no diagram engine.
+- Harvest model: reads mermaid typed model from public `prepare()`; finds rendered elements by exact `data-id` (`packages/deck3d/src/parse/harvest/locate.ts`); vertex without element → error naming it. See change: upgrade-mermaid-13.
 - Tune region: `deck.json` `overrides` only; `slides[]` regenerated every parse; `validate` warns on edits outside `overrides`.
 - Check: `check <deck.html>` measures fit/legibility/overlap/occlusion/contrast headless at dpr 1; each finding carries an `overrides` suggestion.
 - Effects: `src/fx/` card-per-effect corpus + deterministic per-slide defaults (`fx list`).
