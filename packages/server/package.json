@@ -77,7 +77,6 @@
     "build:welcome": "node ../welcome/scripts/build-welcome.mjs"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "~1.8.0",
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-document-converter": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-extension": "^0.13.0",

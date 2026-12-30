@@ -1757,9 +1757,6 @@ importers:
 
   packages/server:
     dependencies:
-      '@agentclientprotocol/sdk':
-        specifier: ~1.8.0
-        version: 1.8.0(zod@4.6.7)
       '@blackbelt-technology/dashboard-plugin-runtime':
         specifier: ^0.13.0
         version: link:../dashboard-plugin-runtime
@@ -2514,11 +2511,6 @@ packages:
 
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
-
-  '@agentclientprotocol/sdk@1.8.0':
-    resolution: {integrity: sha512-fbP7qHZsFyTJVT0/RPrcWJ8An26qLXHEuGCHHEKDyxD1xpXV+Ejyh2LAE6vBAFePkpVjZeeohnbgvuEhZ7wLMg==}
-    peerDependencies:
-      zod: ^3.25.0 || ^4.0.0
 
   '@alcalzone/ansi-tokenize@0.3.2':
     resolution: {integrity: sha512-GZdcaU9RV2Gn9SAg1hcsSoQ4nIWZfutPqIvxayUYsOzfBPJioJ+aQIXnMJiGDz+35Gg2pskkPxioYnSblPELEw==}
@@ -11459,10 +11451,6 @@ packages:
 snapshots:
 
   '@adobe/css-tools@4.5.0': {}
-
-  '@agentclientprotocol/sdk@1.8.0(zod@4.6.7)':
-    dependencies:
-      zod: 4.6.7
 
   '@alcalzone/ansi-tokenize@0.3.2':
     dependencies:

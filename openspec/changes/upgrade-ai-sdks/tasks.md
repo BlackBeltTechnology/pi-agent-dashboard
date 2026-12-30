@@ -1,8 +1,8 @@
 ## 1. Remove the unused ACP SDK
 
-- [ ] 1.1 Repeat the importer search, then remove `@agentclientprotocol/sdk` from `packages/server/package.json` and run `pnpm install` (design D1); verify `git grep -n agentclientprotocol -- packages scripts` shows only the `update-model.ts` comment and the two fixture notes, and `pnpm why -r @agentclientprotocol/sdk` shows no copy
-- [ ] 1.2 Correct the header comment in `packages/server/src/acp-bridge/acp-connection.ts` that says the SDK stays a dependency for the wire types; verify the comment still gives the reasons for the own peer (line cap, non-JSON tolerance, timeout)
-- [ ] 1.3 Run the ACP suites (`packages/server/src/acp-bridge/__tests__/`, `packages/server/src/__tests__/acp-*.test.ts`, `packages/shared/src/acp/__tests__/`) and `node scripts/tsc7.mjs --noEmit`; verify all pass with no fixture edits
+- [x] 1.1 Repeat the importer search, then remove `@agentclientprotocol/sdk` from `packages/server/package.json` and run `pnpm install` (design D1); verify `git grep -n agentclientprotocol -- packages scripts` shows only the `update-model.ts` comment and the two fixture notes, and `pnpm why -r @agentclientprotocol/sdk` shows no copy
+- [x] 1.2 Correct the header comment in `packages/server/src/acp-bridge/acp-connection.ts` that says the SDK stays a dependency for the wire types; verify the comment still gives the reasons for the own peer (line cap, non-JSON tolerance, timeout)
+- [x] 1.3 Run the ACP suites (`packages/server/src/acp-bridge/__tests__/`, `packages/server/src/__tests__/acp-*.test.ts`, `packages/shared/src/acp/__tests__/`) and `node scripts/tsc7.mjs --noEmit`; verify all pass with no fixture edits
 
 ## 2. Drop the override that matches nothing
 
