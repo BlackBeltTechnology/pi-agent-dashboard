@@ -16,7 +16,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
-- **Lighter reconnects** (negotiate-bridge-replay): an idle session whose history the server already holds no longer sends all of it again after a short disconnect. Update the server and the bridge extension together to benefit; mixed versions behave as before.
+- **Lighter reconnects** (negotiate-bridge-replay): after a short disconnect, an idle session with nothing new since it last connected no longer sends its whole history again. Update the server and the bridge extension together to benefit; mixed versions behave as before.
 - **The View menu is regrouped** (keep-last-tool-call-open): seven headings with a `?` that explains the short labels, an even three-column grid, and pickers for tool groups and notifications. In Settings, Chat, "Start tool groups folded" became the **Tool groups** choice (Auto / Keep last open / Folded); a stored choice is kept.
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
 - The flows plugin no longer exports `FlowGraph`, `computeLayout` and `flowStateToGraphSteps` from its client entry; nothing in this repository used them there (upgrade-build-toolchain).

@@ -824,6 +824,8 @@ export class ConnectionManager {
    * waits for the next reconnect. See change: negotiate-bridge-replay (D3).
    */
   private hold: { ws: unknown; release: () => void } | null = null;
+  /** First `seq` buffered by the wait being finished: such frames are newer than its replay. */
+  private heldFromSeq = Number.POSITIVE_INFINITY;
 
   /**
    * Call from `onReconnect`: keep buffering `send`s after it returns. The returned
@@ -832,12 +834,16 @@ export class ConnectionManager {
    */
   holdFlush(finish: () => void, timeoutMs: number): () => void {
     const ws = this.ws;
+    const heldFromSeq = this.bufferSeq;
     const release = () => {
       clearTimeout(timer);
       if (this.hold !== hold) return;
       this.hold = null;
       // A closing socket swallows sends: keep the buffer for the next one.
-      if (this.ws === ws && ws?.readyState === 1) this.finishReconnect(finish);
+      if (this.ws !== ws || ws?.readyState !== 1) return;
+      this.heldFromSeq = heldFromSeq;
+      this.finishReconnect(finish);
+      this.heldFromSeq = Number.POSITIVE_INFINITY;
     };
     const hold = { ws, release };
     this.hold = hold;
@@ -1033,13 +1039,14 @@ export class ConnectionManager {
    * Drop buffered live chat rows that the replay just sent already carries, so
    * the flush does not render them twice. Rows buffered after a later
    * `session_register` of the same session stay: that register may make the
-   * server wipe the replay these keys describe. Not counted as evictions.
+   * server wipe the replay these keys describe. So do rows buffered while waiting
+   * for a replay plan: the replay is the branch from before them. Not counted as evictions.
    * See change: harden-protocol-reconnect.
    */
   discardReplayedRows(sessionId: string, keys: ReadonlySet<string>): void {
     if (keys.size === 0) return;
     const register = this.controlQueue.findLast((f) => f.type === "session_register" && f.sessionId === sessionId);
-    const before = register?.seq ?? Number.POSITIVE_INFINITY;
+    const before = Math.min(register?.seq ?? Number.POSITIVE_INFINITY, this.heldFromSeq);
     this.otherQueue = this.otherQueue
       .slice(this.otherHead)
       .filter((f) => !(f?.rowKey && f.sessionId === sessionId && f.seq < before && keys.has(f.rowKey)));
