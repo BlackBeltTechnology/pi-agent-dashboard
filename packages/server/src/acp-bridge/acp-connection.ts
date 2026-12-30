@@ -8,8 +8,8 @@
  * get `-32601` (notifications are never answered). Outbound requests time out.
  *
  * A thin purpose-built peer rather than the SDK's `ndJsonStream`: that one has
- * no line cap, no non-JSON tolerance and no per-request timeout. The SDK stays a
- * dependency for the wire types.
+ * no line cap, no non-JSON tolerance and no per-request timeout. The SDK is not a
+ * dependency: nothing here uses its types either.
  *
  * See change: add-acp-session-driver (D6, D9, "Untrusted agent output handling").
  */

@@ -50,6 +50,7 @@ import {
 import { type CodePairingSession, startCodePairing } from "./pairing-code-client.js";
 import { createLoadRetry } from "./load-retry.js";
 import { isPermissionAllowed } from "./permissions.js";
+import type { SavedServer } from "./saved-server-routes.js";
 import {
   buildCandidates,
   type Candidate,
@@ -238,6 +239,8 @@ export interface ServerWindowsDeps {
   keyring: ServerKeyring;
   discovery: Pick<ServerDiscovery, "advertsFor" | "raw" | "list"> & Partial<Pick<ServerDiscovery, "localFp">>;
   ports: ServerWindowPorts;
+  /** The dashboard's own saved server list, read fresh per call; its addresses are candidates for the same fingerprint only. */
+  savedServers?: () => SavedServer[];
   /** Resolve an `http` hostname to address literals (proof and use are bound to one literal). Absent ⇒ names are used as they are. */
   lookup?: LookupFn;
   /** This machine's interfaces (`os.networkInterfaces`) — locality ordering of candidates. */
@@ -403,7 +406,8 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
   }
 
   /**
-   * Candidates for a selection: stored refs, then discovered refs (locality never filters them), every
+   * Candidates for a selection: stored refs, then refs saved in the dashboard's server list for this
+   * fingerprint, then discovered refs (locality never filters them), every
    * `http` hostname resolved to ≤ 8 address literals — each literal is proven separately, so the origin
    * that is used is the origin that proved the pin.
    */
@@ -413,8 +417,10 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
       return out.length > 1 ? orderRefs(out) : out;
     };
     const stored = (await Promise.all(entry.lastHosts.map(expandOrdered))).flat();
+    const savedRefs = (deps.savedServers?.() ?? []).filter((s) => s.fingerprint === entry.fingerprint).flatMap((s) => s.refs);
+    const saved = (await Promise.all(savedRefs.map(expandOrdered))).flat();
     const discovered = (await Promise.all(discovery.advertsFor(entry.fingerprint).flatMap(advertRefs).map(expandOrdered))).flat();
-    return buildCandidates(stored, orderRefs(discovered));
+    return buildCandidates(stored, orderRefs(discovered), orderRefs(saved));
   }
 
   type PickResult = { host: Candidate; foreign: ForeignProof[] } | { failure: "unreachable" | "identity_mismatch"; foreign: ForeignProof[] };
@@ -642,7 +648,7 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
         picked.failure,
         picked.failure === "identity_mismatch"
           ? `The address answered with a different identity than the one pinned for ${entry.label}. Nothing was sent.`
-          : `${entry.label} is unreachable, or answered with a different identity.`,
+          : `${entry.label} could not be reached at any of its known addresses.`,
         opts,
       );
     }
@@ -658,7 +664,7 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
   async function loadVerified(entry: KeyringEntryView, bearer: string, host: Candidate, opts: { notify?: boolean }): Promise<OpenResult> {
     const fp = entry.fingerprint;
     const origin = serverOrigin(host.ref);
-    // The proving literal becomes the most recent host (a discovered address, or a literal a stored name resolved to).
+    // The proving literal becomes the most recent host (a discovered or saved address, or a literal a stored name resolved to).
     if (host.source === "discovered") keyring.heal(fp, { ...host.ref, source: "mdns" });
     else if (!entry.lastHosts.some((h) => h.scheme === host.ref.scheme && h.host === host.ref.host && h.port === host.ref.port)) {
       keyring.heal(fp, { ...host.ref, source: "saved" });
@@ -1162,6 +1168,8 @@ export function createServerWindows(deps: ServerWindowsDeps): ServerWindows {
     // Known hosts only: a renderer can never aim the app at an arbitrary address.
     const kr = keyring.findByHost(host, port);
     if (kr) return open(kr.fingerprint, { notify: true });
+    const saved = deps.savedServers?.().find((s) => keyring.has(s.fingerprint) && s.refs.some((r) => r.host === host && r.port === port));
+    if (saved) return open(saved.fingerprint, { notify: true });
     const d = discovery.list().find((e) => e.port === port && (e.host === host || e.addresses.includes(host)));
     if (!d) return { ok: false, reason: "unknown_server" };
     return connectDiscovered(d.key);
