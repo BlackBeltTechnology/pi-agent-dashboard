@@ -14,12 +14,26 @@ const LIGHT_NODE_COLORS = [
   "#fef2f2", "#fefce8", "#eef2ff", "#f7fee7", "#f0f9ff", "#fff1f2",
 ].map((color, i) => `var(--mermaid-node-${i + 1}, ${color})`);
 
-/** mermaid.initialize() options for the resolved light/dark theme. */
-export function mermaidConfig(resolved: string) {
-  const dark = resolved === "dark";
+/** Mermaid theme for the resolved light/dark mode. */
+export const mermaidTheme = (resolved: string) => (resolved === "dark" ? ("dark" as const) : ("default" as const));
+
+/** Colours that replace or mark mermaid's own. They fit one theme only: its text colours are part of the choice. */
+function themeColors(theme: string) {
+  // Mermaid's pure red leaves the label of a critical gantt task below 4.5:1.
+  if (theme === "dark") return { critBkgColor: "#b91c1c" };
+  if (theme === "default") return { critBkgColor: "#fca5a5", bkgColorArray: LIGHT_NODE_COLORS };
+  return {};
+}
+
+/**
+ * mermaid.initialize() options for the resolved light/dark mode. `chosenTheme`: the theme
+ * a diagram asks for in its source, when that is not ours.
+ */
+export function mermaidConfig(resolved: string, chosenTheme?: string) {
+  const theme = mermaidTheme(resolved);
   return {
     startOnLoad: false,
-    theme: dark ? ("dark" as const) : ("default" as const),
+    theme,
     suppressErrorRendering: true,
     // A diagram's `%%{init}%%` directive must not set CSS or fonts for the page
     // the SVG is put into. Array-unioned with mermaid's own default secure keys. See change: sanitize-untrusted-rendered-content.
@@ -29,9 +43,7 @@ export function mermaidConfig(resolved: string) {
     themeVariables: {
       fontFamily: FONT_FAMILY,
       fontSize: "16px",
-      // Mermaid's pure red leaves the label of a critical gantt task below 4.5:1.
-      critBkgColor: dark ? "#b91c1c" : "#fca5a5",
-      ...(dark ? {} : { bkgColorArray: LIGHT_NODE_COLORS }),
+      ...themeColors(chosenTheme ?? theme),
     },
     flowchart: { useMaxWidth: true },
     sequence: {

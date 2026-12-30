@@ -4083,11 +4083,11 @@ Fix: use the agent-browser CLI directly, dump output to a file (element.outerHTM
 Cross-refs:
 - ~/.pi/agent/pi-hermes-memory/failures.md
 
-## Why can't jsdom render mermaid (CSSStyleSheet not defined)?
+## Why did jsdom fail to render mermaid (CSSStyleSheet not defined)?
 
-jsdom cannot render mermaid 11.16 — CSSStyleSheet not defined.
+Mermaid 11.16 threw in jsdom — `CSSStyleSheet` not defined. Mermaid 13 (now used) renders in jsdom; no real browser needed for unit tests.
 
-- Real browser (agent-browser mockup server) is the only reliable harness for mermaid rendering.
+- Real-render tests: `packages/client/src/components/preview/__tests__/mermaid-real-render.test.ts` (real mermaid, no mock).
 
 Cross-refs:
 - ~/.pi/agent/pi-hermes-memory/failures.md

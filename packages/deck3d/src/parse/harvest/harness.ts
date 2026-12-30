@@ -144,6 +144,7 @@ function readEdges(model: FlowModel, gedges: Element[]): RawEdge[] {
   const byId = new Map(gedges.map((g) => [g.getAttribute("data-id"), g]));
   return model.edges.map((e) => {
     const label = labelText(e.text ?? "").trim();
+    // An invisible link (`~~~`) is not drawn: no element, so an empty path.
     const edge: RawEdge = {
       from: e.start,
       to: e.end,

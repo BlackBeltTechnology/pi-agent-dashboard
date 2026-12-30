@@ -20,7 +20,7 @@ import { copyText } from "../../lib/util/clipboard.js";
 import { CopyButton } from "../primitives/CopyButton.js";
 import { useThemeContext } from "../settings/ThemeProvider.js";
 import { MermaidApplyFix } from "./MermaidApplyFix.js";
-import { mermaidConfig } from "./mermaid-config.js";
+import { mermaidConfig, mermaidTheme } from "./mermaid-config.js";
 import { computeFitScale, VIEWPORT_HEIGHT_CSS } from "./mermaid-fit.js";
 import { ZoomControls } from "./ZoomControls.js";
 
@@ -191,10 +191,27 @@ function errorMessage(err: unknown): string {
 
 type MermaidApi = typeof import("mermaid").default;
 
-/** One render attempt: render → sanitize-to-DOM + colorize → final sanitize (last), then drop any error node mermaid left in the DOM. */
-async function renderOnce(mermaid: MermaidApi, id: string, code: string): Promise<string> {
+/**
+ * `mermaid.render`, with the colours of the theme the diagram asks for (`init` directive or
+ * front matter) instead of ours when it asks for another one. Runs inside one queued job, so
+ * no other render sees the temporary config.
+ */
+async function renderInOwnTheme(mermaid: MermaidApi, id: string, code: string, resolved: string) {
+  // The word is in the source of every diagram that sets a theme; the others skip the extra parse.
+  const theme = /theme/i.test(code) ? (await mermaid.prepare(code)).config.theme : undefined;
+  if (!theme || theme === mermaidTheme(resolved)) return mermaid.render(id, code);
+  mermaid.initialize(mermaidConfig(resolved, theme));
   try {
-    const result = await mermaid.render(id, code);
+    return await mermaid.render(id, code);
+  } finally {
+    mermaid.initialize(mermaidConfig(resolved));
+  }
+}
+
+/** One render attempt: render → sanitize-to-DOM + colorize → final sanitize (last), then drop any error node mermaid left in the DOM. */
+async function renderOnce(mermaid: MermaidApi, id: string, code: string, resolved: string): Promise<string> {
+  try {
+    const result = await renderInOwnTheme(mermaid, id, code, resolved);
     // Sanitize-to-DOM + colorize, then the final sanitize, once before
     // caching, so the cached SVG is the final injected markup. Colorize works
     // on the sanitized DOM (never a string parse of renderer output); the
@@ -215,6 +232,7 @@ async function renderRepaired(
   mermaid: MermaidApi,
   id: string,
   normalized: string,
+  resolved: string,
   original: string,
 ): Promise<MermaidOutcome> {
   try {
@@ -223,7 +241,7 @@ async function renderRepaired(
     const { repairMermaid } = await import("../../lib/preview/mermaid-repair.js");
     const repaired = repairMermaid(normalized);
     if (repaired.applied.length === 0) return { kind: "error", message: original };
-    const svg = await renderOnce(mermaid, `${id}-r`, repaired.code);
+    const svg = await renderOnce(mermaid, `${id}-r`, repaired.code, resolved);
     return { kind: "repaired", svg, code: repaired.code, applied: repaired.applied, error: original };
   } catch {
     return { kind: "error", message: original };
@@ -255,9 +273,9 @@ async function renderMermaid(id: string, code: string, resolved: string): Promis
       }
 
       try {
-        resolve({ kind: "ok", svg: await renderOnce(mermaid, id, normalized) });
+        resolve({ kind: "ok", svg: await renderOnce(mermaid, id, normalized, resolved) });
       } catch (err) {
-        resolve(await renderRepaired(mermaid, id, normalized, errorMessage(err)));
+        resolve(await renderRepaired(mermaid, id, normalized, resolved, errorMessage(err)));
       }
     });
   });

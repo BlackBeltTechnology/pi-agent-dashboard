@@ -15,6 +15,10 @@ The MermaidBlock component SHALL read the current dashboard theme via `useThemeC
 - **WHEN** the user switches the dashboard theme
 - **THEN** mermaid diagrams SHALL re-render with the updated theme
 
+#### Scenario: Diagram chooses its own mermaid theme
+- **WHEN** a diagram sets a mermaid `theme` in its source that differs from the dashboard's
+- **THEN** it SHALL be drawn with node colors that belong to that theme, and later diagrams SHALL keep the dashboard's
+
 #### Scenario: Labels are readable in every palette
 - **WHEN** a flowchart, sequence, class, state, ER, gantt, pie, mindmap, journey, git graph, timeline, quadrant, XY chart, requirement, block, kanban or C4 diagram is displayed in any palette, dark or light
 - **THEN** its node labels, edge labels, titles and axis texts, and the labels of critical gantt tasks, SHALL each reach 4.5:1 against the node fill, label box or viewport background behind them

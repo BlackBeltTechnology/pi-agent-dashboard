@@ -21,6 +21,7 @@ Sources: the `mermaid-diagram`, `client-untrusted-content-sanitization` and `cli
 | E7 | D6 one KaTeX copy | comparison of two paths | L1 | automated | `a^2+\sqrt{\frac{a}{b}}` and a 2×2 `pmatrix` | typeset through `rehypeKatex` and through `katex.renderToString` | both outputs use the same set of CSS class names |
 | E8 | D7 selected Monaco imports | EP over worker files | L1 | automated | `packages/client/dist/assets` after a build | list the worker files | editor, JSON, CSS and HTML workers exist; no `ts.worker-*` |
 | E9 | D5 arrow names, message ids stay; deck3d "Sequence converted" | decision table | L1 | automated | sequence diagram with a half arrow first, one message per mapped arrow (full, open, cross, point, bidirectional; solid and dotted), and a half arrow in the middle | `deck3d parse` | 10 messages `m0` to `m9` in source order with the kinds of the source; no half-arrow message. Same result before and after the bump |
+| E10 | "Diagram chooses its own mermaid theme" | decision table (mode × chosen theme) | L1 | automated | class and gantt sources with `theme` `dark`, `default` and `forest`, by `init` directive and by front matter; one that fails to parse | real `MermaidBlock` | no light pastel on a `dark` diagram; the critical red fits the chosen theme; the next diagram has our colours again, also after a failure |
 
 ### Frontend-quirk
 
@@ -62,9 +63,9 @@ The look itself is not a test row: the owner accepts it on the mockup (tasks 1.4
 ## Coverage summary
 
 - Requirements covered: the 3 deltas and design D2 to D7
-- Scenarios by class: edge 9 · perf 0 · frontend 3 · error 1
-- Scenarios by level: L1 10 · L3 2
-- Scenarios by disposition: automated 12 · manual-only 1
+- Scenarios by class: edge 10 · perf 0 · frontend 3 · error 1
+- Scenarios by level: L1 11 · L3 2
+- Scenarios by disposition: automated 13 · manual-only 1
 
 ## New infra needed
 

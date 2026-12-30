@@ -10,7 +10,7 @@ type Mode = (typeof MODES)[number];
 
 const SOURCES = {
   flowchart: 'flowchart TD\nA["one<br>two"] -->|yes| B(two)\nB --> C{three}',
-  class: "classDiagram\nAnimal <|-- Duck\nAnimal : +int age",
+  class: 'classDiagram\nAnimal <|-- Duck\nAnimal : +int age\nnote for Duck "swims"',
   state: "stateDiagram-v2\n[*] --> Still\nStill --> Moving",
   er: "erDiagram\nCUSTOMER ||--o{ ORDER : places\nCUSTOMER {\n  string id PK\n  string name\n}",
   sequence: "sequenceDiagram\nAlice->>Bob: Hello\nBob-->>Alice: Hi",
@@ -104,7 +104,7 @@ describe.each(MODES)("colorizeDefaultNodes on real %s output (#E3)", (mode) => {
   });
 
   it.each([
-    ["class", SOURCES.class, ["Animal", "Duck"]],
+    ["class", SOURCES.class, ["Animal", "Duck", "note0"]],
     ["state", SOURCES.state, ["Still", "Moving"]],
     ["er", SOURCES.er, ["CUSTOMER", "ORDER"]],
     ["requirement", "requirementDiagram\nrequirement r1 {\nid: 1\ntext: x\nrisk: high\nverifymethod: test\n}\nelement e1 {\ntype: sim\n}\ne1 - satisfies -> r1", ["r1", "e1"]],
