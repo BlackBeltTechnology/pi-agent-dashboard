@@ -289,7 +289,8 @@ export async function fitImageBlockForDisplay(block: ImageBlockInput): Promise<F
         });
       }
       for (const quality of QUALITY_LADDER) {
-        const buf = await img.getBuffer(JimpMime.jpeg, { quality });
+        // Full colour resolution: jimp 2 halves it below quality 90, which blurs coloured text.
+        const buf = await img.getBuffer(JimpMime.jpeg, { quality, chromaSubsampling: "4:4:4" });
         if (base64Length(buf.length) <= DISPLAY_MAX_BYTES) {
           return { data: buf.toString("base64"), mimeType: "image/jpeg", fitted: true };
         }
