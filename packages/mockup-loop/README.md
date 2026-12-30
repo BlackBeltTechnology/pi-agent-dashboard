@@ -110,8 +110,8 @@ tools' `system` param) to target a specific system. v1 presets:
 
 ### Dependency posture
 
-- **Bundled** (hard deps): `@axe-core/playwright` + `eslint-plugin-tailwindcss`
-  (shadcn L1). WCAG contrast math is inline (no extra dep).
+- **Bundled** (hard dep): `@axe-core/playwright`. Token lint (L1) and the WCAG
+  contrast check are built in (no extra dep).
 - **Optional** (shelled out only if installed, else skipped + noted):
   `hig-doctor`, `material3-mcp`, MUI/Fluent eslint plugins, `lumo`.
 - `score_mockup` uses Playwright if present — enable breakpoint capture with

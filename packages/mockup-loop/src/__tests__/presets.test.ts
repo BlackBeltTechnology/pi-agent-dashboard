@@ -177,4 +177,20 @@ describe("validate_mockup orchestrator", () => {
     const res = validateMockup({ preset: getPreset("shadcn")!, dir });
     expect(res.pass).toBe(false);
   });
+
+  // See change: upgrade-media-libs (test-plan #E6).
+  it("the shadcn token lint is built in and gates without an external linter", () => {
+    const dir = tmpdir("ml-validate-token-lint-");
+    fs.writeFileSync(path.join(dir, "index.html"), `<div style="color:#ff0000">bad</div>`);
+    const res = validateMockup({ preset: getPreset("shadcn")!, dir });
+    expect(res.gates.l1).toMatchObject({ status: "fail", gate: true, tool: "token-lint" });
+    expect(res.pass).toBe(false);
+
+    const manifest = JSON.parse(
+      fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    const dependencies = Object.keys(manifest.dependencies);
+    expect(dependencies).toContain("@axe-core/playwright");
+    expect(dependencies.filter((name) => name.includes("eslint"))).toEqual([]);
+  });
 });
