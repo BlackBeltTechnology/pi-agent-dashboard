@@ -36,6 +36,8 @@ export interface SkipWipeInput {
   storeMaxSeq: number;
   /** `lastEntryCount` + leaf the previous BRIDGE register reported. */
   bridgeLearned: { entryCount: number | undefined; leafEntryId: string | undefined };
+  /** `storeComplete(id)`: that register's replay arrived in full. */
+  storeComplete: boolean;
   fingerprint: HydrationFingerprint | undefined;
 }
 
@@ -45,6 +47,7 @@ export type SkipWipeReason =
   | "no-event-count"
   | "no-leaf"
   | "no-events"
+  | "incomplete-replay"
   | "no-match";
 
 export function validLeafEntryId(v: unknown): string | undefined {
@@ -59,8 +62,11 @@ export function decideSkipWipe(i: SkipWipeInput): { skip: boolean; reason: SkipW
   // Bridge-learned: the store was built by that bridge's own replay, so no
   // `liveTailOpen` / `storeMaxSeq` check applies (unlike the hydration arm below,
   // whose store holds fabricated closed-tail ends and can be touched afterwards).
+  // Count + leaf are what the bridge ANNOUNCED; a replay cut off after the register
+  // left a hole behind them, which only a wipe lets the next replay fill.
+  // See change: repair-incomplete-replay.
   if (i.bridgeLearned.entryCount === i.eventCount && i.bridgeLearned.leafEntryId === i.leafEntryId) {
-    return { skip: true, reason: "bridge-learned" };
+    return i.storeComplete ? { skip: true, reason: "bridge-learned" } : { skip: false, reason: "incomplete-replay" };
   }
   const fp = i.fingerprint;
   if (
@@ -102,11 +108,12 @@ interface HydrationState {
    */
   setBridgeLearned(sessionId: string, learned: { entryCount: number; leafEntryId: string | undefined }): void;
   getBridgeLearned(sessionId: string): { entryCount: number | undefined; leafEntryId: string | undefined };
+  /** The store holds the whole branch of the last register (its replay ended with `replay_complete`). */
+  storeComplete(sessionId: string): boolean;
   /**
-   * A register started a replay. Returns whether the store AND the plugins hold
-   * everything the previous one carried: it ended with `replay_complete` and the
-   * session was not unregistered since. `skip` = this register's skip-wipe decision.
-   * See change: negotiate-bridge-replay (D1).
+   * A register started a replay; `skip` = its skip-wipe decision. Returns whether the
+   * plugins, too, already saw everything the previous one carried: a completed
+   * replay and no unregister since. See change: negotiate-bridge-replay (D1).
    */
   beginReplay(sessionId: string, skip: { skip: boolean; reason: SkipWipeReason }): boolean;
   /** `replay_complete` arrived for the current register. */
@@ -125,8 +132,8 @@ function createHydrationState(): HydrationState {
   const fingerprints = new Map<string, HydrationFingerprint>();
   const bridgeLearned = new Map<string, { entryCount: number; leafEntryId: string | undefined }>();
   const generations = new Map<string, number>();
-  /** Per session: the running replay leaves a full store, and has it completed? */
-  const replays = new Map<string, { fills: boolean; complete: boolean }>();
+  /** Who holds the whole branch of the last register: the event store, and the plugins (they drop it on unregister). */
+  const replays = new Map<string, { store: boolean; plugins: boolean; /** No unregister since its register. */ current: boolean }>();
   // Globally unique values: a released-then-re-registered session can never
   // reuse a generation a still-running hydration captured.
   let counter = 0;
@@ -141,17 +148,19 @@ function createHydrationState(): HydrationState {
     clearFingerprint: (id) => { fingerprints.delete(id); },
     setBridgeLearned: (id, learned) => { bridgeLearned.set(id, learned); },
     getBridgeLearned: (id) => bridgeLearned.get(id) ?? { entryCount: undefined, leafEntryId: undefined },
+    storeComplete: (id) => replays.get(id)?.store === true,
     beginReplay: (id, { skip, reason }) => {
-      const prev = replays.get(id);
-      const held = prev?.fills === true && prev.complete;
-      // A skipped wipe drops the replayed events, so it cannot repair a store the
-      // previous replay left incomplete; a hydrated store came whole from disk.
-      replays.set(id, { fills: !skip || reason === "hydration-learned" || held, complete: false });
-      return held;
+      const pluginsHold = replays.get(id)?.plugins === true;
+      // A wipe is skipped only over a complete store, and this replay cannot harm it.
+      replays.set(id, { store: skip, plugins: reason === "bridge-learned" && pluginsHold, current: true });
+      return pluginsHold;
     },
     completeReplay: (id) => {
       const replay = replays.get(id);
-      if (replay) replay.complete = true;
+      if (!replay) return;
+      replay.store = true;
+      // After an unregister the plugins have dropped it: a late completion proves nothing for them.
+      if (replay.current) replay.plugins = true;
     },
     generation: (id) => generations.get(id) ?? 0,
     bumpRegister: (id) => {
@@ -162,7 +171,8 @@ function createHydrationState(): HydrationState {
     release: (id) => {
       fingerprints.delete(id);
       generations.delete(id);
-      replays.delete(id);
+      const replay = replays.get(id);
+      if (replay) replay.plugins = replay.current = false;
     },
     forget: (id) => {
       fingerprints.delete(id);
