@@ -26,7 +26,7 @@ The client's lazy render libraries are behind breaking releases (npm, checked 20
   - The owner accepted the exact tint, background and red on a mockup (2026-12-30).
   - Correct the colorization spec. It says only flowcharts and class diagrams are tinted, but state, ER, requirement, block and kanban diagrams are too. This stays. Mindmaps lose the tint and class-diagram notes gain it. (owner decision 2026-12-27)
   - Sanitizing stays as it is: DOMPurify still runs last and fails closed.
-- **Mermaid 13.0.0 in deck3d.** `mermaidAPI.getDiagramFromText` and `diagram.db` are gone. The harvest harness reads the public `prepare()` model and finds elements by `data-id`. Node, edge and message ids in `deck.json` do not change. Coordinates do. The look of the slides does not change: deck3d draws the nodes itself and keeps the old Mermaid sizes and curves.
+- **Mermaid 13.0.0 in deck3d.** `mermaidAPI.getDiagramFromText` and `diagram.db` are gone. The harvest harness reads the public `prepare()` model and finds elements by `data-id`. Node, edge and message ids in `deck.json` do not change. Coordinates do. The style of the slides does not change: deck3d draws the nodes itself and keeps the old Mermaid sizes and curves. Diagrams with a subgraph can get longer, and are then drawn smaller.
 - **AI repair error length.** Mermaid 13 errors quote the source line up to three times, so they can exceed the repair route's 2000-character limit. The client cuts the text to 2000 characters before sending. The reason comes first in the message, so it is kept.
 - **KaTeX 0.19.3 with one pnpm override.** `rehype-katex` 7.0.1 (the latest) still asks for `katex ^0.16.0`. Without the override, markdown math renders with class names the new stylesheet does not have. (owner decision 2026-12-27)
 - **Monaco 0.58.0 through its supported entry points.** The old `monaco-editor/esm/vs/...` worker paths no longer resolve. Importing the full package would also ship a 7 MB TypeScript worker, so `monaco-setup.ts` imports only the features and languages it needs.
@@ -57,7 +57,7 @@ None.
   - `packages/client/src/lib/api/mermaid-repair-api.ts`
   - `packages/deck3d/src/parse/harvest/{harness.ts,shapes.ts,locate.ts}` (`locate.ts` is new), `src/parse/derive.ts`, `src/cli.ts`, `fixtures/strategy-lab.json`
   - unit and E2E tests that assert Mermaid 11 markup, error text or Trusted Types calls
-- **Compatibility:** existing `deck.json` files keep working. Re-parsing a deck moves its diagram nodes slightly. Overrides still match, because ids are stable.
+- **Compatibility:** existing `deck.json` files keep working. Re-parsing a deck moves its diagram nodes, mostly slightly; with a subgraph the diagram can get clearly longer, and its labels may then need a smaller size. Overrides still match, because ids are stable.
 - **Migration:** none for users or stored data.
 - **Rollback:** each package bump is its own commit and can be reverted alone. Reverting the client Mermaid commit also brings the old look back.
 - **Related:** `bump-runtime-security-advisories` (blocker), `upgrade-build-toolchain` (same `vite.config.ts` chunking), `upgrade-media-libs` and `upgrade-three` (same deck3d manifest), `upgrade-server-libs` (DOMPurify on the server).

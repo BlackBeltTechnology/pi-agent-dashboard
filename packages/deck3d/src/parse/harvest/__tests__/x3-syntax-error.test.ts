@@ -27,8 +27,8 @@ describe.skipIf(!hasChromium)("harvest: syntax error in a supported type (X3)", 
     expect(r.status, r.stderr).not.toBe(0);
     expect(r.stderr).toContain(`"${SLIDE_ID}"`);
     // Mermaid's own parse error, not a generic wrapper message.
-    expect(r.stderr).toMatch(/Parse error on line \d+:/);
-    expect(r.stderr).toContain("Expecting");
+    expect(r.stderr).toMatch(/Error at line \d+, column \d+:/);
+    expect(r.stderr).toContain("Expected:");
     // A failed harvest must not leave a partial deck.json behind.
     expect(existsSync(join(dir, "out.json"))).toBe(false);
   }, 90_000);
