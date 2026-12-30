@@ -224,13 +224,13 @@ describe("a claim-handled stop expands the row (#E3/#E4)", () => {
 describe("claim expandWhenComplete seeds and settles expansion (F1)", () => {
   type Details = Record<string, unknown>;
 
-  function mountRow(claim: Partial<ClaimEntry>, p: { status: Status; details?: Details; images?: React.ComponentProps<typeof ToolCallStep>["images"]; toolCallId?: string }) {
+  function mountRow(claim: Partial<ClaimEntry>, p: { status: Status; details?: Details; images?: React.ComponentProps<typeof ToolCallStep>["images"]; toolCallId?: string; rememberedOpen?: boolean }) {
     const registry = createSlotRegistry();
     registry.addClaim({ pluginId: "p", priority: 100, slot: "tool-renderer", toolName: "AgentControl", Component: () => <div data-testid="plugin-renderer" />, ...claim });
     const tree = (q: { status: Status; details?: Details }) => (
       <PluginContextProvider registry={registry}>
         <ThemeProvider>
-          <ToolCallStep toolName="AgentControl" toolCallId={p.toolCallId ?? "tc-1"} status={q.status} images={p.images} toolDetails={q.details} context={{ sessionId: "s-1" } as ToolContext} />
+          <ToolCallStep toolName="AgentControl" toolCallId={p.toolCallId ?? "tc-1"} status={q.status} images={p.images} rememberedOpen={p.rememberedOpen} toolDetails={q.details} context={{ sessionId: "s-1" } as ToolContext} />
         </ThemeProvider>
       </PluginContextProvider>
     );
@@ -258,6 +258,27 @@ describe("claim expandWhenComplete seeds and settles expansion (F1)", () => {
     const { view, rerenderWith } = mountRow({ expandWhileRunning: true, expandWhenComplete: byFlag }, { status: "running" });
     rerenderWith({ status: "complete", details: { open: true } });
     expect(open(view.container)).toBe(true);
+  });
+
+  // Change: keep-last-tool-call-open. A remounted row gets the user's earlier choice as `rememberedOpen`.
+  it("a remembered toggle is kept across completion after a remount", () => {
+    const opened = mountRow({ expandWhenComplete: byFlag }, { status: "running", rememberedOpen: true });
+    opened.rerenderWith({ status: "complete", details: { open: false } });
+    expect(open(opened.view.container)).toBe(true);
+    cleanup();
+    const folded = mountRow({ expandWhenComplete: byFlag }, { status: "running", rememberedOpen: false });
+    folded.rerenderWith({ status: "complete", details: { open: true } });
+    expect(open(folded.view.container)).toBe(false);
+  });
+
+  it("a remembered fold wins over the claim's openers after a remount", () => {
+    const claim = { expandWhileRunning: true, expandWhenComplete: byFlag };
+    const running = mountRow(claim, { status: "running", rememberedOpen: false });
+    expect(open(running.view.container)).toBe(false);
+    running.rerenderWith({ status: "complete", details: { open: false } });
+    expect(open(running.view.container)).toBe(false);
+    cleanup();
+    expect(open(mountRow(claim, { status: "complete", details: { open: true }, rememberedOpen: false }).view.container)).toBe(false);
   });
 
   it("a user toggle while running is kept across completion", () => {

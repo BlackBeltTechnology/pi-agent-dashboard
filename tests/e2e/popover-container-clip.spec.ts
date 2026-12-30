@@ -107,7 +107,7 @@ test.describe("popover container clip", () => {
     // The View menu is mounted in the header now: it must stay inside the viewport.
     await expectWithinViewportX(popover, page);
     // A representative row label is fully rendered (proves no left truncation).
-    await expect(popover.getByText("Turn metadata", { exact: false })).toBeVisible();
+    await expect(popover.getByText("Turn info", { exact: true })).toBeVisible();
   });
 
   test("F6 ModelSelector — left-preserved when it fits, flips within pane when narrow", async ({ page }) => {

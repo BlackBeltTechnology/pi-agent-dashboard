@@ -9,12 +9,12 @@ import { ChatViewMenu } from "../chat/ChatViewMenu.js";
 afterEach(cleanup);
 
 describe("ChatViewMenu — change-summary axis", () => {
-  it("toggling the Per-turn change summary row emits setSessionDisplayPrefs", () => {
+  it("toggling Files (the per-turn change summary) emits setSessionDisplayPrefs", () => {
     const send = vi.fn();
     render(<ChatViewMenu sessionId="s1" send={send} currentOverride={undefined} />);
     fireEvent.click(screen.getByText("View"));
 
-    const row = screen.getByText("Per-turn change summary");
+    const row = screen.getByText("Files");
     fireEvent.click(row);
 
     expect(send).toHaveBeenCalledWith(

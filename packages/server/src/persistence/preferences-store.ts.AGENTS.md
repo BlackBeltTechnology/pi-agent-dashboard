@@ -24,3 +24,4 @@ Focus mode + accordion: `cardSections.focus` loaded through `sanitizeFocusProfil
 ## add-welcome-tutorial
 
 - `welcomeSeeded?: boolean` pref + `deps.welcomeDir`. On load, flag unset AND dir exists → append (realpath) to `pinnedDirectories` (skip if already pinned), set flag, dirty-persist. Independent of `pinSeeded`: existing installs get it once. Flag never reset by server → unpin permanent. Dir missing → flag stays unset, next boot retries. Written only when `true`.
+- Backfills `keepLastToolGroupOpen` / `openLastToolCall` to `false`; `setDisplayPrefs` base + merge carry both. See change: keep-last-tool-call-open.

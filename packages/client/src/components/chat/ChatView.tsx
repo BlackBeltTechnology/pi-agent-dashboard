@@ -5,6 +5,7 @@ import { useMediaQuery } from "@blackbelt-technology/pi-dashboard-client-utils/u
 import {
   isNotifyRowVisible,
   toolCallPrefKey,
+  toolGroupMode,
 } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import type { SteerEntryView } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { mdiAlertCircleOutline, mdiCheck, mdiChevronDown, mdiChevronUp, mdiClose, mdiCommentQuestionOutline, mdiContentCopy, mdiLanDisconnect, mdiLoading, mdiSourceFork, mdiTextBox } from "@mdi/js";
@@ -31,6 +32,7 @@ import type { ChatImage, ChatMessage, InteractiveUiRequest, SessionState } from 
 import { FollowGlide, planBottomPin } from "../../lib/chat/follow-glide.js";
 import { type BurstItem, groupToolBursts, type ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
 import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
+import { createToolOpenMemory, heldToolGroupId, type ToolOpenMemory } from "../../lib/chat/held-tool-group.js";
 import {
   HISTORY_GAP_ROW_ID,
   type HistoryGapState,
@@ -225,6 +227,12 @@ interface Props {
   historyStartedAt?: number;
   /** Retry = full re-request (`handleRefreshChat`). */
   onRetryHistory?: () => void;
+  /**
+   * The session's process has ended. A process that dies mid-turn never sends
+   * the event that leaves `streaming`, so the state alone cannot tell.
+   * See change: keep-last-tool-call-open (D2).
+   */
+  sessionEnded?: boolean;
   /**
    * Send the per-session display-prefs override. Optional — omit when the
    * menu should not render (e.g. archived/dataUnavailable views).
@@ -495,6 +503,20 @@ const EDITABLE_SELECTOR = 'input, textarea, [contenteditable]:not([contenteditab
 // Per-session scroll state, persisted across session switches
 const scrollStateMap = new Map<string, { anchorRowId: string | null; offset: number; nearBottom: boolean }>();
 
+// Per-session manual folds and row toggles: rows unmount when they leave the
+// virtualized window, and ChatView itself when a diff or preview replaces it.
+// See change: keep-last-tool-call-open (D3b).
+const toolOpenMemoryMap = new Map<string, ToolOpenMemory>();
+function toolOpenMemoryFor(sessionId: string | undefined): ToolOpenMemory | undefined {
+  if (!sessionId) return undefined;
+  let memory = toolOpenMemoryMap.get(sessionId);
+  if (!memory) {
+    memory = createToolOpenMemory();
+    toolOpenMemoryMap.set(sessionId, memory);
+  }
+  return memory;
+}
+
 export interface ChatViewHandle {
   scrollToTurn: (turnIndex: number) => void;
   /** Scroll to the row rendering a tool call (composer dock Show). No-op when the row is hidden. */
@@ -511,7 +533,7 @@ const RAIL_MIN_WIDTH = 480;
 const RAIL_MIN_HEIGHT = 240;
 const isRailGap = (gap: HistoryGapState | undefined) => !!gap && historyGapTerminus(gap) === null;
 
-const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, promptRail, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory }, ref) {
+const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, promptRail, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory, sessionEnded }, ref) {
   // On screen = full-rate streaming for this session (route view and `ui:chat-view`).
   // See change: reduce-live-stream-bandwidth (D5).
   useEffect(() => (sessionId ? registerVisibleTranscript(sessionId) : undefined), [sessionId]);
@@ -1248,6 +1270,15 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     // See change: collapse-and-order-notify-rows (D3).
     return collapseRepeatedNotifies(rows);
   }, [groupedMessages, isRowVisible, frozenTailText, state.streamingText]);
+  // Keep last: derived from state on every render, never latched, so a row that
+  // unmounts or a session switch cannot lose it. See change: keep-last-tool-call-open (D2).
+  const heldGroupId =
+    toolGroupMode(prefs) === "keep" && state.status === "streaming" && !sessionEnded
+      ? heldToolGroupId(displayRows, state.messages, state.runId, (name) => {
+          const key = toolCallPrefKey(name, getClaimDisplayCategory(name, slotRegistry));
+          return key === null || isToolCallKindVisible(prefs.toolCalls, key, slotRegistry);
+        })
+      : undefined;
   // Precompute each row's aggregate rendered text length ONCE per displayRows
   // rebuild (task 2.1), so `estimateSize` stays O(1) per scroll pass and never
   // walks content blocks. Feeds the content-aware estimate (Decision 1).
@@ -2519,7 +2550,18 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
         // head churn cannot bleed one burst's state into another (finding 3).
         if ((item as ToolBurstGroupData).type === "burst") {
           const burst = item as ToolBurstGroupData;
-          return <ToolBurstGroup key={burst.id} burst={burst} toolContext={toolContext} onAbort={onAbort} onForceKill={onForceKill} />;
+          return (
+            <ToolBurstGroup
+              key={burst.id}
+              burst={burst}
+              toolContext={toolContext}
+              onAbort={onAbort}
+              onForceKill={onForceKill}
+              held={burst.id === heldGroupId}
+              runId={state.runId}
+              openMemory={toolOpenMemoryFor(sessionId)}
+            />
+          );
         }
         // Bare semantic ×N group (sub-threshold burst that still folded a poll).
         if ((item as ToolCallGroup).type === "group") {

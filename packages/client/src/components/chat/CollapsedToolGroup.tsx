@@ -25,7 +25,7 @@ interface Props {
 export function CollapsedToolGroup({ group, toolContext }: Props) {
   const [expanded, setExpanded] = useState(false);
   const isMobile = useMobile();
-  const prefs = useDisplayPrefs();
+  const prefs = useDisplayPrefs(toolContext.sessionId);
   // The enabled claim supplies a plugin tool's summary and display category; the version re-renders on late claims.
   useSlotClaimsVersion();
   const registry = useSlotRegistryOrNull();

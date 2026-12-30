@@ -9,13 +9,15 @@ import { publishSessionEvents, UiPrimitiveProvider, useUiPrimitive } from "@blac
 import { PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { __resetSessionEventsStoreForTests } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
-import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { DISPLAY_PRESETS } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
+import type { DashboardEvent, DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedProviders } from "../../../chat-embed/EmbedProviders.js";
 import { addInteractiveRequest, createInitialState, reduceEvent, type SessionState } from "../../chat/event-reducer.js";
 import { LiveSessionStatesProvider } from "../../session/LiveSessionStatesContext.js";
 import { visibleTranscriptIds } from "../../session/visible-transcripts.js";
+import { DisplayPrefsProvider } from "../../state/DisplayPrefsContext.js";
 import { createHostPrimitiveRegistry } from "../host-primitives.js";
 
 beforeAll(() => {
@@ -188,6 +190,49 @@ describe("ui:chat-view", () => {
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("half a thought");
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
     });
+  });
+
+  // Change: keep-last-tool-call-open (test-plan #F26). A process that dies mid-turn leaves the state
+  // "streaming"; only the session record says it ended, so this host must pass that on.
+  it("Keep last: the held tool group folds when the session dies during the turn", async () => {
+    let ts = 100;
+    const state = (
+      [
+        ["agent_start", {}],
+        ["message_start", { message: { role: "user", content: [{ type: "text", text: "go" }] } }],
+        ["tool_execution_start", { toolCallId: "c1", toolName: "read", args: { path: "/a" } }],
+        ["tool_execution_end", { toolCallId: "c1", toolName: "read", result: "ok", isError: false }],
+      ] as const
+    ).reduce(
+      (s, [eventType, data]) => reduceEvent(s, { eventType, timestamp: ts++, data } as unknown as DashboardEvent, { isLive: true }),
+      createInitialState(),
+    );
+    expect(state.status).toBe("streaming");
+    const prefs = {
+      global: { ...DISPLAY_PRESETS.standard, keepLastToolGroupOpen: true },
+      getSessionOverride: () => undefined,
+    };
+    const registry = createHostPrimitiveRegistry();
+    const live = { states: new Map([["s1", state]]), respondToUi: vi.fn() };
+    const ui = (status: DashboardSession["status"]) => (
+      <UiPrimitiveProvider value={registry}>
+        <EmbedProviders apiBase="">
+          <DisplayPrefsProvider value={prefs}>
+            <PluginContextProvider sessions={[{ id: "s1", status } as DashboardSession]}>
+              <LiveSessionStatesProvider value={live}>
+                <Plugin />
+              </LiveSessionStatesProvider>
+            </PluginContextProvider>
+          </DisplayPrefsProvider>
+        </EmbedProviders>
+      </UiPrimitiveProvider>
+    );
+    const view = render(ui("streaming"));
+    await screen.findByTestId("tool-burst-group");
+    expect(screen.queryByTestId("tool-burst-body")).not.toBeNull();
+    view.rerender(ui("ended"));
+    expect(screen.getByTestId("tool-burst-group")).toBeTruthy();
+    expect(screen.queryByTestId("tool-burst-body")).toBeNull();
   });
 
   /** @structural-pin the primitive must never mount a second UiPrimitiveProvider (spec: self-providing primitive) */

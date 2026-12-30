@@ -1,13 +1,12 @@
 /**
- * The ⚙ View popover's first NON-boolean row: the 4-stop `notifyMinLevel`
- * selector. It must reuse the existing override plumbing (same patch/clear
- * callbacks) rather than a parallel path, and it must not copy the ~26px
- * sibling row height.
+ * The ⚙ View popover's 4-stop `notifyMinLevel` picker. It must reuse the
+ * existing override plumbing (same patch/clear callbacks) rather than a
+ * parallel path, and give phones a 44px target.
  *
  * Covers test-plan #F6, #F7.
- * See change: gate-notify-rows-by-level.
+ * See change: gate-notify-rows-by-level, keep-last-tool-call-open (select → picker).
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DISPLAY_PRESETS } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { ChatViewMenu } from "../chat/ChatViewMenu.js";
@@ -36,48 +35,29 @@ function openMenu(currentOverride: Record<string, unknown> | undefined = undefin
   return { send, ...utils };
 }
 
-function notifySelect(): HTMLSelectElement {
-  const el = document.querySelector<HTMLSelectElement>('select[data-testid="notify-min-level"]');
-  if (!el) throw new Error("notifyMinLevel select not found in the popover");
-  return el;
-}
+const stops = () => within(screen.getByRole("radiogroup", { name: "Notifications" })).getAllByRole("radio");
+const selected = () => stops().filter((r) => r.getAttribute("aria-checked") === "true").map((r) => r.textContent);
+const pick = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
 describe("ChatViewMenu — notifyMinLevel row", () => {
-  it("renders a 4-stop selector, not a checkbox", () => {
+  it("renders a 4-stop picker in ladder order, not a checkbox", () => {
     openMenu();
-    const select = notifySelect();
-    expect(Array.from(select.options).map((o) => o.value)).toEqual([
-      "all",
-      "success",
-      "warnings",
-      "errors",
-    ]);
+    expect(stops().map((r) => r.textContent)).toEqual(["All", "Outcomes", "Problems", "Failures"]);
   });
 
   it("shows the current effective value", () => {
     openMenu({ notifyMinLevel: "warnings" });
-    expect(notifySelect().value).toBe("warnings");
+    expect(selected()).toEqual(["Problems"]);
   });
 
   // The server deliberately round-trips arbitrary floors (validation lives in
   // the predicate, not the store), so the control must display the EFFECTIVE
-  // floor rather than a value matching no <option>.
-  //
-  // CAVEAT, deliberately recorded: jsdom resolves a controlled <select> whose
-  // value matches no option to the FIRST option, which here IS "all" — so this
-  // assertion cannot fail while "all" leads NOTIFY_MIN_LEVELS, and it must not
-  // be read as proof of normalization. The teeth live in the direct
-  // `normalizeNotifyMinLevel` unit tests in packages/shared. What this DOES
-  // pin is the honest invariant: the rendered selection is always a real
-  // option. See CodeRabbit, PR #453.
+  // floor rather than no selection at all.
   it.each([["critical"], ["oops"], [""], ["toString"], ["warning"]])(
     "renders a real option (never a blank selection) for stored floor %p",
     (stored) => {
       openMenu({ notifyMinLevel: stored });
-      const select = notifySelect();
-      expect(Array.from(select.options).map((o) => o.value)).toContain(select.value);
-      expect(select.selectedIndex).toBeGreaterThanOrEqual(0);
-      expect(select.value).toBe("all");
+      expect(selected()).toEqual(["All"]);
     },
   );
 
@@ -85,7 +65,7 @@ describe("ChatViewMenu — notifyMinLevel row", () => {
   // SAME patch path the boolean rows use.
   it("emits setSessionDisplayPrefs through the shared patch path", () => {
     const { send } = openMenu();
-    fireEvent.change(notifySelect(), { target: { value: "errors" } });
+    pick("Failures");
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "setSessionDisplayPrefs",
@@ -100,7 +80,7 @@ describe("ChatViewMenu — notifyMinLevel row", () => {
   it("records an explicit override even when the value equals global", () => {
     // Global default is "all"; selecting "all" must still emit an override.
     const { send } = openMenu();
-    fireEvent.change(notifySelect(), { target: { value: "all" } });
+    pick("All");
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         override: expect.objectContaining({ notifyMinLevel: "all" }),
@@ -111,7 +91,7 @@ describe("ChatViewMenu — notifyMinLevel row", () => {
   // 2.28 / #F6 — it accumulates with, rather than replacing, other overrides.
   it("preserves sibling overrides when patched", () => {
     const { send } = openMenu({ reasoning: true });
-    fireEvent.change(notifySelect(), { target: { value: "warnings" } });
+    pick("Problems");
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         override: expect.objectContaining({ reasoning: true, notifyMinLevel: "warnings" }),
@@ -131,23 +111,15 @@ describe("ChatViewMenu — notifyMinLevel row", () => {
   // 2.28 / #F6 — the override marker is generic over key type.
   it("marks the row as overridden when it differs from global", () => {
     openMenu({ notifyMinLevel: "errors" });
-    const row = notifySelect().closest("label, div");
-    expect(row?.getAttribute("data-overridden")).toBe("true");
+    expect(screen.getByTestId("notify-min-level").getAttribute("data-overridden")).toBe("true");
   });
 
-  // 2.29 / #F7 — 44px hit area, matching ThinkingLevelSelector.
-  it("lands at a 44px minimum hit area, not the ~26px sibling pattern", () => {
+  // 2.29 / #F7 — 44px hit area on phones only, for the segments and the cells alike.
+  it("gives phones a 44px minimum hit area and keeps desktop controls compact", () => {
     openMenu();
-    const row = notifySelect().closest("[data-testid='notify-min-level-row']");
-    expect(row).toBeTruthy();
-    expect(row?.className).toContain("min-h-[44px]");
-  });
-
-  // 2.29 / #F7 — scope discipline: the pre-existing rows are NOT restyled here.
-  it("leaves the sibling boolean rows untouched", () => {
-    openMenu();
-    const label = screen.getByText("Reasoning blocks").closest("label");
-    // Desktop rows keep their ~26px rhythm; only phones get the 44px tap target.
-    expect(label?.className).not.toMatch(/(^| )min-h-\[44px\]/);
+    for (const el of [...stops(), screen.getByText("Show").closest("label") as HTMLElement]) {
+      expect(el.className).toMatch(/(^| )max-sm:min-h-\[44px\]/);
+      expect(el.className).not.toMatch(/(^| )min-h-\[44px\]/);
+    }
   });
 });

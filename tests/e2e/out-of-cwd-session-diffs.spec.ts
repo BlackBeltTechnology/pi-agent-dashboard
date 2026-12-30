@@ -42,8 +42,8 @@ test.describe("out-of-cwd session diffs", () => {
     const card = await spawnFreshGitSession(page);
     await card.click();
 
-    await setViewPref(page, /Per-turn change summary/, true);
-    await setViewPref(page, /Show out-of-workspace diffs/, false);
+    await setViewPref(page, /^Files$/, true);
+    await setViewPref(page, /^Outside$/, false);
 
     await sendPrompt(page, "[[faux:tool-write-out-of-cwd]] write the mockup");
 
@@ -60,7 +60,7 @@ test.describe("out-of-cwd session diffs", () => {
     ).toHaveCount(0);
 
     // F2 — pref ON: the row appears and opens a payload-rendered diff tab.
-    await setViewPref(page, /Show out-of-workspace diffs/, true);
+    await setViewPref(page, /^Outside$/, true);
     const row = page.getByTestId("change-summary-block").getByText(/index\.html/).first();
     await expect(row).toBeVisible({ timeout: 10_000 });
     await row.click();

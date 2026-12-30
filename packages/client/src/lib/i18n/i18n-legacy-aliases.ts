@@ -283,7 +283,6 @@ export const LEGACY_ALIASES: Record<string, string> = {
   "auto.jitter_seconds_0_60": "settings.jitterSeconds060",
   "auto.jump_to_spec": "openspec.jumpToSpec",
   "auto.keep_reasoning_open_until_turn_ends": "session.keepReasoningOpenUntilTurnEnds",
-  "auto.keep_tool_groups_collapsed": "common.keepToolGroupsCollapsed",
   "auto.key": "common.key",
   "auto.key_label": "common.keyLabel",
   "auto.label": "common.label",

@@ -212,6 +212,17 @@ interface Props {
    * See change: add-fluid-chat-motion (D2).
    */
   enterSuppressed?: boolean;
+  /**
+   * Show the body because this is the group's newest finished call
+   * (`openLastToolCall`). Never touches the row's own `expanded` state, so when
+   * a later call takes over, the row returns to its default.
+   * See change: keep-last-tool-call-open (D3).
+   */
+  openByDefault?: boolean;
+  /** The user's last choice for this row, from before it left the virtualized window. */
+  rememberedOpen?: boolean;
+  /** Reports each header click with the state it chose. */
+  onUserToggle?: (open: boolean) => void;
 }
 
 const statusIcons: Record<string, ReactNode> = {
@@ -222,7 +233,7 @@ const statusIcons: Record<string, ReactNode> = {
   elided: <Icon path={mdiMinusCircleOutline} size={0.55} />,
 };
 
-export function ToolCallStep({ toolName, toolCallId, args, status, result, images, context, startedAt, duration, toolDetails, showResultBody = true, hideStatusIcon = false, onAbort, onForceKill, stopController, nested, nestedComplete, enterSuppressed = false }: Props) {
+export function ToolCallStep({ toolName, toolCallId, args, status, result, images, context, startedAt, duration, toolDetails, showResultBody = true, hideStatusIcon = false, onAbort, onForceKill, stopController, nested, nestedComplete, enterSuppressed = false, openByDefault = false, rememberedOpen, onUserToggle }: Props) {
   const isMobile = useMobile();
   // Live-arrival entry + in-instance completion cue (both inert unless ChatView
   // supplies a ChatMotionContext). See change: add-fluid-chat-motion.
@@ -279,9 +290,14 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
   // running→complete transition below) unless the user toggled it. See change: add-agent-control-renderer (D3).
   const hasExpandWhenComplete = typeof pluginClaim?.expandWhenComplete === "function";
   const opensWhenComplete = status === "complete" && claimExpandWhenComplete(pluginClaim, toolName, toolDetails, context.session);
-  const [expanded, setExpanded] = useState(hasImages || expandsWhileRunning || (isAskUser && !isFailedAskUser) || toolName === "canvas" || opensWhenComplete);
-  // Set only by the header click: the claim-stop expand is not a user toggle.
-  const userToggled = React.useRef(false);
+  // A remembered fold beats the claim's openers, as it did before the remount.
+  const claimOpens = rememberedOpen !== false && (expandsWhileRunning || opensWhenComplete);
+  const [expanded, setExpanded] = useState(hasImages || claimOpens || (isAskUser && !isFailedAskUser) || toolName === "canvas" || rememberedOpen === true);
+  // A header click folded the row: blocks `openByDefault` only, never the later openers below.
+  const [dismissed, setDismissed] = useState(rememberedOpen === false);
+  const shown = expanded || (openByDefault && !dismissed);
+  // Set only by the header click (also one from before a remount): the claim-stop expand is not a user toggle.
+  const userToggled = React.useRef(rememberedOpen !== undefined);
   // Hook always called (rules of hooks); inactive when a burst controller is supplied.
   const ownStop = useToolStopState({ active: status === "running" && !stopController, onAbort, onForceKill });
   const stop = withClaimStop(stopController ?? ownStop, pluginClaim, toolName, { sessionId: context.sessionId, toolCallId, toolDetails }, () => setExpanded(true));
@@ -359,7 +375,9 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
         type="button"
         onClick={() => {
           userToggled.current = true;
-          setExpanded(!expanded);
+          setExpanded(!shown);
+          setDismissed(shown);
+          onUserToggle?.(!shown);
         }}
         title={getSummary(toolName, args, claimSource)}
         className={`flex-1 min-w-0 flex items-center gap-1.5 text-xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] text-left ${isMobile ? "min-h-[44px] py-2" : ""}`}
@@ -444,7 +462,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
           </span>
         )}
         <span className="ml-auto text-[var(--text-muted)] inline-flex">
-          <Icon path={expanded ? mdiChevronDown : mdiChevronRight} size={0.6} />
+          <Icon path={shown ? mdiChevronDown : mdiChevronRight} size={0.6} />
         </span>
       </button>
       {status === "running" && <ToolStopControl controller={stop} testIdPrefix="tool" idleLabel={stopLabel} />}
@@ -452,7 +470,7 @@ export function ToolCallStep({ toolName, toolCallId, args, status, result, image
       {((nested && nested.length > 0) || nestedComplete === false) && (
         <NestedToolCallList rootId={toolCallId} nested={nested ?? []} complete={nestedComplete} sessionId={context.sessionId} />
       )}
-      {expanded && showResultBody && (
+      {shown && showResultBody && (
         <div className={`mt-1 ml-4 p-2 bg-[var(--bg-secondary)] rounded-xl shadow-md border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] overflow-x-auto${completionCue ? ` ${CHAT_ENTER_CLASS}` : ""}`}>
           <ErrorBoundary>
             {PluginComponent && pluginClaim ? (

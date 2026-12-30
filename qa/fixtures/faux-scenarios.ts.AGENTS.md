@@ -70,3 +70,5 @@ See change: add-agent-teams-openspec — Adds `agent-teams-openspec-ship-<1..4>`
 Adds `spike-bloat` scenario: `spike_bloat` tool call → `spike bloat done` reply (tool `qa/fixtures/spike-bloat.ext.ts`). See change: bound-bridge-event-payloads (test-plan #F3).
 
 extract-roles-from-core (#A30): adds `subagent-explore-alias-fast` (one foreground `Agent` Explore child with `model:"@fast"`, then tail `SUBAGENT_ALIAS_FAST_TAIL` = "alias subagent turn complete"); driven by `tests/e2e/role-aware-model-refs.spec.ts`.
+
+`tool-then-slow-text`: one finished bash call (`KEEP_LAST_OUTPUT` = `keep-last-42`, computed), then ~10 s of text between `KEEP_LAST_TEXT_HEAD` / `KEEP_LAST_TEXT_TAIL` in the same turn (L3 F23). See change: keep-last-tool-call-open.
