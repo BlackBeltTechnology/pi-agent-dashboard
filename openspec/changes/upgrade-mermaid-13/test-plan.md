@@ -2,7 +2,7 @@
 
 Stage: design   Generated: 2026-12-27
 
-Sources: the `mermaid-diagram`, `client-untrusted-content-sanitization` and `client-trusted-types` deltas, and design D2 to D7. Rows cover only what this upgrade can break. E3, E4 and F2 describe tint variant A and the `--bg-tertiary` viewport (design D2, D3). If the owner accepts something else on the mockup, task 1.5 changes these rows first.
+Sources: the `mermaid-diagram`, `client-untrusted-content-sanitization` and `client-trusted-types` deltas, and design D2 to D7. Rows cover only what this upgrade can break. E3, E4 and F2 describe tint variant A, the `--bg-tertiary` viewport and the adjusted red of critical gantt tasks, as accepted on the mockup (design D2, D3).
 
 ---
 
@@ -27,7 +27,7 @@ Sources: the `mermaid-diagram`, `client-untrusted-content-sanitization` and `cli
 | id | requirement | technique | level | disposition | input | trigger | expected observable (invariant) |
 |----|-------------|-----------|-------|-------------|-------|---------|---------------------------------|
 | F1 | D7 editor languages and workers | EP over languages, Trusted Types `enforce` | L3 | automated | seeded `.ts`, `.json`, `.css` and `.html` files | open each in the editor pane | at least 2 token classes per file; `json.worker` and `css.worker` start; no page error, no Trusted Types violation |
-| F2 | "Labels are readable in every palette" | EP over 9 palettes × 2 modes × 17 diagram types | L3 | automated | the 13 gallery diagrams plus requirement, block, kanban and C4; a control with white text across a dark and a white area | open in each palette and mode; compare each SVG text colour with the pixels painted under its glyphs, worst case | every text has a contrast of at least 4.5:1 and has glyph pixels; the control is below 4.5:1 |
+| F2 | "Labels are readable in every palette" | EP over 9 palettes × 2 modes × 17 diagram types | L3 | automated | the 13 gallery diagrams plus requirement, block, kanban, C4 and a gantt with a `crit` task; a control with white text across a dark and a white area | open in each palette and mode; compare each SVG text colour with the pixels painted under its glyphs, worst case | every text has a contrast of at least 4.5:1 and has glyph pixels; the control is below 4.5:1 |
 | M1 | Risks: 36 small files, shadows, CSS relative colours on older browsers | real device | — | manual-only | chat with flowchart, sequence, class and ER diagrams | open through a tunnel on a phone (oldest iOS available from 18 on), empty cache, Safari and Chrome; zoom one diagram | [judgment: nothing missing, wait and zooming are acceptable — needs a real phone and network] |
 
 ### Error-handling

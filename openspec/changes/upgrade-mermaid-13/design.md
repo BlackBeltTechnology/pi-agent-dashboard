@@ -92,17 +92,18 @@ All three are plain JavaScript under MIT, with no native code. Mermaid needs Nod
 - Rejected: stop at 12.4.1, and a separate change for Mermaid. 12.4.1 is the fallback if 13 shows a blocking bug. It would mean the old look.
 - Accepted losses (owner decision 2026-12-27): block HTML and images in labels, `fa:` icons, `$$` math, the hand-drawn look and the ELK layout. Rejected: adding the plugins now.
 
-### D2 — Adopt the new default look, unchanged (owner decision 2026-12-27)
+### D2 — Adopt the new default look, unchanged but for one red (owner decision 2026-12-27)
 
 - `theme` stays `"dark"` for dark and `"default"` for light. In Mermaid 13 these names are the new designs.
 - We set no curve, node width, wrapping or line width. Mermaid's rounded connectors, 120 px minimum node width, 2 px lines and offset shadows apply. `htmlLabels` goes away; fonts, `useMaxWidth` and `secure` stay.
 - The light config passes Mermaid's own 12 node pastels as `themeVariables.bkgColorArray`, each written as `var(--mermaid-node-N, <pastel>)`. We never define these variables, so the colours do not change. The wrapper marks the fill as Mermaid's own, so the colorizer can tell it from an author colour (D3). A test compares the output with and without the list, so a new Mermaid version with other pastels fails it.
-- The viewport background changes from `--bg-surface` to `--bg-tertiary`. This lifts the lowest text contrast from 3.50 to 5.64 (table above). It is one class in `MermaidBlock.tsx`, and part of what the owner approves in the mockup.
+- `themeVariables.critBkgColor` is `#b91c1c` in dark and `#fca5a5` in light. Mermaid's pure red leaves the label of a critical gantt task at 3.32 (dark) and 3.86 (light) in every palette; these reds give 5.37 and 8.13. (found while building the mockup, owner decision 2026-12-30)
+- The viewport background changes from `--bg-surface` to `--bg-tertiary`. This lifts the lowest text contrast from 3.50 to 5.64 (table above); on the 17 mock sources, with the adjusted red, from 2.95 to 4.70. It is one class in `MermaidBlock.tsx`, and part of what the owner approves in the mockup.
 - We keep the new `maxEdges` default (5,000, was 500). The text limit stays at 50,000 characters. A flowchart with 4,900 edges takes about 0.2 s with the new look; version 11 needs 0.3 s for 484 edges.
 - The owner approves the result on a mockup (tasks group 1) before any look-dependent code. If the accepted mockup differs from D2 or D3, the artifacts change first.
 - Rejected: `classic` / `classic-dark` with version 11's sizes, which keeps today's look. It was the draft's recommendation.
 
-### D3 — Tint on top of the new themes (tinted types: owner decision 2026-12-27; recipe: approved in the mockup)
+### D3 — Tint on top of the new themes (tinted types: owner decision 2026-12-27; recipe: variant A, accepted in the mockup on 2026-12-30)
 
 **Which nodes.** Only `g.node` in flowchart, class, state, ER, requirement, block and kanban diagrams, chosen by the SVG's `aria-roledescription`. This is the set version 11 tints today, without mindmap. A list is needed because C4 shapes now have `var(…)` fills and would become tinted; version 11 leaves them alone.
 
@@ -111,11 +112,11 @@ All three are plain JavaScript under MIT, with no native code. Mermaid needs Nod
 - Notes in class diagrams are now `g.node`, so they get the tint, as state notes already do.
 - Rejected: following the old spec (only flowchart and class), a special rule that tints mindmaps too, and comparing fills with the list of pastels, which would tint an author colour that equals one.
 
-**How.** The mockup shows three variants. A is recommended and is what the spec and the tasks describe:
+**How.** The mockup showed three variants. The owner chose A:
 
 | variant | fill | border and dividers | text |
 |---|---|---|---|
-| A (recommended) | `color-mix(in srgb, var(--accent-X) 12%, <Mermaid's fill>)` | `var(--accent-X)` | Mermaid's |
+| A (accepted) | `color-mix(in srgb, var(--accent-X) 12%, <Mermaid's fill>)` | `var(--accent-X)` | Mermaid's |
 | B | Mermaid's | `var(--accent-X)` | Mermaid's |
 | C (today's recipe) | accent at 8% alpha over the viewport | accent at 85% | `--text-primary` |
 
@@ -200,4 +201,4 @@ A copy of the D3 recipe lives in the mock folder; because it uses CSS variables,
 
 ## Open Questions
 
-The owner answered D1, D2, the tinted types of D3, D6 and the lost diagram features on 2026-12-27. Open until the mockup is accepted (task 1.4): the tint variant of D3 and the viewport background of D2.
+None. The owner answered D1, D2, the tinted types of D3, D6 and the lost diagram features on 2026-12-27, and the tint variant, the viewport background and the critical-task red on 2026-12-30.

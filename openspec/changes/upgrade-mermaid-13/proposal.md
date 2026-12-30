@@ -22,7 +22,8 @@ The client's lazy render libraries are behind breaking releases (npm, checked 20
   - Adopt Mermaid 13's new default look in light and dark: solid cards with offset shadows, 2 px lines, rounded connectors, and its own indigo and pastel colours. (owner decision 2026-12-27) Every existing diagram looks different after this change.
   - Keep our accent tint on top of it. Each node without an author colour gets one of the theme's six accents, mixed into Mermaid's solid fill instead of a transparent wash, and Mermaid's text colour stays.
   - Darken or lighten the diagram viewport one step (`--bg-surface` to `--bg-tertiary`), so diagram text reaches 4.5:1 in all 18 palette and mode pairs. In Solarized it does not reach that on today's background.
-  - The owner approves the exact tint and background on a mockup before this part is built.
+  - Critical gantt tasks get a darker (dark mode) or lighter (light mode) red than Mermaid's, whose label contrast is too low.
+  - The owner accepted the exact tint, background and red on a mockup (2026-12-30).
   - Correct the colorization spec. It says only flowcharts and class diagrams are tinted, but state, ER, requirement, block and kanban diagrams are too. This stays. Mindmaps lose the tint and class-diagram notes gain it. (owner decision 2026-12-27)
   - Sanitizing stays as it is: DOMPurify still runs last and fails closed.
 - **Mermaid 13.0.0 in deck3d.** `mermaidAPI.getDiagramFromText` and `diagram.db` are gone. The harvest harness reads the public `prepare()` model and finds elements by `data-id`. Node, edge and message ids in `deck.json` do not change. Coordinates do. The look of the slides does not change: deck3d draws the nodes itself and keeps the old Mermaid sizes and curves.
@@ -61,7 +62,7 @@ None.
 - **Rollback:** each package bump is its own commit and can be reverted alone. Reverting the client Mermaid commit also brings the old look back.
 - **Related:** `bump-runtime-security-advisories` (blocker), `upgrade-build-toolchain` (same `vite.config.ts` chunking), `upgrade-media-libs` and `upgrade-three` (same deck3d manifest), `upgrade-server-libs` (DOMPurify on the server).
 - Docs: `packages/docs-site/src/content/docs/chat/rich-rendering.mdx` (what diagram labels can contain, and the look and layout that are ignored). No `screens` or `catalog` entry: no recorded frame shows a Mermaid diagram, and the catalog line does not name these features. The `docs/architecture.md` version note is developer documentation (via DocScribe).
-- Mockup: openspec/changes/upgrade-mermaid-13/mockups/2026-12-27-mermaid-13-look (in this change; not built yet: task group 1 builds it, and the client Mermaid work waits until the owner accepts it)
+- Mockup: openspec/changes/upgrade-mermaid-13/mockups/2026-12-27-mermaid-13-look (in this change; accepted by the owner on 2026-12-30)
 
 ## Discipline Skills
 
