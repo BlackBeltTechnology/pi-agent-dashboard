@@ -337,6 +337,7 @@ function piRangeSurfaces(manifests) {
  * `[]` when conforming.
  * See change: update-pi-core-1-0-adopt-apis (test-plan #E2, #E3).
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat walk over manifests and fields; each branch is one offending range shape.
 export function checkPiRangeShapes(manifests, floor) {
   const failures = [];
   for (const { path: rel, pkg } of manifests ?? []) {
@@ -477,6 +478,7 @@ export function checkOpenspecFloorConsistency(serverPkg, extensionPkg) {
  * of mutating tracked files or spawning the CLI.
  * See change: fix-pi-install-node26-and-omit-dev-build (task 4.7).
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat rule walk; each branch is one failure kind.
 export function collectFailures({ repoRoot = REPO_ROOT } = {}) {
   const failures = [];
 
@@ -490,7 +492,7 @@ export function collectFailures({ repoRoot = REPO_ROOT } = {}) {
     continue;
   }
   const bucket = pkg[rule.kind];
-  if (!bucket || !bucket[rule.dep]) {
+  if (!bucket?.[rule.dep]) {
     failures.push(
       `Missing: ${rule.pkgPath} → ${rule.kind}.${rule.dep}\n  Why: ${rule.evidence}`,
     );
@@ -570,7 +572,7 @@ function main() {
     console.error("verify-release-deps.mjs: pre-release dependency gate FAILED");
     console.error("");
     for (const f of failures) {
-      console.error("  ✗ " + f.replace(/\n/g, "\n    "));
+      console.error(`  ✗ ${f.replace(/\n/g, "\n    ")}`);
       console.error("");
     }
     console.error(

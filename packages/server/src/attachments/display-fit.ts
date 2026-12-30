@@ -125,6 +125,7 @@ export interface ImageDimensions {
  * treat `null` as "refuse", never as "probably fine": an unbounded decode is
  * the thing being prevented.
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: header decision table; each branch is one image format or a refusal.
 export function readImageDimensions(bytes: Buffer): ImageDimensions | null {
   // PNG: 8-byte signature, then an IHDR chunk whose width/height are the two
   // uint32s at offsets 16 and 20.
@@ -214,6 +215,7 @@ export function readImageDimensions(bytes: Buffer): ImageDimensions | null {
  * already within the bound — an image is never upscaled, and a small image is
  * never re-encoded, so no quality is lost for the common case.
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: linear guards, then the two-step budget ladder; splitting would scatter one flow.
 export async function fitImageBlockForDisplay(block: ImageBlockInput): Promise<FitResult> {
   const unchanged: FitResult = { data: block.data, mimeType: block.mimeType, fitted: false };
   // Defence in depth: ingest already refuses to hand us an unfittable mime
