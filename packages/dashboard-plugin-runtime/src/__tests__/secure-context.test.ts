@@ -64,6 +64,33 @@ describe("copyText", () => {
     await expect(copyText("x")).resolves.toBe(true);
   });
 
+  it("falls back when writeText never settles", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(() => new Promise<void>(() => {})) } });
+      const exec = stubExec(() => true);
+      const result = copyText("x");
+      await vi.advanceTimersByTimeAsync(499);
+      expect(exec).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(result).resolves.toBe(true);
+      expect(exec).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no timer behind once writeText settles", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(async () => {}) } });
+      await copyText("x");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("E6: false when execCommand returns false", async () => {
     noClipboard();
     stubExec(() => false);

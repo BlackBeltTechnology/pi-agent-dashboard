@@ -1,4 +1,4 @@
-import { mdiCheck, mdiContentCopy } from "@mdi/js";
+import { mdiAlertCircleOutline, mdiCheck, mdiContentCopy } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
@@ -13,6 +13,8 @@ function iconPath(btn: HTMLElement): string | null {
 function renderButton(getText: () => string = () => "hello") {
   return render(<CopyButton getText={getText} icon={<Icon path={mdiContentCopy} size={0.6} />} title="Copy" />);
 }
+
+const FAILED_TITLE = "Copy failed — select and copy manually.";
 
 describe("CopyButton", () => {
   let writeTextMock: ReturnType<typeof vi.fn>;
@@ -114,8 +116,8 @@ describe("CopyButton", () => {
     expect(iconPath(screen.getByTitle("Copy"))).toBe(mdiCheck);
   });
 
-  // X2 — every copy path fails: silent, and no false ✓.
-  it("fails silently when execCommand returns false", async () => {
+  // X2 — every copy path fails: a visible failed state (never a false ✓), then back to idle.
+  it("shows the failed state when execCommand returns false, then reverts", async () => {
     writeTextMock.mockRejectedValue(new Error("not allowed"));
     Object.assign(document, { execCommand: vi.fn(() => false) });
 
@@ -125,8 +127,28 @@ describe("CopyButton", () => {
       fireEvent.click(screen.getByTitle("Copy"));
     });
 
-    expect(iconPath(screen.getByTitle("Copy"))).toBe(mdiContentCopy);
+    const failed = screen.getByTitle(FAILED_TITLE);
+    expect(iconPath(failed)).toBe(mdiAlertCircleOutline);
+    expect(failed.getAttribute("aria-label")).toBe(FAILED_TITLE);
     expect(document.querySelector("textarea")).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(iconPath(screen.getByTitle("Copy"))).toBe(mdiContentCopy);
+  });
+
+  it("shows the failed state when getText throws", async () => {
+    renderButton(() => {
+      throw new Error("boom");
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTitle("Copy"));
+    });
+
+    expect(iconPath(screen.getByTitle(FAILED_TITLE))).toBe(mdiAlertCircleOutline);
+    expect(writeTextMock).not.toHaveBeenCalled();
   });
 
   // Teardown race: the 1500 ms revert is a REAL timer in every suite that
@@ -147,6 +169,19 @@ describe("CopyButton", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("starts no revert timer when unmounted while the copy is pending", async () => {
+    let settle = () => {};
+    writeTextMock.mockReturnValue(new Promise<void>((resolve) => { settle = resolve; }));
+    const view = renderButton();
+    await act(async () => {
+      fireEvent.click(screen.getByTitle("Copy"));
+    });
+
+    view.unmount();
+    await act(async () => settle());
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   // Rapid re-click must not leave the first timer orphaned either.
   it("keeps a single revert timer across repeated clicks", async () => {
     renderButton();
@@ -161,7 +196,7 @@ describe("CopyButton", () => {
     expect(vi.getTimerCount()).toBe(1);
   });
 
-  it("fails silently when neither path is available", async () => {
+  it("shows the failed state when neither path is available", async () => {
     Object.assign(navigator, { clipboard: undefined });
     Reflect.deleteProperty(document, "execCommand");
 
@@ -172,7 +207,7 @@ describe("CopyButton", () => {
       fireEvent.click(screen.getByTitle("Copy"));
     });
 
-    expect(iconPath(screen.getByTitle("Copy"))).toBe(mdiContentCopy);
+    expect(iconPath(screen.getByTitle(FAILED_TITLE))).toBe(mdiAlertCircleOutline);
     expect(document.querySelector("textarea")).toBeNull();
   });
 });

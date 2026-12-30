@@ -141,6 +141,7 @@
   "common.copyAsSkillCommand": "Copy as /skill: command",
   "common.copyAsTsv": "Copy as TSV",
   "common.copyCode": "Copy code",
+  "common.copyFailed": "Copy failed — select and copy manually.",
   "session.copyErrorMessage": "Copy error message",
   "status.copyErrorToClipboard": "Copy error to clipboard",
   "common.core": "Core",

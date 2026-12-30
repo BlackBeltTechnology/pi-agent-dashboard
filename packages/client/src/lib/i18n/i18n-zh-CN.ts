@@ -532,6 +532,7 @@ export const zhCNCatalog: Record<string, string> = {
   "common.copyAsSkillCommand": "复制为 /skill: 命令",
   "common.copyAsTsv": "复制为 TSV",
   "common.copyCode": "复制代码",
+  "common.copyFailed": "复制失败，请选中后手动复制。",
   "common.core": "核心",
   "common.couldnTExtractAYoutubeVideo": "无法从以下内容提取 YouTube 视频 id：",
   "common.couldnTLoadDiff": "无法加载差异:",

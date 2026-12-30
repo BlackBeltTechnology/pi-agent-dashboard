@@ -1064,6 +1064,7 @@ export const huCatalog: Record<string, string> = {
   "common.copyAsSkillCommand": "Másolás /skill: parancsként",
   "common.copyAsTsv": "Másolás TSV-ként",
   "common.copyCode": "Kód másolása",
+  "common.copyFailed": "A másolás nem sikerült. Jelöld ki, és másold ki kézzel.",
   "common.core": "Mag",
   "common.corsBlocked": "CORS által blokkolva",
   "common.couldnTExtractAYoutubeVideo": "Nem sikerült YouTube-videóazonosítót kinyerni innen:",
