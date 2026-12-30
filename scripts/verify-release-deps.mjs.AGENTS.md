@@ -11,3 +11,5 @@ openspec floor is now 1.14.3 and the node-pty floor beta.15 (the CLI JSON change
 `@napi-rs/keyring` rule (server `dependencies`, `minVersion` 2.1.2): the OS-keychain binding that holds the credential data key; 2.1.1 → `Stale pin`, absent → `Missing`. The Electron bundle step separately asserts the platform package version equals it (`assert-keyring-bundle.mjs`). Test `scripts/__tests__/verify-release-deps-keyring-floor.test.mjs` (E87). See change: encrypt-credentials-at-rest.
 
 `checkRemoteSpecs(manifests)` (called by `collectFailures` over `piManifests`): fails any NON-private manifest dependency spec npm 12 refuses by default (`allow-remote=none`/`allow-git=none`) — `http(s):`, `git:`/`git+…`, `github:`/`gitlab:`/`bitbucket:`/`gist:`, bare `user/repo[#ref]`; registry ranges, `npm:`, `workspace:`/`file:`/`link:`/`catalog:` pass. Tests in `dependency-declarations.test.mjs`. See change: fix-npm12-remote-tarball-install.
+
+`amaro` evidence text: 1.4 MB (v2). See change: upgrade-media-libs.
