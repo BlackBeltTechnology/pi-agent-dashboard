@@ -5,17 +5,35 @@
  *
  * Registers an in-memory PRESET target for `127.0.0.1:<port>` (never persisted,
  * never the agent-announced host), mints a restricted capability, and fetches
- * the capability root with a hard 3000 ms timeout. The `/live/` namespace needs
- * a capability for any browser-originated request, so the probe cannot use the
- * bare `/live/<id>/` path.
+ * the declared path under the capability prefix with a hard 3000 ms timeout.
+ * The `/live/` namespace needs a capability for any browser-originated request,
+ * so the probe cannot use the bare `/live/<id>/` path. A mockup server that
+ * 404s outside `/<token>/` is still running when the declared path answers.
  */
+import { validateAddressPath } from "@blackbelt-technology/pi-dashboard-shared/live-server.js";
 import { getApiBase } from "../api/api-context.js";
 import { classifyServerProbe, type ServerProbeOutcome } from "./canvas-gate.js";
 
 /** Client timeout for the on-tap probe (S31 threshold). */
 const PROBE_TIMEOUT_MS = 3000;
 
-export async function probeLoopbackServer(port: number, sessionId?: string): Promise<ServerProbeOutcome> {
+/**
+ * Turn a declared chip/card path into the capability-relative suffix (no
+ * leading slash). Empty, `/`, or an invalid path keeps the root probe so a
+ * bare `:<port>` declare still works.
+ */
+function probeDeepPath(path?: string): string {
+  if (path == null) return "";
+  const trimmed = path.trim();
+  if (trimmed === "" || trimmed === "/") return "";
+  const raw = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  const checked = validateAddressPath(raw);
+  if (!checked.ok) return "";
+  const hash = checked.path.indexOf("#");
+  return hash >= 0 ? checked.path.slice(0, hash) : checked.path;
+}
+
+export async function probeLoopbackServer(port: number, sessionId?: string, path?: string): Promise<ServerProbeOutcome> {
   // On-tap only: the live-server API module stays off the cold landing.
   const { mintLiveCapability, startLiveServer } = await import("../api/live-server-api.js");
   const started = await startLiveServer({ host: "127.0.0.1", port, addedBy: "preset", sessionId });
@@ -30,7 +48,8 @@ export async function probeLoopbackServer(port: number, sessionId?: string): Pro
     controller.abort();
   }, PROBE_TIMEOUT_MS);
   try {
-    const res = await fetch(`${getApiBase()}${cap.path}`, { signal: controller.signal });
+    // negotiate:false keeps the same-origin legacy capability path (`/?k=` is not used here).
+    const res = await fetch(`${getApiBase()}${cap.path}${probeDeepPath(path)}`, { signal: controller.signal });
     ok = res.ok;
   } catch {
     // AbortError (timeout) or a network error (refused) — classified below.
