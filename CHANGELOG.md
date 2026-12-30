@@ -22,6 +22,12 @@ see [`docs/release-process.md`](docs/release-process.md).
 - The flows plugin no longer exports `FlowGraph`, `computeLayout` and `flowStateToGraphSteps` from its client entry; nothing in this repository used them there (upgrade-build-toolchain).
 - The mock site accepts Vite 6.4.6+, 7.3.8+ and 8.4+; Vite 8.0 to 8.3 are refused on the network, and `@vitejs/plugin-react` 6 is supported (upgrade-build-toolchain).
 
+- **Faster image fitting** (upgrade-media-libs): `jimp` 2 fits a large photo in less than half the time, in the dashboard server and in `@blackbelt-technology/pi-image-fit-extension`. JPEGs keep full colour resolution, so coloured text in screenshots stays sharp.
+- **Speaker identification on Windows arm64** and on older macOS and Linux versions (upgrade-media-libs): `@blackbelt-technology/pi-dashboard-video-transcription` uses `sherpa-onnx-node` 2. Stored voiceprints and cached models stay valid. The expected size of the speaker model matches the file that upstream replaced on 2026-11-19.
+- `@blackbelt-technology/pi-dashboard-deck3d` uses `opentype.js` 2; decks look the same (upgrade-media-libs).
+- `@blackbelt-technology/pi-dashboard-shared` uses `amaro` 2, 1.4 MB instead of 7.6 MB (upgrade-media-libs).
+- `@blackbelt-technology/frontend-mockup-loop` no longer installs `eslint-plugin-tailwindcss`, which nothing loaded; `validate_mockup` reports the shadcn L1 tool as `token-lint` (upgrade-media-libs).
+
 ### Fixed
 
 - **Missing messages after a dropped connection** (repair-incomplete-replay): when a connection was lost while a session was sending its history, the dashboard could keep the partial history. The next reconnect now replaces it.
