@@ -1,8 +1,8 @@
 /**
  * PDF preview using `pdfjs-dist`. Imported via dynamic `import()` so the
  * library lives in a separate Vite chunk (NOT in the main bundle). Renders the
- * document through pdfjs's own `PDFViewer` component (`pdfjs-dist/web/
- * pdf_viewer.mjs`): virtualized continuous scroll, a text layer (selection +
+ * document through pdfjs's own `PDFViewer` component (`pdfjs-dist/
+ * legacy/web/pdf_viewer.mjs`): virtualized continuous scroll, a text layer (selection +
  * ctrl-F find), and link handling — no hand-rolled paging. The pdfjs worker is
  * bundled by Vite as a separate static asset via `?url` import — no manual copy
  * step. See change: render-file-previews. See change: pdf-preview-continuous-scroll.
@@ -26,13 +26,16 @@ interface Props {
 
 // Lazy single-load of pdfjs. The dynamic import keeps it out of the main
 // bundle (Vite splits dynamic imports automatically).
-async function loadPdfJs(): Promise<typeof import("pdfjs-dist")> {
-  const mod = await import("pdfjs-dist");
+//
+// `legacy/` build on purpose, for all four imports: the modern 6.x build needs iOS Safari 26.2.
+// See change: upgrade-pdfjs-6.
+async function loadPdfJs(): Promise<typeof import("pdfjs-dist/legacy/build/pdf.mjs")> {
+  const mod = await import("pdfjs-dist/legacy/build/pdf.mjs");
   // Lazily resolve the worker URL via Vite's `?url` query, which emits the
   // worker as a hashed static asset and returns its served URL. Idempotent
   // — first call sets it; subsequent calls overwrite with the same value.
   // @ts-ignore — Vite `?url` import resolves to a string at build time.
-  const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  const workerUrl = (await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")).default;
   mod.GlobalWorkerOptions.workerSrc = workerUrl;
   return mod;
 }
@@ -42,23 +45,23 @@ async function loadPdfJs(): Promise<typeof import("pdfjs-dist")> {
 // statically by the editor-pane viewer-registry, so a top-level `import` of
 // these would leak pdfjs into the main entry (breaks the §160 lazy guarantee).
 // See change: pdf-preview-continuous-scroll.
-async function loadViewer(): Promise<typeof import("pdfjs-dist/web/pdf_viewer.mjs")> {
+async function loadViewer(): Promise<typeof import("pdfjs-dist/legacy/web/pdf_viewer.mjs")> {
   const [mod] = await Promise.all([
-    import("pdfjs-dist/web/pdf_viewer.mjs"),
-    import("pdfjs-dist/web/pdf_viewer.css"),
+    import("pdfjs-dist/legacy/web/pdf_viewer.mjs"),
+    import("pdfjs-dist/legacy/web/pdf_viewer.css"),
   ]);
   return mod;
 }
 
 type ViewerHandle = {
-  doc: import("pdfjs-dist").PDFDocumentProxy;
-  viewer: import("pdfjs-dist/web/pdf_viewer.mjs").PDFViewer;
+  doc: import("pdfjs-dist/legacy/build/pdf.mjs").PDFDocumentProxy;
+  viewer: import("pdfjs-dist/legacy/web/pdf_viewer.mjs").PDFViewer;
 };
 
 /** Release a viewer handle: detach the document from the viewer, then destroy it. */
 function destroyViewer(handle: ViewerHandle): void {
   handle.viewer.setDocument(null as never);
-  handle.doc.destroy();
+  handle.doc.loadingTask.destroy();
 }
 
 /** Load the document and construct the pdfjs `PDFViewer` bound to `container`. */
@@ -69,11 +72,22 @@ async function mountViewer(container: HTMLDivElement, url: string): Promise<View
   // ALWAYS opted out of the access-grant dialog, whatever the provenance: pdf.js
   // loads one document with several ranged requests and Allow once admits one
   // (design D2). A refusal is diagnosed and asked about from the notice.
-  const doc = await pdfjs.getDocument({ url, httpHeaders: { ...GRANT_OPT_OUT_HEADERS } }).promise;
+  const dataUrl = `${import.meta.env.BASE_URL}assets/pdfjs-${pdfjs.version}/`;
+  const doc = await pdfjs.getDocument({
+    url,
+    httpHeaders: { ...GRANT_OPT_OUT_HEADERS },
+    // Emitted by `pdfjs-assets-plugin.ts`. Without the decoders scanned pages are blank; without the
+    // character maps CJK text with non-embedded fonts is.
+    wasmUrl: `${dataUrl}wasm/`,
+    cMapUrl: `${dataUrl}cmaps/`,
+    // `true` would also compile the ICC colour module: one strict-CSP violation per PDF with ICC colours.
+    useWorkerFetch: false,
+  }).promise;
   const eventBus = new EventBus();
   const linkService = new PDFLinkService({ eventBus });
   // Enable the text layer (textLayerMode 2) → text selection + ctrl-F find.
-  const viewer = new PDFViewer({ container, eventBus, linkService, textLayerMode: 2 });
+  // `enableAutoLinking: false`: never turn plain-text addresses of an untrusted document into links.
+  const viewer = new PDFViewer({ container, eventBus, linkService, textLayerMode: 2, enableAutoLinking: false });
   linkService.setViewer(viewer);
   viewer.setDocument(doc);
   linkService.setDocument(doc, null);
@@ -95,6 +109,7 @@ function PdfPreview({ target, srcUrl }: Props) {
   // Construct the pdfjs `PDFViewer` once per document load; tear it down on
   // unmount / target change. If the effect is torn down before the async mount
   // resolves, the late handle is destroyed instead of being adopted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the load after a granted denial.
   useEffect(() => {
     let cancelled = false;
     let handle: ViewerHandle | null = null;

@@ -1286,6 +1286,10 @@ mark.markdown-search-highlight-active {
    viewer while pages keep their authored (light) colour. Overrides pdf_viewer.css's
    default light gutter. See change: pdf-preview-continuous-scroll. */
 .pdfViewerContainer { background: var(--bg-canvas); }
+/* pdf_viewer.css (6.x) sets `:root { color-scheme: light dark }` and stays loaded after the first
+   PDF; without this rule native controls of the whole dashboard would follow the OS scheme.
+   See change: upgrade-pdfjs-6. */
+html:root { color-scheme: normal; }
 
 /* ── Replay-in-flight indicator: reduced motion ───────────────
    The spinner is a Tailwind `animate-spin` utility on an <Icon> SVG, so the

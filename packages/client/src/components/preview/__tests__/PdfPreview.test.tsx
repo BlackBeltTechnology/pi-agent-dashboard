@@ -13,7 +13,7 @@ vi.mock("../../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
 const pdfViewerCalls: { options: Record<string, unknown> }[] = [];
 const setDocumentCalls: unknown[] = [];
 
-vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => {
+vi.mock("pdfjs-dist/legacy/web/pdf_viewer.mjs", () => {
   class EventBus {}
   class PDFLinkService {
     setViewer = vi.fn();
@@ -29,12 +29,14 @@ vi.mock("pdfjs-dist/web/pdf_viewer.mjs", () => {
 });
 
 // Worker `?url` import → a plain string; never loads a real worker.
-vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
+vi.mock("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
 
+// pdf.js 6 has no `doc.destroy()`; the mock must not offer it either.
 const destroy = vi.fn();
-const getDocument = vi.fn(() => ({ promise: Promise.resolve({ numPages: 3, destroy }) }));
+const getDocument = vi.fn(() => ({ promise: Promise.resolve({ numPages: 3, loadingTask: { destroy } }) }));
 
-vi.mock("pdfjs-dist", () => ({
+vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
+  version: "9.9.9",
   getDocument,
   GlobalWorkerOptions: { workerSrc: "" },
 }));
@@ -78,6 +80,19 @@ describe("PdfPreview", () => {
     // textLayerMode 2 = enabled → selection + ctrl-F find.
     expect(pdfViewerCalls[0].options.textLayerMode).toBe(2);
     expect(pdfViewerCalls[0].options.container).toBeTruthy();
+  });
+
+  it("pdf.js options: versioned decoder URL, main-thread fetches, inert document content (upgrade-pdfjs-6 #E3)", async () => {
+    render(<PdfPreview target={target} />);
+    await waitFor(() => expect(pdfViewerCalls.length).toBe(1));
+    const params = (getDocument.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
+    expect(params.wasmUrl).toBe("/assets/pdfjs-9.9.9/wasm/");
+    // Character maps for CJK text without embedded fonts (#E4).
+    expect(params.cMapUrl).toBe("/assets/pdfjs-9.9.9/cmaps/");
+    expect(params.useWorkerFetch).toBe(false);
+    expect(params.useWasm).not.toBe(false);
+    expect(pdfViewerCalls[0].options.enableAutoLinking).toBe(false);
+    expect(pdfViewerCalls[0].options.scriptingManager).toBeUndefined();
   });
 
   it("surfaces a load failure via the error state", async () => {
