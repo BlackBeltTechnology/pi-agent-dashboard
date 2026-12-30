@@ -15,9 +15,9 @@
 
 - [x] 3.1 Run `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs` and `openspec --version` (stale nested copies); verify all succeed
 - [x] 3.2 Run the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify it is green. Result: not green locally in one run. Two runs on an overloaded machine had 3 and 10 failures, none in files this change touches; the only repeat offenders are `fs.watch` timing tests, and `automation-watcher.test.ts` fails the same way on unchanged `develop` (`fseventsd` at 127% CPU). `test:real-process` passed. The PR's CI run is the clean-machine check
-- [ ] 3.3 Run the `review-code` discipline over the diff before commit; verify every finding is fixed or recorded
+- [x] 3.3 Run the `review-code` discipline over the diff before commit; verify every finding is fixed or recorded
 
 ## 4. Docs
 
-- [ ] 4.1 Update the `acp-connection.ts` row in `packages/server/src/acp-bridge/AGENTS.md` and add a row for `__tests__/lockfile-advisory-floors.test.ts` in `packages/shared/src/AGENTS.md`, both with `See change: upgrade-ai-sdks`. If the second file is still near its 30,000-byte cap, promote one large row to a sidecar first; verify `node scripts/dox-byte-gate.mjs` passes
-- [ ] 4.2 Delegated to DocScribe: update `docs/pnpm-workspace.yaml.AGENTS.md` for the overrides removed in 2.3 and add the pnpm behaviour from design.md (a stale optional peer stays in the lockfile until an override on that package forces it out); verify the row names each removed override and `See change: upgrade-ai-sdks`
+- [x] 4.1 Update the `acp-connection.ts` row in `packages/server/src/acp-bridge/AGENTS.md` and add a row for `__tests__/lockfile-advisory-floors.test.ts` in `packages/shared/src/AGENTS.md`, both with `See change: upgrade-ai-sdks`. If the second file is still near its 30,000-byte cap, promote one large row to a sidecar first; verify `node scripts/dox-byte-gate.mjs` passes
+- [x] 4.2 Delegated to DocScribe: update `docs/pnpm-workspace.yaml.AGENTS.md` for the overrides removed in 2.3 and add the pnpm behaviour from design.md (a stale optional peer stays in the lockfile until an override on that package forces it out); verify the row names each removed override and `See change: upgrade-ai-sdks`

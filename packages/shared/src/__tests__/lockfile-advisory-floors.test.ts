@@ -39,7 +39,7 @@ function resolvedCopies(lockfileText: string): string[] {
 /** Resolved copies below the floor of their own major. */
 function vulnerableCopies(lockfileText: string): string[] {
   return resolvedCopies(lockfileText).filter((copy) => {
-    const at = copy.lastIndexOf("@");
+    const at = copy.indexOf("@", 1); // a git URL may hold a second `@`
     const name = copy.slice(0, at);
     if (!Object.hasOwn(FLOORS, name)) return false;
     const version = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(copy.slice(at + 1));
@@ -62,6 +62,7 @@ describe("#E1 lockfile advisory floors", () => {
     "@modelcontextprotocol/sdk@1.32.0-beta.1",
     "body-parser@2.3.0",
     "proxy-addr@2.0.7",
+    "body-parser@git+ssh://git@github.com/expressjs/body-parser.git#0123abc",
   ])("reports %s by package and version", (copy) => {
     expect(vulnerableCopies(lockfileWith("yaml@2.8.1", copy))).toEqual([copy]);
   });
