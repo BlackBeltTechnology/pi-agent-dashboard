@@ -1931,6 +1931,7 @@ export function wireEvents(deps: EventWiringDeps): void {
         hasEvents: eventStore.hasEvents(sessionId),
         storeMaxSeq: eventStore.getMaxSeq(sessionId),
         bridgeLearned: hydration.getBridgeLearned(sessionId),
+        storeComplete: hydration.storeComplete(sessionId),
         fingerprint: hydration.getFingerprint(sessionId),
       });
       const canSkipWipe = skipDecision.skip;

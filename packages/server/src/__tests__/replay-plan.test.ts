@@ -152,25 +152,54 @@ describe("replay plan", () => {
     expect(await (await bridge()).register(extra)).toBe("full");
   });
 
-  it("answers `full` when the last replay was cut off, also after a further register kept its store", async () => {
-    const cut = await bridge();
-    await cut.register();
-    cut.replay();
-    await vi.waitFor(() => expect(stored().length).toBeGreaterThan(0), { timeout: 10_000 });
-    await cut.close();
+  /** A bridge that dies after `n` replayed events, before `replay_complete`. */
+  async function cutOffAfter(n: number) {
+    const b = await bridge();
+    await b.register();
+    for (const m of replayEntriesAsEvents(SID, entries as any).slice(0, n)) b.send({ ...m, replay: true });
+    await vi.waitFor(() => expect(stored()).toHaveLength(n), { timeout: 10_000 });
+    await b.close();
+  }
+  const types = () => stored().map((e: any) => (e.event ?? e).eventType);
+  const wipes = () => log.mock.calls.filter((c: unknown[]) => String(c[0]).startsWith(`[replay] register ${SID} skipWipe=false`)).length;
 
-    const second = await bridge();
-    expect(await second.register()).toBe("full");
-    second.replay(); // dropped: the server kept the incomplete store
-    await second.complete();
-    await second.close();
-    expect(await (await bridge()).register()).toBe("full");
+  // See change: repair-incomplete-replay.
+  it("a replay that was cut off is replaced by the next one, not kept", async () => {
+    await cutOffAfter(1);
+    const again = await bridge();
+    expect(await again.register()).toBe("full");
+    again.replay();
+    await again.complete();
+    await again.close();
+    expect(types()).toEqual(replayEntriesAsEvents(SID, entries as any).map((m) => m.event.eventType));
+    expect(await (await bridge()).register()).toBe("none");
+  });
+
+  it("a cut-off replay over a complete store does not cause a wipe", async () => {
+    await replayedOnce();
+    const cut = await bridge();
+    await cut.register({ awaitsReplayPlan: false });
+    await cut.close(); // before replay_complete; the server ignored this replay anyway
+    const before = wipes();
+    expect(await (await bridge()).register()).toBe("none");
+    expect(wipes()).toBe(before);
   });
 
   it("answers `full` after the session was unregistered: plugins dropped their state", async () => {
     await replayedOnce();
     server.sessionManager.unregister(SID);
-    expect(await (await bridge()).register()).toBe("full");
+    const before = wipes();
+    const cut = await bridge();
+    expect(await cut.register()).toBe("full");
+    await cut.close();
+    // Still `full` when that replay was cut off: plugins have not seen all of it.
+    const again = await bridge();
+    expect(await again.register()).toBe("full");
+    await again.complete();
+    await again.close();
+    expect(await (await bridge()).register()).toBe("none");
+    // The stored history was complete all along: browsers get no reset.
+    expect(wipes()).toBe(before);
   });
 
   it("sends no plan to a bridge that did not ask", async () => {

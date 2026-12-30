@@ -1,0 +1,5 @@
+blocked_by:
+  - change: negotiate-bridge-replay
+    reason: "uses its per-session replay record (storeComplete / beginReplay)"
+not_blocked_by: []
+related: []
