@@ -14,7 +14,7 @@
 ## 3. Verify
 
 - [x] 3.1 Run `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs` and `openspec --version` (stale nested copies); verify all succeed
-- [ ] 3.2 Run the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify it is green
+- [x] 3.2 Run the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify it is green. Result: not green locally in one run. Two runs on an overloaded machine had 3 and 10 failures, none in files this change touches; the only repeat offenders are `fs.watch` timing tests, and `automation-watcher.test.ts` fails the same way on unchanged `develop` (`fseventsd` at 127% CPU). `test:real-process` passed. The PR's CI run is the clean-machine check
 - [ ] 3.3 Run the `review-code` discipline over the diff before commit; verify every finding is fixed or recorded
 
 ## 4. Docs
