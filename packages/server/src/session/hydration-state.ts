@@ -133,7 +133,7 @@ function createHydrationState(): HydrationState {
   const bridgeLearned = new Map<string, { entryCount: number; leafEntryId: string | undefined }>();
   const generations = new Map<string, number>();
   /** Who holds the whole branch of the last register: the event store, and the plugins (they drop it on unregister). */
-  const replays = new Map<string, { store: boolean; plugins: boolean }>();
+  const replays = new Map<string, { store: boolean; plugins: boolean; /** No unregister since its register. */ current: boolean }>();
   // Globally unique values: a released-then-re-registered session can never
   // reuse a generation a still-running hydration captured.
   let counter = 0;
@@ -152,11 +152,15 @@ function createHydrationState(): HydrationState {
     beginReplay: (id, { skip, reason }) => {
       const pluginsHold = replays.get(id)?.plugins === true;
       // A wipe is skipped only over a complete store, and this replay cannot harm it.
-      replays.set(id, { store: skip, plugins: reason === "bridge-learned" && pluginsHold });
+      replays.set(id, { store: skip, plugins: reason === "bridge-learned" && pluginsHold, current: true });
       return pluginsHold;
     },
     completeReplay: (id) => {
-      if (replays.has(id)) replays.set(id, { store: true, plugins: true });
+      const replay = replays.get(id);
+      if (!replay) return;
+      replay.store = true;
+      // After an unregister the plugins have dropped it: a late completion proves nothing for them.
+      if (replay.current) replay.plugins = true;
     },
     generation: (id) => generations.get(id) ?? 0,
     bumpRegister: (id) => {
@@ -168,7 +172,7 @@ function createHydrationState(): HydrationState {
       fingerprints.delete(id);
       generations.delete(id);
       const replay = replays.get(id);
-      if (replay) replay.plugins = false;
+      if (replay) replay.plugins = replay.current = false;
     },
     forget: (id) => {
       fingerprints.delete(id);

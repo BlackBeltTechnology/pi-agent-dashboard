@@ -202,6 +202,20 @@ describe("replay plan", () => {
     expect(wipes()).toBe(before);
   });
 
+  it("a `replay_complete` arriving after the unregister does not count for the plugins", async () => {
+    const b = await bridge();
+    await b.register();
+    b.replay();
+    await vi.waitFor(() => expect(stored()).toHaveLength(replayEntriesAsEvents(SID, entries as any).length), { timeout: 10_000 });
+    server.sessionManager.unregister(SID); // the socket stays open
+    b.send({ type: "replay_complete", sessionId: SID });
+    // Same socket, so the register is handled after the late completion.
+    expect(await b.register()).toBe("full");
+    b.replay();
+    await b.complete();
+    expect(await b.register()).toBe("none");
+  });
+
   it("sends no plan to a bridge that did not ask", async () => {
     await replayedOnce();
     const b = await bridge();
