@@ -216,6 +216,7 @@ test.describe("PDF preview (pdf.js 6)", () => {
     await routeWorker(page, "enforce");
     const blank = await context.newPage(); // no CSP, so `pixelDiff` may read data: URLs
     for (const [i, sample] of SAMPLES.entries()) {
+      reset();
       await open(`pdfjs/${sample.file}`);
       await expectShare(page, sample);
       const png = await canvasPng(page);
@@ -224,6 +225,7 @@ test.describe("PDF preview (pdf.js 6)", () => {
         return c.width * c.height;
       });
       expect((await pixelDiff(blank, reportPngs[i], png)) / pixels, `${sample.file}: differing pixels`).toBeLessThanOrEqual(0.005);
+      expect(seen.decodeWarnings, `${sample.file} under enforce`).toEqual([]);
     }
   });
 
