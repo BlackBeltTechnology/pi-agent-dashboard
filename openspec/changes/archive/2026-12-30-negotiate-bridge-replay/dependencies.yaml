@@ -1,0 +1,8 @@
+# Changes that must ship before this one.
+blocked_by:
+  - change: harden-protocol-reconnect
+    reason: "both change the bridge onReconnect order (replay, buffered-row discard)"
+# Inferred dependencies that are NOT one.
+not_blocked_by: []
+# Related, no order.
+related: []

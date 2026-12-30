@@ -78,7 +78,9 @@ import { getOwnPgid, } from "./process-scanner.js";
 import { expandPromptTemplateFromDisk } from "./prompt-expander.js";
 import { activate as activateProviderRegister, awaitStartupProviderModels, buildProviderCatalogue, onProviderChanged, reloadProviders, toModelInfo } from "./provider-register.js";
 import { createRemoteUpgradePreparer } from "./remote-upgrade-preparer.js";
+import type { ReplayPlan } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { replayedRowKeys } from "./replay-coverage.js";
+import { createReplayPlanLink } from "./replay-plan.js";
 import { installPiAiDelayFn, RetryTracker } from "./retry-tracker.js";
 import { loadServerPins, serverPinsPath } from "./server-pin-store.js";
 import { replaySessionEntries as _replaySessionEntries, sendStateSync as _sendStateSync, filterByEnabledModels, isLive } from "./session-sync.js";
@@ -1206,6 +1208,8 @@ function initBridge(pi: ExtensionAPI) {
       return { message: { ...message, content: [{ type: "text", text: "[message withheld: vault redaction failed]" }] } } as any;
     }
   });
+  // See change: negotiate-bridge-replay.
+  const replayPlan = createReplayPlanLink();
   // Sudo credential prompt: installs an askpass wrapper while the server advertises
   // `sudo-credential` (observed on `dashboard_identity`), asks the operator through
   // the server relay and answers the helper. Never logs or stores the password
@@ -1366,6 +1370,7 @@ function initBridge(pi: ExtensionAPI) {
     onMessage: safe(async (data: unknown) => {
     // Sudo prompt answers are consumed here (never re-emitted); the identity is only observed.
     if (isActive() && sudoAskpass.onServerMessage(data)) return;
+    if (isActive() && replayPlan.onServerMessage(data)) return;
     // `canvas_server_declare_result` answers a `mockup:served` announcement (R4); consumed here, never re-dispatched.
     if (isActive() && mockupServedLink.handleResult(data as Parameters<typeof mockupServedLink.handleResult>[0])) return;
     return handleInboundMessage(inst, data);
@@ -1385,7 +1390,13 @@ function initBridge(pi: ExtensionAPI) {
       // Computed ONCE: the register's `liveTailOpen` and the replay's are the
       // same value. See change: fix-large-session-resume-replay (D7).
       const liveTailOpen = isLive(inst.cachedCtx, getBridgeState().isAgentStreaming);
-      sendStateSync({ liveTailOpen });
+      // The replay may run later than this register, but must match it: a row
+      // persisted in between goes out live. See change: negotiate-bridge-replay (D3).
+      const awaitsReplayPlan = replayPlan.shouldAsk(liveTailOpen);
+      const connection = inst.connection;
+      const sessionId = inst.sessionId;
+      const entries: readonly unknown[] | undefined = inst.cachedCtx?.sessionManager?.getBranch?.();
+      sendStateSync({ liveTailOpen, awaitsReplayPlan });
       // Re-announce the bridge's queues on every re-register so the server
       // cache never shows a previous bridge's steers. See change:
       // bridge-owned-cancellable-steer (D7).
@@ -1406,39 +1417,47 @@ function initBridge(pi: ExtensionAPI) {
           sendCwdMissingIfChanged(activeCtx.cwd);
         }
       } catch { /* probe failure non-fatal */ }
-      // A live reconnect keeps in-flight calls open (no fabricated end).
-      // See change: fix-replay-fabricates-orphan-end-for-live-calls (D3).
-      const replayed = replaySessionEntries({ liveTailOpen });
-      // The buffer flushes after this callback: rows the replay carried must not
-      // go out again. See change: harden-protocol-reconnect.
-      inst.connection.discardReplayedRows(inst.sessionId, replayedRowKeys(replayed));
-      // Flush plugin latest/stream messages retained while the socket was down.
-      // Unlike session_start, a transient WS reconnect keeps `sessionReady` true,
-      // so they sit in the registry's buffer; drain them now that the transport
-      // is open again. See change: add-plugin-bridge-contributions.
-      pluginForwardRegistry.flush();
-      // Re-send pending PromptBus requests so dashboard dialogs survive browser refresh.
-      // Synchronous within this tick to prevent TUI respond() from interleaving.
-      // Client-side dedup by requestId prevents double-rendering. Shared with the
-      // prompt_resync_request handler so the two frames cannot drift (D7).
-      // See change: fix-pending-prompt-lost-on-replay.
-      if (inst.promptBus) {
-        emitPendingPrompts(inst.promptBus, (m) => inst.connection.send(m as any), inst.sessionId);
-      }
-      inst.connection.send({ type: "replay_complete", sessionId: inst.sessionId });
-      // Authoritative side-thread state, in-flight snapshot included, so a
-      // browser or server that missed deltas resyncs from the bridge (D8).
-      inst.btw?.sendState();
-      // If agent is mid-turn, send synthetic agent_start so server sets status to "streaming"
-      // `synthetic` lets the server's end-of-session scan see past it (D4).
-      if (getBridgeState().isAgentStreaming) {
-        inst.connection.send(mapEventToProtocol(inst.sessionId, { type: "agent_start", synthetic: true }));
-      }
-      // Extension UI System (Phase 1): re-probe modules after every
-      // reconnect so the server-side cache stays accurate. The probe is
-      // synchronous and re-runs the listener stack each call.
-      // See change: add-extension-ui-modal.
-      refreshUiModules(uiModulesBridgeCtx);
+      const finish = (plan: ReplayPlan): void => {
+        // The session or connection moved on while waiting: its own register replays.
+        if (!isActive() || inst.connection !== connection || inst.sessionId !== sessionId) return;
+        if (plan === "full") {
+          // A live reconnect keeps in-flight calls open (no fabricated end).
+          // See change: fix-replay-fabricates-orphan-end-for-live-calls (D3).
+          const replayed = replaySessionEntries({ liveTailOpen, entries });
+          // The buffer flushes after this callback: rows the replay carried must not
+          // go out again. See change: harden-protocol-reconnect.
+          inst.connection.discardReplayedRows(inst.sessionId, replayedRowKeys(replayed));
+        }
+        // Flush plugin latest/stream messages retained while the socket was down.
+        // Unlike session_start, a transient WS reconnect keeps `sessionReady` true,
+        // so they sit in the registry's buffer; drain them now that the transport
+        // is open again. See change: add-plugin-bridge-contributions.
+        pluginForwardRegistry.flush();
+        // Re-send pending PromptBus requests so dashboard dialogs survive browser refresh.
+        // Synchronous within this tick to prevent TUI respond() from interleaving.
+        // Client-side dedup by requestId prevents double-rendering. Shared with the
+        // prompt_resync_request handler so the two frames cannot drift (D7).
+        // See change: fix-pending-prompt-lost-on-replay.
+        if (inst.promptBus) {
+          emitPendingPrompts(inst.promptBus, (m) => inst.connection.send(m as any), inst.sessionId);
+        }
+        inst.connection.send({ type: "replay_complete", sessionId: inst.sessionId });
+        // Authoritative side-thread state, in-flight snapshot included, so a
+        // browser or server that missed deltas resyncs from the bridge (D8).
+        inst.btw?.sendState();
+        // If agent is mid-turn, send synthetic agent_start so server sets status to "streaming"
+        // `synthetic` lets the server's end-of-session scan see past it (D4).
+        if (getBridgeState().isAgentStreaming) {
+          inst.connection.send(mapEventToProtocol(inst.sessionId, { type: "agent_start", synthetic: true }));
+        }
+        // Extension UI System (Phase 1): re-probe modules after every
+        // reconnect so the server-side cache stays accurate. The probe is
+        // synchronous and re-runs the listener stack each call.
+        // See change: add-extension-ui-modal.
+        refreshUiModules(uiModulesBridgeCtx);
+      };
+      if (awaitsReplayPlan) replayPlan.wait(connection, sessionId, finish);
+      else finish("full");
     }),
     // The idle half of the reconnect heal. The `agent_start` above re-asserts
     // `streaming` when mid-turn; without this branch a `streaming` latched by
@@ -1971,8 +1990,8 @@ function initBridge(pi: ExtensionAPI) {
   });
 
   // Local wrappers that sync bc around extracted module calls
-  function sendStateSync(opts?: { liveTailOpen?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); contextBreakdown.onConnectionRegistered(); }
-  function replaySessionEntries(opts?: { liveTailOpen?: boolean }) { return _replaySessionEntries(syncBc(), opts); }
+  function sendStateSync(opts?: { liveTailOpen?: boolean; awaitsReplayPlan?: boolean }) { const bc = syncBc(); _sendStateSync(bc, opts); applyBc(bc); inst.connection.noteRegistered(); contextBreakdown.onConnectionRegistered(); }
+  function replaySessionEntries(opts?: { liveTailOpen?: boolean; entries?: readonly unknown[] }) { return _replaySessionEntries(syncBc(), opts); }
   inst.replaySessionEntries = replaySessionEntries;
   function sendModelUpdateIfChanged() { const bc = syncBc(); _sendModelUpdateIfChanged(bc); applyBc(bc); }
   inst.sendModelUpdateIfChanged = sendModelUpdateIfChanged;

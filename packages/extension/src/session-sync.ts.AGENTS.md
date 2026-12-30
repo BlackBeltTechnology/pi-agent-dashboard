@@ -26,3 +26,5 @@ Every `session_register` carries `pidNamespace: processPidNamespace()`. See chan
 `replaySessionEntries` calls `bc.onEntriesReplayed?.(entries)` after sending the replay (register / reconnect / `handleSessionChange`): the bridge records replayed `compaction` ids as announced so B10's live announcement never re-sends them. See change: context-manager-blackhole-fork.
 
 `createProviderChangePump(getBc)` (+ `PROVIDER_PUMP_INTERVAL_MS`=30000): fingerprints `buildProviderCatalogue()` + `getAvailable()` ids; `baseline()` records silently, `check()` (agent_end) and unref'd 30 s `start()` tick send `models_list` + `providers_list` only on change; `stop()` clears. No `pi.registerProvider` wrapping. See change: package-registered-provider-loading (D7).
+
+`replaySessionEntries` `opts.entries`: replay that branch snapshot, not the current branch. `sendStateSync` `opts.awaitsReplayPlan`. See change: negotiate-bridge-replay.

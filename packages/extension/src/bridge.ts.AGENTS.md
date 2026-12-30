@@ -11,3 +11,5 @@ P4: namer hook `resolveNamingModel: () => resolveNamingModel(pi.events, loadConf
 P7: `activateRoleManager` (deprecated `role:resolve-model` alias) removed; core activates no role code. See change: extract-roles-from-core (P7, D9).
 
 Heartbeat: builds `inst.heartbeat = createHeartbeat(...)` (heartbeat.ts); reconnect-heal beat = `inst.heartbeat.build()`; subscribes `dashboard:background-work-changed` (immediate beat, disposed on shutdown); `abort()` clears settling; `createTerminalReload` gets `getBusyState` (streaming/compacting/settling/probe). See change: fix-reload-during-run.
+
+`onReconnect`: branch snapshot + register (`awaitsReplayPlan` when idle and server supports it) → `finish("none"|"full")` at once or via `replayPlan.wait`; `none` sends no history. See change: negotiate-bridge-replay.

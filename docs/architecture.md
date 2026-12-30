@@ -877,11 +877,13 @@ Browser declares on-screen transcripts with `visible_transcripts { sessionIds }`
 
 See change: `reduce-live-stream-bandwidth`.
 
-### Reconnect recovery (change: harden-protocol-reconnect)
+### Reconnect recovery (changes: harden-protocol-reconnect, negotiate-bridge-replay)
 
 Reconnect duplicates chat rows: branch replay + buffered live frames both land. Bridge dedupes.
 
-- **Bridge order.** `onReconnect` (`packages/extension/src/bridge.ts`): `session_register` → full branch replay (`replay:true`) → `ConnectionManager.discardReplayedRows(sessionId, replayedRowKeys(entries))` → `replay_complete`. Buffered frames flush after callback.
+- **Bridge order.** `onReconnect` (`packages/extension/src/bridge.ts`): `session_register` → await `replay_plan` when `awaitsReplayPlan` → full branch replay (`replay:true`) when plan = `full` → `ConnectionManager.discardReplayedRows(sessionId, replayedRowKeys(entries))` → `replay_complete`. Buffered frames flush after callback.
+- **Replay plan.** Server answers `replay_plan` `none` | `full` in `session_register` branch (`packages/server/src/event-wiring.ts`). Bridge asks `session_register.awaitsReplayPlan` only when idle + last `dashboard_identity.features` had `replay-plan`. `none` = skip history; pending prompts + `replay_complete` still sent. `none` only when skip reason `bridge-learned`, `liveTailOpen === false`, last store-filling replay ended `replay_complete`, no unregister since. Old bridge or old server → full replay, unchanged.
+- **Plan wait.** `packages/extension/src/replay-plan.ts`: bridge buffers other frames (`connection.holdFlush`) max `REPLAY_PLAN_WAIT_MS` = 2_000 ms, then full replay. Replay uses branch as of register. `ENDS_HOLD` = `session_register` / `session_unregister` / `session_moved` ends wait first. Logs: `[replay] register ... plan=`, `[replay] received <sid> events= bytes=`.
 - **Row identity.** `packages/extension/src/replay-coverage.ts`: user/assistant message = role + message timestamp; custom row = entry id. Drop only if replay carried key, same session, buffered before last buffered `session_register` of session (later register may wipe replay).
 - **Always kept.** Tool-result `message_end` + `turn_end` (server's only live usage sources), `agent_end` (status, unread), frames of not-yet-persisted message.
 - **Known limit.** Compaction divider + per-turn usage chart still repeat for work done while disconnected.

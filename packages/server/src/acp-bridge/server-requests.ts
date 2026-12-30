@@ -107,6 +107,8 @@ export function handleServerMessage(m: ServerToExtensionMessage, ctx: ServerRequ
     case "canvas_server_declare_result":
     case "path_yolo_result":
     case "dashboard_identity":
+    // The adapter never asks for a plan. See change: negotiate-bridge-replay.
+    case "replay_plan":
     case "credentials_updated":
     case "mcp_token_minted":
     case "plugin_reply":
