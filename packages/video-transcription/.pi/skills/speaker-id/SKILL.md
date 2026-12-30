@@ -42,6 +42,12 @@ accuracy factor — see [BENCHMARK.md](BENCHMARK.md). **Do not "upgrade" to a
 bigger model without re-running the benchmark**: the 114 MB VoxCeleb leader
 scored *worse* than the 28 MB default on real meeting audio.
 
+Upstream replaced the model file on 2026-11-19 under the same name (28,281,165
+bytes instead of 28,281,164, with a pooling fix). A cached older file keeps
+working, and existing voiceprints stay usable with either file: do not enroll
+again. To get the new file, delete the cached one in `~/.pi/models/speaker/`;
+the next `enroll` or `label` downloads it.
+
 The native binding `sherpa-onnx-node` is an **optional dependency**. When it is
 absent, transcription still works and `pi-voiceid` fails with an actionable
 message naming the dependency and the install command.

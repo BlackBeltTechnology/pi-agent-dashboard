@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { EMBEDDING_INSTALL_COMMAND } from "../embedding.js";
 
 /**
  * Packaging invariants that a clean-install check verifies in the wild — kept
@@ -23,6 +24,13 @@ describe("packaging", () => {
   it("S1/4.7 the native binding is an optionalDependency, never a dependency", () => {
     expect(pkg.optionalDependencies?.["sherpa-onnx-node"]).toBeDefined();
     expect(pkg.dependencies?.["sherpa-onnx-node"]).toBeUndefined();
+  });
+
+  // See change: upgrade-media-libs (test-plan #E4).
+  it("the install hint names the version the package ships", () => {
+    const shipped = pkg.optionalDependencies?.["sherpa-onnx-node"]?.replace(/^\^/, "");
+    const hinted = EMBEDDING_INSTALL_COMMAND.slice(EMBEDDING_INSTALL_COMMAND.lastIndexOf("@") + 1);
+    expect(hinted).toBe(shipped);
   });
 
   it("S2 registers both CLI bins via the tsx launchers", () => {

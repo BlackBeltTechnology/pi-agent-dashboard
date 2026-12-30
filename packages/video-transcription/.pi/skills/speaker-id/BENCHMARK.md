@@ -86,5 +86,10 @@ works**, which is what keeps the tool from inventing names.
 
 ## Reproducing
 
-Models live in `~/Documents/.pi/models/speaker/`, downloaded from
+Models live in `~/.pi/models/speaker/`, downloaded from
 `https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models`.
+
+Upstream replaced the default model file on 2026-11-19 under the same name
+(28,281,165 bytes instead of 28,281,164). The numbers above were measured with
+the older file. Existing voiceprints stay usable; delete the cached file to
+download the new one.
