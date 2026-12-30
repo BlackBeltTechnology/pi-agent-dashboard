@@ -48,7 +48,7 @@ function playwrightDrift(rootPin: string, overrides: Record<string, string>): st
 describe("#E1 security overrides are bounded inside one major", () => {
   it("the repo has security overrides and every one is bounded", () => {
     const keys = securityOverrideKeys(workspaceYaml);
-    expect(keys).toContain("@modelcontextprotocol/sdk@>=1 <1.32.0");
+    expect(keys).toContain("tar@>=7 <7.5.24");
     expect(keys.filter((key) => !boundedInsideOneMajor(key))).toEqual([]);
   });
 
