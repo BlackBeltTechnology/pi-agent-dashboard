@@ -5,7 +5,7 @@ import { spawnFreshGitSession } from "./helpers/index.js";
 import { pixelDiff } from "./helpers/trusted-types.js";
 
 /**
- * L3 — PDF preview on pdf.js 6 (change: upgrade-pdfjs-6; test-plan #F1, #F2, #F4–#F6).
+ * L3 — PDF preview on pdf.js 6 (change: upgrade-pdfjs-6; test-plan #F1–#F6).
  *
  * A worker takes its CSP from its own response, so a route on the pdf.js worker decides the
  * policy mode: it finds the strict policy of that same response, whichever header carries it,
@@ -244,6 +244,32 @@ test.describe("PDF preview (pdf.js 6)", () => {
     await open("doc.pdf");
     await expect(textLayer(page)).toContainText(DOC_TEXT, { timeout: 30_000 });
     expect(seen.dataFiles).toEqual([]);
+  });
+
+  test("F3: Shift-JIS text without an embedded font shows through the shipped character maps", async ({ page }) => {
+    await page.goto("/");
+    // Precondition: without a Japanese font both characters draw the same "missing glyph" box.
+    const distinct = await page.evaluate(() => {
+      const draw = (ch: string) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 40;
+        const ctx = c.getContext("2d")!;
+        ctx.font = "32px sans-serif";
+        ctx.fillText(ch, 4, 34);
+        return c.toDataURL();
+      };
+      return draw("あ") !== draw("い");
+    });
+    expect(distinct, "install a Japanese font").toBe(true);
+
+    const maps: string[] = [];
+    page.on("response", (r) => {
+      if (r.url().includes("/cmaps/")) maps.push(`${r.status()} ${r.url().split("/").pop()}`);
+    });
+    await open("pdfjs/noembed-sjis.pdf");
+    await expect(textLayer(page)).toContainText("あいうえお", { timeout: 30_000 });
+    await expect.poll(() => inkShare(page), { timeout: 30_000 }).toBeGreaterThan(0.0005);
+    expect(maps).toContain("200 90ms-RKSJ-H.bcmap");
   });
 
   test("F5: opening a PDF does not change the dashboard's colour scheme", async ({ page }) => {

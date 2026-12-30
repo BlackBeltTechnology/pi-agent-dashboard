@@ -392,6 +392,16 @@ The other hits share only generic words (file names, `Promise.all`).
 - **Browser spec opens files in the editor pane, not through `fileViewUrl()`.** That overlay
   has no definite height, so a PDF is 0 px high there and renders no page. The
   cause is the overlay's CSS, not pdf.js; 4.10.38 was not re-run there. Found, not fixed here.
+- **Built size (raw / gzip, KB), Vite 8:** main 500 / 151, viewer 212 / 66, viewer CSS
+  230 / 42, worker 1328 / 395. Against the legacy column of the spike (Vite 6): main is
+  10.5 % smaller raw, the others are within 10 %. Main and viewer stay below 700 KB.
+  `assets/pdfjs-6.5.438/` is 2.7 MB on disk with its `.gz` files.
+- **Browser specs that were already red.** A cold load of `/session/:id/editor?file=…` does
+  not open the pane, on `develop` too (CI run 52319410458: `trusted-types-enforce`,
+  `editor-pane-chrome`, `monaco-lazy-load`). `pdf-preview.spec.ts` follows the link
+  client-side instead. `trusted-types-enforce.spec.ts` stops at its editor step before it
+  reaches the PDF, so PDFs were checked under Trusted Types `enforce` separately: no page
+  error and no violation for `doc.pdf`, a JBIG2 scan and the Shift-JIS file.
 
 ## Migration, compatibility, rollback
 

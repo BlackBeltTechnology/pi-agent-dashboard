@@ -87,6 +87,8 @@ describe("PdfPreview", () => {
     await waitFor(() => expect(pdfViewerCalls.length).toBe(1));
     const params = (getDocument.mock.calls as unknown as Array<[Record<string, unknown>]>)[0][0];
     expect(params.wasmUrl).toBe("/assets/pdfjs-9.9.9/wasm/");
+    // Character maps for CJK text without embedded fonts (#E4).
+    expect(params.cMapUrl).toBe("/assets/pdfjs-9.9.9/cmaps/");
     expect(params.useWorkerFetch).toBe(false);
     expect(params.useWasm).not.toBe(false);
     expect(pdfViewerCalls[0].options.enableAutoLinking).toBe(false);

@@ -31,6 +31,7 @@ Files in this directory. One row per file. Non-source area. See change: migrate-
 | `sample-git/pdfjs/bitmap-halftone.pdf` | JBIG2 scan, from `mozilla/pdf.js` tag `v6.5.438` `test/pdfs/` (Apache-2.0; originally SerenityOS `Tests/LibGfx/test-inputs/jbig2`, BSD-2-Clause, pdf.js PR 20552). Drives `tests/e2e/pdf-preview.spec.ts`. See change: upgrade-pdfjs-6. |
 | `sample-git/pdfjs/bug_jpx.pdf` | JPEG 2000 scan, from `mozilla/pdf.js` tag `v6.5.438` `test/pdfs/` (Apache-2.0, pdf.js PR 20626). See change: upgrade-pdfjs-6. |
 | `sample-git/pdfjs/ccitt_EndOfBlock_false.pdf` | CCITT fax scan, from `mozilla/pdf.js` tag `v6.5.438` `test/pdfs/` (Apache-2.0, pdf.js PR 8901). See change: upgrade-pdfjs-6. |
+| `sample-git/pdfjs/noembed-sjis.pdf` | Shift-JIS text, no embedded font, needs `cmaps/90ms-RKSJ-H.bcmap`; from `mozilla/pdf.js` tag `v6.5.438` `test/pdfs/` (Apache-2.0, pdf.js PR 2567). See change: upgrade-pdfjs-6. |
 | `sample-git/pdfjs/postscript_type4_many_outputs.pdf` | Two PostScript Type 4 functions, from `mozilla/pdf.js` tag `v6.5.438` `test/pdfs/` (Apache-2.0, pdf.js PR 21601). See change: upgrade-pdfjs-6. |
 | `sample-git/flow.mmd` | Tiny 3-node mermaid flowchart. Opened via `/session/:id/editor?file=flow.mmd` to exercise `MermaidViewer → MermaidBlock` with no markdown layer in `tests/e2e/mermaid-stability.spec.ts`. See change: fix-markdown-remount-storm. |
 | `sample-git/hello.txt` | Plain file content for git fixture. See change: docker-test-harness. |

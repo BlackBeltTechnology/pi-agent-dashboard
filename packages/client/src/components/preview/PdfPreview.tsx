@@ -72,11 +72,14 @@ async function mountViewer(container: HTMLDivElement, url: string): Promise<View
   // ALWAYS opted out of the access-grant dialog, whatever the provenance: pdf.js
   // loads one document with several ranged requests and Allow once admits one
   // (design D2). A refusal is diagnosed and asked about from the notice.
+  const dataUrl = `${import.meta.env.BASE_URL}assets/pdfjs-${pdfjs.version}/`;
   const doc = await pdfjs.getDocument({
     url,
     httpHeaders: { ...GRANT_OPT_OUT_HEADERS },
-    // Image decoders, emitted by `pdfjs-assets-plugin.ts`; without them scanned pages are blank.
-    wasmUrl: `${import.meta.env.BASE_URL}assets/pdfjs-${pdfjs.version}/wasm/`,
+    // Emitted by `pdfjs-assets-plugin.ts`. Without the decoders scanned pages are blank; without the
+    // character maps CJK text with non-embedded fonts is.
+    wasmUrl: `${dataUrl}wasm/`,
+    cMapUrl: `${dataUrl}cmaps/`,
     // `true` would also compile the ICC colour module: one strict-CSP violation per PDF with ICC colours.
     useWorkerFetch: false,
   }).promise;
