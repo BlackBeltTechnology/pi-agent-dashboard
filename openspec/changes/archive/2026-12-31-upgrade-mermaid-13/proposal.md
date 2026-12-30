@@ -5,7 +5,7 @@ The client's lazy render libraries are behind breaking releases (npm, checked 20
 | package | now | target | where |
 |---|---|---|---|
 | `mermaid` | 11.17.2 | 13.0.0 | client, deck3d (exact pin) |
-| `katex` | 0.16.47 | 0.19.3 | client, and transitively `rehype-katex` |
+| `katex` | 0.16.47 | 0.19.4 | client, and transitively `rehype-katex` |
 | `monaco-editor` | 0.52.2 | 0.58.0 | client |
 | `@types/dompurify` | 3.2.0 | removed | client |
 
@@ -28,7 +28,7 @@ The client's lazy render libraries are behind breaking releases (npm, checked 20
   - Sanitizing stays as it is: DOMPurify still runs last and fails closed.
 - **Mermaid 13.0.0 in deck3d.** `mermaidAPI.getDiagramFromText` and `diagram.db` are gone. The harvest harness reads the public `prepare()` model and finds elements by `data-id`. Node, edge and message ids in `deck.json` do not change. Coordinates do. The style of the slides does not change: deck3d draws the nodes itself and keeps the old Mermaid sizes and curves. Diagrams with a subgraph can get longer, and are then drawn smaller.
 - **AI repair error length.** Mermaid 13 errors quote the source line up to three times, so they can exceed the repair route's 2000-character limit. The client cuts the text to 2000 characters before sending. The reason comes first in the message, so it is kept.
-- **KaTeX 0.19.3 with one pnpm override.** `rehype-katex` 7.0.1 (the latest) still asks for `katex ^0.16.0`. Without the override, markdown math renders with class names the new stylesheet does not have. (owner decision 2026-12-27)
+- **KaTeX 0.19.4 with one pnpm override.** `rehype-katex` 7.0.1 (the latest) still asks for `katex ^0.16.0`. Without the override, markdown math renders with class names the new stylesheet does not have. (owner decision 2026-12-27)
 - **Monaco 0.58.0 through its supported entry points.** The old `monaco-editor/esm/vs/...` worker paths no longer resolve. Importing the full package would also ship a 7 MB TypeScript worker, so `monaco-setup.ts` imports only the features and languages it needs.
 - **Remove `@types/dompurify`.**
 

@@ -114,20 +114,7 @@ keep their current rendering.
 - **THEN** each SHALL render as before this change, with the EML body still inside a script-less sandboxed iframe and the PlantUML SVG still sanitized server-side
 
 ### Requirement: Mermaid SVG sanitization is final and fail-closed
-The mermaid renderer SHALL sanitize the rendered SVG with DOMPurify — SVG and
-SVG-filter profiles, `<foreignObject>` treated as an HTML integration point so
-HTML labels including `<br>` line breaks survive, form controls and embeds
-forbidden — and SHALL NOT use a regular expression for it. Sanitization SHALL
-be the last transformation applied before the SVG is cached or injected, for
-original and repaired renders alike. A DOMPurify instance that reports itself
-unsupported SHALL be treated as a failure; a failure SHALL NOT cache or inject
-the unsanitized SVG. Diagram-level directives (`%%{init}%%`) SHALL NOT be able
-to override the theme CSS or font family that mermaid emits into the SVG's
-`<style>` element. When the browser supports Trusted Types, the sanitized SVG
-SHALL be injected as a trusted value created by the sanitized-HTML policy. The
-default-node colorize step SHALL operate on an already-sanitized DOM (DOMPurify
-`RETURN_DOM`), never on a string parse of unsanitized renderer output, so it
-reaches no HTML sink and never the default policy.
+The rendered SVG SHALL be sanitized with DOMPurify (SVG, SVG-filter and HTML profiles; form controls and embeds forbidden; no regular expressions) as the last step before caching or injection, for original and repaired renders. If DOMPurify fails or is unsupported, nothing SHALL be cached or injected. Directives SHALL NOT inject CSS. Colorizing SHALL work on an already-sanitized DOM. With Trusted Types, the SVG SHALL be injected through the sanitized-HTML policy.
 
 #### Scenario: SVG xlink:href javascript dropped
 - **WHEN** a rendered diagram contains an `<a xlink:href="javascript:alert(1)">`
@@ -138,16 +125,16 @@ reaches no HTML sink and never the default policy.
 - **THEN** the injected SVG SHALL carry no event-handler attribute
 
 #### Scenario: foreignObject labels preserved
-- **WHEN** a flowchart uses HTML labels rendered in `<foreignObject>`, including a `<br>` line break
-- **THEN** the injected SVG SHALL still display the full label text on separate lines
+- **WHEN** a flowchart label includes a `<br>` line break, or an SVG passed to the sanitizer carries an HTML label in `<foreignObject>`
+- **THEN** the sanitized SVG SHALL still display the full label text on separate lines
 
 #### Scenario: diagram types keep their features
-- **WHEN** a flowchart with arrowhead markers, a sequence diagram, a class diagram and an ER diagram are rendered
-- **THEN** each injected SVG SHALL keep its markers, theme `<style>` and label text
+- **WHEN** a flowchart with arrowheads, a sequence diagram, a class diagram and an ER diagram are rendered
+- **THEN** each injected SVG SHALL keep its arrowheads or relation markers, theme colors and label text
 
 #### Scenario: init directive cannot inject theme CSS
 - **WHEN** a diagram starts with `%%{init: {"themeCSS": "@import url(//evil.example/x.css); * {display:none}", "fontFamily": "x;*{display:none}"}}%%`
-- **THEN** the injected SVG's `<style>` SHALL contain neither the `@import` nor the injected rules
+- **THEN** the injected SVG SHALL contain neither the `@import` nor the injected rules, in any element or attribute
 
 #### Scenario: repaired render sanitized
 - **WHEN** a diagram's original source fails to render and the rule-repaired source renders an SVG containing an event-handler attribute
