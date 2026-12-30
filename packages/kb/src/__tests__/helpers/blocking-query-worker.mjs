@@ -18,12 +18,14 @@
 // would leave a gap in which an aborted worker still exits early.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
 
+const WAIT_SCRIPT = fileURLToPath(new URL("./wait-for-release.mjs", import.meta.url));
 const block = workerData?.block;
 let seen = 0;
 const waitFor = (file) =>
-  execFileSync(process.execPath, ["-e", `const fs=require("fs");const f=${JSON.stringify(file)};fs.writeFileSync(f+".entered","");const t=setInterval(()=>{if(fs.existsSync(f))clearInterval(t)},10)`]);
+  execFileSync(process.execPath, [WAIT_SCRIPT, file]);
 const fileFor = (m) => {
   if (m.blockUntilFile) return m.blockUntilFile;
   if (!block || m.op !== block.op || (block.dbPath && m.dbPath !== block.dbPath)) return null;
