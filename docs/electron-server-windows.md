@@ -41,6 +41,7 @@ Paired server, open path: no knock. Host select → cookie exchange → load.
 | `pairing-client.ts` | `startPairing`: prove → confirm → knock → poll. Phases → connecting window. |
 | `pairing-code-client.ts` | In-app "Pair with code": decode → pin check → prove `https` URL → `POST /api/pair/redeem` → poll → keyring. Text/code never sent to dashboard page. |
 | `delivered-routes.ts` | Records delivered `routes` after validate + proof of pin. Keyring keeps ≤ `MAX_DELIVERED_STORED` (3). |
+| `saved-server-routes.ts` | `readSavedServers`: reads local dashboard `knownServers` (`~/.pi/dashboard/config.json`). Returns pinned entries + routes only. Malformed entries/routes dropped. |
 | `server-windows.ts` | Registry fp → window. Open/focus/forget. Host select, cookie exchange, re-verify, recheck. Pure helpers: `classifyExchange`, `composeTitle`, `decideServerWindowNavigation`. |
 | `server-windows-main.ts` | Wiring: deps, `server-windows-state.json` bounds, local-fp prove, CDP warning. |
 | `servers-ipc.ts` | `servers:*` handlers. `isServerWindowsSender`. `validHostPort`. |
@@ -59,7 +60,9 @@ Main-window bridge: `packages/electron/src/preload-main.ts` → `piDashboard.ope
 - Mismatch: no credential sent, no load, pin unchanged. Log names expected + proven short fp + host.
 - Short fp: `sha256:` + first 16 chars of base64url part. Single helper `shortFingerprint`.
 - Identity challenge runs against every candidate route at its own scheme, concurrent, deadline 5 s (`HOST_SELECTION_DEADLINE_MS`). Route proving another fp is dropped, logged.
-- Credentialed host select (`rankRoutes`, `credentialed: true`): stored https → stored http → discovered https → discovered. First proven wins; latency ignored.
+- Credentialed host select (`selectionCandidates` → `buildCandidates`): stored https → stored http → saved → discovered. First proven wins; latency ignored.
+- Saved = routes of local dashboard `knownServers` (`~/.pi/dashboard/config.json`) with same pinned fp. Read by `readSavedServers` (`saved-server-routes.ts`).
+- Every saved address proves pin before use. Proving saved address healed into keyring (`keyring.heal`, `source: "saved"`).
 
 ## Keyring
 

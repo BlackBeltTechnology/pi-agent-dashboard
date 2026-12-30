@@ -114,6 +114,11 @@ The app SHALL persist paired servers in a keyring file in the shell's managed di
 - **WHEN** discovery advertises F at `192.168.16.77` and the challenge there proves F
 - **THEN** `192.168.16.77` SHALL become the entry's most recent host
 
+#### Scenario: Address saved in the dashboard reaches a moved server
+- **GIVEN** an entry pinned to F whose last known hosts no longer answer, and the local dashboard's saved server list holds `192.168.16.208` for F
+- **WHEN** the user opens that server and the challenge at `192.168.16.208` proves F
+- **THEN** its window SHALL open there and `192.168.16.208` SHALL be kept in the entry's last known hosts
+
 #### Scenario: Delivered route is kept after proof
 - **GIVEN** an entry pinned to F and an approval that delivered `https://h0me1mac.share.zrok.io`
 - **WHEN** the challenge there proves F
@@ -298,7 +303,7 @@ Every request to discover, connect, open or forget a server SHALL be handled in 
 - **THEN** the main process SHALL derive the partition from the fingerprint proven at that address, not from any renderer-supplied value
 
 #### Scenario: Unknown host from the main window is refused
-- **WHEN** the main window asks to open host `10.9.9.9` port `22` that matches no discovered server and no keyring host
+- **WHEN** the main window asks to open host `10.9.9.9` port `22` that matches no discovered server, no keyring host and no saved address of a paired server
 - **THEN** the request SHALL be refused and no network request SHALL be sent to `10.9.9.9`
 
 #### Scenario: Manual https URL keeps its scheme
@@ -416,7 +421,7 @@ Both re-verification paths (60 s/focus/resume, and credential refusal) SHALL use
 - **THEN** no origin SHALL be loaded in that window and the failure SHALL be logged
 
 ### Requirement: Candidate addresses are ordered by locality without vetoes
-Discovered literals SHALL be ordered with addresses inside a local interface's prefix (from its own netmask) first and this machine's own addresses last; none SHALL be dropped for being local. They SHALL be challenged in ordered batches until one proves the pin or the selection deadline passes. A pinned server's adverts SHALL be considered whatever their locality flag, except adverts carrying this machine's own fingerprint.
+Discovered literals SHALL be ordered with addresses inside a local interface's prefix (from its own netmask) first and this machine's own addresses last; none SHALL be dropped for being local. Candidates SHALL be ordered: the entry's last known hosts, then the addresses the local dashboard's saved server list holds for the same fingerprint, then discovered addresses. They SHALL be challenged in ordered batches until one proves the pin or the selection deadline passes. A pinned server's adverts SHALL be considered whatever their locality flag, except adverts carrying this machine's own fingerprint.
 
 #### Scenario: Working address listed last is still probed
 - **GIVEN** an advert for F listing four off-link addresses followed by its on-link address
@@ -432,6 +437,15 @@ Discovered literals SHALL be ordered with addresses inside a local interface's p
 - **GIVEN** this machine has interface address `192.168.64.1` and an advert for F lists `192.168.64.1` first
 - **WHEN** candidates are built
 - **THEN** `192.168.64.1` SHALL be ordered after every other discovered address of that advert
+
+#### Scenario: Saved addresses of another server are not probed
+- **GIVEN** the dashboard's saved server list holds `192.168.16.208` for fingerprint G only
+- **WHEN** host selection runs for F
+- **THEN** no challenge SHALL be sent to `192.168.16.208`
+
+#### Scenario: Nothing answers
+- **WHEN** no candidate answers and none proves another identity
+- **THEN** the user SHALL be told the server could not be reached, without a claim that its identity differs
 
 ### Requirement: Skipped and moved candidates are observable
 Each candidate skipped as `self`, each `foreign` proof and each host move SHALL be logged with the host, the short form of the proven fingerprint and the reason. Log lines SHALL NOT contain a bearer, a cookie value or a pairing code.

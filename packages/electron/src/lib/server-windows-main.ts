@@ -21,6 +21,7 @@ import { proveWithDeviceNonce } from "./device-key.js";
 import { MANAGED_DIR } from "./managed-paths.js";
 import { getRemoteConnectHtmlPath, getRemoteConnectWindow, openRemoteConnectWindow } from "./remote-connect-window.js";
 import { getRendererHtmlPath } from "./renderer-paths.js";
+import { readSavedServers } from "./saved-server-routes.js";
 import { createServerDiscovery, type ServerDiscovery } from "./server-discovery.js";
 import { loadKeyring, type ServerKeyring } from "./server-keyring.js";
 import { type Bounds, createServerWindows, deviceNote, type RepairReason, type ServerWindowPorts, type ServerWindows } from "./server-windows.js";
@@ -176,6 +177,7 @@ export function startServerWindows(opts: ServerWindowsMainOptions): ServerWindow
   const serverWindows = createServerWindows({
     keyring,
     discovery,
+    savedServers: () => readSavedServers(),
     ports,
     prove: (baseUrl) => proveWithDeviceNonce(baseUrl),
     // Proof and use are bound to one address literal: names are resolved by the OS resolver (`.local` included).

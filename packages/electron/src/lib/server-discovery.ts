@@ -99,7 +99,7 @@ export function identityVerdict(input: {
 
 export interface Candidate {
   ref: HostRef;
-  source: "stored" | "discovered";
+  source: "stored" | "saved" | "discovered";
 }
 
 /** Challenges run in ordered batches of this size until one proves the pin or the deadline passes. */
@@ -200,14 +200,15 @@ function interfaceSets(interfaces: Ifaces): { own: Set<string>; onLink: net.Bloc
   return { own, onLink };
 }
 
-/** Preference order: stored https → stored http → discovered (deduplicated; batching bounds the probing, not a cap). */
-export function buildCandidates(stored: HostRef[], discovered: HostRef[]): Candidate[] {
+/** Preference order: stored https → stored http → saved in the dashboard's server list → discovered (deduplicated; batching bounds the probing, not a cap). */
+export function buildCandidates(stored: HostRef[], discovered: HostRef[], saved: HostRef[] = []): Candidate[] {
   const out: Candidate[] = [];
   const add = (ref: HostRef, source: Candidate["source"]) => {
     if (!out.some((c) => sameRef(c.ref, ref))) out.push({ ref, source });
   };
   for (const ref of stored.filter((r) => r.scheme === "https")) add(ref, "stored");
   for (const ref of stored.filter((r) => r.scheme !== "https")) add(ref, "stored");
+  for (const ref of saved) add(ref, "saved");
   for (const ref of discovered) add(ref, "discovered");
   return out;
 }

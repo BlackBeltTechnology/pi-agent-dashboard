@@ -5,3 +5,5 @@ Pure helpers: `shortFingerprint` (`sha256:` + 16 chars), `isFingerprint`, `serve
 ## harden-peer-address-identity
 
 `buildCandidates` no longer caps discovery; `pickVerifiedHost` runs ordered batches of 12 until a proof or the 5 s deadline. New `expandRef(ref, lookup)` (http hostname → ≤ 8 `LITERALS_PER_NAME_CAP` literals; https/IP/no lookup keep ref; stall > 2 s ⇒ none), `orderByLocality(literals, interfaces)` (on-link via interface netmask/cidr first, own last, nothing dropped). `ServerDiscovery.localFp()` (fp | `"none"` | `undefined`); `advertsFor(fp)` ignores `isLocal`, excludes only the own fp; browser gets `ownFingerprint`. See change: harden-peer-address-identity.
+
+`Candidate.source` adds `saved`. `buildCandidates(stored, discovered, saved = [])`: stored https → stored http → saved → discovered.

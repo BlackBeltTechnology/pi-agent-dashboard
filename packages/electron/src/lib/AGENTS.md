@@ -36,6 +36,7 @@ Files in this directory. One row per source file.
 | `runtime-overlay-main.ts` | Real-I/O wiring. `gateRuntimeRoot` (manifest compat + preflight; local: `engines.node` + native ABI vs shell Node… → see `runtime-overlay-main.ts.AGENTS.md` |
 | `runtime-overlay.ts` | Runtime-overlay state machine, pure over `~/.pi/dashboard/runtime/` (writes `state.json` only). → see `runtime-overlay.ts.AGENTS.md` |
 | `runtime-switch-ownership.ts` | Leaf module: PID-scoped exit ownership during a switch. `expectExit`, `claimCandidate`,… → see `runtime-switch-ownership.ts.AGENTS.md` |
+| `saved-server-routes.ts` | `readSavedServers(file?)`: pinned `knownServers` of `~/.pi/dashboard/config.json` as `SavedServer {fingerprint, refs}`. Drops unpinned entries + malformed routes; unreadable file → `[]`. Caller proves every ref. |
 | `server-discovery.ts` | Pure helpers: `shortFingerprint` (`sha256:` + 16 chars), `isFingerprint`, `serverOrigin` (brackets IPv6),… → see `server-discovery.ts.AGENTS.md` |
 | `server-error-classification.ts` | Pure `isDeadlineOrChildExitError(message)` returns true for messages starting with "Server did not respond… → see `server-error-classification.ts.AGENTS.md` |
 | `server-keyring.ts` | `ServerKeyring` / `loadKeyring`: paired servers by fingerprint in `~/.pi-dashboard/server-keyring.json` (v1). → see `server-keyring.ts.AGENTS.md` |
