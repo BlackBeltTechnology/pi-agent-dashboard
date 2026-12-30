@@ -3,20 +3,20 @@
  * contract loading, and the layered validators.
  */
 
-import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { listPresets, getPreset, resolvePreset, presetIds } from "../presets/registry.js";
-import { loadContract, isDtcg } from "../presets/contract.js";
+import { describe, expect, it } from "vitest";
+import { isDtcg, loadContract } from "../presets/contract.js";
+import { getPreset, listPresets, presetIds, resolvePreset } from "../presets/registry.js";
 import {
+  contrastRatio,
+  loadRubric,
+  parseHex,
   runL1,
   runL2,
   runL4,
   validateMockup,
-  contrastRatio,
-  parseHex,
-  loadRubric,
 } from "../presets/validators.js";
 
 const ALL_IDS = ["shadcn", "mui", "material-3", "fluent-2", "apple-hig"];
