@@ -24,6 +24,25 @@ describe("font subset", () => {
     expect(withU.length).toBeGreaterThan(base.length);
   });
 
+  // opentype.js 2 reads more kerning tables; titles must not move.
+  // See change: upgrade-media-libs (test-plan #E5).
+  it.each([
+    ["Ágensrajok űrhajó őre", 11411, 527, [16, -976, 11383, 275]],
+    ["AVATAR Tőke", 6858, 177, [16, -814, 6830, 8]],
+  ])("lays out %s with stable width and outline", (text, advance, commands, box) => {
+    const font = fontOf(subsetFontBase64(text));
+    const outline = font.getPath(text, 0, 0, 1000);
+    const { x1, y1, x2, y2 } = outline.getBoundingBox();
+    const near = (actual: number, expected: number) =>
+      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+
+    near(font.getAdvanceWidth(text, 1000), advance);
+    expect(outline.commands).toHaveLength(commands);
+    [x1, y1, x2, y2].forEach((value, i) => {
+      near(value, box[i]);
+    });
+  });
+
   it("derives the glyph set from the merged IR, including override-added labels", async () => {
     const md = "# Réteg\n\n```mermaid\nflowchart LR\n  A[X] --> B[Y]\n```\n";
     const { ir } = await deriveDeckIR(parseMarkdown(md), {
