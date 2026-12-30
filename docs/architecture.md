@@ -7008,7 +7008,7 @@ The dashboard server has one TypeScript loader: Node-native, strip-only. Entry: 
 |---|---|---|---|
 | 1 | 22.15+, 23.5+, 24, 25, 26 | `module.registerHooks` (sync, in-thread) | `module.stripTypeScriptTypes` |
 | 2 | 23.2–23.4 (EOL) | `module.register` (off-thread) | `module.stripTypeScriptTypes` |
-| 3 | 23.0–23.1 (EOL) | `module.register` | bundled `amaro` (exact pin `1.2.1`, dep of `pi-dashboard-shared`, lazy-loaded) |
+| 3 | 23.0–23.1 (EOL) | `module.register` | bundled `amaro` (exact pin `2.0.1`, dep of `pi-dashboard-shared`, lazy-loaded) |
 
 **Why strip mode on `registerHooks`:** Node 26 removes transform mode and deprecates `module.register` (DEP0205). Strip mode on `registerHooks` is the only path valid on 26 and runs sync in-thread. `ExperimentalWarning` from `stripTypeScriptTypes` suppressed (that warning only).
 

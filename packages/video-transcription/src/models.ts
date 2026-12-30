@@ -22,7 +22,7 @@ const MODEL_URL =
   DEFAULT_MODEL;
 
 /** Byte length of the default model, used to detect a truncated download. */
-export const EXPECTED_MODEL_BYTES = 28_281_164;
+export const EXPECTED_MODEL_BYTES = 28_281_165;
 
 /** Model cache directory: `<home>/.pi/models/speaker`. */
 export function modelCacheDir(home: string = os.homedir()): string {

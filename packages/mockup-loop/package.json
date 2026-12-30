@@ -59,8 +59,7 @@
     "!**/*.AGENTS.md"
   ],
   "dependencies": {
-    "@axe-core/playwright": "^4.10.0",
-    "eslint-plugin-tailwindcss": "^3.17.0"
+    "@axe-core/playwright": "^4.10.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=1.11.0",

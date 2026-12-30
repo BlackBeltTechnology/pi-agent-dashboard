@@ -38,6 +38,34 @@ async function dimsOf(base64: string): Promise<{ width: number; height: number }
   return { width: img.bitmap.width, height: img.bitmap.height };
 }
 
+/** Sampling byte of each component in a JPEG's start-of-frame header (0x11 = full resolution). */
+function sofSampling(jpeg: Buffer): number[] {
+  for (let i = 2; i + 4 <= jpeg.length; i += 2 + jpeg.readUInt16BE(i + 2)) {
+    const marker = jpeg[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc2) {
+      return Array.from({ length: jpeg[i + 9] }, (_, c) => jpeg[i + 11 + c * 3]);
+    }
+  }
+  throw new Error("no SOF marker");
+}
+
+/** Insert an EXIF APP1 segment that only carries the orientation tag. */
+function withExifOrientation(jpeg: Buffer, orientation: number): Buffer {
+  const tiff = Buffer.alloc(26);
+  tiff.write("MM", 0, "ascii");
+  tiff.writeUInt16BE(42, 2);
+  tiff.writeUInt32BE(8, 4); // IFD0 offset
+  tiff.writeUInt16BE(1, 8); // one entry
+  tiff.writeUInt16BE(0x0112, 10); // Orientation
+  tiff.writeUInt16BE(3, 12); // SHORT
+  tiff.writeUInt32BE(1, 14);
+  tiff.writeUInt16BE(orientation, 18);
+  const body = Buffer.concat([Buffer.from("Exif\0\0", "ascii"), tiff]);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([jpeg.subarray(0, 2), head, body, jpeg.subarray(2)]);
+}
+
 describe("display-fit", () => {
   // --- E4/E5/E6: no-upscale + the fit boundary (test-plan) ---
 
@@ -78,6 +106,40 @@ describe("display-fit", () => {
     const dims = await dimsOf(out.data);
     expect(dims.height).toBe(DISPLAY_MAX_EDGE);
     expect(dims.width).toBe(Math.round((400 / 1600) * DISPLAY_MAX_EDGE));
+  });
+
+  // See change: upgrade-media-libs (test-plan #E2, #E3).
+  it("a fitted JPEG keeps full colour resolution", async () => {
+    const img = new Jimp({ width: 1600, height: 800, color: 0xff0000ff });
+    const data = (await img.getBuffer(JimpMime.jpeg)).toString("base64");
+    const out = await fitImageBlockForDisplay({ data, mimeType: "image/jpeg" });
+    expect(out.fitted).toBe(true);
+    expect(out.mimeType).toBe("image/jpeg");
+    expect(sofSampling(Buffer.from(out.data, "base64"))).toEqual([0x11, 0x11, 0x11]);
+  });
+
+  it("a rotated phone photo comes out upright and without EXIF", async () => {
+    const img = new Jimp({ width: 1600, height: 800, color: 0xff0000ff });
+    img.composite(new Jimp({ width: 800, height: 800, color: 0x0000ffff }), 800, 0);
+    const jpeg = withExifOrientation(await img.getBuffer(JimpMime.jpeg), 6);
+    const out = await fitImageBlockForDisplay({
+      data: jpeg.toString("base64"),
+      mimeType: "image/jpeg",
+    });
+    const bytes = Buffer.from(out.data, "base64");
+    expect(bytes.includes("Exif")).toBe(false);
+
+    const { bitmap } = await Jimp.fromBuffer(bytes);
+    expect([bitmap.width, bitmap.height]).toEqual([384, 768]);
+    const pixel = (x: number, y: number) => [
+      ...bitmap.data.subarray((y * bitmap.width + x) * 4, (y * bitmap.width + x) * 4 + 3),
+    ];
+    const [topR, , topB] = pixel(190, 100);
+    expect(topR).toBeGreaterThan(200);
+    expect(topB).toBeLessThan(50);
+    const [bottomR, , bottomB] = pixel(190, 700);
+    expect(bottomR).toBeLessThan(50);
+    expect(bottomB).toBeGreaterThan(200);
   });
 
   it("E1/E2/E3: a large image fits well inside the per-event ceiling", async () => {
