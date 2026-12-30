@@ -77,11 +77,6 @@ overrides:
   # range of their parent: "standard removal" = drop the entry when a lockfile
   # regenerated without it still resolves to the fixed version or newer.
   #
-  # GHSA-22jm-h49p-29qw GHSA-46jr-4wx8-v453 GHSA-f897-62hf-6gxq GHSA-6qxp-vccf-f47h;
-  # also drops the express subtree: GHSA-jqcg-44mw-7w3h (proxy-addr),
-  # GHSA-27r3-jxmh-p828 (body-parser). Optional, types-only peer of @google/genai.
-  # Standard removal.
-  "@modelcontextprotocol/sdk@>=1 <1.32.0": 1.32.3
   # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, glob > minimatch 3. Standard removal.
   "brace-expansion@>=1 <1.1.21": 1.1.22
   # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, @electron/universal. Standard removal.

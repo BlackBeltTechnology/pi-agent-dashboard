@@ -21,7 +21,7 @@ Files in this directory. One row per source file.
 | `__tests__/pi-trust-resource-golden.test.ts` | #E17 our resource list vs installed pi `trust-manager.js`… → see `__tests__/pi-trust-resource-golden.test.ts.AGENTS.md` |
 | `__tests__/project-root.test.ts` | `hasProjectRootMarker`: `.git` dir/file + `.pi` true; plain/missing false. See change: add-access-provisioning. |
 | `__tests__/session-ui-path.test.ts` | #E1: plain id with none/diff/editor view; `a/b c` percent-encoded. See change: add-session-ui-deep-links-for-agents. |
-| `__tests__/tool-path-resolve.test.ts` | #E24: containment (sibling prefix, equality, probe-free exact hit, fold only when probe says, win32), D6… → see `__tests__/tool-path-resolve.test.ts.AGENTS.md` |
+| `__tests__/tool-path-resolve.test.ts` | #E24: containment. → see `__tests__/tool-path-resolve.test.ts.AGENTS.md` |
 | `__tests__/ship-it-codeql-wiring.test.ts` | Static wiring guard (#E30): `ship-it` steps 4.4/4.4b CodeQL wiring… → see `__tests__/ship-it-codeql-wiring.test.ts.AGENTS.md` |
 | `__tests__/test-collection-completeness.test.ts` | Every test-bearing `packages/*` collected by root projects or excluded with a reason (E28). → see `__tests__/test-collection-completeness.test.ts.AGENTS.md` |
 | `__tests__/e2e-browser-workflow-contract.test.ts` | Repo-lint contract for… → see `__tests__/e2e-browser-workflow-contract.test.ts.AGENTS.md` |
@@ -39,7 +39,7 @@ Files in this directory. One row per source file.
 | `__tests__/site-design-tokens-contract.test.ts` | #E11… → see `__tests__/site-design-tokens-contract.test.ts.AGENTS.md` |
 | `__tests__/site-seo-contract.test.ts` | E1–E23 `site/` SEO pins → see `__tests__/site-seo-contract.test.ts.AGENTS.md` |
 | `__tests__/spec-collateral-wiring.test.ts` | Repo-lint for spec-collateral wiring (X6, W1–W5). → see `__tests__/spec-collateral-wiring.test.ts.AGENTS.md` |
-| `__tests__/state-replay.test.ts` | L1 for the persisted `compaction` → `session_compact` replay arm (change: replay-compaction-boundary, E1–E7 +… → see `__tests__/state-replay.test.ts.AGENTS.md` |
+| `__tests__/state-replay.test.ts` | L1 for the persisted `compaction` → `session_compact` replay arm. → see `__tests__/state-replay.test.ts.AGENTS.md` |
 | `__tests__/jolteon-workflow-contract.test.ts` | `jolteon-runtime.yml` lint. → see `__tests__/jolteon-workflow-contract.test.ts.AGENTS.md` |
 | `__tests__/workflow-token-cache-contract.test.ts` | Repo-lint: workflow token permissions + no release-job cache. → see `__tests__/workflow-token-cache-contract.test.ts.AGENTS.md` |
 | `__tests__/config-keeper-log.test.ts` | keeperLog parse boundaries (test-plan… → see `__tests__/config-keeper-log.test.ts.AGENTS.md` |
@@ -178,7 +178,7 @@ Files in this directory. One row per source file.
 | `tunnel-concurrency.ts` | Resolves WHICH providers run and in which mode.… → see `tunnel-concurrency.ts.AGENTS.md` |
 | `tunnel-provider.ts` | Tunnel ("Gateway") provider abstraction types. Exports `TunnelProvider` interface (`id`, `kind`… → see `tunnel-provider.ts.AGENTS.md` |
 | `transcript-request-guard.ts` | Pure `decideTranscriptRequest()` — session id only, path-bearing field refused. → see `transcript-request-guard.ts.AGENTS.md` |
-| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14): own-session allow, foreign-session refusal, every path-bearing field refused… → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
+| `__tests__/transcript-request-guard.test.ts` | L1 for the guard (#E13, #E14). → see `__tests__/transcript-request-guard.test.ts.AGENTS.md` |
 | `__tests__/announce-release-workflow-contract.test.ts` | X17. → see sidecar |
 | `__tests__/bundle-runtime-contract.test.ts` | Bundle contract: root `dependencies` =… → see `__tests__/bundle-runtime-contract.test.ts.AGENTS.md` |
 | `__tests__/bundle-watch-paths.test.ts` | `bundle-watch-paths. → see `__tests__/bundle-watch-paths.test.ts.AGENTS.md` |
@@ -209,6 +209,7 @@ Files in this directory. One row per source file.
 | `__tests__/url-policy.budget.test.ts` | Nightly budget lane: `classifyUrl` throughput. → see `__tests__/url-policy.budget.test.ts.AGENTS.md` |
 | `__tests__/model-alias-resolve.test.ts` | `resolveAliasRef`: aliases expand. → see `__tests__/model-alias-resolve.test.ts.AGENTS.md` |
 | `__tests__/plugin-bridge-roles-packages-env.test.ts` | A35: `syncPluginBridges` with bridge-package writes disabled. → see `__tests__/plugin-bridge-roles-packages-env.test.ts.AGENTS.md` |
+| `__tests__/lockfile-advisory-floors.test.ts` | Lockfile holds no vulnerable MCP SDK, `body-parser`, `proxy-addr` copy. See change: upgrade-ai-sdks. |
 | `__tests__/security-overrides-contract.test.ts` | pnpm overrides. → see `__tests__/security-overrides-contract.test.ts.AGENTS.md` |
 
 - `live-server.ts` + `LiveCapabilityMintResponse` (mint body; tier `1|2|3|4|5|"legacy"`). Change: serve-live-previews-on-capability-origin.

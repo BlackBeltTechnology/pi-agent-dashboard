@@ -13,7 +13,6 @@ overrides:
   '@earendil-works/pi-ai': 1.11.0
   '@earendil-works/pi-tui': 1.11.0
   '@earendil-works/pi-agent-core': 1.11.0
-  '@modelcontextprotocol/sdk@>=1 <1.32.0': 1.32.3
   brace-expansion@>=1 <1.1.21: 1.1.22
   brace-expansion@>=2 <2.1.7: 2.1.8
   cross-spawn@>=7 <7.1.1: 7.1.2
@@ -3627,7 +3626,7 @@ packages:
     resolution: {integrity: sha512-gwSvbpiN/17O9TbsqSsE/OzZcpv5Fo4RQjdngGgogtuB9RsyJ8ZHhX5KjHj1bp5N9snN2eK8LDGXSaWW2hof8Q==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
-      '@modelcontextprotocol/sdk': 1.32.3
+      '@modelcontextprotocol/sdk': ^1.25.2
     peerDependenciesMeta:
       '@modelcontextprotocol/sdk':
         optional: true
@@ -3636,7 +3635,7 @@ packages:
     resolution: {integrity: sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
-      '@modelcontextprotocol/sdk': 1.32.3
+      '@modelcontextprotocol/sdk': ^1.25.2
     peerDependenciesMeta:
       '@modelcontextprotocol/sdk':
         optional: true
