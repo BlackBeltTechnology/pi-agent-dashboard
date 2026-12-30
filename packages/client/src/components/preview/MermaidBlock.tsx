@@ -46,10 +46,9 @@ export const _outcomeCache = new Map<string, MermaidOutcome>();
 // failures are never cached. See change: add-mermaid-ai-repair (design D6).
 export const _aiFixCache = new Map<string, { fixedCode: string; model: string }>();
 
-// Cache identity is the composite theme id (`<themeName>:<resolved>`), not just
-// light/dark: accent palettes differ per named theme, so colorized output must
-// cache separately for e.g. dracula-dark vs nord-dark even though both resolve
-// to "dark". See change: colorize-mermaid-default-nodes.
+// Cache identity is the composite theme id (`<themeName>:<resolved>`). The light/dark
+// part decides the output; the accents are CSS variables, so all palettes of one mode
+// get the same SVG. See change: colorize-mermaid-default-nodes.
 function cacheKey(code: string, themeId: string): string {
   return `${code}\0${themeId}`;
 }
@@ -102,8 +101,7 @@ function sanitizeMermaidCode(raw: string): string {
 // Mermaid source is untrusted (agent / file content) and the SVG is injected
 // via dangerouslySetInnerHTML, so the SVG is sanitized with DOMPurify as the
 // LAST step of `renderOnce` (after colorize, so no later mutation can
-// reintroduce active content). `HTML_INTEGRATION_POINTS` keeps the HTML inside
-// <foreignObject> labels (`<br>` line breaks); without it DOMPurify strips it.
+// reintroduce active content).
 // Fails closed: an unsupported DOMPurify (no DOM → returns input unchanged)
 // throws, which routes through the normal render-failure / repair path.
 // See change: sanitize-untrusted-rendered-content.
@@ -115,10 +113,9 @@ export async function sanitizeMermaidSvg(svg: string): Promise<string> {
 }
 
 // ── Default-node colorization ───────────────────────────────────────────────
-// Mermaid's stock themes give every un-authored node the same pale fill. We
-// tint each default node with a hue from the active theme's accent palette so
-// diagrams read as structured, on-brand color. Author-colored nodes (inline
-// style contains `fill:`) are left untouched — explicit color always wins.
+// Mermaid gives un-authored nodes its own colours. We mix one accent of the
+// active palette into each such node, so diagrams read as structured, on-brand
+// color. An author's color always wins. See change: upgrade-mermaid-13 (design D3).
 
 const ACCENT_VARS = [
   "--accent-blue",
@@ -129,27 +126,11 @@ const ACCENT_VARS = [
   "--accent-orange",
 ] as const;
 
-// TEST-ONLY fallback ramp, used when getComputedStyle returns empty custom
-// properties (jsdom). In the browser the vars are always set: `:root` and every
-// THEMES palette define the six accents and --text-primary as #hex, which
-// `mermaid-accent-guard.test.ts` enforces (and `rgba()` below parses hex only).
-// Documented as an exception in ui-contract.md.
-// See change: retro-ux-chat-rendering (design D2).
-const FALLBACK_ACCENTS = ["#3b82f6", "#22c55e", "#eab308", "#ef4444", "#a855f7", "#f97316"];
+/** `aria-roledescription` of the diagram types whose nodes are tinted. */
+const TINTED_TYPES = new Set(["flowchart", "classDiagram", "stateDiagram", "er", "requirement", "block", "kanban"]);
 
-const TINT = 0.08; // soft accent wash over the node background
-const BORDER_ALPHA = 0.85; // full-ish accent border carries node identity
-
-function resolveVar(name: string, fallback: string): string {
-  if (typeof document === "undefined") return fallback;
-  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return val || fallback;
-}
-
-/** Read the 6 accent hexes for the current theme, live via getComputedStyle. */
-function resolveAccents(): string[] {
-  return ACCENT_VARS.map((v, i) => resolveVar(v, FALLBACK_ACCENTS[i]));
-}
+/** Mermaid's own fills are `var(…)`; it never lets an author set one. */
+const isThemeFill = (el: Element): boolean => el.getAttribute("fill")?.startsWith("var(") ?? false;
 
 /** Deterministic djb2 string hash → stable per-node palette index. */
 export function hashId(id: string): number {
@@ -158,62 +139,37 @@ export function hashId(id: string): number {
   return h >>> 0;
 }
 
-/** Convert #rgb / #rrggbb to an rgba() string at the given alpha. */
-export function rgba(hex: string, alpha: number): string {
-  let h = hex.trim().replace(/^#/, "");
-  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-function setLabelColor(g: Element, color: string): void {
-  // Flowchart labels are HTML spans inside <foreignObject>; class-diagram labels
-  // are SVG <text>/<tspan>. Set the appropriate color property on each.
-  g.querySelectorAll(".nodeLabel").forEach((el) => {
-    (el as unknown as { style: CSSStyleDeclaration }).style.color = color;
-  });
-  g.querySelectorAll("text, tspan").forEach((el) => {
-    el.setAttribute("fill", color);
-  });
-}
-
 /**
  * Sanitize a rendered mermaid SVG into a DOM FIRST, then tint default
- * (un-authored) flowchart and class-diagram nodes with the accent palette and
- * serialize the result. A node is "authored" when its shape's inline `style`
- * contains `fill:` — those are skipped. Unsanitized renderer output is never
- * string-parsed (no XML parse, no Trusted Types parse sink); the final
- * `sanitizeMermaidSvg` still runs on the returned markup. Fails closed: an
- * unsupported DOMPurify throws. See change: harden-client-sinks (D5).
+ * (un-authored) nodes and serialize the result: 12% accent in the node's own
+ * fill, borders and dividers in the accent, text untouched. The accents are CSS
+ * variables, so the browser resolves them from the active palette. The hue is
+ * keyed by `data-id` (the author's node id), so it survives edits elsewhere.
+ * Unsanitized renderer output is never string-parsed (no XML parse, no Trusted
+ * Types parse sink); the final `sanitizeMermaidSvg` still runs on the returned
+ * markup. Fails closed: an unsupported DOMPurify throws.
+ * See change: harden-client-sinks (D5).
  */
-export function colorizeDefaultNodes(svg: string, accents: string[], textColor: string): string {
+export function colorizeDefaultNodes(svg: string): string {
   if (DOMPurify.isSupported !== true) throw new Error("sanitizer unavailable: DOMPurify has no DOM support");
   const body = DOMPurify.sanitize(svg, { ...MERMAID_SVG_PROFILE, RETURN_DOM: true }) as unknown as HTMLElement;
   const root = body.querySelector("svg");
   if (!root) return "";
 
-  root.querySelectorAll("g.node, g.classGroup").forEach((g) => {
-    if (accents.length === 0) return;
-    const shape = g.querySelector("rect.label-container, polygon, circle, path, rect");
-    if (!shape) return;
-    const style = shape.getAttribute("style") || "";
-    if (/fill\s*:/.test(style)) return; // authored → skip
-
-    const hue = accents[hashId(g.id) % accents.length];
-    const fill = rgba(hue, TINT);
-    const border = rgba(hue, BORDER_ALPHA);
-    const prefix = style && !style.trim().endsWith(";") ? `${style};` : style;
-    shape.setAttribute("style", `${prefix}fill:${fill};stroke:${border};stroke-width:1.5px`);
-    // Class-diagram shapes carry the color as a `fill` attribute too — override
-    // it so it doesn't fight the style wash.
-    if (shape.hasAttribute("fill")) shape.setAttribute("fill", fill);
-    setLabelColor(g, textColor);
-  });
+  const nodes = TINTED_TYPES.has(root.getAttribute("aria-roledescription") ?? "") ? root.querySelectorAll("g.node") : [];
+  for (const g of nodes) {
+    // The first shape is the node's body: authored (literal) or nothing to fill (`none`) → skip.
+    const shapes = [...g.querySelectorAll("rect, path, circle, ellipse, polygon")];
+    if (!shapes[0] || !isThemeFill(shapes[0])) continue;
+    const accent = `var(${ACCENT_VARS[hashId(g.getAttribute("data-id") ?? "") % ACCENT_VARS.length]})`;
+    for (const shape of shapes) {
+      if (isThemeFill(shape)) shape.setAttribute("fill", `color-mix(in srgb, ${accent} 12%, ${shape.getAttribute("fill")})`);
+      if ((shape.getAttribute("stroke") ?? "none") !== "none") shape.setAttribute("stroke", accent);
+    }
+  }
 
   // Namespaces are intrinsic to the parsed elements; an explicit `xmlns`
-  // attribute (mermaid puts one on label <div>s) would serialize twice.
+  // attribute would serialize twice.
   root.querySelectorAll("[xmlns]").forEach((el) => {
     el.removeAttribute("xmlns");
   });
@@ -234,19 +190,14 @@ function errorMessage(err: unknown): string {
 type MermaidApi = typeof import("mermaid").default;
 
 /** One render attempt: render → sanitize-to-DOM + colorize → final sanitize (last), then drop any error node mermaid left in the DOM. */
-async function renderOnce(mermaid: MermaidApi, id: string, code: string, resolved: string): Promise<string> {
+async function renderOnce(mermaid: MermaidApi, id: string, code: string): Promise<string> {
   try {
     const result = await mermaid.render(id, code);
     // Sanitize-to-DOM + colorize, then the final sanitize, once before
     // caching, so the cached SVG is the final injected markup. Colorize works
     // on the sanitized DOM (never a string parse of renderer output); the
-    // final sanitize stays last. Accents resolve live for the current theme.
-    const colored = colorizeDefaultNodes(
-      result.svg,
-      resolveAccents(),
-      // Test-only fallback literals (see FALLBACK_ACCENTS above).
-      resolveVar("--text-primary", resolved === "dark" ? "#e5e7eb" : "#111827"),
-    );
+    // final sanitize stays last.
+    const colored = colorizeDefaultNodes(result.svg);
     return await sanitizeMermaidSvg(colored);
   } finally {
     document.getElementById(`d${id}`)?.remove();
@@ -262,7 +213,6 @@ async function renderRepaired(
   mermaid: MermaidApi,
   id: string,
   normalized: string,
-  resolved: string,
   original: string,
 ): Promise<MermaidOutcome> {
   try {
@@ -271,7 +221,7 @@ async function renderRepaired(
     const { repairMermaid } = await import("../../lib/preview/mermaid-repair.js");
     const repaired = repairMermaid(normalized);
     if (repaired.applied.length === 0) return { kind: "error", message: original };
-    const svg = await renderOnce(mermaid, `${id}-r`, repaired.code, resolved);
+    const svg = await renderOnce(mermaid, `${id}-r`, repaired.code);
     return { kind: "repaired", svg, code: repaired.code, applied: repaired.applied, error: original };
   } catch {
     return { kind: "error", message: original };
@@ -303,9 +253,9 @@ async function renderMermaid(id: string, code: string, resolved: string): Promis
       }
 
       try {
-        resolve({ kind: "ok", svg: await renderOnce(mermaid, id, normalized, resolved) });
+        resolve({ kind: "ok", svg: await renderOnce(mermaid, id, normalized) });
       } catch (err) {
-        resolve(await renderRepaired(mermaid, id, normalized, resolved, errorMessage(err)));
+        resolve(await renderRepaired(mermaid, id, normalized, errorMessage(err)));
       }
     });
   });
@@ -835,8 +785,7 @@ function useDiagramView(code: string, themeId: string, key: string, resolved: st
 export const MermaidBlock = React.memo(function MermaidBlock({ code, complete = true, ordinal }: Props) {
   const { resolved, themeName } = useThemeContext();
   const fileSource = useMermaidSourceContext();
-  // Composite identity: accent palettes differ per named theme, so cache and
-  // re-render must key on both the named theme and its light/dark resolution.
+  // Composite identity of the named theme and its light/dark resolution (see `cacheKey`).
   const themeId = `${themeName}:${resolved}`;
   const key = cacheKey(code, themeId);
   const { orig, aiFixed, errorSlots, outcome, svg, repaired, showOriginal, toggleShowOriginal } = useDiagramView(
@@ -989,7 +938,7 @@ export const MermaidBlock = React.memo(function MermaidBlock({ code, complete = 
             undefined,
             "Diagram. Press Enter to zoom and pan, Escape to leave.",
           )}
-          className={`group focus-ring relative overflow-hidden rounded-md border ${borderColor} bg-[var(--bg-surface)] transition-colors`}
+          className={`group focus-ring relative overflow-hidden rounded-md border ${borderColor} bg-[var(--bg-tertiary)] transition-colors`}
           style={{
             touchAction: focused ? "none" : "auto",
             cursor: focused ? (zoom.scale > initialScale ? "grab" : "default") : "pointer",

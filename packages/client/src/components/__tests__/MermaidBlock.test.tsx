@@ -47,109 +47,40 @@ import {
   colorizeDefaultNodes,
   hashId,
   MermaidBlock,
-  rgba,
   sanitizeMermaidSvg,
 } from "../preview/MermaidBlock.js";
 import { VIEWPORT_HEIGHT_CSS } from "../preview/mermaid-fit.js";
 
-const ACCENTS_A = ["#3b82f6", "#22c55e", "#eab308", "#ef4444", "#a855f7", "#f97316"];
-const ACCENTS_B = ["#8be9fd", "#50fa7b", "#f1fa8c", "#ff5555", "#bd93f9", "#ffb86c"];
-const TEXT = "#111827";
-
-const FLOWCHART_FIXTURE = `<svg xmlns="http://www.w3.org/2000/svg">
-  <g class="node" id="flowchart-A-0"><rect class="basic label-container" style=""></rect><g class="label"><foreignObject><span class="nodeLabel">A</span></foreignObject></g></g>
-  <g class="node" id="flowchart-B-1"><rect class="basic label-container" style="fill:#ff0000 !important;stroke:#000"></rect></g>
-  <g class="node" id="flowchart-C-2"><rect class="basic label-container" style="fill:#00ff00 !important"></rect></g>
-</svg>`;
-
-const CLASS_FIXTURE = `<svg xmlns="http://www.w3.org/2000/svg">
-  <g class="classGroup" id="Animal"><path fill="#eeeeee" style=""></path><text>Animal</text></g>
-  <g class="classGroup" id="Dog"><path fill="#00ff00" style="fill:#00ff00"></path><text>Dog</text></g>
-</svg>`;
+// Trimmed Mermaid 13 output of `flowchart TD; A["one<br>two"]; B; style B fill:#ff0000`.
+const FLOWCHART_FIXTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 118" aria-roledescription="flowchart" style="--_mb:var(--mermaid-mainBkg,#23254a)"><g class="nodes" fill="var(--_nt)">
+  <g class="node default" data-id="A" transform="translate(84,38)"><rect x="-76" y="-30" width="152" height="60" fill="var(--_mb)" stroke="var(--_nb)" stroke-width="var(--_sw)" filter="var(--_ds)"/><text text-anchor="middle" xml:space="preserve"><tspan x="0" y="-3">one</tspan><tspan x="0" y="15">two</tspan></text></g>
+  <g class="node default" data-id="B" transform="translate(84,89)"><rect x="-76" y="-21" width="152" height="42" fill="#ff0000" stroke="var(--_nb)" stroke-width="var(--_sw)" filter="var(--_ds)"/><text x="0" y="6" text-anchor="middle">B</text></g>
+</g></svg>`;
 
 function parse(svg: string): Document {
   return new DOMParser().parseFromString(svg, "image/svg+xml");
 }
+const TINT = /^color-mix\(in srgb, var\(--accent-\w+\) 12%, var\(--_mb\)\)$/;
 
+// Real mermaid output of every tinted type: preview/__tests__/mermaid-real-render.test.ts.
 describe("colorizeDefaultNodes", () => {
   it("tints default flowchart nodes but leaves authored nodes untouched", () => {
-    const out = colorizeDefaultNodes(FLOWCHART_FIXTURE, ACCENTS_A, TEXT);
-    const doc = parse(out);
-
-    // Default node A → accent wash fill (rgba), full-accent border
-    const aStyle = doc.querySelector("#flowchart-A-0 rect")!.getAttribute("style")!;
-    expect(aStyle).toMatch(/fill:\s*rgba\(\d+,\d+,\d+,0\.08\)/);
-    expect(aStyle).toMatch(/stroke:\s*rgba\(\d+,\d+,\d+,0\.85\)/);
-
-    // Authored `style B` node keeps #ff0000, no rgba wash
-    const bStyle = doc.querySelector("#flowchart-B-1 rect")!.getAttribute("style")!;
-    expect(bStyle).toContain("#ff0000");
-    expect(bStyle).not.toContain("rgba");
-
-    // classDef node keeps its fill
-    const cStyle = doc.querySelector("#flowchart-C-2 rect")!.getAttribute("style")!;
-    expect(cStyle).toContain("#00ff00");
-    expect(cStyle).not.toContain("rgba");
+    const doc = parse(colorizeDefaultNodes(FLOWCHART_FIXTURE));
+    expect(doc.querySelector('[data-id="A"] rect')!.getAttribute("fill")).toMatch(TINT);
+    expect(doc.querySelector('[data-id="B"] rect')!.getAttribute("fill")).toBe("#ff0000");
+    expect(doc.querySelector('[data-id="B"] rect')!.getAttribute("stroke")).toBe("var(--_nb)");
   });
 
-  it("tints default class nodes (path fill attr + style) and skips authored ones", () => {
-    const out = colorizeDefaultNodes(CLASS_FIXTURE, ACCENTS_A, TEXT);
-    const doc = parse(out);
-
-    const animalPath = doc.querySelector("#Animal path")!;
-    expect(animalPath.getAttribute("style")).toMatch(/fill:\s*rgba\(/);
-    // fill attribute overridden so it does not fight the style wash
-    expect(animalPath.getAttribute("fill")).toMatch(/rgba\(/);
-
-    const dogPath = doc.querySelector("#Dog path")!;
-    expect(dogPath.getAttribute("style")).toContain("#00ff00");
-    expect(dogPath.getAttribute("style")).not.toContain("rgba");
-  });
-
-  it("assigns a stable color per node id even when an unrelated node is added", () => {
-    const out1 = colorizeDefaultNodes(FLOWCHART_FIXTURE, ACCENTS_A, TEXT);
-    const colorBefore = parse(out1).querySelector("#flowchart-A-0 rect")!.getAttribute("style")!.match(/fill:\s*(rgba\([^)]+\))/)![1];
-
-    const withExtra = FLOWCHART_FIXTURE.replace(
-      "</svg>",
-      `<g class="node" id="flowchart-Z-9"><rect class="basic label-container" style=""></rect></g></svg>`,
-    );
-    const out2 = colorizeDefaultNodes(withExtra, ACCENTS_A, TEXT);
-    const colorAfter = parse(out2).querySelector("#flowchart-A-0 rect")!.getAttribute("style")!.match(/fill:\s*(rgba\([^)]+\))/)![1];
-
-    expect(colorAfter).toBe(colorBefore);
-  });
-
-  it("uses low-opacity wash fill + full-accent border + theme text color", () => {
-    const out = colorizeDefaultNodes(FLOWCHART_FIXTURE, ACCENTS_A, TEXT);
-    const doc = parse(out);
-    const style = doc.querySelector("#flowchart-A-0 rect")!.getAttribute("style")!;
-    expect(style).toContain("0.08)");
-    expect(style).toContain("0.85)");
-    // Label keeps theme text color
-    const label = doc.querySelector("#flowchart-A-0 .nodeLabel") as HTMLElement | null;
-    expect(label?.getAttribute("style") ?? "").toContain("color");
-  });
-
-  it("produces different colors when the accent palette (theme) changes", () => {
-    const a = parse(colorizeDefaultNodes(FLOWCHART_FIXTURE, ACCENTS_A, TEXT)).querySelector("#flowchart-A-0 rect")!.getAttribute("style")!;
-    const b = parse(colorizeDefaultNodes(FLOWCHART_FIXTURE, ACCENTS_B, TEXT)).querySelector("#flowchart-A-0 rect")!.getAttribute("style")!;
-    const fillA = a.match(/fill:\s*(rgba\([^)]+\))/)![1];
-    const fillB = b.match(/fill:\s*(rgba\([^)]+\))/)![1];
-    expect(fillA).not.toBe(fillB);
+  it("returns markup without an <svg> as empty", () => {
+    expect(colorizeDefaultNodes("<p>no diagram</p>")).toBe("");
   });
 });
 
-describe("hashId / rgba helpers", () => {
-  it("hashId is deterministic and spreads distinct ids", () => {
-    expect(hashId("flowchart-A-0")).toBe(hashId("flowchart-A-0"));
+describe("hashId", () => {
+  it("is deterministic and spreads distinct ids", () => {
+    expect(hashId("A")).toBe(hashId("A"));
     const idxs = ["a", "b", "c", "d", "e", "f"].map((s) => hashId(s) % 6);
     expect(new Set(idxs).size).toBeGreaterThan(1);
-  });
-
-  it("rgba parses hex to rgba string", () => {
-    expect(rgba("#3b82f6", 0.08)).toBe("rgba(59,130,246,0.08)");
-    expect(rgba("#fff", 0.85)).toBe("rgba(255,255,255,0.85)");
   });
 });
 
@@ -845,9 +776,6 @@ describe("MermaidBlock retro-ux chat rendering", () => {
 // See change: sanitize-untrusted-rendered-content (test-plan E20–E22, X5).
 describe("MermaidBlock SVG sanitization", () => {
   const XHTML = "http://www.w3.org/1999/xhtml";
-  const LABEL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>.node{fill:red}</style>
-  <g class="node" id="flowchart-A-0"><rect class="basic label-container" style=""></rect>
-  <foreignObject width="80" height="40"><div xmlns="${XHTML}"><span class="nodeLabel">a<br/>b</span></div></foreignObject></g></svg>`;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -858,7 +786,8 @@ describe("MermaidBlock SVG sanitization", () => {
     purifyFault.mode = null;
   });
 
-  it("#E20 strips active content but keeps labels and theme style", async () => {
+  // Mermaid 13 draws labels as SVG text; `<foreignObject>` stays allowed for the default Trusted Types policy.
+  it("#E20 strips active content but keeps labels and style", async () => {
     const dirty = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
       <a xlink:href="javascript:alert(1)"><text>x</text></a>
       <g onclick="alert(1)"></g><g onload='alert(1)'></g><g onmouseover=alert(1)></g>
@@ -876,23 +805,13 @@ describe("MermaidBlock SVG sanitization", () => {
   });
 
   it("#E21 colorizes the default node first, then sanitizes (multi-line label survives)", async () => {
-    mockRender.mockResolvedValue({ svg: LABEL_SVG.replace('<g class="node"', '<g class="node" onclick="alert(1)"') });
+    mockRender.mockResolvedValue({ svg: FLOWCHART_FIXTURE.replace('<g class="node default"', '<g class="node default" onclick="alert(1)"') });
     const { container } = renderWithTheme(<MermaidBlock code={"graph TD\nA-->B"} />);
     await waitFor(() => expect(container.querySelector(".mermaid-diagram svg")).not.toBeNull());
-    const rect = container.querySelector(".mermaid-diagram g.node rect")!;
-    expect(rect.getAttribute("style")).toMatch(/fill:\s*rgba\(/);
-    const label = container.querySelector(".mermaid-diagram .nodeLabel")!;
-    expect(label.textContent).toBe("ab");
-    expect(label.querySelector("br")).not.toBeNull();
+    expect(container.querySelector('.mermaid-diagram [data-id="A"] rect')!.getAttribute("fill")).toMatch(TINT);
+    const lines = [...container.querySelectorAll('.mermaid-diagram [data-id="A"] tspan')].map((t) => t.textContent);
+    expect(lines).toEqual(["one", "two"]);
     expect(container.querySelector(".mermaid-diagram")!.innerHTML).not.toMatch(/\son\w+\s*=/i);
-  });
-
-  it("#E21b mermaid's unclosed <br> (not well-formed XML) still gets colorized", () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g class="node" id="flowchart-A-0"><rect class="basic label-container" style=""></rect><foreignObject><div xmlns="${XHTML}"><span class="nodeLabel"><p>one<br>two</p></span></div></foreignObject></g></svg>`;
-    const out = colorizeDefaultNodes(svg, ACCENTS_A, TEXT);
-    expect(parse(out).querySelector("rect")!.getAttribute("style")).toMatch(/fill:\s*rgba\(/);
-    expect(out).toContain("one");
-    expect(out).toContain("two");
   });
 
   it("#E22 a repaired render is sanitized too", async () => {
