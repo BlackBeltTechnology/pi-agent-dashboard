@@ -50,7 +50,7 @@ const RULES = [
     evidence:
       "change: strip-only-native-ts-loader (D4, tier 3) — the native loader strips " +
       "types with the bundled amaro on EOL Node 23.0-23.1 (no stripTypeScriptTypes). " +
-      "It is loaded only there, so a later 'unused 7.6 MB dependency' cleanup would " +
+      "It is loaded only there, so a later 'unused 1.4 MB dependency' cleanup would " +
       "silently break those lines.",
   },
   {

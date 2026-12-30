@@ -1937,8 +1937,8 @@ importers:
   packages/shared:
     dependencies:
       amaro:
-        specifier: 1.2.1
-        version: 1.2.1
+        specifier: 2.0.1
+        version: 2.0.1
       bonjour-service:
         specifier: 1.4.2
         version: 1.4.2
@@ -6384,8 +6384,8 @@ packages:
     resolution: {integrity: sha512-KLcsDhqf1XRrJmJr+9I/C0EX2K+sGrAGZFgkmd84c8TJO9zJBu+/kFInjazu1KfJWFhWDKdRWkpBzEs7s35DVA==}
     hasBin: true
 
-  amaro@1.2.1:
-    resolution: {integrity: sha512-RXNB1/mbpbpwr4mVlQgYZVdY4CHl7rFExwov+XOTWfghpsM1s2sD/5u4oTQkKL4Pt0BGNIExSVjRcLMjcytIDQ==}
+  amaro@2.0.1:
+    resolution: {integrity: sha512-S9M5pDRGgw4RZ23Rcbt7Sy7Q6agtoP1sQZ6X//kkupk5GcAN4Ajm3bAvWtwAqKVMxkUo7TepVuRntbPGVXL6YA==}
     engines: {node: '>=22'}
 
   ansi-escapes@7.3.0:
@@ -15638,7 +15638,7 @@ snapshots:
     dependencies:
       process-ancestry: 0.1.0
 
-  amaro@1.2.1: {}
+  amaro@2.0.1: {}
 
   ansi-escapes@7.3.0:
     dependencies:
