@@ -65,8 +65,12 @@ The bridge extension SHALL include an `eventCount` field in the `session_registe
 - **AND** the server SHALL NOT send `session_state_reset` to browsers at register
 - **AND** the server SHALL leave bridge replay mode after receiving `replay_complete`
 
-#### Scenario: The earlier replay was cut off — full wipe
-- **WHEN** a bridge registered session "s1", its socket closed before `replay_complete`, and it reconnects with the same `eventCount` and `leafEntryId`
+#### Scenario: A replay over a complete store was cut off — skip wipe
+- **WHEN** the server kept a complete store for a register, the socket closed before that replay's `replay_complete`, and the bridge reconnects with the same `eventCount` and `leafEntryId`
+- **THEN** the server SHALL NOT wipe the stored events
+
+#### Scenario: The replay that filled the store was cut off — full wipe
+- **WHEN** the socket closed before `replay_complete` during the replay that was filling the store of session "s1", and the bridge reconnects with the same `eventCount` and `leafEntryId`
 - **THEN** the server SHALL perform the full wipe
 - **AND** after the new replay the store SHALL hold the whole branch
 
