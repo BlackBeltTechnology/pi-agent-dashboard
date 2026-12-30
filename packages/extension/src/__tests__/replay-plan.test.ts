@@ -201,6 +201,15 @@ describe("replay plan on reconnect", () => {
     ]);
   });
 
+  it("a message produced while waiting is kept even when it shares a replayed message's timestamp", () => {
+    connectThenDrop(["replay-plan"]);
+    const ws = reopen();
+    n = 0; // the clock was set back: Q2 gets Q1's timestamp
+    say("user", "Q2");
+    ws.receive(plan("full"));
+    expect(wire(ws).slice(-3)).toEqual(["replay_complete", "live:message_start:Q2", "live:message_end:Q2"]);
+  });
+
   it("keeps the buffer when the socket closes while waiting", () => {
     connectThenDrop(["replay-plan"]);
     const first = reopen();

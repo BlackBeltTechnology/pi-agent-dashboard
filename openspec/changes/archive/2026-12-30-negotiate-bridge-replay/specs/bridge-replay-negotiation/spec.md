@@ -6,14 +6,14 @@ When a `session_register` carries `awaitsReplayPlan: true`, the server SHALL ans
 
 #### Scenario: Short disconnect of an idle session
 
-- **GIVEN** a session unchanged since its last completed replay
+- **GIVEN** a session with at least one entry, unchanged since its last completed replay, whose events the server still stores
 - **WHEN** its bridge reconnects and asks for a plan
 - **THEN** the plan SHALL be `none`
 - **AND** browsers viewing the session SHALL NOT receive a transcript reset
 
-#### Scenario: The previous replay was cut off
+#### Scenario: The replay that filled the store was cut off
 
-- **GIVEN** a bridge whose socket closed before its `replay_complete`
+- **GIVEN** a bridge whose socket closed before `replay_complete`, during the replay that was filling the store
 - **WHEN** it reconnects with the same entry count and leaf
 - **THEN** the plan SHALL be `full`
 
