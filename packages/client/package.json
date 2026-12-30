@@ -81,7 +81,7 @@
     "katex": "^0.16.45",
     "mermaid": "^11.13.0",
     "monaco-editor": "^0.52.2",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

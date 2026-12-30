@@ -30,6 +30,8 @@ export const NODE_ENV_TESTS = [
   "src/__tests__/monaco-chunk-size.test.ts",
   "src/__tests__/no-node-only-shared-imports.test.ts",
   "src/__tests__/parse-host-input.test.ts",
+  "src/__tests__/pdfjs-assets-build.test.ts",
+  "src/__tests__/pdfjs-assets-plugin.test.ts",
   "src/__tests__/plugin-registry-populated.test.ts",
   "src/__tests__/selectedSessionId.test.ts",
   "src/__tests__/session-display-name.test.ts",

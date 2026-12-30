@@ -375,6 +375,24 @@ The close ones stay true:
 
 The other hits share only generic words (file names, `Promise.all`).
 
+## Implementation notes
+
+- **Version (2026-12-30):** `latest` is still 6.5.438, outside every advisory range.
+- **Lockfile:** besides `pdfjs-dist` and `@napi-rs/canvas*` (0.1.100 → 1.2.1), the peer
+  suffixes of `jsdom` and `vitest` change. `jsdom` 31.2 has an optional peer on
+  `@napi-rs/canvas` `^1.0.13`; 0.1.100 did not satisfy it, 1.2.1 does. So jsdom-based
+  tests now get a real canvas. No package version of either moves. Only tests are affected.
+- **PostScript count in `report` mode is 4, not 2.** The harness runs Chromium 161 (the
+  spike ran 151). It reports the synchronous `new WebAssembly.Module` and
+  `new WebAssembly.Instance` separately; pdf.js builds each PostScript function with that
+  pair. Under `enforce` the first call throws, so it stays 1 per function. Checked with an
+  8-byte module in a bare worker, without pdf.js. Scans use `WebAssembly.instantiate` and
+  stay at 1. These are events in the worker; identical reports of one worker are still
+  sent once by Chromium.
+- **Browser spec opens files in the editor pane, not through `fileViewUrl()`.** That overlay
+  has no definite height, so a PDF is 0 px high there and renders no page. The
+  cause is the overlay's CSS, not pdf.js; 4.10.38 was not re-run there. Found, not fixed here.
+
 ## Migration, compatibility, rollback
 
 - **Order:** land after `bump-runtime-security-advisories`. Facts that depend
