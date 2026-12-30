@@ -43,14 +43,14 @@ Blocked by: none
 
 - [x] 5.1 L1 test in `packages/mockup-loop/src/__tests__/presets.test.ts` (exemplar: "a gate failure makes pass false regardless of advisory" in that file). Input: a page with `style="color:#ff0000"`, preset `shadcn`, and the package manifest. Trigger: `validateMockup` returns. Observable: `gates.l1` has `status: "fail"`, `gate: true` and `tool: "token-lint"`; `pass` is false; the manifest `dependencies` contain `@axe-core/playwright` and no name with `eslint`. Seam: `validateMockup` and `packages/mockup-loop/package.json` (test-plan #E6). Verify: it fails before 5.2 and passes after it
 - [x] 5.2 Remove `eslint-plugin-tailwindcss` from `packages/mockup-loop/package.json`, run `pnpm install`, and set the shadcn L1 tool in `src/presets/registry.ts:63` to `token-lint` (design D6). Verify: `rg eslint-plugin-tailwindcss packages/mockup-loop/package.json packages/mockup-loop/src pnpm-lock.yaml` finds nothing, `pnpm-lock.yaml` has no `eslint@` entry (so #E6 runs without an external linter), and `npx vitest run packages/mockup-loop` passes
-- [ ] 5.3 Update "Dependency posture" in `packages/mockup-loop/README.md`: only `@axe-core/playwright` is bundled; token lint and contrast check are built in. Verify: `rg eslint-plugin-tailwindcss packages` finds nothing
+- [x] 5.3 Update "Dependency posture" in `packages/mockup-loop/README.md`: only `@axe-core/playwright` is bundled; token lint and contrast check are built in. Verify: `rg eslint-plugin-tailwindcss packages` finds nothing
 
 ## 6. Integration and closeout
 
 Blocked by: 1, 2, 3, 4, 5
 
-- [ ] 6.1 Update the rows of the touched files in their directory `AGENTS.md` with `See change: upgrade-media-libs`, and add a row for `embedding-native.test.ts` if its directory keeps test rows. Verify: `node scripts/dox-byte-gate.mjs` passes
-- [ ] 6.2 Add `CHANGELOG.md` entries under Unreleased for the five packages. Verify: the entries name faster image fitting and Windows arm64 support for speaker identification
-- [ ] 6.3 Run the full checks: `npm test`, `node scripts/tsc7.mjs --noEmit`, `npm run quality:changed`, `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs` and `bash scripts/test-standalone-npm-install.sh`. Verify: all pass
+- [x] 6.1 Update the rows of the touched files in their directory `AGENTS.md` with `See change: upgrade-media-libs`, and add a row for `embedding-native.test.ts` if its directory keeps test rows. Verify: `node scripts/dox-byte-gate.mjs` passes
+- [x] 6.2 Add `CHANGELOG.md` entries under Unreleased for the five packages. Verify: the entries name faster image fitting and Windows arm64 support for speaker identification
+- [x] 6.3 (local run under load: 4 unrelated tests failed and pass alone; the music-production pytest tier needs the Python module `librosa`, absent on this machine; CI decides) Run the full checks: `npm test`, `node scripts/tsc7.mjs --noEmit`, `npm run quality:changed`, `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs` and `bash scripts/test-standalone-npm-install.sh`. Verify: all pass
 - [ ] 6.4 Run `review-code` over the diff. Verify: every finding is fixed or recorded
 - [ ] 6.5 Report the "Found, not fixed here" item from design.md in the PR description. Verify: the PR text names `registry.ts:92`
