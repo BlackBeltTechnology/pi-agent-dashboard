@@ -109,6 +109,7 @@ function PdfPreview({ target, srcUrl }: Props) {
   // Construct the pdfjs `PDFViewer` once per document load; tear it down on
   // unmount / target change. If the effect is torn down before the async mount
   // resolves, the late handle is destroyed instead of being adopted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the load after a granted denial.
   useEffect(() => {
     let cancelled = false;
     let handle: ViewerHandle | null = null;

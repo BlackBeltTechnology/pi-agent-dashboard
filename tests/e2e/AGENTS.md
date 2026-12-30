@@ -62,6 +62,7 @@ One row per file.
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |
+| `pdf-preview.spec.ts` | → `pdf-preview.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |
 | `large-session-resume-replay.spec.ts` | → `large-session-resume-replay.spec.ts.AGENTS.md` |

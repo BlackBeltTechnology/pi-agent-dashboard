@@ -10903,7 +10903,11 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Non-HTML responses: strict header without nonce.
 - Passkey pages (`auth/passkey/passkey-pages.ts`): no inline script. Static same-origin assets `/auth/passkey/*.js|css`. Per-request data in non-executable `<script type="application/json" id="pk-data">` island. No nonce needed.
 - Plugin bundles load via same-origin `import()` → covered by `'self'`. `blob:` / `data:` stay forbidden.
-- pdf.js: client sets `isEvalSupported:false` → no `new Function` probe report.
+- pdf.js 6 (`pdfjs-dist` `legacy/` build): no string evaluation (`eval` / `new Function`).
+- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Under `PI_DASHBOARD_CSP=enforce` strict policy refuses WebAssembly → pdf.js falls back to JavaScript decoders itself.
+- Decoder files + CJK character maps under `/assets/pdfjs-<version>/` (`wasm/`, `cmaps/`). Emitted by `packages/client/pdfjs-assets-plugin.ts`. Fetched only when document needs one.
+- Opened scan logs one strict `script-src` violation (`wasm-eval`) from pdf.js worker path. Chromium + Firefox, both `report` and `enforce`. Safari logs none.
+- See change: upgrade-pdfjs-6.
 
 ### Report sink
 
