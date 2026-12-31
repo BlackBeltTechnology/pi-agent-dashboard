@@ -9,15 +9,15 @@
  * See change: add-server-push-notifications.
  */
 import https from "node:https";
-import webPush from "web-push";
+import { type PushSubscription, type RequestOptions, sendNotification } from "web-push";
 import type { VapidKeys } from "../push-vapid.js";
 import type { PushPayload, PushSendResult, PushToken, PushTransport } from "./types.js";
 import { defaultLookupAll, effectivePort, type LookupAll, pinnedLookup, resolveAndVet } from "./webhook-url.js";
 
 type SendNotification = (
-  subscription: webPush.PushSubscription,
+  subscription: PushSubscription,
   payload: string,
-  options: webPush.RequestOptions,
+  options: RequestOptions,
 ) => Promise<unknown>;
 
 const SEND_TIMEOUT_MS = 5_000;
@@ -30,16 +30,16 @@ export function createWebPushTransport(opts: {
   lookupAll?: LookupAll;
 }): PushTransport {
   const lookupAll = opts.lookupAll ?? defaultLookupAll;
-  const send: SendNotification = opts.sendNotification ?? ((s, p, o) => webPush.sendNotification(s, p, o));
+  const send: SendNotification = opts.sendNotification ?? sendNotification;
   const subject = opts.contactEmail.startsWith("mailto:") ? opts.contactEmail : `mailto:${opts.contactEmail}`;
   const vapidDetails = { subject, publicKey: opts.vapidKeys.publicKey, privateKey: opts.vapidKeys.privateKey };
 
   return {
     kind: "web-push",
     async send(token: PushToken, payload: PushPayload): Promise<PushSendResult & { status?: number; errorCode?: string }> {
-      let subscription: webPush.PushSubscription;
+      let subscription: PushSubscription;
       try {
-        subscription = JSON.parse(token.deviceToken) as webPush.PushSubscription;
+        subscription = JSON.parse(token.deviceToken) as PushSubscription;
       } catch {
         return { ok: false, errorCode: "INVALID_TOKEN" };
       }
