@@ -1829,8 +1829,8 @@ importers:
         specifier: ^5.0.0
         version: 5.12.10
       iconv-lite:
-        specifier: ^0.6.3
-        version: 0.6.3
+        specifier: ^0.7.3
+        version: 0.7.3
       isomorphic-dompurify:
         specifier: 4.10.0
         version: 4.10.0(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)
