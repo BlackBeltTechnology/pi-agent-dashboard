@@ -51,7 +51,7 @@ export const PROJECT_INIT_FIXTURES = {
     params: {
       title: "Initialize OpenSpec for this project?",
       message:
-        "Runs `openspec init --tools pi --force`, which creates the `openspec/` scaffold and wires the OpenSpec commands into pi.",
+        "Runs `openspec init --tools pi --force --scope project`, which creates the `openspec/` scaffold and installs the OpenSpec skills for pi.",
     },
   },
   /** Step 3c — preview of every write, then confirm. */
@@ -64,7 +64,7 @@ export const PROJECT_INIT_FIXTURES = {
         "- `./.pi/settings.json` ← `coding/settings.json.tmpl`",
         "- `./.pi/prompts/*.md`",
         "- DOX pointer block in `./AGENTS.md` + `./.pi/dashboard/knowledge_base.json`",
-        "- runs `openspec init --tools pi --force` (writes `./.pi/skills/openspec-*`)",
+        "- runs `openspec init --tools pi --force --scope project` (writes `./.agents/skills/openspec-*`)",
       ].join("\n"),
     },
   },

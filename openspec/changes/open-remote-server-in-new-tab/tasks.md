@@ -22,8 +22,8 @@ Blocked by: 2
 
 - [x] 3.1 Rewrite F5 in `known-server-stale-name.spec.ts` as F1; verify it passes on the harness
 - [x] 3.2 Remove F14 and AF1 to AF5 and their helpers from `runtime-plugin-remote-and-paired.spec.ts`; verify F13 passes and that each removed rule has a named L1 test (design D4)
-- [ ] 3.3 Update the server selection and transactional switching sections of `docs/architecture.md`, the client `AGENTS.md` rows and `CHANGELOG.md` (new tab, possible second pairing); verify `rg "staging socket|performServerSwitch" docs packages` finds nothing stale
-- [ ] 3.4 Security pass on the diff (`security-hardening`): only `http` / `https` addresses open, no opener, nothing sent to the remote; verify there are no open findings
+- [x] 3.3 Update the server selection and transactional switching sections of `docs/architecture.md`, the client `AGENTS.md` rows and `CHANGELOG.md` (new tab, possible second pairing); verify `rg "staging socket|performServerSwitch" docs packages` finds nothing stale
+- [x] 3.4 Security pass on the diff (`security-hardening`): only `http` / `https` addresses open, no opener, nothing sent to the remote; verify there are no open findings
 
 ## Workflow follow-up
 

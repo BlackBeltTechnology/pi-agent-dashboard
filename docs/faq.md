@@ -3451,15 +3451,15 @@ See change: fix-bridge-hasui-for-headless-rpc.
 
 ## Why does the openspec-archive skill scan the whole filesystem with `find /` inside a git worktree?
 
-Agent improvisation. Worktree branch lacks `.pi/skills/openspec-*/`. Agent assumes skill file missing. Runs `find /Users/robson -name "SKILL.md" -path "*openspec-archive*"`. Empty result. Escalates to `find /`. Extremely slow.
+Agent improvisation. Worktree branch lacks `.agents/skills/openspec-*/` (OpenSpec 2.x) and legacy `.pi/skills/openspec-*/`. Agent assumes skill file missing. Runs `find /Users/robson -name "SKILL.md" -path "*openspec-archive*"`. Empty result. Escalates to `find /`. Extremely slow.
 
 Root cause:
-- `.pi/.gitignore` line 2: `skills/openspec-*/**`. Openspec skill dirs gitignored.
+- `.gitignore` ignores `.agents/skills/openspec*`; legacy `.pi/.gitignore` ignores `skills/openspec-*/**`. OpenSpec skill dirs gitignored.
 - Skill files managed by openspec CLI, not version-controlled.
-- Arbitrary worktree branches may not contain `.pi/skills/openspec-*/SKILL.md`.
+- Arbitrary worktree branches may not contain `.agents/skills/openspec-*/SKILL.md` or `.pi/skills/openspec-*/SKILL.md`.
 - Skill paths already injected into agent system prompt under `<available_skills>`. Filesystem search redundant.
 
-Stopgap: `.pi/skills/openspec-archive-change/SKILL.md` and `.pi/skills/openspec-bulk-archive-change/SKILL.md` carry guardrail: "Resolve `openspec/` strictly relative to CWD. Do NOT `find` the filesystem for SKILL.md, archive directories, or sibling `openspec/` trees — scoped to current working tree. In git worktree, operate on worktree's own `openspec/changes/` (CWD already points there)." Edits local-only, gitignored, wiped by `openspec update`.
+Stopgap: `.agents/skills/openspec-archive-change/SKILL.md` and `.agents/skills/openspec-bulk-archive-change/SKILL.md` carry guardrail: "Resolve `openspec/` strictly relative to CWD. Do NOT `find` the filesystem for SKILL.md, archive directories, or sibling `openspec/` trees — scoped to current working tree. In git worktree, operate on worktree's own `openspec/changes/` (CWD already points there)." Edits local-only, gitignored, wiped by `openspec update`.
 
 Rule for agents: in worktree, treat CWD as openspec root. Never `find` for skill files. Use path from `<available_skills>` block.
 
@@ -3546,7 +3546,9 @@ Settings → Advanced → OpenSpec Workflow Profile. Pick Core / Expanded / Cust
 
 Save profile writes global config (`~/.config/openspec/config.json`) only. Affects all tools on machine (Claude Code, Cursor, CLI). Save does not touch project files.
 
-Projects need `openspec update` to regenerate `/opsx:` skill files. Use Update all projects button, or per-cwd Update in the collapsible project list.
+Projects need `openspec update` to regenerate `.agents/skills/openspec-*` skill files. OpenSpec 2.x generates no `/opsx-*` prompts; commands use `/skill:openspec-*`. Use Update all projects button, or per-cwd Update in the collapsible project list.
+
+Update moves OpenSpec 1.x projects: removes generated `.pi/skills/openspec-*` + `/opsx-*` prompts, writes `.agents/skills/openspec-*`, keeps user files. Failed Update shows CLI stderr; Settings → OpenSpec lists failed projects.
 
 Staleness badge shows up-to-date / needs-update / unknown per project.
 
@@ -3601,9 +3603,9 @@ The dashboard derives one per-directory readiness state (`OpenSpecData.readiness
 
 - `BROKEN` · `missing-changes-dir` — Repair on the folder card (confirm, then re-runs init).
 - `BROKEN` · `cli-failed` — fix the openspec CLI itself. Error text shown; no Repair — init would auto-clean files in a directory that may hold real proposals.
-- `STALE` · `missing-skills` — Update on the folder card. Runs `openspec update --tools pi`, writes `.pi/skills/openspec-*`. Skill counts only if `<configRoot>/.pi/skills/openspec-explore/` OR `<configRoot>/.agents/skills/openspec-explore/` exists. Other `openspec-*` dirs (e.g. `openspec-propose/`) alone do not count.
+- `STALE` · `missing-skills` — Update does NOT fix it. `openspec update` with no skills present prints "No configured tools found", exits 0, writes nothing; folder stays `missing-skills` (known gap, both CLI versions; out of scope in `upgrade-openspec-cli-2` proposal). Working fix: run in project `openspec init --tools pi --force --scope project` (inside a pi session bare `openspec` = dashboard shim). OpenSpec 1.x (no `--scope` in `openspec init --help`): `openspec init --tools pi --force`. Project with `skillsScope: global`: `openspec init --tools pi`. Git worktree: run init in MAIN checkout. Readiness checks config root (`resolveConfigRoot` → main checkout), so skills written only in linked worktree leave state `missing-skills`. Skill counts only if `<configRoot>/.pi/skills/openspec-explore/`, `<configRoot>/.agents/skills/openspec-explore/`, or `~/.agents/skills/openspec-explore/` exists. Other `openspec-*` dirs (e.g. `openspec-propose/`) alone do not count. Failed Update shows CLI stderr; Settings lists failed projects.
 - `STALE` · `profile-stale` — Settings → OpenSpec Workflow Profile → Update.
-- `ABSENT` — Initialize on the folder card. Or dismiss (adds cwd to `openspec.optOutDirectories`), or set `openspec.offerInitialization: false` to hide the offer fleet-wide.
+- `ABSENT` — Initialize on the folder card. Runs project-scoped skills (`--scope project`) unless project config sets `skillsScope: global`. Or dismiss (adds cwd to `openspec.optOutDirectories`), or set `openspec.offerInitialization: false` to hide the offer fleet-wide.
 - `OPTED_OUT` — cwd listed in `openspec.optOutDirectories`. Re-enable via folder `⋯` menu → Enable OpenSpec for this folder.
 - `GLOBAL_OFF` — `openspec.enabled === false`. Enable in Settings → Background polling (OpenSpec).
 
@@ -3902,13 +3904,13 @@ Untrusted hook → no auto-run. Manual Initialize opens approval prompt; confirm
 
 Pref stored in `preferences.json` key `autoInitWorktreeOnSpawn`.
 
-Project `worktreeInit` run.command pre-warms kb index: `npm ci` → `npx openspec init --tools pi --force` → build `@blackbelt-technology/pi-dashboard-kb` → `NODE_OPTIONS=--experimental-sqlite node packages/kb/bin/kb.mjs index`.
+Project `worktreeInit` run.command pre-warms kb index: `pnpm install` → `pnpm exec openspec init --tools pi --force` → build `@blackbelt-technology/pi-dashboard-kb` → `NODE_OPTIONS=--experimental-sqlite node packages/kb/bin/kb.mjs index`. Command keeps no `--scope`: 1.14.3 worktrees reject flag; repo `openspec/config.yaml` commits `skillsScope: project`.
 
 Never `npx kb`: `kb` bin not linked at root, npx fetches unrelated npm package `kb`. See change: fix-worktree-init-hooks.
 
 kb build step mandatory. `packages/kb/dist/` gitignored, no prepare script → `npm ci` never builds `dist/cli.js`.
 
-Gate covers all restored assets: `node_modules` + `.pi/skills/openspec-explore` + `.pi/dashboard/kb/index.db`. Gate must test every asset run restores, else run silently skipped.
+Gate covers all restored assets: `node_modules/.modules.yaml` + `.pi/skills/openspec-explore` or `.agents/skills/openspec-explore` + `.pi/dashboard/kb/index.db`. Gate must test every asset run restores, else run silently skipped.
 
 Editing `worktreeInit` rehashes hook → next run re-prompts TOFU trust.
 
@@ -4064,9 +4066,9 @@ Cross-refs:
 
 ## Why are the openspec-* skills missing in my worktree (apply-change stalls)?
 
-Worktree OpenSpec skills gated on `test ! -d node_modules`. node_modules present → init SKIPS, apply-change stalls.
+Worktree OpenSpec skills gate: `node_modules/.modules.yaml` present, no `openspec-explore/` in `.pi/skills/` or `.agents/skills/` → init runs again. Older gate only checked `node_modules` present → init skipped, apply-change stalled.
 
-Fix: `npx openspec init --tools pi --force`
+Fix: `npx @fission-ai/openspec@2.5.0 init --tools pi --force --scope project` for repos without the dependency; `pnpm exec openspec init --tools pi --force` in this repo (`skillsScope: project` committed).
 
 Cross-refs:
 - ~/.pi/agent/pi-hermes-memory/failures.md

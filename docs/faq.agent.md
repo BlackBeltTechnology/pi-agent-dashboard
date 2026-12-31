@@ -124,7 +124,7 @@ Pull-only condensed map. Source: docs/faq.md. Question → key answer.
 - Roles UI — Settings→General→Roles (moved from model dropdown 0.5.4). `packages/roles-plugin/`.
 - Doctor shows server "Not running" while dashboard works — old `probeServer` `execSync curl` self-request.
 - /ctx-stats /ctx-doctor green "completed" pill only — extensions branch `ctx.hasUI`; rpc had hasUI false. Fix flips `ctx.hasUI=true` after patch.
-- openspec-archive scans `find /` in worktree — agent improvisation; worktree lacks `.pi/skills/openspec-*/`.
+- openspec-archive scans `find /` in worktree — agent improvisation; worktree lacks `.agents/skills/openspec-*/` (or legacy `.pi/skills/openspec-*/`).
 - +Worktree dialog does nothing for sibling worktrees — fresh worktree lacks node_modules; bridge TS path unresolved. Dashboard-repo-only.
 - Change OpenSpec workflow profile — Settings→Advanced→OpenSpec Workflow Profile. Writes `~/.config/openspec/config.json` global.
 
@@ -150,7 +150,7 @@ Pull-only condensed map. Source: docs/faq.md. Question → key answer.
 - `npx vitest run` aborts "[test-isolation] HOME equals real user home" — run `HOME=$(mktemp -d) npx vitest run`.
 - `npx playwright install chromium` times out — pin @playwright/test to version whose chromium+headless_shell revision already cached.
 - Folder routes break on Unicode cwd — btoa/atob throw; use TextEncoder/TextDecoder in folder-encoding.ts (+ mirrored automation-plugin copy).
-- openspec-* skills missing in worktree, apply stalls — init gated on `test ! -d node_modules`; fix `npx openspec init --tools pi --force`.
+- openspec-* skills missing in worktree, apply stalls — gate checks `node_modules/.modules.yaml` + `.pi`/`.agents` `openspec-explore`; fix `npx @fission-ai/openspec@2.5.0 init --tools pi --force --scope project` without the dep, `pnpm exec openspec init --tools pi --force` here (`skillsScope: project`).
 - agent-browser MCP `eval` echoes JS source — use agent-browser CLI directly, dump output to file, read it.
 - mermaid 11.16 failed in jsdom (`CSSStyleSheet` not defined); mermaid 13 renders in jsdom — real-render tests `mermaid-real-render.test.ts`.
 - pi session "stuck in thinking" / only "memory savings" — not dashboard bug; set flushOnCompact/flushOnShutdown/reviewEnabled:false in `~/.pi/agent/hermes-memory-config.json`.

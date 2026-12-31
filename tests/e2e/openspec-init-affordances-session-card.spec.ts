@@ -28,7 +28,7 @@ import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
  * spawn-register watchdog kills the pane after 30s (`REGISTER_TIMEOUT
  * pid=unknown`, spawn-failures.log), and the user sees a spawn timeout. This
  * hits the PRIMARY flow — initialize OpenSpec on a folder (init materializes
- * `.pi/skills/openspec-*`, which pi lists as trust-requiring), then spawn a
+ * `.agents/skills/openspec-*`, which pi lists as trust-requiring), then spawn a
  * session in it. Reproduced 3/3 runs on the f9-profile cwd. The spec works
  * around it by pre-recording `{"/fixtures":true}` in pi's trust store
  * (~/.pi/agent/trust.json — exactly what the prompt's "Trust parent folder"
@@ -36,7 +36,7 @@ import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
  *
  * Recipes (from the sibling folder spec, empirically verified):
  * - BROKEN · missing-changes-dir: `mkdir -p <dir>/openspec`.
- * - STALE · missing-skills: init, then `rm -rf <dir>/.pi` out-of-band.
+ * - STALE · missing-skills: init, then `rm -rf <dir>/.pi <dir>/.agents` out-of-band.
  * - STALE · profile-stale: init (records the workflow signature), then
  *   `POST /api/openspec/config { profile: "expanded" }` diverges the global
  *   signature. Missing-skills WINS over profile-stale, so an rm-.pi cwd keeps
@@ -593,7 +593,7 @@ test.describe("openspec init affordances — session card", () => {
       await expect(section(page, missingSkills, "")).toBeVisible({ timeout: 30_000 });
       await expect(section(page, profileStale, "")).toBeVisible({ timeout: 30_000 });
       // Strip the skills out-of-band → STALE · missing-skills on the next tick.
-      dsh(`rm -rf ${missingSkills}/.pi`);
+      dsh(`rm -rf ${missingSkills}/.pi ${missingSkills}/.agents`);
       // STALE renders in its own `folder-openspec-section-stale` shell.
       await expect(section(page, missingSkills, "stale")).toBeVisible({ timeout: 30_000 });
 
@@ -644,7 +644,7 @@ test.describe("openspec init affordances — session card", () => {
       await initDir(page, profileStale);
       await expect(section(page, missingSkills, "")).toBeVisible({ timeout: 30_000 });
       await expect(section(page, profileStale, "")).toBeVisible({ timeout: 30_000 });
-      dsh(`rm -rf ${missingSkills}/.pi`);
+      dsh(`rm -rf ${missingSkills}/.pi ${missingSkills}/.agents`);
       // STALE renders in its own `folder-openspec-section-stale` shell.
       await expect(section(page, missingSkills, "stale")).toBeVisible({ timeout: 30_000 });
 

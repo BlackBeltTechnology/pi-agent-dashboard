@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import {
   addOpenSpecOptOut,
+  type CwdUpdateResult,
   type CwdUpdateStatus,
   fetchGlobalOpenSpecConfig,
   fetchOpenSpecPollSettings,
@@ -73,6 +74,8 @@ export function OpenSpecProfileSection() {
   const [statuses, setStatuses] = useState<CwdUpdateStatus[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [updating, setUpdating] = useState<string | null>(null); // cwd or "__all__"
+  // Failed projects of the last update run. See change: upgrade-openspec-cli-2 (D9).
+  const [updateFailures, setUpdateFailures] = useState<CwdUpdateResult[]>([]);
 
   // ── Initialization affordances (add-openspec-init-affordances, task 4.7) ──
   // Fleet-level offer switch + per-directory opt-out list, both dashboard
@@ -223,8 +226,10 @@ export function OpenSpecProfileSection() {
 
   async function handleUpdate(target: { cwd: string } | { all: true }) {
     setUpdating("all" in target ? "__all__" : target.cwd);
+    setUpdateFailures([]);
     try {
-      await runOpenSpecUpdate(target);
+      const results = await runOpenSpecUpdate(target);
+      setUpdateFailures(results.filter((r) => !r.success));
       await refreshStatus();
     } catch {
       /* tolerate */
@@ -260,7 +265,7 @@ export function OpenSpecProfileSection() {
           </span>
           <span
             className="text-[11px] text-[var(--text-secondary)]"
-            title={i18nT("common.controlsWhich", undefined, "Controls which") + " /opsx: " + i18nT("session.workflowButtonsAppearOnSessionCards", undefined, "workflow buttons appear on session cards and the composer.")}
+            title={i18nT("common.controlsWhich", undefined, "Controls which") + " OpenSpec " + i18nT("session.workflowButtonsAppearOnSessionCards", undefined, "workflow buttons appear on session cards and the composer.")}
             aria-hidden
           >
             ⓘ
@@ -460,6 +465,24 @@ export function OpenSpecProfileSection() {
           {expanded ? i18nT("openspec.hideProjects", undefined, "▾ Hide projects") : i18nT("openspec.showProjects", undefined, "▸ Show projects")}
         </button>
       </div>
+
+      {updateFailures.length > 0 && (
+        <div
+          role="alert"
+          className="mt-2 flex items-start gap-2 rounded border border-[var(--severity-error-border)] bg-[var(--severity-error-bg)] p-2.5 text-[11px] text-[var(--severity-error-fg)]"
+          data-testid="update-failures"
+        >
+          <span aria-hidden="true">⚠️</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{i18nT("openspec.updateFailedToast", undefined, "OpenSpec update failed")}</p>
+            {updateFailures.map((f) => (
+              <p key={f.cwd} className="mt-1 whitespace-pre-wrap break-words">
+                {f.error ? `${f.cwd}: ${f.error}` : f.cwd}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
 
       {expanded && (
         <div className="mt-2 space-y-1.5" data-testid="cwd-list">

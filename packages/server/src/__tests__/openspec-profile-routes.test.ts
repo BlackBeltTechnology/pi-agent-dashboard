@@ -212,6 +212,21 @@ describe("openspec profile-config REST routes", () => {
     expect(signatures["/proj/a"]).toBeUndefined();
   });
 
+  // See change: upgrade-openspec-cli-2 (test-plan #X2).
+  it.each([
+    ["exit with stderr", { kind: "exit", code: 1, signal: null, stdout: "", stderr: "Global skills were left unchanged\n" }, "Global skills were left unchanged"],
+    ["exit without output", { kind: "exit", code: 1, signal: null, stdout: "", stderr: "" }, "openspec update failed"],
+    ["CLI not found", { kind: "not-found", binary: "openspec" }, "openspec update failed"],
+  ])("a failed update carries the CLI's message: %s", async (_label, error, expected) => {
+    mock.update.mockReturnValue({ ok: false, error });
+    await setup();
+    const res = await fastify.inject({
+      method: "POST", url: "/api/openspec/update", payload: { cwd: "/proj/a" },
+    });
+    expect(JSON.parse(res.payload).data.results).toEqual([{ cwd: "/proj/a", success: false, error: expected }]);
+    expect(signatures["/proj/a"]).toBeUndefined();
+  });
+
   it("heals a stale literal 'expanded' config to custom+11 before updating", async () => {
     // Disk still holds the broken literal "expanded" (older build / external CLI).
     // The update endpoint must rewrite it to custom+11 so `openspec update`

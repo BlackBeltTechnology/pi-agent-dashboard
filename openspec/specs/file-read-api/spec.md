@@ -14,12 +14,20 @@ The server SHALL expose `GET /api/pi-resource-file?path=<absolutePath>` for read
 - **THEN** the response SHALL be `{ success: true, data: { type: "file", content: "<file contents>" } }`
 
 #### Scenario: Path validation — allowed locations
-- **WHEN** the requested path is within one of: `<known-cwd>/.pi/`, `~/.pi/agent/`, or a resolved package directory
+- **WHEN** the requested path is within one of: `<known-cwd>/.pi/`, `<known-cwd>/.agents/skills/`, `~/.pi/agent/`, `~/.agents/skills/`, or a resolved package directory
 - **THEN** the request SHALL be allowed
 
 #### Scenario: Path validation — rejected locations
 - **WHEN** the requested path is NOT within any allowed pi resource location
 - **THEN** the response SHALL be `{ success: false, error: "path not in allowed resource location" }` with HTTP 403
+
+#### Scenario: Only the skills folder of `.agents` is readable
+- **WHEN** the requested path is `<known-cwd>/.agents/notes.md`
+- **THEN** the response SHALL be HTTP 403
+
+#### Scenario: Link out of a skills folder is refused
+- **WHEN** the requested path is under `<known-cwd>/.agents/skills/` or `~/.agents/skills/` and resolves to a file outside that folder
+- **THEN** the response SHALL be HTTP 403 and no file content SHALL be returned
 
 #### Scenario: Localhost only
 - **WHEN** a request originates from a non-loopback address

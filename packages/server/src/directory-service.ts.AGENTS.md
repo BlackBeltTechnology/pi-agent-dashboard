@@ -8,3 +8,5 @@ Server-side directory-scoped ops. Exports `createDirectoryService`, `DirectorySe
 - `isOptedOutCwd` is true for the welcome dir (`isWelcomeDir`) → readiness `OPTED_OUT`, never polled, no OpenSpec-init offer.
 
 Slow-turn warning: `slow turn: <turn> <wall>ms cpu=<thread CPU>ms [steps: name=Nms …]`; steps on `tickOpen` (`piResources folderHeads reconcileWatchers knownDirectories`) and `dirPollPre` (`serializePrev pollPrefix`). CPU far below wall = waiting/suspension, not computation. See change: reduce-server-main-thread-work.
+
+`hasOpenSpecSkillsFor`: `<configRoot>/.pi/skills` → `<configRoot>/.agents/skills` → `~/.agents/skills` (`openspec-explore`); null root → false. See change: upgrade-openspec-cli-2.

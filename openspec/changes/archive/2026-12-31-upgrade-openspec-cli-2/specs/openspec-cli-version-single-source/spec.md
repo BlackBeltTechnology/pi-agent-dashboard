@@ -33,9 +33,9 @@ explicit edit plus a skill regeneration.
 ### Requirement: Skill regeneration SHALL use the installed version
 
 The worktree-init skill regeneration SHALL invoke the **installed** `openspec` bin
-in a no-fetch form (`pnpm exec openspec init --tools pi --force`), so a
-missing bin is a hard error rather than a silent network fetch, and the required
-`--tools pi --force` flags are preserved.
+in a no-fetch form, after installing the dependencies (`pnpm install && pnpm exec
+openspec init --tools pi --force`), so a missing bin never causes a silent network
+fetch, and the required `--tools pi --force` flags are preserved.
 
 #### Scenario: Regen is offline-hard and preserves flags
 

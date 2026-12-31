@@ -21,7 +21,7 @@ const pin = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "packages/server/pac
   "@fission-ai/openspec"
 ];
 
-/** `1.14.3` and the regex-escaped `1\.14\.3` both count as the same literal. */
+/** `2.5.0` and the regex-escaped `2\.5\.0` both count as the same literal. */
 const SEMVER_LITERAL = /\d+(?:\\?\.\d+){2}/g;
 
 describe.each(["qa/tests/12-openspec-shim.ps1", "qa/tests/13-openspec-offline-regen.sh"])("%s", (rel) => {

@@ -587,10 +587,11 @@ export function createDirectoryService(
   }
 
   /**
-   * `openspec-explore` skill exists at the resolved config root, in either
-   * layout: legacy `.pi/skills/` or the committed shared `.agents/skills/`.
-   * Legacy first, short-circuited — the common case costs one stat. Config
-   * root only: no walk up ancestor `.agents/skills/` dirs.
+   * `openspec-explore` skill exists at the resolved config root — `.pi/skills/`
+   * (OpenSpec 1.x) or `.agents/skills/` (2.x) — or, last, in the user's global
+   * `~/.agents/skills/`, which pi loads in every project. Short-circuited, so a
+   * hit costs one to three stats. No walk up ancestor `.agents/skills/` dirs.
+   * See change: upgrade-openspec-cli-2 (D2).
    */
   function hasOpenSpecSkillsFor(cwd: string): boolean {
     const root = configRootFor(cwd);
@@ -600,7 +601,8 @@ export function createDirectoryService(
     if (root === null) return false;
     return (
       statMtimeOr(path.join(root, ".pi", "skills", "openspec-explore")) !== undefined ||
-      statMtimeOr(path.join(root, ".agents", "skills", "openspec-explore")) !== undefined
+      statMtimeOr(path.join(root, ".agents", "skills", "openspec-explore")) !== undefined ||
+      statMtimeOr(path.join(os.homedir(), ".agents", "skills", "openspec-explore")) !== undefined
     );
   }
 
