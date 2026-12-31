@@ -78,6 +78,35 @@ describe("EditToolRenderer — viewport branching", () => {
     expect(container.querySelectorAll("div.font-mono").length).toBeGreaterThan(0);
   });
 
+  const mobileDiffLines = (path: string, oldText: string, newText: string) => {
+    mockIsMobile = true;
+    const { container } = render(
+      <EditToolRenderer toolName="edit" args={{ path, oldText, newText }} status="complete" context={ctx} />,
+    );
+    // An empty line renders as one non-breaking space.
+    return Array.from(container.querySelector("div.font-mono")!.children, (el) => el.textContent);
+  };
+  const headerLines = (path: string) => [
+    `Index: ${path}`,
+    "===================================================================",
+    `--- ${path}\tbefore`,
+    `+++ ${path}\tafter`,
+  ];
+
+  it.each(["src/a.ts", "/a/tárgy.md", 'a "q".ts'])("#F1 mobile: the diff header shows %s unescaped", (path) => {
+    expect(mobileDiffLines(path, "a\n", "b\n")).toEqual([
+      ...headerLines(path),
+      "@@ -1,1 +1,1 @@",
+      "-a",
+      "+b",
+      "\u00A0",
+    ]);
+  });
+
+  it("#F2 mobile: equal texts show only the diff header", () => {
+    expect(mobileDiffLines("src/a.ts", "same", "same")).toEqual([...headerLines("src/a.ts"), "\u00A0"]);
+  });
+
   // 5.4: desktop + edits[] length 3 → exactly 3 <RichDiff>
   it("desktop: renders exactly 3 <RichDiff> for edits[] of length 3", async () => {
     mockIsMobile = false;

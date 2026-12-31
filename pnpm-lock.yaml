@@ -558,8 +558,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       diff:
-        specifier: ^8.0.3
-        version: 8.0.4
+        specifier: ^10.0.1
+        version: 10.0.1
       dompurify:
         specifier: ^3.3.3
         version: 3.5.2
@@ -1322,8 +1322,8 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1
       diff:
-        specifier: ^8.0.3
-        version: 8.0.4
+        specifier: ^10.0.1
+        version: 10.0.1
     devDependencies:
       '@testing-library/react':
         specifier: ^16.1.0
@@ -1822,9 +1822,6 @@ importers:
       chardet:
         specifier: ^2.1.0
         version: 2.2.3
-      diff:
-        specifier: ^8.0.3
-        version: 8.0.4
       fastify:
         specifier: ^5.0.0
         version: 5.12.10
@@ -1886,9 +1883,6 @@ importers:
       '@blackbelt-technology/pi-path-containment-guard':
         specifier: ^0.13.0
         version: link:../path-containment-guard
-      '@types/diff':
-        specifier: ^7.0.0
-        version: 7.0.2
       '@types/jsonwebtoken':
         specifier: ^9.0.9
         version: 9.0.10
@@ -6037,9 +6031,6 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
-  '@types/diff@7.0.2':
-    resolution: {integrity: sha512-JSWRMozjFKsGlEjiiKajUjIJVKuKdE3oVy2DNtK+fUo8q82nhFZ2CPQwicAIkXrofahDXrWJ7mjelvZphMS98Q==}
-
   '@types/estree-jsx@1.0.5':
     resolution: {integrity: sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg==}
 
@@ -7294,6 +7285,9 @@ packages:
 
   dfa@2.0.0:
     resolution: {integrity: sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==}
+
+  diff@10.0.1:
+    resolution: {integrity: sha512-fWUzbsVHDNoW/++dd0s3nrRiidk2uU12VJYV+km5D1KrDmYeBytG2aNcdHQqB/M2dHGBtrKAV2/sFVCvk1392w==}
 
   diff@8.0.4:
     resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
@@ -15053,8 +15047,6 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
-  '@types/diff@7.0.2': {}
-
   '@types/estree-jsx@1.0.5':
     dependencies:
       '@types/estree': 1.0.11
@@ -16398,6 +16390,8 @@ snapshots:
       dequal: 2.0.3
 
   dfa@2.0.0: {}
+
+  diff@10.0.1: {}
 
   diff@8.0.4: {}
 
