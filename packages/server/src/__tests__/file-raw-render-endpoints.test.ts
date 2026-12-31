@@ -19,7 +19,7 @@ import { extToContentType } from "../lib/mime-types.js";
 import type { DocxPdfEngine, OfficeCaps } from "../lib/office-preview.js";
 import * as officePreviewModule from "../lib/office-preview.js";
 import { OFFICE_CAPS } from "../lib/office-preview.js";
-import { isScriptableMediaType, registerFileRoutes } from "../routes/file-routes.js";
+import { convertAdocCapturingWarnings, isScriptableMediaType, registerFileRoutes } from "../routes/file-routes.js";
 import { buildEml } from "./helpers/eml-fixture.js";
 
 /** `app.inject` reaches the page as `Host: localhost:80`: the dashboard CSP frames `http://*.localhost` there (D6). */
@@ -543,8 +543,8 @@ describe("GET /api/file/render (AsciiDoc) — sanitization", () => {
       ].join("\n"),
     );
     const html: string = res.json().data.html;
-    expect(html).toMatch(/<col style="width: ?25%;?">/);
-    expect(html).toMatch(/<col style="width: ?75%;?">/);
+    expect(html).toMatch(/<col width="25%">/);
+    expect(html).toMatch(/<col width="75%">/);
     expect(html).toContain("\\(a^2\\)");
     const { splitAdocDiagramSegments } = await import("../../../client/src/lib/preview/adoc-diagram-splitter.js");
     const types = splitAdocDiagramSegments(html)
@@ -774,18 +774,28 @@ describe("GET /api/file/render (AsciiDoc) — markup repair", () => {
     expect(data.html).not.toMatch(/root:.*:0:0:/);
   });
 
-  it("E24: warnings do not leak between requests and the global logger is restored", async () => {
-    const { LoggerManager } = (await import("node:module")).createRequire(import.meta.url)("asciidoctor")();
+  it("E24: warnings do not leak between requests", async () => {
     await fsp.writeFile(path.join(tmp, "broken.adoc"), BROKEN);
     await fsp.writeFile(path.join(tmp, "clean.adoc"), "= Clean\n\nfine\n");
     const first = await render("broken.adoc", "&repair=0");
     expect(first.warnings.length).toBeGreaterThan(0);
-    const before = LoggerManager.getLogger();
     const second = await render("clean.adoc");
     expect(second.warnings).toEqual([]);
-    expect(LoggerManager.getLogger()).toBe(before);
-    await render("broken.adoc", "&repair=0");
-    expect(LoggerManager.getLogger()).toBe(before);
+  });
+
+  it("#E5 overlapping conversions each keep their own warnings", async () => {
+    const results = await Promise.all([
+      convertAdocCapturingWarnings("= A\n\n----\ncode\n"),
+      convertAdocCapturingWarnings("= B\n\nfine\n"),
+      convertAdocCapturingWarnings("= C\n\n....\ntext\n"),
+      convertAdocCapturingWarnings("= D\n\nfine\n"),
+    ]);
+    expect(results.map((r) => r.warnings.map((w) => w.text))).toEqual([
+      ["unterminated listing block"],
+      [],
+      ["unterminated literal block"],
+      [],
+    ]);
   });
 });
 

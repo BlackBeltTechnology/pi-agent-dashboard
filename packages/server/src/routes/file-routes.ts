@@ -5,7 +5,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type { CwdHoldDecision } from "@blackbelt-technology/dashboard-plugin-runtime/server";
@@ -361,56 +360,40 @@ async function performAtomicMdWrite(
   };
 }
 
-// Lazy asciidoctor singleton. First call cost ~Opal init; the server is
-// long-running so we eat it once. See change: render-file-previews.
-// `createRequire`, not a bare `require`: the native TS loader runs this file as
-// ESM, where `require` is undefined (jiti used to inject it). Same pattern as
-// lib/purify.ts. See change: fix-appimage-cold-boot-latency.
-const nativeRequire = createRequire(import.meta.url);
-let asciidoctorInstance: any | null = null;
-function getAsciidoctor(): any {
-  if (!asciidoctorInstance) {
-    const factory = nativeRequire("asciidoctor");
-    asciidoctorInstance = factory();
-  }
-  return asciidoctorInstance;
-}
-
 interface AdocWarning {
   text: string;
   line: number | null;
 }
 
 /**
- * One synchronous convert with asciidoctor's global logger swapped for an in-memory
- * one, restored in `finally`. Synchronous ⇒ no cross-request interleaving.
- * See change: add-md-adoc-markup-repair (design D3).
+ * One convert with its own in-memory logger, so overlapping conversions never mix
+ * warnings. asciidoctor loads on first use, not at server boot. Exported for its test.
+ * See change: upgrade-server-libs (design D1).
  */
-function convertAdocCapturingWarnings(source: string): { html: string; warnings: AdocWarning[] } {
-  const adoc = getAsciidoctor();
-  const { LoggerManager, MemoryLogger } = adoc;
-  const prev = LoggerManager.getLogger();
-  const memory = MemoryLogger.create();
-  LoggerManager.setLogger(memory);
-  try {
-    // `showtitle`: embedded output otherwise drops the `= Title` doctitle.
-    const html = adoc.convert(source, { safe: "secure", standalone: false, attributes: { showtitle: "" } });
-    const warnings: AdocWarning[] = memory.getMessages().map((m: any) => {
-      const loc = m.getSourceLocation?.();
-      const line = loc?.getLineNumber?.();
-      return { text: String(m.getText?.() ?? ""), line: typeof line === "number" ? line : null };
-    });
-    return { html: String(html), warnings };
-  } finally {
-    LoggerManager.setLogger(prev);
-  }
+export async function convertAdocCapturingWarnings(
+  source: string,
+): Promise<{ html: string; warnings: AdocWarning[] }> {
+  const { convert, MemoryLogger } = await import("asciidoctor");
+  const logger = MemoryLogger.create();
+  // `showtitle`: embedded output otherwise drops the `= Title` doctitle.
+  const html = await convert(source, {
+    safe: "secure",
+    standalone: false,
+    attributes: { showtitle: "" },
+    logger,
+  });
+  const warnings = logger.getMessages().map((m) => ({
+    text: m.getText(),
+    line: m.getSourceLocation()?.getLineNumber() ?? null,
+  }));
+  return { html: String(html), warnings };
 }
 
 // asciidoctor `safe:"secure"` still passes raw HTML through (`+++…+++`,
 // `pass:[…]`), so the converted HTML is sanitized with DOMPurify before it is
-// returned. `style` survives only as asciidoctor's own `<col style="width: N%;">`
-// column widths (`keepColWidthStyleOnly`, shared with the client policy in
-// sanitize-profiles.ts). See change: sanitize-untrusted-rendered-content.
+// returned. Column widths arrive as a `<col width="N%">` attribute (asciidoctor 4),
+// which the profile allows; `style` survives only as a `<col style="width: N%;">`
+// (`keepColWidthStyleOnly`, shared with the client policy in sanitize-profiles.ts). See change: sanitize-untrusted-rendered-content.
 
 async function sanitizeAdocHtml(html: string): Promise<string> {
   const purify = await loadPurify();
@@ -1752,7 +1735,7 @@ export function registerFileRoutes(
         // Markup repair is a pure source scan (shared with the client's apply path);
         // `repair=0` serves the "view original rendering" toggle.
         const repaired = request.query.repair === "0" ? { source, repairs: [] } : repairAsciiDoc(source);
-        const { html, warnings } = convertAdocCapturingWarnings(repaired.source);
+        const { html, warnings } = await convertAdocCapturingWarnings(repaired.source);
         return {
           success: true,
           data: { html: await sanitizeAdocHtml(html), repairs: repaired.repairs, warnings, mtime },
