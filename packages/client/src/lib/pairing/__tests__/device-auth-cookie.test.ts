@@ -7,7 +7,6 @@ import { clearAccessToken } from "@blackbelt-technology/pi-dashboard-client-util
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setGlobalApiBase } from "../../api/api-context.js";
 import { proveRoute } from "../device-check.js";
-import { getInitialWsUrl, LAST_SERVER_KEY } from "../../api/server-switch.js";
 import {
   browserHolderBody,
   finishDevicePairing,
@@ -158,9 +157,8 @@ describe("AE56 legacy global slot is discarded on every path (replaces F2 migrat
   it("AE56 same-origin base", async () => {
     await startAndAssertDiscarded();
   });
-  it("AE56 cross-origin via the saved server (LAST_SERVER_KEY)", async () => {
-    localStorage.setItem(LAST_SERVER_KEY, "b.example:443");
-    setGlobalApiBase(new URL(getInitialWsUrl().replace(/^ws/, "http")).origin);
+  it("AE56 cross-origin API base", async () => {
+    setGlobalApiBase("https://b.example");
     expect(getDeviceBearer()).toBeNull();
     await startAndAssertDiscarded();
   });

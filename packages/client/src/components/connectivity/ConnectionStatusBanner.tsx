@@ -52,8 +52,6 @@ function useKnockView(active: boolean): { view: KnockView; now: number } {
 export interface ConnectionStatusBannerProps {
   status: ConnectionStatus;
   currentServerHost: string;
-  /** True while a staging-socket switch is in progress. Suppresses banner. */
-  inFlightSwitch: boolean;
   /** Optional callback invoked by the "Switch server" button. */
   onOpenServerSelector?: () => void;
   /**
@@ -74,14 +72,11 @@ export interface ConnectionStatusBannerProps {
 /**
  * Displays a disconnection banner when the active WebSocket has been
  * non-OPEN for longer than `thresholdMs` continuously. Hidden immediately
- * on return to connected. Hidden unconditionally during a staging switch.
- *
- * See openspec/changes/safe-server-switch.
+ * on return to connected.
  */
 export function ConnectionStatusBanner({
   status,
   currentServerHost,
-  inFlightSwitch,
   onOpenServerSelector,
   networkDenied,
   onOpenServers,
@@ -90,23 +85,22 @@ export function ConnectionStatusBanner({
   const [show, setShow] = useState(false);
   // The server that denied us: "" = the page's own origin, else that server's http base.
   const apiBase = useApiBase() || getApiBase();
-  const { view: knock, now } = useKnockView(!!networkDenied && !inFlightSwitch);
+  const { view: knock, now } = useKnockView(!!networkDenied);
 
   useEffect(() => {
-    if (status === "connected" || inFlightSwitch) {
+    if (status === "connected") {
       setShow(false);
       return;
     }
     const t = setTimeout(() => setShow(true), thresholdMs);
     return () => clearTimeout(t);
-  }, [status, inFlightSwitch, thresholdMs]);
+  }, [status, thresholdMs]);
 
   // A network-guard policy denial is a definitive state — render immediately
   // (no transport threshold delay) and take precedence over the offline
   // banner so a reachable-but-denied server is never labeled "offline".
-  // Still suppressed during an in-flight staging switch.
   // `local_proof_required` never reaches here: App renders the full-page `LockoutScreen` instead.
-  if (networkDenied && !inFlightSwitch) {
+  if (networkDenied) {
     // Same-origin denial → the request page on this origin; otherwise the denying
     // (active) server's own request page in a new context without an opener.
     // See change: add-lan-knock-pairing (design D10).

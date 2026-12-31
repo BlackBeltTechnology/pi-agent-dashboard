@@ -262,7 +262,7 @@ Derived from README.md + openspec/specs/ (562 capabilities).
 
 ## Networking, auth, security
 
-- mDNS discovery + known servers + server selector with transactional switch + disconnection banner.
+- mDNS discovery + known servers + server selector (remote opens in new tab) + disconnection banner.
 - zrok tunnel. v2 runtime. Reserved shares. Subprocess management. Install guide. QR dialog.
 - QR device pairing + neutral shell app. Device keyring. Pairing payload. Identity-first server connect. Server identity keypair.
 - OAuth2 auth (github/google/keycloak/oidc) + allowlist + callback server.

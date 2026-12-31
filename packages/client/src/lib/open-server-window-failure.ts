@@ -1,7 +1,7 @@
 /**
  * Plain-language toast text for a failed "open server window" request
  * (text, never colour alone). Kept apart from `electron-server-windows.ts` so
- * that module stays DOM-free/i18n-free for `lib/api/server-switch.ts`.
+ * that module stays DOM-free and i18n-free.
  *
  * See change: add-electron-server-windows, group-servers-by-identity (knock refusal copy, D8).
  */

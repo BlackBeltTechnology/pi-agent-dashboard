@@ -16,6 +16,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
 - **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.
 - **Breaking: the `/opsx-*` commands are gone** (upgrade-openspec-cli-2). OpenSpec 2 no longer generates them, and **Update** removes them. Use the skills instead, for example `/skill:openspec-explore`. The dashboard's buttons already do.
 - **The standalone extension needs Node 22.20 or newer** (was 22.19; upgrade-openspec-cli-2). The desktop app and the server are not affected.
@@ -32,6 +33,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
+- On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
 - **`/compact` reports its result** (#1463): the row ends as completed or failed, with pi's reason such as `Already compacted`, instead of staying "in progress". After any compaction the context size is no longer the old one; it is unknown until the next reply.
 - **OpenSpec skills installed for your whole user account count** (upgrade-openspec-cli-2): a project no longer shows "skills missing" when `~/.agents/skills/` has the OpenSpec skills. Skill files in `.agents/skills/` also open from the Resources view, and session cards show their OpenSpec phase.
 - **A failed OpenSpec update says why** (upgrade-openspec-cli-2): the message of the OpenSpec CLI is shown, also for each failed project after **Update all projects**.

@@ -781,7 +781,7 @@ Rollback to old behaviour: choose "Trust whole networks" or set `network.trustMo
 Consequences in `pair`:
 - Paired browser keeps working per tier (default `operate`).
 - `observe` / `control` devices lose what network trust granted. WS ticket needs `operate`.
-- In-page server switch to non-paired remote: no iframes, images, downloads.
+- Browser opens non-paired remote in new tab; pairing happens on remote's own page.
 - Network-denial prompt and accept-to-trust off.
 
 `legacy`: Settings → Access shows "N device addresses reach this dashboard by network trust only". Counts only, never IPs. Source `/api/health` `trustPosture.networkOnly`. Window: 7 days or since restart.

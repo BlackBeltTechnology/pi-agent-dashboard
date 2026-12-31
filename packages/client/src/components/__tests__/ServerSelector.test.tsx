@@ -54,7 +54,7 @@ describe("ServerSelector", () => {
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     // Give the component + knownServers async load a flush; then assert the
@@ -72,7 +72,7 @@ describe("ServerSelector", () => {
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     const btn = screen.getByTestId("connection-chip");
@@ -101,7 +101,7 @@ describe("ServerSelector", () => {
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     // open the dropdown
@@ -113,14 +113,14 @@ describe("ServerSelector", () => {
     });
   });
 
-  it("unreachable entry is disabled and does NOT fire onSwitch when clicked", async () => {
-    const onSwitch = vi.fn();
+  it("unreachable entry is disabled and opens nothing when clicked", async () => {
+    const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
     render(
       <ServerSelector
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={onSwitch}
+       
       />,
     );
     const btn = screen.getByTestId("connection-chip");
@@ -131,7 +131,7 @@ describe("ServerSelector", () => {
     // aria-disabled, not `disabled`: a blocked entry stays focusable (retro-ux F6).
     expect(localEntry.getAttribute("aria-disabled")).toBe("true");
     act(() => localEntry.click());
-    expect(onSwitch).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
   });
 
   it("renders CORS-blocked (not Unreachable) for a LAN host whose probe fails", async () => {
@@ -156,7 +156,7 @@ describe("ServerSelector", () => {
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     // Let the mount-time known-servers load flush so the LAN entry exists
@@ -177,30 +177,13 @@ describe("ServerSelector", () => {
     ]);
   });
 
-  it("shows spinner on the entry that matches inFlightSwitchKey", async () => {
-    render(
-      <ServerSelector
-        currentHost="my-pc"
-        currentPort={8000}
-        connected={true}
-        onSwitch={() => {}}
-        inFlightSwitchKey="localhost:8000"
-      />,
-    );
-    const btn = screen.getByTestId("connection-chip");
-    act(() => btn.click());
-    await waitFor(() => {
-      expect(screen.queryAllByText(/Switching/i).length).toBeGreaterThan(0);
-    });
-  });
-
   it("dropdown panel uses fixed z-popover, not absolute z-50 (overlay-layering)", async () => {
     render(
       <ServerSelector
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     const btn = screen.getByTestId("connection-chip");
@@ -221,7 +204,7 @@ describe("ServerSelector", () => {
         currentHost="my-pc"
         currentPort={8000}
         connected={true}
-        onSwitch={() => {}}
+       
       />,
     );
     const btn = screen.getByTestId("connection-chip");

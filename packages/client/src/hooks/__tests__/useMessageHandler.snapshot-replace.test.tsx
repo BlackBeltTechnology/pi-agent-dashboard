@@ -290,7 +290,7 @@ function makeStatefulHandler(init: HarnessInit = {}) {
       act(() => {
         result.current.handler(msg);
       }),
-    /** Mirrors App.tsx `clearInMemoryState` (server switch / disconnect). */
+    /** Mirrors the reset of App.tsx on disconnect. */
     resetServerScopedState: () =>
       act(() => {
         result.current.setEndedTotalsMap(new Map());

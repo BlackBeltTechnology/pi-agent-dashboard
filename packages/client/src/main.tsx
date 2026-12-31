@@ -20,7 +20,7 @@ import { hasLiveToken, setAccessToken, setIdToken } from "@blackbelt-technology/
 import { LoginGate } from "./components/identity/LoginGate.js";
 import { deriveApiBase } from "./lib/api/api-context.js";
 import { installFetchWrappers } from "./lib/api/install-fetch-wrappers.js";
-import { getInitialWsUrl } from "./lib/api/server-switch.js";
+import { getInitialWsUrl } from "./lib/api/page-server.js";
 import { bootClient } from "./lib/boot/client-boot.js";
 import { isDashboardBootBlocked } from "./lib/live-preview/frame-guard.js";
 import { migrateLegacyDeviceBearer, startDeviceBearerRotation } from "./lib/pairing/device-auth.js";
