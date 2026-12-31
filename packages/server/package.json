@@ -103,7 +103,7 @@
     "diff": "^8.0.3",
     "fastify": "^5.0.0",
     "iconv-lite": "^0.6.3",
-    "isomorphic-dompurify": "3.18.0",
+    "isomorphic-dompurify": "4.10.0",
     "jimp": "^2.4.0",
     "jiti": "^2.7.0",
     "jose": "^6.0.0",
