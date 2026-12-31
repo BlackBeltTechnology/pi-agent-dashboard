@@ -264,7 +264,7 @@ describe("team-confined /skill: route (add-team-skill-access)", () => {
       }
       // /compact keeps its existing team allowance.
       await handler.handle({ type: "send_prompt", sessionId: "s1", text: "/compact" } as ServerToExtensionMessage);
-      expect(compact).toHaveBeenCalledWith({});
+      expect(compact).toHaveBeenCalledTimes(1);
       // Plain text is a normal passthrough send.
       await handler.handle({ type: "send_prompt", sessionId: "s1", text: "just a question" } as ServerToExtensionMessage);
       expect(pi.sendUserMessage).toHaveBeenCalledWith("just a question", { deliverAs: "followUp" });

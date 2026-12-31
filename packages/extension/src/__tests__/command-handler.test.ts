@@ -789,7 +789,7 @@ describe("CommandHandler", () => {
 
       await handler.handle({ type: "send_prompt", sessionId: "s1", text: "/compact" });
 
-      expect(compact).toHaveBeenCalledWith({});
+      expect(compact).toHaveBeenCalledWith(expect.not.objectContaining({ customInstructions: expect.anything() }));
       expect(pi.sendUserMessage).not.toHaveBeenCalled();
       expect(eventSink).toHaveBeenCalledWith(expect.objectContaining({
         type: "event_forward",
@@ -808,24 +808,39 @@ describe("CommandHandler", () => {
 
       await handler.handle({ type: "send_prompt", sessionId: "s1", text: "/compact summarize only code" });
 
-      expect(compact).toHaveBeenCalledWith({ customInstructions: "summarize only code" });
+      expect(compact).toHaveBeenCalledWith(expect.objectContaining({ customInstructions: "summarize only code" }));
     });
 
-    it("should send error feedback when compact fails", async () => {
-      const pi = createMockPi();
-      const compact = vi.fn().mockImplementation(() => { throw new Error("Already compacted"); });
+    // pi's `ctx.compact()` returns at once and reports the outcome through its callbacks only (issue #1463).
+    type CompactCallbacks = { onComplete?: () => void; onError?: (error: Error) => void };
+    async function compactFeedback(compact?: (options: CompactCallbacks) => void): Promise<unknown[]> {
       const eventSink = vi.fn();
-      const handler = createCommandHandler(pi as any, "s1", { compact, eventSink });
-
+      const handler = createCommandHandler(createMockPi() as any, "s1", { compact, eventSink });
       await handler.handle({ type: "send_prompt", sessionId: "s1", text: "/compact" });
+      return eventSink.mock.calls.map(([msg]) => msg.event).filter((e) => e?.eventType === "command_feedback").map((e) => e.data);
+    }
+    const compactStarted = { command: "/compact", status: "started" };
 
-      expect(eventSink).toHaveBeenCalledWith(expect.objectContaining({
-        type: "event_forward",
-        event: expect.objectContaining({
-          eventType: "command_feedback",
-          data: expect.objectContaining({ command: "/compact", status: "error", message: "Already compacted" }),
-        }),
-      }));
+    it("reports /compact as completed only when pi calls onComplete", async () => {
+      expect(await compactFeedback(() => {})).toEqual([compactStarted]);
+      expect(await compactFeedback((o) => o.onComplete?.())).toEqual([compactStarted, { command: "/compact", status: "completed" }]);
+    });
+
+    it.each([
+      ["pi calls onError", (o: CompactCallbacks) => o.onError?.(new Error("Already compacted"))],
+      ["compact throws", () => { throw new Error("Already compacted"); }],
+    ])("reports /compact as failed when %s", async (_name, compact) => {
+      expect(await compactFeedback(compact)).toEqual([
+        compactStarted,
+        { command: "/compact", status: "error", message: "Already compacted" },
+      ]);
+    });
+
+    it("reports /compact as failed when compaction is not available", async () => {
+      expect(await compactFeedback(undefined)).toEqual([
+        compactStarted,
+        { command: "/compact", status: "error", message: "Compaction is not available in this session" },
+      ]);
     });
 
     it("should route /slash commands through sessionPrompt when available", async () => {

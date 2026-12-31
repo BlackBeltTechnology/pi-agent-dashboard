@@ -41,6 +41,11 @@ describe("E6: reducer captures compaction metadata", () => {
     expect(s.compaction?.preCompactionTokens).toBe(20000);
   });
 
+  it("drops the pre-compaction token count and keeps the window (issue #1463)", () => {
+    const start = { ...createInitialState(), contextUsage: { tokens: 445_968, contextWindow: 872_000 } };
+    expect(reduceEvent(start, ev({ reason: "manual" })).contextUsage).toEqual({ tokens: null, contextWindow: 872_000 });
+  });
+
   it("legacy event with no new fields stores nothing new (behaves as today)", () => {
     const s = reduceEvent(createInitialState(), ev({}));
     expect(s.compaction).toBeUndefined();

@@ -37,7 +37,11 @@ The command handler SHALL detect `/compact` in `send_prompt` text and route it t
 - `/compact` with no arguments: call `compact()` with no options
 - `/compact <instructions>`: call `compact({ customInstructions: instructions })`
 
-The handler SHALL send a `command_feedback` event with status `started` when compaction begins.
+The handler SHALL send a `command_feedback` event with status `started` when compaction begins, and exactly one terminal event when pi reports the outcome through `onComplete` / `onError`: `completed`, or `error` with pi's message. When compaction is not available in the session, the terminal event SHALL be `error`.
+
+#### Scenario: Compact refused by pi
+- **WHEN** `/compact` is sent and pi reports `Already compacted`
+- **THEN** the handler SHALL send `command_feedback` with `status: "error"` and `message: "Already compacted"`
 
 #### Scenario: Compact without instructions
 - **WHEN** `send_prompt` text is `/compact`
