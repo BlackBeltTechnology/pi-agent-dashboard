@@ -53,7 +53,7 @@ flowchart LR
   L ==>|kész| K[Kód + PR]
 ```
 
-<!-- deck3d: {"camera":{"distance":12},"labels":{"size":0.24},"check":{"ignore":["contrast"]}} -->
+<!-- deck3d: {"camera":{"distance":12},"labels":{"size":0.21},"check":{"ignore":["contrast"]}} -->
 
 # Javítási ciklus
 

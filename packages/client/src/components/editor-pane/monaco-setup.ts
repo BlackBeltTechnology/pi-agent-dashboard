@@ -9,16 +9,23 @@
  * `MonacoEnvironment` assignment is idempotent — importing from both modules is
  * safe.
  *
- * NOTE: the TypeScript language worker (`ts.worker`, ~6 MB) is deliberately NOT
- * imported; ts/js fall back to `editor.worker`. See change:
- * add-internal-monaco-editor-pane / directory-settings-page-and-scoped-md-editing.
+ * Monaco is imported by feature: the whole package would also register its
+ * TypeScript language service and make Vite emit that worker (`ts.worker`,
+ * ~7 MB). ts/js files keep their syntax colouring from the language
+ * definitions. See change: add-internal-monaco-editor-pane /
+ * directory-settings-page-and-scoped-md-editing / upgrade-mermaid-13 (design D7).
  */
 import { loader } from "@monaco-editor/react";
-import * as monaco from "monaco-editor";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import cssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
-import htmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
-import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
+import * as monaco from "monaco-editor/editor";
+import editorWorker from "monaco-editor/editor/editor.worker?worker";
+import "monaco-editor/features/register.all";
+import "monaco-editor/languages/definitions/register.all";
+import cssWorker from "monaco-editor/languages/features/css/css.worker?worker";
+import "monaco-editor/languages/features/css/register";
+import htmlWorker from "monaco-editor/languages/features/html/html.worker?worker";
+import "monaco-editor/languages/features/html/register";
+import jsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
+import "monaco-editor/languages/features/json/register";
 
 (self as unknown as { MonacoEnvironment?: monaco.Environment }).MonacoEnvironment = {
   getWorker(_workerId, label) {

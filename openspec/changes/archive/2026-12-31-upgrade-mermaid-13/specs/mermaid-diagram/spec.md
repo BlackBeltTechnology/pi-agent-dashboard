@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Theme-aware diagrams
-The MermaidBlock component SHALL read the current dashboard theme via `useThemeContext()` and configure mermaid with its redesigned theme: `'dark'` for dark themes, `'default'` for light themes. It SHALL keep that theme's curves, node sizes, line widths and shadows. In the diagram types listed below, text without an author color SHALL have a contrast of at least 4.5:1 against what is painted behind it, in every palette and mode.
+The MermaidBlock component SHALL read the current dashboard theme via `useThemeContext()` and configure mermaid with its redesigned theme: `'dark'` for dark themes, `'default'` for light themes. It SHALL keep that theme's curves, node sizes, line widths and shadows, and its colors except the fill of critical gantt tasks, which is a darker red in dark themes and a lighter red in light themes. In the diagram types listed below, text without an author color SHALL have a contrast of at least 4.5:1 against what is painted behind it, in every palette and mode.
 
 #### Scenario: Dark theme active
 - **WHEN** the dashboard is using a dark theme
@@ -15,9 +15,13 @@ The MermaidBlock component SHALL read the current dashboard theme via `useThemeC
 - **WHEN** the user switches the dashboard theme
 - **THEN** mermaid diagrams SHALL re-render with the updated theme
 
+#### Scenario: Diagram chooses its own mermaid theme
+- **WHEN** a diagram sets a mermaid `theme` in its source that differs from the dashboard's
+- **THEN** it SHALL be drawn with node colors that belong to that theme, and later diagrams SHALL keep the dashboard's
+
 #### Scenario: Labels are readable in every palette
 - **WHEN** a flowchart, sequence, class, state, ER, gantt, pie, mindmap, journey, git graph, timeline, quadrant, XY chart, requirement, block, kanban or C4 diagram is displayed in any palette, dark or light
-- **THEN** its node labels, edge labels, titles and axis texts SHALL each reach 4.5:1 against the node fill, label box or viewport background behind them
+- **THEN** its node labels, edge labels, titles and axis texts, and the labels of critical gantt tasks, SHALL each reach 4.5:1 against the node fill, label box or viewport background behind them
 
 ### Requirement: Default node auto-colorization
 Before the final sanitisation, MermaidBlock SHALL tint every default node of flowchart, class, state, ER, requirement, block and kanban diagrams: 12% of an accent mixed into the node's own theme fill, and borders in the full accent. A node is default when its shape's `fill` comes from the mermaid theme. Any other node, and all text colors, SHALL stay unchanged. The accent SHALL come from a deterministic hash of the author's node id.

@@ -1,11 +1,12 @@
 /**
  * Browser-side harvest harness. Bundled by esbuild into an IIFE and injected
- * into a blank Playwright page. Semantics come from mermaid's diagram model
- * (`db`); layout geometry comes from mermaid's own rendered SVG.
+ * into a blank Playwright page. Semantics come from mermaid's typed diagram
+ * model (`prepare()`); layout geometry comes from mermaid's own rendered SVG.
  *
  * This module never runs in Node — it is only ever bundled (see `bundle.ts`).
  */
 import mermaid from "mermaid";
+import { locateVertices } from "./locate.js";
 import { mapEdgeKind, mapMessageKind, mapNodeShape } from "./shapes.js";
 
 /** Raw harvest payload returned to Node, before edge/message ids are assigned. */
@@ -53,72 +54,82 @@ declare global {
   }
 }
 
-type AnyRecord = Record<string, unknown>;
-
-function mapVals(value: unknown): AnyRecord[] {
-  if (value instanceof Map) return [...(value as Map<unknown, AnyRecord>).values()];
-  if (value && typeof value === "object") return Object.values(value as Record<string, AnyRecord>);
-  return [];
+/** The parts of mermaid's models this reads; `prepare()` types them as `unknown`. */
+interface FlowModel {
+  direction?: string;
+  vertices: Array<{ id: string; text?: string; type?: string }>;
+  edges: Array<{ id: string; start: string; end: string; stroke?: string; text?: string }>;
+  subgraphs: Array<{ id: string; title?: string; nodes: string[] }>;
 }
 
-function call(db: AnyRecord, name: string): unknown {
-  const fn = db[name];
-  return typeof fn === "function" ? (fn as (...args: unknown[]) => unknown).call(db) : undefined;
+interface SequenceStatement {
+  kind: string;
+  from?: string;
+  to?: string;
+  text?: string;
+  arrow?: string;
+  /** Nested statements: of a fragment (`loop`, `alt`, …) per section, of a `rect` directly. */
+  sections?: Array<{ statements: SequenceStatement[] }>;
+  statements?: SequenceStatement[];
+}
+
+interface SequenceModel {
+  participants: Array<{ id: string; label?: string }>;
+  statements: SequenceStatement[];
 }
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-function readSequence(db: AnyRecord): RawHarvest {
-  const actors = mapVals(call(db, "getActors")).map((a) => ({
-    id: String(a.name ?? a.id ?? ""),
-    label: String(a.description ?? a.name ?? a.id ?? ""),
-  }));
-  const messages = mapVals(call(db, "getMessages"))
-    .map((m) => ({
-      from: String(m.from ?? ""),
-      to: String(m.to ?? ""),
-      text: String(m.message ?? ""),
-      kind: mapMessageKind(typeof m.type === "number" ? m.type : undefined),
-    }))
-    .filter((m): m is { from: string; to: string; text: string; kind: "solid" | "dotted" } =>
-      Boolean(m.from && m.to && m.kind),
-    );
-  return { kind: "sequence", actors, messages };
+/** Flowchart labels in existing decks say `<br>`, however the author wrote it. */
+function labelText(text: string): string {
+  return text.replace(/<br\s*\/?>/gi, "<br>");
 }
 
-function readGroups(db: AnyRecord, groupByNode: Map<string, string>): RawGroup[] {
-  return mapVals(call(db, "getSubGraphs")).map((sg) => {
-    const nodes = Array.isArray(sg.nodes) ? (sg.nodes as unknown[]).map(String) : [];
-    const title = String(sg.title ?? sg.id ?? "");
-    for (const n of nodes) groupByNode.set(n, title);
-    return { id: String(sg.id ?? title), title, nodes };
+/** Statements in source order, with those inside fragments and `rect` blocks in place. */
+function flatten(statements: SequenceStatement[]): SequenceStatement[] {
+  return statements.flatMap((s) => {
+    const nested = s.sections?.flatMap((x) => x.statements) ?? s.statements;
+    return nested ? flatten(nested) : [s];
   });
 }
 
-function readNodes(db: AnyRecord, gnodes: Element[], groupByNode: Map<string, string>): RawNode[] {
-  const nodes: RawNode[] = [];
-  for (const v of mapVals(call(db, "getVertices"))) {
-    const id = String(v.id ?? "");
-    const el = gnodes.find((n) => n.id.includes(`flowchart-${id}-`));
-    if (!el) continue;
-    const m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(el.getAttribute("transform") ?? "");
-    const box = (el as SVGGraphicsElement).getBBox();
+function readSequence(model: SequenceModel): RawHarvest {
+  const actors = model.participants.map((p) => ({ id: p.id, label: p.label ?? p.id }));
+  const messages: NonNullable<RawHarvest["messages"]> = [];
+  for (const s of flatten(model.statements)) {
+    const kind = s.kind === "message" ? mapMessageKind(s.arrow) : undefined;
+    if (s.from && s.to && kind) messages.push({ from: s.from, to: s.to, text: s.text ?? "", kind });
+  }
+  return { kind: "sequence", actors, messages };
+}
+
+function readGroups(model: FlowModel, groupByNode: Map<string, string>): RawGroup[] {
+  return model.subgraphs.map((sg) => {
+    const title = labelText(sg.title ?? sg.id);
+    for (const n of sg.nodes) groupByNode.set(n, title);
+    return { id: sg.id, title, nodes: [...sg.nodes] };
+  });
+}
+
+function readNodes(model: FlowModel, gnodes: Element[], groupByNode: Map<string, string>): RawNode[] {
+  return locateVertices(model.vertices, model.subgraphs, gnodes).map(({ vertex, element }) => {
+    const m = /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(element.getAttribute("transform") ?? "");
+    const box = (element as SVGGraphicsElement).getBBox();
     const node: RawNode = {
-      id,
-      label: String(v.text ?? id),
-      shape: mapNodeShape(typeof v.type === "string" ? v.type : undefined),
+      id: vertex.id,
+      label: labelText(vertex.text ?? vertex.id),
+      shape: mapNodeShape(vertex.type),
       x: round2(m ? Number(m[1]) : 0),
       y: round2(m ? Number(m[2]) : 0),
       w: round2(box.width),
       h: round2(box.height),
     };
-    const group = groupByNode.get(id);
+    const group = groupByNode.get(vertex.id);
     if (group) node.group = group;
-    nodes.push(node);
-  }
-  return nodes;
+    return node;
+  });
 }
 
 function samplePath(p: Element | undefined): Array<[number, number]> {
@@ -133,56 +144,49 @@ function samplePath(p: Element | undefined): Array<[number, number]> {
   return points;
 }
 
-function readEdges(db: AnyRecord, paths: Element[]): RawEdge[] {
-  const rawEdges = mapVals(call(db, "getEdges"));
-  const seen: Record<string, number> = {};
-  return rawEdges.map((e, i) => {
-    const from = String(e.start ?? "");
-    const to = String(e.end ?? "");
-    const key = `L_${from}_${to}_`;
-    const k = (seen[key] = (seen[key] ?? -1) + 1);
-    const p = paths.find((x) => x.id.endsWith(key + k)) ?? paths[i];
-    const label = String(e.text ?? "").trim();
+function readEdges(model: FlowModel, gedges: Element[]): RawEdge[] {
+  const byId = new Map(gedges.map((g) => [g.getAttribute("data-id"), g]));
+  return model.edges.map((e) => {
+    const label = labelText(e.text ?? "").trim();
+    // An invisible link (`~~~`) is not drawn: no element, so an empty path.
     const edge: RawEdge = {
-      from,
-      to,
-      kind: mapEdgeKind(typeof e.stroke === "string" ? e.stroke : undefined),
-      path: samplePath(p),
+      from: e.start,
+      to: e.end,
+      kind: mapEdgeKind(e.stroke),
+      path: samplePath(byId.get(e.id)?.querySelector("path") ?? undefined),
     };
     if (label) edge.label = label;
     return edge;
   });
 }
 
-async function harvestFlowchart(db: AnyRecord, source: string, renderId: string): Promise<RawHarvest> {
+async function harvestFlowchart(model: FlowModel, source: string, renderId: string): Promise<RawHarvest> {
   const { svg } = await mermaid.render(renderId, source);
   const host = document.getElementById("mmhost") as HTMLElement;
   host.innerHTML = svg;
   const root = host.querySelector("svg") as SVGSVGElement;
   const groupByNode = new Map<string, string>();
-  const groups = readGroups(db, groupByNode);
-  const nodes = readNodes(db, [...root.querySelectorAll("g.node")], groupByNode);
-  const edges = readEdges(db, [...root.querySelectorAll("path.flowchart-link")]);
-  const dir = String(call(db, "getDirection") ?? "TB");
-  return { kind: "flowchart", dir, nodes, edges, groups };
+  const groups = readGroups(model, groupByNode);
+  const nodes = readNodes(model, [...root.querySelectorAll("g.node")], groupByNode);
+  const edges = readEdges(model, [...root.querySelectorAll("g.edge")]);
+  return { kind: "flowchart", dir: model.direction ?? "TB", nodes, edges, groups };
 }
 
 async function harvest(source: string, renderId: string): Promise<RawHarvest> {
+  // The curve and node sizes of mermaid 11, so slides keep their layout (design D5).
   mermaid.initialize({
     startOnLoad: false,
     theme: "base",
     securityLevel: "strict",
     fontFamily: "Poppins, sans-serif",
-    flowchart: { htmlLabels: false, curve: "basis" },
+    flowchart: { curve: "basis", minNodeWidth: 0, wrappingWidth: 200 },
   });
-  const diagram = (await mermaid.mermaidAPI.getDiagramFromText(source)) as unknown as { type?: string; db: AnyRecord };
-  const db = diagram.db;
-  const type = String(diagram.type ?? "");
-  if (type === "sequence") return readSequence(db);
+  const { diagramType: type, parse } = await mermaid.prepare(source);
+  if (type === "sequence") return readSequence(parse.model as SequenceModel);
   if (type !== "flowchart" && type !== "flowchart-v2" && type !== "graph") {
     return { kind: "none", unsupported: type || "unknown" };
   }
-  return harvestFlowchart(db, source, renderId);
+  return harvestFlowchart(parse.model as FlowModel, source, renderId);
 }
 
 window.__deck3dHarvest = (source: string, renderId: string): Promise<RawHarvest> => {

@@ -12,3 +12,17 @@ Messages are formatted: headings, lists, tables, code with syntax colours, diagr
 1. Open a session and read its messages.
 2. Click a diagram to zoom in.
 3. Expand a reasoning block to see how the agent thought.
+
+## Diagrams
+
+- **Colours.** In flowcharts and in class, state, ER, requirement, block and kanban diagrams, each node without a colour of its own gets one of the accent colours of your theme. A fill colour set in the diagram always stays. A node with only its own border colour still gets the accent.
+- **Bold, italic and line breaks in labels.** Use `<b>`, `<i>` and `<br>`, or put a Markdown string in quotes:
+
+  ```text
+  flowchart TD
+    A["<b>Build</b><br>and test"] --> B["`**Ship** it`"]
+  ```
+
+- **Asterisks in a label.** Markdown outside such a quoted string shows its asterisks, also in class diagrams, where it used to work. Write `<b>name</b>` instead of `**name**`.
+- **Not supported in labels.** Images, other HTML tags, icons such as `fa:fa-car`, and formulas show as plain text.
+- **Look and layout.** The hand-drawn look and the ELK layout are ignored. The diagram is drawn in the standard way.

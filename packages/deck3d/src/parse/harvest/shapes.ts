@@ -3,7 +3,7 @@
  *
  * Kept browser-free so both the harvest harness (bundled by esbuild) and the
  * unit tests can import them. Mermaid's `vertex.type`, edge `stroke` and
- * sequence message `type` numbers are the pinned scheme (see design D2).
+ * sequence `arrow` names are the pinned scheme (see design D2).
  */
 import type { EdgeKind, NodeShape } from "../../ir/types.js";
 
@@ -51,23 +51,23 @@ export function mapEdgeKind(stroke: string | undefined): EdgeKind {
 }
 
 /**
- * Mermaid sequence message `type` → IR `kind`, or `undefined` for entries that
- * are not drawable messages (notes, activations, loops, …). The numeric map is
- * the pinned v11 scheme.
+ * Mermaid sequence `arrow` name → IR `kind`, or `undefined` for an arrow that is
+ * not mapped (half arrows such as `solid_top`). Mapping another name shifts the
+ * ids (`m0`, `m1`, …) of the messages after it in existing decks.
  */
-export function mapMessageKind(mermaidType: number | undefined): "solid" | "dotted" | undefined {
-  switch (mermaidType) {
-    case 0:
-    case 3:
-    case 5:
-    case 24:
-    case 33:
+export function mapMessageKind(arrow: string | undefined): "solid" | "dotted" | undefined {
+  switch (arrow) {
+    case "solid":
+    case "solid_open":
+    case "solid_cross":
+    case "solid_point":
+    case "bidirectional_solid":
       return "solid";
-    case 1:
-    case 4:
-    case 6:
-    case 25:
-    case 34:
+    case "dotted":
+    case "dotted_open":
+    case "dotted_cross":
+    case "dotted_point":
+    case "bidirectional_dotted":
       return "dotted";
     default:
       return undefined;

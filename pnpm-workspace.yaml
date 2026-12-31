@@ -70,6 +70,12 @@ overrides:
   "@earendil-works/pi-ai": 1.11.0
   "@earendil-works/pi-tui": 1.11.0
   "@earendil-works/pi-agent-core": 1.11.0
+  # ONE KaTeX: rehype-katex 7 and micromark-extension-math 3 still ask for ^0.16.0, but the
+  # class names inside the markup changed in 0.18. With two copies, Markdown math is typeset by
+  # 0.16 and styled by the 0.19 stylesheet, and falls apart. Raise with the client's `katex`
+  # range. Remove when `pnpm why -r katex` shows one version without this entry.
+  # See change: upgrade-mermaid-13 (design D6).
+  katex: 0.19.4
   # Security overrides (change: bump-runtime-security-advisories, design D2). Rule: one
   # entry per vulnerable transitive copy; the selector is bounded on both sides
   # inside ONE major; the comment above each entry names its GHSA ids and when to drop it.

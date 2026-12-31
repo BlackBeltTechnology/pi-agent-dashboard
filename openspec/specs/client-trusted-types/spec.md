@@ -163,7 +163,7 @@ In `enforce` mode the `default` policy SHALL pass through HTML strings that cont
 With Trusted Types enforced, every supported Mermaid diagram type SHALL render pixel-identical to its rendering without Trusted Types, within the run-to-run variance of the same diagram rendered twice without Trusted Types.
 
 #### Scenario: Flowchart keeps accent colorization
-- **WHEN** a flowchart with HTML labels, a subgraph, and author `classDef` colors renders under enforcement
+- **WHEN** a flowchart with multi-line labels, a subgraph, and author `classDef` colors renders under enforcement
 - **THEN** default nodes keep their theme accent tint and author colors are unchanged
 
 #### Scenario: No silent degradation path

@@ -3,7 +3,7 @@ import type { DeckIR } from "../types.js";
 /** A minimal schema-valid IR: one slide, no diagram, no overrides. */
 export function validIR(): DeckIR {
   return {
-    meta: { engine: "test", mermaid: "11.17.2" },
+    meta: { engine: "test", mermaid: "13.0.0" },
     defaults: {
       mode: "dark",
       palette: "blackbelt",

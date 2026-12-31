@@ -74,6 +74,6 @@ describe.skipIf(!hasChromium)("E1 parse determinism (chromium)", () => {
     expect(absolute).toEqual([]);
 
     // The mermaid engine pin is recorded for the determinism contract.
-    expect((ir.meta as Record<string, unknown>).mermaid).toBe("11.17.2");
+    expect((ir.meta as Record<string, unknown>).mermaid).toBe("13.0.0");
   }, 120_000);
 });
