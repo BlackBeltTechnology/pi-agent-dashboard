@@ -525,6 +525,10 @@ export function BuiltInRolesSettings() {
 
   function deletePreset(name: string) {
     if (isDirty) return;
+    const ok = typeof window !== "undefined"
+      ? window.confirm(t("deletePresetConfirm", { name }, 'Delete preset "{name}"? This cannot be undone.'))
+      : true;
+    if (!ok) return;
     runWrite(postPresetAction({ action: "delete", name }));
   }
 
