@@ -19,7 +19,7 @@ A new test may fail until the group's code change is in; each group ends green.
 - [x] 2.4 Set `isomorphic-dompurify` to exact `4.10.0` in `packages/server/package.json` (design D2) and run `pnpm install`; verify the server's copy resolves jsdom 31.x, `pnpm why -r dompurify` shows 3.5.x for the server and the client (`monaco-editor` may also list its own 3.4.17), and #E6 and #E10 pass
 - [x] 2.5 Add a short note to the header of `packages/server/src/lib/purify.ts`: jsdom 31 loads the optional native `@napi-rs/canvas` when it is installed, and sanitizing must never call it; verify the note names the two tests
 - [x] 2.6 Measure the memory of a process that calls `loadPurify()` once, before and after the bump, and write both numbers and the installed `@napi-rs/canvas` version in the PR text (`performance-optimization`); verify the growth is at most 110 MB, else stop and ask the owner
-- [ ] 2.7 Verify `purify-jiti.test.ts`, `purify-fail-closed.test.ts` and the EML, DOCX, diagram and AsciiDoc sanitizer tests pass, and dispatch `ci-smoke.yml` on the branch; verify #E11 passes on its Debian, Alpine and Windows legs
+- [x] 2.7 Verify `purify-jiti.test.ts`, `purify-fail-closed.test.ts` and the EML, DOCX, diagram and AsciiDoc sanitizer tests pass, and dispatch `ci-smoke.yml` on the branch; verify #E11 passes on its Debian, Alpine and Windows legs
 
 ## 3. TLS receiver for the push tests
 
@@ -60,7 +60,7 @@ A test-only commit without a library. Groups 4 and 5 both use it, so either one 
 ## 9. Verify the whole change
 
 - [ ] 9.1 Run the type checks that CI runs and the full suite (`set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log`); verify both are green
-- [ ] 9.2 Run `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs`, `pnpm install --frozen-lockfile` and `openspec --version`; verify all pass
+- [x] 9.2 Run `node scripts/verify-release-deps.mjs`, `node scripts/verify-lockfile-versions.mjs`, `pnpm install --frozen-lockfile` and `openspec --version`; verify all pass
 - [ ] 9.3 Run `pnpm audit --prod`; verify no `handlebars` advisory remains and none has a path through a package bumped here, and list what remains in the PR text
 - [ ] 9.4 Rebuild the docker test harness from local code and run `tests/e2e/asciidoc-preview.spec.ts`, `eml-preview.spec.ts`, `markup-repair.spec.ts`, and `apply-fix-to-file.spec.ts`; verify they pass
 - [ ] 9.5 Run the `security-hardening` checklist and `review-code` on the diff; verify every finding is fixed or recorded
