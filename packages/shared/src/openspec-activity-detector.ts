@@ -75,7 +75,7 @@ const SKILL_PHASE_MAP: Record<string, OpenSpecPhase> = {
 };
 
 /** openspec skill SKILL.md reads, in either skill folder (OpenSpec 1.x `.pi`, 2.x `.agents`), with either separator */
-const SKILL_PATH_RE = /\.(?:pi|agents)[\\/]skills[\\/]openspec-([^\\/]+)[\\/]SKILL\.md$/;
+const SKILL_PATH_RE = /(?:^|[\\/])\.(?:pi|agents)[\\/]skills[\\/]openspec-([^\\/]+)[\\/]SKILL\.md$/;
 
 /** Regex to match openspec change file reads */
 const CHANGE_PATH_RE = /openspec\/changes\/([^/]+)\//;

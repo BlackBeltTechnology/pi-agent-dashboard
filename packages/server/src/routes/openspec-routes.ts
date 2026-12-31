@@ -511,11 +511,12 @@ export function registerOpenSpecRoutes(
     return [...set].filter((cwd) => path.join(cwd, "openspec") !== GLOBAL_OPENSPEC_DIR);
   }
 
-  // Process-lifetime cache of the `init --help` support probe (X6: two init
-  // requests probe once). Undefined until the first probe. Only SUCCESS is
+  // Cache of the `init --help` support probe (X6: two init requests probe
+  // once), for one resolved CLI: a tool override can switch to a CLI without
+  // `--scope` while the server runs. Undefined until the first probe. Only SUCCESS is
   // memoized — a transient probe failure must not brick init until restart
   // (review round 1). See change: add-openspec-init-affordances.
-  let initSupportProbe: Promise<{ tools: boolean; scope: boolean }> | undefined;
+  let initSupportProbe: { cli: string | null; support: Promise<{ tools: boolean; scope: boolean }> } | undefined;
 
   /** Skill target for this init: never the user's home unless the project's config asks for it. */
   async function initSkillsFor(cwd: string, cliHasScope: boolean): Promise<OpenSpecInitSkills> {
@@ -895,22 +896,24 @@ export function registerOpenSpecRoutes(
       // CLI support probe: refuse BEFORE spawning a CLI whose init does not
       // register --tools (commander is strict — the invocation would fail
       // anyway, but the refusal can name the resolved binary).
-      initSupportProbe ??= openspecInitHelpAsync().then(
-        (r) => {
-          if (r.ok) return { tools: r.value.includes("--tools"), scope: r.value.includes("--scope") };
-          // Failure is NOT memoized: a transient probe failure (CLI briefly
-          // unavailable) must not brick init until restart (review round 1).
+      const resolved = getDefaultRegistry().resolve("openspec");
+      if (initSupportProbe?.cli !== resolved.path) {
+        // Failure is NOT memoized: a transient probe failure (CLI briefly
+        // unavailable) must not brick init until restart (review round 1).
+        const failed = () => {
           initSupportProbe = undefined;
           return { tools: false, scope: false };
-        },
-        () => {
-          initSupportProbe = undefined;
-          return { tools: false, scope: false };
-        },
-      );
-      const cliSupport = await initSupportProbe;
+        };
+        initSupportProbe = {
+          cli: resolved.path,
+          support: openspecInitHelpAsync().then(
+            (r) => (r.ok ? { tools: r.value.includes("--tools"), scope: r.value.includes("--scope") } : failed()),
+            failed,
+          ),
+        };
+      }
+      const cliSupport = await initSupportProbe.support;
       if (!cliSupport.tools) {
-        const resolved = getDefaultRegistry().resolve("openspec");
         reply.code(400);
         return {
           success: false,

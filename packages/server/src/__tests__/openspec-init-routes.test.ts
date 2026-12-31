@@ -26,6 +26,7 @@ import { Writable } from "node:stream";
 import { OPENSPEC_INIT } from "@blackbelt-technology/pi-dashboard-shared/platform/openspec.js";
 import { ROUTE_TIERS } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { Semaphore } from "@blackbelt-technology/pi-dashboard-shared/semaphore.js";
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_PATCH, type WorkflowSchemaAction } from "../openspec/workflow-schema.js";
@@ -289,6 +290,25 @@ describe("POST /api/openspec/init (add-openspec-init-affordances)", () => {
     await post({ cwd: tmpDir });
     expect(initHelpMock).toHaveBeenCalledTimes(1);
     expect(initAsyncMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("upgrade-openspec-cli-2: a changed CLI is probed again, so an older one never gets --scope", async () => {
+    const resolve = vi.spyOn(getDefaultRegistry(), "resolve");
+    const useCli = (cliPath: string, help: string) => {
+      resolve.mockReturnValue({ name: "openspec", ok: true, path: cliPath, source: "override", tried: [], resolvedAt: 0 } as never);
+      initHelpMock.mockResolvedValue({ ok: true, value: help });
+    };
+    try {
+      await setup({ sessionCwds: [tmpDir] });
+      useCli("/cli/2.5.0/openspec.js", HELP_WITH_SCOPE);
+      await post({ cwd: tmpDir });
+      useCli("/cli/1.14.3/openspec.js", HELP_WITHOUT_SCOPE);
+      await post({ cwd: tmpDir });
+      expect(initAsyncMock.mock.calls.map(([input]) => input.skills)).toEqual(["project", "unscoped"]);
+      expect(initHelpMock).toHaveBeenCalledTimes(2);
+    } finally {
+      resolve.mockRestore();
+    }
   });
 
   it("review round 1: legacy artifacts (marker-bearing AGENTS.md, no openspec/) refuse without confirm", async () => {

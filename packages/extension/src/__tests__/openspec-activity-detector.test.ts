@@ -18,6 +18,8 @@ describe("detectOpenSpecActivity", () => {
       ["/home/u/.agents/skills/openspec-explore/SKILL.md", { phase: "explore" }],
       ["/repo/.agents/skills/openspec/SKILL.md", null],
       ["/repo/docs/skills/openspec-apply-change/SKILL.md", null],
+      ["/repo/backup.agents/skills/openspec-apply-change/SKILL.md", null],
+      ["C:\\repo\\backup.pi\\skills\\openspec-explore\\SKILL.md", null],
       ["C:\\repo\\.agents\\skills\\openspec-apply-change\\SKILL.md", { phase: "apply" }],
       ["C:\\repo\\.pi\\skills\\openspec-explore\\SKILL.md", { phase: "explore" }],
     ])("reads the phase from %s", (path, expected) => {

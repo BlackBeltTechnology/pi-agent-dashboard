@@ -18,7 +18,7 @@ Use when a git worktree lacks the OpenSpec lifecycle skills (`.agents/skills/ope
    ```
    Without `--scope project`, OpenSpec 2.1 and newer install into the user's `~/.agents/skills/` unless `openspec/config.yaml` sets `skillsScope: project`. This repository commits that key; in another one, add the flag.
 
-   `pnpm exec` uses the declared local dependency and fails when the binary is absent. In a repository that does not declare the CLI, use the version-pinned scoped package explicitly: `npx @fission-ai/openspec@2.5.0 init --tools pi --force --scope project`.
+   `pnpm exec` uses the declared local dependency. When it is absent, an `openspec` from `PATH` runs instead, so install first (step 3); it never fetches one. In a repository that does not declare the CLI, use the version-pinned scoped package explicitly: `npx @fission-ai/openspec@2.5.0 init --tools pi --force --scope project`.
 5. Verify the CLI reports setup success. Check the lifecycle skills this repository requires by name: `openspec-explore`, `openspec-propose`, `openspec-apply-change`, `openspec-update-change`, and `openspec-archive-change`.
 6. Check `git status --short`. Generated `openspec-*` skill directories should remain ignored. Review any tracked context-file rewrite before continuing.
 
