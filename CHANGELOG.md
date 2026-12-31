@@ -29,6 +29,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
 - **Missing messages after a dropped connection** (repair-incomplete-replay): when a connection was lost while a session was sending its history, the dashboard could keep the partial history. The next reconnect now replaces it.
 - **View menu settings now reach tool groups** (keep-last-tool-call-open). A session's folded override was ignored by tool groups, and its tool-type and result overrides were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
 - The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).
