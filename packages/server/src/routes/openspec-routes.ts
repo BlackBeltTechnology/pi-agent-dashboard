@@ -1153,19 +1153,21 @@ export function registerOpenSpecRoutes(
 
       // `.agents/skills/` of a known cwd or of the home (where OpenSpec 2.x puts its skills): the file's
       // REAL path must lie inside the folder's real path, and the read below is bound to that decision,
-      // so a link out of the folder is refused. See change: upgrade-openspec-cli-2 (D10).
-      let decidedReal: string | undefined;
-      if (!isAllowed) {
-        const folder = [homeDir, ...knownCwds]
-          .filter(Boolean)
-          .map((root) => path.join(root, ".agents", "skills"))
-          .find((dir) => normalizedPath !== dir && within(normalizedPath, dir));
-        const real = folder === undefined ? undefined : await safeRealpath(normalizedPath);
-        if (folder === undefined || real === undefined || !within(real, await safeRealpath(folder))) {
-          reply.code(403);
-          return { success: false, error: "path not in allowed resource location" } satisfies ApiResponse;
-        }
-        decidedReal = real;
+      // so a link out of the folder is refused. This rule wins over the loose ones above, which match
+      // `node_modules/` anywhere in a path. See change: upgrade-openspec-cli-2 (D10).
+      const skillsFolder = [homeDir, ...knownCwds]
+        .filter(Boolean)
+        .map((root) => path.join(root, ".agents", "skills"))
+        .find((dir) => within(normalizedPath, dir));
+      const decidedReal = skillsFolder === undefined ? undefined : await safeRealpath(normalizedPath);
+      const inLocation =
+        skillsFolder !== undefined && decidedReal !== undefined
+          ? within(decidedReal, await safeRealpath(skillsFolder))
+          : isAllowed;
+
+      if (!inLocation) {
+        reply.code(403);
+        return { success: false, error: "path not in allowed resource location" } satisfies ApiResponse;
       }
 
       if (await dashboardStateRefuses(normalizedPath)) {

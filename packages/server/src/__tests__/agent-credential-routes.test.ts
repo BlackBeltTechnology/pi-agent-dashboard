@@ -323,8 +323,13 @@ describe("E5 / E6 / E7 — /api/pi-resource-file", () => {
       write(path.join(outside, ".agents", "skills", "x", "SKILL.md"), "unknown cwd");
       fs.symlinkSync(agent("auth.json"), path.join(proj, ".agents", "skills", "y.md"));
       fs.symlinkSync(path.join(outside, "plain.txt"), path.join(proj, ".agents", "skills", "z.md"));
+      // Segments the older, looser rules match anywhere in a path must not bypass the folder's own rule.
+      write(path.join(proj, ".agents", "skills", "node_modules", "ok.md"), "real file inside the folder");
+      write(path.join(proj, ".agents", "skills", ".pi", "git", "keep"), "");
+      fs.symlinkSync(path.join(outside, "plain.txt"), path.join(proj, ".agents", "skills", "node_modules", "z.md"));
+      fs.symlinkSync(path.join(outside, "plain.txt"), path.join(proj, ".agents", "skills", ".pi", "git", "z.md"));
       const app = await makeApp([proj]);
-      for (const p of [skill, homeSkill]) {
+      for (const p of [skill, homeSkill, path.join(proj, ".agents", "skills", "node_modules", "ok.md")]) {
         const res = await get(app, "proofed", resourceUrl(p));
         expect(res.statusCode, p).toBe(200);
         expect(res.json().data.content, p).toBe(fs.readFileSync(p, "utf-8"));
@@ -334,6 +339,8 @@ describe("E5 / E6 / E7 — /api/pi-resource-file", () => {
         path.join(proj, ".agents", "skills-old", "a.md"),
         path.join(proj, ".agents", "skills", "y.md"),
         path.join(proj, ".agents", "skills", "z.md"),
+        path.join(proj, ".agents", "skills", "node_modules", "z.md"),
+        path.join(proj, ".agents", "skills", ".pi", "git", "z.md"),
         path.join(outside, ".agents", "skills", "x", "SKILL.md"),
       ]) {
         expectPlainRefusal(await get(app, "proofed", resourceUrl(p)), "path not in allowed resource location", p);

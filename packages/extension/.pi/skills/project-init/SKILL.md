@@ -164,7 +164,7 @@ the server's "failed probe = not in a repo":
 | 2 | `openspec.enabled === false`, or the opt-out one-liner printed `match` | `skip` | No prompt, no command. Note OpenSpec is disabled / opted out for this directory. |
 | 3 | Git placement: undetermined, linked worktree, or not the checkout top-level | `skip` | No prompt, no command. Note why. |
 | 4 | `./openspec/` absent AND `offerInitialization === false` | `skip` | No prompt, no command. |
-| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `openspec init --tools pi --force --scope project`, which creates the `openspec/` scaffold and installs the OpenSpec skills for pi." Name the command of the Step 3c row that applies. Declined → `skip`. |
+| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `<command>`, which creates the `openspec/` scaffold and installs the OpenSpec skills for pi." `<command>` is the command of the Step 3c row that applies, normally `openspec init --tools pi --force --scope project`. Declined → `skip`. |
 | 6 | `./openspec/` present, skills absent from all three places | `repair` | **No question.** Disclosed in the Step 3c preview as a repair; the preview confirmation is the overwrite confirmation. |
 | 7 | Both present | `skip` | No prompt, no command. |
 
