@@ -371,8 +371,23 @@ describe("BuiltInRolesSettings", () => {
     seedConfig(sampleConfig);
     const { getByTestId } = render(wrap(<BuiltInRolesSettings />, send.fn));
     fireEvent.click(getByTestId("roles-preset-tab-cheap"));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     fireEvent.click(getByTestId("roles-preset-delete-cheap"));
+    expect(confirm.mock.calls[0][0]).toContain("cheap");
+    expect(send.messages).toEqual([]);
+    fireEvent.click(getByTestId("roles-preset-delete-cheap"));
+    confirm.mockRestore();
     expect(send.messages).toEqual([{ route: PRESET, body: { action: "delete", name: "cheap" } }]);
+  });
+
+  it("the delete prompt shows a preset name with braces as typed", () => {
+    seedConfig({ ...sampleConfig, presets: [{ name: "A{tag}", roles: {} }] });
+    const { getByTestId } = render(wrap(<BuiltInRolesSettings />, makeSend().fn));
+    fireEvent.click(getByTestId("roles-preset-tab-A{tag}"));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    fireEvent.click(getByTestId("roles-preset-delete-A{tag}"));
+    expect(confirm.mock.calls[0][0]).toContain('"A{tag}"');
+    confirm.mockRestore();
   });
 
   it("preset save calls the preset route (save-as from the viewed preset)", () => {

@@ -68,7 +68,7 @@ function destroyViewer(handle: ViewerHandle): void {
 async function mountViewer(container: HTMLDivElement, url: string): Promise<ViewerHandle> {
   const pdfjs = await loadPdfJs();
   // Sequential await is required: pdf_viewer.mjs expects globalThis.pdfjsLib to be populated by the main pdfjs module.
-  const { EventBus, PDFLinkService, PDFViewer } = await loadViewer();
+  const { EventBus, LinkTarget, PDFLinkService, PDFViewer } = await loadViewer();
   // ALWAYS opted out of the access-grant dialog, whatever the provenance: pdf.js
   // loads one document with several ranged requests and Allow once admits one
   // (design D2). A refusal is diagnosed and asked about from the notice.
@@ -84,7 +84,8 @@ async function mountViewer(container: HTMLDivElement, url: string): Promise<View
     useWorkerFetch: false,
   }).promise;
   const eventBus = new EventBus();
-  const linkService = new PDFLinkService({ eventBus });
+  // A web link of the document must not replace the dashboard (pdf.js sets no target by default).
+  const linkService = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK });
   // Enable the text layer (textLayerMode 2) → text selection + ctrl-F find.
   // `enableAutoLinking: false`: never turn plain-text addresses of an untrusted document into links.
   const viewer = new PDFViewer({ container, eventBus, linkService, textLayerMode: 2, enableAutoLinking: false });

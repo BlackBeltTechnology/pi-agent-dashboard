@@ -699,7 +699,7 @@ export function ServerList({
               {t("mcpAddServer", undefined, "Add server")}
             </button>
             <a
-              href="https://github.com/earendil-works/pi/blob/main/docs/mcp.md"
+              href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md"
               target="_blank"
               rel="noreferrer"
               data-testid="mcp-docs-link"

@@ -6,7 +6,7 @@
  * See change: add-btw-side-thread.
  */
 import { createSlotRegistry, PluginContextProvider } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireBeforeInput, mockPointer } from "../../__tests__/pointer-mock.js";
 import { useBtwLane } from "../BtwLane.js";
@@ -427,5 +427,76 @@ describe("#E11 side-thread Return follows the input device", () => {
     fireEvent.keyDown(sideInput(), { key: "Unidentified", keyCode: 229, shiftKey: true });
     expect(fireBeforeInput(sideInput(), "insertLineBreak")).toBe(true);
     expect(ctl.sent).toEqual([]);
+  });
+});
+
+describe("side thread text renders like the main chat (#1446)", () => {
+  const MD = "## Head\n\n**bold** and `code`\n\n| a | b |\n| - | - |\n| 1 | 2 |";
+
+  it("a finished answer renders headings, bold, inline code and tables", () => {
+    renderBtw({ initial: snap({ thread: thread([turn("t1", { answer: MD })]) }) });
+    open();
+    const el = within(turnEl("t1"));
+    expect(el.getByRole("heading", { name: "Head" })).toBeTruthy();
+    expect(el.getByText("bold").tagName).toBe("STRONG");
+    expect(el.getByText("code").tagName).toBe("CODE");
+    expect(el.getByRole("table")).toBeTruthy();
+    expect(turnEl("t1").textContent).not.toContain("**");
+  });
+
+  it("a streaming partial answer renders Markdown too", () => {
+    renderBtw({ initial: snap({ thread: thread([]), inFlight: inFlight("t1", { partial: "**bold**" }) }) });
+    open();
+    expect(within(screen.getByTestId("btw-inflight")).getByText("bold").tagName).toBe("STRONG");
+  });
+
+  const RICH = "```ts\nconst x = 1;\n```\n\n$x^2$";
+  it.each([
+    ["finished", snap({ thread: thread([turn("t1", { answer: RICH })]) })],
+    ["streaming", snap({ thread: thread([]), inFlight: inFlight("t1", { partial: RICH }) })],
+  ])("a %s answer highlights fenced code and renders formulas", async (_name, initial) => {
+    renderBtw({ initial });
+    open();
+    const transcript = screen.getByTestId("btw-transcript");
+    await waitFor(() => expect(transcript.querySelector(".katex")).not.toBeNull());
+    expect(transcript.querySelector("pre code span[style], code.language-ts span, .language-ts")).not.toBeNull();
+    expect(transcript.textContent).not.toContain("```");
+  });
+
+  it("stays at the bottom when a finished answer grows late, unless the user scrolled up", () => {
+    let grow: () => void = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      private readonly cb: () => void;
+      constructor(cb: () => void) { this.cb = cb; }
+      observe(el: Element) { if (el.parentElement?.dataset.testid === "btw-transcript") grow = this.cb; }
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      renderBtw({ initial: snap({ thread: thread([turn("t1")]) }) });
+      open();
+      const el = screen.getByTestId("btw-transcript");
+      Object.defineProperty(el, "scrollHeight", { configurable: true, value: 900 });
+      Object.defineProperty(el, "clientHeight", { configurable: true, value: 100 });
+      grow();
+      expect(el.scrollTop).toBe(900);
+      el.scrollTop = 200;
+      fireEvent.scroll(el);
+      grow();
+      expect(el.scrollTop).toBe(200);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("a relative link is a file link of the session, not a navigation", () => {
+    renderBtw({
+      initial: snap({ thread: thread([turn("t1", { answer: "[next](docs/next.md)" })]) }),
+      toolContext: { cwd: "/repo", fileLink: ({ path, children }) => <button type="button" data-path={path}>{children}</button> },
+    });
+    open();
+    const el = within(turnEl("t1"));
+    expect(el.getByRole("button", { name: "next" }).getAttribute("data-path")).toBe("docs/next.md");
+    expect(el.queryByRole("link", { name: "next" })).toBeNull();
   });
 });
