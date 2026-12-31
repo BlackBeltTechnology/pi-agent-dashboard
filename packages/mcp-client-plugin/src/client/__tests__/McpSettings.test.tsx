@@ -353,7 +353,10 @@ describe("one primary Add server per state (test-plan #E20)", () => {
     const { container } = render(<McpSettings />);
     const add = await screen.findByTestId("mcp-empty-add");
     expect(screen.queryByTestId("mcp-add-server")).toBeNull();
-    expect(screen.getByTestId("mcp-docs-link")).toBeTruthy();
+    // The pi repo keeps its docs under `packages/coding-agent`; the root path is a 404 (#1214).
+    expect(screen.getByTestId("mcp-docs-link").getAttribute("href")).toBe(
+      "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md",
+    );
     expect(primaryButtons(container)).toEqual([add]);
   });
 

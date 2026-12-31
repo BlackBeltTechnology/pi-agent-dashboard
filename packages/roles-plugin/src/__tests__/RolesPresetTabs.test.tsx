@@ -291,6 +291,7 @@ describe("RolesPresetTabs", () => {
     await t.save();
     t.send.messages.length = 0;
     expect(del().disabled).toBe(false);
+    vi.spyOn(window, "confirm").mockReturnValueOnce(true);
     fireEvent.click(del());
     expect(t.send.messages).toEqual([{ route: PRESET, body: { action: "delete", name: "Proxy" } }]);
   });

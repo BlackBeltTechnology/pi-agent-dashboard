@@ -82,6 +82,7 @@ test.describe("roles preset tabs (L3)", () => {
         const tab = page.getByTestId(`roles-preset-tab-${name}`);
         if (!(await tab.isVisible().catch(() => false))) continue;
         await tab.click();
+        page.once("dialog", (d) => d.accept());
         await page.getByTestId(`roles-preset-delete-${name}`).click();
       }
     }

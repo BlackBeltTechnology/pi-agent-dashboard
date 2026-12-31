@@ -429,3 +429,35 @@ describe("#E11 side-thread Return follows the input device", () => {
     expect(ctl.sent).toEqual([]);
   });
 });
+
+describe("side thread text renders like the main chat (#1446)", () => {
+  const MD = "## Head\n\n**bold** and `code`\n\n| a | b |\n| - | - |\n| 1 | 2 |";
+
+  it("a finished answer renders headings, bold, inline code and tables", () => {
+    renderBtw({ initial: snap({ thread: thread([turn("t1", { answer: MD })]) }) });
+    open();
+    const el = within(turnEl("t1"));
+    expect(el.getByRole("heading", { name: "Head" })).toBeTruthy();
+    expect(el.getByText("bold").tagName).toBe("STRONG");
+    expect(el.getByText("code").tagName).toBe("CODE");
+    expect(el.getByRole("table")).toBeTruthy();
+    expect(turnEl("t1").textContent).not.toContain("**");
+  });
+
+  it("a streaming partial answer renders Markdown too", () => {
+    renderBtw({ initial: snap({ thread: thread([]), inFlight: inFlight("t1", { partial: "**bold**" }) }) });
+    open();
+    expect(within(screen.getByTestId("btw-inflight")).getByText("bold").tagName).toBe("STRONG");
+  });
+
+  it("a relative link is a file link of the session, not a navigation", () => {
+    renderBtw({
+      initial: snap({ thread: thread([turn("t1", { answer: "[next](docs/next.md)" })]) }),
+      toolContext: { cwd: "/repo", fileLink: ({ path, children }) => <button type="button" data-path={path}>{children}</button> },
+    });
+    open();
+    const el = within(turnEl("t1"));
+    expect(el.getByRole("button", { name: "next" }).getAttribute("data-path")).toBe("docs/next.md");
+    expect(el.queryByRole("link", { name: "next" })).toBeNull();
+  });
+});

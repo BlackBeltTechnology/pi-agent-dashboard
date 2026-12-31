@@ -186,6 +186,23 @@ describe("CustomEntryRow — resolution chain", () => {
   });
 });
 
+describe("CustomEntryRow — entries without content (#1232)", () => {
+  it.each(["", "  \n", "{}", "[]", "null"])("an unclaimed entry with body %j renders nothing", (content) => {
+    const { container } = renderRow(customMsg({ customType: "other.type", content }));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it.each(["0", "false", '{"a":null}'])("an unclaimed entry with body %j keeps its card", (content) => {
+    renderRow(customMsg({ customType: "other.type", content }));
+    expect(screen.getByTestId("custom-entry-card")).toBeTruthy();
+  });
+
+  it("a claimed entry still reaches its plugin renderer", () => {
+    renderRow(customMsg({ content: "{}" }), { registry: registryWith({ customType: "om.observations.recorded" }) });
+    expect(screen.getByTestId("stub-plugin")).toBeTruthy();
+  });
+});
+
 describe("CustomEntryRow — group-visibility gate", () => {
   it("F2: a claimed row in a hidden group renders nothing", () => {
     const prefs: DisplayPrefs = {

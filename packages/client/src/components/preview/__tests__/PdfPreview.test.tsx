@@ -12,10 +12,14 @@ vi.mock("../../../lib/api/api-context.js", () => ({ getApiBase: () => "" }));
 // Capture how the pdfjs component viewer is constructed + driven.
 const pdfViewerCalls: { options: Record<string, unknown> }[] = [];
 const setDocumentCalls: unknown[] = [];
+const linkServiceOptions: Record<string, unknown>[] = [];
 
 vi.mock("pdfjs-dist/legacy/web/pdf_viewer.mjs", () => {
   class EventBus {}
   class PDFLinkService {
+    constructor(options: Record<string, unknown>) {
+      linkServiceOptions.push(options);
+    }
     setViewer = vi.fn();
     setDocument = vi.fn();
   }
@@ -25,7 +29,7 @@ vi.mock("pdfjs-dist/legacy/web/pdf_viewer.mjs", () => {
     }
     setDocument = vi.fn((doc: unknown) => setDocumentCalls.push(doc));
   }
-  return { EventBus, PDFLinkService, PDFViewer };
+  return { EventBus, LinkTarget: { NONE: 0, SELF: 1, BLANK: 2 }, PDFLinkService, PDFViewer };
 });
 
 // Worker `?url` import → a plain string; never loads a real worker.
@@ -51,10 +55,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
   pdfViewerCalls.length = 0;
   setDocumentCalls.length = 0;
+  linkServiceOptions.length = 0;
   vi.clearAllMocks();
 });
 
 describe("PdfPreview", () => {
+  it("links inside the document open in a new tab (#1454)", async () => {
+    render(<PdfPreview target={target} />);
+    await waitFor(() => expect(linkServiceOptions).toHaveLength(1));
+    expect(linkServiceOptions[0].externalLinkTarget).toBe(2);
+  });
+
   it("continuous scroll: one scroll container with a stacked-pages viewer, no Prev/Next chrome (§4.1)", async () => {
     const { container, queryByText } = render(<PdfPreview target={target} />);
 

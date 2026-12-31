@@ -19,6 +19,8 @@ import { memoryLocation } from "wouter/memory-location";
 import { applyBtwDelta } from "../../../lib/chat/btw-state.js";
 import { createInitialState } from "../../../lib/chat/event-reducer.js";
 import { OpenSpecMapContext } from "../../../lib/openspec/OpenSpecMapContext.js";
+import { ThemeProvider } from "../../settings/ThemeProvider.js";
+import type { ToolContext } from "../../tool-renderers/types.js";
 import { CommandInput } from "../CommandInput.js";
 import { ComposerDock } from "../ComposerDock.js";
 import { type DockLaneKey, useDockAccordion } from "../composer-dock-model.js";
@@ -89,8 +91,10 @@ function Inner({
   ctl,
   columnEl,
   images: initialImages,
+  toolContext,
 }: {
   images?: ImageContent[];
+  toolContext?: ToolContext;
   initial: BtwStateSnapshot | undefined;
   session: DashboardSession;
   withComposer: boolean;
@@ -109,6 +113,7 @@ function Inner({
     sessionId: session.id,
     capable: session.capabilities?.btw === 1,
     state,
+    toolContext,
     send: (msg) => ctl.sent.push(msg),
     openLane: accordion.openLane,
     setOpenLane: accordion.setOpenLane,
@@ -144,17 +149,21 @@ export interface BtwHarnessOptions {
   columnEl?: HTMLElement | null;
   /** Pre-attached composer images (controlled). */
   images?: ImageContent[];
+  /** The session's file-link context, as App passes it. */
+  toolContext?: ToolContext;
 }
 
 /** Render the dock (and optionally the main composer) wired like App. */
 export function renderBtw(opts: BtwHarnessOptions = {}) {
   const ctl = makeCtl();
-  const { initial, session = btwSession(), withComposer = false, columnEl, images } = opts;
+  const { initial, session = btwSession(), withComposer = false, columnEl, images, toolContext } = opts;
   const utils = render(
     <Router hook={memoryLocation({ path: "/" }).hook}>
       <OpenSpecMapContext.Provider value={new Map()}>
         <PluginContextProvider registry={createSlotRegistry()}>
-          <Inner initial={initial} session={session} withComposer={withComposer} ctl={ctl} columnEl={columnEl} images={images} />
+          <ThemeProvider>
+            <Inner initial={initial} session={session} withComposer={withComposer} ctl={ctl} columnEl={columnEl} images={images} toolContext={toolContext} />
+          </ThemeProvider>
         </PluginContextProvider>
       </OpenSpecMapContext.Provider>
     </Router>,

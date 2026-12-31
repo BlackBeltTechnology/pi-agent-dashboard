@@ -29,6 +29,8 @@ import { resolveReturn } from "../../lib/chat/enter-key.js";
 import { useLineBreakInput } from "../../lib/chat/use-line-break-input.js";
 import { t } from "../../lib/i18n/i18n.js";
 import { formatRelativeTime } from "../../lib/util/format.js";
+import { MarkdownContent } from "../preview/MarkdownContent.js";
+import type { ToolContext } from "../tool-renderers/types.js";
 import { type DockLane, dockLaneLabel } from "./composer-dock-model.js";
 import type { BtwLaneInput } from "./useBtwSurface.js";
 
@@ -61,22 +63,6 @@ const exchangesLabel = (count: number) =>
   count === 1
     ? t("dock.btw.exchangesOne", { count }, "{count} exchange")
     : t("dock.btw.exchangesOther", { count }, "{count} exchanges");
-
-function Md({ content }: { content: string }) {
-  return (
-    <div className="text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--text-primary)]">
-      {content.split(/(`[^`]+`)/).map((part, i) =>
-        part.startsWith("`") && part.length > 1 ? (
-          <code key={i} className="px-1 rounded bg-[var(--bg-tertiary)] text-[0.85em]">
-            {part.slice(1, -1)}
-          </code>
-        ) : (
-          part
-        ),
-      )}
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------------------------
 // Header status + live-region announcement
@@ -176,12 +162,22 @@ function StaleNotice({ state, onResync, onDismiss }: { state: BtwStateSnapshot; 
   );
 }
 
-function TurnView({ turn, last, onRetry }: { turn: BtwTurn; last: boolean; onRetry: (question: string) => void }) {
+function TurnView({
+  turn,
+  last,
+  onRetry,
+  toolContext,
+}: {
+  turn: BtwTurn;
+  last: boolean;
+  onRetry: (question: string) => void;
+  toolContext?: ToolContext;
+}) {
   return (
     <div data-testid="btw-turn" data-turn-id={turn.turnId} className="flex flex-col gap-1.5">
       <div className="flex justify-end">
         <div className={`${USER_BUBBLE} max-w-[85%]`}>
-          <Md content={turn.question} />
+          <MarkdownContent content={turn.question} context={toolContext} />
         </div>
       </div>
       {turn.status === "error" ? (
@@ -200,7 +196,7 @@ function TurnView({ turn, last, onRetry }: { turn: BtwTurn; last: boolean; onRet
         </div>
       ) : (
         <div className="max-w-[95%]">
-          <Md content={turn.answer} />
+          <MarkdownContent content={turn.answer} context={toolContext} />
           {turn.status === "stopped" && (
             <span className="text-[11px] text-[var(--text-tertiary)]">{t("dock.btw.stopped", undefined, "Stopped")}</span>
           )}
@@ -222,7 +218,13 @@ function TurnView({ turn, last, onRetry }: { turn: BtwTurn; last: boolean; onRet
   );
 }
 
-function InFlightView({ inFlight }: { inFlight: NonNullable<BtwStateSnapshot["inFlight"]> }) {
+function InFlightView({
+  inFlight,
+  toolContext,
+}: {
+  inFlight: NonNullable<BtwStateSnapshot["inFlight"]>;
+  toolContext?: ToolContext;
+}) {
   if (inFlight.kind === "summary") {
     return (
       <div data-testid="btw-summarizing" className="text-xs text-[var(--text-secondary)]">
@@ -234,11 +236,11 @@ function InFlightView({ inFlight }: { inFlight: NonNullable<BtwStateSnapshot["in
     <div data-testid="btw-inflight" className="flex flex-col gap-1.5">
       <div className="flex justify-end">
         <div className={`${USER_BUBBLE} max-w-[85%]`}>
-          <Md content={inFlight.question} />
+          <MarkdownContent content={inFlight.question} context={toolContext} />
         </div>
       </div>
       <div className="max-w-[95%]">
-        <Md content={inFlight.partial} />
+        <MarkdownContent content={inFlight.partial} context={toolContext} />
         <span
           className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--text-secondary)] align-middle motion-reduce:animate-none"
           aria-hidden="true"
@@ -251,9 +253,11 @@ function InFlightView({ inFlight }: { inFlight: NonNullable<BtwStateSnapshot["in
 function Transcript({
   state,
   onRetry,
+  toolContext,
 }: {
   state: BtwStateSnapshot;
   onRetry: (question: string) => void;
+  toolContext?: ToolContext;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -278,9 +282,9 @@ function Transcript({
       className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-1"
     >
       {turns.map((turn, i) => (
-        <TurnView key={turn.turnId} turn={turn} last={i === turns.length - 1} onRetry={onRetry} />
+        <TurnView key={turn.turnId} turn={turn} last={i === turns.length - 1} onRetry={onRetry} toolContext={toolContext} />
       ))}
-      {state.inFlight && <InFlightView inFlight={state.inFlight} />}
+      {state.inFlight && <InFlightView inFlight={state.inFlight} toolContext={toolContext} />}
       {!state.inFlight && state.interrupted && (
         <div data-testid="btw-interrupted" role="alert" className={RED_NOTICE}>
           <Icon path={mdiAlertCircleOutline} size={0.6} className="mt-0.5 flex-none" aria-hidden="true" />
@@ -596,7 +600,11 @@ function BtwLaneBody({
           onSend={() => onCommand({ op: "handoff_confirm", handoffId: previewDraft.handoffId })}
         />
       )}
-      <Transcript state={state} onRetry={(question) => onCommand({ op: "ask", text: question })} />
+      <Transcript
+        state={state}
+        onRetry={(question) => onCommand({ op: "ask", text: question })}
+        toolContext={input.toolContext}
+      />
       <ThreadComposer
         text={composerText}
         onText={onComposerText}
