@@ -4,25 +4,6 @@ import { isLoopbackOrigin, buildServerEntries } from "../components/connectivity
 import type { KnownServerListEntry } from "@blackbelt-technology/pi-dashboard-shared/rest-api.js";
 
 describe("ServerSelector logic", () => {
-  it("getInitialWsUrl returns saved server from localStorage", () => {
-    const saved = "remote.local:8000";
-    const [host, port] = saved.split(":");
-    expect(host).toBe("remote.local");
-    expect(port).toBe("8000");
-    const url = `ws://${host}:${port}/ws`;
-    expect(url).toBe("ws://remote.local:8000/ws");
-  });
-
-  it("localStorage roundtrip for last server", () => {
-    const host = "workstation.local";
-    const port = 8000;
-    const key = `${host}:${port}`;
-    expect(key).toBe("workstation.local:8000");
-    const [parsedHost, parsedPort] = key.split(":");
-    expect(parsedHost).toBe("workstation.local");
-    expect(parseInt(parsedPort, 10)).toBe(8000);
-  });
-
   // Known-servers based entry building logic
   function buildEntries(knownServers: KnownServerListEntry[], currentHost: string, currentPort: number) {
     const entries = [

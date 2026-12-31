@@ -93,7 +93,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 ## Access from anywhere
 
-- Discover dashboards on your network automatically (mDNS), switch servers from the header
+- Discover dashboards on your network automatically (mDNS), open remote servers in a new tab from the header
 - Header server icon shows where the dashboard runs: laptop = this computer (also when opened by its own network address), server icon = elsewhere (incl. a bridge-networked Docker container behind localhost)
 - Share securely over the internet with a zrok tunnel + QR code
 - Remote access dialog (toolbar): status landing for This computer, Devices on my network, Internet; four task wizards (Share over the internet, Let a phone or laptop in, Allow devices on my network, Connect to another machine) skip already-set steps

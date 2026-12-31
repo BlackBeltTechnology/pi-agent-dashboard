@@ -85,11 +85,11 @@ describe("ServerSelector server-side probe", () => {
       fetchMock.mockImplementation((url: string) =>
         url.includes(LAN) ? browser(url) : Promise.resolve({ ok: true, json: async () => ({ ok: true }) } as Response),
       );
-      const onSwitch = vi.fn();
-      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={true} onSwitch={onSwitch} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={true} />);
       await act(async () => {});
       act(() => screen.getByTestId("connection-chip").click());
-      return { onSwitch, row: () => screen.getByText(`${LAN}:8000`).closest("button") as HTMLButtonElement };
+      return { openTab, row: () => screen.getByText(`${LAN}:8000`).closest("button") as HTMLButtonElement };
     }
 
     it("reachable from the server → CORS/network hint", async () => {
@@ -167,11 +167,11 @@ describe("ServerSelector server-side probe", () => {
 
     const open = async (known = KNOWN as unknown[]) => {
       vi.mocked(listKnownServers).mockResolvedValue(known as never);
-      const onSwitch = vi.fn();
-      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={true} onSwitch={onSwitch} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={true} />);
       await act(async () => {});
       act(() => screen.getByTestId("connection-chip").click());
-      return { onSwitch };
+      return { openTab };
     };
     const item = (host: string) => screen.getByText(`${host}:8000`).closest("button") as HTMLButtonElement;
 
@@ -215,7 +215,7 @@ describe("ServerSelector server-side probe", () => {
         url.includes("dead.lan") ? Promise.reject(new Error("refused")) : Promise.resolve({ ok: true, json: async () => ({ ok: true }) }),
       );
       vi.mocked(probeKnownServer).mockResolvedValue("refused");
-      const { onSwitch } = await open([KNOWN[1]]);
+      const { openTab } = await open([KNOWN[1]]);
       await waitFor(() => expect(screen.queryAllByText("Unreachable").length).toBeGreaterThan(0));
       const dead = item("dead.lan");
       expect(dead.getAttribute("aria-disabled")).toBe("true");
@@ -225,7 +225,7 @@ describe("ServerSelector server-side probe", () => {
       expect(document.activeElement).toBe(dead);
       fireEvent.keyDown(dead, { key: "Enter" });
       act(() => dead.click());
-      expect(onSwitch).not.toHaveBeenCalled();
+      expect(openTab).not.toHaveBeenCalled();
       expect(screen.getByRole("menu", { hidden: true })).toBeTruthy(); // still open
     });
 
@@ -299,10 +299,10 @@ describe("ServerSelector server-side probe", () => {
 
     const mount = async (known: unknown[], props: Record<string, unknown> = {}) => {
       vi.mocked(listKnownServers).mockResolvedValue(known as never);
-      const onSwitch = vi.fn();
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} {...props} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} {...props} />);
       await act(async () => {});
-      return { onSwitch, trigger: () => screen.getByTestId("connection-chip") as HTMLButtonElement };
+      return { openTab, trigger: () => screen.getByTestId("connection-chip") as HTMLButtonElement };
     };
 
     /** A fetch that never answers until its signal aborts (the 2 s bound), counting what is in flight. */
@@ -390,7 +390,7 @@ describe("ServerSelector server-side probe", () => {
           routes: [lanRoute("192.168.16.50"), { host: "lab.example.org", port: 443, scheme: "https", source: "pairing" }],
         }),
       ];
-      const { onSwitch, trigger } = await mount(known, {
+      const { openTab, trigger } = await mount(known, {
         servers: [{ host: "home-imac.local", port: 8000, piPort: 9999, version: "1", pid: 1, isLocal: false, source: "mdns", fingerprint: F, name: "home-imac" }],
       });
       act(() => trigger().click());
@@ -411,20 +411,20 @@ describe("ServerSelector server-side probe", () => {
       expect(rowOf("lab-server").getAttribute("aria-disabled")).toBeNull();
       expect(rowOf("lab-server").textContent).toContain("via public url");
       act(() => rowOf("lab-server").click());
-      expect(onSwitch).toHaveBeenCalledWith("lab.example.org", 443); // the usable route, never the refused one
+      expect(openTab).toHaveBeenCalledWith("https://lab.example.org:443", "_blank", "noopener,noreferrer"); // the usable route, never the refused one
     });
 
     it("F1: an entry whose every route is refused is aria-disabled and never switches", async () => {
       identityMock.proves.set("192.168.16.50", OTHER);
       fetchMock.mockImplementation(() => Promise.resolve(okBody()));
-      const { onSwitch, trigger } = await mount([saved("192.168.16.50", "lab-server", { fingerprint: G, routes: [lanRoute("192.168.16.50")] })]);
+      const { openTab, trigger } = await mount([saved("192.168.16.50", "lab-server", { fingerprint: G, routes: [lanRoute("192.168.16.50")] })]);
       act(() => trigger().click());
       await waitFor(() => expect(within(rowOf("lab-server")).getByText("Different identity")).toBeTruthy());
       const row = rowOf("lab-server");
       expect(row.getAttribute("aria-disabled")).toBe("true");
       expect(document.getElementById(row.getAttribute("aria-describedby")!)?.textContent).toMatch(/different server/);
       act(() => row.click());
-      expect(onSwitch).not.toHaveBeenCalled();
+      expect(openTab).not.toHaveBeenCalled();
     });
 
     it("F2: nothing is checked while closed (120 s); one round per open; a late result of an earlier open never overwrites", async () => {
@@ -468,7 +468,7 @@ describe("ServerSelector server-side probe", () => {
         saved("old.lan", "old"),
         saved("down.lan", "down"),
       ];
-      const { onSwitch, trigger } = await mount(known);
+      const { openTab, trigger } = await mount(known);
       act(() => trigger().click());
       await waitFor(() => expect(screen.queryAllByText("Checking…")).toHaveLength(0));
       expect(within(rowOf("good")).getByText("Available")).toBeTruthy();
@@ -482,14 +482,14 @@ describe("ServerSelector server-side probe", () => {
         expect(rowOf(name).getAttribute("aria-disabled"), name).toBe("true");
         act(() => rowOf(name).click());
       }
-      expect(onSwitch).not.toHaveBeenCalled();
+      expect(openTab).not.toHaveBeenCalled();
     });
 
     it("X4: a browser without WebCrypto Ed25519 cannot switch; the server's proof is shown for display only", async () => {
       identityMock.cryptoless = true;
       vi.mocked(probeKnownServerResult).mockResolvedValue({ status: "reachable", fingerprint: F } as never);
       fetchMock.mockImplementation(() => Promise.resolve(okBody()));
-      const { onSwitch, trigger } = await mount([saved("a.lan", "alpha", { routes: [lanRoute("a.lan")] })]);
+      const { openTab, trigger } = await mount([saved("a.lan", "alpha", { routes: [lanRoute("a.lan")] })]);
       act(() => trigger().click());
       await waitFor(() => expect(within(rowOf("alpha")).getByText("Can't prove in this browser")).toBeTruthy());
       const row = rowOf("alpha");
@@ -498,7 +498,7 @@ describe("ServerSelector server-side probe", () => {
       expect(chipsOf(row)).toEqual(["Local network: can't prove in this browser"]);
       expect(fetchMock).not.toHaveBeenCalled(); // no challenge, no health: nothing can be proven here
       act(() => row.click());
-      expect(onSwitch).not.toHaveBeenCalled();
+      expect(openTab).not.toHaveBeenCalled();
     });
 
     it("X5: an advertised fingerprint is a hint — the refused route sees only the challenge and is never used", async () => {
@@ -507,8 +507,7 @@ describe("ServerSelector server-side probe", () => {
       fetchMock.mockImplementation(() => Promise.resolve(okBody()));
       const wsSpy = vi.fn();
       vi.stubGlobal("WebSocket", wsSpy);
-      const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
-      const { onSwitch, trigger } = await mount([saved("f.lan", "fserver", { fingerprint: F, routes: [lanRoute("f.lan")] })], {
+      const { openTab, trigger } = await mount([saved("f.lan", "fserver", { fingerprint: F, routes: [lanRoute("f.lan")] })], {
         servers: [{ host: "192.168.16.204", port: 8000, piPort: 9999, version: "1", pid: 1, isLocal: false, source: "mdns", fingerprint: F, name: "claimed" }],
       });
       act(() => trigger().click());
@@ -517,10 +516,10 @@ describe("ServerSelector server-side probe", () => {
       expect(chipsOf(row).some((c) => /different identity/.test(c ?? ""))).toBe(true); // listed under F as refused
 
       act(() => row.click()); // switch uses the proven route only
-      expect(onSwitch).toHaveBeenCalledWith("f.lan", 8000);
+      expect(openTab).toHaveBeenCalledWith("http://f.lan:8000", "_blank", "noopener,noreferrer");
       const action = screen.queryByTestId("pair-action");
       if (action) act(() => action.click());
-      if (openSpy.mock.calls.length > 0) expect(String(openSpy.mock.calls[0][0])).toBe("http://f.lan:8000/pair?request"); // never the refused host
+      for (const [url] of openTab.mock.calls) expect(String(url)).toMatch(/^http:\/\/f\.lan:8000(\/pair\?request)?$/); // never the refused host
 
       const toRefused = fetchMock.mock.calls.filter((c) => String(c[0]).includes("192.168.16.204"));
       expect(toRefused).toHaveLength(1);
@@ -562,14 +561,14 @@ describe("ServerSelector server-side probe", () => {
         identityMock.proves.set("home-imac.lan", F);
         vi.mocked(hasKey).mockResolvedValue(true);
         serve({ status: "paired", scope: "status-only" });
-        const { onSwitch, trigger } = await mount([saved("home-imac.lan", "home-imac", { fingerprint: F, routes: [lanRoute("home-imac.lan")] })]);
+        const { openTab, trigger } = await mount([saved("home-imac.lan", "home-imac", { fingerprint: F, routes: [lanRoute("home-imac.lan")] })]);
         act(() => trigger().click());
         await waitFor(() => expect(paired("home-imac")).toBe("Paired · status only"));
         expect(statusCalls()).toHaveLength(1);
         expect(String(statusCalls()[0]![0])).toBe("http://home-imac.lan:8000/api/pair/device-status");
         expect(JSON.parse((statusCalls()[0]![1] as RequestInit).body as string)).toEqual({ deviceNonce: NONCE, pub: "A".repeat(43), sig: "B".repeat(86) });
         act(() => rowOf("home-imac").click());
-        expect(onSwitch).toHaveBeenCalledWith("home-imac.lan", 8000);
+        expect(openTab).toHaveBeenCalledWith("http://home-imac.lan:8000", "_blank", "noopener,noreferrer");
       });
 
       it("(b') a full tier answer reads 'Paired · Operate'", async () => {

@@ -169,9 +169,8 @@ const CENSUS: Record<string, string[]> = {
     "does NOT probe on mount—only when dropdown opens",
     "probes once when dropdown opens, not again until it reopens",
     "renders Unreachable badge for localhost when probe fails",
-    "unreachable entry is disabled and does NOT fire onSwitch when clicked",
+    "unreachable entry is disabled and opens nothing when clicked",
     "renders CORS-blocked (not Unreachable) for a LAN host whose probe fails",
-    "shows spinner on the entry that matches inFlightSwitchKey",
     // Added by change: migrate-workspace-menus-to-portal-layer (dropdown
     // portaled to the layer root at z-popover).
     "dropdown panel uses fixed z-popover, not absolute z-50 (overlay-layering)",

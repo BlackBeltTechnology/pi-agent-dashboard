@@ -923,9 +923,9 @@ Agents open `/session/:id[/diff|/editor]` with any id form. Client resolves to c
 - **Server filter.** Single-valued `id`. Case-insensitive exact or prefix ≥ 8 chars. Applied after `filterOwned`. Array `id` → 400.
 - **Merge.** Lookup rows merge into `sessions` Map ONLY. Stripped of `notifyLog`, `uiUrl`, `diffUrl`. Order map, `endedTotals`, paging untouched.
 - **`lookupOnlyIds`.** Tracks merged ids. Excluded from held-ended count (`heldEndedByGroup`) until `sessions_page_result` delivers them or snapshot clears the set.
-- **Reconnect / server switch.** `snapshotGeneration` resets to 0. Resolved id sticky per route visit → open session never blanks.
-- **Stale lookup replies.** Connection epoch bumps every time snapshot gate flips (snapshot lands; reconnect / server switch resets `snapshotGeneration` to 0). Lookup started in one epoch discarded if epoch changed before reply. Reply from server A never merges into server B `sessions` / `lookupOnlyIds`.
-- **Vanished.** Was held, lookup returns empty (archived while viewing, or switch to server lacking it) → `useVanishedRedirect` does `navigate("/", { replace: true })` once.
+- **Reconnect.** `snapshotGeneration` resets to 0. Resolved id sticky per route visit → open session never blanks.
+- **Stale lookup replies.** Connection epoch bumps every time snapshot gate flips (snapshot lands; reconnect resets `snapshotGeneration` to 0). Lookup started in one epoch discarded if epoch changed before reply. Reply from an earlier epoch never merges into current `sessions` / `lookupOnlyIds`.
+- **Vanished.** Was held, lookup returns empty (archived while viewing) → `useVanishedRedirect` does `navigate("/", { replace: true })` once.
 - **Never existed.** Inline `SessionNotFound` (`data-testid="session-not-found"`). No redirect — agent must see evidence.
 - **Pending.** `session-resolving` placeholder.
 - **Lookup errors.** 401/403 → auth-loss path (`loginRedirectFor`). Network / 5xx → `notFound` + retry.
@@ -7516,7 +7516,7 @@ The dashboard uses mDNS (via `bonjour-service`) for zero-config server discovery
 - Concurrency: at most 6 route checks in flight; 2 s each.
 - mDNS advert `fp` unauthenticated: picks display group only. Route used only after proof of that `F`.
 - Best route, `rankRoutes(routes, {credentialed})`, proven routes only:
-  - `credentialed: false` (list marker, browser switch): https wins when `https − http ≤ 50 ms` (inclusive); else lowest latency.
+  - `credentialed: false` (list marker, browser open): https wins when `https − http ≤ 50 ms` (inclusive); else lowest latency.
   - `credentialed: true` (Electron open that sends stored bearer): stored https, then stored http, then discovered https, then discovered. First proven wins; latency ignored. Prevents bearer downgrade to cleartext.
 
 ```mermaid
@@ -7556,8 +7556,8 @@ flowchart TD
 - The header dropdown shows persisted known servers (from config) plus localhost, not raw mDNS results
 - Each row is one identity: label (or hostname), best route `host:port`, Local/Remote badge, availability status. Routes listed per row with kind and proof state (`ServerRouteTable.tsx`, `server-route-chips.tsx`).
 - **Probe lifecycle**: availability is probed via `/api/health` **only when the dropdown opens** — once per open. No mount probe, no timer, no probing while the dropdown is closed. Current-server status is derived from the live WebSocket state, not a separate probe.
-- **Unreachable entries** are rendered with `opacity-50`, `cursor-not-allowed`, and the `disabled` attribute set; clicks are no-ops. To re-probe, close and reopen the dropdown. The transactional switch (below) still protects against races between the last probe and a click on a reachable entry.
-- Last-used server persisted in `localStorage` (`pi-dashboard-last-server`) — **only after** a successful switch (see transactional switching below).
+- **Unreachable entries** are rendered with `opacity-50`, `cursor-not-allowed`, and the `disabled` attribute set; clicks are no-ops. To re-probe, close and reopen the dropdown.
+- Current page always connects to its own origin (`getInitialWsUrl`, `lib/api/page-server.ts`). Saved `pi-dashboard-last-server` ignored, left in place.
 
 ### Selector reachability labels (change: stabilize-mdns-server-identity)
 - Browser probe (`/api/health`, 2 s) decides first. Transport failure (no readable response) → server operator probe decides label. Browser cannot tell CORS block from dead name.
@@ -7568,7 +7568,7 @@ flowchart TD
   - `name-not-resolved` ("Name not found"): server `name-not-resolved`, no move suggestion.
   - `movedTo` ("Moved to host:port" + Update): server `name-not-resolved` + verified suggestion. Update = accept-move.
   - `unreachable` ("Unreachable"): everything else, incl. server refusal for non-operator.
-- Non-`available` states disable switching. Update action is the only control on a moved entry.
+- Non-`available` states disable opening. Update action is the only control on a moved entry.
 
 ```mermaid
 flowchart TD
@@ -7583,17 +7583,22 @@ flowchart TD
   S -->|"refused / timeout / error / guard refusal"| UN
 ```
 
-### Transactional Server Switching
-Switching servers is a two-phase transaction that never destructs state before verifying the target is reachable. Implemented by `performServerSwitch` (`packages/client/src/lib/server-switch.ts`) + `openStagingSocket` (`packages/client/src/lib/staging-socket.ts`):
-
-1. **Stage**: open a second ("staging") WebSocket to the target URL with a 5-second timeout. The live WebSocket stays connected.
-2. **Commit (on staging `OPEN`)**: close the staging socket, clear in-memory session/command/flow/openspec/terminal state, call `setWsUrl(newUrl)` so `useWebSocket` reconnects, and **only then** write `localStorage["pi-dashboard-last-server"]`.
-3. **Abort (on staging error/timeout)**: close the staging socket, show a toast "Couldn't reach &lt;host&gt;", leave the live connection and state untouched. localStorage is not written — so a subsequent refresh still recovers the last-known-good server.
-
-An `inFlightSwitchKey` ref guards against duplicate clicks; the clicked dropdown entry renders a spinner while staging is in progress. The `POST /api/config { lastServer }` fire-and-forget call was removed as dead weight (no consumer read the field).
+### Browser Server Selection (change: open-remote-server-in-new-tab)
+- Browser has no in-page switch. Current page stays connected to own server.
+- Selecting a remote entry calls `openExternalUrl(routeBaseUrl(entry.best))` (`ServerSelector.tsx`). Opens scheme + host + port in new tab, no opener.
+- Opened address carries no path, credential, session id or identity.
+- No WebSocket to target, no state swap, no `localStorage` write.
+- Current entry only closes menu. Local entry on remote-served page opens new tab.
+- Menu closes on activation. No progress state; nothing awaited.
+- Page always connects to own origin: `getInitialWsUrl()` (`packages/client/src/lib/api/page-server.ts`). Saved `pi-dashboard-last-server` ignored, not deleted.
+- `serverAddress(wsUrl)` gives host + port, default port by scheme (`wss:` 443, `ws:` 80).
+- Pairing runs on remote's own page.
+- Electron local window unchanged: `piDashboard.openServerWindow` opens server window. Electron window without capability opens address externally.
+- Removed: `performServerSwitch`, `openStagingSocket`, `lib/api/server-switch.ts`, `lib/api/staging-socket.ts`, App.tsx `clearInMemoryState`, `inFlightSwitchKey`, banner `inFlightSwitch`.
+- L3 F5 in `tests/e2e/known-server-stale-name.spec.ts` proves new tab. F14 and AF1-AF5 removed from `tests/e2e/runtime-plugin-remote-and-paired.spec.ts`.
 
 ### Connection Status Banner
-`ConnectionStatusBanner` (`packages/client/src/components/ConnectionStatusBanner.tsx`) mounts above `<MobileShell>`. It shows "Disconnected from &lt;host&gt;. Retrying…" when the active WebSocket has been non-`OPEN` for more than 3 seconds continuously. The threshold is implemented via `setTimeout` cleared on any return-to-`OPEN` or unmount, so brief reconnects (laptop sleep, wifi hiccup) never flash the banner. During an in-flight staging switch the banner is suppressed — the live socket is still open, so no disconnection has actually occurred.
+`ConnectionStatusBanner` (`packages/client/src/components/ConnectionStatusBanner.tsx`) mounts above `<MobileShell>`. It shows "Disconnected from &lt;host&gt;. Retrying…" when the active WebSocket has been non-`OPEN` for more than 3 seconds continuously. The threshold is implemented via `setTimeout` cleared on any return-to-`OPEN` or unmount, so brief reconnects (laptop sleep, wifi hiccup) never flash the banner.
 
 ### Server Management (Settings Panel)
 - **Servers section** (`ServersTab` → `KnownServersSection`): one merged section, saved + discovered servers, one row per identity. Replaces separate Known Servers and Network Discovery sections. Per-row pair action (see Routes and identity grouping; Route delegation and pair action).
@@ -10361,7 +10366,7 @@ flowchart LR
   Chrome -->|"ws /ws/browser-ext/linkId"| Main
 ```
 
-- Carrier = main-window renderer's existing `/ws`. No main-process WS: in-page switch holds no S credential in main.
+- Carrier = main-window renderer's existing `/ws`. No main-process WS: browser opens remotes in own tab, main holds no S credential.
 - `OperatorHostCarrier` (always mounted) bridges `window.piDashboard.browserHost` IPC ↔ `browser_host_*` WS.
 - Main-window-only trust: `browserHost` exposed only on local origin (`preload-main.ts:121`). `ipc-trust.ts` refuses other senders. Remote-origin window = no `browserHost` = never a carrier.
 - Every IPC channel: `trustedHandler` / `trustedListener`.

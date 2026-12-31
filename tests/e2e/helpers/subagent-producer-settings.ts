@@ -1,6 +1,6 @@
 /**
  * Read / write the subagents PRODUCER settings file inside the harness
- * container (`docker exec`, as `expire-paired-device.ts` does). The producer
+ * container (`docker exec`). The producer
  * (`@blackbelt-technology/pi-dashboard-subagents` ≥ 0.6.0) re-reads
  * `maxConcurrent` live, so a write here changes the spawn limit of running
  * sessions within about a second — no restart.

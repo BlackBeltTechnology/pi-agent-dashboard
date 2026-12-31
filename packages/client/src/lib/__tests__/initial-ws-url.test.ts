@@ -1,39 +1,46 @@
 /**
- * getInitialWsUrl: the Electron local window ignores a saved remote.
- * See change: add-electron-server-windows (test-plan E40).
+ * The page connects to the server that served it; a last server saved by an earlier version is ignored
+ * and left in place. See change: open-remote-server-in-new-tab (test-plan E5, E6).
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getInitialWsUrl, LAST_SERVER_KEY } from "../api/server-switch.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getInitialWsUrl, serverAddress } from "../api/page-server.js";
+
+const SAVED = "pi-dashboard-last-server";
 
 const setBridge = (on: boolean) => {
   if (on) (window as unknown as { piDashboard?: unknown }).piDashboard = { openServerWindow: async () => ({ ok: true }) };
   else delete (window as unknown as { piDashboard?: unknown }).piDashboard;
 };
 
-beforeEach(() => {
-  setBridge(false);
-  localStorage.clear();
-});
+beforeEach(() => localStorage.clear());
 afterEach(() => {
   setBridge(false);
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-describe("getInitialWsUrl (E40)", () => {
-  it("capability present on a loopback origin: own origin wins; the saved remote is left untouched", () => {
-    localStorage.setItem(LAST_SERVER_KEY, "192.168.16.204:8000");
-    setBridge(true);
-    // jsdom's default origin (http://localhost:…) is loopback
-    expect(getInitialWsUrl()).toBe(`ws://${window.location.host}/ws`);
-    expect(localStorage.getItem(LAST_SERVER_KEY)).toBe("192.168.16.204:8000");
+describe("getInitialWsUrl (E5)", () => {
+  it.each([
+    ["http://localhost:8000/", "ws://localhost:8000/ws"],
+    ["https://imac.example.ts.net/session/1", "wss://imac.example.ts.net/ws"],
+    ["http://[fd7a::1]:8000/", "ws://[fd7a::1]:8000/ws"],
+  ])("page %s connects to %s, whatever was saved", (page, want) => {
+    localStorage.setItem(SAVED, "192.168.16.204:8000");
+    vi.stubGlobal("location", new URL(page));
+    for (const electron of [false, true]) {
+      setBridge(electron);
+      expect(getInitialWsUrl()).toBe(want);
+    }
+    expect(localStorage.getItem(SAVED)).toBe("192.168.16.204:8000");
   });
+});
 
-  it("no capability (browser): the saved remote is used", () => {
-    localStorage.setItem(LAST_SERVER_KEY, "192.168.16.204:8000");
-    expect(getInitialWsUrl()).toBe("ws://192.168.16.204:8000/ws");
-  });
-
-  it("no saved server: own origin", () => {
-    expect(getInitialWsUrl()).toBe(`ws://${window.location.host}/ws`);
+describe("serverAddress (E6)", () => {
+  it.each([
+    ["ws://localhost:8000/ws", { host: "localhost", port: 8000 }],
+    ["wss://imac.example.ts.net/ws", { host: "imac.example.ts.net", port: 443 }],
+    ["ws://imac.lan/ws", { host: "imac.lan", port: 80 }],
+  ])("%s", (url, want) => {
+    expect(serverAddress(url)).toEqual(want);
   });
 });

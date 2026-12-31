@@ -17,7 +17,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="connected"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
       />,
     );
     expect(screen.queryByRole("alert")).toBeNull();
@@ -28,7 +27,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="connecting"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
       />,
     );
@@ -42,7 +40,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="connecting"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
       />,
     );
@@ -51,25 +48,11 @@ describe("ConnectionStatusBanner", () => {
     expect(screen.queryByText(/Disconnected from/i)).not.toBeNull();
   });
 
-  it("does not render during in-flight staging switch even if status flapped", () => {
-    render(
-      <ConnectionStatusBanner
-        status="connecting"
-        currentServerHost="my-pc"
-        inFlightSwitch={true}
-        thresholdMs={3000}
-      />,
-    );
-    act(() => vi.advanceTimersByTime(5000));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
   it("hides immediately when status returns to connected", () => {
     const { rerender } = render(
       <ConnectionStatusBanner
         status="connecting"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
       />,
     );
@@ -79,7 +62,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="connected"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
       />,
     );
@@ -91,7 +73,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="pennyroyal.lan"
-        inFlightSwitch={false}
         thresholdMs={3000}
         networkDenied={{ hint: "Add this network to trustedNetworks (Settings → Servers) or sign in." }}
       />,
@@ -111,7 +92,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="pennyroyal.lan"
-        inFlightSwitch={false}
         networkDenied={{ hint: "remedy text" }}
         onOpenServers={spy}
       />,
@@ -126,7 +106,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         networkDenied={{ reason: "local_proof_required", hint: "Run `pi-dashboard open`" }}
       />,
     );
@@ -139,7 +118,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
       />,
     );
@@ -154,7 +132,6 @@ describe("ConnectionStatusBanner", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="my-pc"
-        inFlightSwitch={false}
         thresholdMs={3000}
         onOpenServerSelector={spy}
       />,
@@ -194,7 +171,6 @@ describe("ConnectionStatusBanner — network denied: Request access (F9)", () =>
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="pennyroyal.lan"
-        inFlightSwitch={false}
         networkDenied={{ hint: HINT }}
         onOpenServers={onOpenServers}
       />,
@@ -230,7 +206,6 @@ describe("ConnectionStatusBanner — network denied: Request access (F9)", () =>
         <ConnectionStatusBanner
           status="offline"
           currentServerHost="home-imac"
-          inFlightSwitch={false}
           networkDenied={{ hint: HINT }}
         />
       </ApiContext.Provider>,
@@ -283,7 +258,6 @@ describe("ConnectionStatusBanner — network denied: knock state (F8)", () => {
       <ConnectionStatusBanner
         status="offline"
         currentServerHost="home-imac"
-        inFlightSwitch={false}
         networkDenied={{ hint: "This device isn't paired with home-imac." }}
         onOpenServers={onOpenServers}
       />,

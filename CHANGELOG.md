@@ -16,6 +16,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
 - **Lighter reconnects** (negotiate-bridge-replay): after a short disconnect, an idle session with nothing new since it last connected no longer sends its whole history again. Update the server and the bridge extension together to benefit; mixed versions behave as before.
 - **The View menu is regrouped** (keep-last-tool-call-open): seven headings with a `?` that explains the short labels, an even three-column grid, and pickers for tool groups and notifications. In Settings, Chat, "Start tool groups folded" became the **Tool groups** choice (Auto / Keep last open / Folded); a stored choice is kept.
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
@@ -29,6 +30,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
+- On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
 - Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
 - Answers and questions in the `/btw` side thread render Markdown, code, formulas and file links like the main chat (#1446).
 - Deleting a role preset asks for confirmation first (#1238).

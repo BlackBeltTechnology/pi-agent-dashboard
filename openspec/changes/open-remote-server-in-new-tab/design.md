@@ -34,9 +34,9 @@
 
 Only the origin is opened: no path, session id, credential or identity in the address.
 
-### D2: Every non-current entry behaves the same
+### D2: Current and other entries
 
-The "Local" entry of a page served by a remote also opens a new tab. The current entry only closes the menu. The menu closes on activation; there is no progress state, because nothing is awaited.
+The current entry only closes the menu; every other available entry opens a new tab. A page served by a remote lists no "Local" entry, because the seed is limited to loopback pages. The menu closes on activation; there is no progress state, because nothing is awaited.
 
 ### D3: The page connects to its own origin
 
@@ -61,9 +61,11 @@ F14 and AF1 to AF5 fake a saved last server to point the page at another origin.
 - **What is lost:** the real-browser proof that two tabs rotating at once converge (AF2), for `VITE_API_URL` builds only.
 - Alternative: a second harness build with `VITE_API_URL`. Rejected here: new infrastructure for a topology the product no longer offers.
 
-### D5: Remove the switch code
+### D5: Remove the switch, keep the stores' reset methods
 
-Remove `performServerSwitch`, `staging-socket.ts`, the `onSwitch` / `inFlightSwitchKey` props, the banner's `inFlightSwitch` prop and `clearInMemoryState`. The per-store reset functions go only where nothing else calls them.
+Removed: `performServerSwitch`, `staging-socket.ts`, the `onSwitch` / `inFlightSwitchKey` / `inFlightSwitch` props and `clearInMemoryState` in `App.tsx`, with their tests. `server-switch.ts` becomes `page-server.ts`.
+
+Kept: the reset methods of the single stores (sudo prompts, setup runs, replay buffers and others) with their unit tests. Found during implementation: scenarios in `session-replay-persistence`, `url-routing`, `client-environment-detection`, `cross-origin-client`, `user-action-delivery-verdict`, `plugin-runtime-client-loading` and `worktree-init-hook` say what must reset if the server changes under a page. They no longer occur, but they are not wrong. Retiring them with the methods is a separate change over about seven capabilities.
 
 ### D6: The current port follows the scheme
 

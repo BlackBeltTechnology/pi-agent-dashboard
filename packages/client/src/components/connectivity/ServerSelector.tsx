@@ -40,7 +40,7 @@ import { describeOpenFailure } from "../../lib/open-server-window-failure.js";
 import { requestAccessHref } from "../../lib/pairing/request-access-target.js";
 import { logRejection } from "../../lib/report-error.js";
 import { buildServerList, type ElectronServersState, type ListEntry } from "../../lib/server-list-model.js";
-import { createRouteChecker, type RouteCheck, type RouteChecker } from "../../lib/server-route-check.js";
+import { createRouteChecker, type RouteCheck, type RouteChecker, routeBaseUrl } from "../../lib/server-route-check.js";
 import { identityPill, type Severity, severityPill } from "./connectivity-ui.js";
 import { pairedStateText } from "./paired-state-text.js";
 import { RouteChip, type RouteExplain, routeKindLabel, shortFingerprint } from "./server-route-chips.js";
@@ -187,11 +187,8 @@ interface Props {
   currentHost: string;
   currentPort: number;
   connected: boolean;
-  onSwitch: (host: string, port: number) => void;
   /** Navigate to server settings */
   onManageServers?: () => void;
-  /** "host:port" of an in-flight staging switch; shows a spinner on that entry. */
-  inFlightSwitchKey?: string | null;
   /**
    * Surfaces an error toast. Used by the Electron branch when the app reports
    * that it could not open a server window. See change: add-electron-server-windows.
@@ -364,7 +361,7 @@ function pairActionView(action: PairAction): { label: string; icon: string } {
   }
 }
 
-export function ServerSelector({ currentHost, currentPort, connected, onSwitch, onManageServers, inFlightSwitchKey, onNotifyError, onPairWithCode, remoteAccess, accessItems, servers }: Props) {
+export function ServerSelector({ currentHost, currentPort, connected, onManageServers, onNotifyError, onPairWithCode, remoteAccess, accessItems, servers }: Props) {
   const [open, setOpen] = useState(false);
   const { serverLocality } = useClientEnvironment();
   const accessLabelId = useId();
@@ -380,7 +377,7 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
     estimatedWidth: 380,
     minPopoverHeight: 0,
   });
-  /** Electron local window: open a server window instead of an in-page switch (capability probe per render). */
+  /** Electron local window: open a server window instead of a browser tab (capability probe per render). */
   const openServerWindow = getOpenServerWindow();
   const hasListServers = getListServers() !== undefined;
   const client: PairClient = openServerWindow || hasListServers ? "electron" : "browser";
@@ -462,7 +459,7 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
 
   // Probe only when the dropdown opens — once per open (one checker per open, results cached for it).
   // No background probing, no periodic timer, no mount probe. A late result of an earlier open is
-  // ignored (its round is no longer the current one). See openspec/changes/safe-server-switch.
+  // ignored (its round is no longer the current one).
   const round = useRef<ProbeRound | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -788,8 +785,7 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
             const isLocalEntry = entry.routes.every((r) => r.kind === "loopback");
             const name = entry.title === `${primary.host}:${primary.port}` ? primary.host : entry.title;
             const movedAddress = state === "moved" && entry.movedTo ? formatHostPort(entry.movedTo.host, entry.movedTo.port) : undefined;
-            const isSwitching =
-              openingKey === entry.key || (!!inFlightSwitchKey && entry.routes.some((r) => `${r.host}:${r.port}` === inFlightSwitchKey));
+            const isSwitching = openingKey === entry.key;
             const displayedFingerprint = entry.fingerprint ?? entry.routes.map((r) => results.serverFingerprint.get(r.key)).find((f) => f !== undefined);
             const pair = entry.pairAction;
             const pairView = pair ? pairActionView(pair) : null;
@@ -814,7 +810,7 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
                   const best = entry.best;
                   if (!best) return;
                   // Electron local window: open the remote's own window (host + port of the best proven
-                  // route) instead of an in-page switch (no staging socket, no state swap, no last-server write).
+                  // route) instead of a browser tab.
                   // See change: add-electron-server-windows.
                   if (openServerWindow) {
                     if (isLocalEntry) {
@@ -824,7 +820,9 @@ export function ServerSelector({ currentHost, currentPort, connected, onSwitch, 
                     runBridge(entry.key, name, () => openServerWindow({ host: best.host, port: best.port }));
                     return; // the menu stays open so the entry shows its inline progress until resolved
                   }
-                  onSwitch(best.host, best.port);
+                  // Browser tab: that server's own origin in a new tab, where its own pairing applies. This page
+                  // never dials it (#1445). Opened inside the click, or a popup blocker refuses it.
+                  openExternalUrl(routeBaseUrl(best));
                   closeToTrigger();
                 }}
                 data-unreachable={state === "unreachable" || undefined}
