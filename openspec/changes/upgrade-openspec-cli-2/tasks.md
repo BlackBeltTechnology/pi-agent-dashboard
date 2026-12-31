@@ -63,5 +63,5 @@
 - [x] 6.2 Create a worktree from the branch through the dashboard; verify init finishes and a second check does not ask for init again
 - [ ] 6.3 Manual check with a real model (test-plan: manual-only) #M1: in a session in that worktree, click Explore on an attached change, then take one small change through apply and archive; verify the skill expands and the archive folder and synced specs are correct
 - [ ] 6.4 On the Linux VM run `qa/tests/13-openspec-offline-regen.sh` and `15-openspec-init.sh` (`15` is not in `run-all.sh`, so start it by hand). On the Windows VM run `qa/tests/12-openspec-shim.ps1` and initialise one project from the dashboard; verify all pass, and that the Windows project has `.agents/skills/openspec-explore/SKILL.md` while the user's home has no new `.agents` folder
-- [ ] 6.5 Run the `doubt-driven-review`, `security-hardening` (read allowlist, init scope) and `review-code` disciplines on the diff; verify every finding is fixed or recorded
+- [x] 6.5 Run the `doubt-driven-review`, `security-hardening` (read allowlist, init scope) and `review-code` disciplines on the diff; verify every finding is fixed or recorded
 - [ ] 6.6 Tell the team before merging that the worktree hook needs one new approval, and list the steps from the Migration Plan in the PR body; verify the PR body contains them
