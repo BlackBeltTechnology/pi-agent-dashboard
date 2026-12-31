@@ -310,7 +310,7 @@ describe("import map on every HTML path", () => {
   });
 });
 
-// @fastify/static 11 answers 404 for dotfiles; a dotted folder ABOVE the build must not count.
+// @fastify/static 11 serves no dotfiles; a dotted folder ABOVE the build must not count.
 describe("client build below a dotted folder", () => {
   let root: string;
   let prodServer: DashboardServer | undefined;
