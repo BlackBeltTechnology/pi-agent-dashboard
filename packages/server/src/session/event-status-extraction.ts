@@ -6,7 +6,7 @@ import type { DashboardEvent, DashboardSession, SessionStatus } from "@blackbelt
 
 // Use null (not undefined) for fields that must be cleared — undefined is
 // dropped during JSON serialisation so the browser would keep the stale value.
-type SessionUpdates = Partial<Pick<DashboardSession, "status" | "model" | "thinkingLevel" | "compacting">> & {
+type SessionUpdates = Partial<Pick<DashboardSession, "status" | "model" | "thinkingLevel" | "compacting" | "contextTokens">> & {
   currentTool?: string | null;
 };
 
@@ -22,11 +22,13 @@ export function extractStatsFromEvents(
   let cacheRead = 0;
   let cacheWrite = 0;
   let cost = 0;
-  let contextTokens: number | undefined;
+  let contextTokens: number | null | undefined;
   let contextWindow: number | undefined;
   let found = false;
 
   for (const evt of events) {
+    // The size before a compaction says nothing about the size after it: unknown until the next turn.
+    if (evt.eventType === "session_compact") contextTokens = null;
     if (evt.eventType !== "stats_update") continue;
     found = true;
     const d = evt.data;
@@ -75,6 +77,9 @@ export function extractSessionUpdates(
   // selections must remain in the transcript, not replace that live snapshot.
   if (replayed && event.eventType === "model_select") return null;
   const updates = extractRawSessionUpdates(event);
+  // The size before a compaction is stale; pi reports the new one with the next turn. A replayed
+  // compaction may predate the stored size, so it leaves that alone. See issue #1463.
+  if (event.eventType === "session_compact" && !replayed) return { ...updates, contextTokens: null };
   if (!updates || !hasPendingPrompt) return updates;
   // Fold only when the derived update would clear the field. `currentTool`
   // absent from the update (e.g. model_select) means "unchanged" — not "empty".

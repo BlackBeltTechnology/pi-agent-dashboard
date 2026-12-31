@@ -552,7 +552,7 @@ export function createCommandHandler(
       droppedSessionId?: string;
     }) => void;
     /** Trigger context compaction */
-    compact?: (options: { customInstructions?: string }) => void;
+    compact?: (options: CompactRequest) => void;
     /**
      * Trigger session reload (extensions, settings, skills, etc.).
      *
@@ -793,7 +793,7 @@ export function createCommandHandler(
           }
 
           if (parsed.type === "compact") {
-            await handleCompactCommand(sessionId, parsed.customInstructions, options?.compact, options?.eventSink);
+            handleCompactCommand(sessionId, parsed.customInstructions, options?.compact, options?.eventSink);
             return undefined;
           }
 
@@ -1696,37 +1696,38 @@ async function runBashCommand(
   }
 }
 
-/** Handle /compact command */
-async function handleCompactCommand(
+/** Options of pi's `ctx.compact()`: it returns at once and reports the outcome through the callbacks only. */
+interface CompactRequest {
+  customInstructions?: string;
+  onComplete?: () => void;
+  onError?: (error: Error) => void;
+}
+
+/** Handle /compact: `started`, then one terminal `command_feedback` when pi reports the outcome (issue #1463). */
+function handleCompactCommand(
   sessionId: string,
   customInstructions: string | undefined,
-  compact?: (options: { customInstructions?: string }) => void,
+  compact?: (options: CompactRequest) => void,
   eventSink?: (msg: ExtensionToServerMessage) => void,
-): Promise<void> {
-  eventSink?.({
-    type: "event_forward",
-    sessionId,
-    event: {
-      eventType: "command_feedback",
-      timestamp: Date.now(),
-      data: { command: "/compact", status: "started" },
-    },
-  });
-
-  try {
-    if (compact) {
-      compact({ customInstructions });
-    }
-  } catch (err: any) {
+): void {
+  const feedback = (status: "started" | "completed" | "error", message?: string) =>
     eventSink?.({
       type: "event_forward",
       sessionId,
       event: {
         eventType: "command_feedback",
         timestamp: Date.now(),
-        data: { command: "/compact", status: "error", message: err?.message ?? "Compaction failed" },
+        data: { command: "/compact", status, ...(message ? { message } : {}) },
       },
     });
+  const fail = (err: unknown) => feedback("error", (err instanceof Error && err.message) || "Compaction failed");
+
+  feedback("started");
+  try {
+    if (!compact) throw new Error("Compaction is not available in this session");
+    compact({ customInstructions, onComplete: () => feedback("completed"), onError: fail });
+  } catch (err) {
+    fail(err);
   }
 }
 

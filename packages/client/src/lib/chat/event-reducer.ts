@@ -2978,6 +2978,8 @@ export function reduceEvent(
             : {}),
         };
       }
+      // The pre-compaction size is stale; the next turn reports the new one (issue #1463).
+      if (next.contextUsage) next.contextUsage = { ...next.contextUsage, tokens: null };
       break;
     }
 
