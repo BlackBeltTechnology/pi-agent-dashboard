@@ -29,6 +29,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
 - Answers and questions in the `/btw` side thread render Markdown, code, formulas and file links like the main chat (#1446).
 - Deleting a role preset asks for confirmation first (#1238).
 - The chat no longer shows empty cards for extension entries without content (#1232).

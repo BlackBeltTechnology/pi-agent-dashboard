@@ -22,8 +22,9 @@ import { useMermaidSource } from "../../lib/preview/use-mermaid-source.js";
 import { DenialNotice } from "../preview/DenialNotice.js";
 import { type DenialFailure, denialFetch } from "../preview/denial-fetch.js";
 import { MarkdownContent } from "../preview/MarkdownContent.js";
-import { dirname } from "../preview/resolve-local-image-src.js";
+import { documentBase } from "../preview/resolve-local-image-src.js";
 import { lazyWithRetry } from "../primitives/LazyBoundary.js";
+import { useOptionalSplitWorkspace } from "../split/SplitWorkspaceContext.js";
 import { useTrackedFileWrite } from "../split/tracked-file-write.js";
 import { ChangedOnDiskBanner } from "./ChangedOnDiskBanner.js";
 import type { ViewerProps } from "./types.js";
@@ -39,6 +40,7 @@ const basename = (p: string): string => p.slice(Math.max(p.lastIndexOf("/"), p.l
 export default function MarkdownViewer({ cwd, path }: ViewerProps) {
   const { t } = useI18n();
   const trackedWrite = useTrackedFileWrite();
+  const paneSessionId = useOptionalSplitWorkspace()?.sessionId;
   const editable = fileKind(absOf(cwd, path)).editable;
   const [content, setContent] = useState<string | null>(null);
   const [buffer, setBuffer] = useState("");
@@ -122,7 +124,7 @@ export default function MarkdownViewer({ cwd, path }: ViewerProps) {
   useUnsavedBuffer(path, dirty, onSave, () => setBuffer(content ?? ""));
 
   // Hook order: declared before any early return. Stable identity keeps MarkdownContent's React.memo guard effective. See change: fix-markdown-remount-storm (D3).
-  const imageBase = useMemo(() => ({ cwd, dir: absOf(cwd, dirname(path)) }), [cwd, path]);
+  const imageBase = useMemo(() => documentBase(cwd, path), [cwd, path]);
   // "Apply fix to file": reload re-fetches; unsaved edits disable it (design D6).
   const reloadFile = useCallback(() => {
     load();
@@ -214,6 +216,7 @@ export default function MarkdownViewer({ cwd, path }: ViewerProps) {
               frontmatter="properties"
               imageBase={imageBase}
               mermaidSource={mermaidSource}
+              paneSessionId={paneSessionId}
               staticSource
             />
           </div>
