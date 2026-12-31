@@ -310,6 +310,37 @@ describe("import map on every HTML path", () => {
   });
 });
 
+// @fastify/static 11 answers 404 for dotfiles; a dotted folder ABOVE the build must not count.
+describe("client build below a dotted folder", () => {
+  let root: string;
+  let prodServer: DashboardServer | undefined;
+
+  beforeAll(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "spa-dotted-"));
+    const dist = path.join(root, ".worktrees", "wt", "dist");
+    fs.mkdirSync(path.join(dist, "assets"), { recursive: true });
+    fs.writeFileSync(path.join(dist, "index.html"), HTML_PAGE);
+    fs.writeFileSync(path.join(dist, "assets", "index-abc.js"), "export {};");
+    fs.writeFileSync(path.join(dist, "assets", "index-abc.js.gz"), GZ_MARKER);
+    clientDist.dir = dist;
+    prodServer = await createServer({ ...serverConfig, dev: false });
+    await prodServer.start();
+  });
+  afterAll(async () => {
+    clientDist.dir = null;
+    await prodServer?.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("#E9 serves the precompressed asset with immutable caching", async () => {
+    const res = await rawGetWith(prodServer!.httpPort()!, "/assets/index-abc.js", { "accept-encoding": "gzip" });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-encoding"]).toBe("gzip");
+    expect(res.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(res.body).toBe(GZ_MARKER);
+  });
+});
+
 /** True when none of the dev-probe ports answers (a real Vite on this machine would defeat the "Vite down" cases). */
 async function vitePortsFree(): Promise<boolean> {
   for (const port of [3000, 5173, 5174]) {
