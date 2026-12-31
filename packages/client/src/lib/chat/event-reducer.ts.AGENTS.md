@@ -44,3 +44,5 @@ Custom arms (`message_end` role custom, `custom_entry`): `projectCustomEntryCont
 `command_feedback`: terminal `completed`/`error` upserts the latest matching `started` OR `deferred` row in place (one pending row → one terminal row). `SessionState.rebuild?` = hidden transcript a post-`session_state_reset` replay folds into; shown `messages` stay until the `isLast` batch merges via `mergeRebuiltTranscript`. See change: fix-reload-during-run.
 
 `SessionState.runId` = timestamp of the last REAL `agent_start` (`data.synthetic` keeps it); tool rows stamped `ChatMessage.runId`. Unknown when loaded history has no run start. See change: keep-last-tool-call-open.
+
+`session_compact` sets `contextUsage.tokens` to null (window kept) until the next turn. Issue #1463.

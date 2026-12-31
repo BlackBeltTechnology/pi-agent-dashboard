@@ -58,6 +58,9 @@ export function extractSessionStats(filePath: string): SessionStats | null {
           stats.thinkingLevel = entry.level;
         }
 
+        // The size before a compaction is stale. See issue #1463.
+        if (entry.type === "compaction") lastTotalTokens = undefined;
+
         // Accumulate usage of every kind; only assistant usage sets the gauge.
         const u = entryUsage(entry);
         if (u) {

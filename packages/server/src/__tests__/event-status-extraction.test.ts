@@ -1,6 +1,6 @@
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { describe, expect, it } from "vitest";
-import { extractSessionUpdates, reconcileAgentLiveness } from "../session/event-status-extraction.js";
+import { extractSessionUpdates, extractStatsFromEvents, reconcileAgentLiveness } from "../session/event-status-extraction.js";
 
 function makeEvent(eventType: string, data: Record<string, unknown> = {}): DashboardEvent {
   return { eventType, timestamp: Date.now(), data: { type: eventType, ...data } };
@@ -56,6 +56,27 @@ describe("extractSessionUpdates", () => {
   });
 });
 
+describe("context size after a compaction (issue #1463)", () => {
+  const stats = (tokens: number) => makeEvent("stats_update", { contextUsage: { tokens, contextWindow: 872_000 } });
+
+  it("clears contextTokens on a live session_compact", () => {
+    expect(extractSessionUpdates(makeEvent("session_compact"))).toEqual({ compacting: false, contextTokens: null });
+  });
+
+  it("keeps contextTokens on a replayed session_compact, which may predate the current value", () => {
+    expect(extractSessionUpdates(makeEvent("session_compact"), false, true)).toEqual({ compacting: false });
+  });
+
+  it("keeps contextTokens when the compaction failed", () => {
+    expect(extractSessionUpdates(makeEvent("session_compact_failed"))).toEqual({ compacting: false });
+  });
+
+  it("derives an unknown size from a history that ends in a compaction, and the newer size otherwise", () => {
+    expect(extractStatsFromEvents([stats(445_968), makeEvent("session_compact")])).toMatchObject({ contextTokens: null });
+    expect(extractStatsFromEvents([stats(445_968), makeEvent("session_compact"), stats(30_000)])).toMatchObject({ contextTokens: 30_000 });
+  });
+});
+
 describe("extractSessionUpdates — live model state", () => {
   const model = "halogen-qwen3.8-flash-next";
   const provider = "m5-qwen";
@@ -91,7 +112,7 @@ describe("extractSessionUpdates — compaction signal", () => {
   });
 
   it("clears the flag on session_compact", () => {
-    expect(extractSessionUpdates(makeEvent("session_compact"))).toEqual({
+    expect(extractSessionUpdates(makeEvent("session_compact"))).toMatchObject({
       compacting: false,
     });
   });
@@ -130,7 +151,7 @@ describe("extractSessionUpdates — compaction signal", () => {
 
     expect(fold([before])).toEqual({ compacting: true });
     // Transient early clear — asserted so the trade-off is recorded, not hidden.
-    expect(fold([before, replayed])).toEqual({ compacting: false });
+    expect(fold([before, replayed])).toMatchObject({ compacting: false });
     // Self-healing: never left stuck true.
     expect(fold([before, replayed, real]).compacting).toBe(false);
   });
@@ -315,11 +336,11 @@ describe("reconcileAgentLiveness", () => {
  * See change: filter-system-role-message-forwarding (E11).
  */
 describe("E11: a redacted session_compact payload still clears the latch", () => {
-  it("returns the compacting-clearing update, identical to the pre-change result", () => {
+  it("returns the same update as an unredacted payload", () => {
     const updates = extractSessionUpdates(
       makeEvent("session_compact", { reason: "threshold", willRetry: false, fromExtension: false }),
     );
-    expect(updates).toEqual({ compacting: false });
+    expect(updates).toEqual({ compacting: false, contextTokens: null });
   });
 });
 

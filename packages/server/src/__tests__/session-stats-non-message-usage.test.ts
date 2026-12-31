@@ -75,7 +75,7 @@ describe("derived totals include non-message usage", () => {
     expect(s.cost).toBeCloseTo(0.002, 10);
   });
 
-  it("#E3 compaction + branch-summary usage counted, gauge stays on the last assistant", () => {
+  it("#E3 compaction + branch-summary usage counted, neither sets the gauge", () => {
     const f = writeJsonl([
       header,
       { type: "message", id: "a1", message: { role: "assistant", content: [], usage: usage({ input: 10, totalTokens: 12000 }) } },
@@ -84,7 +84,8 @@ describe("derived totals include non-message usage", () => {
     ]);
     const s = extractSessionStats(f)!;
     expect(s.tokensIn).toBe(10 + 40000 + 500);
-    expect(s.lastTotalTokens).toBe(12000);
+    // Not 40000 (the compaction's own usage), and no longer the pre-compaction 12000 (issue #1463).
+    expect(s.lastTotalTokens).toBeUndefined();
   });
 
   it("#E4 (derived) tool-result usage counted exactly once", () => {
@@ -109,12 +110,12 @@ describe("derived totals include non-message usage", () => {
     // Every kind contributed (not just the assistant).
     expect(derived.tokensIn).toBe(1000 + 300 + 0 + 40000 + 700);
     expect(derived.cacheRead).toBe(300 + 50000);
-    expect(derived.lastTotalTokens).toBe(12000);
+    expect(derived.lastTotalTokens).toBeUndefined(); // compacted after the last assistant
   });
 });
 
 describe("#E20 hydration (production extractStatsFromEvents over replay) = JSONL-derived totals", () => {
-  it("replace-with-replay totals equal extractSessionStats on the same fixture; gauge from the assistant", () => {
+  it("replace-with-replay totals equal extractSessionStats on the same fixture; gauge unknown after the compaction", () => {
     const f = writeJsonl(everyKind);
     const derived = extractSessionStats(f)!;
     const replay = replayEntriesAsEvents("s1", everyKind.slice(1), 1_000_000);
@@ -124,7 +125,7 @@ describe("#E20 hydration (production extractStatsFromEvents over replay) = JSONL
     expect(hydrated.cacheRead).toBe(derived.cacheRead);
     expect(hydrated.cacheWrite).toBe(derived.cacheWrite);
     expect(hydrated.cost).toBeCloseTo(derived.cost, 12);
-    expect(hydrated.contextTokens).toBe(12000);
+    expect(hydrated.contextTokens).toBeNull();
     expect(hydrated.contextWindow).toBe(1_000_000);
   });
 });
@@ -178,5 +179,18 @@ describe("#E21 / #E22 extractor-version re-extract", () => {
     expect(vi.mocked(extractSessionStats)).toHaveBeenCalledWith(f);
     expect(r.sessions[0].contextWindow).toBe(1_000_000);
     expect(readSessionMeta(f)?.contextWindow).toBe(1_000_000);
+  });
+});
+
+describe("context size of a compacted transcript (issue #1463)", () => {
+  const reply = (id: string, totalTokens: number) => ({
+    type: "message", id, timestamp: "2026-03-30T21:40:00.000Z",
+    message: { role: "assistant", content: [], usage: usage({ input: totalTokens, totalTokens }) },
+  });
+  const compaction = { type: "compaction", id: "c1", timestamp: "2026-03-30T21:41:00.000Z", summary: "s", firstKeptEntryId: "a1", tokensBefore: 445_968 };
+
+  it("is unknown until a reply follows the compaction", () => {
+    expect(extractSessionStats(writeJsonl([header, reply("a1", 445_968), compaction]))?.lastTotalTokens).toBeUndefined();
+    expect(extractSessionStats(writeJsonl([header, reply("a1", 445_968), compaction, reply("a2", 30_000)]))?.lastTotalTokens).toBe(30_000);
   });
 });

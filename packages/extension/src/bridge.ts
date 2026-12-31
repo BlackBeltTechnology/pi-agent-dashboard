@@ -1611,9 +1611,8 @@ function initBridge(pi: ExtensionAPI) {
     },
     eventSink: (msg) => inst.connection.send(msg),
     compact: (opts) => {
-      if (inst.cachedCtx?.compact) {
-        inst.cachedCtx.compact(opts);
-      }
+      if (!inst.cachedCtx?.compact) throw new Error("Compaction is not available in this session");
+      inst.cachedCtx.compact(opts);
     },
     // Terminal-hosted path only. Dashboard-spawned headless sessions are
     // reloaded by the SERVER via kill-and-respawn (`dispatchReload`).
