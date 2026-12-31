@@ -26,7 +26,8 @@ import { MarkdownPreview } from "../MarkdownPreview.js";
 
 const FILES: Record<string, string> = {
   "docs/a/readme.md": "[next](../b/next.md)\n\nsee src/plain.ts\n\n[web](https://example.com/) [here](#part)",
-  "/w/r/docs/b/next.md": "# Next file",
+  "/w/r/docs/b/next.md": "# Next file\n\n[third](sub/third.md)",
+  "/w/r/docs/b/sub/third.md": "# Third file",
 };
 
 let location: ReturnType<typeof memoryLocation>;
@@ -83,6 +84,21 @@ describe("relative links in a Markdown preview (#1246)", () => {
     expect(await screen.findByRole("heading", { name: "Next file" })).toBeTruthy();
     expect(pane.openInSplit).not.toHaveBeenCalled();
     expect(location.history).toEqual(["/"]);
+  });
+
+  it("overlay: a link in the linked file resolves from that file's folder", async () => {
+    show(<FilePreviewOverlay cwd="/w/r" path="docs/a/readme.md" onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "next" }));
+    fireEvent.click(await screen.findByRole("button", { name: "third" }));
+    expect(await screen.findByRole("heading", { name: "Third file" })).toBeTruthy();
+    expect(resolveFileMention).toHaveBeenLastCalledWith("/w/r", "docs/b/sub/third.md", undefined);
+  });
+
+  it("editor pane: a document opened by absolute path keeps its own folder", async () => {
+    split.value = pane;
+    show(<MarkdownViewer cwd="/w/r" path="/w/r/docs/b/next.md" kind="markdown" mimeType="text/markdown" size={0} />);
+    fireEvent.click(await screen.findByRole("button", { name: "third" }));
+    await waitFor(() => expect(pane.openInSplit).toHaveBeenCalledWith("docs/b/sub/third.md", undefined));
   });
 
   it("a missing target is marked on the link and opens nothing", async () => {
