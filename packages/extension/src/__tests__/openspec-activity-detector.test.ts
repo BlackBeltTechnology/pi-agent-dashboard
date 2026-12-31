@@ -12,6 +12,18 @@ describe("detectOpenSpecActivity", () => {
       expect(result).toEqual({ phase: "apply" });
     });
 
+    // Both skill folders and both separators. See change: upgrade-openspec-cli-2 (test-plan #E3).
+    it.each([
+      [".agents/skills/openspec-apply-change/SKILL.md", { phase: "apply" }],
+      ["/home/u/.agents/skills/openspec-explore/SKILL.md", { phase: "explore" }],
+      ["/repo/.agents/skills/openspec/SKILL.md", null],
+      ["/repo/docs/skills/openspec-apply-change/SKILL.md", null],
+      ["C:\\repo\\.agents\\skills\\openspec-apply-change\\SKILL.md", { phase: "apply" }],
+      ["C:\\repo\\.pi\\skills\\openspec-explore\\SKILL.md", { phase: "explore" }],
+    ])("reads the phase from %s", (path, expected) => {
+      expect(detectOpenSpecActivity("read", { path }, CWD)).toEqual(expected);
+    });
+
     it("detects explore phase", () => {
       const result = detectOpenSpecActivity("read", {
         path: ".pi/skills/openspec-explore/SKILL.md",

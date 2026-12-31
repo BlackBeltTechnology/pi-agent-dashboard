@@ -27,6 +27,7 @@ import {
   openSpecConfigFilePath,
   initAsync as openspecInitAsync,
   initHelpAsync as openspecInitHelpAsync,
+  type OpenSpecInitSkills,
   update as openspecUpdate,
   workflowSetSignature,
   writeOpenSpecConfigFile,
@@ -39,6 +40,7 @@ import type { ApiResponse, OpenSpecConfig } from "@blackbelt-technology/pi-dashb
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { type DirectoryService, hasOpenSpecRoot } from "../directory-service.js";
 import { DashboardStateRefused, dashboardStateRefuses, readFileStateChecked } from "../lib/dashboard-state-guard.js";
+import { safeRealpath, within } from "../lib/path-containment.js";
 import {
   admitRouteCwd,
   listKnownFolderCwds,
@@ -66,6 +68,7 @@ import {
   type WorkflowSchemaStamp,
   writeGuard,
 } from "../openspec/workflow-schema.js";
+import { readConfigFile } from "../openspec/workflow-schema-status.js";
 import type { PreferencesStore } from "../persistence/preferences-store.js";
 import { type FolderCommandsResult, resolveFolderCommands } from "../pi/folder-commands.js";
 import { isWithinFolder, joinSkillProvenance, type SkillReporter, sessionCommandRegistry } from "../pi/session-skill-registry.js";
@@ -482,15 +485,19 @@ export function registerOpenSpecRoutes(
           preferencesStore.setOpenSpecUpdateSignature(cwd, sig);
           results.push({ cwd, success: true });
         } else {
-          results.push({ cwd, success: false, error: "openspec update failed" });
+          // The CLI's own message says what to do (e.g. edited global skills).
+          // See change: upgrade-openspec-cli-2 (D9).
+          const stderr = "stderr" in res.error ? res.error.stderr?.trim() : "";
+          results.push({ cwd, success: false, error: stderr || "openspec update failed" });
         }
       }
       return { success: true, data: { results } } satisfies ApiResponse;
     },
   );
 
-  // POST /api/openspec/init — run `openspec init <cwd> --tools pi --force`.
-  // See change: add-openspec-init-affordances.
+  // POST /api/openspec/init — run `openspec init <cwd> --tools pi …`; the
+  // remaining flags follow from the CLI and the project's `skillsScope`.
+  // See changes: add-openspec-init-affordances, upgrade-openspec-cli-2 (D1).
   //
   // Validation uses the UN-filtered known-directory set: `knownCwds()` filters
   // to hasOpenSpecRoot (initialized projects only) and so excludes exactly
@@ -506,7 +513,15 @@ export function registerOpenSpecRoutes(
   // requests probe once). Undefined until the first probe. Only SUCCESS is
   // memoized — a transient probe failure must not brick init until restart
   // (review round 1). See change: add-openspec-init-affordances.
-  let initSupportProbe: Promise<boolean> | undefined;
+  let initSupportProbe: Promise<{ tools: boolean; scope: boolean }> | undefined;
+
+  /** Skill target for this init: never the user's home unless the project's config asks for it. */
+  async function initSkillsFor(cwd: string, cliHasScope: boolean): Promise<OpenSpecInitSkills> {
+    if (!cliHasScope) return "unscoped";
+    // An unreadable config counts as "no skillsScope", as the CLI treats it.
+    const config = await readConfigFile(cwd).catch(() => null);
+    return config?.doc.get("skillsScope") === "global" ? "global" : "project";
+  }
 
   async function hasLegacyOpenSpecArtifacts(cwd: string): Promise<boolean> {
     for (const f of LEGACY_CONFIG_FILES) {
@@ -880,18 +895,19 @@ export function registerOpenSpecRoutes(
       // anyway, but the refusal can name the resolved binary).
       initSupportProbe ??= openspecInitHelpAsync().then(
         (r) => {
-          if (r.ok) return r.value.includes("--tools");
+          if (r.ok) return { tools: r.value.includes("--tools"), scope: r.value.includes("--scope") };
           // Failure is NOT memoized: a transient probe failure (CLI briefly
           // unavailable) must not brick init until restart (review round 1).
           initSupportProbe = undefined;
-          return false;
+          return { tools: false, scope: false };
         },
         () => {
           initSupportProbe = undefined;
-          return false;
+          return { tools: false, scope: false };
         },
       );
-      if (!(await initSupportProbe)) {
+      const cliSupport = await initSupportProbe;
+      if (!cliSupport.tools) {
         const resolved = getDefaultRegistry().resolve("openspec");
         reply.code(400);
         return {
@@ -917,7 +933,7 @@ export function registerOpenSpecRoutes(
         // fix-openspec-expanded-profile-update.
         await healExpandedProfileConfig(cwd);
 
-        const res = await openspecInitAsync({ cwd });
+        const res = await openspecInitAsync({ cwd, skills: await initSkillsFor(cwd, cliSupport.scope) });
         if (!res.ok) {
           const err = res.error;
           const partialStderr = err.kind === "exit" || err.kind === "timeout"
@@ -1133,9 +1149,21 @@ export function registerOpenSpecRoutes(
         normalizedPath.includes(path.join(".pi", "git") + path.sep) ||
         normalizedPath.includes("node_modules" + path.sep);
 
+      // `.agents/skills/` of a known cwd or of the home (where OpenSpec 2.x puts its skills): the file's
+      // REAL path must lie inside the folder's real path, and the read below is bound to that decision,
+      // so a link out of the folder is refused. See change: upgrade-openspec-cli-2 (D10).
+      let decidedReal: string | undefined;
       if (!isAllowed) {
-        reply.code(403);
-        return { success: false, error: "path not in allowed resource location" } satisfies ApiResponse;
+        const folder = [homeDir, ...knownCwds]
+          .filter(Boolean)
+          .map((root) => path.join(root, ".agents", "skills"))
+          .find((dir) => normalizedPath !== dir && within(normalizedPath, dir));
+        const real = folder === undefined ? undefined : await safeRealpath(normalizedPath);
+        if (folder === undefined || real === undefined || !within(real, await safeRealpath(folder))) {
+          reply.code(403);
+          return { success: false, error: "path not in allowed resource location" } satisfies ApiResponse;
+        }
+        decidedReal = real;
       }
 
       if (await dashboardStateRefuses(normalizedPath)) {
@@ -1144,7 +1172,7 @@ export function registerOpenSpecRoutes(
       }
 
       try {
-        const content = await readFileStateChecked(normalizedPath, "utf-8");
+        const content = await readFileStateChecked(normalizedPath, "utf-8", { decidedReal });
         return { success: true, data: { type: "file", content } } satisfies ApiResponse;
       } catch (err) {
         if (err instanceof DashboardStateRefused) {

@@ -309,6 +309,55 @@ describe("E5 / E6 / E7 — /api/pi-resource-file", () => {
     await app.close();
   });
 
+  // See change: upgrade-openspec-cli-2 (test-plan #E4).
+  it("serves .agents/skills/ of a known cwd and of the home, and nothing else from .agents", async () => {
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "cred-other-")));
+    try {
+      const skill = path.join(proj, ".agents", "skills", "x", "SKILL.md");
+      const homeSkill = path.join(home, ".agents", "skills", "x", "SKILL.md");
+      write(skill, "# project skill\n");
+      write(homeSkill, "# home skill\n");
+      write(path.join(proj, ".agents", "notes.md"), "notes");
+      write(path.join(proj, ".agents", "skills-old", "a.md"), "old");
+      write(path.join(outside, "plain.txt"), "outside text");
+      write(path.join(outside, ".agents", "skills", "x", "SKILL.md"), "unknown cwd");
+      fs.symlinkSync(agent("auth.json"), path.join(proj, ".agents", "skills", "y.md"));
+      fs.symlinkSync(path.join(outside, "plain.txt"), path.join(proj, ".agents", "skills", "z.md"));
+      const app = await makeApp([proj]);
+      for (const p of [skill, homeSkill]) {
+        const res = await get(app, "proofed", resourceUrl(p));
+        expect(res.statusCode, p).toBe(200);
+        expect(res.json().data.content, p).toBe(fs.readFileSync(p, "utf-8"));
+      }
+      for (const p of [
+        path.join(proj, ".agents", "notes.md"),
+        path.join(proj, ".agents", "skills-old", "a.md"),
+        path.join(proj, ".agents", "skills", "y.md"),
+        path.join(proj, ".agents", "skills", "z.md"),
+        path.join(outside, ".agents", "skills", "x", "SKILL.md"),
+      ]) {
+        expectPlainRefusal(await get(app, "proofed", resourceUrl(p)), "path not in allowed resource location", p);
+      }
+      const missing = await get(app, "proofed", resourceUrl(path.join(proj, ".agents", "skills", "nope.md")));
+      expect(missing.statusCode).toBe(404);
+      await app.close();
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("a .agents/skills/ file swapped for an ordinary outside link after the check is refused on the handle", async () => {
+    const target = path.join(proj, ".agents", "skills", "p.md");
+    write(target, "ordinary");
+    write(path.join(proj, "plain.txt"), "ordinary, outside the skills folder");
+    const swapped = swapOnOpen(target, "symlink", path.join(proj, "plain.txt"));
+    const app = await makeApp([proj]);
+    const res = await get(app, "proofed", resourceUrl(target));
+    expect(swapped()).toBe(true);
+    expectPlainRefusal(res, "path not in allowed resource location");
+    await app.close();
+  });
+
   it("X6 a swap to a symlink / hard link after the check is refused on the handle", async () => {
     for (const how of ["symlink", "hardlink"] as const) {
       write(agent("skills", "p.md"), "ordinary");

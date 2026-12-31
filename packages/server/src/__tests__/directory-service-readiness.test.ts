@@ -13,6 +13,7 @@
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DEFAULT_OPENSPEC_POLL } from "@blackbelt-technology/pi-dashboard-shared/config.js";
 import type { DashboardSession, OpenSpecData } from "@blackbelt-technology/pi-dashboard-shared/types.js";
@@ -1124,5 +1125,43 @@ describe("DirectoryService — shared skills layout (fix-openspec-readiness-shar
     const third = await service.pollDirectoryGated(repo);
     expect(third.hasOpenSpecSkills).toBe(false);
     expect(third.readiness).toEqual({ state: "STALE", reason: "missing-skills" });
+  });
+
+  // Global scope of OpenSpec 2.x. See change: upgrade-openspec-cli-2 (test-plan #E2).
+  describe("E2: global skills in ~/.agents/skills/", () => {
+    // The file shares one private HOME: remove the folder after every case.
+    const globalSkills = () => path.join(os.homedir(), ".agents", "skills");
+    afterEach(() => fs.rmSync(path.join(os.homedir(), ".agents"), { recursive: true, force: true }));
+
+    it("a global openspec-explore makes the project READY, until it is deleted", async () => {
+      const repo = path.join(tmpRoot, "repo");
+      mkProject(repo);
+      fs.mkdirSync(path.join(globalSkills(), "openspec-explore"), { recursive: true });
+      const svc = make();
+      const present = await svc.refreshOpenSpec(repo);
+      expect(present.hasOpenSpecSkills).toBe(true);
+      expect(present.readiness).toEqual({ state: "READY" });
+      fs.rmSync(path.join(globalSkills(), "openspec-explore"), { recursive: true });
+      const deleted = await svc.refreshOpenSpec(repo);
+      expect(deleted.hasOpenSpecSkills).toBe(false);
+      expect(deleted.readiness).toEqual({ state: "STALE", reason: "missing-skills" });
+    });
+
+    it.each(["absent", "empty"])("%s global folder → STALE·missing-skills", async (state) => {
+      const repo = path.join(tmpRoot, "repo");
+      mkProject(repo);
+      if (state === "empty") fs.mkdirSync(globalSkills(), { recursive: true });
+      const out = await make().refreshOpenSpec(repo);
+      expect(out.hasOpenSpecSkills).toBe(false);
+      expect(out.readiness).toEqual({ state: "STALE", reason: "missing-skills" });
+    });
+
+    it("a null config root refuses the global skill too", async () => {
+      const repo = path.join(tmpRoot, "repo");
+      mkProject(repo);
+      fs.mkdirSync(path.join(globalSkills(), "openspec-explore"), { recursive: true });
+      fakeConfigRoot = () => null;
+      expect((await make().refreshOpenSpec(repo)).hasOpenSpecSkills).toBe(false);
+    });
   });
 });

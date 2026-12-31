@@ -107,6 +107,11 @@ OpenSpec-off profile), mirroring Steps 4b and 5. Compute `OPENSPEC_MODE` — one
 Run the checks in order and stop at the first match. The actual run happens in
 Step 6.
 
+**Skills are present** when `openspec-explore/` exists in ANY of three places:
+`.agents/skills/openspec-explore/` (OpenSpec 2.x), `.pi/skills/openspec-explore/`
+(OpenSpec 1.x) or `~/.agents/skills/openspec-explore/` (global; pi loads it in
+every project).
+
 `TARGET` is the absolute path of the directory being initialized.
 
 **Dashboard config.** Read `~/.pi/dashboard/config.json` (the `openspec` object:
@@ -159,8 +164,8 @@ the server's "failed probe = not in a repo":
 | 2 | `openspec.enabled === false`, or the opt-out one-liner printed `match` | `skip` | No prompt, no command. Note OpenSpec is disabled / opted out for this directory. |
 | 3 | Git placement: undetermined, linked worktree, or not the checkout top-level | `skip` | No prompt, no command. Note why. |
 | 4 | `./openspec/` absent AND `offerInitialization === false` | `skip` | No prompt, no command. |
-| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `openspec init --tools pi --force`, which creates the `openspec/` scaffold and wires the OpenSpec commands into pi." Declined → `skip`. |
-| 6 | `./openspec/` present, `.pi/skills/openspec-explore/` absent | `repair` | **No question.** Disclosed in the Step 3c preview as a repair; the preview confirmation is the overwrite confirmation. |
+| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `openspec init --tools pi --force` (exact flags in Step 6), which creates the `openspec/` scaffold and installs the OpenSpec skills for pi." Declined → `skip`. |
+| 6 | `./openspec/` present, skills absent from all three places | `repair` | **No question.** Disclosed in the Step 3c preview as a repair; the preview confirmation is the overwrite confirmation. |
 | 7 | Both present | `skip` | No prompt, no command. |
 
 The `repair` row covers a directory initialized for OpenSpec but never wired into
@@ -197,8 +202,16 @@ effects (see Step 6) — NOT plain file writes. For `repair`, label it explicitl
 a **repair** of an OpenSpec directory not yet wired into pi (no question was
 asked; confirming this preview is the confirmation):
 
-- runs `openspec init --tools pi --force` (scaffolding `./openspec/` for `offer`; wiring pi into the existing one for `repair`)
-- writes the generated `openspec-*` skills under `./.pi/skills/`, **overwriting** any existing ones of the same name
+- the exact command and the folder it writes to (scaffolding `./openspec/` for `offer`; wiring pi into the existing one for `repair`) — decide the row now, with `openspec init --help` and the project's OpenSpec config, and use the same row in Step 6:
+
+| When | Command | `SKILLS_DIR` |
+|---|---|---|
+| `openspec init --help` lists `--scope` (the normal case) | `openspec init --tools pi --force --scope project` | `.agents/skills` |
+| the help has no `--scope` (OpenSpec 1.x) | `openspec init --tools pi --force` | `.pi/skills` |
+| the help lists `--scope` and `openspec/config.yaml` (or `config.yml`) sets `skillsScope: global` | `openspec init --tools pi` | `~/.agents/skills` |
+
+- the generated `openspec-*` skills are written to that folder, **overwriting** existing ones of the same name (the `skillsScope: global` command refuses instead when one was edited); OpenSpec 2.x also removes its old generated ones from `./.pi/skills/`
+- for `skillsScope: global`, say plainly that the command writes to the user's home, where all projects and other coding agents share the skills
 - each legacy OpenSpec artifact detected in Step 3b, by path (e.g. `AGENTS.md` — the `OPENSPEC:START`/`OPENSPEC:END` marker block, or `.claude/commands/openspec/`), worded "may be removed"
 - the OpenSpec CLI may also remove other legacy OpenSpec files it recognizes beyond the paths listed
 - the OpenSpec CLI may migrate its global config profile (`~/.config/openspec`) — a machine-wide side effect
@@ -389,23 +402,29 @@ and the user confirmed. `skip` (any reason) runs nothing. For `repair` the Step 
 preview confirmation already served as the overwrite confirmation. Mirrors Step
 4b's side-effect pattern — disclosed, verified, never forced beyond that.
 
-**Run** (always non-interactive so it never hijacks the conversation):
+**Run** the command of the row previewed in Step 3c (always non-interactive so it
+never hijacks the conversation):
 
-```bash
-openspec init --tools pi --force
-```
+| When | Command | `SKILLS_DIR` |
+|---|---|---|
+| `openspec init --help` lists `--scope` (the normal case) | `openspec init --tools pi --force --scope project` | `.agents/skills` |
+| the help has no `--scope` (OpenSpec 1.x) | `openspec init --tools pi --force` | `.pi/skills` |
+| the help lists `--scope` and `openspec/config.yaml` (or `config.yml`) sets `skillsScope: global` | `openspec init --tools pi` | `~/.agents/skills` |
 
 `--tools pi` pins the wiring to pi and skips OpenSpec's interactive tool picker;
-`--force` is a belt-and-braces non-interactive guard (identical argv to the
-dashboard's init endpoint). `openspec` resolves from PATH — on dashboard
+`--force` is a belt-and-braces non-interactive guard; `--scope project` keeps the
+skills out of the user's home. The rows are the dashboard init endpoint's. Never
+add `--force` for `skillsScope: global`: it would discard edits to skills that
+all projects share. `openspec` resolves from PATH — on dashboard
 machines that is the dashboard shim (`~/.pi/dashboard/openspec-shim/openspec`).
 
-**Verify** exit 0 AND that `./.pi/skills/openspec-explore/` now exists (and
-`./openspec/` for `offer`). On success, tell the user OpenSpec is wired (the
+**Verify** exit 0 AND that the skills are in the row's `SKILLS_DIR` (use
+`"$HOME/.agents/skills"` for the global row): `test -d "$SKILLS_DIR/openspec-explore"`
+(and `./openspec/` for `offer`). On success, tell the user OpenSpec is wired (the
 `coding` AGENTS.md already documents `openspec new change <name>`). On non-zero
 exit, a missing `openspec` binary, or a still-missing skills directory, warn the
-user, include the actual contents (`ls .pi/skills`), and point them at
-`openspec init --tools pi --force` to run manually — do NOT error the init; the
+user, include the actual contents (`ls "$SKILLS_DIR"`), and point them at
+the same command to run manually — do NOT error the init; the
 scaffold is already written.
 
 **Enable the `pi-spec-driven` workflow schema (only `offer`, only when
@@ -431,8 +450,9 @@ OpenSpec → OpenSpec Workflow Schema. Do NOT error the init: the scaffold is
 already written.
 
 **Idempotent re-run:** a re-run after success lands in `skip` (row 7: both
-`./openspec/` and `.pi/skills/openspec-explore/` present) — no prompt, no
-command, no clobber. A re-run after a failed repair lands in `repair` again.
+`./openspec/` and the skills present, in `.agents/skills/openspec-explore/`,
+`.pi/skills/openspec-explore/` or `~/.agents/skills/openspec-explore/`) — no
+prompt, no command, no clobber. A re-run after a failed repair lands in `repair` again.
 
 ## Step 6b — Offer the OpenSpec pipeline setup (coding profile only; opt-in)
 
