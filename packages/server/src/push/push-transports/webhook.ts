@@ -47,6 +47,7 @@ export function createWebhookTransport(opts: {
     if (!vet.ok) return { ok: false, errorCode: "BLOCKED_ADDRESS" };
 
     const agent = new Agent({
+      allowH2: false, // one request per connection gains nothing from HTTP/2 (undici 8's default)
       connect: { lookup: pinnedLookup(vet.addresses), timeout: timeoutMs },
       headersTimeout: timeoutMs,
       bodyTimeout: timeoutMs,
