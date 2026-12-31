@@ -15,7 +15,7 @@ card keeps its OpenSpec controls enabled, and removing the shared skills brings
 - READY renders no `folder-openspec-state` pill: assert `toHaveCount(0)`, not
   `not.toHaveText` (fails on a missing element).
 - Setup: pin + expand, REST init (real CLI writes `.pi/skills`), then
-  `rm -rf .pi` and/or `mkdir -p .agents/skills/openspec-explore` out-of-band.
+  `rm -rf .pi .agents` and/or `mkdir -p .agents/skills/openspec-explore` out-of-band.
 - Config via page-context `fetch` (host-side fetch is non-loopback → 401);
   harness needs `PI_E2E_SEED=1`. Poll interval dropped to the 5s clamp per test,
   restored in afterEach; global profile primed to `core` so init writes skills; `/fixtures` pre-trusted
@@ -23,3 +23,5 @@ card keeps its OpenSpec controls enabled, and removing the shared skills brings
   specs (repo convention: self-contained specs).
 - F2 spawns a real session (`spawnSessionIn`); ids shut down in afterEach.
 - Tests are NOT `fixme`d (the init-affordances specs are quarantined, #683).
+
+`upgrade-openspec-cli-2 F2`: real init → live session lists `skill:openspec-explore` from `.agents/skills/`. Missing skills simulated by deleting `.pi` AND `.agents`. See change: upgrade-openspec-cli-2.

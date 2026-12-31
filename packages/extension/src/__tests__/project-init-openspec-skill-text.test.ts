@@ -49,7 +49,6 @@ describe("project-init SKILL.md — OpenSpec detection text", () => {
     expect(STEP_3B).toContain("--is-inside-work-tree");
     expect(STEP_3B).toContain("--show-toplevel");
     expect(STEP_3B).toMatch(/offerInitialization[^\n]*false/);
-    expect(STEP_3B).toContain(".pi/skills/openspec-explore");
     expect(STEP_3B).toMatch(/OPENSPEC_MODE/);
     for (const mode of ["offer", "repair", "skip"]) expect(STEP_3B).toContain(`\`${mode}\``);
   });
@@ -73,12 +72,34 @@ describe("project-init SKILL.md — OpenSpec detection text", () => {
     expect(STEP_6).toMatch(/OPENSPEC_MODE/);
     expect(STEP_6).toMatch(/repair/);
     expect(STEP_6).toMatch(/confirmed/);
-    expect(STEP_6).toContain(".pi/skills/openspec-explore");
-    expect(STEP_6).toContain("ls .pi/skills");
     const idem = STEP_6.slice(STEP_6.indexOf("**Idempotent re-run")).replace(/\s+/g, " ");
     expect(idem).not.toMatch(/Step 3b never asked/);
     expect(idem).not.toMatch(/already existed[^\n]*skipped/);
     expect(idem).toMatch(/lands in `skip`.{0,160}both.{0,160}present/i);
+  });
+
+  // See change: upgrade-openspec-cli-2 (test-plan #E5).
+  it("E5: three skill locations; each init command names its folder; `global` is disclosed as a home write", () => {
+    const PLACES = [".agents/skills/openspec-explore", ".pi/skills/openspec-explore", "~/.agents/skills/openspec-explore"];
+    for (const s of [STEP_3B, STEP_6]) for (const p of PLACES) expect(s).toContain(`\`${p}`);
+
+    // Command → folder rows, identical in the preview (3c) and the run step (6).
+    const rows = (s: string) =>
+      Object.fromEntries(
+        [...s.matchAll(/^\|[^|\n]*\| `(openspec init [^`]+)` \| `([^`]+)` \|/gm)].map((m) => [m[1], m[2]]),
+      );
+    const expected = {
+      "openspec init --tools pi": "~/.agents/skills",
+      "openspec init --tools pi --force": ".pi/skills",
+      "openspec init --tools pi --force --scope project": ".agents/skills",
+    };
+    expect(rows(STEP_6)).toEqual(expected);
+    expect(rows(STEP_3C)).toEqual(expected);
+
+    expect(STEP_3C.replace(/\s+/g, " ")).toMatch(/`skillsScope: global`[^.]*user's home/);
+    expect(STEP_6).not.toContain("ls .pi/skills");
+    expect(STEP_6).toContain('ls "$SKILLS_DIR"');
+    expect(STEP_6).toContain('"$SKILLS_DIR/openspec-explore"');
   });
 });
 

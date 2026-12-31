@@ -184,7 +184,7 @@ export const zhCN: Catalog = {
   "init.q.openspec.title": "初始化 OpenSpec 吗？",
   "init.q.openspec.when": "仅用于 `coding`，且仅当缺少 `openspec/`、并且该文件夹未禁用或排除 OpenSpec 时。如果 `openspec/` 已存在但未接入 pi，会不经询问直接修复，并列在预览中。",
   "init.q.openspec.body": "OpenSpec 是仪表盘的变更规划工作流：提案、规格和任务。",
-  "init.q.openspec.writes": "运行 `openspec init --tools pi --force`：创建 `./openspec/`，并在 `./.pi/skills/` 下生成 `openspec-*` 技能。可能会删除旧版 OpenSpec 文件，OpenSpec CLI 也可能迁移 `~/.config/openspec` 中的全局配置；预览会列出它们。",
+  "init.q.openspec.writes": "运行 `openspec init --tools pi --force --scope project`：创建 `./openspec/`，并在 `./.agents/skills/` 下生成 `openspec-*` 技能。可能会删除旧版 OpenSpec 文件，OpenSpec CLI 也可能迁移 `~/.config/openspec` 中的全局配置；预览会列出它们。",
   "init.q.preview.title": "写入这些文件吗？",
   "init.q.preview.when": "总是询问，在上述问题之后。",
   "init.q.preview.body": "预览会列出每一项计划写入的内容。在你确认之前不会写入任何内容。",

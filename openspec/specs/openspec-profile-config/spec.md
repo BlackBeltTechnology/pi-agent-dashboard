@@ -3,7 +3,9 @@
 ## Purpose
 
 Read, write, and apply the global OpenSpec workflow profile from the dashboard: global config write (CLI preset for `core`, atomic JSON for `expanded`/`custom`), per-cwd and bulk `openspec update`, and per-cwd staleness reporting. See change: add-openspec-profile-settings.
+
 ## Requirements
+
 ### Requirement: Write global OpenSpec config from the dashboard
 
 The server SHALL expose `POST /api/openspec/config` (localhost-only, behind the existing network guard) that accepts `{ profile: "core" | "expanded" | "custom", workflows: string[] }` and persists it to the global OpenSpec config file (`~/.config/openspec/config.json`).
@@ -119,7 +121,7 @@ excludes by construction every directory that has not yet been initialized.
 
 ### Requirement: Saving the profile does not mutate project repositories
 
-A successful `POST /api/openspec/config` SHALL NOT run `openspec update` and SHALL NOT write any file inside a project working directory. Regenerating per-project `/opsx:` skill files SHALL only occur through the explicit update endpoint.
+A successful `POST /api/openspec/config` SHALL NOT run `openspec update` and SHALL NOT write any file inside a project working directory. Regenerating per-project `openspec-*` skill files SHALL only occur through the explicit update endpoint.
 
 #### Scenario: Save leaves project working trees clean
 
@@ -229,4 +231,3 @@ success, exactly as the update route does. It SHALL NOT record a signature when 
 
 - **WHEN** `POST /api/openspec/init` fails for a cwd
 - **THEN** no signature SHALL be recorded for that cwd
-

@@ -28,7 +28,7 @@ to teach BASE-URL derivation or GET `/api/sessions` id-resolution.
 Canonical example:
 
 ```bash
-npx tsx ./scripts/dashboard-bus.ts spawn /path/to/proj --prompt "/opsx-explore add-auth" --model @planning --thinking high
+npx tsx ./scripts/dashboard-bus.ts spawn /path/to/proj --prompt "/skill:openspec-explore add-auth" --model @planning --thinking high
 npx tsx ./scripts/dashboard-bus.ts until <id> idle
 npx tsx ./scripts/dashboard-bus.ts prompt <id> "run the tests"
 ```

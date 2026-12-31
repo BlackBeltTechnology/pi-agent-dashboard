@@ -115,17 +115,15 @@ const RULES = [
     dep: "@fission-ai/openspec",
     kind: "dependencies",
     evidence:
-      "provision-openspec-cli-in-sessions task 1.4 — floor tracks the version " +
-      "that generated the openspec-* skills (`generatedBy` stamp). npm hoists " +
-      "the server + extension ranges to one installed copy the session shim " +
-      "resolves. Pinned EXACT (not ^1.14.3): the vendored .pi/skills/openspec-* " +
-      "carry the `generatedBy` of the installed CLI, so the CLI and " +
-      "the skills must move together — a caret let a routine install drift the " +
-      "CLI out from under them unreviewed. Floor raised 1.11.0 → 1.14.3 " +
-      "(refresh-electron-bundled-components): the 1.12–1.14.3 CLI JSON output " +
-      "changed only additively (`requires` edges on `status --json` in 1.12), so " +
-      "openspec-poller.ts (`status --change <name> --json`) stays compatible.",
-    minVersion: "1.14.3",
+      "provision-openspec-cli-in-sessions task 1.4 — npm hoists the server + " +
+      "extension ranges to one installed copy the session shim resolves. Pinned " +
+      "EXACT (no caret): the CLI writes the openspec-* skills and decides where " +
+      "they land, so a routine install must not move it unreviewed. " +
+      "Floor raised 1.14.3 → 2.5.0 (upgrade-openspec-cli-2): 1.x pins cross-spawn " +
+      "7.0.6 exactly (critical advisory) and 2.5.0 is the first release whose " +
+      "`skills` dependency uses tar 8. `list` and `status --all` JSON is " +
+      "identical; generated skills move to .agents/skills/.",
+    minVersion: "2.5.0",
   },
   {
     pkgPath: "packages/extension/package.json",
@@ -135,8 +133,8 @@ const RULES = [
       "provision-openspec-cli-in-sessions task 1.4 — the bridge shim " +
       "(openspec-cli-shim.ts) require.resolves this dep, so it must travel with " +
       "the published extension into generic projects (no dashboard copy hoisted " +
-      "there). Floor tracks the single-source version 1.14.3.",
-    minVersion: "1.14.3",
+      "there). Floor tracks the single-source version 2.5.0.",
+    minVersion: "2.5.0",
   },
   {
     pkgPath: "packages/server/package.json",

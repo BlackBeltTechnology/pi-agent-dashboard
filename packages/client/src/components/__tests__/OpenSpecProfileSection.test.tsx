@@ -195,6 +195,29 @@ describe("OpenSpecProfileSection", () => {
     await waitFor(() => expect(api.runOpenSpecUpdate).toHaveBeenCalledWith({ all: true }));
   });
 
+  // See change: upgrade-openspec-cli-2 (test-plan #F1).
+  it("Update all lists the failed projects with the CLI's message until a clean run", async () => {
+    api.runOpenSpecUpdate
+      .mockResolvedValueOnce([
+        { cwd: "/proj/a", success: true },
+        { cwd: "/proj/b", success: false, error: "Global skills were left unchanged" },
+      ])
+      .mockResolvedValueOnce([
+        { cwd: "/proj/a", success: true },
+        { cwd: "/proj/b", success: true },
+      ]);
+    render(<OpenSpecProfileSection />);
+    fireEvent.click(screen.getByTestId("update-all-btn"));
+    const box = await screen.findByTestId("update-failures");
+    expect(box.textContent).toContain("/proj/b");
+    expect(box.textContent).toContain("Global skills were left unchanged");
+    expect(box.textContent).not.toContain("/proj/a");
+    await waitFor(() => expect((screen.getByTestId("update-all-btn") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("update-all-btn"));
+    await waitFor(() => expect(api.runOpenSpecUpdate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId("update-failures")).toBeNull());
+  });
+
   it("per-cwd Update posts that cwd", async () => {
     render(<OpenSpecProfileSection />);
     await waitFor(() => expect(api.fetchUpdateStatus).toHaveBeenCalled());

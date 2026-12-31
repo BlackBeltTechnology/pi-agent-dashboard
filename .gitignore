@@ -127,3 +127,7 @@ packages/server/runtime-lock.json
 
 # Python bytecode (Blender writes it next to the craft scripts under test)
 __pycache__/
+# Generated OpenSpec 2.x skills (`openspec init` / `openspec update`). A hand-written skill in
+# `.agents/skills/` must not use the `openspec` prefix. See change: upgrade-openspec-cli-2.
+.agents/skills/openspec*
+.agents/skills/.openspec-target

@@ -57,7 +57,7 @@
   "dependencies": {
     "@blackbelt-technology/pi-dashboard-bus-client": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
-    "@fission-ai/openspec": "1.14.3",
+    "@fission-ai/openspec": "2.5.0",
     "minimatch": "^11.0.13",
     "ws": "^8.18.0"
   },

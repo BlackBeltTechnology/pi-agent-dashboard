@@ -9,20 +9,21 @@ TBD - created by archiving change add-openspec-init-affordances. Update Purpose 
 
 `OpenSpecData` SHALL carry an optional `hasOpenSpecSkills?: boolean`, computed in the same stat
 pass that computes `hasOpenspecDir`, as the existence of
-`<configRoot>/.pi/skills/openspec-explore/` (per-tool layout) **or**
-`<configRoot>/.agents/skills/openspec-explore/` (shared layout written by OpenSpec 2.x),
+`<configRoot>/.pi/skills/openspec-explore/` (OpenSpec 1.x layout) **or**
+`<configRoot>/.agents/skills/openspec-explore/` (shared layout, OpenSpec 2.x) **or**
+`~/.agents/skills/openspec-explore/` (OpenSpec 2.x global scope),
 where `configRoot` is the cwd's resolved config
 root (for a git worktree, its main checkout; otherwise the cwd itself).
 
-Resolving at the config root is required because the legacy `.pi/skills/openspec-*` is gitignored
-and so never checks out into a worktree; statting at the worktree cwd would report every
-worktree as lacking skills even when its main checkout is healthy. The shared `.agents/skills/`
-layout is committed, so a worktree may carry its own copy; it is nevertheless resolved at the
-config root too, so one fleet-wide answer applies with no per-layout worktree exemption.
+Resolving at the config root is required because generated skills may be gitignored
+and so never check out into a worktree; statting at the worktree cwd would report every
+worktree as lacking skills even when its main checkout is healthy. A committed `.agents/skills/`
+is resolved at the config root too, so one fleet-wide answer applies with no per-layout
+worktree exemption.
 
 When the config root cannot be resolved (`null`), the probe SHALL be refused and
-`hasOpenSpecSkills` SHALL be `false`; it SHALL NOT be coerced to the cwd, and neither layout
-SHALL be probed under the cwd.
+`hasOpenSpecSkills` SHALL be `false`; it SHALL NOT be coerced to the cwd, and no layout
+SHALL be probed.
 
 `hasOpenSpecSkills` SHALL be recomputed on every poll tick, including a tick whose `openspec/`
 change gate reuses a previous build: skill presence SHALL NOT be served from a cached payload, so a
@@ -40,7 +41,7 @@ behaviour and SHALL NOT infer absence.
 #### Scenario: Project initialized without pi tooling
 
 - **WHEN** a cwd contains a valid `<cwd>/openspec/` with `changes/` and the OpenSpec status call (`openspec status --all`, or `openspec list` on the fallback path)
-  succeeds, but neither `<cwd>/.pi/skills/openspec-explore/` nor `<cwd>/.agents/skills/openspec-explore/` exists
+  succeeds, but none of `<cwd>/.pi/skills/openspec-explore/`, `<cwd>/.agents/skills/openspec-explore/` and `~/.agents/skills/openspec-explore/` exists
 - **THEN** its broadcast `OpenSpecData` SHALL carry `initialized: true` **AND**
   `hasOpenSpecSkills: false`
 
@@ -55,6 +56,12 @@ behaviour and SHALL NOT infer absence.
 - **WHEN** `<cwd>/.agents/skills/openspec-explore/` is created after a poll reported `hasOpenSpecSkills: false` and `<cwd>/openspec/` is unchanged
 - **THEN** the next poll's `OpenSpecData` SHALL carry `hasOpenSpecSkills: true`
 - **AND** removing both layouts afterwards SHALL make the following poll report `false` again
+
+#### Scenario: Globally installed skills count as present
+
+- **WHEN** a cwd has a valid `<cwd>/openspec/` and no skills of its own, and `~/.agents/skills/openspec-explore/` exists
+- **THEN** its broadcast `OpenSpecData` SHALL carry `hasOpenSpecSkills: true`
+- **AND** the emitted readiness SHALL NOT be `STALE` with reason `missing-skills`
 
 ### Requirement: Readiness state SHALL be derived on the server and broadcast
 
@@ -177,7 +184,7 @@ has never been recorded, is not presented as out-of-date when nothing is known a
 ### Requirement: Worktree skill presence SHALL resolve to the config root
 
 A git worktree SHALL take its `hasOpenSpecSkills` answer from its main checkout, per the config-
-root resolution above, accepting either skill layout. No separate worktree exemption rule SHALL exist.
+root resolution above, accepting any skill layout. No separate worktree exemption rule SHALL exist.
 
 This is a deliberate trade-off: pi resolves `/skill:` from the session cwd, so a worktree whose
 own skills (`.pi/skills/` or `.agents/skills/`) are empty can still fail to expand
@@ -204,7 +211,8 @@ both worse and far more common.
 #### Scenario: Non-worktree without skills is stale
 
 - **WHEN** a non-worktree cwd reports `initialized: true` and has neither
-  `.pi/skills/openspec-explore/` nor `.agents/skills/openspec-explore/`
+  `.pi/skills/openspec-explore/` nor `.agents/skills/openspec-explore/`, and the user has no global
+  `~/.agents/skills/openspec-explore/`
 - **THEN** the emitted state SHALL be `STALE` with reason `missing-skills`
 
 #### Scenario: Null config root refuses both layouts
@@ -273,17 +281,15 @@ The server SHALL expose `POST /api/openspec/init` accepting a target `cwd`.
 exactly:
 
 ```
-init <cwd> --tools pi --force
+init <cwd> --tools pi --force --scope project
 ```
 
-Note that `--tools` alone already suppresses interactive prompting and already authorizes
-legacy-artifact cleanup in the supported CLI; `--force` is retained as explicit intent and
-SHALL NOT be relied upon as the control for either behaviour.
+The two exceptions are in "Init SHALL keep generated skills in the project". `--tools`
+alone already suppresses interactive prompting; `--force` authorizes legacy-artifact cleanup.
 
 - The binary SHALL be resolved via the tool-registry resolver and SHALL NOT be invoked as a
   bare `openspec` command, which may resolve to an unrelated package that initializes nothing.
-- `--tools pi` SHALL always be passed; it is what writes `.pi/skills/openspec-*` and
-  `.pi/prompts/opsx-*.md`.
+- `--tools pi` SHALL always be passed; it is what writes the `openspec-*` skills.
 - `--profile` SHALL NOT be passed. The CLI accepts only `core` or `custom`, while the
   dashboard's profile may be an alias it rejects. Instead the handler SHALL first heal the
   global profile config the same way the update route does, and let the CLI read it.
@@ -303,7 +309,7 @@ coarse, requiring no inspection of the CLI's internal legacy-artifact definition
 reachable through the package's public exports and would be version-fragile.
 
 This guard cannot be delegated to the CLI: by the time the CLI runs, cleanup is already
-authorized by the presence of `--tools`.
+authorized by the argv.
 
 **Concurrency.** Invocations SHALL be serialized per cwd. While an invocation is in flight for
 a cwd, a second request for that same cwd SHALL be rejected immediately with `409 Conflict` and
@@ -327,8 +333,8 @@ interval. The response SHALL include the CLI's stdout and stderr.
 #### Scenario: Successful initialization
 
 - **WHEN** `POST /api/openspec/init` is called for a known directory with no `openspec/`
-- **THEN** the CLI SHALL be invoked with `--tools pi --force` and no `--profile`
-- **AND** on success `<cwd>/openspec/changes/` and `<cwd>/.pi/skills/openspec-explore/` SHALL
+- **THEN** the CLI SHALL be invoked with `--tools pi --force --scope project` and no `--profile`
+- **AND** on success `<cwd>/openspec/changes/` and `<cwd>/.agents/skills/openspec-explore/` SHALL
   exist
 - **AND** the cwd's update signature SHALL be recorded
 - **AND** a payload for that cwd SHALL be broadcast without waiting for the next poll tick
@@ -382,3 +388,53 @@ interval. The response SHALL include the CLI's stdout and stderr.
 - **WHEN** the spawned CLI exits non-zero
 - **THEN** the response SHALL report failure and SHALL include the CLI's stderr
 - **AND** no update signature SHALL be recorded
+
+### Requirement: Init SHALL keep generated skills in the project
+
+`POST /api/openspec/init` SHALL pass `--scope project`, so the generated skills land in the project and never in the user's home. There are two exceptions. When the resolved CLI's `init` help does not register `--scope`, the flag SHALL be omitted. When the project's OpenSpec config sets `skillsScope: global`, both `--scope` and `--force` SHALL be omitted, so the team's choice stands and edited global skills are not discarded.
+
+#### Scenario: New project gets project skills
+
+- **WHEN** init runs for a directory with no `openspec/` and the CLI registers `--scope`
+- **THEN** the argv SHALL be `init <cwd> --tools pi --force --scope project`
+- **AND** `~/.agents/skills/` SHALL NOT be created or changed
+
+#### Scenario: Older CLI without the scope flag
+
+- **WHEN** the resolved CLI is an override whose `init` help registers `--tools` but not `--scope`
+- **THEN** the argv SHALL be `init <cwd> --tools pi --force`
+- **AND** the init SHALL succeed
+
+#### Scenario: Unreadable project config does not break init
+
+- **WHEN** init runs with confirmation and `openspec/config.yaml` is not valid YAML
+- **THEN** the project SHALL be treated as having no `skillsScope`
+- **AND** the CLI SHALL be spawned with `--scope project`
+
+#### Scenario: A project that chose global skills keeps that choice
+
+- **WHEN** init runs with confirmation for a project whose `openspec/config.yaml` sets `skillsScope: global`
+- **THEN** the argv SHALL be `init <cwd> --tools pi`
+- **AND** `skillsScope` SHALL still be `global` afterwards
+
+#### Scenario: Edited global skills are not discarded
+
+- **WHEN** that project's global skills carry user edits and the CLI refuses to replace them
+- **THEN** the edited files SHALL be unchanged
+- **AND** the response SHALL report failure and include the CLI's message
+
+### Requirement: Update failures SHALL carry the CLI's message
+
+When `openspec update` exits non-zero for a cwd, that cwd's entry in the `POST /api/openspec/update` results SHALL include the CLI's error output, so the user learns what to do. The Settings OpenSpec section SHALL show each failed cwd with its message until the next update run.
+
+#### Scenario: Update refused because of edited global skills
+
+- **WHEN** an update is requested for a global-scope project and the CLI refuses because a global skill was edited
+- **THEN** that cwd's result SHALL be `success: false` with an `error` that contains the CLI's message
+- **AND** no update signature SHALL be recorded for that cwd
+
+#### Scenario: Update all reports the failed project
+
+- **WHEN** the user clicks **Update all projects** in Settings and one of two projects fails
+- **THEN** the section SHALL show the failed project's path and the CLI's message
+- **AND** the message SHALL be gone after a later run in which every project succeeds

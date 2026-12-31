@@ -4,6 +4,8 @@
  * Covers:
  *   - validation set: un-filtered union(session cwds, pinned dirs) (E20, E21)
  *   - exact argv construction (E22 — through OPENSPEC_INIT recipe + route)
+ *   - skill scope per CLI flag support and project config
+ *     (upgrade-openspec-cli-2: E1, X1)
  *   - overwrite confirmation on existing <cwd>/openspec/ (F17 server half)
  *   - per-cwd serialization: 409 + single spawn (X4), lock release after
  *     timeout (X3), hung-spawn bounded failure with partial stderr (X2)
@@ -24,6 +26,7 @@ import { Writable } from "node:stream";
 import { OPENSPEC_INIT } from "@blackbelt-technology/pi-dashboard-shared/platform/openspec.js";
 import { ROUTE_TIERS } from "@blackbelt-technology/pi-dashboard-shared/route-tiers.js";
 import type { Semaphore } from "@blackbelt-technology/pi-dashboard-shared/semaphore.js";
+import { getDefaultRegistry } from "@blackbelt-technology/pi-dashboard-shared/tool-registry/index.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CURRENT_PATCH, type WorkflowSchemaAction } from "../openspec/workflow-schema.js";
@@ -133,15 +136,53 @@ describe("POST /api/openspec/init (add-openspec-init-affordances)", () => {
     expect(initAsyncMock).not.toHaveBeenCalled();
   });
 
-  it("E22: argv is exactly [init, <cwd>, --tools, pi, --force] — recipe level", () => {
-    expect(OPENSPEC_INIT.argv({ cwd: "/some/dir" })).toEqual([
-      "openspec",
-      "init",
-      "/some/dir",
-      "--tools",
-      "pi",
-      "--force",
-    ]);
+  it("E22: argv per skill scope is exact — recipe level", () => {
+    const base = ["openspec", "init", "/some/dir", "--tools", "pi"];
+    expect(OPENSPEC_INIT.argv({ cwd: "/some/dir", skills: "unscoped" })).toEqual([...base, "--force"]);
+    expect(OPENSPEC_INIT.argv({ cwd: "/some/dir", skills: "project" })).toEqual([...base, "--force", "--scope", "project"]);
+    expect(OPENSPEC_INIT.argv({ cwd: "/some/dir", skills: "global" })).toEqual(base);
+  });
+
+  /** argv after `init <cwd>` of the single spawn the route made. */
+  function spawnedFlags(): string[] {
+    expect(initAsyncMock).toHaveBeenCalledTimes(1);
+    const argv = [...OPENSPEC_INIT.argv(initAsyncMock.mock.calls[0][0])];
+    expect(argv.slice(0, 3)).toEqual(["openspec", "init", tmpDir]);
+    return argv.slice(3);
+  }
+
+  const HELP_WITH_SCOPE = "Usage: openspec init [options] [path]\n  --tools <tools>\n  --force\n  --scope <scope>  project or global";
+  const HELP_WITHOUT_SCOPE = "Usage: openspec init [options] [path]\n  --tools <tools>\n  --force";
+  const UNSCOPED = ["--tools", "pi", "--force"];
+  const PROJECT = ["--tools", "pi", "--force", "--scope", "project"];
+  const GLOBAL = ["--tools", "pi"];
+
+  it.each([
+    ["no openspec/", null, null, PROJECT],
+    ["config without skillsScope", "config.yaml", "schema: spec-driven\n", PROJECT],
+    ["skillsScope: project", "config.yaml", "skillsScope: project\n", PROJECT],
+    ["skillsScope: global in config.yaml", "config.yaml", "skillsScope: global\n", GLOBAL],
+    ["skillsScope: global in config.yml", "config.yml", "skillsScope: global\n", GLOBAL],
+  ])("upgrade-openspec-cli-2 E1: %s — argv follows the CLI's --scope support and the config", async (_label, file, text, scoped) => {
+    if (file !== null) write(tmpDir, `openspec/${file}`, text as string);
+    for (const [help, expected] of [[HELP_WITH_SCOPE, scoped], [HELP_WITHOUT_SCOPE, UNSCOPED]] as const) {
+      initHelpMock.mockResolvedValue({ ok: true, value: help });
+      initAsyncMock.mockClear();
+      await setup({ sessionCwds: [tmpDir] });
+      const res = await post({ cwd: tmpDir, confirm: true });
+      expect(res.statusCode).toBe(200);
+      expect(spawnedFlags()).toEqual(expected);
+      await fastify.close();
+    }
+  });
+
+  it("upgrade-openspec-cli-2 X1: invalid config YAML counts as no skillsScope — init runs project-scoped", async () => {
+    write(tmpDir, "openspec/config.yaml", "schema: [unclosed\nskillsScope: global\n");
+    initHelpMock.mockResolvedValue({ ok: true, value: HELP_WITH_SCOPE });
+    await setup({ sessionCwds: [tmpDir] });
+    const res = await post({ cwd: tmpDir, confirm: true });
+    expect(res.statusCode).toBe(200);
+    expect(spawnedFlags()).toEqual(PROJECT);
   });
 
   it("E22/X7: route spawns via initAsync with the target cwd; healed profile, no --profile in argv", async () => {
@@ -150,11 +191,10 @@ describe("POST /api/openspec/init (add-openspec-init-affordances)", () => {
     await setup({ sessionCwds: [tmpDir] });
     const res = await post({ cwd: tmpDir });
     expect(res.statusCode).toBe(200);
-    expect(initAsyncMock).toHaveBeenCalledWith({ cwd: tmpDir });
+    expect(initAsyncMock).toHaveBeenCalledWith({ cwd: tmpDir, skills: "unscoped" });
     // The recipe's argv carries no --profile and no nonexistent flags.
-    expect(OPENSPEC_INIT.argv({ cwd: tmpDir })).not.toContain("--profile");
-    expect(OPENSPEC_INIT.argv({ cwd: tmpDir })).not.toContain("--no-animation");
-    expect(OPENSPEC_INIT.argv({ cwd: tmpDir })).not.toContain("--no-copilot-cloud");
+    const argv = OPENSPEC_INIT.argv(initAsyncMock.mock.calls[0][0]);
+    for (const flag of ["--profile", "--no-animation", "--no-copilot-cloud"]) expect(argv).not.toContain(flag);
   });
 
   it("F17 server half: existing openspec/ refused without confirm; with confirm, spawn proceeds", async () => {
@@ -250,6 +290,25 @@ describe("POST /api/openspec/init (add-openspec-init-affordances)", () => {
     await post({ cwd: tmpDir });
     expect(initHelpMock).toHaveBeenCalledTimes(1);
     expect(initAsyncMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("upgrade-openspec-cli-2: a changed CLI is probed again, so an older one never gets --scope", async () => {
+    const resolve = vi.spyOn(getDefaultRegistry(), "resolve");
+    const useCli = (cliPath: string, help: string) => {
+      resolve.mockReturnValue({ name: "openspec", ok: true, path: cliPath, source: "override", tried: [], resolvedAt: 0 } as never);
+      initHelpMock.mockResolvedValue({ ok: true, value: help });
+    };
+    try {
+      await setup({ sessionCwds: [tmpDir] });
+      useCli("/cli/2.5.0/openspec.js", HELP_WITH_SCOPE);
+      await post({ cwd: tmpDir });
+      useCli("/cli/1.14.3/openspec.js", HELP_WITHOUT_SCOPE);
+      await post({ cwd: tmpDir });
+      expect(initAsyncMock.mock.calls.map(([input]) => input.skills)).toEqual(["project", "unscoped"]);
+      expect(initHelpMock).toHaveBeenCalledTimes(2);
+    } finally {
+      resolve.mockRestore();
+    }
   });
 
   it("review round 1: legacy artifacts (marker-bearing AGENTS.md, no openspec/) refuse without confirm", async () => {
