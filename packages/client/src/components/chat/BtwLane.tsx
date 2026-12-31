@@ -260,6 +260,7 @@ function Transcript({
   toolContext?: ToolContext;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const turns = state.thread?.turns ?? [];
   // Stick to the bottom while the user has not scrolled up.
@@ -267,6 +268,17 @@ function Transcript({
     const el = ref.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   });
+  // Formulas, code and diagrams render late and grow a finished answer without a render here.
+  useEffect(() => {
+    const el = ref.current;
+    const content = contentRef.current;
+    if (!el || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
   return (
     // Not a live region: the dock's live region announces "answer ready" once.
     <div
@@ -279,21 +291,23 @@ function Transcript({
         const el = e.currentTarget;
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-1"
+      className="min-h-0 flex-1 overflow-y-auto px-1 py-1"
     >
-      {turns.map((turn, i) => (
-        <TurnView key={turn.turnId} turn={turn} last={i === turns.length - 1} onRetry={onRetry} toolContext={toolContext} />
-      ))}
-      {state.inFlight && <InFlightView inFlight={state.inFlight} toolContext={toolContext} />}
-      {!state.inFlight && state.interrupted && (
-        <div data-testid="btw-interrupted" role="alert" className={RED_NOTICE}>
-          <Icon path={mdiAlertCircleOutline} size={0.6} className="mt-0.5 flex-none" aria-hidden="true" />
-          <span className="flex-1">
-            {t("dock.btw.interrupted", undefined, "Interrupted: the connection to the session was lost.")}
-            {state.interrupted.partial ? ` ${state.interrupted.partial}` : ""}
-          </span>
-        </div>
-      )}
+      <div ref={contentRef} className="flex flex-col gap-3">
+        {turns.map((turn, i) => (
+          <TurnView key={turn.turnId} turn={turn} last={i === turns.length - 1} onRetry={onRetry} toolContext={toolContext} />
+        ))}
+        {state.inFlight && <InFlightView inFlight={state.inFlight} toolContext={toolContext} />}
+        {!state.inFlight && state.interrupted && (
+          <div data-testid="btw-interrupted" role="alert" className={RED_NOTICE}>
+            <Icon path={mdiAlertCircleOutline} size={0.6} className="mt-0.5 flex-none" aria-hidden="true" />
+            <span className="flex-1">
+              {t("dock.btw.interrupted", undefined, "Interrupted: the connection to the session was lost.")}
+              {state.interrupted.partial ? ` ${state.interrupted.partial}` : ""}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

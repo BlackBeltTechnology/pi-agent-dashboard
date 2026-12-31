@@ -254,19 +254,22 @@ describe("row enable toggle (test-plan E28)", () => {
     const gate = new Promise((resolve) => {
       releaseWrite = resolve;
     });
+    let enabled = true;
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test fetch router, one branch per route
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
       const method = init?.method ?? "GET";
       if (method === "GET" && u.includes("/effective")) {
         return jsonOk(
-          view({ servers: [server("srv", { command: "/bin/s" })] }),
+          // A refetch after the write must see it, or it flips the switch back.
+          view({ servers: [server("srv", { command: "/bin/s", enabled })] }),
         );
       }
       if (method === "GET" && u.includes("/live")) return jsonOk(LIVE_OK);
       if (method === "GET" && u.includes("/schema")) return jsonOk({});
       if (method === "PUT" && u.includes("/enabled")) {
         await gate;
+        enabled = false;
         return jsonOk({ ok: true, action: "written" });
       }
       throw new Error(`unexpected request: ${method} ${u}`);

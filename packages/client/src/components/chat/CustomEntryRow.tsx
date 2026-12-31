@@ -55,6 +55,11 @@ function resolveCustomEntryClaim(
 /** Extracted bodies that carry no information: blank text or an empty JSON payload. */
 const EMPTY_BODIES = new Set(["", "{}", "[]", "null"]);
 
+/** An entry without content that no plugin renders: it draws nothing, so `ChatView` drops its row too (#1232). */
+export function isBlankCustomEntry(registry: SlotRegistry | null, msg: ChatMessage): boolean {
+  return EMPTY_BODIES.has(msg.content.trim()) && !resolveCustomEntryClaim(registry, msg.customType ?? "custom");
+}
+
 interface Props {
   msg: ChatMessage;
   sessionId?: string;
