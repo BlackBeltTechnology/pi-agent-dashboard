@@ -122,7 +122,8 @@ The trigger SHALL carry `aria-haspopup="menu"` and `aria-expanded`. The dropdown
 
 #### Scenario: Keyboard-only switching
 - **WHEN** the user focuses the trigger, presses Enter, moves to an available server with ArrowDown and presses Enter
-- **THEN** that server becomes active with no pointer input, and focus returns to the trigger
+- **THEN** that server SHALL open with no pointer input: in a new tab in a browser, or in its own window from the Electron main window
+- **AND** the current page SHALL stay connected to its own server
 
 #### Scenario: Escape closes and restores focus
 - **WHEN** the menu is open and the user presses Escape

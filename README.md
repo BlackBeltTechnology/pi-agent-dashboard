@@ -702,13 +702,13 @@ The log is append-mode with timestamped headers per start attempt, so previous c
 - **Unix:** `lsof -t -i :8000 | xargs kill`
 - Or change `port` in `~/.pi/dashboard/config.json`.
 
-### UI is empty or stuck after switching servers
+### Another server does not open from the server menu
 
-Since the `safe-server-switch` release, switching servers via the header dropdown is **transactional**: the UI verifies the target through a short-lived staging WebSocket (5 s timeout) **before** clearing state or writing `localStorage`. If the target is unreachable, nothing changes — a toast appears and you stay on the previous server.
+Picking another server in the header menu opens its own address in a **new tab**; the current tab stays on its own server. If nothing opens, check that the browser did not block the new tab, and that the entry is not marked unreachable. If the new page asks you to pair, pair there once.
 
-If the currently-active server drops for more than 3 s, a yellow **“Disconnected from \<host\>. Retrying…”** banner appears at the top with a **Switch server** button — use it to pick a reachable server.
+If the current server drops for more than 3 s, a yellow **“Disconnected from \<host\>. Retrying…”** banner appears at the top with a **Switch server** button — use it to open a reachable server.
 
-You should no longer need to manually `localStorage.removeItem("pi-dashboard-last-server")` to recover from a bad switch. If you still get stuck, please file an issue.
+A page always connects to the server that served it. A `pi-dashboard-last-server` value saved by an earlier version is ignored.
 
 ### Windows: sessions die when the dashboard restarts
 

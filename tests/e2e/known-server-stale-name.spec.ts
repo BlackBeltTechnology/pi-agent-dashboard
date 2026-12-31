@@ -132,7 +132,7 @@ test("Electron: selecting an available remote asks the app (host+port) with inli
   }
 });
 
-test("Browser: selecting an available remote opens its own address in a new tab; this page never dials it (F5)", async ({ page, request }) => {
+test("Browser: selecting an available remote opens its own address in a new tab; this page opens no WebSocket to it (F5)", async ({ page, request }) => {
   const headers = await seedAvailableRemote(page, request);
   const remote = `http://${REMOTE_HOST}:${REMOTE_PORT}`;
   try {

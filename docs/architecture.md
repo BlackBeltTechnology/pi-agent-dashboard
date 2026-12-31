@@ -204,7 +204,7 @@ See change: add-acp-session-driver.
 - Persist in `.meta.json` (`sessionToMeta` / `sessionFromMeta`). `register()` carries `unread`/`unreadReason`/`unreadAt` over. `buildReconcileFrame` includes all three.
 - `session_view` clears `unread` only. Reason/time ignored while `unread !== true`.
 - Client: `deriveReviewEntries` (`packages/client/src/lib/questions/review-entries.ts`) builds "To review" rows from session fields. No client-side crash detection.
-- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill. Server switch clears it and calls `questionStore.reset()`.
+- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill.
 
 **Attention routing & status semantics** (change: improve-dashboard-attention-routing):
 - **Semantic status tokens.** `--status-needs-you` / `--status-working` / `--status-idle` / `--status-error` derive per-theme from accents (`var(--accent-purple/yellow/green/red)`). `themes.ts::statusVars` + `withStatus` merge into every theme dark+light; `index.css` `:root` defines base fallback. Session visuals reference tokens only — no raw palette literals.
@@ -7612,6 +7612,7 @@ flowchart TD
 - Current entry only closes menu. Remote-served page lists no Local entry (seed limited to loopback pages).
 - Menu closes on activation. No progress state; nothing awaited.
 - Page always connects to own origin: `getInitialWsUrl()` (`packages/client/src/lib/api/page-server.ts`). Saved `pi-dashboard-last-server` ignored, not deleted.
+- Exception: build with `VITE_API_URL` sends HTTP to that origin (`App.tsx` `apiBase`); WebSocket still uses page origin. Host such build on server it targets.
 - `serverAddress(wsUrl)` gives host + port, default port by scheme (`wss:` 443, `ws:` 80).
 - Pairing runs on remote's own page.
 - Electron local window unchanged: `piDashboard.openServerWindow` opens server window. Electron window without capability opens address externally.
