@@ -16,7 +16,6 @@ overrides:
   katex: 0.19.4
   brace-expansion@>=1 <1.1.21: 1.1.22
   brace-expansion@>=2 <2.1.7: 2.1.8
-  cross-spawn@>=7 <7.1.1: 7.1.2
   fast-uri@>=3 <3.1.7: 3.1.9
   tar@>=7 <7.5.24: 7.5.24
   playwright: 1.66.1
@@ -1118,8 +1117,8 @@ importers:
         specifier: 1.11.0
         version: 1.11.0(@smithy/signature-v4@5.7.6)(google-auth-library@10.9.1(supports-color@8.1.1))(supports-color@8.1.1)(ws@8.23.4)(zod@4.6.7)
       '@fission-ai/openspec':
-        specifier: 1.14.3
-        version: 1.14.3(@types/node@26.6.12)
+        specifier: 2.5.0
+        version: 2.5.0(@types/node@26.6.12)
       minimatch:
         specifier: ^11.0.13
         version: 11.0.28
@@ -1800,8 +1799,8 @@ importers:
         specifier: ^11.0.0
         version: 11.3.8
       '@fission-ai/openspec':
-        specifier: 1.14.3
-        version: 1.14.3(@types/node@26.6.12)
+        specifier: 2.5.0
+        version: 2.5.0(@types/node@26.6.12)
       '@napi-rs/keyring':
         specifier: 2.1.2
         version: 2.1.2
@@ -3591,9 +3590,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fission-ai/openspec@1.14.3':
-    resolution: {integrity: sha512-ALFW1d5bSm6t27Kmcle93SDFuqUc8fLwy5ZdBfIiNffo0Yk9AEOJxw6xDqBv38eMM7l7TeOZBB/7C08luxYGfg==}
-    engines: {node: '>=20.19.0'}
+  '@fission-ai/openspec@2.5.0':
+    resolution: {integrity: sha512-G+EOojbUrkOd9s/WSfsr2m+00TqixauUGxHa4EcZFpoj3OHYREt1mtDTHbc/Y5a/MHPfJfB6Q31pRrLqsLtjlg==}
+    engines: {node: '>=22.20.0'}
     hasBin: true
 
   '@git-diff-view/core@0.1.8':
@@ -6891,6 +6890,10 @@ packages:
     resolution: {integrity: sha512-2uNTXIuTTxk7ciZgAU1BQcgnchcG0xXnrs6jzkQfj9SsRa9M2s5zE8WT96hS6KmG4MzWHSrvH43DF1m4XRkrFg==}
     engines: {node: '>=22'}
 
+  chalk@6.0.1:
+    resolution: {integrity: sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA==}
+    engines: {node: '>=22'}
+
   character-entities-html4@2.1.0:
     resolution: {integrity: sha512-1v7fgQRj6hnSwFpq1Eu0ynr/CDEw0rXo2B61qXrLNdHZmPKgb7fqS1a2JwF0rISo9q77jDI8VMEHoApn8qDoZA==}
 
@@ -9414,6 +9417,9 @@ packages:
     resolution: {integrity: sha512-DlL+XwOy3NxAQ8xuC0okPgK46iuVNAK01YN7RueYBqqFeGsBjV9XmCAzAdgt+667bCl5kPh9EqKKDwnaPG1I7A==}
     engines: {node: '>=10'}
 
+  nostics@1.4.0:
+    resolution: {integrity: sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA==}
+
   npm-run-path@2.0.2:
     resolution: {integrity: sha512-lJxZYlT4DW/bRUtFh1MQIWqmLwQfAxnqWG4HhEdjMlkrJYnJn0Jrr2u3mgxqaWsdiBc76TYkTG/mhrnYTuzfHw==}
     engines: {node: '>=4'}
@@ -9526,9 +9532,9 @@ packages:
   option@0.2.4:
     resolution: {integrity: sha512-pkEqbDyl8ou5cpq+VsnQbe/WlEy5qS7xPzMS1U55OCG9KPvwFD46zDbxQIj3egJSFc3D+XhYOPUzz49zQAVy7A==}
 
-  ora@9.4.1:
-    resolution: {integrity: sha512-6VlU9MLXbjVQD04AZCMX28hVtA5bUoadvUqO76MUCVA0ilwJbMiHsITRPfyVm6p/BC0Av/BXMujx39WCe1LEqw==}
-    engines: {node: '>=20'}
+  ora@10.0.0:
+    resolution: {integrity: sha512-jlxvSlLi1aKgPUnRf8NMjwyor1CM4K+faxuycHYTvygjjtkM596tQBXGEp/PQAVqzftrCBMRJlw6+RAJS5nOtQ==}
+    engines: {node: '>=22'}
 
   os-locale@1.4.0:
     resolution: {integrity: sha512-PRT7ZORmwu2MEFt4/fv3Q+mEfN4zetKxufQrkShY2oGvUms9r8otu5HfdyIFHkYXjO7laNsoVGmM2MANfuTA8g==}
@@ -10469,6 +10475,11 @@ packages:
     engines: {node: '>=22.22.1', npm: '>=10.8.2'}
     hasBin: true
 
+  skills@1.11.0:
+    resolution: {integrity: sha512-vR7f/MGsM35UERuDF+puDh/7I4YtJEouYMnw1VplAeyvPLu9+sec4Cph6xsZbP0kUpQUEzczb1J5k1SUMFrfrw==}
+    engines: {node: '>=22.20.0'}
+    hasBin: true
+
   slash@2.0.0:
     resolution: {integrity: sha512-ZYKh3Wh2z1PpEXWr0MpSBZ0V6mZHAQfYevttO11c51CaWjGTaadiKZ+wVt1PbMlDV5qhMFslpZCemhwOK7C89A==}
     engines: {node: '>=6'}
@@ -10680,6 +10691,10 @@ packages:
   tar@7.5.24:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
+
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
+    engines: {node: '>=22'}
 
   temp-file@3.4.0:
     resolution: {integrity: sha512-C5tjlC/HCtVUOi3KWVokd4vHVViOmGjtLwIh4MuzPo/nMYTV/p1urt3RnMz2IWXDdKEGJH3k5+KPxtqRsUYGtg==}
@@ -13003,17 +13018,18 @@ snapshots:
   '@ffprobe-installer/win32-x64@5.1.0':
     optional: true
 
-  '@fission-ai/openspec@1.14.3(@types/node@26.6.12)':
+  '@fission-ai/openspec@2.5.0(@types/node@26.6.12)':
     dependencies:
       '@inquirer/core': 12.1.2(@types/node@26.6.12)
       '@inquirer/prompts': 8.8.2(@types/node@26.6.12)
       brace-expansion: 5.1.6
-      chalk: 5.6.2
+      chalk: 6.0.1
       commander: 14.0.3
       cross-spawn: 7.1.2
       diff: 9.0.0
-      ora: 9.4.1
+      ora: 10.0.0
       picomatch: 4.0.7
+      skills: 1.11.0
       tinyglobby: 0.2.17
       yaml: 2.9.0
       zod: 4.6.7
@@ -16206,6 +16222,8 @@ snapshots:
   chalk@5.6.2: {}
 
   chalk@6.0.0: {}
+
+  chalk@6.0.1: {}
 
   character-entities-html4@2.1.0: {}
 
@@ -19503,6 +19521,8 @@ snapshots:
 
   normalize-url@6.1.0: {}
 
+  nostics@1.4.0: {}
+
   npm-run-path@2.0.2:
     dependencies:
       path-key: 2.0.1
@@ -19608,9 +19628,9 @@ snapshots:
 
   option@0.2.4: {}
 
-  ora@9.4.1:
+  ora@10.0.0:
     dependencies:
-      chalk: 5.6.2
+      chalk: 6.0.1
       cli-cursor: 5.0.0
       cli-spinners: 3.4.0
       is-interactive: 2.0.0
@@ -20857,6 +20877,12 @@ snapshots:
       '@types/sax': 1.2.7
       sax: 1.8.1
 
+  skills@1.11.0:
+    dependencies:
+      nostics: 1.4.0
+      tar: 8.2.3
+      yaml: 2.9.1
+
   slash@2.0.0: {}
 
   slash@3.0.0:
@@ -21096,6 +21122,8 @@ snapshots:
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
+
+  tar@8.2.3: {}
 
   temp-file@3.4.0:
     dependencies:

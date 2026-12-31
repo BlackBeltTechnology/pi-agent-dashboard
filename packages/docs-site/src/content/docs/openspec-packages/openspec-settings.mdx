@@ -24,5 +24,8 @@ The dashboard keeps an eye on your project folders for OpenSpec changes so the b
 ## Good to know
 
 - The workflow buttons choice controls which buttons appear on session cards and in the message box.
+- OpenSpec installs its skills into the project, in the `.agents/skills/` folder. Projects set up with an older version keep them in `.pi/skills/`, and those keep working. **Update all projects** moves them to the new folder and leaves your own skills and prompts alone.
+- If a project cannot be updated, its path and the reason appear below the **Update all projects** button.
+- The old `/opsx-*` commands are gone. Type `/skill:openspec-` in the message box to pick a skill instead, for example `/skill:openspec-explore`. The workflow buttons already use the skills.
 - Editing the pipeline config, or pulling a change to it, makes the folder ask for approval again. Nothing runs from a config you have not approved.
 - The defaults suit most projects; change them only if the board feels slow to update or too busy.

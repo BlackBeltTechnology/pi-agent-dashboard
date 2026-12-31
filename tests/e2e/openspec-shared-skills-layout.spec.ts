@@ -12,7 +12,9 @@ import { DASHBOARD_PORT } from "./lifecycle.js";
  * `STALE · missing-skills`. Covers test-plan #F1 (folder pill clears without a
  * server restart), #F2 (session-card controls stay enabled) and #F3 (reverse
  * transition: removing the shared skills brings `skills missing` back — the
- * answer is recomputed per poll, never cached READY).
+ * answer is recomputed per poll, never cached READY). Also covers test-plan #F2
+ * of change `upgrade-openspec-cli-2`: a live session loads the skills a real init
+ * wrote to `.agents/skills/`.
  *
  * Out-of-band mutations (`docker exec`) converge on the next poll tick; the
  * poll interval is dropped to its 5s clamp for the run and restored after.
@@ -98,7 +100,7 @@ async function pinAndExpand(page: Page, cwd: string): Promise<Locator> {
   return card;
 }
 
-/** REST-init a pinned dir (real CLI spawn in-container; writes `.pi/skills`). */
+/** REST-init a pinned dir (real CLI spawn in-container; writes `.agents/skills`). */
 async function initDir(page: Page, cwd: string): Promise<void> {
   const r = await api(page, "/api/openspec/init", postJson({ cwd }));
   expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -153,13 +155,13 @@ async function spawnSessionIn(page: Page, dir: string): Promise<Locator> {
   throw new Error(`spawn in ${dir} never produced a session card (2 attempts)`);
 }
 
-/** Move a freshly-initialised dir from the legacy to the shared layout, observing
+/** Replace a freshly-initialised dir's skills with a bare shared one, observing
  *  each poll-visible state so a later assertion can never be satisfied by the
- *  READY left over from `initDir`: legacy removed → `skills missing`, shared
+ *  READY left over from `initDir`: skills removed → `skills missing`, shared
  *  skill created → READY (no state pill). */
 async function relocateToSharedLayout(page: Page, card: Locator, dir: string): Promise<Locator> {
   const pill = card.getByTestId("folder-openspec-state").first();
-  dsh(`rm -rf ${dir}/.pi`);
+  dsh(`rm -rf ${dir}/.pi ${dir}/.agents`);
   await expect(pill).toHaveText(/skills missing/i, { timeout: 30_000 });
   dsh(`mkdir -p ${dir}/.agents/skills/openspec-explore`);
   await expect(section(page, dir, "")).toBeVisible({ timeout: 30_000 });
@@ -212,7 +214,7 @@ test.describe("openspec readiness — shared .agents/skills layout (#1165)", () 
     restore = await setup(page);
     const card = await pinAndExpand(page, dir);
     await initDir(page, dir);
-    dsh(`rm -rf ${dir}/.pi`);
+    dsh(`rm -rf ${dir}/.pi ${dir}/.agents`);
     const pill = card.getByTestId("folder-openspec-state").first();
     await expect(pill).toHaveText(/skills missing/i, { timeout: 30_000 });
 
@@ -239,6 +241,32 @@ test.describe("openspec readiness — shared .agents/skills layout (#1165)", () 
     await openSessionMenu(page, sessionCard);
     await expect(page.getByTestId("session-menu-group-openspec")).toBeVisible();
     await closeSessionMenu(page);
+  });
+
+  test("upgrade-openspec-cli-2 F2: a live session loads the skills a real init wrote to .agents/skills", async ({ page }) => {
+    test.setTimeout(180_000);
+    const dir = makeDir("live");
+    restore = await setup(page);
+    await pinAndExpand(page, dir);
+    await initDir(page, dir);
+
+    await spawnSessionIn(page, dir);
+
+    interface Commands { origin: string; commands: Array<{ name: string; path?: string }> }
+    let skill: { name: string; path?: string } | undefined;
+    await expect
+      .poll(
+        async () => {
+          const r = await api(page, `/api/pi-resources/commands?cwd=${encodeURIComponent(dir)}`);
+          const data = r.body?.data as Commands | undefined;
+          skill = data?.commands.find((c) => c.name === "skill:openspec-explore");
+          return data?.origin === "live" && skill !== undefined;
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true);
+    expect(skill?.path).toBe(`${dir}/.agents/skills/openspec-explore/SKILL.md`);
+    expect(dsh(`ls -d ${dir}/.pi/skills/openspec-explore 2>/dev/null || echo absent`).trim()).toBe("absent");
   });
 
   test("F3: removing the shared skills brings `skills missing` back on the next poll", async ({ page }) => {

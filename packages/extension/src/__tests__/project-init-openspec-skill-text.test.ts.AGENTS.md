@@ -5,3 +5,5 @@ Text guards over `packages/extension/.pi/skills/project-init/SKILL.md` Steps 3b/
 S131 (Step 6b pipeline offer): offer conditions (coding + `openspec/` + config absent + one opt-in confirm), never in gap-fill / non-coding, declined = no change + skill never writes config, missing package = note not failure, 4-row decision table, placement between Step 6 and 7. See change: add-portable-openspec-pipeline.
 
 Step 6b slice now ends at `## Step 6c` (not `## Step 7`); placement assertion unchanged. See change: codegraph-project-config-wizard.
+
+E5: three skill locations in 3b + 6; command → folder table identical in 3c + 6; `global` disclosed as home write. See change: upgrade-openspec-cli-2.

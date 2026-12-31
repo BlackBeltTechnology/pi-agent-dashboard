@@ -164,7 +164,7 @@ the server's "failed probe = not in a repo":
 | 2 | `openspec.enabled === false`, or the opt-out one-liner printed `match` | `skip` | No prompt, no command. Note OpenSpec is disabled / opted out for this directory. |
 | 3 | Git placement: undetermined, linked worktree, or not the checkout top-level | `skip` | No prompt, no command. Note why. |
 | 4 | `./openspec/` absent AND `offerInitialization === false` | `skip` | No prompt, no command. |
-| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `openspec init --tools pi --force` (exact flags in Step 6), which creates the `openspec/` scaffold and installs the OpenSpec skills for pi." Declined → `skip`. |
+| 5 | `./openspec/` absent | `offer` | `ask_user` (confirm): "Initialize OpenSpec for this project? Runs `openspec init --tools pi --force --scope project`, which creates the `openspec/` scaffold and installs the OpenSpec skills for pi." Name the command of the Step 3c row that applies. Declined → `skip`. |
 | 6 | `./openspec/` present, skills absent from all three places | `repair` | **No question.** Disclosed in the Step 3c preview as a repair; the preview confirmation is the overwrite confirmation. |
 | 7 | Both present | `skip` | No prompt, no command. |
 
@@ -181,7 +181,7 @@ the `offer` (row 4), never the `repair`.
   `<!-- OPENSPEC:START -->` and `<!-- OPENSPEC:END -->` (the marker block);
 - legacy command directories `.claude/commands/openspec`, `.codebuddy/commands/openspec`, `.qoder/commands/openspec`, `.lingma/commands/openspec`, `.crush/commands/openspec`, `.gemini/commands/openspec`, `.cospec/openspec/commands`;
 - files starting with `openspec-` or `opsx-` inside these command-file
-  directories: `.cursor/commands`, `.windsurf/workflows`, `.kilocode/workflows`, `.kiro/prompts`, `.github/prompts`, `.amazonq/prompts`, `.clinerules/workflows`, `.roo/commands`, `.augment/commands`, `.factory/commands`, `.continue/prompts`, `.agent/workflows`, `.iflow/commands`, `.qwen/commands`, `.codex/prompts`, `.opencode/command`, `.junie/commands`.
+  directories: `.cursor/commands`, `.windsurf/workflows`, `.kilocode/workflows`, `.kiro/prompts`, `.github/prompts`, `.amazonq/prompts`, `.clinerules`, `.clinerules/workflows`, `.roo/commands`, `.augment/commands`, `.factory/commands`, `.continue/prompts`, `.agent/workflows`, `.iflow/commands`, `.qwen/commands`, `.codex/prompts`, `.opencode/command`, `.junie/commands`.
 
 ### 3c — Preview + confirm
 

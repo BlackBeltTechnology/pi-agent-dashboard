@@ -14,6 +14,8 @@ pi package add @blackbelt-technology/pi-dashboard-extension
 Also ships the `pi-dashboard`, `browser`, `project-init` and `doctor` skills, plus
 bundled subagent definitions under `agents/`.
 
+Needs Node.js 22.20 or newer.
+
 ## License
 
 MIT — part of [pi-agent-dashboard](https://github.com/BlackBeltTechnology/pi-agent-dashboard).

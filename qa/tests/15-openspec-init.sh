@@ -7,12 +7,13 @@
 #       the stub writes a marker file if it is ever invoked; after a
 #       successful init the marker is absent and the REAL skills exist.
 # X12 — end-to-end skills chain: init via the endpoint writes
-#       `.pi/skills/openspec-explore/SKILL.md` AND `.pi/prompts/opsx-*.md`,
-#       proving `--tools pi` survived argv construction (omitting it
-#       reproduces the dead-buttons defect), and the cwd's update status
-#       converges to `up-to-date` (signature recorded on init).
+#       `.agents/skills/openspec-explore/SKILL.md`, proving `--tools pi`
+#       survived argv construction (omitting it reproduces the dead-buttons
+#       defect), leaves the user's `~/.agents/skills` as it was, and the cwd's
+#       update status converges to `up-to-date` (signature recorded on init).
 #
-# See change: add-openspec-init-affordances (test-plan X8, X12).
+# See changes: add-openspec-init-affordances (test-plan X8, X12),
+# upgrade-openspec-cli-2.
 set -euo pipefail
 
 echo "=== Test: openspec init endpoint (X8 + X12) ==="
@@ -81,6 +82,10 @@ if [ $ELAPSED -ge 30 ]; then
 fi
 
 
+# The real $HOME is used, so compare its global skills before and after.
+home_skills() { ls -lR "$HOME/.agents/skills" 2>/dev/null || echo absent; }
+HOME_SKILLS_BEFORE="$(home_skills)"
+
 # ── POST /api/openspec/init ──────────────────────────────────────────────────
 HTTP_CODE="$(curl -s -o "$WORK/init-resp.json" -w '%{http_code}' \
   -X POST "$BASE/api/openspec/init" \
@@ -99,14 +104,15 @@ if [ -f "$STUB_MARKER" ]; then
   exit 1
 fi
 
-# X12: `--tools pi` survived — the REAL CLI wrote skills + prompts.
-if [ ! -f "$TARGET/.pi/skills/openspec-explore/SKILL.md" ]; then
-  echo "FAIL: .pi/skills/openspec-explore/SKILL.md missing after init (--tools pi lost?)"
-  ls -la "$TARGET/.pi" 2>/dev/null || true
+# X12: `--tools pi` survived — the REAL CLI wrote the skills into the project…
+if [ ! -f "$TARGET/.agents/skills/openspec-explore/SKILL.md" ]; then
+  echo "FAIL: .agents/skills/openspec-explore/SKILL.md missing after init (--tools pi lost?)"
+  ls -laR "$TARGET/.agents" "$TARGET/.pi" 2>/dev/null || true
   exit 1
 fi
-if ! ls "$TARGET"/.pi/prompts/opsx-*.md >/dev/null 2>&1; then
-  echo "FAIL: .pi/prompts/opsx-*.md missing after init (--tools pi lost?)"
+# …and not into the user's home.
+if [ "$(home_skills)" != "$HOME_SKILLS_BEFORE" ]; then
+  echo "FAIL: init changed $HOME/.agents/skills (--scope project lost?)"
   exit 1
 fi
 # …and the project side of init exists too.

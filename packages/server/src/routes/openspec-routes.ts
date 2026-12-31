@@ -99,7 +99,7 @@ const WORKFLOW_SCHEMA_ACTIONS: ReadonlySet<string> = new Set<WorkflowSchemaActio
 // prompting — so `<cwd>/openspec/` presence alone misses legacy projects
 // (AGENTS.md markers + .claude/commands/openspec/, no openspec/ dir) that
 // would be destructively edited on a plain Initialize. Markers + path list
-// mirror @fission-ai/openspec@1.14.3 dist/core/legacy-cleanup.js; version
+// mirror @fission-ai/openspec@2.5.0 dist/core/legacy-cleanup.js; version
 // drift degrades to fewer confirmations, never to a wrong refusal. See
 // change: add-openspec-init-affordances (review round 1).
 export const LEGACY_CONFIG_FILES = [
@@ -115,7 +115,7 @@ export const LEGACY_COMMAND_DIRS = [
 ];
 /**
  * Filename prefixes that mark a file in a file-dir as legacy. Default is both; CoStrict's
- * adapter writes LIVE `opsx-*.md` into its directory, and 1.14.3 only cleans `openspec-*.md`
+ * adapter writes LIVE `opsx-*.md` into its directory, and the CLI only cleans `openspec-*.md`
  * there, so an `opsx-` file alone must not force an overwrite confirmation.
  */
 const LEGACY_FILE_PREFIXES: Record<string, string[]> = {
@@ -130,9 +130,11 @@ export const LEGACY_COMMAND_FILE_DIRS = [
   // opencode + junie are the only `opsx-*` producers — without these two
   // entries the opsx- prefix check below is dead code (review round 2).
   ".opencode/command", ".junie/commands",
-  // 1.14.3 scopes CoStrict cleanup to `openspec-*.md` files (a directory entry
+  // The CLI scopes CoStrict cleanup to `openspec-*.md` files (a directory entry
   // would delete the live `opsx-*.md` commands), so it is a file dir here too.
   ".cospec/openspec/commands",
+  // Cline before OpenSpec 0.15: `openspec-*.md` one level above `workflows/`.
+  ".clinerules",
 ];
 
 /** `realpathSync.native(cwd)`, or `cwd` itself when it does not resolve (lock key only). */

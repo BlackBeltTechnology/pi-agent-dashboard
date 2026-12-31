@@ -23,3 +23,5 @@ card keeps its OpenSpec controls enabled, and removing the shared skills brings
   specs (repo convention: self-contained specs).
 - F2 spawns a real session (`spawnSessionIn`); ids shut down in afterEach.
 - Tests are NOT `fixme`d (the init-affordances specs are quarantined, #683).
+
+`upgrade-openspec-cli-2 F2`: real init → live session lists `skill:openspec-explore` from `.agents/skills/`. Missing skills simulated by deleting `.pi` AND `.agents`. See change: upgrade-openspec-cli-2.
