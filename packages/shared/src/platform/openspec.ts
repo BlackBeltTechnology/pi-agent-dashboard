@@ -110,28 +110,43 @@ export const OPENSPEC_UPDATE: Recipe<WithCwd, string> = {
 };
 
 /**
- * `openspec init <cwd> --tools pi --force` — the exact argv the init endpoint
- * runs. Pinned against `@fission-ai/openspec@1.14.3`, whose `init` registers
- * `--tools`, `--force`, `--profile`, `--language`, `--no-animation`,
- * `--copilot-cloud` and `--no-copilot-cloud` (1.6.0 had only the first three;
- * commander is strict, so an unregistered flag is an error). `--profile` is
- * deliberately absent — the CLI validates it to `core|custom` only, while the
- * dashboard's profile may be the alias `expanded`; the endpoint heals the
- * global config instead and lets init read it. `--tools pi` is what writes
- * `.pi/skills/openspec-*` + `.pi/prompts/opsx-*.md`; omitting it reproduces
- * the dead-buttons defect. Argv is an array, never a shell string.
+ * Where `openspec init` writes the generated `openspec-*` skills:
+ *  - `project`: `<cwd>/.agents/skills/` (CLI with `--scope`, 2.1 and newer);
+ *  - `global`: `~/.agents/skills/`, for a project whose config sets
+ *    `skillsScope: global`. No `--force`: it would discard the user's edits to
+ *    skills shared by all projects, so the CLI refuses instead;
+ *  - `unscoped`: `<cwd>/.pi/skills/`, for a CLI without `--scope` (commander is
+ *    strict, so an unregistered flag is an error).
+ * Never run a CLI that has `--scope` without it: it then writes to the user's
+ * home. See change: upgrade-openspec-cli-2 (D1).
+ */
+export type OpenSpecInitSkills = "project" | "global" | "unscoped";
+
+const INIT_SKILL_FLAGS: Record<OpenSpecInitSkills, readonly string[]> = {
+  project: ["--force", "--scope", "project"],
+  global: [],
+  unscoped: ["--force"],
+};
+
+/**
+ * `openspec init <cwd> --tools pi …` — the exact argv the init endpoint runs.
+ * `--profile` is deliberately absent — the CLI validates it to `core|custom`
+ * only, while the dashboard's profile may be the alias `expanded`; the endpoint
+ * heals the global config instead and lets init read it. `--tools pi` is what
+ * writes the skills; omitting it reproduces the dead-buttons defect. Argv is an
+ * array, never a shell string.
  * See change: add-openspec-init-affordances.
  */
-export const OPENSPEC_INIT: Recipe<WithCwd, string> = {
-  argv: (input) => ["openspec", "init", input.cwd, "--tools", "pi", "--force"],
+export const OPENSPEC_INIT: Recipe<WithCwd & { skills: OpenSpecInitSkills }, string> = {
+  argv: ({ cwd, skills }) => ["openspec", "init", cwd, "--tools", "pi", ...INIT_SKILL_FLAGS[skills]],
   parse: (out) => out,
   timeout: OPENSPEC_INIT_TIMEOUT,
 };
 
 /**
  * `openspec init --help` — support probe. The endpoint runs it once per
- * process and refuses to spawn init when the resolved CLI does not register
- * `--tools`. See change: add-openspec-init-affordances.
+ * process, refuses to spawn init when the resolved CLI does not register
+ * `--tools`, and passes `--scope` only when it is registered. See change: add-openspec-init-affordances.
  */
 export const OPENSPEC_INIT_HELP: Recipe<WithCwd, string> = {
   argv: () => ["openspec", "init", "--help"],
@@ -241,11 +256,11 @@ export async function configListOrAsync(
 }
 
 /**
- * Run `openspec init <cwd> --tools pi --force` (60s-bounded). Binary resolves
+ * Run `openspec init <cwd> --tools pi …` (60s-bounded). Binary resolves
  * through the tool-registry — never a bare `openspec` from PATH. See change:
  * add-openspec-init-affordances.
  */
-export function initAsync(input: WithCwd): Promise<Result<string>> {
+export function initAsync(input: WithCwd & { skills: OpenSpecInitSkills }): Promise<Result<string>> {
   return runAsync(OPENSPEC_INIT, input, { cwd: input.cwd });
 }
 

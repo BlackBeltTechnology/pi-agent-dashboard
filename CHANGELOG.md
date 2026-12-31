@@ -16,6 +16,9 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.
+- **Breaking: the `/opsx-*` commands are gone** (upgrade-openspec-cli-2). OpenSpec 2 no longer generates them, and **Update** removes them. Use the skills instead, for example `/skill:openspec-explore`. The dashboard's buttons already do.
+- **The standalone extension needs Node 22.20 or newer** (was 22.19; upgrade-openspec-cli-2). The desktop app and the server are not affected.
 - **Lighter reconnects** (negotiate-bridge-replay): after a short disconnect, an idle session with nothing new since it last connected no longer sends its whole history again. Update the server and the bridge extension together to benefit; mixed versions behave as before.
 - **The View menu is regrouped** (keep-last-tool-call-open): seven headings with a `?` that explains the short labels, an even three-column grid, and pickers for tool groups and notifications. In Settings, Chat, "Start tool groups folded" became the **Tool groups** choice (Auto / Keep last open / Folded); a stored choice is kept.
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
@@ -30,6 +33,14 @@ see [`docs/release-process.md`](docs/release-process.md).
 ### Fixed
 
 - **`/compact` reports its result** (#1463): the row ends as completed or failed, with pi's reason such as `Already compacted`, instead of staying "in progress". After any compaction the context size is no longer the old one; it is unknown until the next reply.
+- **OpenSpec skills installed for your whole user account count** (upgrade-openspec-cli-2): a project no longer shows "skills missing" when `~/.agents/skills/` has the OpenSpec skills. Skill files in `.agents/skills/` also open from the Resources view, and session cards show their OpenSpec phase.
+- **A failed OpenSpec update says why** (upgrade-openspec-cli-2): the message of the OpenSpec CLI is shown, also for each failed project after **Update all projects**.
+- Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
+- Answers and questions in the `/btw` side thread render Markdown, code, formulas and file links like the main chat (#1446).
+- Deleting a role preset asks for confirmation first (#1238).
+- The chat no longer shows empty cards for extension entries without content (#1232).
+- Links inside a previewed PDF open in a new tab, and the pdf.js worker is served pre-compressed (#1454).
+- The "How MCP configuration works" link in the MCP settings works again (#1214).
 - **Missing messages after a dropped connection** (repair-incomplete-replay): when a connection was lost while a session was sending its history, the dashboard could keep the partial history. The next reconnect now replaces it.
 - **View menu settings now reach tool groups** (keep-last-tool-call-open). A session's folded override was ignored by tool groups, and its tool-type and result overrides were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
 - The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).

@@ -5,3 +5,5 @@ REST routes: openspec-archive, pi-resources (cwd optional → falls back to `pro
 ## add-welcome-tutorial
 
 - `isOptedOut` is true for the welcome dir (request + canonical spelling) without any `optOutDirectories` entry → init routes answer `400 opted_out`. See change: add-welcome-tutorial.
+
+Init flags: `initSkillsFor(cwd, cliHasScope)` → `project` / `global` (config `skillsScope: global`; invalid YAML = unset) / `unscoped` (CLI without `--scope`). Failed update result carries CLI stderr. `GET /api/pi-resource-file` also serves `.agents/skills/` of known cwds + home: real path must stay inside the folder, read bound via `decidedReal`. `LEGACY_COMMAND_FILE_DIRS` gains `.clinerules`. See change: upgrade-openspec-cli-2.

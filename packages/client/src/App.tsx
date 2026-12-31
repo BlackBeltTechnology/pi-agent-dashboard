@@ -2625,6 +2625,7 @@ export default function App() {
     sessionId: liveSelectedId,
     capable: (liveSelectedId ? sessions.get(liveSelectedId)?.capabilities?.btw : undefined) === 1,
     state: liveSelectedId ? sessionStates.get(liveSelectedId)?.btw : undefined,
+    toolContext,
     send,
     openLane: dockAccordion.openLane,
     setOpenLane: dockAccordion.setOpenLane,

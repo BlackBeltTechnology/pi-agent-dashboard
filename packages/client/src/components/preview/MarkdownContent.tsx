@@ -24,6 +24,7 @@ import { useThemeContext } from "../settings/ThemeProvider.js";
 import { WebLinkBody, webLinkClass } from "../tool-renderers/link-pill.js";
 import type { ToolContext } from "../tool-renderers/types.js";
 import { UrlLink } from "../tool-renderers/UrlLink.js";
+import { DocumentFileLinkContext } from "./document-file-link.js";
 import { extractFrontmatter, FrontmatterProperties } from "./FrontmatterProperties.js";
 import { ImageLightbox } from "./ImageLightbox.js";
 import { isExternalHref } from "./is-external-href.js";
@@ -69,6 +70,8 @@ interface Props {
    * See change: add-preview-apply-fix-to-file.
    */
   mermaidSource?: MermaidSourceInfo | null;
+  /** File previews in an editor pane: the pane's session, so relative links open in that pane (#1246). */
+  paneSessionId?: string;
   /**
    * The content is a complete on-disk file, not a stream. Every mermaid fence is then
    * complete by definition (M1: an EOF-unclosed or `~~~` fence renders instead of
@@ -259,6 +262,8 @@ type MarkdownRenderContextValue = {
   /** On-disk file: every mermaid fence is complete (skips the streaming gate). */
   staticSource: boolean;
   toolContext?: ToolContext;
+  /** Session whose editor pane shows this document; its relative links open there. */
+  paneSessionId?: string;
   syntaxStyle: ReturnType<typeof getSyntaxTheme>;
   /** Plain-click routing of a web link into the editor pane (`useWebLinkOpen`). */
   onWebClick: (event: React.MouseEvent, href: string) => void;
@@ -592,15 +597,34 @@ function classifyWebAnchor(href: string, children: React.ReactNode, inTranscript
 }
 
 /**
+ * Render a relative href as a file link; `null` when it is not one, or without a base or renderer.
+ * A file preview has no tool context: its links use the injected renderer (#1246).
+ */
+function useRelativeFileLink(): (href: string, children: React.ReactNode) => React.ReactNode {
+  const { toolContext, paneSessionId } = useMarkdownRenderContext();
+  const documentFileLink = React.useContext(DocumentFileLinkContext);
+  const imageBase = useImageBase();
+  return (href, children) => {
+    const context = toolContext ?? (imageBase ? { cwd: imageBase.cwd, sessionId: paneSessionId } : undefined);
+    const render = toolContext ? toolContext.fileLink : documentFileLink;
+    const base = imageBase ?? (context?.cwd ? { cwd: context.cwd, dir: "" } : null);
+    if (!context || !render || !base) return null;
+    const mention = resolveRelativeMention(href, base);
+    return mention && render({ ...mention, context, children });
+  };
+}
+
+/**
  * Anchor renderer (rich-chat-links D7):
  *  - a relative href with a known base (`ImageBase` in a file preview, else the transcript `ToolContext.cwd`) and a
- *    `context.fileLink` renders as a file link that keeps the author's text;
+ *    `context.fileLink` renders as a file link that keeps the author's text; a file preview without a tool context
+ *    uses the renderer of `DocumentFileLinkContext` (#1246);
  *  - an http(s) href gets the provider icon in the transcript (short label only for an autolink) and the web hook;
  *  - everything else (`#…`, `/…`, `//…`, other schemes) is the plain anchor as before.
  */
 function MarkdownAnchor({ node: _node, href, children, ...props }: React.ComponentPropsWithoutRef<"a"> & MarkdownNodeProps) {
-  const { onWebClick, toolContext } = useMarkdownRenderContext();
-  const imageBase = useImageBase();
+  const { onWebClick } = useMarkdownRenderContext();
+  const relativeFileLink = useRelativeFileLink();
   const inTranscript = useInTranscript();
   // `safeUrlTransform` blanks a dropped scheme to "": an `<a href="">` would
   // reload the dashboard, so render an inert, unstyled anchor instead.
@@ -608,12 +632,8 @@ function MarkdownAnchor({ node: _node, href, children, ...props }: React.Compone
   if (!href) {
     return <a {...props}>{children}</a>;
   }
-  const renderFileLink = toolContext?.fileLink;
-  const base = imageBase ?? (toolContext?.cwd ? { cwd: toolContext.cwd, dir: "" } : null);
-  const mention = renderFileLink && base ? resolveRelativeMention(href, base) : null;
-  if (renderFileLink && toolContext && mention) {
-    return <>{renderFileLink({ path: mention.path, line: mention.line, absolute: mention.absolute, context: toolContext, children })}</>;
-  }
+  const fileLink = relativeFileLink(href, children);
+  if (fileLink) return <>{fileLink}</>;
   const external = isExternalHref(href);
   const { rich, autolink } = classifyWebAnchor(href, children, inTranscript);
   return (
@@ -665,7 +685,7 @@ const REHYPE_PLUGINS_NO_MATH: NonNullable<Options["rehypePlugins"]> = [
   stripReactRefAttributes,
 ];
 
-export const MarkdownContent = React.memo(function MarkdownContent({ content, context, frontmatter = "hide", imageBase, mermaidSource = null, staticSource = false }: Props) {
+export const MarkdownContent = React.memo(function MarkdownContent({ content, context, frontmatter = "hide", imageBase, mermaidSource = null, paneSessionId, staticSource = false }: Props) {
   // Markup repair (file previews only): memoized on content; "view original" shows the
   // unrepaired text (the M1 completeness gate stays on — it is not a repair).
   const markupRepair = useMemo(() => (staticSource ? repairMarkdown(content) : null), [staticSource, content]);
@@ -720,8 +740,8 @@ export const MarkdownContent = React.memo(function MarkdownContent({ content, co
   // being re-created per render, so an unchanged markdown tree keeps its DOM
   // node identity — and any Selection anchored in it — across re-renders.
   const markdownRenderContext = useMemo(
-    () => ({ content: processedContent, staticSource, toolContext: context, syntaxStyle, onWebClick }),
-    [processedContent, staticSource, context, syntaxStyle, onWebClick],
+    () => ({ content: processedContent, staticSource, toolContext: context, paneSessionId, syntaxStyle, onWebClick }),
+    [processedContent, staticSource, context, paneSessionId, syntaxStyle, onWebClick],
   );
 
   return (

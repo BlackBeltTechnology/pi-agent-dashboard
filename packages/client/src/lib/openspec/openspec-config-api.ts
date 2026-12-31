@@ -63,7 +63,7 @@ function notifyOpenSpecConfigChanged(): void {
 
 // ── add-openspec-profile-settings ─────────────────────────────────────
 
-/** Per-cwd staleness of generated /opsx: skill files vs the current profile. */
+/** Per-cwd staleness of generated `openspec-*` skill files vs the current profile. */
 type OpenSpecUpdateStatus = "up-to-date" | "needs-update" | "unknown";
 export interface CwdUpdateStatus { cwd: string; status: OpenSpecUpdateStatus; }
 export interface CwdUpdateResult { cwd: string; success: boolean; error?: string; }
@@ -129,7 +129,7 @@ export interface OpenSpecInitResult {
 }
 
 /**
- * Run `openspec init <cwd> --tools pi --force` server-side. `confirm: true`
+ * Run `openspec init <cwd> --tools pi …` server-side. `confirm: true`
  * is required by the server when `<cwd>/openspec/` already exists (the
  * endpoint performs its own legacy-artifact detection and refuses without
  * it — D5 guard 3).

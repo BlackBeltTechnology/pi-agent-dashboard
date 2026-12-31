@@ -16,15 +16,13 @@ import { DenialNotice } from "./DenialNotice.js";
 import { classifyResponse, type DenialFailure } from "./denial-fetch.js";
 import { AsciiDocPreview, DiagramPreview, DocxPreview, EmlPreview, PptxPreview, SpreadsheetPreview } from "./lazy-previewers.js";
 import { MarkdownContent } from "./MarkdownContent.js";
-import { dirname } from "./resolve-local-image-src.js";
+import { documentBase } from "./resolve-local-image-src.js";
 import { isSameOriginApiBase, useBlobImage } from "./use-blob-image.js";
 
 /** DOM id of the scroll target line inside the highlighted code view. */
 const TARGET_LINE_ID = "file-preview-target-line";
 
 const BACKDROP_ID = "file-preview-backdrop";
-
-const absOf = (cwd: string, rel: string): string => (rel ? `${cwd}/${rel}` : cwd);
 
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"]);
 const MD_EXTS = new Set(["md", "mdx"]);
@@ -193,7 +191,7 @@ function FilePreviewOverlayBody({ cwd, path, line, onClose }: Omit<Props, "prove
   // See change: fix-stacked-escape-closes-layers.
   useEscapeDismiss(true, onClose);
   // Stable identity keeps MarkdownContent's React.memo guard effective. See change: fix-markdown-remount-storm (D3).
-  const imageBase = useMemo(() => ({ cwd, dir: absOf(cwd, dirname(path)) }), [cwd, path]);
+  const imageBase = useMemo(() => documentBase(cwd, path), [cwd, path]);
   // On-disk identity for "Apply fix to file" (null unless cwd is a live session cwd).
   const mermaidSource = useMermaidSource({ cwd, path, kind: "md", reload });
 

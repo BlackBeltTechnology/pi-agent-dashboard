@@ -37,3 +37,5 @@ Row summary (formerly inline in `tests/e2e/AGENTS.md`): L3 folder-section slice 
 Adds F10 (test-plan #F10, real CLI): Settings → OpenSpec → Enable pi-spec-driven writes `openspec/schemas/pi-spec-driven/` + config, pins file-less changes, section shows current. See change: add-pi-spec-driven-schema.
 
 Summary (moved from directory AGENTS.md row): L3 folder-section slice.
+
+Missing skills simulated by deleting `.pi` AND `.agents`. See change: upgrade-openspec-cli-2.

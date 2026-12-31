@@ -55,7 +55,7 @@ describe("checkOpenspecFloorConsistency (T-S1)", () => {
 
 /**
  * test-plan #E16 (refresh-electron-bundled-components): the exact openspec pin
- * moves with the single-source version. `1.14.3` passes the release gate; a
+ * moves with the single-source version. `2.5.0` passes the release gate; a
  * leftover `1.11.0` declaration is reported as a `Stale pin`.
  *
  * Fixture repo: every file the gates read is copied from the real tree, then
@@ -95,9 +95,9 @@ function fixtureWithOpenspec(version) {
   return root;
 }
 
-describe("openspec exact pin is 1.14.3 (E16)", () => {
-  it("passes with server + extension declaring 1.14.3", () => {
-    const failures = collectFailures({ repoRoot: fixtureWithOpenspec("1.14.3") });
+describe("openspec exact pin is 2.5.0 (E16)", () => {
+  it("passes with server + extension declaring 2.5.0", () => {
+    const failures = collectFailures({ repoRoot: fixtureWithOpenspec("2.5.0") });
     expect(failures.filter((f) => f.includes("@fission-ai/openspec"))).toEqual([]);
   });
 
@@ -127,12 +127,12 @@ describe("satisfiesMinVersion — prerelease floors", () => {
     expect(satisfiesMinVersion("^1.2.0", "1.2.0-beta.15")).toBe(true);
   });
   it("keeps the loose substring semantics for a plain floor", () => {
-    expect(satisfiesMinVersion("1.14.3", "1.14.3")).toBe(true);
-    expect(satisfiesMinVersion("^1.14.3", "1.14.3")).toBe(true);
-    expect(satisfiesMinVersion("1.11.0", "1.14.3")).toBe(false);
+    expect(satisfiesMinVersion("2.5.0", "2.5.0")).toBe(true);
+    expect(satisfiesMinVersion("^2.5.0", "2.5.0")).toBe(true);
+    expect(satisfiesMinVersion("1.11.0", "2.5.0")).toBe(false);
   });
   it("collectFailures reports the former node-pty beta.13 as a Stale pin", () => {
-    const root = fixtureWithOpenspec("1.14.3");
+    const root = fixtureWithOpenspec("2.5.0");
     const serverPath = path.join(root, "packages/server/package.json");
     const pkg = JSON.parse(fs.readFileSync(serverPath, "utf-8"));
     pkg.dependencies["node-pty"] = "1.2.0-beta.13";

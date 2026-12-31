@@ -254,19 +254,22 @@ describe("row enable toggle (test-plan E28)", () => {
     const gate = new Promise((resolve) => {
       releaseWrite = resolve;
     });
+    let enabled = true;
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: test fetch router, one branch per route
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
       const method = init?.method ?? "GET";
       if (method === "GET" && u.includes("/effective")) {
         return jsonOk(
-          view({ servers: [server("srv", { command: "/bin/s" })] }),
+          // A refetch after the write must see it, or it flips the switch back.
+          view({ servers: [server("srv", { command: "/bin/s", enabled })] }),
         );
       }
       if (method === "GET" && u.includes("/live")) return jsonOk(LIVE_OK);
       if (method === "GET" && u.includes("/schema")) return jsonOk({});
       if (method === "PUT" && u.includes("/enabled")) {
         await gate;
+        enabled = false;
         return jsonOk({ ok: true, action: "written" });
       }
       throw new Error(`unexpected request: ${method} ${u}`);
@@ -353,7 +356,10 @@ describe("one primary Add server per state (test-plan #E20)", () => {
     const { container } = render(<McpSettings />);
     const add = await screen.findByTestId("mcp-empty-add");
     expect(screen.queryByTestId("mcp-add-server")).toBeNull();
-    expect(screen.getByTestId("mcp-docs-link")).toBeTruthy();
+    // The pi repo keeps its docs under `packages/coding-agent`; the root path is a 404 (#1214).
+    expect(screen.getByTestId("mcp-docs-link").getAttribute("href")).toBe(
+      "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/mcp.md",
+    );
     expect(primaryButtons(container)).toEqual([add]);
   });
 

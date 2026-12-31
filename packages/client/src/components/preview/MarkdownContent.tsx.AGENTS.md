@@ -19,3 +19,5 @@ Markup repair: optional `staticSource?: boolean` (default false = chat/streaming
 Anchor `href` (already `safeUrlTransform`ed) carries a `client-sinks: allow` annotation. See change: harden-client-sinks.
 
 `useWebLinkOpen(context)` (renamed from `useLoopbackLinkOpen`) feeds the render context's `onWebClick`. `MarkdownAnchor` (D7 href table): relative href + `context.fileLink` + base (`ImageBase` in a file preview, else `context.cwd`) → `resolveRelativeMention` → `context.fileLink` keeping the authored text; `#…`, `/…`, `//…`, non-http schemes, no base → pre-change anchor; http(s) in the transcript (`useInTranscript`) → `LinkIconSlot` provider icon, short label + `data-copy-text` + `title`/`aria-description` only for an autolink. Previews (`MarkdownViewer`/`MarkdownPreview`/`FilePreviewOverlay`) pass no `context`, so their relative-link routing is inert until they supply one. See change: rich-chat-links (D7).
+
+File previews (`imageBase`, no tool context) render relative links through `DocumentFileLinkContext`; `paneSessionId` opens them in that session's pane, else the preview overlay. Plain-text paths in a document stay text. (#1246)

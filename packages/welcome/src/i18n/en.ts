@@ -187,7 +187,7 @@ export const en = {
   "init.q.openspec.title": "Initialize OpenSpec?",
   "init.q.openspec.when": "only for `coding`, only when `openspec/` is missing and OpenSpec is not disabled or opted out for the folder. If `openspec/` exists but is not wired into pi, it is repaired without a question and listed in the preview.",
   "init.q.openspec.body": "OpenSpec is the dashboard's change-planning workflow: proposals, specs and tasks.",
-  "init.q.openspec.writes": "runs `openspec init --tools pi --force`: creates `./openspec/` and the generated `openspec-*` skills under `./.pi/skills/`. Legacy OpenSpec files may be removed and the OpenSpec CLI may migrate its global config in `~/.config/openspec`; the preview names them.",
+  "init.q.openspec.writes": "runs `openspec init --tools pi --force --scope project`: creates `./openspec/` and the generated `openspec-*` skills under `./.agents/skills/`. Legacy OpenSpec files may be removed and the OpenSpec CLI may migrate its global config in `~/.config/openspec`; the preview names them.",
   "init.q.preview.title": "Write these files?",
   "init.q.preview.when": "always, after the questions above.",
   "init.q.preview.body": "The preview lists every planned write. Nothing is written before you confirm.",

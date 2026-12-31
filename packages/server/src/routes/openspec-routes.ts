@@ -24,6 +24,7 @@ import {
   configListOrAsync,
   configProfile,
   EXPANDED_WORKFLOWS,
+  type OpenSpecInitSkills,
   openSpecConfigFilePath,
   initAsync as openspecInitAsync,
   initHelpAsync as openspecInitHelpAsync,
@@ -39,6 +40,7 @@ import type { ApiResponse, OpenSpecConfig } from "@blackbelt-technology/pi-dashb
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { type DirectoryService, hasOpenSpecRoot } from "../directory-service.js";
 import { DashboardStateRefused, dashboardStateRefuses, readFileStateChecked } from "../lib/dashboard-state-guard.js";
+import { safeRealpath, within } from "../lib/path-containment.js";
 import {
   admitRouteCwd,
   listKnownFolderCwds,
@@ -66,6 +68,7 @@ import {
   type WorkflowSchemaStamp,
   writeGuard,
 } from "../openspec/workflow-schema.js";
+import { readConfigFile } from "../openspec/workflow-schema-status.js";
 import type { PreferencesStore } from "../persistence/preferences-store.js";
 import { type FolderCommandsResult, resolveFolderCommands } from "../pi/folder-commands.js";
 import { isWithinFolder, joinSkillProvenance, type SkillReporter, sessionCommandRegistry } from "../pi/session-skill-registry.js";
@@ -96,7 +99,7 @@ const WORKFLOW_SCHEMA_ACTIONS: ReadonlySet<string> = new Set<WorkflowSchemaActio
 // prompting — so `<cwd>/openspec/` presence alone misses legacy projects
 // (AGENTS.md markers + .claude/commands/openspec/, no openspec/ dir) that
 // would be destructively edited on a plain Initialize. Markers + path list
-// mirror @fission-ai/openspec@1.14.3 dist/core/legacy-cleanup.js; version
+// mirror @fission-ai/openspec@2.5.0 dist/core/legacy-cleanup.js; version
 // drift degrades to fewer confirmations, never to a wrong refusal. See
 // change: add-openspec-init-affordances (review round 1).
 export const LEGACY_CONFIG_FILES = [
@@ -112,7 +115,7 @@ export const LEGACY_COMMAND_DIRS = [
 ];
 /**
  * Filename prefixes that mark a file in a file-dir as legacy. Default is both; CoStrict's
- * adapter writes LIVE `opsx-*.md` into its directory, and 1.14.3 only cleans `openspec-*.md`
+ * adapter writes LIVE `opsx-*.md` into its directory, and the CLI only cleans `openspec-*.md`
  * there, so an `opsx-` file alone must not force an overwrite confirmation.
  */
 const LEGACY_FILE_PREFIXES: Record<string, string[]> = {
@@ -127,9 +130,11 @@ export const LEGACY_COMMAND_FILE_DIRS = [
   // opencode + junie are the only `opsx-*` producers — without these two
   // entries the opsx- prefix check below is dead code (review round 2).
   ".opencode/command", ".junie/commands",
-  // 1.14.3 scopes CoStrict cleanup to `openspec-*.md` files (a directory entry
+  // The CLI scopes CoStrict cleanup to `openspec-*.md` files (a directory entry
   // would delete the live `opsx-*.md` commands), so it is a file dir here too.
   ".cospec/openspec/commands",
+  // Cline before OpenSpec 0.15: `openspec-*.md` one level above `workflows/`.
+  ".clinerules",
 ];
 
 /** `realpathSync.native(cwd)`, or `cwd` itself when it does not resolve (lock key only). */
@@ -482,15 +487,19 @@ export function registerOpenSpecRoutes(
           preferencesStore.setOpenSpecUpdateSignature(cwd, sig);
           results.push({ cwd, success: true });
         } else {
-          results.push({ cwd, success: false, error: "openspec update failed" });
+          // The CLI's own message says what to do (e.g. edited global skills).
+          // See change: upgrade-openspec-cli-2 (D9).
+          const stderr = "stderr" in res.error ? res.error.stderr?.trim() : "";
+          results.push({ cwd, success: false, error: stderr || "openspec update failed" });
         }
       }
       return { success: true, data: { results } } satisfies ApiResponse;
     },
   );
 
-  // POST /api/openspec/init — run `openspec init <cwd> --tools pi --force`.
-  // See change: add-openspec-init-affordances.
+  // POST /api/openspec/init — run `openspec init <cwd> --tools pi …`; the
+  // remaining flags follow from the CLI and the project's `skillsScope`.
+  // See changes: add-openspec-init-affordances, upgrade-openspec-cli-2 (D1).
   //
   // Validation uses the UN-filtered known-directory set: `knownCwds()` filters
   // to hasOpenSpecRoot (initialized projects only) and so excludes exactly
@@ -502,11 +511,20 @@ export function registerOpenSpecRoutes(
     return [...set].filter((cwd) => path.join(cwd, "openspec") !== GLOBAL_OPENSPEC_DIR);
   }
 
-  // Process-lifetime cache of the `init --help` support probe (X6: two init
-  // requests probe once). Undefined until the first probe. Only SUCCESS is
+  // Cache of the `init --help` support probe (X6: two init requests probe
+  // once), for one resolved CLI: a tool override can switch to a CLI without
+  // `--scope` while the server runs. Undefined until the first probe. Only SUCCESS is
   // memoized — a transient probe failure must not brick init until restart
   // (review round 1). See change: add-openspec-init-affordances.
-  let initSupportProbe: Promise<boolean> | undefined;
+  let initSupportProbe: { cli: string | null; support: Promise<{ tools: boolean; scope: boolean }> } | undefined;
+
+  /** Skill target for this init: never the user's home unless the project's config asks for it. */
+  async function initSkillsFor(cwd: string, cliHasScope: boolean): Promise<OpenSpecInitSkills> {
+    if (!cliHasScope) return "unscoped";
+    // An unreadable config counts as "no skillsScope", as the CLI treats it.
+    const config = await readConfigFile(cwd).catch(() => null);
+    return config?.doc.get("skillsScope") === "global" ? "global" : "project";
+  }
 
   async function hasLegacyOpenSpecArtifacts(cwd: string): Promise<boolean> {
     for (const f of LEGACY_CONFIG_FILES) {
@@ -878,21 +896,24 @@ export function registerOpenSpecRoutes(
       // CLI support probe: refuse BEFORE spawning a CLI whose init does not
       // register --tools (commander is strict — the invocation would fail
       // anyway, but the refusal can name the resolved binary).
-      initSupportProbe ??= openspecInitHelpAsync().then(
-        (r) => {
-          if (r.ok) return r.value.includes("--tools");
-          // Failure is NOT memoized: a transient probe failure (CLI briefly
-          // unavailable) must not brick init until restart (review round 1).
+      const resolved = getDefaultRegistry().resolve("openspec");
+      if (initSupportProbe?.cli !== resolved.path) {
+        // Failure is NOT memoized: a transient probe failure (CLI briefly
+        // unavailable) must not brick init until restart (review round 1).
+        const failed = () => {
           initSupportProbe = undefined;
-          return false;
-        },
-        () => {
-          initSupportProbe = undefined;
-          return false;
-        },
-      );
-      if (!(await initSupportProbe)) {
-        const resolved = getDefaultRegistry().resolve("openspec");
+          return { tools: false, scope: false };
+        };
+        initSupportProbe = {
+          cli: resolved.path,
+          support: openspecInitHelpAsync().then(
+            (r) => (r.ok ? { tools: r.value.includes("--tools"), scope: r.value.includes("--scope") } : failed()),
+            failed,
+          ),
+        };
+      }
+      const cliSupport = await initSupportProbe.support;
+      if (!cliSupport.tools) {
         reply.code(400);
         return {
           success: false,
@@ -917,7 +938,7 @@ export function registerOpenSpecRoutes(
         // fix-openspec-expanded-profile-update.
         await healExpandedProfileConfig(cwd);
 
-        const res = await openspecInitAsync({ cwd });
+        const res = await openspecInitAsync({ cwd, skills: await initSkillsFor(cwd, cliSupport.scope) });
         if (!res.ok) {
           const err = res.error;
           const partialStderr = err.kind === "exit" || err.kind === "timeout"
@@ -1133,7 +1154,21 @@ export function registerOpenSpecRoutes(
         normalizedPath.includes(path.join(".pi", "git") + path.sep) ||
         normalizedPath.includes("node_modules" + path.sep);
 
-      if (!isAllowed) {
+      // `.agents/skills/` of a known cwd or of the home (where OpenSpec 2.x puts its skills): the file's
+      // REAL path must lie inside the folder's real path, and the read below is bound to that decision,
+      // so a link out of the folder is refused. This rule wins over the loose ones above, which match
+      // `node_modules/` anywhere in a path. See change: upgrade-openspec-cli-2 (D10).
+      const skillsFolder = [homeDir, ...knownCwds]
+        .filter(Boolean)
+        .map((root) => path.join(root, ".agents", "skills"))
+        .find((dir) => within(normalizedPath, dir));
+      const decidedReal = skillsFolder === undefined ? undefined : await safeRealpath(normalizedPath);
+      const inLocation =
+        skillsFolder !== undefined && decidedReal !== undefined
+          ? within(decidedReal, await safeRealpath(skillsFolder))
+          : isAllowed;
+
+      if (!inLocation) {
         reply.code(403);
         return { success: false, error: "path not in allowed resource location" } satisfies ApiResponse;
       }
@@ -1144,7 +1179,7 @@ export function registerOpenSpecRoutes(
       }
 
       try {
-        const content = await readFileStateChecked(normalizedPath, "utf-8");
+        const content = await readFileStateChecked(normalizedPath, "utf-8", { decidedReal });
         return { success: true, data: { type: "file", content } } satisfies ApiResponse;
       } catch (err) {
         if (err instanceof DashboardStateRefused) {

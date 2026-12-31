@@ -23,6 +23,13 @@ export function dirname(path: string): string {
   return i === -1 ? "" : path.slice(0, i);
 }
 
+/** Base for the images and links of a document; `path` is cwd-relative, or absolute after a followed link. */
+export function documentBase(cwd: string, path: string): ImageBase {
+  const dir = dirname(path);
+  if (path.startsWith("/")) return { cwd, dir: dir || "/" };
+  return { cwd, dir: dir ? `${cwd}/${dir}` : cwd };
+}
+
 /** Collapse "." and ".." segments over "/" (POSIX, browser-safe). */
 export function collapse(path: string): string {
   const isAbs = path.startsWith("/");

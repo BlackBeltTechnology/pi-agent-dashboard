@@ -13,7 +13,9 @@
 
 import type { ReactNode } from "react";
 import { Router } from "wouter";
+import { DocumentFileLinkContext } from "../components/preview/document-file-link.js";
 import { ThemeProvider } from "../components/settings/ThemeProvider.js";
+import { defaultFileLink } from "../components/tool-renderers/make-tool-context.js";
 import { MobileProvider } from "../hooks/useMobile.js";
 import { ApiContext } from "../lib/api/api-context.js";
 import { SessionAssetsProvider } from "../lib/session/SessionAssetsContext.js";
@@ -29,7 +31,9 @@ export function EmbedProviders({ apiBase, children }: { apiBase: string; childre
         <ThemeProvider>
           <MobileProvider>
             <SessionAssetsProvider assets={undefined}>
-              <DisplayPrefsProvider value={DISPLAY_PREFS}>{children}</DisplayPrefsProvider>
+              <DisplayPrefsProvider value={DISPLAY_PREFS}>
+                <DocumentFileLinkContext.Provider value={defaultFileLink}>{children}</DocumentFileLinkContext.Provider>
+              </DisplayPrefsProvider>
             </SessionAssetsProvider>
           </MobileProvider>
         </ThemeProvider>

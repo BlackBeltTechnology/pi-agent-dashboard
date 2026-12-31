@@ -184,7 +184,7 @@ export const hu: Catalog = {
   "init.q.openspec.title": "Inicializálod az OpenSpecet?",
   "init.q.openspec.when": "csak `coding` profilnál, csak ha hiányzik az `openspec/`, és az OpenSpec nincs letiltva vagy kizárva a mappára. Ha az `openspec/` megvan, de nincs bekötve a pibe, kérdés nélkül javítja, és az előnézetben szerepel.",
   "init.q.openspec.body": "Az OpenSpec a dashboard változástervező munkafolyamata: javaslatok, specifikációk és feladatok.",
-  "init.q.openspec.writes": "lefuttatja az `openspec init --tools pi --force` parancsot: létrehozza a `./openspec/` mappát és a generált `openspec-*` skilleket a `./.pi/skills/` alatt. Régi OpenSpec-fájlokat törölhet, az OpenSpec CLI pedig átmigrálhatja a globális konfigját a `~/.config/openspec` alatt; az előnézet megnevezi ezeket.",
+  "init.q.openspec.writes": "lefuttatja az `openspec init --tools pi --force --scope project` parancsot: létrehozza a `./openspec/` mappát és a generált `openspec-*` skilleket a `./.agents/skills/` alatt. Régi OpenSpec-fájlokat törölhet, az OpenSpec CLI pedig átmigrálhatja a globális konfigját a `~/.config/openspec` alatt; az előnézet megnevezi ezeket.",
   "init.q.preview.title": "Megírjam ezeket a fájlokat?",
   "init.q.preview.when": "mindig, a fenti kérdések után.",
   "init.q.preview.body": "Az előnézet felsorol minden tervezett írást. Semmi sem íródik, amíg meg nem erősíted.",

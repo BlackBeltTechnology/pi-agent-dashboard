@@ -22,7 +22,7 @@ const assetsDir = path.join(distDir, "assets");
 
 // Extensions worth compressing. Binary formats (png/webp/woff2) already have
 // effective compression; gzipping again saves little and wastes disk.
-const COMPRESSIBLE_EXT = new Set([".js", ".css", ".html", ".svg", ".json", ".map", ".txt", ".wasm"]);
+const COMPRESSIBLE_EXT = new Set([".js", ".mjs", ".css", ".html", ".svg", ".json", ".map", ".txt", ".wasm"]);
 // Skip files below this threshold — gzip overhead often outweighs savings.
 const MIN_SIZE_BYTES = 1024;
 

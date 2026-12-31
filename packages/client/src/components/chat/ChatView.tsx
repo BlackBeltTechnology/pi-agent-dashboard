@@ -93,7 +93,7 @@ import { withDefaultFileLink } from "../tool-renderers/make-tool-context.js";
 import { BashOutputCard } from "./BashOutputCard.js";
 import { CollapsedToolGroup } from "./CollapsedToolGroup.js";
 import { CommandFeedbackCard } from "./CommandFeedbackCard.js";
-import { CustomEntryRow } from "./CustomEntryRow.js";
+import { CustomEntryRow, isBlankCustomEntry } from "./CustomEntryRow.js";
 import { HistoryGapDivider } from "./HistoryGapDivider.js";
 import { TranscriptLinkScope } from "./LinkResolutionProvider.js";
 import { MissingToolInlineError } from "./MissingToolInlineError.js";
@@ -1241,7 +1241,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
           // server-stamped groupId; an un-annotated row is the catch-all
           // `other` (fail-visible). See change:
           // add-custom-event-group-filters (D1).
-          return prefs.customEventGroups[msg.groupId ?? "other"] !== false;
+          return prefs.customEventGroups[msg.groupId ?? "other"] !== false && !isBlankCustomEntry(slotRegistry, msg);
         default:
           return true;
       }
