@@ -76,6 +76,28 @@ describe.skipIf(!hasChromium)("harvest: sequence converted (E16)", () => {
     expect(self.from).toBe(self.to);
   }, 90_000);
 
+  it("keeps the messages inside loop, alt and rect blocks, in source order", () => {
+    const messages = parseDiagram(
+      [
+        "sequenceDiagram",
+        "  A->>B: before",
+        "  rect rgb(200, 220, 240)",
+        "    B->>A: in rect",
+        "    loop each",
+        "      A->>B: in loop",
+        "    end",
+        "  end",
+        "  alt yes",
+        "    B->>A: in alt",
+        "  else no",
+        "    B->>A: in else",
+        "  end",
+        "  A->>B: after",
+      ].join("\n"),
+    ).messages ?? [];
+    expect(messages.map((m) => m.text)).toEqual(["before", "in rect", "in loop", "in alt", "in else", "after"]);
+  }, 90_000);
+
   // Message ids are positions among the mapped messages, so a half arrow that starts to be mapped
   // would shift them. See change: upgrade-mermaid-13 (design D5).
   it("maps all ten arrows and drops half arrows without shifting the message ids", () => {

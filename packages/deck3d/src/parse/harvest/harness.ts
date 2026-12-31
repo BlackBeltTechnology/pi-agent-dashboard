@@ -68,8 +68,9 @@ interface SequenceStatement {
   to?: string;
   text?: string;
   arrow?: string;
-  /** Only on fragments (`loop`, `alt`, …): their statements are nested. */
+  /** Nested statements: of a fragment (`loop`, `alt`, …) per section, of a `rect` directly. */
   sections?: Array<{ statements: SequenceStatement[] }>;
+  statements?: SequenceStatement[];
 }
 
 interface SequenceModel {
@@ -86,9 +87,12 @@ function labelText(text: string): string {
   return text.replace(/<br\s*\/?>/gi, "<br>");
 }
 
-/** Statements in source order, with those inside fragments in place. */
+/** Statements in source order, with those inside fragments and `rect` blocks in place. */
 function flatten(statements: SequenceStatement[]): SequenceStatement[] {
-  return statements.flatMap((s) => (s.sections ? s.sections.flatMap((x) => flatten(x.statements)) : [s]));
+  return statements.flatMap((s) => {
+    const nested = s.sections?.flatMap((x) => x.statements) ?? s.statements;
+    return nested ? flatten(nested) : [s];
+  });
 }
 
 function readSequence(model: SequenceModel): RawHarvest {

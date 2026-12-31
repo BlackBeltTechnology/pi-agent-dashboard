@@ -27,6 +27,7 @@ describe("a diagram that chooses its own mermaid theme", () => {
 
   it.each([
     ["init directive", (theme: string, body: string) => `%%{init: {"theme":"${theme}"}}%%\n${body}`],
+    ["escaped init key", (theme: string, body: string) => `%%{init: {"\\u0074heme":"${theme}"}}%%\n${body}`],
     ["front matter", (theme: string, body: string) => `---\nconfig: { theme: ${theme} }\n---\n${body}`],
   ])("gets colours that fit that theme, and the next diagram gets ours again (%s)", async (_name, withTheme) => {
     expect(await svgFor(withTheme("dark", CLASS), "light")).not.toContain(PASTEL);

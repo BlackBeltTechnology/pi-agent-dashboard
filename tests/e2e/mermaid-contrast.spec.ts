@@ -19,6 +19,11 @@ const EXTRA = [
   "gantt\n  dateFormat YYYY-MM-DD\n  title Critical\n  section Work\n  Urgent task :crit, c1, 2024-01-01, 4d\n  Next task :after c1, 3d",
 ];
 const DIAGRAMS = [...MERMAID_GALLERY_DIAGRAMS, ...EXTRA];
+/** One label or more of every diagram, in the order of `DIAGRAMS`. */
+const EXPECTED = [
+  "Default", "Hello", "Animal", "Still", "CUSTOMER", "Task one", "Pets", "Branch A", "Review", "c1", "Growth", "Reach", "Sales",
+  "Text: readable", "Client", "Write tests", "Dashboard", "Urgent task",
+];
 const PALETTES = ["base", "dracula", "nord", "github", "catppuccin", "tokyo-night", "rose-pine", "solarized", "gruvbox"];
 const CONTROL = "control";
 
@@ -146,6 +151,9 @@ test("F2: every diagram text reaches 4.5:1 on what is painted behind it, in ever
       await page.addStyleTag({ content: NATURAL });
       await addControl(page);
       const labels = await readLabels(page);
+      // A label that is not drawn at all would otherwise be skipped, not reported.
+      const texts = new Set(labels.map((l) => l.text));
+      expect(EXPECTED.filter((t) => !texts.has(t)), `${where}: labels that are missing`).toEqual([]);
       const bottom = Math.max(...labels.map((l) => l.y + l.h));
       expect(bottom, `${where}: labels inside the screenshot`).toBeLessThan(12_000);
       const all = ".mermaid-diagram-inner :is(text, tspan)";

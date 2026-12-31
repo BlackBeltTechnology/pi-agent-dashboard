@@ -197,8 +197,8 @@ type MermaidApi = typeof import("mermaid").default;
  * no other render sees the temporary config.
  */
 async function renderInOwnTheme(mermaid: MermaidApi, id: string, code: string, resolved: string) {
-  // The word is in the source of every diagram that sets a theme; the others skip the extra parse.
-  const theme = /theme/i.test(code) ? (await mermaid.prepare(code)).config.theme : undefined;
+  // Only a directive or front matter can set a theme; other diagrams skip the extra parse.
+  const theme = /^\s*---|%%\s*\{/.test(code) ? (await mermaid.prepare(code)).config.theme : undefined;
   if (!theme || theme === mermaidTheme(resolved)) return mermaid.render(id, code);
   mermaid.initialize(mermaidConfig(resolved, theme));
   try {
