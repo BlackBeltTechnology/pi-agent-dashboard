@@ -34,6 +34,12 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 - **OpenSpec skills installed for your whole user account count** (upgrade-openspec-cli-2): a project no longer shows "skills missing" when `~/.agents/skills/` has the OpenSpec skills. Skill files in `.agents/skills/` also open from the Resources view, and session cards show their OpenSpec phase.
 - **A failed OpenSpec update says why** (upgrade-openspec-cli-2): the message of the OpenSpec CLI is shown, also for each failed project after **Update all projects**.
+- Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
+- Answers and questions in the `/btw` side thread render Markdown, code, formulas and file links like the main chat (#1446).
+- Deleting a role preset asks for confirmation first (#1238).
+- The chat no longer shows empty cards for extension entries without content (#1232).
+- Links inside a previewed PDF open in a new tab, and the pdf.js worker is served pre-compressed (#1454).
+- The "How MCP configuration works" link in the MCP settings works again (#1214).
 - **Missing messages after a dropped connection** (repair-incomplete-replay): when a connection was lost while a session was sending its history, the dashboard could keep the partial history. The next reconnect now replaces it.
 - **View menu settings now reach tool groups** (keep-last-tool-call-open). A session's folded override was ignored by tool groups, and its tool-type and result overrides were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
 - The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).
