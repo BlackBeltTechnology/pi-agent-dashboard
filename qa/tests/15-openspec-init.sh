@@ -87,13 +87,11 @@ home_skills() { ls -lR "$HOME/.agents/skills" 2>/dev/null || echo absent; }
 HOME_SKILLS_BEFORE="$(home_skills)"
 
 # ── POST /api/openspec/init ──────────────────────────────────────────────────
-HTTP_CODE="$(curl -s -o "$WORK/init-resp.json" -w '%{http_code}' \
-  -X POST "$BASE/api/openspec/init" \
-  -H 'content-type: application/json' \
-  -d "{\"cwd\": \"$TARGET\"}")"
-if [ "$HTTP_CODE" != "200" ]; then
-  echo "FAIL: POST /api/openspec/init returned $HTTP_CODE:"
-  cat "$WORK/init-resp.json"
+# `pi-dashboard api` mints local proof; a bare curl is refused by the strict `requireLocalProof` default.
+INIT_RESP="$(pi-dashboard api POST /api/openspec/init --port "$PORT" --data "{\"cwd\": \"$TARGET\"}" 2>&1 || true)"
+if ! echo "$INIT_RESP" | grep -Eq '"success": *true'; then
+  echo "FAIL: POST /api/openspec/init failed:"
+  echo "$INIT_RESP"
   exit 1
 fi
 
@@ -125,13 +123,11 @@ fi
 # (a freshly initialized project must not report `unknown` forever, and
 # `unknown` must never present as stale).
 sleep 1
-STATUS="$(curl -s "$BASE/api/openspec/update-status")"
-if ! echo "$STATUS" | TARGET="$TARGET" python3 -c "
-import json,sys,os
-data=json.load(sys.stdin)
-rows=data.get('data',data) if isinstance(data,dict) else data
-statuses=[r['status'] for r in rows if r.get('cwd')==os.environ['TARGET']]
-sys.exit(0 if statuses==['up-to-date'] else 1)"; then
+STATUS="$(pi-dashboard api GET /api/openspec/update-status --port "$PORT" 2>/dev/null || true)"
+if ! echo "$STATUS" | TARGET="$TARGET" node -e '
+const rows = JSON.parse(require("fs").readFileSync(0, "utf8")).data.statuses;
+const mine = rows.filter((r) => r.cwd === process.env.TARGET).map((r) => r.status);
+process.exit(mine.length === 1 && mine[0] === "up-to-date" ? 0 : 1)'; then
   echo "FAIL: update-status for target is not up-to-date after init:"
   echo "$STATUS"
   exit 1
