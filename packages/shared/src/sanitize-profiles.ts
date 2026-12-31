@@ -45,8 +45,9 @@ const COL_WIDTH_STYLE_RE = /^\s*width:\s*[\d.]+%?;?\s*$/;
 
 /**
  * `uponSanitizeAttribute` hook for the AsciiDoc profile: `style` survives only
- * as asciidoctor's own `<col style="width: N%;">` column widths. Module-scope
- * so `removeHook` matches by identity.
+ * as a `<col style="width: N%;">` column width. asciidoctor 4 emits a `width`
+ * attribute instead, which the profile already allows. Module-scope so
+ * `removeHook` matches by identity.
  */
 export function keepColWidthStyleOnly(
   node: { nodeName: string },

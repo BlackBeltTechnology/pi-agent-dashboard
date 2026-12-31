@@ -181,6 +181,15 @@ try {
     exit 1
   }
 
+  # The HTML sanitizer must work with whatever native canvas addon npm installed.
+  # See change: upgrade-server-libs (test-plan #E11).
+  & node (Join-Path $RepoRoot "scripts\sanitizer-install-smoke.mjs") $InstallDir
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "[smoke] FAIL: HTML sanitizer broken in the installed server (exit $LASTEXITCODE)"
+    exit 1
+  }
+  Write-Host "[smoke] OK HTML sanitizer works"
+
   Write-Host "[smoke] OK standalone npm install smoke passed"
 }
 finally {

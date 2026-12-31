@@ -17,7 +17,7 @@ import type { PushLogger } from "../push/push-transports/types.js";
 import { createWebhookTransport } from "../push/push-transports/webhook.js";
 import type { LookupAll } from "../push/push-transports/webhook-url.js";
 import { registerPushRoutes } from "../routes/push-routes.js";
-import { payload, type Receiver, receiver, token } from "./helpers/push-webhook-kit.js";
+import { payload, type Receiver, receiver, tlsReceiver, token } from "./helpers/push-webhook-kit.js";
 
 function captureLogger() {
   const lines: string[] = [];
@@ -79,6 +79,20 @@ describe("webhook transport", () => {
     expect(r.requests[0].url).toBe("/api/hooks/h1?key=k");
     expect(r.requests[0].headers["content-type"]).toMatch(/^application\/json/);
     expect(JSON.parse(r.requests[0].body)).toEqual(payload);
+  });
+
+  it("#E8 stays on HTTP/1.1 with a receiver that offers HTTP/2", async () => {
+    const r = await tlsReceiver(200);
+    try {
+      const t = createWebhookTransport({
+        selfPort: () => null,
+        lookupAll: async () => [{ address: "127.0.0.1", family: 4 }],
+      });
+      expect(await t.send(token(`https://a.test:${r.port}/hook`), payload)).toEqual({ ok: true, status: 200 });
+      expect(r.requests.map((q) => [q.method, q.httpVersion])).toEqual([["POST", "1.1"]]);
+    } finally {
+      await r.close();
+    }
   });
 
   it("does not follow a 302 (test-plan #X5)", async () => {

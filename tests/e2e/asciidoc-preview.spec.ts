@@ -192,7 +192,7 @@ test.describe("AsciiDoc preview under server sanitization", () => {
     // plantuml renders via the Kroki-backed DiagramPreview (or its error card) — the block is mounted.
     await expect(body.locator('[data-testid^="diagram-preview"]').first()).toBeAttached({ timeout: 30_000 });
     const widths = await body.locator("table colgroup col").evaluateAll((cols) =>
-      cols.map((c) => (c as HTMLElement).style.width),
+      cols.map((c) => c.getAttribute("width")),
     );
     expect(widths).toEqual(["25%", "75%"]);
   });

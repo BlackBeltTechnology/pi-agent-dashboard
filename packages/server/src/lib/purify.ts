@@ -10,6 +10,10 @@
  * the native loader's `registerHooks` also sees `require()`. `createRequire`
  * keeps Node's native CJS cycle semantics; `purify-jiti.test.ts` pins that it
  * works under the native loader.
+ *
+ * jsdom 31 loads the optional native `@napi-rs/canvas` addon when it is installed.
+ * Sanitizing untrusted markup must work without it and must never call it:
+ * `purify-jiti.test.ts` #E6 and #E10. See change: upgrade-server-libs.
  */
 import { createRequire } from "node:module";
 

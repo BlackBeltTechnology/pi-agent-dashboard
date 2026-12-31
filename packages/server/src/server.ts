@@ -4334,8 +4334,8 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       // falls to the not-found handler (the SPA shell, map included). See change: decouple-plugins-from-core (6.4).
       index: false,
       allowedPath: (pathName) => pathName !== "/index.html" && pathName !== "/index.html.gz",
-      // @fastify/static v10 hands `setHeaders` a FastifyReply (v8 passed the
-      // raw ServerResponse), so the header goes through `.header()`.
+      // @fastify/static hands `setHeaders` a FastifyReply, not the raw
+      // ServerResponse, so the header goes through `.header()`.
       setHeaders: (reply, filePath) => {
         if (filePath.endsWith(".html")) {
           reply.header("Cache-Control", "no-cache, no-store, must-revalidate");

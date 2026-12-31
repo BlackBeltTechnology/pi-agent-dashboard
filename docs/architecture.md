@@ -1021,6 +1021,7 @@ flowchart LR
 - web-push: `web-push` lib, VAPID (`push-vapid.json`, generated once); 404/410 → gone.
 - fcm: HTTP v1 API, RS256 service-account JWT via `crypto.createSign`, access token cached, refresh at 3500 s, one re-sign + retry on 401; `NOT_FOUND`/`UNREGISTERED` → gone; missing/unreadable service-account file → FCM disabled + `push.errors` entry.
 - webhook: `undici.request`, no redirects (3xx = failure), 5 s timeout, `body.dump()`; 2xx → ok, 410 → gone, anything else incl 404 → failure, token kept, no retry.
+- webhook: per-delivery `Agent` sets `allowH2: false` — undici 8 defaults HTTP/2 on; one request per connection gains nothing.
 - gone → token pruned (`registry.remove`).
 
 **Webhook SSRF** (`push-transports/webhook-url.ts`):
@@ -2558,7 +2559,7 @@ On-demand display repair for md/adoc FILE previews. Detect, fix for display, sho
 - Both repairs: reported `line` = original-source line (block opener; A1 = attribute line).
 - Result type: `MarkupRepairResult` in `packages/shared/src/markup-repair/types.ts`.
 - Server: `GET /api/file/render` in `packages/server/src/routes/file-routes.ts`. Order: stat mtime → read → `repairAsciiDoc` unless `?repair=0` → ONE convert → DOMPurify → `{html, repairs, warnings:[{text,line}], mtime}`.
-- Server: asciidoctor `MemoryLogger` swapped into `LoggerManager` for convert, restored in `finally`. Sync, no cross-request interleave.
+- Server: `convertAdocCapturingWarnings` in `packages/server/src/routes/file-routes.ts`. asciidoctor 4 `convert` async; each call gets own `MemoryLogger` via `logger` option. No global logger swap. Overlapping conversions never mix warnings.
 - Server: `safe:"secure"` unchanged. Repair runs before convert; sanitizer after. Repair never depends on warnings.
 - Banner: `packages/client/src/components/preview/MarkupRepairBanner.tsx`. Lists each repair + original line.
 - Banner `aria-pressed` toggle "View original rendering": md re-renders unrepaired client-side; adoc lazy one-shot `&repair=0` fetch, cached.
