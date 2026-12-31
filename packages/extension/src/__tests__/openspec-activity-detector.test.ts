@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
 import { detectOpenSpecActivity } from "@blackbelt-technology/pi-dashboard-shared/openspec-activity-detector.js";
+import { describe, expect, it } from "vitest";
 
 const CWD = "/Users/dev/project";
 
