@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.js";
-import { byTestId, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { byTestId, FIXTURE_GIT, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 
 /**
  * Rendered-UI behaviour for the split notify channel (browser E2E).
@@ -117,6 +117,10 @@ test.describe("notify channel — render-only, never a pending ask", () => {
 
     await page.reload();
     await byTestId(page, "headerAppBar").waitFor({ state: "visible" });
+    // Ended cards sit behind the folder's "Show N ended sessions" toggle.
+    const endedToggle = page.getByTestId(`folder-ended-toggle-${FIXTURE_GIT}`);
+    await expect(endedToggle).toBeVisible({ timeout: 60_000 });
+    if ((await endedToggle.getAttribute("aria-label"))?.startsWith("Show")) await endedToggle.click();
     const ended = page.locator(
       `[data-testid="session-card-desktop"][data-session-id="${sessionId}"]`,
     );

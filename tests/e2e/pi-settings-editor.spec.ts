@@ -1,20 +1,22 @@
 import { execSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openSettings, railGotoPage } from "./helpers/settings-page.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 /**
  * L3 browser behaviour for the pi settings editor + default-model mirror
  * (change: edit-pi-agent-settings). Covers test-plan rows F13 and F14, and
  * (change: pi-settings-full-coverage) rows F12 and F13: the editor lives on its
- * own `pi → pi settings` rail page, and plain-text API keys can be moved into
+ * own `System › pi` rail page, and plain-text API keys can be moved into
  * auth.json from it.
  *
  * F13 drives the Form mode in the real UI and reads the result back through
  * `GET /api/pi-settings`. F14 selects a Default model and asserts pi's own
  * `~/.pi/agent/settings.json` (read via the same API) now carries the split
  * provider/id. NOTE: the harness seeds pi's `defaultProvider: "faux"`
- * (spec `faux-model-integration-tests`); F14 deliberately rewrites it.
+ * (spec `faux-model-integration-tests`); F14 deliberately rewrites it, and the
+ * suite restores it after each test.
  *
  * `GET /api/models` is stubbed so the catalogue does not depend on harness
  * credentials. The dashboard port comes from .pi-test-harness.json via the
@@ -29,21 +31,20 @@ const CATALOGUE = {
   ],
 };
 
-/** Settings → pi → pi settings (the editor's own page). */
+/** Settings → System › pi (the editor's own page). */
 async function openPiSettings(page: Page) {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "pi settings", exact: true }).click();
+  await openSettings(page);
+  await railGotoPage(page, "pi");
   await expect(page.getByTestId("pi-settings-page")).toBeVisible({ timeout: 20_000 });
 }
 
-async function openSessionsSettings(page: Page) {
+/** Settings → Models › Default model & roles, the one place the Default model is set. */
+async function openDefaultModelSettings(page: Page) {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Sessions", exact: true }).click();
-  await expect(page.getByTestId("retry-settings-section")).toBeVisible({ timeout: 20_000 });
+  await openSettings(page);
+  await railGotoPage(page, "default-model");
+  await expect(page.getByTestId("default-model")).toBeVisible({ timeout: 20_000 });
 }
 
 async function piSettings(page: Page) {
@@ -53,13 +54,29 @@ async function piSettings(page: Page) {
 }
 
 test.describe("pi settings editor", () => {
+  // Every later spec's sessions start on the seeded faux model: put pi's settings file and the
+  // dashboard's Default model back byte for byte, whatever a test saved.
+  let original: { raw: string; defaultModel: string };
+  test.beforeEach(async ({ page }) => {
+    const cfg = (await (await page.request.get("/api/config")).json()) as { data?: { defaultModel?: string } };
+    original = { raw: (await piSettings(page)).raw, defaultModel: cfg.data?.defaultModel ?? "" };
+  });
+  test.afterEach(async ({ page }) => {
+    // The Default model first: saving it mirrors into pi's file, which is then restored as a whole.
+    expect((await page.request.put("/api/config", { data: { defaultModel: original.defaultModel } })).ok()).toBe(true);
+    const { etag } = await piSettings(page);
+    const put = await page.request.put("/api/pi-settings/raw", { data: { raw: original.raw, baseEtag: etag } });
+    expect(put.status()).toBe(200);
+    expect((await piSettings(page)).raw).toBe(original.raw);
+  });
+
   // test-plan #F13
   test("a Form edit saves through the unified Save and shows in JSON mode", async ({ page }) => {
     // Pick the value the file does NOT hold, so the edit is always a change.
     const next = (await piSettings(page)).settings.steeringMode === "all" ? "one-at-a-time" : "all";
     await openPiSettings(page);
 
-    await page.getByTestId(`pi-settings-field-steeringMode-${next}`).click();
+    await page.getByTestId("pi-settings-field-steeringMode").selectOption(next);
     await page.getByTestId("save-btn").first().click();
     await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
 
@@ -80,7 +97,7 @@ test.describe("pi settings editor", () => {
     const next = before.settings.steeringMode === "all" ? "one-at-a-time" : "all";
     await openPiSettings(page);
 
-    await page.getByTestId(`pi-settings-field-steeringMode-${next}`).click();
+    await page.getByTestId("pi-settings-field-steeringMode").selectOption(next);
     await expect(page.getByTestId("pi-settings-changed-steeringMode")).toBeVisible();
     await page.getByTestId("save-btn").first().click();
     await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
@@ -145,9 +162,9 @@ test.describe("pi settings editor", () => {
     const [provider, id] = (await piSettings(page)).settings.defaultModel === "gpt-5-e2e"
       ? ["anthropic", "claude-e2e"]
       : ["openai", "gpt-5-e2e"];
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
 
-    const selector = page.getByTestId("model-selector").first();
+    const selector = page.getByTestId("default-model").getByTestId("model-selector");
     await selector.getByTestId("model-selector-button").click();
     // The open dropdown is portaled to the layer root, so resolve from `page`.
     await page.getByTestId("model-row").filter({ hasText: id }).first().click();
@@ -158,7 +175,7 @@ test.describe("pi settings editor", () => {
       .poll(async () => (await piSettings(page)).settings, { timeout: 20_000 })
       .toMatchObject({ defaultProvider: provider, defaultModel: id });
     // pi now matches the dashboard default, so the pi settings page offers no drift action.
-    await page.getByTestId("settings-nav-rail").getByRole("button", { name: "pi settings", exact: true }).click();
+    await railGotoPage(page, "pi");
     await expect(page.getByTestId("pi-settings-page")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("pi-settings-sync-defaults")).toBeHidden();
   });

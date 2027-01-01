@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "./fixtures.js";
 import jsQR from "jsqr";
+import { expect, type Page, test } from "./fixtures.js";
 import { byTestId, gotoDashboard } from "./helpers/index.js";
 
 // Browser E2E — Gateway "Connect a device" single-QR network selector
@@ -13,7 +13,7 @@ import { byTestId, gotoDashboard } from "./helpers/index.js";
 //      most of the change's manual task 5.3 ("a phone scans the selected QR
 //      cleanly") — everything short of an actual phone camera.
 //   2. Real Chromium keyboard + roving focus across the radio group.
-//   3. The full Settings → Gateway route → fetch → render wiring.
+//   3. The full Settings → Remote access route → fetch → render wiring.
 //
 // The test container has no live public tunnel, so `/api/tunnel/endpoints` and
 // `/api/pair/payload` are stubbed via `page.route` (the established pattern in
@@ -72,13 +72,13 @@ async function decodeQr(page: Page): Promise<string> {
   throw new Error("QR canvas never decoded");
 }
 
-/** Navigate to Settings → Gateway and wait for the QR view to render. */
+/** Navigate to Settings → Remote access and wait for the QR view to render. */
 async function openGateway(page: Page): Promise<void> {
   await gotoDashboard(page);
   await byTestId(page, "settingsBtn").click();
   await byTestId(page, "settingsContent").waitFor({ state: "visible" });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Gateway", exact: true }).click();
-  await page.getByTestId("gateway-page").waitFor({ state: "visible" });
+  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Remote access", exact: true }).click();
+  await page.getByTestId("pair-a-device").getByTestId("gateway-pair-qr").waitFor({ state: "visible" });
 }
 
 test.describe("Gateway QR network selector", () => {
@@ -90,7 +90,7 @@ test.describe("Gateway QR network selector", () => {
     await expect(page.getByTestId("gateway-qr-canvas")).toHaveCount(1);
 
     // The selector lists every endpoint as a radio row; default = public tunnel.
-    const radios = page.getByRole("radio");
+    const radios = page.getByTestId("gateway-pair-qr").getByRole("radio");
     await expect(radios).toHaveCount(ENDPOINTS.length);
     const publicRow = radios.filter({ hasText: "e2e.zrok.io" });
     await expect(publicRow).toHaveAttribute("aria-checked", "true");
@@ -117,7 +117,7 @@ test.describe("Gateway QR network selector", () => {
     await stubGatewayApis(page);
     await openGateway(page);
 
-    const radios = page.getByRole("radio");
+    const radios = page.getByTestId("gateway-pair-qr").getByRole("radio");
     // The checked row carries tabIndex 0 (roving), so it is focusable; the
     // keydown bubbles to the radiogroup's handler. Default = public tunnel.
     await radios.filter({ hasText: "e2e.zrok.io" }).press("ArrowDown");

@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openAdvanced } from "./helpers/settings-rows.js";
 import { BASE_URL } from "./lifecycle.js";
 
 /**
- * Trusted Types mode through the operator control (test-plan #F6): Settings → Security → "Enforce" →
+ * Trusted Types mode through the operator control (test-plan #F6): Settings → Security & access → Overview → Advanced → "Enforce" →
  * Save → restart → the document states `enforce` and an enforcing policy carries
  * `require-trusted-types-for 'script'`; then Default is restored (key removed) and the document is
  * back to `report`. Glue: tests/e2e/acp-restart-midturn.spec.ts (restart), tests/e2e/blackhole-settings.spec.ts
@@ -44,12 +45,11 @@ async function documentState(page: Page): Promise<{ meta: string | null; enforci
 }
 
 async function chooseAndSave(page: Page, value: string): Promise<void> {
-  await gotoDashboard(page, "/settings/security");
-  const select = page.getByTestId("trusted-types-select");
-  await expect(select).toBeVisible({ timeout: 30_000 });
-  await select.selectOption(value);
+  await gotoDashboard(page, "/settings/security-overview");
+  await openAdvanced(page);
+  await page.getByTestId("trusted-types").getByRole("combobox").selectOption(value);
   await page.getByTestId("save-btn").click();
-  await expect(page.getByText(/require a server restart/i)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("settings-saved-restart")).toBeVisible({ timeout: 30_000 });
 }
 
 /** Fallback restore (independent of the UI): drop a stored `security.trustedTypes` and restart so later specs see the default. */
@@ -72,7 +72,7 @@ test("F6: Settings → Enforce → restart enforces; Default restores report", a
     expect(await documentState(page)).toEqual({ meta: "enforce", enforcing: true });
 
     // The operator path back: Default removes the stored key.
-    await chooseAndSave(page, "");
+    await chooseAndSave(page, "default");
     await restart(page);
     expect(await documentState(page)).toEqual({ meta: "report", enforcing: false });
   } finally {

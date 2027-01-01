@@ -24,6 +24,7 @@
 import { execFileSync } from "node:child_process";
 import type { BusClient } from "@blackbelt-technology/pi-dashboard-bus-client";
 import { connectBus, expect, type Page, shutdownSession, test } from "./fixtures.js";
+import { pinViaBus, unpinViaBus } from "./helpers/folder-collapse.js";
 import { gotoDashboard } from "./helpers/index.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
@@ -50,24 +51,6 @@ function containerName(): string {
 function inContainer(script: string, user?: string): string {
   const args = ["exec", ...(user ? ["-u", user] : []), containerName(), "sh", "-c", script];
   return execFileSync("docker", args, { encoding: "utf8" });
-}
-
-/** Send one WS verb to the dashboard from inside the container (loopback). */
-function wsVerb(message: Record<string, unknown>): void {
-  execFileSync(
-    "docker",
-    [
-      "exec",
-      "-i",
-      containerName(),
-      "node",
-      "-e",
-      `const ws = new WebSocket("ws://127.0.0.1:${DASHBOARD_PORT}/ws");
-       ws.onopen = () => { ws.send(${JSON.stringify(JSON.stringify(message))}); setTimeout(() => process.exit(0), 700); };
-       setTimeout(() => process.exit(0), 5000);`,
-    ],
-    { encoding: "utf8" },
-  );
 }
 
 let realGit = "";
@@ -118,12 +101,13 @@ test.describe("worktree admission burst under slow git", () => {
   test.setTimeout(300_000);
   const spawned: string[] = [];
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
     inContainer(
       `rm -rf ${ROOT} && mkdir -p ${REPO} && cd ${REPO} && git init -q && git -c user.email=e@e -c user.name=E commit -q --allow-empty -m seed && ` +
         [...WORKTREES, ...SESSIONLESS].map((w, i) => `git worktree add -q -b e2e-burst-${i + 1} ${w}`).join(" && "),
     );
-    wsVerb({ type: "pin_directory", path: REPO });
+    // Over the authenticated bus: an anonymous socket, even from inside the container, may not pin.
+    await pinViaBus(REPO);
   });
 
   test.afterAll(async () => {
@@ -138,7 +122,7 @@ test.describe("worktree admission burst under slow git", () => {
       client?.close();
     }
     try {
-      wsVerb({ type: "unpin_directory", path: REPO });
+      await unpinViaBus(REPO);
       inContainer(`rm -rf ${ROOT}`);
     } catch {
       /* best effort */

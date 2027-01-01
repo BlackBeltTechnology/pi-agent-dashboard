@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openDisclosure, openSettings, railGotoPage } from "./helpers/settings-page.js";
 import { DASHBOARD_PORT, harnessProject } from "./lifecycle.js";
 
 /**
@@ -22,7 +23,12 @@ import { DASHBOARD_PORT, harnessProject } from "./lifecycle.js";
  * derived into `.pi-test-harness.json`. Never hardcode `:18000`.
  */
 
-const LABEL = "Max Replay Events";
+/** Settings → Server → Session memory limits (a collapsed disclosure). */
+const LIMITS = "Session memory limits";
+const LABEL = "Events sent when reopening";
+const SIBLING = "Events kept per session";
+/** A number field by its accessible name (the row's group carries the same name, so match the role too). */
+const numberField = (page: Page, name: string) => page.getByRole("spinbutton", { name, exact: true });
 
 /**
  * Container access for the ONE precondition the API cannot express: a config
@@ -93,18 +99,17 @@ async function restartDashboard(): Promise<void> {
 
 async function openServerSettings(page: Page) {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Server", exact: true }).click();
-  await expect(page.getByTestId("settings-content")).toBeVisible();
+  await openSettings(page);
+  await railGotoPage(page, "server");
+  await openDisclosure(page, LIMITS);
 }
 
 test.describe("maxReplayEvents settings control", () => {
   // test-plan #F12
-  test("renders in Memory Limits and writes only its own field", async ({ page }) => {
+  test("renders in Session memory limits and writes only its own field", async ({ page }) => {
     await openServerSettings(page);
 
-    const field = page.getByLabel(LABEL, { exact: true });
+    const field = numberField(page, LABEL);
     await expect(field).toBeVisible();
 
     // Capture the siblings so the write can be proven NON-DESTRUCTIVE: a
@@ -172,19 +177,15 @@ test.describe("maxReplayEvents settings control", () => {
     await openServerSettings(page);
 
     // The control is deliberately NOT given a bespoke warning: it is a fourth
-    // NumberField inside the existing "Memory Limits" section, so the section's
+    // number row inside the existing "Session memory limits" block, so the section's
     // shared restart line already covers it. Asserting on the shared line is
     // what proves the control was placed inside that section rather than
     // sprouting a variant of its own.
-    const field = page.getByLabel(LABEL, { exact: true });
+    const field = numberField(page, LABEL);
     await expect(field).toBeVisible();
 
-    const section = page
-      .getByTestId("settings-content")
-      .locator("section, div")
-      .filter({ hasText: /Memory Limits/ })
-      .filter({ has: page.getByLabel(LABEL, { exact: true }) })
-      .last();
+    const section = page.locator(`[data-testid="settings-advanced"][data-block-title="${LIMITS}"]`);
+    await expect(section.getByRole("spinbutton", { name: LABEL, exact: true })).toBeVisible();
     await expect(section).toContainText(/requires server restart/i);
   });
 });
@@ -232,7 +233,7 @@ test.describe("maxReplayEvents — the default flip (F12-F15)", () => {
       // The PARSED config resolves the absent field to the default...
       expect((await readLimits(page)).maxReplayEvents).toBe(2000);
       await openServerSettings(page);
-      const field = page.getByLabel(LABEL, { exact: true });
+      const field = numberField(page, LABEL);
       await expect(field).toBeVisible();
       // ...and the control shows it. The pre-change control read `?? 0`, which
       // told every untouched install it was unlimited when it no longer is.
@@ -250,7 +251,7 @@ test.describe("maxReplayEvents — the default flip (F12-F15)", () => {
     await openServerSettings(page);
     const help = page.getByTestId("memory-limits-replay-help");
     await expect(help).toBeVisible();
-    await expect(help).toContainText(/Max Replay Events and Max Events Per Session/i);
+    await expect(help).toContainText(/Events sent when reopening .*Events kept per session/i);
 
     // Flip the pairing to the ordering a conditional predicate would have fired
     // on, and prove the copy does not change. The predicate was rejected as
@@ -259,7 +260,7 @@ test.describe("maxReplayEvents — the default flip (F12-F15)", () => {
     const before = await readLimits(page);
     const original = await help.textContent();
     try {
-      await page.getByLabel("Max Events Per Session", { exact: true }).fill("100");
+      await numberField(page, SIBLING).fill("100");
       await page.waitForTimeout(300);
       await expect(help).toBeVisible();
       expect(await help.textContent()).toBe(original);
@@ -279,7 +280,7 @@ test.describe("maxReplayEvents — the default flip (F12-F15)", () => {
     await openServerSettings(page);
     const before = await readLimits(page);
 
-    await page.getByLabel("Max Events Per Session", { exact: true }).fill("12345");
+    await numberField(page, SIBLING).fill("12345");
     await expect(page.getByTestId("settings-save-bar")).toBeVisible();
     const write = page.waitForRequest((r) => r.method() === "PUT" && r.url().includes("/api/config"));
     await page.getByTestId("save-btn").click();
@@ -332,7 +333,7 @@ test.describe("maxReplayEvents — the default flip (F12-F15)", () => {
         // Derive a target GUARANTEED to differ from the current value: filling
         // the same number leaves the form clean, the dirty-gated save bar never
         // appears, and the test would hang on a save that had nothing to save.
-        const sibling = page.getByLabel("Max Events Per Session", { exact: true });
+        const sibling = numberField(page, SIBLING);
         const current = Number((await sibling.inputValue()) || "0");
         const target = current === 23_456 ? 23_457 : 23_456;
         await sibling.fill(String(target));

@@ -91,21 +91,16 @@ test.describe("skill atlas", () => {
   });
   test.afterAll(() => cleanup());
 
-  test("F1: folder actions menu opens the project atlas; Back returns to origin, cold-load Back to the folder (#F1)", async ({ page }) => {
+  test("F1: /folder/<cwd>/atlas is the project atlas, not a folder menu item; Back goes to the folder (#F1)", async ({ page }) => {
     await ensureGitSession(page);
     await expandFolder(page, CWD);
-    const origin = page.url();
     await page.getByTestId(`folder-actions-menu-${CWD}`).first().click();
-    await page.getByTestId("folder-menu-item-skill-atlas").click();
-    await expect(page).toHaveURL(new RegExp(`/folder/${encodeFolderPath(CWD)}/atlas`));
-    await expect(page.getByTestId("skill-atlas-page")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId(`skill-atlas-node-${PREFIX}hub`)).toBeVisible({ timeout: 20_000 });
-    // In-app history: Back returns to where the user came from.
-    await page.getByTestId("skill-atlas-back").click();
-    await expect(page).toHaveURL(origin);
-    // Cold load (no in-app history): Back goes to the declared parent — the folder.
+    await expect(page.getByTestId("folder-menu-item-directory-settings")).toBeVisible();
+    await expect(page.getByTestId("folder-menu-item-skill-atlas")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.goto(projectAtlas());
     await expect(page.getByTestId("skill-atlas-page")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId(`skill-atlas-node-${PREFIX}hub`)).toBeVisible({ timeout: 20_000 });
     await page.getByTestId("skill-atlas-back").click();
     await expect(page).toHaveURL(new RegExp(`/folder/${encodeFolderPath(CWD)}$`));
   });
@@ -121,20 +116,26 @@ test.describe("skill atlas", () => {
     await expect(page.getByTestId("settings-nav-rail").getByTestId("nav-promoted-skill-atlas")).toHaveCount(0);
     const section = page.getByTestId("embedded-plugin-skill-atlas");
     await expect(section).toBeVisible({ timeout: 20_000 });
-    await section.getByTestId("skill-atlas-settings-open").click();
+    await section.getByTestId("skill-atlas-open").click();
     await expect(page).toHaveURL(/\/atlas$/);
   });
 
-  test("F3: Skills page section sits above the grid; a hub chip opens a 1-hop focus (#F3)", async ({ page }) => {
+  test("F3: the Library Skills section is one compact row above the grid; a hub chip of the atlas opens a 1-hop focus (#F3)", async ({ page }) => {
     await gotoDashboard(page);
-    await page.goto(`/folder/${encodeFolderPath(CWD)}/settings/skills`);
+    await page.goto("/settings/library/skills");
     const section = page.getByTestId("skill-atlas-summary");
-    await expect(section).toBeVisible({ timeout: 20_000 });
-    const card = page.getByText(`${PREFIX}leaf-b`, { exact: true }).last();
+    await expect(section).toContainText(/\d+ skills · \d+ links · global/, { timeout: 20_000 });
+    await expect(section.getByTestId("skill-atlas-open")).toHaveCount(1);
+    await expect(page.locator('[data-testid^="skill-atlas-hub-"]')).toHaveCount(0);
+    const card = page.getByTestId("settings-content").getByText(`${PREFIX}global-two`, { exact: true }).last();
     const [s, c] = [await section.boundingBox(), await card.boundingBox()];
     expect(s && c && s.y < c.y).toBeTruthy();
-    await section.getByTestId(`skill-atlas-hub-${PREFIX}hub`).click();
-    await expect(page.getByTestId("skill-atlas-detail")).toContainText(`${PREFIX}hub`, { timeout: 20_000 });
+    // The most-connected chips live in the atlas itself.
+    await page.goto(projectAtlas());
+    const chip = page.locator('[data-testid^="skill-atlas-hub-"]').first();
+    const hub = ((await chip.getAttribute("data-testid")) ?? "").slice("skill-atlas-hub-".length);
+    await chip.click();
+    await expect(page.getByTestId("skill-atlas-detail")).toContainText(hub, { timeout: 20_000 });
     await expect(page.getByRole("button", { name: "1 hop" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -218,7 +219,7 @@ test.describe("skill atlas", () => {
         await page.getByRole("tab", { name: tab }).click();
         expect(await axeSeriousOrWorse(page, '[data-testid="skill-atlas-page"]'), `${tab} ${theme}`).toEqual([]);
       }
-      await page.goto(`/folder/${encodeFolderPath(CWD)}/settings/skills`);
+      await page.goto("/settings/library/skills");
       await expect(page.getByTestId("skill-atlas-summary")).toBeVisible({ timeout: 20_000 });
       if (theme === "light") await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
       expect(await axeSeriousOrWorse(page, '[data-testid="skill-atlas-summary"]')).toEqual([]);
@@ -241,7 +242,7 @@ test.describe("skill atlas", () => {
       await ensureGitSession(page);
       await expandFolder(page, CWD);
       await page.getByTestId(`folder-actions-menu-${CWD}`).first().click();
-      await expect(page.getByTestId("folder-menu-item-refresh-folder")).toBeVisible();
+      await expect(page.getByTestId("folder-menu-item-directory-settings")).toBeVisible();
       await expect(page.getByTestId("folder-menu-item-skill-atlas")).toHaveCount(0);
       await page.keyboard.press("Escape");
       await page.goto(`/folder/${encodeFolderPath(CWD)}/settings/skills`);

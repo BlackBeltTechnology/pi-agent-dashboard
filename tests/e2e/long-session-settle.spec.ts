@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
-import { byTestId, gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { byTestId, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
+import { runLongTranscript } from "./helpers/windowed-session.js";
 
 /**
  * L3 gate for change `fix-long-session-ux-degradation` (test-plan #P4,
@@ -69,8 +70,7 @@ test.describe("chat transcript — long-session settle", () => {
     await card.click();
 
     for (let i = 0; i < TRANSCRIPTS; i++) {
-      await sendPrompt(page, "[[faux:long-transcript]] go");
-      await expect(page.getByText(TAIL).nth(i)).toBeVisible({ timeout: 300_000 });
+      await runLongTranscript(page);
       await page.waitForTimeout(1_000);
     }
     await page.waitForTimeout(2_000);
@@ -78,13 +78,24 @@ test.describe("chat transcript — long-session settle", () => {
     // Leave and re-open: ChatView unmounts, so the next open is a fresh replay
     // whose bottom-pin races the rows measuring in.
     await gotoDashboard(page);
+    let replayDone = false;
+    page.on("websocket", (ws) => {
+      ws.on("framereceived", ({ payload }) => {
+        const text = String(payload);
+        if (!text.includes('"event_replay"')) return;
+        const msg = JSON.parse(text) as { type?: string; sessionId?: string; isLast?: boolean };
+        if (msg.type === "event_replay" && msg.sessionId === sessionId && msg.isLast) replayDone = true;
+      });
+    });
+    await page.reload(); // a socket the listener above sees from its first frame
     await page.locator(`[data-session-id="${sessionId}"]`).first().click();
     await chatScroll(page).waitFor({ state: "visible", timeout: 60_000 });
 
-    // Wait for the FINAL tail marker before sampling: `waitForSettle` can return
+    // Wait for the LAST replay batch before sampling: `waitForSettle` can return
     // after 500 ms of unchanged scrolling BETWEEN replay batches, so without this
     // the assertion could inspect a partial replay.
-    await expect(page.getByText(TAIL).nth(TRANSCRIPTS - 1)).toBeVisible({ timeout: 300_000 });
+    await expect.poll(() => replayDone, { timeout: 300_000 }).toBe(true);
+    await expect(page.getByText(TAIL).last()).toBeVisible({ timeout: 60_000 });
 
     await waitForSettle(page);
 

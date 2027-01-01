@@ -41,6 +41,9 @@ function createBoardRepo(): void {
       "git init -q",
       "git add -A",
       "git -c user.name=pi-test -c user.email=pi-test@localhost commit -q -m 'board no-focus fixture'",
+      // pi asks about an unknown folder in its own (tmux) terminal before it registers: record the answer up front,
+      // as the harness does for its own fixtures. This spec is about focus, not trust.
+      `node -e 'const fs=require("fs");const p=process.env.HOME+"/.pi/agent/trust.json";let d={};try{d=JSON.parse(fs.readFileSync(p,"utf8"))}catch{}d[process.argv[1]]=true;fs.writeFileSync(p,JSON.stringify(d))' ${FIXTURE}`,
     ].join(" && "),
   );
 }

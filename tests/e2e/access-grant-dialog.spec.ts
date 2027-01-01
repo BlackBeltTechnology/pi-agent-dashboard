@@ -29,9 +29,12 @@
  * grant never admitting a write. See change: fix-file-link-editor-routing.
  */
 import { execSync } from "node:child_process";
+import path from "node:path";
 import type { Browser, Page, WebSocketRoute } from "@playwright/test";
 import { expect, narrowTrust, test } from "./fixtures.js";
 import { ensureGitSession, FIXTURE_GIT, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { localRequest } from "./helpers/local-proof.js";
+import { openAdvanced, rowMenu } from "./helpers/settings-rows.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const ROOT = "/fixtures/__grant-e2e__";
@@ -108,6 +111,11 @@ function grantedSubjects(): string[] {
   );
 }
 
+/** End any Stop-asking session as a local operator would (the route wants local proof; a bare loopback call is refused). */
+function endYolo(): void {
+  expect(localRequest("DELETE", "/api/access/yolo").status, "end the Stop asking session").toBe(200);
+}
+
 const existsUrl = (cwd: string, p: string) =>
   `/api/file/exists?cwd=${encodeURIComponent(cwd)}&path=${encodeURIComponent(p)}`;
 
@@ -147,7 +155,7 @@ const dialog = (page: Page) => page.getByTestId("grant-dialog");
 
 let saved: Record<string, string | null> = {};
 
-test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)", () => {
+test.describe("access-grant prompt dialog (add-access-grant-dialog 10g)", () => {
   // Under the kill switch (task 9.2's whole-suite run) no dialog can exist by design.
   test.skip(process.env.PI_DASHBOARD_DISABLE_GRANT_PROMPT === "1", "prompting force-disabled by the kill switch");
 
@@ -170,15 +178,14 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
   });
 
   test.afterAll(() => {
+    endYolo();
     inContainer(`
-      fetch("http://127.0.0.1:${DASHBOARD_PORT}/api/access/yolo", { method: "DELETE" }).catch(() => {}).finally(() => {
-        const fs = require("node:fs");
-        const saved = ${JSON.stringify(saved)};
-        for (const [p, body] of Object.entries(saved)) {
-          if (body === null) { try { fs.unlinkSync(p); } catch {} }
-          else { fs.writeFileSync(p + ".e2e.tmp", body); fs.renameSync(p + ".e2e.tmp", p); }
-        }
-      });
+      const fs = require("node:fs");
+      const saved = ${JSON.stringify(saved)};
+      for (const [p, body] of Object.entries(saved)) {
+        if (body === null) { try { fs.unlinkSync(p); } catch {} }
+        else { fs.writeFileSync(p + ".e2e.tmp", body); fs.renameSync(p + ".e2e.tmp", p); }
+      }
     `);
     execSync(`docker exec ${containerName()} rm -rf ${ROOT}`);
   });
@@ -262,8 +269,10 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     `).trim();
     // Test scope: restored by the reap fixture after the test, whatever happens.
     await narrowTrust(request, { trustedNetworks: complementOf(ip) });
+    // A route with its OWN network guard: the harness's `auth.bypassUrls: ["/"]` exempts every path from the universal
+    // hook (so `/api/sessions` answers 200), and without that seed its OAuth hook answers 401 before any network check.
     const code = inContainer(`
-      fetch("http://${ip}:${DASHBOARD_PORT}/api/sessions").then((r) => process.stdout.write(String(r.status)));
+      fetch("http://${ip}:${DASHBOARD_PORT}/api/paired-devices").then((r) => process.stdout.write(String(r.status)));
     `);
     expect(code, "the container's own eth0 address must be untrusted").toBe("403");
 
@@ -378,7 +387,7 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
   });
 
   test("10.66 / #E50 / #E15: no YOLO session, row 1 holds today's controls, untinted, no YOLO link", async ({ page }) => {
-    inContainer(`fetch("http://127.0.0.1:${DASHBOARD_PORT}/api/access/yolo", { method: "DELETE" })`);
+    endYolo();
     await openDashboard(page);
     await expect(page.getByTestId("connection-chip").first()).toBeVisible();
     const row = page.getByTestId("header-app-bar");
@@ -405,7 +414,7 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     expect(await status()).toBe(200);
     expect(promptsView().yolo.session?.roots).toHaveLength(1);
     expect(grantedSubjects()).not.toContain(subject);
-    inContainer(`fetch("http://127.0.0.1:${DASHBOARD_PORT}/api/access/yolo", { method: "DELETE" })`);
+    endYolo();
   });
 
   test("10.60 / 10.73 / 10.72 / 10.71: directory-page activation, one session, undismissable indicators", async ({
@@ -449,7 +458,7 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     await expect(page.getByTestId("yolo-running")).toHaveCount(0, { timeout: 15_000 });
   });
 
-  test("10.62b / #E54: report mode states why, lists the denial, answerable, toggle inert", async ({
+  test("10.62b / #E54: report mode lists the denial, answerable, toggle inert with its reason", async ({
     page,
     request,
   }) => {
@@ -458,15 +467,26 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
     const { file, subject } = probe("report-mode");
     const denied = await page.request.get(existsUrl(FIXTURE_GIT, file));
     expect(denied.status()).toBe(403);
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("access-prompts-banner-report-mode")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("access-prompts-toggle")).toBeVisible();
-    await expect(page.getByTestId("access-prompts-toggle")).toBeDisabled();
-    const row = page.getByTestId("access-pending-row").filter({ hasText: subject });
+    await page.goto("/settings/folder-access");
+    const row = page.getByTestId("requests").getByRole("group").filter({ hasText: path.basename(subject) });
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await row.getByTestId("access-pending-deny").click();
+    // The switch stays visible but inert, and says why.
+    await openAdvanced(page);
+    const toggle = page.getByTestId("prompt-enabled");
+    await expect(toggle.getByRole("switch")).toBeDisabled();
+    await expect(toggle).toContainText("Not available while the host check only reports.");
+    await rowMenu(row, "Deny");
     await expect(row).toHaveCount(0, { timeout: 15_000 });
     expect(promptsView().verdicts.find((v) => v.subject === subject)?.outcome).toBe("deny");
+  });
+
+  // Spec access-settings-tab "Reporting-mode Host admission is surfaced": the page itself says that no dialog will be
+  // raised, and that recorded denials stay reviewable here (not only a note on a switch inside collapsed Advanced).
+  test("10.62b / #E54: report mode — the page states that no dialog will be raised", async ({ page, request }) => {
+    await narrowTrust(request, { hostGate: { mode: "report" } });
+    await openDashboard(page);
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("access-prompts-banner-report-mode")).toBeVisible({ timeout: 15_000 });
   });
 
   // harden-plugin-cwd-admission, test-plan #F11: a user-initiated plugin write for an
@@ -514,16 +534,8 @@ test.describe.serial("access-grant prompt dialog (add-access-grant-dialog 10g)",
       expect(await page.evaluate((k) => (window as unknown as Record<string, Promise<number>>)[k], key)).toBe(200);
       expect(pinned()).toContain(dir);
     } finally {
-      // Leave the shared container as found: unpin (the same WS verb the sidebar's
-      // unpin uses) and remove the directory, so the test is re-runnable.
-      inContainer(`
-        const ws = new WebSocket("ws://127.0.0.1:${DASHBOARD_PORT}/ws");
-        ws.onopen = () => {
-          ws.send(JSON.stringify({ type: "unpin_directory", path: ${JSON.stringify(dir)} }));
-          setTimeout(() => process.exit(0), 500);
-        };
-        setTimeout(() => process.exit(0), 5000);
-      `);
+      // Leave the shared container as found: unpin and remove the directory, so the test is re-runnable.
+      expect(localRequest("DELETE", "/api/access/pinned-directory", { subject: dir }).status, "unpin the folder").toBe(200);
       inContainer(`require("node:fs").rmSync(${JSON.stringify(dir)}, { recursive: true, force: true });`);
     }
   });

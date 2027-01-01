@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Remote access page helpers (changes: add-remote-access-wizard, settings-hotfix 9.18).
@@ -27,3 +27,13 @@ export async function openGatewayPage(page: Page): Promise<void> {
   if ((await advanced.getAttribute("aria-expanded")) !== "true") await advanced.click();
   await expect(page.getByTestId("gateway-readiness-board")).toBeVisible({ timeout: 15_000 });
 }
+
+/** Remote access › Devices — the paired-device list and its token dialogs (the Security and Devices pages are gone). */
+export async function openPairedDevices(page: Page): Promise<void> {
+  await page.goto("/settings/devices");
+  await expect(page.getByTestId("paired-devices").getByRole("heading", { name: /^Paired devices/ })).toBeVisible({ timeout: 20_000 });
+}
+
+/** Paired-device rows, by the label they show. */
+export const pairedDeviceRows = (page: Page, label: string): Locator =>
+  page.getByTestId("paired-devices").getByRole("group").filter({ hasText: label });

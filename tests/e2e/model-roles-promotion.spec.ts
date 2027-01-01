@@ -54,12 +54,15 @@ test.describe("Model roles promotion (L3)", () => {
   test("F12: mobile — the grouped list starts with Providers, Default model & roles; no Model roles row", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await gotoDashboard(page);
-    await gotoSettings(page, "/settings");
-    const rail = page.getByTestId("settings-nav-rail");
-    const entries = rail.locator("button");
+    // A phone opens /settings on the grouped list, a page of its own (no rail beside the content).
+    await page.goto("/settings");
+    const list = page.getByTestId("settings-phone-list");
+    await expect(list).toBeVisible({ timeout: 20_000 });
+    const entries = list.getByTestId("phone-settings-group-models").locator('[data-testid^="phone-settings-row-"]');
     await expect(entries.nth(0)).toHaveText(/Providers/);
     await expect(entries.nth(1)).toHaveText(/Default model/);
-    await expect(rail.getByText("Model roles")).toHaveCount(0);
+    await expect(list.locator('[data-testid^="phone-settings-group-"]').first()).toHaveAttribute("data-testid", "phone-settings-group-models");
+    await expect(list.getByText("Model roles")).toHaveCount(0);
   });
 
   test("F13: a role edit marks Default model & roles dirty in the Save Bar and persists", async ({ page }) => {

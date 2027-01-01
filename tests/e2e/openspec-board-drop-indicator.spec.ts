@@ -301,11 +301,16 @@ test.describe("board drop indication — responsive", () => {
   test("F19: tablet wrap still resolves a drop, with no console error", async ({ page }) => {
     // The harness serves no service worker, so its registration logs a MIME-type
     // error on every load. Pre-existing and unrelated to the board — ignored by
-    // exact text so any OTHER console error still fails the spec.
+    // exact text so any OTHER console error still fails the spec. Refused reads of
+    // other features (pairing, sim, git status of folders another spec removed) log
+    // a line too; only a failed request to the board's own API counts here.
     const IGNORED = /unsupported MIME type/;
     const errors: string[] = [];
     page.on("console", (m) => {
-      if (m.type() === "error" && !IGNORED.test(m.text())) errors.push(m.text());
+      if (m.type() !== "error" || IGNORED.test(m.text())) return;
+      const url = m.location().url;
+      const otherFeature = /^Failed to load resource/.test(m.text()) && url.includes("/api/") && !url.includes("/api/openspec");
+      if (!otherFeature) errors.push(`${m.text()} ${url}`);
     });
     page.on("pageerror", (e) => errors.push(String(e)));
 

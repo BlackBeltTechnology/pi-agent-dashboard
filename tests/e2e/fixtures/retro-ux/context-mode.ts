@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import type { UiState } from "../../helpers/ui-capture.js";
+import { all, setUp } from "./plugin-page.js";
 import { hold, stubApi } from "./stubs.js";
 
 /**
@@ -38,7 +39,7 @@ const override = (cfg: Parameters<Patch>[0]) => {
   cfg.fields["search.maxResultsAfter"] = { value: 5, isDefault: false };
 };
 
-export const contextModeStates: UiState[] = [
+const states: UiState[] = [
   {
     id: "loading",
     label: "config request pending",
@@ -85,3 +86,6 @@ export const contextModeStates: UiState[] = [
     root,
   },
 ];
+
+/** Every state runs on a set-up plugin: its fields stay out of the page while the extension is missing. */
+export const contextModeStates: UiState[] = states.map((s) => ({ ...s, install: all(setUp("context-mode-settings"), s.install) }));

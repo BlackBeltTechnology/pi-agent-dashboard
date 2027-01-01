@@ -1,5 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "./fixtures.js";
+import { containerRepoPath } from "./helpers/container-proc.js";
 import { openProvidersSettings } from "./helpers/index.js";
 
 /**
@@ -12,7 +12,7 @@ import { openProvidersSettings } from "./helpers/index.js";
  * Run: PW_E2E_USE_RUNNING=1 PW_E2E_PORT=$(jq -r .dashboardPort .pi-test-harness.json) npx playwright test package-provider-kinds
  */
 
-const SOURCE = fileURLToPath(new URL("./fixtures/pi-provider-kinds", import.meta.url));
+const SOURCE = containerRepoPath("tests/e2e/fixtures/pi-provider-kinds");
 
 test.describe.configure({ mode: "serial" });
 

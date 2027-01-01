@@ -104,7 +104,12 @@ test.describe("composer dock — Preview lane and surfaced rows (L3)", () => {
       await expect(page.getByTestId("canvas-chip-tray")).toHaveCount(0);
       await expect(surfaced(page)).toHaveCount(0);
       await page.getByTestId("layout-mode-split").first().click();
-      await expect(lane(page)).toBeVisible();
+      // The split chat column is under 520 px here, so the dock is compact: lanes are chips and
+      // the Preview lane itself opens from its chip.
+      const chip = page.getByTestId("composer-dock-chip-preview");
+      await expect(chip).toBeVisible();
+      await chip.click();
+      await expect(page.getByTestId("composer-dock-sheet")).toContainText(String(PORT));
     } finally {
       bridge.close();
     }
@@ -119,8 +124,8 @@ test.describe("composer dock — Preview lane and surfaced rows (L3)", () => {
       await expect(page.getByTestId("composer-dock-chip-preview")).toBeVisible({ timeout: 20_000 });
       await hide(page).click();
       // Close the surfaced row so only the bar is measured.
-      const close = page.getByTestId("composer-dock-surface-dismiss");
-      if (await close.count()) await close.first().click();
+      await page.getByTestId("composer-dock-surface-dismiss").first().click();
+      await expect(surfaced(page)).toHaveCount(0);
       const barBox = await box(bar(page));
       expect(Math.round(barBox.height)).toBe(44);
       const pinned = await box(page.getByTestId("composer-dock-bar-pinned"));

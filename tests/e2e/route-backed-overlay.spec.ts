@@ -94,9 +94,9 @@ test.describe("route-backed overlays", () => {
     // place rather than dismiss.
     await page
       .getByTestId("settings-nav-rail")
-      .getByRole("button", { name: "Security", exact: true })
+      .getByRole("button", { name: "Overview", exact: true })
       .click();
-    await expect(page).toHaveURL(/\/settings\/security/);
+    await expect(page).toHaveURL(/\/settings\/security-overview$/);
 
     expect(await probe("settings-overlay"), "container was NOT remounted").toBe("original");
     // The frozen background must survive too: re-freezing it against a path that
@@ -295,6 +295,8 @@ test.describe("route-backed overlays", () => {
   // #1155 — an overlay claim that fails to load is never a blank panel.
   // See change: fix-ui-status-indicators (design D3/D5; test-plan #S48, #S49).
   test.describe("automations overlay failure states (#1155)", () => {
+    // `page.route` does not see the service worker's own requests, which would load the aborted chunk anyway.
+    test.use({ serviceWorkers: "block" });
     const folderCwd = Buffer.from(FIXTURE_GIT).toString("base64url");
     const route = `/folder/${folderCwd}/automations`;
 

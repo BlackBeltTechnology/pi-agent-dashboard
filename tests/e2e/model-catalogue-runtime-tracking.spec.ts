@@ -20,7 +20,7 @@ import { gotoDashboard } from "./helpers/index.js";
  *    "No models match" and the saved default model could not be seen at all.
  *
  * Harness glue from `settings-default-model-catalogue.spec.ts` (Settings →
- * Sessions nav) + `model-favorites-cross-surface.spec.ts` (★Favs + star
+ * Default model & roles nav) + `model-favorites-cross-surface.spec.ts` (★Favs + star
  * toggles). The dashboard port comes from `.pi-test-harness.json` via the
  * Playwright baseURL — never hardcode :18000.
  */
@@ -32,13 +32,13 @@ const NEW_RUNTIME_IDS = [
   "deepseek/deepseek-flash",
 ];
 
-async function openSessionsSettings(page: Page) {
+async function openDefaultModelSettings(page: Page) {
   await gotoDashboard(page);
   await page.getByRole("button", { name: "Settings", exact: true }).first().click();
   await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
   await page
     .getByTestId("settings-nav-rail")
-    .getByRole("button", { name: "Sessions", exact: true })
+    .getByRole("button", { name: "Default model & roles", exact: true })
     .click();
 }
 
@@ -86,7 +86,7 @@ test.describe("model catalogue tracks the installed pi-ai (L3)", () => {
   // test-plan #F2 — the picker offers what the catalogue serves.
   test("the Default Model picker lists the new-runtime catalogue", async ({ page }) => {
     await stubNewRuntimeCatalogue(page);
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
 
     await expect(page.getByTestId("default-model-catalogue-loading")).toBeHidden({ timeout: 20_000 });
     await page.getByTestId("settings-content").getByTestId("model-selector-button").first().click();
@@ -102,7 +102,7 @@ test.describe("model catalogue tracks the installed pi-ai (L3)", () => {
   // model the old catalogue lacked must resolve, not render "No models match".
   test("★Favs converges on a favorite naming a new-runtime model", async ({ page }) => {
     await stubNewRuntimeCatalogue(page);
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
 
     await expect(page.getByTestId("default-model-catalogue-loading")).toBeHidden({ timeout: 20_000 });
     await page.getByTestId("settings-content").getByTestId("model-selector-button").first().click();

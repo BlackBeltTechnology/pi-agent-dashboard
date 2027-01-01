@@ -1,5 +1,5 @@
 /**
- * E2E: Settings ▸ Security ▸ Sudo password prompt persists in a real browser
+ * E2E: Settings ▸ Secrets ▸ sudo password prompt persists in a real browser
  * (change: add-sudo-credential-prompt, test-plan #S65, task 1.9).
  *
  * Toggle off, Save, reload: the switch is still off and `GET /api/config` reports
@@ -10,6 +10,7 @@
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
 import { OperatorSession } from "./helpers/operator-session.js";
+import { openAdvanced, saveSettings } from "./helpers/settings-rows.js";
 
 const op = new OperatorSession();
 
@@ -40,26 +41,25 @@ test.describe("sudo credential prompt — Settings", () => {
 
   test("S65: the toggle survives a reload and the config API; toggling on restores the default limits untouched", async ({ page, request }) => {
     await gotoDashboard(page);
-    await page.goto("/settings/security");
-    const toggle = page.getByTestId("sudo-credential-enabled");
-    await expect(toggle).toBeVisible({ timeout: 20_000 });
+    await page.goto("/settings/secrets");
+    await openAdvanced(page);
+    const toggle = page.getByTestId("sudo-enabled").getByRole("switch");
     await expect(toggle, "default install: on").toBeChecked();
 
-    await toggle.uncheck();
-    await expect(page.getByTestId("settings-save-bar")).toBeVisible();
-    await page.getByTestId("save-btn").click();
-    await expect(page.getByTestId("settings-save-bar")).toHaveCount(0, { timeout: 30_000 });
+    await toggle.click();
+    await saveSettings(page);
 
     await page.reload();
-    await expect(page.getByTestId("sudo-credential-enabled")).not.toBeChecked({ timeout: 20_000 });
+    await openAdvanced(page);
+    await expect(toggle).not.toBeChecked();
     expect(await readSlice(request)).toMatchObject({ enabled: false });
 
-    await page.getByTestId("sudo-credential-enabled").check();
-    await page.getByTestId("save-btn").click();
-    await expect(page.getByTestId("settings-save-bar")).toHaveCount(0, { timeout: 30_000 });
+    await toggle.click();
+    await saveSettings(page);
 
     await page.reload();
-    await expect(page.getByTestId("sudo-credential-enabled")).toBeChecked({ timeout: 20_000 });
+    await openAdvanced(page);
+    await expect(toggle).toBeChecked();
     await expect(page.getByTestId("sudo-credential-timeout")).toHaveValue(String(DEFAULTS.timeoutMs / 1000));
     await expect(page.getByTestId("sudo-credential-cache-minutes")).toHaveValue(String(DEFAULTS.cacheMinutes));
     expect(await readSlice(request)).toEqual(DEFAULTS);

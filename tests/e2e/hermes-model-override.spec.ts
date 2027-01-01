@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { routeRequirementsMet } from "./helpers/settings-page.js";
 
 /**
  * L3: the hermes-memory "Model override" field uses the shared model selector
@@ -48,6 +49,8 @@ async function runF3(page: Page) {
     await page.route("**/api/models*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MODELS) }),
     );
+    // `pi-hermes-memory` is not in the image; the page shows its fields only once the requirement is met.
+    await routeRequirementsMet(page, "hermes-memory");
     await gotoDashboard(page);
     await page.goto(PLUGIN_PATH);
     await expect(page.getByTestId("hermes-file-path")).toBeVisible({ timeout: 30_000 });

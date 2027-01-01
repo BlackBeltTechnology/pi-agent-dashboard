@@ -83,7 +83,8 @@ async function openProviderAuthSettings(page: Page) {
   await gotoDashboard(page);
   await page.goto("/settings/providers");
   await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Provider Authentication").first()).toBeVisible({ timeout: 20_000 });
+  // Settings → Models › Providers: the provider section is the page's "Connected" block.
+  await expect(page.getByTestId("settings-content").getByRole("heading", { name: "Connected", exact: true })).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe("settings provider auth with a corrupt auth.json", () => {

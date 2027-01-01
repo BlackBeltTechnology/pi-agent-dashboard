@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { routeRequirementsMet } from "./helpers/settings-page.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 /**
@@ -78,6 +79,8 @@ test.describe("hermes config preserve + legacy heal (L3)", () => {
     try {
       writeFile(filePath, JSON.stringify({ ...LEGACY_FILE, futureHermesKey: 42 }, null, 2));
 
+      // `pi-hermes-memory` is not in the image; the page shows its fields only once the requirement is met.
+      await routeRequirementsMet(page, "hermes-memory");
       await gotoDashboard(page);
       await page.goto(PLUGIN_PATH);
       await expect(page.getByTestId("hermes-file-path")).toBeVisible({ timeout: 30_000 });

@@ -35,6 +35,8 @@ import type { APIRequestContext, Browser, BrowserContext, Page } from "@playwrig
 import { expect, narrowTrust, test } from "./fixtures.js";
 import { operatorHeaders } from "./helpers/bridge-credential.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { expandWayIn, openRemoteAccess } from "./helpers/remote-access.js";
+import { saveSettings } from "./helpers/settings-rows.js";
 import { readConfig } from "./helpers/trust-access.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
@@ -146,12 +148,15 @@ test.describe("LAN knock pairing", () => {
     request,
   }) => {
     const op = await operatorPage(page);
-    await op.goto("/settings/gateway");
-    const toggle = op.getByTestId("gateway-lan-switch");
-    await expect(toggle).toBeVisible({ timeout: 15_000 });
+    await openRemoteAccess(op);
+    await expandWayIn(op, "wifi");
+    const toggle = op.getByTestId("lan-requests").getByRole("switch");
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await expect(op.getByTestId("gateway-lan-request-url").first()).toContainText("/pair?request");
+    // The switch is a draft edit: nothing is open until the operator saves.
+    await saveSettings(op);
+    await expect(op.getByTestId("request-urls")).toContainText("/pair?request");
 
     const { ctx, device, confirmCode } = await deviceKnocks(browser, "QA laptop");
     try {

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { DASHBOARD_PORT } from "../lifecycle.js";
 import { resolveContainer } from "./container-proc.js";
+import { localRequest } from "./local-proof.js";
 
 /**
  * Shared plumbing for the runtime-delivery (canary) specs — change: decouple-plugins-from-core.
@@ -12,9 +12,9 @@ import { resolveContainer } from "./container-proc.js";
  * needs the other state, flip it through the real trust endpoints — and ALWAYS restore it.
  *
  * WHY THE TRUST POST GOES THROUGH THE CONTAINER: `POST /api/plugins/:id/trust` grants code execution and is
- * "genuinely local" only (loopback, no forwarding headers). The Playwright host reaches the container through the
+ * "genuinely local" only (loopback, no forwarding headers, local proof). The Playwright host reaches the container through the
  * Docker bridge, so its request is NOT loopback and the server rightly answers `403 local_only`. The spec therefore
- * issues the same request from INSIDE the container (`docker exec … curl http://127.0.0.1:<port>`), which is what an
+ * issues the same request from INSIDE the container with local proof (`./local-proof.ts`), which is what an
  * operator at the host machine does. `DELETE …/trust` (operate tier) works from the host directly.
  */
 
@@ -47,14 +47,6 @@ export function containerSh(script: string): string {
   return execFileSync("docker", ["exec", resolveContainer(), "sh", "-c", script], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }).trim();
 }
 
-/** A request issued from inside the container (loopback ⇒ "genuinely local"). */
-function localFetch(method: string, path: string, body?: string): { status: number; body: string } {
-  const data = body === undefined ? "" : `-H 'content-type: application/json' --data-binary '${body.replace(/'/g, "'\\''")}'`;
-  const out = containerSh(`curl -s -w '\\n%{http_code}' -X ${method} ${data} http://127.0.0.1:${DASHBOARD_PORT}${path}`);
-  const cut = out.lastIndexOf("\n");
-  return { status: Number(out.slice(cut + 1)), body: out.slice(0, cut) };
-}
-
 export async function pluginRow(request: APIRequestContext, id: string): Promise<PluginClientRow | undefined> {
   const res = await request.get("/api/plugins");
   const body = (await res.json()) as { plugins?: PluginClientRow[] };
@@ -72,7 +64,7 @@ export async function trustPlugin(request: APIRequestContext, id: string): Promi
   const row = await pluginRow(request, id);
   const sha = row?.status?.client?.sha256;
   if (!sha) throw new Error(`no client hash on the "${id}" row (is the canary staged? PI_E2E_CANARY=off?)`);
-  const res = localFetch("POST", `/api/plugins/${id}/trust`, JSON.stringify({ sha256: sha }));
+  const res = localRequest("POST", `/api/plugins/${id}/trust`, { sha256: sha });
   if (res.status !== 200) throw new Error(`trust ${id} failed: ${res.status} ${res.body}`);
 }
 
@@ -103,7 +95,7 @@ export async function forwardTrustThroughContainer(page: Page, id: string): Prom
   await page.route(`**/api/plugins/${id}/trust`, async (route) => {
     const req = route.request();
     if (req.method() !== "POST") return route.continue();
-    const res = localFetch("POST", `/api/plugins/${id}/trust`, req.postData() ?? "{}");
+    const res = localRequest("POST", `/api/plugins/${id}/trust`, req.postDataJSON() ?? {});
     await route.fulfill({ status: res.status, contentType: "application/json", body: res.body });
   });
 }

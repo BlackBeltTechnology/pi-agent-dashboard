@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard, pinDirectory } from "./helpers/index.js";
 import { harnessProject } from "./lifecycle.js";
@@ -10,11 +11,11 @@ import { harnessProject } from "./lifecycle.js";
  * Browser-real against the docker harness with REAL files: a unique `/fixtures`
  * folder with a `.pi/mcp.json` stdio server, pinned through the UI while pi's
  * `trust.json` records nothing for it. Proves the folder is trusted BY THE
- * DASHBOARD (folder MCP page + Settings → Access effective list + the snapshot the
+ * DASHBOARD (folder MCP page + Folder access "Trusted in pi" list + the snapshot the
  * bridge decides from), and that unpinning withdraws it everywhere.
  *
  * Live trust (change: mirror-dashboard-trust-live-remote; test-plan F5 / F6, the "(live)" tests
- * below): a YOLO root appears in the Access effective list and disappears again WITHOUT a
+ * below): a YOLO root appears in the Folder access list and disappears again WITHOUT a
  * reload, and "This session" on the setup-script prompt reaches the snapshot as a COUNT only and is gone
  * after a real dashboard restart. The bridge decision on top of it (a spawned session trusted
  * through the live query, then not after a restart) is proven end to end against a real server
@@ -53,6 +54,14 @@ function snapshotKeys(): string[] {
   const parsed = JSON.parse(raw) as { entries?: Array<{ key: string }> };
   return (parsed.entries ?? []).map((e) => e.key);
 }
+
+/** Folder access › Trusted in pi, with its list loaded (the agent-directory row renders with the same answer). */
+async function openTrustedInPi(page: Page): Promise<void> {
+  await page.goto("/settings/folder-access");
+  await expect(page.getByTestId("pi-trust").getByTestId("trust-agent-dir")).toBeVisible({ timeout: 30_000 });
+}
+
+const trustedRow = (page: Page) => page.getByTestId(`trusted-${path.basename(CWD)}`);
 
 function liveCount(): number {
   const raw = inContainer('cat "$HOME/.pi/dashboard/pi-trust-mirror.json" 2>/dev/null || echo "{}"');
@@ -97,9 +106,9 @@ test.describe("pi trust mirror (L3)", () => {
     inContainer(`rm -rf '${CWD}'`);
   });
 
-  test("F5: a pinned folder is trusted by the dashboard (page, Access list, snapshot)", async ({ page }) => {
+  test("F5: a folder added with Trust this folder is trusted by the dashboard (page, Folder access list, snapshot)", async ({ page }) => {
     await gotoDashboard(page);
-    await pinDirectory(page, CWD);
+    await pinDirectory(page, CWD, { trust: true });
 
     await page.goto(`/folder/${encodeURIComponent(CWD)}/mcp`);
     const banner = page.getByTestId("mcp-folder-trusted-dashboard");
@@ -110,10 +119,9 @@ test.describe("pi trust mirror (L3)", () => {
 
     await expect.poll(snapshotKeys, { timeout: 30_000 }).toContain(CWD);
 
-    await page.goto("/settings/access");
-    const effective = page.getByTestId("pi-trust-effective");
-    await expect(effective).toContainText(CWD, { timeout: 30_000 });
-    await expect(effective).toContainText("pinned folder");
+    await openTrustedInPi(page);
+    await expect(trustedRow(page)).toContainText("pinned folder", { timeout: 30_000 });
+    await expect(trustedRow(page)).toContainText("until you stop trusting");
   });
 
   test("F6: unpinning withdraws the dashboard trust", async ({ page }) => {
@@ -122,35 +130,32 @@ test.describe("pi trust mirror (L3)", () => {
 
     await expect.poll(snapshotKeys, { timeout: 30_000 }).not.toContain(CWD);
 
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("pi-trust-effective")).not.toContainText(CWD, { timeout: 30_000 });
+    await openTrustedInPi(page);
+    await expect(trustedRow(page)).toHaveCount(0);
 
     await page.goto(`/folder/${encodeURIComponent(CWD)}/mcp`);
     await expect(page.getByTestId("mcp-folder-trusted-dashboard")).toHaveCount(0);
   });
 
-  test("F5 (live): a YOLO root appears in the Access effective list, then disappears, without a reload", async ({ page }) => {
+  test("F5 (live): a YOLO root appears in the Folder access list, then disappears, without a reload", async ({ page }) => {
     await gotoDashboard(page);
     await page.request.delete("/api/access/yolo").catch(() => undefined);
-    await page.goto("/settings/access");
-    const effective = page.getByTestId("pi-trust-effective");
-    await expect(effective).toBeVisible({ timeout: 30_000 });
-    await expect(effective).not.toContainText(CWD);
+    await openTrustedInPi(page);
+    await expect(trustedRow(page)).toHaveCount(0);
 
     const res = await page.request.post("/api/access/yolo", { data: { durationMinutes: 15, base: CWD, root: CWD } });
     expect(res.ok(), `YOLO activation: ${res.status()}`).toBe(true);
     try {
       // no navigation, no reload: the page converges by itself
-      await expect(effective).toContainText(CWD, { timeout: 30_000 });
-      await expect(effective).toContainText("YOLO");
-      await expect(effective.getByText(CWD)).toHaveCount(1);
+      await expect(trustedRow(page)).toHaveCount(1, { timeout: 30_000 });
+      await expect(trustedRow(page)).toContainText("YOLO until");
       await expect.poll(liveCount, { timeout: 30_000 }).toBe(1);
       // the snapshot never holds the live root
       expect(snapshotKeys()).not.toContain(CWD);
     } finally {
       await page.request.delete("/api/access/yolo").catch(() => undefined);
     }
-    await expect(effective).not.toContainText(CWD, { timeout: 30_000 });
+    await expect(trustedRow(page)).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(liveCount, { timeout: 30_000 }).toBe(0);
   });
 
@@ -182,9 +187,19 @@ async function sessionTrustEndsWithRestart(page: Page): Promise<void> {
 
   await expect.poll(liveCount, { timeout: 30_000 }).toBe(1);
   expect(snapshotKeys()).not.toContain(CWD);
+  // A new process must answer: the old one keeps answering /api/health for a moment after the request.
+  const serverPid = async () => {
+    const res = await page.request.get("/api/health").catch(() => undefined);
+    return res?.ok() ? ((await res.json()) as { pid?: number }).pid : undefined;
+  };
+  const before = await serverPid();
+  expect(before).toBeTruthy();
   await page.request.post("/api/restart", { timeout: 10_000 }).catch(() => undefined);
   await expect
-    .poll(async () => (await page.request.get("/api/health").catch(() => undefined))?.ok() ?? false, { timeout: 90_000 })
+    .poll(async () => {
+      const pid = await serverPid();
+      return pid !== undefined && pid !== before;
+    }, { timeout: 90_000 })
     .toBe(true);
 
   // restart: the snapshot count is back to 0 and the entry is gone

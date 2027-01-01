@@ -86,6 +86,16 @@ test.describe("google accounts: product changes and the Gmail pointer (L3)", () 
     return r;
   }
 
+  /**
+   * Apply the card's drafted access edits. Edits are a draft until Apply: nothing reaches the server and no
+   * dialog opens before it (change: batch-google-product-changes).
+   */
+  async function applyDraft(page: Page, row: Locator): Promise<void> {
+    await expect(row.getByTestId("google-draft-bar")).toContainText("1 change not applied");
+    await expect(page.getByTestId("google-connect-dialog")).toHaveCount(0);
+    await row.getByTestId("google-draft-apply").click();
+  }
+
   /** Complete the flow the open dialog is waiting on through its paste fallback. */
   async function pasteConsent(page: Page): Promise<Locator> {
     const dialog = page.getByTestId("google-connect-dialog");
@@ -111,6 +121,7 @@ test.describe("google accounts: product changes and the Gmail pointer (L3)", () 
     // The consent page "unticks Gmail": the reply no longer carries the Gmail scope.
     fakeGoogleControl(cid, "config", { dropScopes: ["gmail"] });
     await row.getByTestId("google-level-calendar").selectOption("read");
+    await applyDraft(page, row);
     const dialog = await pasteConsent(page);
     await expect(dialog.getByTestId("google-connect-error")).toContainText(`Nothing was changed for ${narrowEmail}`, { timeout: 20_000 });
     await dialog.getByTestId("google-cancel").click();
@@ -135,6 +146,7 @@ test.describe("google accounts: product changes and the Gmail pointer (L3)", () 
     await openGoogleSettings(page);
     const row = await expandRow(page, "robson@semmi.se");
     await row.getByTestId("google-level-slides").selectOption("read");
+    await applyDraft(page, row);
     const dialog = await pasteConsent(page);
     await expect(dialog.getByTestId("google-connected-email")).toHaveText("robson@semmi.se", { timeout: 20_000 });
     await expect(dialog.getByTestId("google-connect-result")).toContainText(/Slides/);
@@ -216,19 +228,22 @@ test.describe("google accounts: product changes and the Gmail pointer (L3)", () 
     await expect(b.getByTestId("google-level-gmail")).toHaveValue("send");
   });
 
-  test("F3: raising Gmail re-consents; lowering applies immediately with no flow", async ({ page, context }) => {
+  test("F3: raising Gmail re-consents; lowering takes effect on Apply with no flow", async ({ page, context }) => {
     await context.route(`${FAKE_GOOGLE_BASE}/**`, (r) => r.abort());
     const client = await addOwnClient(page.request);
     await connect(page, client, "a@fake.test", "readonly");
     const row = await openRow(page, "a@fake.test");
 
     await row.getByTestId("google-level-gmail").selectOption("send");
+    await applyDraft(page, row);
     const dialog = await pasteConsent(page);
     await expect(dialog.getByTestId("google-connected-email")).toHaveText("a@fake.test", { timeout: 20_000 });
     await dialog.getByTestId("google-done").click();
     await expect(row.getByTestId("google-level-gmail")).toHaveValue("send", { timeout: 15_000 });
 
     await row.getByTestId("google-level-gmail").selectOption("draft");
+    await applyDraft(page, row);
+    await expect(row.getByTestId("google-draft-bar")).toHaveCount(0, { timeout: 15_000 });
     await expect(row.getByTestId("google-level-gmail")).toHaveValue("draft");
     await expect(page.getByTestId("google-connect-dialog")).toHaveCount(0);
     await expect.poll(async () => (await googleState(page.request)).accounts[0]?.products.gmail?.level).toBe("draft");
@@ -319,11 +334,15 @@ test.describe("google accounts: product changes and the Gmail pointer (L3)", () 
     const toggle = row.getByRole("checkbox", { name: "Gmail filters for a@fake.test" });
     await expect(toggle).not.toBeChecked();
 
-    // Off → on needs the extra scope, so the box stays unchecked until the grant lands.
+    // Off → on needs the extra scope: the tick is only a draft, the server keeps filters off until the grant lands.
     await toggle.click();
+    await expect(row.getByTestId("google-draft-badge-gmail")).toBeVisible();
+    expect(JSON.stringify((await googleState(page.request)).accounts[0]?.products.gmail)).not.toContain('"filters":true');
+    await applyDraft(page, row);
     const dialog = await pasteConsent(page);
     await expect(dialog.getByTestId("google-connected-email")).toHaveText("a@fake.test", { timeout: 20_000 });
     await dialog.getByTestId("google-done").click();
+    await expect(row.getByTestId("google-draft-bar")).toHaveCount(0, { timeout: 15_000 });
     await expect(toggle).toBeChecked({ timeout: 15_000 });
     const scopes = fakeGoogleState(cid).authorizeScopes;
     expect(scopes.at(-1)).toContain("https://www.googleapis.com/auth/gmail.settings.basic");

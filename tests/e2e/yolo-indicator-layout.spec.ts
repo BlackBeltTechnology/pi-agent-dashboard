@@ -584,7 +584,7 @@ test.describe.serial("YOLO indicator layout (fix-yolo-indicator-overflow)", () =
     expect(page.url()).toBe(url);
   });
 
-  test("#F9 keyboard: Tab to the bar link, Enter opens Access without a full reload", async ({ page }) => {
+  test("#F9 keyboard: Tab to the bar link, Enter opens Folder access without a full reload", async ({ page }) => {
     await ensureGitSession(page);
     await setLanguage(page, "en");
     await startYolo(page, "unscoped");
@@ -601,9 +601,9 @@ test.describe.serial("YOLO indicator layout (fix-yolo-indicator-overflow)", () =
     }
     await expect(link).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/settings\/access/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/settings\/folder-access/, { timeout: 10_000 });
     expect(await page.evaluate(() => (window as unknown as { __yoloMarker?: number }).__yoloMarker)).toBe(1);
-    await expect(page.getByTestId("yolo-access-active")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("yolo-running")).toBeVisible({ timeout: 15_000 });
   });
 
   test("#F11 a click on the bar or inside its open dropdown never navigates", async ({ page }) => {
@@ -742,7 +742,7 @@ test.describe("YOLO strip touch path", () => {
     await endYolo(page);
   });
 
-  test("#F10 tapping the strip sentence opens Access; tapping the time does nothing", async ({ page, request }) => {
+  test("#F10 tapping the strip sentence opens Folder access; tapping the time does nothing", async ({ page, request }) => {
     await narrowTrust(request, { hostGate: { mode: "enforce" } });
     await ensureGitSession(page);
     await setLanguage(page, "en");
@@ -754,12 +754,12 @@ test.describe("YOLO strip touch path", () => {
     await strip(page).locator("xpath=./*[last()]").tap();
     expect(page.url()).toBe(url);
     await strip(page).locator("a span").first().tap();
-    await expect(page).toHaveURL(/\/settings\/access/, { timeout: 10_000 });
-    const active = page.getByTestId("yolo-access-active");
-    await expect(active).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/settings\/folder-access/, { timeout: 10_000 });
+    await expect(page.getByTestId("yolo-running")).toBeVisible({ timeout: 15_000 });
+    const active = page.getByTestId("yolo"); // the whole Stop asking section
+    await expect(active).toContainText(/every folder|everywhere|any folder/i);
     await expect(active).toContainText(/agent path gate/i);
     await expect(active).toContainText(/planes/i);
-    await expect(active).toContainText(/every folder|everywhere/i);
   });
 });
 

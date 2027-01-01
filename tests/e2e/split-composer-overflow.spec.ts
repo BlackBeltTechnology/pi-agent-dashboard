@@ -119,7 +119,9 @@ test.describe("composer toolbar folds (rem container queries)", () => {
       const longest = `${LONGEST_MODEL.provider}/${LONGEST_MODEL.id}`;
       expect(COMPOSER_MODELS.every((m) => `${m.provider}/${m.id}`.length <= longest.length)).toBe(true);
       const chip = page.getByTestId("model-selector-button");
-      await expect(chip).toContainText(longest.slice(0, 12));
+      // The closed chip shows the catalogue name (here the id); the full ref is its tooltip.
+      await expect(chip).toContainText(LONGEST_MODEL.id.slice(0, 12));
+      await expect(chip.locator(`[title="${longest}"]`)).toHaveCount(1);
       for (const width of [881, 421]) {
         await setComposerContentWidth(page, width);
         const face = chip.locator(".truncate").first();

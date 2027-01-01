@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { FIXTURE_GIT, gotoDashboard } from "./helpers/index.js";
+import { routeRequirementsMet } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for the blackhole settings page (change:
@@ -83,14 +84,7 @@ async function routeInstalled(page: Page) {
   await page.route("**/api/plugins/blackhole/status", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ installed: true }) }),
   );
-  await page.route("**/api/plugins", async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { plugins?: { id: string; status?: unknown }[] };
-    for (const row of body.plugins ?? []) {
-      if (row.id === "blackhole") row.status = { ...(row.status as object), missingRequirements: [] };
-    }
-    await route.fulfill({ response: res, json: body });
-  });
+  await routeRequirementsMet(page, "blackhole");
 }
 
 /** Serve a config fixture (or a parse-error result) for the plugin's own route. */
@@ -173,7 +167,19 @@ test.describe("blackhole settings page (L3)", () => {
 
     const panel = page.getByTestId("blackhole-parse-error");
     await expect(panel).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("blackhole-parse-message")).toContainText("Unexpected token");
+    // One human sentence; the raw parser message is only copied (ui-contract "notice", change:
+    // retro-ux-plugin-settings-wave-2).
+    await expect(page.getByTestId("blackhole-parse-message")).toContainText(/can't be read, so editing is off/i);
+    await expect(panel).not.toContainText("Unexpected token");
+    await page.evaluate(() => {
+      (window as unknown as { __copied: string[] }).__copied = [];
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: (t: string) => ((window as unknown as { __copied: string[] }).__copied.push(t), Promise.resolve()) },
+      });
+    });
+    await panel.getByRole("button", { name: "Copy details", exact: true }).click();
+    expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied.join("\n"))).toContain("Unexpected token");
 
     // No input, select, textarea or toggle for a config key.
     await expect(panel.locator("input, select, textarea")).toHaveCount(0);

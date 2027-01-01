@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
+import { openDisclosure } from "../../helpers/settings-page.js";
 import type { UiState } from "../../helpers/ui-capture.js";
-import { all, chromeOf, patchConfig, pluginPath, patchRow } from "./plugin-page.js";
+import { all, chromeOf, patchConfig, patchRow, pluginPath } from "./plugin-page.js";
 
 /**
- * Host chrome (`PluginSettingsPage`) states: the card above every plugin body,
- * the back link and the disabled notice. Each state patches one row of the real
+ * Host chrome (`PluginSettingsPage`) states: the header and "Details" above every
+ * plugin body, the "Not set up yet" card and the disabled notice. Each state patches one row of the real
  * `GET /api/plugins` answer. "Developer internals" is the per-browser
  * `pi-dashboard:show-plugin-internals` preference, so it runs LAST (the key
  * outlives the reload). See change: retro-ux-plugin-settings-wave-2.
@@ -38,12 +39,18 @@ export const hostChromeStates: UiState[] = [
         ...(row.status ?? {}),
         enabled: true,
         loaded: true,
+        unsupportedPlatform: false,
         requirements: { piExtensions: [], binaries: [], services: [], paths: [{ name: "/Applications/iMCP.app/Contents/MacOS/imcp-server", satisfied: false }] },
         missingRequirements: ["/Applications/iMCP.app/Contents/MacOS/imcp-server"],
       };
     }),
-    open: visit("apple-tools", (page) => page.getByTestId("plugin-page-missing-requirements")),
-    root: chromeOf,
+    // The setup card stands in for the body; its one action reveals the missing requirement.
+    open: async (page) => {
+      await visit("apple-tools", (p) => p.getByTestId("needs-setup"))(page);
+      await page.getByTestId("setup-btn").click();
+      await page.getByTestId("plugin-page-missing-requirements").waitFor({ state: "visible" });
+    },
+    root: (page) => page.getByTestId("plugin-settings-page-apple-tools"),
   },
   {
     id: "disabled",
@@ -70,10 +77,10 @@ export const hostChromeStates: UiState[] = [
     open: async (page) => {
       await page.evaluate((key) => localStorage.setItem(key, "true"), INTERNALS_KEY);
       await page.goto(pluginPath("goal"));
-      await page.getByTestId("plugin-page-internals").waitFor({ state: "visible", timeout: 30_000 });
-      await page.getByTestId("plugin-page-internals").evaluate((el) => {
-        (el as HTMLDetailsElement).open = true;
-      });
+      // The slot claims are a row of the header's collapsed "Details" block.
+      await chromeOf(page).waitFor({ state: "visible", timeout: 30_000 });
+      await openDisclosure(page, "Details");
+      await page.getByTestId("plugin-page-slots").waitFor({ state: "visible" });
     },
     root: chromeOf,
   },
