@@ -54,7 +54,7 @@ describe("Google Connect usable: Gmail delegates (B126)", () => {
     expect(reply).toEqual({ delegate: "google" });
     expect(JSON.stringify(reply)).not.toMatch(/ACCESS|REFRESH|accessToken/);
     expect(await s.accounts()).toEqual({ delegate: "google" });
-    expect(Object.fromEntries(registered)).toEqual({ "gmail/lease": { hubLocalOnly: true }, "gmail/accounts": { hubLocalOnly: true }, "gmail/unattended": { hubLocalOnly: true } });
+    expect(Object.fromEntries(registered)).toEqual({ "gmail/lease": { hubLocalOnly: true }, "gmail/accounts": { hubLocalOnly: true } });
     await s.app.close();
   });
 });

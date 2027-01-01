@@ -35,7 +35,7 @@
 | Sudo askpass gate + masking | `packages/extension/src/sudo-askpass/`, `packages/server/src/sudo-credential/relay.ts` | `SUDO_ASKPASS` helper → bridge unix socket; bridge masker (`tool_result`, `message_end`, `user_bash`, `event_forward`) | `sudo` no-tty fallback in bash / `!` calls | operator modal per request; cache window reuse | anti-accident only (not security): bash call in flight, single pending, sticky Cancel | ON (`sudoCredentialPrompt.enabled`); `win32` no-op | same-user process can open socket; transformed echo unmasked | C9a |
 | Pi trust mirror (`project_trust`) | `packages/extension/src/project-trust.ts`, `project-trust-live.ts`, `bridge-handlers/lifecycle.ts` | pi `project_trust` (before project resources load) | gates loading of project `.pi/` extensions/settings | `yes` (this run) only when dashboard trust covers the cwd (pinned / workspace / grant / YOLO), else `undecided` | `piTrustMirror.enabled:true`, `coverInteractive:false`, `liveQuery:true` | `undecided` on any error/timeout (pi default) | nothing covering the folder → pi decides (`trust.json`, then `defaultProjectTrust`; RPC has no prompt); YOLO + workspace sources mirror trust | `project-trust.ts:128-195`; `lifecycle.ts:197-231`; `config.ts:929-934` |
 | Vault redaction | `packages/extension/src/vault-redaction.ts`, `vault-masker.ts`, `vault-forwarder.ts`, `vault-delivery.ts` | `tool_result`, `message_end`, `user_bash`, `ConnectionManager.outboundFilter` | all tool results + assistant text/tool-call args + forwarded events | exact-value `[REDACTED:<NAME>]` | ON when vault values delivered | closed: masking throw → output withheld | encoded/transformed values; values in `process.env` for `bash` | `bridge.ts:1132-1175`; `vault-redaction.ts:1-21,122`; `vault-masker.ts:1-19`; `vault-delivery.ts:205` |
-| Gmail write confirm + level + lease | `packages/gmail-plugin/src/bridge/tools.ts`, `server/lease.ts`, `shared/scopes.ts` | tool `execute` + plugin request lane `gmail/lease` | `gmail_draft`,`gmail_send`,`gmail_reply`,`gmail_modify`,`gmail_trash`,`gmail_filter_create`,`gmail_filter_delete` | `ctx.ui.confirm` per write; server tier check per call | account tier default `readonly`; filters opt-in; `newsletterFiling` absent | closed: no UI → `blocked`; confirm false/throw → `denied`; `tier_denied`; unattended → `unattended_refused` | tier raised by operator; `newsletterFiling` automation skips confirm for `gmail_filter_create`,`gmail_modify` (C10) | `tools.ts:164-180`; `server/unattended.ts:14-24`; `bridge/newsletter-filing.ts`; `lease.ts:147-148`; `scopes.ts:7-10,70`; `server/routes.ts:249` |
+| Gmail write confirm + level + lease | `packages/gmail-plugin/src/bridge/tools.ts`, `server/lease.ts`, `shared/scopes.ts` | tool `execute` + plugin request lane `gmail/lease` | `gmail_draft`,`gmail_send`,`gmail_reply`,`gmail_modify`,`gmail_trash`,`gmail_filter_create`,`gmail_filter_delete` | `ctx.ui.confirm` per write; server tier check per call | account tier default `readonly`; filters opt-in | closed: no UI → `blocked`; confirm false/throw → `denied`; `tier_denied` | tier raised by operator | `tools.ts:160-175`; `lease.ts:147-148`; `scopes.ts:7-10,70`; `server/routes.ts:249` |
 | Gmail ↔ untrusted-guard declaration | `packages/gmail-plugin/src/bridge/index.ts` | `globalThis[Symbol.for("pi.untrusted-content-guard")]` | reads → `untrusted`; writes → `selfConfirming` | taint on read; skip double confirm | when both loaded | — | — | `bridge/index.ts:12-25` |
 | `update_roles` confirm | `packages/extension/src/role-model-tools.ts` | tool `execute` | `update_roles` (writes `~/.pi/agent/providers.json`) | `ctx.ui.confirm` | ON | closed: no confirm fn → declined | — | `role-model-tools.ts:248-294` |
 | `ask_user` | `packages/extension/src/ask-user-tool.ts` | tool | `ask_user` | human input, not a guard | ON | — | — | `ask-user-tool.ts:191` |
@@ -72,7 +72,7 @@ Legend: ✔ covered · ◐ partial/conditional · ✘ not covered · — n/a
 | MCP tools (third-party, pi built-in MCP) | ✘ | ◐ `deniedTools` | ◐ only `*_send` etc. glob names | ✔ | ✘ not in presets | ✔ | ✘ |
 | Dashboard MCP (`send_prompt`, `spawn_session`) | ✘ | ◐ | ✘ | ✔ | ✘ | ✔ | ✘ (tier + self-target only) |
 | Browser (`browser_connect` + CDP via `bash` agent-browser) | ✘ | ✘ | ✘ (page content arrives via `bash`) | ✔ | ✘ | ✔ | server CDP deny set |
-| `gmail_send`/`_reply`/`_draft`/`_modify`/`_trash`/filters | — | ◐ | `selfConfirming` (skipped) | ✔ | ✘ | ✔ | ✔ `ctx.ui.confirm` + tier; `newsletterFiling` exception (C10) |
+| `gmail_send`/`_reply`/`_draft`/`_modify`/`_trash`/filters | — | ◐ | `selfConfirming` (skipped) | ✔ | ✘ | ✔ | ✔ `ctx.ui.confirm` + tier |
 | `Agent` (subagent) | — | ◐ | ✘ | ✔ | ✘ | ✔ | fan-out cap only |
 | `craft_control` | — | ◐ | ✘ | ✔ | ✘ | ✔ | host command allowlist |
 | `update_roles` | — | ◐ | ✘ | ✔ | ✘ | ✔ | ✔ confirm |
@@ -251,13 +251,7 @@ flowchart LR
 - Not a sandbox.
 
 ### C10 Gmail writes
-- Confirm per write, no UI → `blocked` `tools.ts:164-180`.
-- Exception: config `newsletterFiling: {cwd, automation}`, absent by default. `gmail_filter_create`, `gmail_modify` skip confirm; other writes still confirm.
-- Lane `gmail/unattended` (`hubLocalOnly`) matches host-applied `automationRun` name, scope `folder`, realpath `cwd` `server/unattended.ts:14-24`. Fails closed → confirm.
-- Limits in `bridge/newsletter-filing.ts`; refusal → `unattended_refused`, never prompt. One `Newsletters/…` label added + `INBOX` removed.
-- Filter: 1–20 full sender addresses, not own domain, newest mail has `List-Unsubscribe`, no guarded-subject mail in history; `GUARD_QUERY` added as `negatedQuery`.
-- Modify: sender covered by live filter for same label, unstarred, unguarded subject.
-- Residual: guard reads subjects only; body-only security advice from filed sender leaves inbox. `untrusted-content-guard` skips these tools (`selfConfirming`); `newsletter-filing.ts` = control. See change: add-gmail-newsletter-filing.
+- Confirm per write, no UI → `blocked` `tools.ts:160-175`.
 - Server lease re-checks tier every call `lease.ts:147-148`; tiers `readonly|draft|send` `scopes.ts:7-10`; new account default `readonly` `routes.ts:249`.
 - Filter forward actions refused (`parseFilterSpec`, `bridge/AGENTS.md`).
 
