@@ -33,6 +33,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Fixed
 
+- **Editor links open the file again**: opening `/session/<id>/editor?file=…` in a fresh tab, or following such a link from another session, showed only the chat. The session's saved layout was loaded over the file the link had just opened.
 - Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
 - On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
 - **`/compact` reports its result** (#1463): the row ends as completed or failed, with pi's reason such as `Already compacted`, instead of staying "in progress". After any compaction the context size is no longer the old one; it is unknown until the next reply.
