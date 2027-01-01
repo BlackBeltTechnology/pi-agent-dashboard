@@ -4,7 +4,7 @@
  * See change: add-public-docs-animated-tutorials (task 8.1).
  */
 import type { FeatureNode, Loc, ShotTarget } from "../docs-registry.ts";
-import { OBS_RUNNING, openFirstSession, RELAY_TABS } from "./shared.ts";
+import { CARD, OBS_RUNNING, openFirstSession, RELAY_TABS } from "./shared.ts";
 
 const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
 
@@ -64,6 +64,20 @@ export const FEATURES: FeatureNode[] = [
       pluginSettings("connected-apps-apple", "apple-tools", "apple-tools", ["plugin-page:apple-tools"]),
       pluginSettings("connected-apps-obs", "obs-studio", "obs-studio-plugin", ["plugin-page:obs-studio-plugin", "route:/obs/*?"]),
       pluginSettings("connected-apps-craft", "craft-web", "craft-web-plugin", ["plugin-page:craft-web-plugin"]),
+      {
+        // The agent of the seeded session asks for a GitHub sign-in; seed.mjs installs a fake `gh` that waits.
+        name: "connected-apps-sign-in-card", kind: "dialog", route: "/", testid: "cli-sign-in-card",
+        ready: CARD,
+        openVia: [
+          ...openFirstSession,
+          { fill: COMPOSER_TEXT, text: "[[faux:cli-sign-in-gh]] Open the pull request" },
+          { press: "Enter" },
+          { waitFor: { testid: "cli-sign-in-card" } },
+          { settle: 600 },
+        ],
+        cleanup: [{ click: { testid: "cli-sign-in-cancel" } }, { settle: 600 }],
+        viewports: ["desktop"],
+      },
     ],
   },
   {

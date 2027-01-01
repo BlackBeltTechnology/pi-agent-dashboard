@@ -168,6 +168,9 @@ function render(s) {
   return { file, body: `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`, mtimeSec: Math.floor(end / 1000) };
 }
 
+// A fake `gh`, signed out: the sign-in card needs a login that waits. See change: add-mid-turn-tool-oauth.
+sh("ln -sf /app/qa/fixtures/fake-login-cli.mjs /usr/local/bin/gh");
+
 console.log("==> session store: synthetic fixtures only");
 sh(`rm -rf ${STORE}/* && mkdir -p ${SESSION_DIR}`);
 for (const s of manifest.sessions) {

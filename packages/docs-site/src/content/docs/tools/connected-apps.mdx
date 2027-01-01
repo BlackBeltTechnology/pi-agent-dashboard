@@ -1,6 +1,6 @@
 ---
 title: "Connect Google, Apple, OBS and editors"
-description: "Let the agent work with your Google account, Apple apps, OBS Studio and document editors."
+description: "Let the agent work with your Google account, Apple apps, OBS Studio, document editors and command-line tools."
 ---
 
 import Frame from '../../../components/Frame.astro';
@@ -43,6 +43,19 @@ Edit Word, Excel, PDF, slides, images, audio and other files in the browser with
 2. Choose **Download** next to each editor you want.
 3. Open a matching file in the editor pane and choose the **Edit in** option for that editor.
 
+## Command-line tools the agent uses
+
+When the agent needs GitHub (`gh`), Google Cloud (`gcloud`), npm, rclone or Cloudflare (`wrangler`) and the tool isn't signed in, it can ask you with a card in the chat. It works from your phone or another computer too: you don't need a terminal.
+
+1. Read the card. It names the service, the computer that gets signed in and any extra access the agent asks for.
+2. Choose the button that opens the provider's page, and approve there with the account the agent should use.
+3. Some tools need something back. For Google Cloud, paste the code the page shows. For rclone and Cloudflare on another device, the last page won't load: that's expected, so copy its address and paste it into the card.
+
+The agent goes on by itself as soon as the sign-in is done. You have 15 minutes. Cloudflare's tool stops waiting after about 2; the card then offers **Get a new link**. If the whole time runs out, choose **Try again**.
+
 ## Good to know
+
+- Each command-line tool keeps its own sign-in on its own computer. The dashboard never stores the code, the address or the login.
+- Signing in Google for apps replaces the one Google login that all apps on that computer share. The card warns you first.
 
 - You can switch any of these add-ons off with the switch at the top right of its page.

@@ -287,3 +287,28 @@ it("a pasted code is kept nowhere by a real server (#X7)", async () => {
   expect(files(os.homedir()).filter((f) => fs.existsSync(f) && fs.readFileSync(f).includes(SECRET))).toEqual([]);
   expect(logs.filter((l) => l.startsWith("[cli-sign-in]")).every((l) => /^\[cli-sign-in\] [a-z-]+( (cause|ending)=[a-z_-]+)? request=\w+( tool=[a-z-]+)?$/.test(l))).toBe(true);
 }, 30_000);
+
+it("a waiting sign-in counts like a question on the session card, until it ends", async () => {
+  vi.useRealTimers();
+  const rig = await bootSudoRig();
+  try {
+    const ids = { sessionId: "s-wait", requestId: "r1" };
+    const bridge = await rig.bridge("s-wait");
+    const browser = await rig.browser("s-wait");
+    const tool = () => rig.server.sessionManager.get("s-wait")?.currentTool;
+    const data = { toolCallId: "t1", toolName: "cli_sign_in", args: { tool: "gcloud" } };
+    bridge.send({ type: "event_forward", sessionId: "s-wait", event: { eventType: "tool_execution_start", timestamp: Date.now(), data } });
+    await vi.waitFor(() => expect(tool()).toBe("cli_sign_in"));
+    bridge.send({ type: "cli_sign_in_open", ...ids, subject: GCLOUD });
+    await browser.waitFor((f) => f.type === "cli_sign_in_open");
+    expect(tool()).toBe("cli_sign_in"); // nothing to answer yet
+    browser.send({ type: "cli_sign_in_able", ...ids });
+    await bridge.waitFor((f) => f.type === "cli_sign_in_ready");
+    bridge.send({ type: "cli_sign_in_step", ...ids, step: STEP });
+    await browser.waitFor((f) => f.type === "session_updated" && f.updates?.currentTool === "ask_user");
+    bridge.send({ type: "cli_sign_in_settled", ...ids, subject: GCLOUD, ending: "cancelled", shown: true });
+    await vi.waitFor(() => expect(tool()).toBe("cli_sign_in"));
+  } finally {
+    await rig.dispose();
+  }
+}, 30_000);

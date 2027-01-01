@@ -21,8 +21,8 @@ import type { ChatMessage } from "./event-reducer.js";
 import {
   type ChatItem,
   groupConsecutiveToolCalls,
-  isStandaloneTool,
   type IsTransparentCustomType,
+  isStandaloneTool,
   type ToolCallGroup,
 } from "./group-tool-calls.js";
 

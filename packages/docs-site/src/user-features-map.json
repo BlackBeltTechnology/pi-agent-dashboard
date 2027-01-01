@@ -92,5 +92,6 @@
   "Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line": "session-context",
   "Browser relay tab count is one chip in the app bar; its menu opens relay tabs in the selected session, or the last opened one when no session is selected": "browser-relay",
   "OBS Studio chip in the app bar shows recording, virtual camera or not running at a glance; its popover switches scene, toggles recording and virtual camera, and opens the OBS panel": "obs-studio",
-  "OBS Studio group in the chat Context lane with record and virtual camera toggles": "obs-studio"
+  "OBS Studio group in the chat Context lane with record and virtual camera toggles": "obs-studio",
+  "The agent can ask you, with a card in chat, to sign in a command-line tool (GitHub, Google Cloud, npm, rclone or Cloudflare); it works from any device, and each tool keeps its own login": "connected-apps"
 }

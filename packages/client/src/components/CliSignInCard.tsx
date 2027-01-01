@@ -3,6 +3,8 @@
  * It opens nothing by itself, asks only for what the tool needs, and ends as one line.
  * Rules and states: `mockups/ui-plan.md` of change add-mid-turn-tool-oauth.
  */
+
+import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import {
   type CliSignInEnding,
   type CliSignInGhScope,
@@ -12,7 +14,6 @@ import {
   cliSignInEnding,
   isCliSignInTool,
 } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in.js";
-import type { BrowserToServerMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import { mdiCheckCircleOutline, mdiClockAlertOutline, mdiCloseCircleOutline, mdiContentCopy, mdiGithub, mdiLoading, mdiLoginVariant, mdiOpenInNew } from "@mdi/js";
 import { Icon } from "@mdi/react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
@@ -199,6 +200,25 @@ function statusText(step: CliSignInStep, page: string, copied: boolean | undefin
   return t("cliSignIn.waiting", { page }, "Waiting for you to approve on {page}.");
 }
 
+/** The one-time code; it can also be selected by hand. */
+function CodeToType({ code, onCopy }: { code: string; onCopy: () => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <code data-testid="cli-sign-in-code" className="select-all font-mono text-2xl font-bold tracking-wider text-[var(--text-primary)]">{code}</code>
+      <button
+        type="button"
+        data-testid="cli-sign-in-copy"
+        onClick={onCopy}
+        aria-label={t("cliSignIn.copyCode", undefined, "Copy code")}
+        title={t("cliSignIn.copyCode", undefined, "Copy code")}
+        className="focus-ring inline-flex size-11 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] sm:size-9"
+      >
+        <Icon path={mdiContentCopy} size={0.65} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /** Whether a message never left this browser; an older `send` says nothing. */
 const rejected = (verdict: unknown): boolean => (verdict as { status?: string } | undefined)?.status === "rejected";
 
@@ -251,21 +271,7 @@ function WaitingCard({ sessionId, view, send }: { sessionId: string; view: Waiti
       </div>
       <div className="ml-6 flex flex-col gap-3">
         <Explanation subject={subject} step={step} />
-        {step.code ? (
-          <div className="flex items-center gap-1">
-            <code data-testid="cli-sign-in-code" className="select-all font-mono text-2xl font-bold tracking-wider text-[var(--text-primary)]">{step.code}</code>
-            <button
-              type="button"
-              data-testid="cli-sign-in-copy"
-              onClick={copy}
-              aria-label={t("cliSignIn.copyCode", undefined, "Copy code")}
-              title={t("cliSignIn.copyCode", undefined, "Copy code")}
-              className="focus-ring inline-flex size-11 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] sm:size-9"
-            >
-              <Icon path={mdiContentCopy} size={0.65} aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
+        {step.code ? <CodeToType code={step.code} onCopy={copy} /> : null}
         <div className="flex flex-wrap gap-2">
           {link ? (
             <SafeLink href={link} target="_blank" data-testid="cli-sign-in-open" onClick={open} className={opened ? SECONDARY : PRIMARY}>

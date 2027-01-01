@@ -30,7 +30,6 @@ import { formatCountdown, useSecondsUntil } from "../../lib/util/countdown.js";
 function useDeviceCodeRemaining(totalSeconds: number | undefined, flowId: string | undefined): number | undefined {
   // `flowId` restarts the clock for a NEW flow; `totalSeconds` only ever
   // appears once per flow, so it cannot re-anchor the same one.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `flowId` is the deliberate trigger
   const deadline = useMemo(
     () => (typeof totalSeconds === "number" && totalSeconds > 0 && flowId ? Date.now() + totalSeconds * 1000 : undefined),
     [totalSeconds, flowId],

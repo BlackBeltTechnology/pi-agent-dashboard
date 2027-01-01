@@ -21,6 +21,8 @@ const gone = (pid: number) => vi.waitFor(() => expect(alive(pid)).toBe(false), {
 
 it("keeps the limits of the design", () => {
   expect(LIMITS).toMatchObject({ totalMs: 900_000, firstStepMs: 15_000, firstStepNpxMs: 60_000, shutdownGraceMs: 500 });
+  // A stopped session is itself killed after 2 s.
+  expect(LIMITS.shutdownGraceMs + LIMITS.shutdownCleanupMs).toBeLessThan(2_000);
 });
 
 describe("project files cannot redirect a login (#E9)", () => {
@@ -78,9 +80,9 @@ describe("one sign-in per tool and computer (#E10)", () => {
 });
 
 describe("every ending stops the whole login (#X1)", () => {
-  const stubborn = async (kit: SignInKit) => {
+  const stubborn = async (kit: SignInKit, graceMs: number) => {
     kit.setState({ mode: { gh: "stubborn" } });
-    const run = kit.run({ tool: "gh" }, { limits: { graceMs: 200 } });
+    const run = kit.run({ tool: "gh" }, { limits: { graceMs } });
     await run.step(1);
     return { run, pids: [kit.logins()[0]?.pid as number, await kit.childPid()] };
   };
@@ -91,13 +93,12 @@ describe("every ending stops the whole login (#X1)", () => {
     ["lost", "failed"],
   ])("%s → %s", async (reason, outcome) => {
     const kit = await signInKit();
-    const { run, pids } = await stubborn(kit);
-    const started = Date.now();
+    // On shutdown the short grace counts: with this one the test would never end.
+    const { run, pids } = await stubborn(kit, reason === "shutdown" ? 3_600_000 : 200);
     run.stop(reason);
     expect(await run.result).toEqual({ outcome });
     // The result comes after the stop, also for a child that ignores the first signal.
     expect(pids.map(alive)).toEqual([false, false]);
-    if (reason === "shutdown") expect(Date.now() - started).toBeLessThan(2_000);
     expect(existsSync(kit.record("gh"))).toBe(false);
   });
 
