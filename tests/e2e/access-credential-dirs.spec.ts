@@ -87,6 +87,8 @@ test.describe("credential directories (L3)", () => {
       const card = await spawnFreshGitSession(page);
       await card.click();
       await sendPrompt(page, "[[faux:tool-read-aws-then-outside]] go");
+      // The composer re-enables once the session has taken the prompt; the first pi of a cold container is slow to start.
+      await expect(page.getByPlaceholder(/message/i).first()).toBeEnabled({ timeout: 90_000 });
       await expect(page.getByText("/.aws/credentials").filter({ hasText: /sensitive location/i }).first()).toBeVisible({ timeout: 30_000 });
     } finally {
       inContainer(`require("node:fs").rmSync(${JSON.stringify(STORE)}, { force: true })`);
