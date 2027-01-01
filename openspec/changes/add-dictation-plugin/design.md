@@ -183,7 +183,8 @@ The plugin config holds the default engine, language, hints and fallback. A devi
 - Client sends the subprotocol pair, then `stt-rt-v6`, `pcm_s16le`, 16 kHz, 1 channel, `language_hints` (all chosen languages), `context.terms`.
 - `is_final` tokens build finals; the others form the partial. On stop: 200 ms of silence, `{"type":"finalize"}`, wait for `<fin>`, close. The 5 s limit starts when all buffered audio was sent, so a late connection never cuts text short; the strip shows "Finishing" meanwhile.
 - The response of `prepare` is `Cache-Control: no-store`.
-- How fast buffered audio may be replayed is not documented; task 5.3 measures it and sets the replay rate. Marker tokens are never shown.
+- How fast buffered audio may be replayed is not documented and not measured yet (test plan M5); the engine replays at 10 times real time. Marker tokens are never shown.
+- Live check, 2027-01-01, with an organisation key that has neither permission: creating a temporary key is answered with 403 and reported as `key-lacks-permission`; a real-time connection accepts the key as subprotocol, opens, and then sends 403 `permission_denied`, which the client reports as `auth`.
 - Diarization and endpoint detection stay off. The user decides when dictation ends.
 - Connecting may take 10 s. A lost or failed connection is retried once with a fresh key and the buffered audio; then it counts as failed.
 - An authentication error arrives as a message after `onopen`, not as a failed handshake.

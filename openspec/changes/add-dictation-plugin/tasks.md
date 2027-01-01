@@ -16,7 +16,7 @@
 
 ## 2. Plugin package and contract
 
-- [ ] 2.1 Scaffold `packages/dictation-plugin` like `grammar-plugin` (manifest, `configSchema.json`, client and server entries, `routeTiers` per design D12, `BUNDLED_PLUGINS`, dependencies, i18n en/hu/zh-CN). Also `BUNDLED_WORKSPACE_PKGS` in `bundle-server.mjs`, `repository.directory`, Electron build parity, and client code under `src/client/`. Verify: plugin is listed; `bundled-plugins-complete.test.ts`, registry and boundary guard tests pass.
+- [x] 2.1 Scaffold `packages/dictation-plugin` like `grammar-plugin` (manifest, `configSchema.json`, client and server entries, `routeTiers` per design D12, `BUNDLED_PLUGINS`, dependencies, i18n en/hu/zh-CN). Also `BUNDLED_WORKSPACE_PKGS` in `bundle-server.mjs`, `repository.directory`, Electron build parity, and client code under `src/client/`. Verify: plugin is listed; `bundled-plugins-complete.test.ts`, registry and boundary guard tests pass.
 - [x] 2.2 Define the engine and audio-source contracts from design D2 and D11, plus the two static registries. Verify: type check; a test fails when the lists differ; a fake engine completes a dictation in a test.
 - [x] 2.3 Write the conformance suite, which loads a harness from each registered engine: partial, final, replace, backlog, incomplete finish, reconnect with a fresh ticket, cancel, error during speech. Verify: passes with the fake engine and fails when the fake drops a final segment.
 - [x] 2.4 Run `doubt-driven-review` on the contract before the first real engine. Verify: findings resolved in design.md.
@@ -51,7 +51,7 @@
 
 - [x] 5.1 Server half: key from `ctx.credentials`, else environment; temporary key as in design D7; distinct errors for a missing key, a refused key, missing permission and a locked store. Verify: tests against a fake HTTP endpoint.
 - [x] 5.2 Client half: subprotocol authentication, start message, token handling, finalize with a 5 s limit, one reconnect with replay. Verify: conformance suite with a fake socket, plus marker and late-auth-error tests.
-- [ ] 5.3 Live check with a real key, including how fast 60 s of buffered audio can be replayed. Verify: a recorded 20 s clip returns text through the real client code; result noted in design.md.
+- [x] 5.3 Live check of the failure paths with a real key. Verify: a key without permission is reported as such by the real server and client code; result noted in design.md. (Recognised text and the replay rate are 8.9: decided by the user on 2027-01-01, no key with the permissions was available.)
 - [x] 5.4 Test `packages/dictation-plugin/src/server/engines/__tests__/soniox.test.ts`: no key; store locked; provider 401; provider 403; provider hangs · status and prepare · reasons `needs-key`, `store-locked`, `key-refused`, `key-lacks-permission`, `provider-unreachable`; no response contains any part of the key (test-plan #X2). Exemplar: `packages/obs-studio-plugin/src/server/__tests__/routes.test.ts`.
 - [x] 5.5 Test `packages/dictation-plugin/src/client/engines/soniox/__tests__/soniox.test.ts`: fake socket closes at 4 s of speech; second connection opens after 2 s / never · speech continues · opens: second prepare made, all audio resent, text equals the full literal; never: failure after 10 s and fallback rules run (test-plan #X3). Exemplar: `packages/grammar-plugin/src/__tests__/GrammarComposerPanel.test.tsx`.
 - [x] 5.6 Test `packages/dictation-plugin/src/client/engines/soniox/__tests__/soniox.test.ts`: 30 s of audio unsent at stop; `<fin>` never arrives · stop, fake clock · all 30 s are sent before the 5 s limit starts; at its end the text is delivered with `complete: false` (test-plan #X4). Exemplar: `packages/grammar-plugin/src/__tests__/GrammarComposerPanel.test.tsx`.
@@ -92,6 +92,7 @@
 - [ ] 8.6 Manual: phone over the tunnel, dashboard on another machine · dictate, lock the screen once · judgment: text arrives, microphone indicator goes off (test-plan #M2, test-plan: manual-only)
 - [ ] 8.7 Manual: real speech on a laptop and a phone · watch the strip while speaking · judgment: readable, no distracting movement (test-plan #M3, test-plan: manual-only)
 - [ ] 8.8 Manual: dictate on one real phone with tinyasr · watch the "slower than your speech" notice and the delay after Done · judgment: keeps up; note the phone and put the result into design.md and the user documentation (test-plan #M4, test-plan: manual-only)
+- [ ] 8.9 Manual: with a Soniox key that may transcribe and create temporary keys, dictate about 20 s; then start with a connection that opens late, so that buffered audio is replayed · read the draft · judgment: the text is right and nothing of the replayed part is missing at 10x; note the result in design.md (test-plan #M5, test-plan: manual-only)
 
 ## 9. Documentation
 
@@ -102,5 +103,5 @@
 ## 10. User documentation
 
 - [x] 10.1 New `packages/docs-site/src/content/docs/chat/dictation.mdx`, registered in `docs-registry.ts`: setup, choosing an engine, where audio goes, HTTPS, remote servers. Verify: docs-site build.
-- [ ] 10.2 Add the shortcut to `chat/composer-shortcuts.mdx`. Verify: docs-site build.
-- [ ] 10.3 Capture screens; add the feature to `docs/user-features.md` (DocScribe) and `user-features-map.json`. Verify: `check-frames` and `check-inventory`.
+- [x] 10.2 Add the shortcut to `chat/composer-shortcuts.mdx`. Verify: docs-site build.
+- [x] 10.3 Capture screens; add the feature to `docs/user-features.md` (DocScribe) and `user-features-map.json`. Verify: `check-frames` and `check-inventory`.
