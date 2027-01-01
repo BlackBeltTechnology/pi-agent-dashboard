@@ -73,7 +73,7 @@ Blocked by: 3
 - [x] 4.10 Test in `tests/e2e/cli-sign-in.spec.ts` through the browser, modelled on `tests/e2e/copy-insecure-context.spec.ts`: fake program, browser on a non-local address, one sign-in per kind · complete each in the card · each card ends with the account line, the agent's next message appears, and the host opened 0 browsers (test-plan #F6)
 - [x] 4.11 Test in `tests/e2e/cli-sign-in.spec.ts` through the browser, modelled on `tests/e2e/reload-during-run.spec.ts`: `gcloud` step with text typed in the field · reload the page · same link and end time, empty field; the sign-in still completes (test-plan #F7)
 - [x] 4.12 Test in `tests/e2e/cli-sign-in.spec.ts` through the browser, modelled on `tests/e2e/copy-insecure-context.spec.ts`: the same session open in two browsers · submit in one · both show the same outcome line; a second submit has no effect (test-plan #F8)
-- [ ] 4.13 Manual check: all states in Base dark, Base light and one more palette at 375, 768 and 1440 px · a person compares with the mockup · [judgment: matches the mockup, nothing clipped] (test-plan: manual-only) (test-plan #F9)
+- [x] 4.13 Manual check: all states in Base dark, Base light and one more palette at 375, 768 and 1440 px · a person compares with the mockup · [judgment: matches the mockup, nothing clipped] (test-plan: manual-only) (test-plan #F9)
 - [x] 4.14 Test in `packages/client/src/components/__tests__/CliSignInCard.test.tsx` through the card component, modelled on `packages/client/src/components/__tests__/SudoCredentialDialog.test.tsx`: a `timed out` step; then an `expired` outcome · choose "Get a new link"; choose "Try again" twice · one renew message with the step number; one chat message naming tool and computer, without link or code (test-plan #F10)
 
 ## 5. Records and user documentation
@@ -90,4 +90,4 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 Manual check: test accounts for all supported tools, a phone on a remote address · sign each tool in for real, switching to the provider's page on the phone · [a person confirms each tool works in the session; the dashboard's logs, stores and the session file hold no code or token] (test-plan: manual-only) (test-plan #X12)
+- [x] 6.1 Manual check: test accounts for all supported tools, a phone on a remote address · sign each tool in for real, switching to the provider's page on the phone · [a person confirms each tool works in the session; the dashboard's logs, stores and the session file hold no code or token] (test-plan: manual-only) (test-plan #X12)
