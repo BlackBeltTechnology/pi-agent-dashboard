@@ -16,7 +16,7 @@ Three ways to build the Electron app. Each suits a different scenario.
 | **node-pty native modules** | ✅ match host platform | ⚠️ cross-compiled — may mismatch target | ✅ always native match |
 | **Bundled extensions** | ⚙️ opt-in: `BUNDLE_RECOMMENDED_EXTENSIONS=1` | ⚙️ opt-in: `BUNDLE_RECOMMENDED_EXTENSIONS=1` | ✅ always on (SPDX-checked, 15 MB budget) |
 | **Bundled Node.js** | ✅ (`download-node.sh`) | ✅ (downloaded for Windows target) | ✅ per-platform download |
-| **Code signing** | ❌ | ❌ | ✅ Authenticode (Windows) + notarization (macOS) |
+| **Code signing** | ❌ | ❌ | ✅ notarization (macOS); Windows Authenticode (SignPath) only when `WINDOWS_SIGNING_POLICY` set, stable releases only |
 | **Upload to GitHub Release** | ❌ | ❌ | ✅ attached to draft release |
 
 ## Local native
@@ -77,7 +77,7 @@ Native runner matrix:
 
 Steps always enabled on CI, opt-in locally:
 - `bundle-recommended-extensions.mjs` — clones bundled extension IDs (SPDX allowlist + 15 MB budget). Enable locally: `BUNDLE_RECOMMENDED_EXTENSIONS=1 npm run electron:build`.
-- Code signing — Authenticode for Windows, notarization for macOS.
+- Code signing — notarization for macOS. Windows Authenticode via SignPath only when `WINDOWS_SIGNING_POLICY` set, stable releases only; unsigned when unset (today).
 - Upload artifacts to draft GitHub Release (notes from matching `## [<version>]` in `CHANGELOG.md`).
 
 ## When to use each
@@ -86,7 +86,7 @@ Steps always enabled on CI, opt-in locally:
 |---|---|
 | Quick local packaging test | Local native |
 | Test Windows zip without a Windows machine | Docker `--windows` |
-| Production release — all platforms, signed, offline-capable | CI via tag push |
+| Production release — all platforms, offline-capable; macOS notarised, Windows signed when `WINDOWS_SIGNING_POLICY` set | CI via tag push |
 
 ## Build Windows ZIP specifically
 

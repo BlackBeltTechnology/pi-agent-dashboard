@@ -96,6 +96,10 @@ export default defineConfig({
 			// completeness check (fake tools in a temp dir). See change: bundle-agent-cli-tools.
 			"src/__tests__/download-cli-tools.test.ts",
 			"src/__tests__/assert-cli-tools.test.ts",
+			// Windows signing: blockmap rebuilt from the signed installer, and the PE versions
+			// (pure / temp dir). See change: windows-authenticode-signing.
+			"src/__tests__/rebuild-blockmap.test.ts",
+			"src/lib/__tests__/build-version.test.ts",
 		],
 		environment: "node",
 		pool: "forks",

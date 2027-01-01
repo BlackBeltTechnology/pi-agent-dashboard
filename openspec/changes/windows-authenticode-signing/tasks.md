@@ -1,37 +1,52 @@
 # Tasks — windows-authenticode-signing
 
-## Prerequisites (manual, off-CI)
+## 1. Account setup (Robert)
 
-- [ ] Create Azure subscription under the Black Belt Technology Kft. tenant (or reuse existing)
-- [ ] Provision an **Azure Trusted Signing** account + certificate profile in the `eastus` region
-- [ ] Submit **Identity Validation** for publisher (`Black Belt Technology Kft.`) — wait 3–5 business days
-- [ ] Create an Azure AD app registration with a **federated identity credential** scoped to `repo:BlackBeltTechnology/pi-agent-dashboard:ref:refs/tags/v*` (so only tag-triggered runs can sign) and a second one for `repo:BlackBeltTechnology/pi-agent-dashboard:environment:github-pages` if signing is ever needed from the deploy pipeline (defer until needed)
-- [ ] Grant the app the `Trusted Signing Certificate Profile Signer` RBAC role on the certificate profile
-- [ ] Add the five workflow secrets to repo settings (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_TRUSTED_SIGNING_ACCOUNT`, `AZURE_TRUSTED_SIGNING_PROFILE`)
+- [x] 1.1 Accept the SignPath invitation (API: user active, not pending)
+- [x] 1.2 Confirm the CI user's email address (API: address confirmed)
+- [x] 1.3 Create an API token for the `CI builds` user. The existing token belongs to Robert's administrator account and must not be used in CI
+- [ ] 1.4 Store it as the GitHub Actions secret `SIGNPATH_API_TOKEN`, after Robert's go-ahead
+- [ ] 1.5 Confirm MFA on GitHub and SignPath for every team member
 
-## Implementation
+## 2. PE metadata
 
-- [ ] Create `.github/actions/sign-windows-binaries/action.yml` (composite action) — see proposal §2
-- [ ] Add `permissions: id-token: write` to the electron job in `.github/workflows/publish.yml` (required for OIDC token mint)
-- [ ] Wire signing + re-zip + verify steps into `publish.yml` (Windows-only matrix legs, gated on `env.AZURE_CLIENT_ID != ''` per D4)
-- [ ] Create `packages/electron/scripts/rezip-signed.ps1` — re-archives `PI-Dashboard-win32-{x64,arm64}.zip` after their inner `.exe`s have been signed
-- [ ] Create `packages/electron/scripts/verify-signed.ps1` — fail-closed verification of every Windows `.exe` (in `out/make/` and inside ZIPs)
+- [ ] 2.1 Update the version tests first: a plain version gives `appVersion` `X.Y.Z`, a prerelease keeps four integers
+- [ ] 2.2 Set the Windows `appVersion` and `win32metadata.ProductName` in `packages/electron/forge.config.ts`
 
-## Tests / regression locks
+## 3. Scripts
 
-- [ ] Add `packages/shared/src/__tests__/publish-workflow-windows-signing.test.ts` — parses `publish.yml`, asserts the Windows matrix legs declare the sign / re-zip / verify steps in correct order, gated on the `AZURE_CLIENT_ID` env var
-- [ ] Add a follow-up smoke step that downloads one signed artifact in a post-publish job and runs `signtool verify /pa /v` against it (catches "signing succeeded but the artifact uploaded to the Release was the unsigned one")
+- [ ] 3.1 Add `packages/electron/scripts/rebuild-blockmap.mjs` with a fixture test: block sizes add up to the file size, and changed input gives changed checksums
+- [ ] 3.2 Add `packages/electron/scripts/verify-windows-signatures.ps1` per design D7
 
-## Documentation
+## 4. SignPath configuration
 
-- [ ] Update `docs/architecture.md` "Build & Release" section with the signing flow
-- [ ] Update `AGENTS.md` `publish.yml` row in the file map to document the signing contract
-- [ ] Once a successful signed release ships: remove the **Windows half** of the `UnsignedBinaryNote` component in `site/src/components/InstallTabs.tsx` and the SmartScreen section from future release notes. The macOS half stays until `macos-notarization` ships; once both ship, drop the entire `UnsignedBinaryNote` component and the `unsignedNote` flag on the `electron` tab.
-- [ ] Add a 1-paragraph summary to `CHANGELOG.md` `[Unreleased] → Changed` describing the new signing pipeline
+- [ ] 4.1 Write `.signpath/windows-app.xml` and `.signpath/windows-installer.xml` with name and version restrictions
+- [ ] 4.2 Create both artifact configurations in the SignPath project
 
-## Validation (post-merge, post-cert-issuance)
+## 5. Workflows
 
-- [ ] Cut a `0.x.y-rc.0` prerelease tag — confirm signing step runs green
-- [ ] Download the rc Setup.exe on a fresh Windows VM (no prior install of pi-dashboard) — confirm SmartScreen passes silently
-- [ ] Confirm `signtool verify /pa /v pi-dashboard-Setup-<rc>.exe` reports `Successfully verified` with `Microsoft ID Verified CS EOC CA 01` (or current ATS root) in the chain
-- [ ] Promote rc to stable release
+- [ ] 5.1 Write the contract test first (`packages/shared/src/__tests__/publish-workflow-windows-signing.test.ts`): step order, gating, artifact names, pinned action, nightly unsigned, only stable releases signed
+- [ ] 5.2 Add the input, the secret and the two signing stages to `_electron-build.yml`
+- [ ] 5.3 Add blockmap regeneration, `latest.yml` refresh and verification to `_electron-build.yml`
+- [ ] 5.4 Pass the policy from `publish.yml` and add the early check in `resolve`
+- [ ] 5.5 Add the `windows_signing` input and the `build-signed` job to `ci-electron.yml`; keep `workflow-token-cache-contract.test.ts` green
+- [ ] 5.6 Run the full test suite
+
+## 6. Documentation
+
+- [ ] 6.1 Add the "Code signing policy" section to `README.md`: attribution, roles, privacy statement. Robert reviews the wording
+- [ ] 6.2 Add a Windows signing section to `docs/release-process.md`: approvals, timeout, re-run, rollback (via DocScribe)
+- [ ] 6.3 Correct the signing statements in `docs/electron-build-methods.md` (via DocScribe)
+- [ ] 6.4 Update the `*.AGENTS.md` records of the changed files and `CHANGELOG.md`
+
+## 7. Test-signed rehearsal
+
+- [ ] 7.1 Push the branch, after Robert's review, and dispatch `ci-electron.yml` with `windows_signing: test-signing`
+- [ ] 7.2 Check both architectures: signatures, ZIP content, blockmap, `latest.yml`, and the x64 install smoke test
+- [ ] 7.3 Email SignPath that the setup is ready for review, after Robert approves the text
+
+## 8. Production (after the certificate is active)
+
+- [ ] 8.1 Rehearse once with `release-signing`, including the approvals
+- [ ] 8.2 Rewrite the unsigned-binary notes in `.github/release-notes-footer.md`, `README.md` and `site/index.html` together with the first signed release, and then set `WINDOWS_SIGNING_POLICY=release-signing`
+- [ ] 8.3 After the first signed release, install it on a clean Windows machine and update to it from the previous version

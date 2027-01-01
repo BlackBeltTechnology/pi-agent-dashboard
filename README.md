@@ -1061,6 +1061,18 @@ No secrets to rotate, no tokens to leak.
 
 ---
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+This covers the Windows app and installers (x64 and ARM64). Signing is being set up: **current Windows releases are not signed yet**. Once they are, Windows shows *SignPath Foundation* as the publisher. Third-party programs inside the installer, such as Node.js and Git, are shipped as their own projects publish them.
+
+Signed files are built from this repository by [GitHub Actions](.github/workflows/_electron-build.yml), and every release is approved by hand before it is signed.
+
+- **Committers and reviewers:** the [BlackBelt Technology](https://github.com/BlackBeltTechnology) maintainers of this repository. They review every change from outside contributors.
+- **Approver:** [Róbert Csákány](https://github.com/robertcsakany)
+- **Privacy policy:** [pi-dashboard.dev/privacy.html](https://pi-dashboard.dev/privacy.html)
+
 ## License
 
 MIT

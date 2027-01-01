@@ -15,7 +15,7 @@
  * source path is `opts.appVersion`.
  *
  * The fix in forge.config.ts:
- *   ...(isWindowsBuildHost ? { appVersion: buildVersion } : {}),
+ *   ...(isWindowsBuildHost ? { appVersion: deriveWindowsProductVersion(...) } : {}),
  *
  * This test parses forge.config.ts as text (the file evaluates env
  * + process.platform at import time, so we keep this textual-pin
@@ -25,10 +25,11 @@
  *
  * See change: fix-ci-electron-windows-resedit.
  */
-import { describe, it, expect } from "vitest";
+
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FORGE_CONFIG_PATH = path.resolve(
@@ -46,7 +47,7 @@ describe("forge.config.ts Windows VERSIONINFO override", () => {
 
   it("imports deriveWindowsBuildVersion from src/lib/build-version.js", () => {
     expect(source).toMatch(
-      /import\s+\{\s*deriveWindowsBuildVersion\s*\}\s+from\s+["']\.\/src\/lib\/build-version\.js["']/,
+      /import\s+\{\s*deriveWindowsBuildVersion,\s*deriveWindowsProductVersion\s*\}\s+from\s+["']\.\/src\/lib\/build-version\.js["']/,
     );
   });
 
@@ -71,7 +72,7 @@ describe("forge.config.ts Windows VERSIONINFO override", () => {
 
   it("sets packagerConfig.appVersion only on Windows build host", () => {
     expect(source).toMatch(
-      /\.\.\.\s*\(\s*isWindowsBuildHost\s*\?\s*\{\s*appVersion\s*:\s*buildVersion\s*\}\s*:\s*\{\}\s*\)/,
+      /\.\.\.\s*\(\s*isWindowsBuildHost\s*\?\s*\{\s*appVersion\s*:\s*deriveWindowsProductVersion\(\s*pkgVersion\s*,\s*process\.env\.GITHUB_RUN_NUMBER\s*\)\s*,?\s*\}\s*:\s*\{\}\s*\)/,
     );
   });
 
@@ -80,6 +81,13 @@ describe("forge.config.ts Windows VERSIONINFO override", () => {
     // so future readers don't undo this without context.
     expect(source).toMatch(/productVersion/i);
     expect(source).toMatch(/win32\.js|VERSIONINFO|parseVersionString/);
+  });
+
+  it("names the product like the NSIS installer (SignPath enforces one ProductName)", () => {
+    const nsis = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "..", "electron-builder-nsis.json"), "utf8"),
+    );
+    expect(source).toContain(`win32metadata: { ProductName: "${nsis.productName}" }`);
   });
 
   it("sets appCopyright to a BlackBelt-branded string", () => {

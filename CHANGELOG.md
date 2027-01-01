@@ -19,6 +19,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **Windows code signing is prepared, but not switched on yet** (windows-authenticode-signing). Once SignPath Foundation issues the certificate, stable Windows installers (x64 and ARM64) will be signed and show *SignPath Foundation* as the publisher. Until then they stay unsigned.
 - **Browser tabs: one button instead of a badge on every session card** (add-app-bar-status-slot). The browser relay's tab list is now in the top bar. It opens tabs in the selected session, or in the last one you used, and names it.
 - **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
 - **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.

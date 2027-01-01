@@ -433,6 +433,62 @@ Rollback:
 - Unsigned build allowed on prerelease only. Stable tags fail guard until guard removed.
 - Unsigned build cannot apply auto-update (Squirrel.Mac/MacUpdater requires signed + notarised app).
 
+## Windows code signing (SignPath)
+
+Provider: SignPath Foundation. Publisher shown by Windows: `SignPath Foundation`.
+
+Status today: production certificate NOT issued yet. `WINDOWS_SIGNING_POLICY` unset. Stable releases still ship unsigned.
+
+Scope:
+
+- Signs `pi-dashboard.exe` (inside ZIP) + NSIS `Setup.exe` on both Windows legs, x64 and arm64.
+- Two signing stages per leg: app exe first (stage 1, config `windows-app`), then installer (stage 2, config `windows-installer`).
+- 4 manual approvals per signed stable release (2 stages × 2 architectures).
+- Nightly and prerelease builds NEVER signed (`nightly.yml` passes `""`, `publish.yml` prerelease passes `""`).
+
+Enable (stable releases only):
+
+- Repo variable `WINDOWS_SIGNING_POLICY=release-signing`.
+- Repo secret `SIGNPATH_API_TOKEN` — token of SignPath user `CI builds`. Never an admin user's token.
+- `publish.yml` `resolve` step "Check Windows signing configuration": fails before npm publish when policy set without token, or policy value is not `release-signing`.
+
+Approval flow:
+
+1. SignPath step in `_electron-build.yml` submits each artifact (`signing-input-win32-<arch>-{app,installer}`).
+2. Step waits for manual approval in SignPath. Approval URL in job log of the SignPath step.
+3. Each stage waits max 9000 s. Timeout or denial → leg fails.
+4. npm already published when Electron legs run. Failure delays GitHub Release, not npm.
+5. Re-run failed legs. Each re-run starts new signing requests (new approvals).
+
+After signing:
+
+- Stage 1 replaces app exe before ZIP + NSIS pack, so both contain signed file.
+- Stage 2 replaces installer, then `packages/electron/scripts/rebuild-blockmap.mjs` rebuilds `.blockmap`, `scripts/merge-latest-yml.py --refresh` updates `latest.yml` hashes.
+- `packages/electron/scripts/verify-windows-signatures.ps1` checks app exe, installer, and exe inside ZIP.
+- `release-signing`: status `Valid`, signer `SignPath Foundation`, timestamp present.
+- `test-signing`: signer is test certificate, status not `NotSigned`/`HashMismatch`.
+- PE metadata: both signed files carry product name `PI Dashboard` and matching `ProductVersion`.
+
+SignPath configs `windows-app` and `windows-installer` mirrored in `.signpath/*.xml`. Change both SignPath and repo copies.
+
+Rehearsal (no tag, no release):
+
+- Dispatch `ci-electron.yml` with `windows_signing=test-signing`.
+- Runs job `build-signed` (uncached, `win32` only, receives `SIGNPATH_API_TOKEN`).
+- Self-signed cert. Status never `Valid`. Expected, passes verify.
+
+Failure modes:
+
+- Missing `SIGNPATH_API_TOKEN` with policy set → `resolve` guard fails before npm publish.
+- Approval timeout (9000 s) or denial → leg fails, no GitHub Release. Re-run legs.
+- Verify script mismatch (wrong signer, no timestamp, bad status) → leg fails.
+- SignPath outage → clear `WINDOWS_SIGNING_POLICY`, ship unsigned.
+- Leaked `SIGNPATH_API_TOKEN` → can only submit requests; `release-signing` also needs verified repo build + manual approval.
+
+Rollback:
+
+- Clear repo variable `WINDOWS_SIGNING_POLICY` → builds unsigned again. No code revert.
+
 ## Rollback: bad auto-update release
 
 Production tags `vX.Y.Z` publish immediately, not draft.
