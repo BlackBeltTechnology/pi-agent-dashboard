@@ -48,7 +48,8 @@ export interface HeldRecord {
   /** Temporary gcloud configuration a dead bridge left; the caller deletes it. */
   leftover?: string;
   update(patch: { login?: ProcessRef | undefined; gcloudConfiguration?: string | undefined }): Promise<void>;
-  release(): Promise<void>;
+  /** `unfinished`: its configuration still exists, so the record stays for the next sign-in to take over. */
+  release(unfinished?: boolean): Promise<void>;
 }
 
 const isRef = (v: unknown): v is ProcessRef => {
@@ -141,9 +142,13 @@ export async function holdSignInRecord(tool: CliSignInTool, deps: RecordDeps): P
         const r = await read();
         if (mine(r)) await write({ ...r, ...patch });
       }),
-    release: () =>
+    release: (unfinished = false) =>
       locked(async () => {
-        if (mine(await read())) await fsp.rm(file, { force: true });
+        const r = await read();
+        if (!mine(r)) return;
+        // No process has this instance or start time: everybody sees a dead owner.
+        if (unfinished && r.gcloudConfiguration) await write({ pid, startedAt: 0, instance: "released", gcloudConfiguration: r.gcloudConfiguration });
+        else await fsp.rm(file, { force: true });
       }),
   };
 }

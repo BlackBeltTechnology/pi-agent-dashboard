@@ -5,14 +5,14 @@
  * what the real tools printed in the spike of change add-mid-turn-tool-oauth.
  *
  * State lives in `$FAKE_LOGIN_DIR` (default `~/.fake-login`):
- *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs, stepDelayMs }
+ *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs, stepDelayMs, deleteFails }
  *   calls.jsonl  one line per start: tool, args, cwd, PATH, pid and the names of set variables
  *   approve-<t>  the user approved on the provider's page (`gh`, `npm`)
  * Modes: silent | wrong-link | no-code | early-exit | stubborn | gives-up | prints-token | port-taken.
  * A pasted code is accepted when it starts with `4/good`.
  */
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -35,16 +35,23 @@ const save = (change) => {
     try {
       mkdirSync(lock);
       break;
-    } catch {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      // Held for a few ms at most; an older one was left by a killed program.
+      const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > 2_000) rmSync(lock, { recursive: true, force: true });
+      else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
     }
   }
-  const s = load();
-  change(s);
-  const tmp = `${stateFile}.${process.pid}`;
-  writeFileSync(tmp, JSON.stringify(s));
-  renameSync(tmp, stateFile);
-  rmdirSync(lock);
+  try {
+    const s = load();
+    change(s);
+    const tmp = `${stateFile}.${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(s));
+    renameSync(tmp, stateFile);
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+  }
 };
 const line = args.join(" ");
 const state = load();
@@ -180,6 +187,7 @@ if (tool === "gh") {
     exit(0);
   }
   if (has("config configurations delete")) {
+    if (state.deleteFails) exit(1);
     save((s) => {
       delete confs(s)[args[3]];
     });

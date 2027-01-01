@@ -99,6 +99,7 @@ A pasted code or address must not be persisted, and `prompt_dismiss` cannot carr
 | `cli_sign_in_cancel` | browser → bridge | Ends the sign-in |
 | `cli_sign_in_settled` | bridge → server → browsers | Outcome and account |
 
+- `open`, `step` and `settled` name the agent's tool call, so that a step or an ending never shows on a later call.
 - The server keeps the `open` data and the current step per session, in memory, for browsers that connect later; after the end it keeps the outcome for 15 min, so a phone that wakes up late still sees it. Pasted values are forwarded inside one call and never kept.
 - **The audience is checked once, before the login starts.** A later step is never refused for lack of a browser.
 - After a lost connection the bridge sends `open` marked as resumed, then the current step. The server then checks trust only and opens the step for answers again; the bridge ignores a second answer to a step it has already used. A sign-in that ended meanwhile sends `_settled` after the reconnect. When the bridge stays away for 60 s, the server ends the card as failed itself.

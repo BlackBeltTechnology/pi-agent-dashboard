@@ -2718,6 +2718,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
             <CliSignInRow
               key={msg.id}
               sessionId={sessionId}
+              toolCallId={msg.toolCallId ?? msg.id}
               running={(msg.toolStatus ?? "running") === "running"}
               args={msg.args}
               result={msg.result}

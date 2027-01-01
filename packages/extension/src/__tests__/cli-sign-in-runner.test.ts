@@ -217,6 +217,22 @@ describe("what a dead bridge left (#X3)", () => {
     }
   });
 
+  it("a configuration that could not be deleted is deleted by the next sign-in, of this bridge or another", async () => {
+    for (const next of [{}, { pid: otherProcess(), instance: "bridge-2" }]) {
+      const kit = await signInKit();
+      kit.setState({ deleteFails: true });
+      await takeOver(kit);
+      expect(Object.keys(kit.state().configurations)).toHaveLength(2);
+      kit.setState({ ...kit.state(), deleteFails: false });
+      const run = kit.run({ tool: "gcloud" }, next);
+      await run.step(1);
+      run.stop("cancelled");
+      await run.result;
+      expect(kit.state().configurations).toEqual({ default: null });
+      expect(readdirSync(kit.records)).toEqual([]);
+    }
+  });
+
   it("never deletes a configuration whose name it did not make", async () => {
     const kit = await signInKit();
     kit.setState({ configurations: { default: null, "pi-cli-signin-mine": null } });

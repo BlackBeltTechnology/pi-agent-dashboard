@@ -198,8 +198,7 @@ export async function runCliSignIn(request: SignInRequest, io: SignInIo, deps: R
     return e instanceof Ended ? e.result : { outcome: "failed" }; // never the error's text: it can quote a command line
   } finally {
     const deleted = !configuration || (await deleteConfiguration(configuration)).code === 0;
-    // On shutdown an unfinished clean-up stays in the record; the next sign-in does it.
-    if (deleted || !stopping()) await record?.release().catch(() => {});
+    await record?.release(!deleted).catch(() => {}); // an unfinished clean-up is left to the next sign-in
     await fsp.rm(cwd, { recursive: true, force: true }).catch(() => {});
   }
 }

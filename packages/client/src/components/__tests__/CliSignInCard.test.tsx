@@ -255,6 +255,18 @@ it("the next sign-in starts fresh, also with the same link", async () => {
   expect(get("open").textContent).toContain("Copy code and open GitHub");
 });
 
+it("never shows one call's step or ending on another call", () => {
+  setup({ toolCallId: "call-2" });
+  settle(on("gh", { callId: "call-1" }), "signed_in", "dana-k");
+  expect(q("card")).toBeNull();
+  show(on("gh", { callId: "call-1" }), GH);
+  expect(q("card")).toBeNull();
+  show(on("gh", { callId: "call-2" }), GH);
+  expect(get("code")).toBeTruthy();
+  settle(on("gh", { callId: "call-2" }), "cancelled");
+  expect(card().textContent).toContain("cancelled");
+});
+
 describe("running out of time (#F10)", () => {
   it("the tool gave up: one click asks for a new link", () => {
     const { send } = setup();

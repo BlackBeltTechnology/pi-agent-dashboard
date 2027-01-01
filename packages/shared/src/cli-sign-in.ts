@@ -71,6 +71,8 @@ export interface CliSignInSubject {
   computer: string;
   /** `rclone` only. */
   remoteType?: CliSignInRemoteType;
+  /** The agent's tool call: a step or an ending is never shown on another one. */
+  callId?: string;
 }
 
 /** One step of a sign-in, as shown on the card. */

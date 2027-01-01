@@ -13,7 +13,7 @@ import { deliver, type FakeBrowser, framesOf, makeSudoHarness, OTHER, OWNER } fr
 import { bootSudoRig } from "./helpers/sudo-server-kit.js";
 
 const SECRET = "4/0SECRET-CODE";
-const GCLOUD: CliSignInSubject = { tool: "gcloud", computer: "studio-mac" };
+const GCLOUD: CliSignInSubject = { tool: "gcloud", computer: "studio-mac", callId: "call_1|fc_2" };
 const LINK = "https://accounts.google.com/o/oauth2/auth?state=a";
 const STEP: CliSignInStep = { step: 1, kind: "pasted-code", link: LINK, remainingMs: 900_000 };
 
@@ -191,8 +191,8 @@ describe("lost connections (#X8)", () => {
 
   it("keeps the asked access and the account on a step that timed out", async () => {
     const { h, browser } = await waiting();
-    h.step({ step: 2, kind: "timed-out", account: "dana@northwind.dev" });
-    expect(last(browser).step).toEqual({ step: 2, kind: "timed-out", account: "dana@northwind.dev", remainingMs: 900_000 });
+    h.step({ step: 2, kind: "timed-out", account: "dana@northwind.dev", scopes: ["workflow"] });
+    expect(last(browser).step).toEqual({ step: 2, kind: "timed-out", account: "dana@northwind.dev", scopes: ["workflow"], remainingMs: 900_000 });
   });
 
   it("away for 60 s: the card ends as failed; a better ending still arrives", async () => {
@@ -232,6 +232,18 @@ describe("answers (#X9)", () => {
     expect(h.bridge).toEqual([{ type: "cli_sign_in_response", sessionId: "s1", requestId: "r1", step: 1, value: SECRET }]);
   });
 
+  it.each([
+    ["pasted-code", "refused-code"],
+    ["pasted-address", "wrong-address"],
+  ] as const)("a %s that is too long is told to its sender, and the step stays open", async (kind, error) => {
+    const { h, browser } = await waiting();
+    h.step({ step: 2, kind });
+    await h.say(browser, "response", { step: 2, value: "x".repeat(4_097) });
+    expect(last(browser).step).toMatchObject({ step: 2, error });
+    await h.say(browser, "response", { step: 2, value: "4/good" });
+    expect(h.bridge.map((m) => m.value)).toEqual(["4/good"]);
+  });
+
   it("of two answers to one step exactly one reaches the bridge", async () => {
     const { h, browser } = await waiting();
     const other = await h.connect();
@@ -267,6 +279,18 @@ describe("a browser that returns late (#X11)", () => {
     vi.advanceTimersByTime(minutes * 60_000);
     const later = await h.connect();
     expect(signInFrames(later).map((f) => f.ending)).toEqual(shown ? ["signed_in"] : []);
+  });
+
+  it("sees nothing of the last sign-in while a new one prepares its first step", async () => {
+    const { h, browser } = await waiting();
+    h.settle({ ending: "expired" });
+    const next = { type: "cli_sign_in_open", sessionId: "s1", requestId: "r2", subject: GCLOUD } as const;
+    h.relay.handleBridgeMessage("s1", next);
+    await h.say(browser, "able", { requestId: "r2" });
+    const later = await h.connect();
+    expect(signInFrames(later)).toEqual([]);
+    h.relay.handleBridgeMessage("s1", { type: "cli_sign_in_step", sessionId: "s1", requestId: "r2", step: STEP });
+    expect(last(later)).toMatchObject({ type: "cli_sign_in_step", requestId: "r2" });
   });
 
   it("shows nothing for a sign-in that never had a card", async () => {

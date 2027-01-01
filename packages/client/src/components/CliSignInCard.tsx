@@ -321,6 +321,7 @@ function endedFromResult(args: Record<string, unknown> | undefined, result: stri
 
 export interface CliSignInRowProps {
   sessionId?: string;
+  toolCallId?: string;
   running: boolean;
   args?: Record<string, unknown>;
   result?: string;
@@ -332,8 +333,10 @@ export interface CliSignInRowProps {
 }
 
 /** One `cli_sign_in` call in the transcript: the card while it waits, one line afterwards. */
-export function CliSignInRow({ sessionId, running, args, result, send, onSendMessage, children }: CliSignInRowProps) {
-  const view = useCliSignIn(running ? sessionId : undefined);
+export function CliSignInRow({ sessionId, toolCallId, running, args, result, send, onSendMessage, children }: CliSignInRowProps) {
+  const current = useCliSignIn(running ? sessionId : undefined);
+  const callId = current?.subject.callId;
+  const view = callId === undefined || callId === toolCallId ? current : undefined;
   const ended = running ? (view?.ending ? { ...view, ending: view.ending } : undefined) : endedFromResult(args, result);
   if (ended) return <EndedLine ending={ended.ending} subject={ended.subject} account={ended.account} onSendMessage={onSendMessage} />;
   if (view?.step && sessionId && send) return <WaitingCard key={view.requestId} sessionId={sessionId} view={view as Waiting} send={send} />;

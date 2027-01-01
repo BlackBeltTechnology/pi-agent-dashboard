@@ -56,13 +56,14 @@ it("asks, shows the step, passes the code on and reports the ending", async () =
   const kit = await signInKit();
   const l = link(kit);
   l.identity();
-  const result = l.signIn({ tool: "gcloud" });
+  const result = l.signIn({ tool: "gcloud" }, undefined, "call-1");
   await l.step(1);
   expect((await l.signIn({ tool: "npm" })).outcome).toBe("in_progress"); // one per session
   expect(l.reply("response", { step: 1, value: "4/good" })).toBe(true);
   expect(await result).toMatchObject({ outcome: "signed_in", account: "dana@northwind.dev", computer: expect.any(String) });
   expect(l.sent.map((m) => m.type)).toEqual(["cli_sign_in_open", "cli_sign_in_step", "cli_sign_in_settled"]);
-  expect(l.settled()[0]).toMatchObject({ ending: "signed_in", account: "dana@northwind.dev", shown: true });
+  expect(l.settled()[0]).toMatchObject({ ending: "signed_in", account: "dana@northwind.dev", shown: true, subject: { callId: "call-1" } });
+  expect(l.sent[0]?.subject).toMatchObject({ tool: "gcloud", callId: "call-1" });
 });
 
 it("refused by the server: unanswerable, and no login starts", async () => {
@@ -239,6 +240,7 @@ describe("the agent's tool", () => {
     }
     expect(signIn).not.toHaveBeenCalled();
     const { content } = await tool.execute("c1", { tool: "gh" });
+    expect(signIn).toHaveBeenCalledWith({ tool: "gh" }, undefined, "c1");
     expect(JSON.parse(content[0].text)).toEqual({ outcome: "signed_in", account: "dana-k", computer: "studio-mac", message: expect.stringContaining("Continue") });
   });
 });

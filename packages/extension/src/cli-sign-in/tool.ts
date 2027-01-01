@@ -48,9 +48,9 @@ export function registerCliSignInTool(pi: ExtensionAPI, link: Pick<CliSignInLink
       account: Type.Optional(Type.String({ description: "gcloud only: email address of the account to sign in." })),
       remote: Type.Optional(Type.String({ description: "rclone only, required there: name of the existing remote whose login to renew, without a colon." })),
     }),
-    async execute(_toolCallId: string, params: unknown, signal?: AbortSignal) {
+    async execute(toolCallId: string, params: unknown, signal?: AbortSignal) {
       const request = parseRequest((params ?? {}) as Parameters<typeof parseRequest>[0]);
-      const result = "error" in request ? { outcome: "refused" as const, message: request.error } : await link.signIn(request, signal);
+      const result = "error" in request ? { outcome: "refused" as const, message: request.error } : await link.signIn(request, signal, toolCallId);
       const details = { ...result, message: result.message ?? NEXT[result.outcome] };
       return { content: [{ type: "text" as const, text: JSON.stringify(details) }], details };
     },

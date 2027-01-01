@@ -35,7 +35,7 @@ export interface CliSignInLinkDeps {
 
 export interface CliSignInLink {
   /** `computer` and `remoteType` let the chat name the sign-in after a reload. */
-  signIn(request: SignInRequest, signal?: AbortSignal): Promise<SignInResult & { computer: string; remoteType?: CliSignInRemoteType }>;
+  signIn(request: SignInRequest, signal?: AbortSignal, callId?: string): Promise<SignInResult & { computer: string; remoteType?: CliSignInRemoteType }>;
   /** Observes `dashboard_identity` (returns false) and consumes `cli_sign_in_*`. */
   onServerMessage(msg: unknown): boolean;
   /** Server connection lost. */
@@ -131,12 +131,12 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
   };
 
   return {
-    async signIn(request, signal) {
+    async signIn(request, signal, callId) {
       if (!supported) return { outcome: "unanswerable", computer };
       if (running) return { outcome: "in_progress", computer };
       const r: Running = {
         requestId: randomBytes(16).toString("hex"),
-        subject: { tool: request.tool, computer },
+        subject: { tool: request.tool, computer, ...(callId ? { callId } : {}) },
         abort: new AbortController(),
         finished: Promise.resolve(),
         input: () => {},

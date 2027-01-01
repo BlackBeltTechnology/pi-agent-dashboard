@@ -96,10 +96,11 @@ const record = (v: unknown): Record<string, unknown> => (v && typeof v === "obje
 
 /** Only known fields go on: a browser never sees anything else a bridge sent. */
 function subjectOf(raw: unknown): CliSignInSubject | undefined {
-  const { tool, computer, remoteType } = record(raw);
+  const { tool, computer, remoteType, callId } = record(raw);
   if (!isCliSignInTool(tool) || !text(computer, 255)) return undefined;
-  if (tool === "rclone") return isCliSignInRemoteType(remoteType) ? { tool, computer, remoteType } : undefined;
-  return { tool, computer };
+  const subject = { tool, computer, ...(text(callId, 1_024) ? { callId } : {}) };
+  if (tool === "rclone") return isCliSignInRemoteType(remoteType) ? { ...subject, remoteType } : undefined;
+  return subject;
 }
 
 const hasLink = (kind: unknown): kind is "code" | "link" | "pasted-code" | "pasted-address" =>
@@ -242,7 +243,11 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
     if (!slot?.step || slot.requestId !== requestId || slot.step.step !== msg.step || slot.answered) return;
     const renew = msg.type === "cli_sign_in_renew";
     if (renew !== (slot.step.kind === "timed-out")) return;
-    if (!renew && !(slot.step.kind.startsWith("pasted") && text(msg.value, CLI_SIGN_IN_MAX_VALUE_LENGTH))) return;
+    if (!renew && !(slot.step.kind.startsWith("pasted") && typeof msg.value === "string" && msg.value !== "")) return;
+    if (!renew && msg.value.length > CLI_SIGN_IN_MAX_VALUE_LENGTH) {
+      const error = slot.step.kind === "pasted-code" ? "refused-code" : "wrong-address";
+      return void toBrowser(socket, stepMessage(sessionId, slot, { ...slot.step, error }));
+    }
     // Trust can be lost while the card is open: checked again right before a value goes on.
     if (!deps.isBridgeTrusted(sessionId)) {
       drop(sessionId, "failed");
@@ -284,7 +289,7 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
       const last = ended.get(sessionId);
       if (slot?.step) toBrowser(socket, stepMessage(sessionId, slot, slot.step));
       else if (slot && !slot.open) toBrowser(socket, { type: "cli_sign_in_open", sessionId, requestId: slot.requestId });
-      else if (last && Date.now() - last.at < CLI_SIGN_IN_KEEP_ENDED_MS) toBrowser(socket, settledMessage(sessionId, last));
+      else if (!slot && last && Date.now() - last.at < CLI_SIGN_IN_KEEP_ENDED_MS) toBrowser(socket, settledMessage(sessionId, last));
     },
 
     isWaiting: (sessionId) => live.get(sessionId)?.step !== undefined,
