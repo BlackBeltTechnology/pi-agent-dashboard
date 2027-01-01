@@ -23,8 +23,10 @@ const BRIDGE_REQUEST_TIMEOUT_MS = 5000;
 const BRIDGE_DISPOSE_GRACE_MS = 5000;
 /** An exited child's last stderr line may still be in the pipe; a grandchild can hold that pipe open. */
 const STDERR_DRAIN_MS = 250;
+const NOT_RUNNING_STATES = ["stopped", "starting", "stopping", "stop-failed", "blocked", "failed", "unavailable", "not-added"];
 /** `service exec --no-start` refusing: `<id>: <state>[ — <hint>]`, printed instead of running the child. */
-const REFUSED = /^\S+: (?:stopped|starting|stopping|stop-failed|blocked|failed|unavailable|not-added)(?: |$)/;
+const isRefusal = (id: string, line: string): boolean =>
+  NOT_RUNNING_STATES.some((state) => line === `${id}: ${state}` || line.startsWith(`${id}: ${state} — `));
 
 export class BridgeError extends Error {
   readonly code: string;
@@ -173,10 +175,11 @@ export class BridgeManager {
     });
     void Promise.race([drained, drainLimit]).then(() => {
       clearTimeout(drainTimer);
-      const refused = !b.answered && b.lastLine !== undefined && REFUSED.test(b.lastLine);
+      const refused = !b.answered && b.lastLine !== undefined && isRefusal(id, b.lastLine);
       if (!refused) {
         const s = this.stat(id);
-        if (b.lastLine) s.lastError = b.lastLine;
+        // The drain may outlast this bridge: never overwrite the error of the one that replaced it.
+        if (b.lastLine && !this.bridges.has(id)) s.lastError = b.lastLine;
         if (!b.ending && code !== 0) s.restarts++;
       }
       for (const p of pending) p.reject(new BridgeError("obs-unavailable", b.lastLine ?? `bridge exited (${code})`));

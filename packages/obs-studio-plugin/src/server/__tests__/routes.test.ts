@@ -5,7 +5,7 @@
  * See change: add-obs-studio-plugin (test-plan E16–E18, X2, X4, X6, P2).
  */
 import type { FastifyInstance } from "fastify";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startFakeObs } from "../../core/__tests__/fake-obs.js";
 import { connectObs } from "../../core/connection.js";
 import type { ObsError } from "../../core/errors.js";
@@ -175,6 +175,35 @@ describe("X2 OBS hangs / bridge dies", () => {
     expect(st.json().bridge).toMatchObject({ open: false, restarts: 1, lastError: line });
     await app.inject({ method: "POST", url: "/api/plugins/obs-studio/obs/scene", payload: { sceneName: "A" } });
     expect(children).toHaveLength(2);
+  });
+});
+
+// See change: add-app-bar-status-slot (local review round 1).
+describe("bridge exit accounting", () => {
+  it("a crash line that merely looks like a refusal (`Error: failed …`) still counts as a restart", async () => {
+    const line = "Error: failed to read the definitions";
+    const { app } = await mk({
+      respond: (_req, c) => {
+        c.stderr.write(`${line}\n`);
+        c.exit(1);
+      },
+    });
+    const r = await app.inject({ method: "GET", url: "/api/plugins/obs-studio/obs/live" });
+    expect(r.json().bridge).toMatchObject({ restarts: 1, lastError: line });
+  });
+
+  it("the late stderr of an old bridge does not overwrite the error state of the bridge that replaced it", async () => {
+    const { bridges, children } = await mk();
+    await bridges.request("obs", "ws://127.0.0.1:4455", "status");
+    // The old child dies while a descendant still holds its stderr open, so its bookkeeping waits for the drain limit.
+    children[0].stderr.write("old line\n");
+    await vi.waitFor(() => expect(bridges.info("obs").lastError).toBe("old line"));
+    children[0].emit("exit", 1, null);
+    await bridges.request("obs", "ws://127.0.0.1:4455", "status");
+    children[1].stderr.write("new line\n");
+    await vi.waitFor(() => expect(bridges.info("obs").lastError).toBe("new line"));
+    await vi.waitFor(() => expect(bridges.info("obs").restarts).toBe(1));
+    expect(bridges.info("obs").lastError).toBe("new line");
   });
 });
 
