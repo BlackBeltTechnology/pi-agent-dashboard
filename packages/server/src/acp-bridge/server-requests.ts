@@ -124,6 +124,12 @@ export function handleServerMessage(m: ServerToExtensionMessage, ctx: ServerRequ
     case "sudo_credential_response":
     case "sudo_credential_cancel":
     case "sudo_credential_forget":
+    // ACP sessions have no `cli_sign_in` tool. See change: add-mid-turn-tool-oauth.
+    case "cli_sign_in_ready":
+    case "cli_sign_in_refused":
+    case "cli_sign_in_response":
+    case "cli_sign_in_renew":
+    case "cli_sign_in_cancel":
     // ACP sessions have no bridge steer buffer: steer cancel is out of scope
     // (non-goal), so both mutations are dropped. See change: bridge-owned-cancellable-steer.
     case "remove_steering_entry":

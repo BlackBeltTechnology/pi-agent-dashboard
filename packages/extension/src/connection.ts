@@ -455,6 +455,12 @@ export class ConnectionManager {
     "sudo_credential_response",
     "sudo_credential_cancel",
     "sudo_credential_forget",
+    // A sign-in answer or Cancel, for the same reason. See change: add-mid-turn-tool-oauth.
+    "cli_sign_in_ready",
+    "cli_sign_in_refused",
+    "cli_sign_in_response",
+    "cli_sign_in_renew",
+    "cli_sign_in_cancel",
     // The reconnect waits for it with a short timeout; it depends on no queued message.
     // See change: negotiate-bridge-replay (D2).
     "replay_plan",

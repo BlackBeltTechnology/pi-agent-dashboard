@@ -14,16 +14,11 @@
 import type { UiOAuthFlowViewProps } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { mdiContentCopy, mdiLoading } from "@mdi/js";
 import { Icon } from "@mdi/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import { openExternalUrl, SafeLink } from "../../lib/nav/safe-navigation.js";
 import { copyText } from "../../lib/util/clipboard.js";
-
-/** mm:ss rendering of a remaining duration. */
-function formatCountdown(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+import { formatCountdown, useSecondsUntil } from "../../lib/util/countdown.js";
 
 /**
  * Remaining life of the current device code, ticking every second.
@@ -33,22 +28,14 @@ function formatCountdown(totalSeconds: number): string {
  * is what a per-render `formatCountdown(expiresInSeconds)` did.
  */
 function useDeviceCodeRemaining(totalSeconds: number | undefined, flowId: string | undefined): number | undefined {
-  const [remaining, setRemaining] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (typeof totalSeconds !== "number" || totalSeconds <= 0 || !flowId) {
-      setRemaining(undefined);
-      return;
-    }
-    const deadline = Date.now() + totalSeconds * 1000;
-    setRemaining(totalSeconds);
-    const timer = setInterval(() => {
-      setRemaining(Math.max(0, Math.round((deadline - Date.now()) / 1000)));
-    }, 1000);
-    return () => clearInterval(timer);
-    // `flowId` restarts the clock for a NEW flow; `totalSeconds` only ever
-    // appears once per flow, so it cannot re-anchor the same one.
-  }, [totalSeconds, flowId]);
-  return remaining;
+  // `flowId` restarts the clock for a NEW flow; `totalSeconds` only ever
+  // appears once per flow, so it cannot re-anchor the same one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `flowId` is the deliberate trigger
+  const deadline = useMemo(
+    () => (typeof totalSeconds === "number" && totalSeconds > 0 && flowId ? Date.now() + totalSeconds * 1000 : undefined),
+    [totalSeconds, flowId],
+  );
+  return useSecondsUntil(deadline);
 }
 
 export function OAuthFlowView({ flow, onSendInput, onCancel }: UiOAuthFlowViewProps) {

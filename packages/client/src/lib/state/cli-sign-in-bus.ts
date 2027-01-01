@@ -1,0 +1,76 @@
+/**
+ * The command-line sign-in of each session, as the server last described it.
+ * `useMessageHandler` writes it, the card in chat reads it. It holds the step to
+ * show and how it ended; what the user types never gets here.
+ * See change: add-mid-turn-tool-oauth.
+ */
+import type { CliSignInSettledBrowserMessage, CliSignInStepBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
+import type { CliSignInEnding, CliSignInStep, CliSignInSubject } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in.js";
+import { useCallback, useSyncExternalStore } from "react";
+
+export interface CliSignInView {
+  requestId: string;
+  subject: CliSignInSubject;
+  step?: CliSignInStep;
+  /** Epoch ms on this computer's clock. */
+  endsAt?: number;
+  ending?: CliSignInEnding;
+  account?: string;
+}
+
+const views = new Map<string, CliSignInView>();
+const listeners = new Set<() => void>();
+const changed = (): void => {
+  for (const l of listeners) l();
+};
+
+/** A new sign-in was asked for: what the last one showed is over. */
+export function clearCliSignIn(sessionId: string): void {
+  if (views.delete(sessionId)) changed();
+}
+
+export function setCliSignInStep({ sessionId, requestId, subject, step }: CliSignInStepBrowserMessage): void {
+  views.set(sessionId, { requestId, subject, step, endsAt: Date.now() + step.remainingMs });
+  changed();
+}
+
+export function settleCliSignIn({ sessionId, requestId, subject, ending, account }: CliSignInSettledBrowserMessage): void {
+  views.set(sessionId, { requestId, subject, ending, ...(account ? { account } : {}) });
+  changed();
+}
+
+export function useCliSignIn(sessionId: string | undefined): CliSignInView | undefined {
+  const subscribe = useCallback((l: () => void) => {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  }, []);
+  const read = (): CliSignInView | undefined => (sessionId ? views.get(sessionId) : undefined);
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+const OPENED_KEY = "pi-dashboard:cli-sign-in-opened";
+
+/**
+ * The link whose page the user opened. Kept for the tab: a phone often reloads the
+ * dashboard after the switch to the provider's page, and the user then needs the field.
+ */
+export function wasOpened(link: string): boolean {
+  try {
+    return sessionStorage.getItem(OPENED_KEY) === link;
+  } catch {
+    return false;
+  }
+}
+export function rememberOpened(link: string): void {
+  try {
+    sessionStorage.setItem(OPENED_KEY, link);
+  } catch {
+    /* only a reload forgets it */
+  }
+}
+
+/** Test-only reset. */
+export function __resetCliSignIn(): void {
+  views.clear();
+  listeners.clear();
+}

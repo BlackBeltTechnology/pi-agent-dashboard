@@ -2,6 +2,7 @@
  * Server ↔ Browser WebSocket protocol messages.
  */
 import type { CardSectionPrefs, FocusProfile } from "./card-sections.js";
+import type { CliSignInEnding, CliSignInStep, CliSignInSubject } from "./cli-sign-in.js";
 import type {
   PluginActionMessage,
   PluginEventBroadcast,
@@ -1391,6 +1392,64 @@ export interface SudoCredentialShownBrowserMessage {
 }
 
 /**
+ * Command-line sign-in from chat (server ↔ browser). A pasted code or address rides
+ * only `CliSignInResponseBrowserMessage` (browser → server).
+ * See change: add-mid-turn-tool-oauth (D4).
+ */
+export interface CliSignInOpenBrowserMessage {
+  /** Answered with `cli_sign_in_able` by every client that knows the card, without asking the user. */
+  type: "cli_sign_in_open";
+  sessionId: string;
+  requestId: string;
+}
+
+export interface CliSignInStepBrowserMessage {
+  type: "cli_sign_in_step";
+  sessionId: string;
+  requestId: string;
+  subject: CliSignInSubject;
+  /** The same step number again, with `error: "not-sent"`: the answer did not reach the session. */
+  step: CliSignInStep;
+}
+
+export interface CliSignInSettledBrowserMessage {
+  type: "cli_sign_in_settled";
+  sessionId: string;
+  requestId: string;
+  subject: CliSignInSubject;
+  ending: CliSignInEnding;
+  account?: string;
+}
+
+export interface CliSignInAbleBrowserMessage {
+  type: "cli_sign_in_able";
+  sessionId: string;
+  requestId: string;
+}
+
+export interface CliSignInResponseBrowserMessage {
+  type: "cli_sign_in_response";
+  sessionId: string;
+  requestId: string;
+  step: number;
+  value: string;
+}
+
+/** Asks for a new link after the tool stopped waiting. */
+export interface CliSignInRenewBrowserMessage {
+  type: "cli_sign_in_renew";
+  sessionId: string;
+  requestId: string;
+  step: number;
+}
+
+export interface CliSignInCancelBrowserMessage {
+  type: "cli_sign_in_cancel";
+  sessionId: string;
+  requestId: string;
+}
+
+/**
  * Browser → server: this tab can render the negotiated preview tiers (the same token set it sends on a mint).
  * The server counts it as a tier-5 viewer only when the socket also classified to tier 5 at upgrade (D9).
  * Old clients never send it. See change: serve-live-previews-on-capability-origin.
@@ -1424,6 +1483,9 @@ export type ServerToBrowserMessage =
   | SudoCredentialRequestBrowserMessage
   | SudoCredentialDismissBrowserMessage
   | SudoCredentialCacheBrowserMessage
+  | CliSignInOpenBrowserMessage
+  | CliSignInStepBrowserMessage
+  | CliSignInSettledBrowserMessage
   | ServerRestartingMessage
   | AutoNameErrorBrowserMessage
   | AutoNameOutcomeBrowserMessage
@@ -2388,6 +2450,10 @@ export type BrowserToServerMessage =
   | SudoCredentialCancelBrowserMessage
   | SudoCredentialForgetBrowserMessage
   | SudoCredentialShownBrowserMessage
+  | CliSignInAbleBrowserMessage
+  | CliSignInResponseBrowserMessage
+  | CliSignInRenewBrowserMessage
+  | CliSignInCancelBrowserMessage
   | SubscribeMessage
   | UnsubscribeMessage
   | HistoryBackfillRequestMessage

@@ -31,7 +31,7 @@ import { findActiveInteractiveToolResultIds, findRetriedErrorIds, findSurfaceSup
 import type { ChatImage, ChatMessage, InteractiveUiRequest, SessionState } from "../../lib/chat/event-reducer.js";
 import { FollowGlide, planBottomPin } from "../../lib/chat/follow-glide.js";
 import { type BurstItem, groupToolBursts, type ToolBurstGroup as ToolBurstGroupData } from "../../lib/chat/group-tool-bursts.js";
-import type { ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
+import { isStandaloneTool, type ToolCallGroup } from "../../lib/chat/group-tool-calls.js";
 import { createToolOpenMemory, heldToolGroupId, type ToolOpenMemory } from "../../lib/chat/held-tool-group.js";
 import {
   HISTORY_GAP_ROW_ID,
@@ -103,6 +103,7 @@ import { RawEventCard } from "./RawEventCard.js";
 import { SkillInvocationCard } from "./SkillInvocationCard.js";
 import { SlowLoadNotice } from "./SlowLoadNotice.js";
 import { ThinkingBlock } from "./ThinkingBlock.js";
+import { CliSignInRow } from "../CliSignInCard.js";
 import { ToolBurstGroup } from "./ToolBurstGroup.js";
 import { ToolCallStep } from "./ToolCallStep.js";
 
@@ -133,6 +134,8 @@ interface Props {
    * See change: fix-pending-prompt-lost-on-replay (D10).
    */
   onPromptResync?: (sessionId: string) => void;
+  /** Send the agent a chat message on the user's click (an expired sign-in's "Try again"). See change: add-mid-turn-tool-oauth. */
+  onSendMessage?: (text: string) => void;
   onAbort?: () => void;
   onForceKill?: () => void;
   onForkFromMessage?: (entryId: string) => void;
@@ -533,7 +536,7 @@ const RAIL_MIN_WIDTH = 480;
 const RAIL_MIN_HEIGHT = 240;
 const isRailGap = (gap: HistoryGapState | undefined) => !!gap && historyGapTerminus(gap) === null;
 
-const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, promptRail, onRespondToUi, onPromptResync, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory, sessionEnded }, ref) {
+const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sessionId, state, toolContext: suppliedToolContext, transcriptLinks, promptRail, onRespondToUi, onPromptResync, onSendMessage, onAbort, onForceKill, onForkFromMessage, onRetryPendingPrompt, onForkPendingPrompt, onCloseInlineTerminal, pendingSteering, onCancelSteer, onClearSteers, loadingHistory, retainedTranscript, replayInFlight, historyGap, onLoadEarlier, historySpliceRev, onCollapseStreamingThinking, historyPhase, historyStartedAt, onRetryHistory, sessionEnded }, ref) {
   // On screen = full-rate streaming for this session (route view and `ui:chat-view`).
   // See change: reduce-live-stream-bandwidth (D5).
   useEffect(() => (sessionId ? registerVisibleTranscript(sessionId) : undefined), [sessionId]);
@@ -1160,6 +1163,8 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
     (customType: string) => transparentCustomTypes.has(customType),
     [transparentCustomTypes],
   );
+  /** "Try again" belongs to the last thing that happened; the user's next message answers it. */
+  const lastUserMessageAt = useMemo(() => filteredMessages.findLast((m) => m.role === "user")?.timestamp ?? 0, [filteredMessages]);
   // Drop the redundant `ask_user` tool card BEFORE tool-burst grouping (every
   // toolResult is wrapped in a burst — threshold 1 — so post-group row filtering
   // never reaches it). The interactive card is the single render while its
@@ -2688,7 +2693,7 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
               />
             );
           }
-          return (
+          const step = (
             <ToolCallStep
               key={msg.id}
               toolName={msg.toolName ?? "unknown"}
@@ -2707,6 +2712,20 @@ const ChatViewInner = forwardRef<ChatViewHandle, Props>(function ChatView({ sess
               onAbort={msg.toolStatus === "running" ? onAbort : undefined}
               onForceKill={msg.toolStatus === "running" ? onForceKill : undefined}
             />
+          );
+          if (!isStandaloneTool(msg)) return step;
+          return (
+            <CliSignInRow
+              key={msg.id}
+              sessionId={sessionId}
+              running={(msg.toolStatus ?? "running") === "running"}
+              args={msg.args}
+              result={msg.result}
+              send={toolContext.send}
+              onSendMessage={msg.timestamp >= lastUserMessageAt ? onSendMessage : undefined}
+            >
+              {step}
+            </CliSignInRow>
           );
         }
 

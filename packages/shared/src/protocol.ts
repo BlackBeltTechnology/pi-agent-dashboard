@@ -3,6 +3,7 @@
  */
 
 import type { BtwHandoffMode, BtwOp, BtwStateSnapshot } from "./btw.js";
+import type { CliSignInEnding, CliSignInStep, CliSignInSubject } from "./cli-sign-in.js";
 import type { AutoNamerPersistedState, CommandInfo, ContextUsage, DashboardEvent, DecoratorDescriptor, ExtensionUiModule, FileEntry, FollowUpEntryView, GitPrChecks, GitPrState, ImageContent, ModelInfo, NotifyLevel, OpenSpecPhase, PidNamespace, PiSessionInfo, ProviderInfo, RoleInfo, SessionDriver, SessionSource, SteerEntryView, TurnUsage } from "./types.js";
 import type { UsageTotals } from "./usage-totals.js";
 
@@ -1300,6 +1301,66 @@ export interface SudoCredentialForgetServerMessage {
   sessionId: string;
 }
 
+/**
+ * Command-line sign-in from chat (bridge ↔ server). A pasted code or address only
+ * ever rides `CliSignInResponseServerMessage`; it is never stored, logged or replayed.
+ * See change: add-mid-turn-tool-oauth (D4).
+ */
+export interface CliSignInOpenMessage {
+  type: "cli_sign_in_open";
+  sessionId: string;
+  requestId: string;
+  subject: CliSignInSubject;
+  /** After a lost connection: the login already runs, so nobody has to be there. */
+  resumed?: true;
+}
+
+export interface CliSignInStepMessage {
+  type: "cli_sign_in_step";
+  sessionId: string;
+  requestId: string;
+  step: CliSignInStep;
+}
+
+export interface CliSignInSettledMessage {
+  type: "cli_sign_in_settled";
+  sessionId: string;
+  requestId: string;
+  subject: CliSignInSubject;
+  ending: CliSignInEnding;
+  account?: string;
+  /** False when no step was ever sent: there is no card to end. */
+  shown: boolean;
+}
+
+/** `ready`: a browser can show the card. `refused`: nobody can, or the connection is not trusted. */
+export interface CliSignInVerdictServerMessage {
+  type: "cli_sign_in_ready" | "cli_sign_in_refused";
+  sessionId: string;
+  requestId: string;
+}
+
+export interface CliSignInResponseServerMessage {
+  type: "cli_sign_in_response";
+  sessionId: string;
+  requestId: string;
+  step: number;
+  value: string;
+}
+
+export interface CliSignInRenewServerMessage {
+  type: "cli_sign_in_renew";
+  sessionId: string;
+  requestId: string;
+  step: number;
+}
+
+export interface CliSignInCancelServerMessage {
+  type: "cli_sign_in_cancel";
+  sessionId: string;
+  requestId: string;
+}
+
 
 export type ExtensionToServerMessage =
   | SessionMovedMessage
@@ -1325,6 +1386,9 @@ export type ExtensionToServerMessage =
   | SudoCredentialRequestMessage
   | SudoCredentialCacheMessage
   | SudoCredentialDismissMessage
+  | CliSignInOpenMessage
+  | CliSignInStepMessage
+  | CliSignInSettledMessage
   | PathGrantRequestMessage
   | PreviewPathRequestMessage
   | PreviewPathReleaseMessage
@@ -1941,6 +2005,10 @@ export type ServerToExtensionMessage =
   | SudoCredentialResponseServerMessage
   | SudoCredentialCancelServerMessage
   | SudoCredentialForgetServerMessage
+  | CliSignInVerdictServerMessage
+  | CliSignInResponseServerMessage
+  | CliSignInRenewServerMessage
+  | CliSignInCancelServerMessage
   | UiManagementMessage
   | KillProcessMessage
   | ServerRestartingExtensionMessage

@@ -21,6 +21,7 @@ import type { ChatMessage } from "./event-reducer.js";
 import {
   type ChatItem,
   groupConsecutiveToolCalls,
+  isStandaloneTool,
   type IsTransparentCustomType,
   type ToolCallGroup,
 } from "./group-tool-calls.js";
@@ -65,7 +66,7 @@ function isGroup(item: ChatItem): item is ToolCallGroup {
 /** A tool-like burst member: a `toolResult` row OR a `×N` group (one member). */
 function isToolLike(item: ChatItem): boolean {
   if (isGroup(item)) return true;
-  return (item as ChatMessage).role === "toolResult";
+  return (item as ChatMessage).role === "toolResult" && !isStandaloneTool(item as ChatMessage);
 }
 
 /** A row that does not terminate a burst run (walked across, absorbed). */

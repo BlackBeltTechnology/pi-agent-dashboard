@@ -64,7 +64,7 @@ export interface ToolContext {
    */
   linkSettled?: boolean;
   /** Send a message to the server (e.g. subagent resync request). Optional for backward-compat / tests. See change: fix-subagent-live-detail-reliability. */
-  send?: (message: BrowserToServerMessage) => void;
+  send?: (message: BrowserToServerMessage) => unknown;
 }
 
 /** Props every tool renderer receives */
