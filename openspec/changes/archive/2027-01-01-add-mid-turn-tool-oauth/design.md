@@ -34,7 +34,21 @@ Seen but a different kind of login: `zrok enable` and `hf` (typed token), `docke
 | `wrangler` 4.177.0 `login --browser=false` | Prints a `dash.cloudflare.com` link with a `state` and the redirect `http://localhost:8976/oauth/callback`, and listens on `[::1]:8976` only. An answer without the right `state` is refused with 400 |
 | `npm publish` with two-factor approval | npm throws instead of waiting when stdin or stdout is not a terminal (`lib/utils/auth.js`), and the link in the error is masked with `***` |
 
-Not tested: any completed login, expiry, `gh auth refresh` in an empty folder, Box remotes, Windows, Linux. `rclone config reconnect` is not used: in the logs it asked extra questions and failed on end of input.
+### Spike, completed logins (2027-01-01, Debian container as a remote host, throwaway config folders, no terminal)
+
+| Tool | Exit, output | Result |
+|---|---|---|
+| `gh auth login` | 0; `Logged in as <account>` | `auth status --json hosts` names the account and the scopes `gist, read:org, repo` |
+| `gh auth refresh --scopes workflow`, empty folder | 0; new code, same link, no extra question | `workflow` added, older scopes and account kept |
+| `npm login` | 0; `Logged in on https://registry.npmjs.org/.` | `npm whoami` names the account |
+| `gcloud auth login` under a temporary configuration | 0; `You are now logged in as [<account>]` | Account readable with `gcloud config get account` under that configuration. `default` stayed active and empty. After deleting the configuration, `config set account` and `print-access-token` work |
+| `gcloud auth application-default login` | 0; `Credentials saved to file` and a quota project warning | The exit code of `print-access-token` is enough as the check; no account is named |
+| `rclone config update`, Dropbox, pasted address | 0; JSON with an empty `Error`; the callback answers 200 | The remote works. Its token went to the config file only |
+| `wrangler login`, pasted address | 0; `Successfully logged in.`; the callback on `[::1]` answers 307 to `welcome.developers.workers.dev`; `127.0.0.1` refuses | `wrangler whoami --json` has `loggedIn` and `email`. The redirect confirms D3: do not follow |
+
+**Expiry:** `wrangler` ends after about 2 minutes, exit 1, `Timed out waiting for authorization code` (D9). `gh` ends after exactly 900 s, exit 1, `context deadline exceeded`. `npm`, `gcloud` and `rclone` were still waiting after 19 minutes. **Linux:** every start behaves as on macOS and opens nothing. **Windows** (Server 2025 on GitHub Actions): every start prints the same link or code, waits and opens no browser; `taskkill /T` ends it and frees the port. `npm`, `npx` and `gcloud` are `.cmd` files there and need a shell to start.
+
+D3, D5 and D6 hold. Not tested: Box remotes, completed logins on Windows. `rclone config reconnect` is not used: in the logs it asked extra questions and failed on end of input.
 
 rclone's shared Google client is being retired ("will stop working during 2026"), so Google Drive works only for a remote that has its own client; only existing remotes are renewed.
 
@@ -59,7 +73,7 @@ rclone's shared Google client is being retired ("will stop working during 2026")
 
 ### D2. A sign-in is a series of steps
 
-Kinds: `code`, `link`, `pasted code`, `pasted address`. Every tool in the logs fits one of them. A sign-in shows one step at a time; each has a number. A refused code ends gcloud, so the bridge starts it again and sends the next step with a new link and the error. A wrong address keeps the tool running and sends the next step with the same link and the error. When an `account` was named, the text also says that another account may have been used, because gcloud ends the same way for both. All steps share the one 15 min limit.
+Kinds: `code`, `link`, `pasted code`, `pasted address`. Every tool in the logs fits one of them. A sign-in shows one step at a time; each has a number. A refused code ends gcloud, so the bridge starts it again and sends the next step with a new link and the error. A wrong address keeps the tool running and sends the next step with the same link and the error. When an `account` was named, the text also says that another account may have been used, because gcloud ends the same way for both. All steps share the one 15 min limit; D9 covers a tool that gives up earlier.
 
 ### D3. Pasted address instead of a tunnel
 
@@ -81,9 +95,11 @@ A pasted code or address must not be persisted, and `prompt_dismiss` cannot carr
 | `cli_sign_in_ready` / `_refused` | server → bridge | `_ready` after the first `_able`; `_refused` when none comes within 2 s, which the agent sees as `unanswerable` |
 | `cli_sign_in_step` | bridge → server → browsers | Step number, kind, link, code, access ids, error id, end time |
 | `cli_sign_in_response` | browser → server → bridge | Step number and the pasted value; the first answer to a step wins, others for that step are dropped. If it cannot be handed to the bridge, the step opens again and the browser says it was not sent |
+| `cli_sign_in_renew` | browser → server → bridge | Step number; asks for a new link after the tool gave up (D9). Same rules as a response |
 | `cli_sign_in_cancel` | browser → bridge | Ends the sign-in |
 | `cli_sign_in_settled` | bridge → server → browsers | Outcome and account |
 
+- `open`, `step` and `settled` name the agent's tool call, so that a step or an ending never shows on a later call.
 - The server keeps the `open` data and the current step per session, in memory, for browsers that connect later; after the end it keeps the outcome for 15 min, so a phone that wakes up late still sees it. Pasted values are forwarded inside one call and never kept.
 - **The audience is checked once, before the login starts.** A later step is never refused for lack of a browser.
 - After a lost connection the bridge sends `open` marked as resumed, then the current step. The server then checks trust only and opens the step for answers again; the bridge ignores a second answer to a step it has already used. A sign-in that ended meanwhile sends `_settled` after the reconnect. When the bridge stays away for 60 s, the server ends the card as failed itself.
@@ -130,6 +146,15 @@ Each login is started as the leader of its own process group; `killProcessGroup`
 ### D8. Who can answer, and what the card says
 
 The card names the computer, the service and any extra access, because whoever approves decides which account the agent gets. Rules and states: `mockups/ui-plan.md`.
+
+### D9. Running out of time can be retried
+
+Decided by the user on 2027-01-01, after the spike showed that wrangler gives up after 2 minutes.
+
+- **The tool gives up while the agent waits:** the bridge sends a step of kind `timed out`, without a link. The card shows "Time ran out" with "Get a new link". Only that click starts the login again and sends the next step. The 15 min limit does not move. The countdown shows the earlier of the tool's own limit and the 15 min.
+- **The 15 min are over:** the outcome is `expired` and the turn goes on. The line keeps one button, "Try again", which sends the agent a normal chat message in the session, so the agent decides and starts a new sign-in. It carries no link, code or tool output. `gh` giving up at the same moment also counts as `expired`, not `failed`.
+
+**Rejected.** *Restarting by itself:* the link would change while the user approves the old one, and the address they bring back would be refused.
 
 ## Seams under test
 

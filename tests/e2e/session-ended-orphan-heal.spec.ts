@@ -185,10 +185,12 @@ test.describe("session-end orphan heal (L3)", () => {
     const sessionId = await spawnAndOpen(page);
     const burst = await openALongToolCall(page);
 
-    // Kill the process. `force_kill` SIGTERMs then SIGKILLs the pid the server
-    // recorded; either way the bridge dies holding an open call, which is the
-    // premise. (A raw `kill -9` is used by #F7, where the TRANSCRIPT must also
-    // stay orphaned.)
+    // Kill pi outright, then force-stop the session. A live pi answers force-stop's SIGTERM by
+    // closing the call itself with a real `tool_execution_end`, which leaves nothing to heal; and a
+    // raw kill alone only ends the session after the reconnect grace (minutes).
+    const pid = (await readSession(page, sessionId))?.pid;
+    expect(pid, "the session must expose its pid").toBeTruthy();
+    inContainer(`kill -9 ${pid}`);
     await page.evaluate(
       ([id]) => {
         const ws = new WebSocket(`ws://${location.host}/ws`);

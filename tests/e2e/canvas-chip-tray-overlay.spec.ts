@@ -322,8 +322,12 @@ test.describe("canvas chip slot — layering", () => {
 
   test("#F5: a dialog paints above the tray; closing it restores the slot", async ({ page }) => {
     await openSessionWithChip(page);
-    await byTestId(page, "gitDirtyPill").first().click();
-    await expect(byTestId(page, "commitDialog")).toBeVisible({ timeout: 10_000 });
+    // The chip shows on the mobile tier only, where the sidebar (and its commit pill) is off-screen:
+    // open a dialog from the session's own menu.
+    const dialog = page.getByTestId("explore-dialog");
+    await page.getByTestId("mobile-kebab-btn").click();
+    await page.getByRole("button", { name: "Explore" }).click();
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     const hitsTray = await chip(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -333,7 +337,7 @@ test.describe("canvas chip slot — layering", () => {
     expect(hitsTray, "dialog/backdrop, not the chip, receives the point").toBe(false);
 
     await page.keyboard.press("Escape");
-    await expect(byTestId(page, "commitDialog")).toHaveCount(0, { timeout: 15_000 });
+    await expect(dialog).toHaveCount(0, { timeout: 15_000 });
     await expect(slot(page)).toHaveCount(1);
     await expect
       .poll(async () => (await chipBottom(page)) <= (await composerStackTop(page)) + 0.5, { timeout: 10_000 })
@@ -378,7 +382,8 @@ test.describe("canvas chip slot — narrow viewports", () => {
     await page.setViewportSize({ width: 375, height: 320 });
     await sendPrompt(page, "[[faux:canvas-write-md-and-server]] go");
     await expect(page.getByTestId("canvas-file-chip")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("composer-dock-lane-preview")).toHaveCount(1, { timeout: 30_000 });
+    // Compact dock at this width: the Preview lane is its chip.
+    await expect(page.getByTestId("composer-dock-chip-preview")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-testid='canvas-server-chip']")).toHaveCount(0);
     await settled(page);
     const root = await page.getByTestId("composer-root").first().boundingBox();

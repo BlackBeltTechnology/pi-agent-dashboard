@@ -24,6 +24,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { gatewayUrlWithTicket, pairDeviceBearer } from "./helpers/bridge-credential.js";
 import { FIXTURE_GIT, gotoDashboard, setSearch } from "./helpers/index.js";
+import { closeSessionMenu, openSessionMenu, sessionMenuItem } from "./helpers/session-actions-menu.js";
 import { BASE_URL, DASHBOARD_PORT, harnessProject } from "./lifecycle.js";
 
 /** A transcript path need not exist — `sessionFile` only has to be SET for the
@@ -315,10 +316,14 @@ test.describe("remote origin + move, on the session card (L3)", () => {
     await waitForEnded(page, localId);
     await revealSession(page, localId);
     const localCard = card(page, localId);
+    // Resume and Fork are items of the card's actions menu.
+    await openSessionMenu(page, localCard);
     await expect(
-      localCard.getByRole("button", { name: /resume/i }),
+      sessionMenuItem(page, "resume"),
       "the control arm never offered resume — the remote assertion below would prove nothing",
     ).toBeVisible({ timeout: 30_000 });
+    await expect(sessionMenuItem(page, "fork")).toBeVisible();
+    await closeSessionMenu(page);
 
     // ── remote arm: same ended state, resume must be WITHHELD ──────────────
     const remoteId = `e2e-remote-ended-${Date.now()}`;
@@ -338,12 +343,14 @@ test.describe("remote origin + move, on the session card (L3)", () => {
     ws.close();
     await revealSession(page, remoteId);
 
+    const remoteMenu = await openSessionMenu(page, remoteCard);
+    await expect(remoteMenu.getByRole("menuitem").first()).toBeVisible();
     await expect(
-      remoteCard.getByRole("button", { name: /resume/i }),
+      sessionMenuItem(page, "resume"),
       "resume was offered for a session whose files live on another host (server answers 409)",
     ).toHaveCount(0);
     await expect(
-      remoteCard.getByRole("button", { name: /^fork$/i }),
+      sessionMenuItem(page, "fork"),
       "fork was offered for a remote-origin session",
     ).toHaveCount(0);
   });

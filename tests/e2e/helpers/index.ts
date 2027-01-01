@@ -360,9 +360,10 @@ async function visible(loc: Locator): Promise<boolean> {
  * type the full path WITH a trailing separator so the picker browses INTO the
  * folder, assert the status line names exactly that folder, then commit with
  * nothing selected — the dialog commits the browsed folder.
+ * `trust` turns on "Trust this folder", which the dialog offers OFF every time.
  * See change: simplify-add-folder-picker (test-plan E15/E16).
  */
-export async function pinDirectory(page: Page, absPath: string): Promise<void> {
+export async function pinDirectory(page: Page, absPath: string, opts: { trust?: boolean } = {}): Promise<void> {
   const onboardingCta = byTestId(page, "onboardingStep2Cta");
   if (await visible(onboardingCta)) {
     // The onboarding→dashboard hydration flip can detach the CTA mid-click;
@@ -403,6 +404,12 @@ export async function pinDirectory(page: Page, absPath: string): Promise<void> {
     return;
   }
   await expect(commit).toBeEnabled();
+  // "Trust this folder" is off every time the dialog opens.
+  if (opts.trust) {
+    const trust = dialog.getByTestId("add-folders-pi-trust-wrap").getByRole("switch");
+    await trust.click();
+    await expect(trust).toHaveAttribute("aria-checked", "true");
+  }
   await commit.click();
   await dialog.waitFor({ state: "hidden" });
 }
@@ -488,15 +495,11 @@ export async function spawnFreshGitSession(page: Page): Promise<Locator> {
   await gotoDashboard(page);
   const cardsSel = '[data-testid="session-card-desktop"]';
 
-  const existing = new Set(
-    (
-      (await page
-        .locator(cardsSel)
-        .evaluateAll((els) =>
-          els.map((e) => e.getAttribute("data-session-id")),
-        )) as (string | null)[]
-    ).filter((id): id is string => Boolean(id)),
-  );
+  // Snapshot from the server, not from the cards on screen: right after navigation the
+  // list may still be hydrating, and a session missing from the snapshot would be taken
+  // for the new one — the app then opens the real new session under the test's hands.
+  const listed = (await (await page.request.get("/api/sessions")).json()) as { data: { id: string }[] };
+  const existing = new Set(listed.data.map((s) => s.id));
 
   // Spawn from the FIXTURE_GIT group and ONLY that group (see
   // folderGroupBody). This replaces the old `hasSessions || spawnBtn visible`

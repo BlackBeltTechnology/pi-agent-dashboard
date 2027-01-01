@@ -98,7 +98,7 @@ test.describe.serial("improve-canvas-html-and-url-ux — F18 project grant", () 
     `);
   });
 
-  test("F18: allow-always lists the origin with its project in Access; Revoke brings the banner row back", async ({ page }) => {
+  test("F18: allow-always lists the origin with its project in Folder access; Remove brings the banner row back", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     const card = await spawnFreshGitSession(page);
     await card.click();
@@ -116,11 +116,14 @@ test.describe.serial("improve-canvas-html-and-url-ux — F18 project grant", () 
 
     // Access lists the grant with its project; Revoke removes it.
     await page.goto("/settings/access");
-    await expect(page.getByTestId("access-section")).toBeVisible({ timeout: 20_000 });
-    const entry = page.getByTestId("access-entry").filter({ hasText: CDN });
+    const others = page.getByTestId("others");
+    await expect(others).toBeVisible({ timeout: 20_000 });
+    const entry = others.getByTestId("other-previewEgress").filter({ hasText: CDN });
     await expect(entry.first()).toBeVisible({ timeout: 15_000 });
-    await expect(entry.first().getByTestId("access-entry-project")).toContainText("/");
-    await entry.first().getByTestId("access-revoke").click();
+    await expect(entry.first()).toContainText(/project \//);
+    await entry.first().getByTestId("settings-overflow-menu").click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(entry).toHaveCount(0, { timeout: 15_000 });
 
     // Re-opening the preview lists the CDN again (no restart: the next CSP build reads the store).

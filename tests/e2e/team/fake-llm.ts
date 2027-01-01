@@ -25,7 +25,7 @@ interface LlmRequest {
 type LlmReply = { text: string; delayMs?: number } | { toolCall: { name: string; args: Record<string, unknown> } };
 
 /** One chat-completions request as the server saw it (agent turns and completion tests alike). */
-export interface CompletionRequest {
+interface CompletionRequest {
   model: string;
   /** `max_tokens`, or `max_completion_tokens` for adapters that send that instead. */
   maxTokens: number | undefined;

@@ -239,7 +239,8 @@ if (isMain) {
 
 // ── spec side (host) ────────────────────────────────────────────────────────
 
-const HERE = new URL(import.meta.url).pathname;
+/** This file inside the container: see `containerRepoPath` (not imported: the fake runs standalone there). */
+const CONTAINER_SELF = "/app/tests/e2e/helpers/fake-google.ts";
 
 function dockerExec(containerId: string, args: string[], detach = false): string {
   return execFileSync("docker", ["exec", ...(detach ? ["-d"] : []), containerId, ...args], {
@@ -271,7 +272,7 @@ export async function startFakeGoogle(containerId: string): Promise<void> {
       return false;
     }
   };
-  if (!healthy()) dockerExec(containerId, ["node", HERE, "--port", String(FAKE_GOOGLE_PORT)], true);
+  if (!healthy()) dockerExec(containerId, ["node", CONTAINER_SELF, "--port", String(FAKE_GOOGLE_PORT)], true);
   for (let i = 0; i < 50; i++) {
     if (healthy()) return;
     await new Promise((r) => setTimeout(r, 200));

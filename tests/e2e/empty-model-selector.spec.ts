@@ -19,7 +19,7 @@ import { gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
  *     change an empty catalogue rendered a dead button; a populated one still
  *     opens, so this guards the shared openable-trigger path.
  *  2. `/settings/providers` — the recovery link's navigation target — renders
- *     the LLM Providers surface. The unit tests prove the link fires the
+ *     the Providers page. The unit tests prove the link fires the
  *     navigation callback; this proves the callback's destination is a real,
  *     rendering route (so the empty-state recovery is not a dead link).
  */
@@ -45,8 +45,8 @@ test.describe("open-empty-model-selector (L3)", () => {
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
     // The empty-state `⚙ Open provider settings` link navigates here; prove the
     // destination is a real rendering surface, not a dead route.
-    await expect(
-      page.getByTestId("settings-content").getByText("LLM Providers", { exact: false }),
-    ).toBeVisible({ timeout: 20_000 });
+    const content = page.getByTestId("settings-content");
+    await expect(content.getByRole("heading", { name: "Providers", exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(content.getByTestId("add-provider-button")).toBeVisible();
   });
 });

@@ -55,6 +55,16 @@ export const patchRow = (id: string, patch: (row: Row) => void) => (page: Page) 
   );
 
 /**
+ * Report plugin `id` as set up: requirements met, host OS supported. An unmet requirement shows the host's
+ * "Not set up yet" card instead of the plugin body (spec plugin-settings-consistency), and the harness installs
+ * none of the third-party extensions.
+ */
+export const setUp = (id: string) =>
+  patchRow(id, (row) => {
+    row.status = { ...(row.status ?? {}), missingRequirements: [], unsupportedPlatform: false };
+  });
+
+/**
  * Report plugin `id` enabled in the real `GET /api/health` answer. The client's slot registry
  * takes its enabled set from `health.plugins[]` (`usePluginEnabledSet`), so a plugin that is
  * `defaultEnabled: false` renders no body until health says so.
@@ -100,7 +110,7 @@ const openPlugin =
     if (extra) await extra(page);
   };
 
-/** A plugin-body state: probes `plugin-page-body-<id>`. */
+/** A plugin-body state of a set-up plugin (a state's own row patch, installed after, still wins): probes `plugin-page-body-<id>`. */
 export function bodyState(
   id: string,
   state: { id: string; label: string; stubs: string[]; install: UiState["install"]; ready: (page: Page) => Locator; extra?: (page: Page) => Promise<void> },
@@ -109,7 +119,7 @@ export function bodyState(
     id: state.id,
     label: state.label,
     stubs: state.stubs,
-    install: state.install,
+    install: all(setUp(id), state.install),
     open: openPlugin(id, state.ready, state.extra),
     root: bodyOf(id),
   };

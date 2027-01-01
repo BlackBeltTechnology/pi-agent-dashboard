@@ -13,7 +13,11 @@ import { CANARY_ID, collectConsoleErrors, ensureCanaryState, pluginRow, revokePl
 const APP_PATH = "/s6/sub";
 
 async function expectSidebarInteractive(page: Page) {
-  await expect(page.getByPlaceholder("Folder...")).toBeVisible();
+  const search = page.getByTestId("session-search-input").first();
+  await expect(search).toBeVisible();
+  await search.fill("sidebar-probe");
+  await expect(search).toHaveValue("sidebar-probe");
+  await search.fill("");
 }
 
 test.describe("runtime-loaded embedded app", () => {

@@ -218,6 +218,8 @@ export interface BridgeInstance {
   previewPathLink: import("../preview-path-link.js").PreviewPathLink;
   /** Credential-vault env delivery (bridge half). See change: add-credential-vault. */
   vaultDelivery: VaultDelivery;
+  /** Command-line sign-in from chat. See change: add-mid-turn-tool-oauth. */
+  cliSignIn: import("../cli-sign-in/bridge-link.js").CliSignInLink;
   connection: ConnectionManager;
   /** Single `session_heartbeat` builder (settling + background work). See change: fix-reload-during-run. */
   heartbeat?: import("../heartbeat.js").Heartbeat;

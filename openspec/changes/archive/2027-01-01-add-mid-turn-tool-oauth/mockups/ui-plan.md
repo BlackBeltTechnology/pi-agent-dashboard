@@ -18,7 +18,9 @@ Surface: inline card in the session's chat, same shell as the other question car
 | Google login for apps | "This replaces the Google login that apps on <computer> share." |
 | More access | "Allow more on GitHub" and the access by name |
 | Signed in | "Signed in to <service> as <account> on <computer>"; without "as <account>" when the tool does not say |
-| Cancelled / expired / failed | one line with the reason; expired says to ask the agent again |
+| Tool gave up, agent still waits | "Time ran out." and "Get a new link" |
+| Cancelled / failed | one line with the reason |
+| Expired | one line with the reason and "Try again", which sends the agent a chat message |
 
 ## Rules
 
@@ -33,4 +35,4 @@ Surface: inline card in the session's chat, same shell as the other question car
 
 ## Decided
 
-2027-01-01, by the user: one button that copies the code and opens the page, not two numbered steps. The other three kinds (link, pasted code, pasted address) were accepted the same day.
+2027-01-01, by the user: one button that copies the code and opens the page, not two numbered steps. The other three kinds (link, pasted code, pasted address) were accepted the same day. Also that day, after the spike: a sign-in that ran out of time can be retried (design.md D9).

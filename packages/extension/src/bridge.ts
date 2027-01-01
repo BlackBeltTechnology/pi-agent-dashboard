@@ -88,6 +88,7 @@ import { tryDispatchExtensionCommand } from "./slash-dispatch.js";
 import { buildSpawnNewSessionMessage } from "./spawn-new-session.js";
 import { captureSpawnTokenAtActivation } from "./spawn-token.js";
 import { admitSteer, createSteerBuffer } from "./steer-buffer.js";
+import { createCliSignInLink } from "./cli-sign-in/bridge-link.js";
 import { createSudoAskpass, createSudoConfigReader } from "./sudo-askpass/index.js";
 import { sudoMaskState } from "./sudo-askpass/sudo-mask-registry.js";
 import {
@@ -1252,6 +1253,16 @@ function initBridge(pi: ExtensionAPI) {
       /* see above */
     }
   });
+  // Command-line sign-in: the login runs here, its card in the browser.
+  // See change: add-mid-turn-tool-oauth.
+  const cliSignIn = createCliSignInLink({
+    send: (m) => inst.connection.sendIfOpen(m),
+    sessionId: () => inst.sessionId ?? "",
+    projectDir: () => inst.cachedCtx?.cwd ?? process.cwd(),
+    log: (line) => console.log(line),
+  });
+  inst.cliSignIn = cliSignIn;
+  pi.on("session_shutdown", () => cliSignIn.shutdown());
   pi.on("session_shutdown", () => {
     try {
       sudoAskpass.shutdown();
@@ -1366,10 +1377,12 @@ function initBridge(pi: ExtensionAPI) {
       mockupServedLink.reset();
       vaultDelivery.onClose();
       sudoAskpass.onClose();
+      cliSignIn.onClose();
     },
     onMessage: safe(async (data: unknown) => {
     // Sudo prompt answers are consumed here (never re-emitted); the identity is only observed.
     if (isActive() && sudoAskpass.onServerMessage(data)) return;
+    if (isActive() && cliSignIn.onServerMessage(data)) return;
     if (isActive() && replayPlan.onServerMessage(data)) return;
     // `canvas_server_declare_result` answers a `mockup:served` announcement (R4); consumed here, never re-dispatched.
     if (isActive() && mockupServedLink.handleResult(data as Parameters<typeof mockupServedLink.handleResult>[0])) return;

@@ -99,16 +99,7 @@ Levels constrain agent tools, not Google endpoints.
 Mailbox reads carry `details.untrusted = true`; bridge declares reads untrusted to optional `untrusted-content-guard`.
 `gmail_draft`, `gmail_send`, `gmail_reply`, `gmail_modify`, `gmail_trash`, `gmail_filter_create`, `gmail_filter_delete` require `ctx.ui.confirm`; bridge declares writes selfConfirming to guard.
 Confirmation shows account, recipients, subject, body preview; headless sessions block writes; dismissal or timeout denies.
-Exception: plugin config `newsletterFiling: {cwd, automation}` lets one folder automation run `gmail_filter_create`, `gmail_modify` without confirm. Absent by default → every write confirms.
-Lane `gmail/unattended` (`hubLocalOnly`) replies true only when host-applied `automationRun` stamp has that name, scope `folder`, and realpath `cwd` matches. Fails closed → normal confirm.
-Draft, send, reply, trash, filter delete still confirm.
-`bridge/newsletter-filing.ts` enforces limits; refusal → `unattended_refused`, never prompt.
-Both tools: add exactly one `Newsletters/…` label, remove `INBOX`.
-Filter: `from` only, 1–20 full sender addresses, none at own domain. Each sender: newest mail has `List-Unsubscribe`, no guarded-subject mail in history. `GUARD_QUERY` added as `negatedQuery`.
-Modify: live filter for same label covers sender; message unstarred, subject unguarded. One bad message → nothing moved.
 `gmail_reply` threads via `In-Reply-To`, `References`, `threadId`; archive removes `INBOX`.
-
-See change: add-gmail-newsletter-filing.
 
 ## Gmail API errors
 
@@ -195,8 +186,6 @@ Other values trigger warning and fall back to Google defaults.
 
 Request lane stays private but unauthenticated; any user session can lease connected accounts within level. Delegated lease on hub-local lanes only (`origin_denied` for remote origin).
 Mail content remains attacker-controlled; without `untrusted-content-guard`, only write confirmations protect agent.
-`newsletterFiling` automation skips confirm; `untrusted-content-guard` skips its tools (selfConfirming). `bridge/newsletter-filing.ts` = control; level check still applies.
-Residual: subject guard reads subjects only; body-only security advice from filed sender leaves inbox.
 Attachment save rejects traversal and overwrite; symlinked targets/parents refused; parent-directory swap by another local process mid-save remains documented residual TOCTOU.
 Logs contain email, operation, outcome; no tokens.
 Credential file encrypted at rest. Same-user agent bash still reads the keychain on Linux, Windows and some macOS signatures. Threat model: [`credential-vault.md` §12.9](credential-vault.md#129-threat-model).

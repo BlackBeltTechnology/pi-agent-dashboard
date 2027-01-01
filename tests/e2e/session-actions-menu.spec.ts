@@ -19,9 +19,10 @@
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { expect, type Locator, type Page, test } from "./fixtures.js";
-import { buttonBoxes, resolveColor } from "./helpers/computed-contrast.js";
+import { resolveColor } from "./helpers/computed-contrast.js";
 import { chipRun, waitForFlowsChip } from "./helpers/flows-chip.js";
 import { byTestId, ensureGitSession, expandFolder, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
+import { removeOpenSpecSkill, seedOpenSpecSkill } from "./helpers/openspec-skill.js";
 import {
   chooseMenuItem,
   closeSessionMenu,
@@ -660,16 +661,20 @@ test.describe("session actions menu (L3)", () => {
     });
   });
 
+  test.afterAll(() => removeOpenSpecSkill());
+
   test("F24: a ui:popover paints at the popover token (40) and a dialog opened over it wins the overlap", async ({ page }) => {
+    seedOpenSpecSkill();
     const card = await ensureGitSession(page);
     await card.click({ position: { x: 6, y: 6 } });
-    // Attach a fixture change so the composer's change chip (a client-utils Popover) exists.
+    // Attach a fixture change so the dock's change lane and its "…" menu (a client-utils Popover) exist.
     await detachIfAttached(page);
     await chooseMenuItem(page, "openspec-attach", { card });
-    await page.getByText("e2e-artifact-demo", { exact: false }).first().click();
-    const chip = page.getByTestId("composer-change-chip");
-    await expect(chip).toBeVisible({ timeout: 60_000 });
-    await chip.click();
+    // Inside the dialog: an earlier attach may have named the session after the change.
+    await page.getByRole("dialog").getByText("e2e-artifact-demo", { exact: false }).first().click();
+    const more = page.getByTestId("composer-dock").locator("[data-testid$='openspec-overflow-btn']").first();
+    await expect(more).toBeVisible({ timeout: 60_000 });
+    await more.click();
     const popover = page.getByTestId("ui-popover");
     await expect(popover).toBeVisible();
     expect(await popover.evaluate((el) => getComputedStyle(el).zIndex)).toBe("40");
@@ -715,40 +720,39 @@ test.describe("session actions menu (L3)", () => {
 // build. The spec scenario "Touch viewport targets" is therefore vacuous for the menu; the menu's
 // 36 px floor is pinned at L1 (`SessionCard.actions-menu.test.tsx`) and measured at desktop width.
 test.describe("touch targets at 375×800 (align-ui-contract-recipes)", () => {
-  test("F3: the Services strip item is ≥ 44 px tall with a bottom-edge bar, and the page does not scroll sideways", async ({ page }) => {
-    // Load at desktop width (`gotoDashboard` waits for the desktop header, and only `/` is on the
-    // harness's auth bypass list), then resize and enter Settings by in-app navigation.
+  test("F3: phone settings rows are ≥ 44 px tall, there is no tab strip, and the page does not scroll sideways", async ({ page }) => {
+    // Load at desktop width (`gotoDashboard` waits for the desktop header), then resize and enter
+    // Settings by in-app navigation.
     await gotoDashboard(page);
     await page.setViewportSize({ width: 375, height: 800 });
     await page.evaluate(() => {
-      window.history.pushState({}, "", "/settings/services");
+      window.history.pushState({}, "", "/settings");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    const rail = page.getByTestId("settings-nav-rail");
-    await expect(rail).toBeVisible({ timeout: 20_000 });
+    const noSidewaysScroll = async () => {
+      const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+      expect(o.sw).toBe(o.cw);
+    };
+    const list = page.getByTestId("settings-phone-list");
+    await expect(list).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("settings-nav-rail")).toHaveCount(0);
 
-    const boxes = await buttonBoxes(rail);
-    expect(boxes.length).toBeGreaterThan(5);
-    expect(boxes.filter((b) => b.h < 44), "strip items under 44 px").toEqual([]);
+    const rows = list.locator("[data-testid^='phone-settings-row-']");
+    const heights = await rows.evaluateAll((els) => els.map((el) => [el.getAttribute("data-testid"), el.getBoundingClientRect().height] as const));
+    expect(heights.length).toBeGreaterThan(5);
+    expect(heights.filter(([, h]) => h < 44), "rows under 44 px").toEqual([]);
+    await noSidewaysScroll();
 
-    const current = rail.locator("[aria-current='page']");
-    await expect(current).toHaveCount(1);
-    await expect(current).toContainText("All services"); // the rail label of /settings/services
-    const bar = await current.evaluate((el) => {
-      const st = getComputedStyle(el, "::before");
-      const own = el.getBoundingClientRect();
-      return { height: st.height, bottom: st.bottom, left: st.left, position: st.position, bg: st.backgroundColor, boxH: Math.round(own.height) };
-    });
-    expect(bar.position).toBe("absolute");
-    expect(bar.height).toBe("3px");
-    expect(bar.bottom).toBe("0px"); // bottom edge, not the leading edge
-    expect(bar.boxH).toBeGreaterThanOrEqual(44);
-    expect(bar.bg).not.toBe("rgba(0, 0, 0, 0)");
-    const accent = await resolveColor(page, "var(--accent-primary)");
-    expect(bar.bg.replace(/\s/g, "")).toContain(`rgb(${accent.join(",")}`);
-
-    const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-    expect(overflow.sw).toBe(overflow.cw);
+    // A row drills down to its page; the bar's back control returns to the list.
+    await rows.filter({ hasText: "Services" }).first().click();
+    const back = page.getByTestId("settings-phone-back");
+    await expect(back).toBeVisible();
+    await expect(page.getByTestId("settings-phone-bar")).toContainText("Services");
+    const backBox = (await back.boundingBox())!;
+    expect(Math.min(backBox.width, backBox.height), "back control under 44 px").toBeGreaterThanOrEqual(44);
+    await noSidewaysScroll();
+    await back.click();
+    await expect(list).toBeVisible();
   });
 });
 

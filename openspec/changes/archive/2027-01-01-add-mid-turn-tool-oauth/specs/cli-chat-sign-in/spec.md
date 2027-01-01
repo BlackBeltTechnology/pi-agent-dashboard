@@ -138,8 +138,20 @@ The system SHALL run logins without reading files from the session's project fol
 - **WHEN** the project folder has an `.npmrc` with another registry and its own copy of `wrangler`, also on the session's `PATH`
 - **THEN** the login uses the public npm registry and the user's own wrangler
 
+### Requirement: A sign-in that ran out of time can be retried
+The system SHALL let the user get a new link when the tool gives up before the sign-in's time limit, and SHALL let the user ask the agent to start again after the sign-in expired. It SHALL NOT start a login again by itself.
+
+#### Scenario: Tool gives up early
+- **WHEN** `wrangler` stops waiting after its own 2 minutes while the agent still waits
+- **THEN** the card says that time ran out and offers a new link, and the login starts again only when the user chooses it
+- **AND** the 15 minute limit does not move
+
+#### Scenario: Try again after expiry
+- **WHEN** the user chooses "Try again" on an expired sign-in
+- **THEN** the agent receives a chat message that asks for the same sign-in again
+
 ### Requirement: Card shows how the sign-in ended
-The system SHALL replace the card's controls with one line naming the outcome in every open browser: signed in, with the account name when known, cancelled, expired or failed.
+The system SHALL replace the card's controls with one line naming the outcome in every open browser: signed in, with the account name when known, cancelled, expired or failed. Only an expired sign-in SHALL keep a button, "Try again".
 
 #### Scenario: Signed in
 - **WHEN** the sign-in succeeds

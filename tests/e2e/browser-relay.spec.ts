@@ -508,30 +508,25 @@ test.describe("browser relay — plugin load (F1 of the vendor-specifier fix)", 
   // browser's per-origin connection pool; see `gotoSettings` above.
   test.setTimeout(180_000);
 
-  test("F1: the browser row converges to enabled, with no error badge", async ({ page }) => {
-    await gotoDashboard(page);
-    await page.getByTestId("settingsBtn").click();
-    await page.getByTestId("settingsContent").waitFor({ state: "visible", timeout: 15_000 });
-    await page
-      .getByTestId("settings-nav-rail")
-      .getByRole("button", { name: "Plugins", exact: true })
-      .click();
-    await page.getByTestId("plugins-section").waitFor({ state: "visible", timeout: 15_000 });
-
-    const row = page.getByTestId("plugin-row-browser");
-    await expect(row).toBeVisible({ timeout: 30_000 });
+  test("F1: the browser plugin is enabled and loaded, with no error shown", async ({ page }) => {
+    await gotoSettings(page);
+    await expect(page.getByTestId("plugin-settings-page-browser")).toBeVisible();
 
     // The regression's own face: a failed load renders a copyable error block
     // naming the unresolvable specifier. Its absence is the load-side contract.
     await expect(page.getByTestId("plugin-status-error-browser")).toHaveCount(0);
     await expect(page.getByTestId("plugin-toggle-error-browser")).toHaveCount(0);
 
-    // StatusPill's order is error -> !enabled -> !loaded -> enabled, so the
-    // `enabled` pill is only reachable when the plugin is BOTH enabled in config
-    // AND loaded at runtime — the two facts the harness's fake faucet supplies.
-    await expect(row.getByText("enabled", { exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(row.getByText("error", { exact: true })).toHaveCount(0);
-    await expect(row.getByText("not loaded", { exact: true })).toHaveCount(0);
+    // The page header shows a state word only when the plugin is NOT healthy (Off, Not loaded,
+    // Failed to load, Needs setup…), so a healthy load is the absence of that pill — and the
+    // server agrees that the plugin is BOTH enabled in config AND loaded at runtime.
+    await expect(page.getByTestId("plugin-page-pill")).toHaveCount(0);
+    const body = (await (await page.request.get("/api/plugins")).json()) as {
+      plugins?: Array<{ id: string; status?: { enabled?: boolean; loaded?: boolean; error?: string } }>;
+    };
+    const status = body.plugins?.find((p) => p.id === "browser")?.status;
+    expect(status).toMatchObject({ enabled: true, loaded: true });
+    expect(status?.error).toBeUndefined();
   });
 });
 

@@ -30,6 +30,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line
 - Dictate into the composer with the toolbar mic (or `Ctrl+M`); finished text lands in the draft in one edit and is never sent by itself
 - Two speech engines in Settings: Soniox (cloud, API key; the server gives the browser only a short-lived key) and tinyasr (on-device WebAssembly; the model is downloaded once by the dashboard server, and it can miss phrases)
+- The agent can ask you, with a card in chat, to sign in a command-line tool (GitHub, Google Cloud, npm, rclone or Cloudflare); it works from any device, and each tool keeps its own login
 
 ## Workspace
 

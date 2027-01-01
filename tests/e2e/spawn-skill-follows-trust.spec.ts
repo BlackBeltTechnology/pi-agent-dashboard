@@ -168,8 +168,8 @@ test.describe("spawned session skill follows dashboard trust (L3)", () => {
     expect(unpinned.status, `unpinned: the project skill must not be loaded (${unpinned.raw})`).not.toBe("active");
     await endSession(unpinned.sessionId);
 
-    // 2. pinned, spawned from the UI
-    await pinDirectory(page, CWD);
+    // 2. pinned with "Trust this folder" on, spawned from the UI
+    await pinDirectory(page, CWD, { trust: true });
     await expect.poll(snapshotKeys, { timeout: 30_000 }).toContain(CWD);
     const body = page.getByTestId(`folder-body-${CWD}`);
     await expect(body).toBeVisible({ timeout: 30_000 });

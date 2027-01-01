@@ -44,18 +44,17 @@ function containerId(): string {
     .split("\n")[0];
 }
 
-/** Keys of the `demo` namespace in the container's plugin credential store. */
-function demoCredentialKeys(): string[] {
-  try {
-    const raw = execFileSync(
-      "docker",
-      ["exec", containerId(), "cat", "/home/pi/.pi/agent/plugin-credentials.json"],
-      { encoding: "utf8", timeout: 30_000 },
-    );
-    return Object.keys((JSON.parse(raw) as Record<string, Record<string, unknown>>).demo ?? {});
-  } catch {
-    return [];
-  }
+/**
+ * The container's plugin credential store as it lies on disk, without its contents: the file is an encrypted
+ * envelope (change: encrypt-credentials-at-rest), so the key name can only be checked for NOT being readable.
+ */
+function credentialStoreOnDisk(): { sha: string; magic: string; leaksKeyName: boolean } {
+  const script =
+    'const fs=require("fs");let b="";try{b=fs.readFileSync("/home/pi/.pi/agent/plugin-credentials.json","utf8")}catch{}' +
+    'process.stdout.write(JSON.stringify({sha:require("crypto").createHash("sha256").update(b).digest("hex"),magic:b.split("\\n")[0].slice(0,64),leaksKeyName:b.includes("demo-account")}))';
+  return JSON.parse(
+    execFileSync("docker", ["exec", containerId(), "node", "-e", script], { encoding: "utf8", timeout: 30_000 }),
+  ) as { sha: string; magic: string; leaksKeyName: boolean };
 }
 
 async function openDemoSettings(page: Page) {
@@ -73,6 +72,7 @@ async function openDemoSettings(page: Page) {
 test.describe("plugin OAuth flow via the demo plugin", () => {
   test("F1: start → auth link + paste field → paste ok → complete + persisted", async ({ page }) => {
     const section = await openDemoSettings(page);
+    const before = credentialStoreOnDisk();
 
     await section.getByTestId("demo-oauth-start").click();
     const waiting = section.getByTestId("dialog-flow-waiting");
@@ -85,7 +85,13 @@ test.describe("plugin OAuth flow via the demo plugin", () => {
 
     await expect(section.getByTestId("demo-oauth-outcome")).toHaveText("complete", { timeout: 20_000 });
     await expect(section.getByTestId("demo-oauth-account")).toHaveText("signed in");
-    expect(demoCredentialKeys()).toContain("demo-account");
+    // Persisted: the store file was rewritten, encrypted, and the server reads the account back from it.
+    const after = credentialStoreOnDisk();
+    expect(after.sha).not.toBe(before.sha);
+    expect(after.magic).toMatch(/^pi-dashboard-encrypted:v\d+/);
+    expect(after.leaksKeyName).toBe(false);
+    await page.reload();
+    await expect(page.getByTestId("demo-oauth").getByTestId("demo-oauth-account")).toHaveText("signed in", { timeout: 20_000 });
   });
 
   test("F2: cancel converges to the cancelled state and a new start works", async ({ page }) => {

@@ -56,20 +56,20 @@ test.describe("lazy islands", () => {
     await gotoDashboard(page);
     await page.getByRole("button", { name: "Settings", exact: true }).first().click();
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId("settings-nav-rail").getByRole("button", { name: "General", exact: true }).click();
+    await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Appearance", exact: true }).click();
 
-    const language = page.getByLabel("Language", { exact: true });
+    const language = page.getByRole("combobox", { name: "Language", exact: true });
     await language.selectOption("hu");
     await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("hu");
     // Translated on the first hu frame: the rail label is Hungarian, not English.
-    await expect(page.getByTestId("settings-nav-rail").getByRole("button", { name: "Általános", exact: true })).toBeVisible();
+    await expect(page.getByTestId("settings-nav-rail").getByRole("button", { name: "Munkamenetek", exact: true })).toBeVisible();
     expect(urls.filter((u) => CHUNK.hu.test(u)).length).toBe(1);
     expect(urls.filter((u) => CHUNK.zh.test(u))).toEqual([]);
 
     // Back to English; the hu chunk is not refetched.
-    await page.getByLabel("Nyelv").selectOption("en");
+    await page.getByRole("combobox", { name: "Nyelv", exact: true }).selectOption("en");
     await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("en");
-    await expect(page.getByTestId("settings-nav-rail").getByRole("button", { name: "General", exact: true })).toBeVisible();
+    await expect(page.getByTestId("settings-nav-rail").getByRole("button", { name: "Sessions", exact: true })).toBeVisible();
     expect(urls.filter((u) => CHUNK.hu.test(u)).length).toBe(1);
   });
 

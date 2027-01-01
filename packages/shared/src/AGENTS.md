@@ -7,7 +7,7 @@ Files in this directory. One row per source file.
 | `__tests__/codeql-anchor-contract.test.ts` | Static contract on the CodeQL analysis anchor (#E19–#E25). → see `__tests__/codeql-anchor-contract.test.ts.AGENTS.md` |
 | `__tests__/codeql-baseline-gates.test.ts` | `operator-authz` reasons cite their bounding gate (#E1–#E16, #E32). → see `__tests__/codeql-baseline-gates.test.ts.AGENTS.md` |
 | `__tests__/codeql-workflow-contract.test.ts` | Static contract for `.github/workflows/codeql.yml` (#E1)… → see `__tests__/codeql-workflow-contract.test.ts.AGENTS.md` |
-| `__tests__/client-build-deps-runtime.test.ts` | Repo-lint (#E6): client `package.json` declares `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`,… → see `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
+| `__tests__/client-build-deps-runtime.test.ts` | → `__tests__/client-build-deps-runtime.test.ts.AGENTS.md` |
 | `__tests__/ci-vitest-report-artifact.test.ts` | Repo-lint: every vitest job in `ci.yml` uploads its own JSON report `if: always()`. → see `__tests__/ci-vitest-report-artifact.test.ts.AGENTS.md` |
 | `__tests__/ci-affected-selection-contract.test.ts` | Parallel `ci.yml` contract (E30). → see `__tests__/ci-affected-selection-contract.test.ts.AGENTS.md` |
 | `__tests__/client-no-node-subjects-import.test.ts` | Guard: client never imports Node-only `forbidden-subjects`/`canonical-subject`. See change: ask-agent-file-access-in-chat. |
@@ -54,6 +54,8 @@ Files in this directory. One row per source file.
 | `canvas-server-declare.ts` | Announced-server validators. |
 | `card-sections.ts` | Session-card section visibility model: `CARD_SECTION_IDS`… → see `card-sections.ts.AGENTS.md` |
 | `changelog-types.ts` | `ChangelogBullet` / `Release` / `Response` types for parsed CHANGELOG.md responses. See change: pi-update-whats-new-panel. |
+| `cli-sign-in-record.ts` | → `cli-sign-in-record.ts.AGENTS.md` |
+| `cli-sign-in.ts` | → `cli-sign-in.ts.AGENTS.md` |
 | `config.ts` | Dashboard config loader: `loadConfig()`/`ensureConfig()` read `~/.pi/dashboard/config.json` via… → see `config.ts.AGENTS.md` |
 | `containment-guard.ts` | `containmentAllows(decision, resolved)`: sync, strict-equality path-bound predicate over the branded… → see `containment-guard.ts.AGENTS.md` |
 | `context-window-heuristic.ts` | `inferContextWindow(model?)`: last-resort window guess. See change: authoritative-context-window. |

@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openDisclosure } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for Settings ▸ Developer ▸ Diagnostics after the
@@ -26,6 +27,8 @@ test.describe("diagnostics spawn-runtime visibility (L3, test-plan F1)", () => {
     await gotoDashboard(page);
     await page.goto("/settings/developer");
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
+
+    await openDisclosure(page, "Diagnostics, runtimes and tools");
 
     // The Diagnostics section fetches /api/doctor on mount; wait for the
     // runtime section to render before asserting row content.

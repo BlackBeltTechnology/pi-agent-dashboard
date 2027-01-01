@@ -20,6 +20,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { ensureGitSession, FIXTURE_GIT } from "./helpers/index.js";
+import { removeOpenSpecSkill, seedOpenSpecSkill } from "./helpers/openspec-skill.js";
 import { closeSessionMenu, expandMore, openSessionMenu, sessionMenuItem } from "./helpers/session-actions-menu.js";
 import { harnessProject } from "./lifecycle.js";
 
@@ -96,6 +97,8 @@ test.describe("archived attachment (resolve-archived-attached-proposal)", () => 
   // The first test on a cold container also spawns the fixture session and waits
   // for the first openspec poll — more than the 60 s per-test default.
   test.setTimeout(180_000);
+  test.beforeAll(() => seedOpenSpecSkill());
+  test.afterAll(() => removeOpenSpecSkill());
   test.beforeEach(() => seedActiveChange());
   test.afterEach(async ({ page }) => {
     cleanupChange();

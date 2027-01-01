@@ -1,6 +1,8 @@
+import { execFileSync } from "node:child_process";
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { gatewayUrlWithTicket, pairDeviceBearer } from "./helpers/bridge-credential.js";
+import { resolveContainer } from "./helpers/container-proc.js";
 import { ensureFixtureGitGroup, FIXTURE_GIT, gotoDashboard } from "./helpers/index.js";
 import { BASE_URL } from "./lifecycle.js";
 
@@ -311,6 +313,22 @@ test.describe("late spawn register converges (L3)", () => {
  * is the one the `spawn_register_timeout` banner message is sent to.
  */
 test.describe("register timeout reports the reclaim (L3)", () => {
+  const HANG = "$HOME/.pi/agent/extensions/zz-e2e-hang.ts";
+  const inContainer = (script: string) =>
+    execFileSync("docker", ["exec", resolveContainer(), "sh", "-c", script], { encoding: "utf8" });
+  let timeoutBefore: number | undefined;
+
+  // pi registers well inside 5 s on a warm container, so the fire needs a pi that hangs at start:
+  // pi loads every extension before the session starts, and this one never finishes loading.
+  test.beforeAll(async ({ request }) => {
+    timeoutBefore = (await (await request.get("/api/config")).json()).data?.spawnRegisterTimeoutMs;
+    inContainer(`echo 'export default () => new Promise((r) => setTimeout(r, 300_000));' > "${HANG}"`);
+  });
+  test.afterAll(async ({ request }) => {
+    inContainer(`rm -f "${HANG}"`);
+    if (timeoutBefore !== undefined) await request.put("/api/config", { data: { spawnRegisterTimeoutMs: timeoutBefore } });
+  });
+
   test.beforeEach(async ({ request }) => {
     // Lowest legal timeout so a watchdog fire is seconds away, not minutes.
     const res = await request.put("/api/config", { data: { spawnRegisterTimeoutMs: 5_000 } });

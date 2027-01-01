@@ -22,9 +22,17 @@ function chip(page: Page, cwd = CWD): Locator {
   return page.getByTestId(`folder-group-by-chip-${cwd}`).first();
 }
 
-async function openMenu(page: Page, cwd = CWD): Promise<void> {
+/** A "Group sessions by" choice on Folder settings › Session cards. */
+function folderChoice(page: Page, name: string | RegExp): Locator {
+  return page.getByTestId("folder-group-by").getByRole("radio", { name });
+}
+
+/** Folder menu → Folder settings → Session cards. */
+async function openFolderSessionCards(page: Page, cwd = CWD): Promise<void> {
   await page.getByTestId(`folder-actions-menu-${cwd}`).first().click();
-  await expect(page.getByTestId(`folder-actions-menu-panel-${cwd}`).first()).toBeVisible({ timeout: 10_000 });
+  await page.getByTestId("folder-menu-item-directory-settings").click();
+  await page.getByRole("button", { name: "Session cards", exact: true }).click();
+  await expect(page.getByTestId("folder-group-by")).toBeVisible({ timeout: 20_000 });
 }
 
 async function resetPrefs(): Promise<void> {
@@ -45,7 +53,7 @@ test.describe("session-list group by", () => {
   test.beforeAll(resetPrefs);
   test.afterAll(resetPrefs);
 
-  test("G1: choosing Location in the folder menu persists across reload and reaches a second browser live", async ({
+  test("G1: choosing Folder in Folder settings persists across reload and reaches a second browser live", async ({
     page,
     browser,
   }) => {
@@ -60,12 +68,10 @@ test.describe("session-list group by", () => {
       await gotoDashboard(other);
       await expect(other.getByTestId(`folder-home-row-${CWD}`).first()).toBeVisible({ timeout: 30_000 });
 
-      await openMenu(page);
-      const status = page.getByTestId("folder-menu-radio-group-by-location");
-      await expect(page.getByTestId("folder-menu-radio-group-by-default")).toHaveAttribute("aria-checked", "true");
-      await status.click();
-      await expect(chip(page)).toContainText("Location", { timeout: 15_000 });
-      await expect(chip(page)).not.toContainText("default");
+      await openFolderSessionCards(page);
+      await expect(folderChoice(page, /^Use default/)).toHaveAttribute("aria-checked", "true");
+      await folderChoice(page, "Folder").click();
+      await expect(folderChoice(page, "Folder")).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
 
       // Second browser converges without reload (broadcast).
       await expect(chip(other)).toContainText("Location", { timeout: 15_000 });
@@ -76,6 +82,7 @@ test.describe("session-list group by", () => {
     // Reload: chip comes from the connect snapshot.
     await gotoDashboard(page);
     await expect(chip(page)).toContainText("Location", { timeout: 30_000 });
+    await expect(chip(page)).not.toContainText("default");
   });
 
   test("G2: Settings Default grouping applies to folders without an override; Use default reverts", async ({ page }) => {
@@ -96,11 +103,10 @@ test.describe("session-list group by", () => {
     await expect(chip(page)).toContainText("Status", { timeout: 30_000 });
     await expect(chip(page)).toContainText("default");
 
-    // Chip opens the folder menu focused on the checked radio.
+    // Chip opens Folder settings › Session cards focused on the current choice.
     await chip(page).click();
-    const def = page.getByTestId("folder-menu-radio-group-by-default");
-    await expect(def).toHaveAttribute("aria-checked", "true");
-    await expect(def).toContainText("Use default (Status)");
+    const def = folderChoice(page, "Use default (Status)");
+    await expect(def).toHaveAttribute("aria-checked", "true", { timeout: 20_000 });
     await expect(def).toBeFocused();
   });
 });

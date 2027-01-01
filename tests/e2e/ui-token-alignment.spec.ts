@@ -124,7 +124,9 @@ test.describe("new-session tray (F1)", () => {
 test.describe("session card actions trigger and menu (F2, F9)", () => {
   test.setTimeout(180_000);
 
-  test("trigger: ≥ 32 px target with a focus indicator; menu text ≥ 4.5:1 — dark + light", async ({ page }) => {
+  // The trigger is a 13×26 pill straddling the card's right edge; its clickable area is a 24×26
+  // rect anchored on the pill's right edge (change: move-session-actions-trigger-to-card-edge).
+  test("trigger: ≥ 24×24 hit area with a focus indicator; menu text ≥ 4.5:1 — dark + light", async ({ page }) => {
     await gotoDashboard(page);
     for (const mode of MODES) {
       await setThemeMode(page, mode);
@@ -133,8 +135,20 @@ test.describe("session card actions trigger and menu (F2, F9)", () => {
       await expect(trigger).toBeVisible();
 
       const row = trigger.locator("xpath=..");
-      const boxes = await buttonBoxes(row);
-      expect(boxes.filter((b) => b.h < 32), `${mode}: trigger under 32 px`).toEqual([]);
+      const missed = await trigger.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const bad: string[] = [];
+        for (const dx of [0.5, 6, 12, 18, 23.5]) {
+          for (const dy of [-11.5, -6, 0, 6, 11.5]) {
+            // The pill's rounded corner takes no clicks; the 24×24 box is measured on its extents.
+            if (dx < 1 && Math.abs(dy) > 6) continue;
+            const hit = document.elementFromPoint(r.right - dx, r.top + r.height / 2 + dy);
+            if (!hit || !el.contains(hit)) bad.push(`-${dx},${dy}`);
+          }
+        }
+        return bad;
+      });
+      expect(missed, `${mode}: points of the 24×24 hit area that miss the trigger`).toEqual([]);
       expect(await buttonsWithoutFocusIndicator(page, row), `${mode}: no focus indicator`).toEqual([]);
 
       const panel = await openSessionMenu(page, card);
@@ -157,9 +171,19 @@ test.describe("session card actions trigger and menu (F2, F9)", () => {
     await page.reload();
     const card = await ensureGitSession(page);
     await expect(sessionMenuTrigger(card)).toBeVisible();
+    // The actions trigger straddles the card's right edge by design (its clearance to the folder
+    // border is session-actions-menu E8/E10); every other control stays inside the card.
+    const edge = await sessionMenuTrigger(card).evaluate((el) => {
+      const t = el.getBoundingClientRect();
+      const c = (el.closest('[data-testid="session-card-desktop"]') as HTMLElement).getBoundingClientRect();
+      return { left: t.left - c.right, right: t.right - c.right };
+    });
+    expect(edge.left, "trigger straddles the card's right edge").toBeLessThan(0);
+    expect(edge.right, "trigger straddles the card's right edge").toBeGreaterThan(0);
+    expect(edge.right, "trigger overhang").toBeLessThanOrEqual(8);
     const overflow = await card.evaluate((el) => {
       const cardBox = el.getBoundingClientRect();
-      const clipped = [...el.querySelectorAll("button")]
+      const clipped = [...el.querySelectorAll("button:not([data-testid^='session-actions-trigger-'])")]
         .filter((b) => (b as HTMLElement).offsetParent !== null)
         .map((b) => b.getBoundingClientRect())
         .filter((r) => r.right > cardBox.right + 1 || r.left < cardBox.left - 1).length;
@@ -169,7 +193,7 @@ test.describe("session card actions trigger and menu (F2, F9)", () => {
       const overhang = Math.max(
         0,
         ...[...el.querySelectorAll("*")]
-          .filter((c) => !c.closest("[class*='card-glow-mask'],[class*='card-glow-fx'],[class*='card-ring-fx']"))
+          .filter((c) => !c.closest("[class*='card-glow-mask'],[class*='card-glow-fx'],[class*='card-ring-fx'],.card-edge-trigger"))
           .map((c) => c.getBoundingClientRect())
           .filter((r) => r.width > 0)
           .map((r) => r.right - cardBox.right),

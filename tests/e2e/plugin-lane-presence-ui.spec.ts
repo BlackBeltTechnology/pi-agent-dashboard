@@ -1,17 +1,17 @@
+import { execFileSync } from "node:child_process";
 import type { APIRequestContext } from "@playwright/test";
 import { expect, type Page, test } from "./fixtures.js";
-import { ensureGitSession, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
-import { flowsChip, waitForFlowsChip } from "./helpers/flows-chip.js";
-import { collectConsoleErrors } from "./helpers/runtime-canary.js";
-import { execFileSync } from "node:child_process";
 import { resolveContainer } from "./helpers/container-proc.js";
+import { flowsChip, waitForFlowsChip } from "./helpers/flows-chip.js";
+import { ensureGitSession, FIXTURE_GIT, gotoDashboard, spawnFreshGitSession } from "./helpers/index.js";
+import { collectConsoleErrors } from "./helpers/runtime-canary.js";
 
 /**
  * L3 — the three generic seams phase 7 added show the flows / subagents plugin UI exactly when the plugins are present
  * (change: externalize-flows-and-subagents; test-plan #F10; task 7.27).
  *
  *   - session-card section: the FLOWS section (dock chip `flows-context-group` + the `flows` switch in Settings ›
- *     General › Session card sections),
+ *     Session cards),
  *   - tool-call category: the `Agent` toggle in the chat View menu (manifest `toolCallCategories`),
  *   - automation action summary: the board card of an automation with action `flows.run` / `{flow:"nightly"}` reads
  *     `flow nightly` when flows contributes the action, and falls back to the bare kind `flows.run` when absent.
@@ -117,11 +117,11 @@ test.describe(`F10: plugin UI seams (${ABSENT ? "plugins absent" : "plugins pres
     }
     await expect(errorCards(page)).toHaveCount(0);
 
-    // Settings › General › Session card sections: the `flows` switch.
-    await gotoDashboard(page, "/settings/general");
+    // Settings › Session cards: the `flows` row with its switch.
+    await gotoDashboard(page, "/settings/session-cards");
     await expect(page.getByTestId("card-sections-settings")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("card-sections-global-flows")).toHaveCount(ABSENT ? 0 : 1);
-    if (!ABSENT) await expect(page.getByTestId("card-sections-global-flows").getByRole("switch")).toBeVisible();
+    await expect(page.getByTestId("card-row-flows")).toHaveCount(ABSENT ? 0 : 1);
+    if (!ABSENT) await expect(page.getByTestId("card-row-flows").getByRole("switch")).toBeVisible();
 
     // Automation board: card summary.
     await gotoDashboard(page, BOARD_PATH);

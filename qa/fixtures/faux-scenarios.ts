@@ -352,6 +352,17 @@ export const ASK_BRIEF_MESSAGE =
   "broad ships it to every tenant at once and needs a full redeploy to undo. " +
   "Choose canary unless the change is already proven in staging.";
 
+/** The agent asks for a sign-in and, in the same turn, says what came back. */
+function signInScenario(args: Record<string, unknown>): Scenario {
+  return {
+    script: [
+      fauxAssistantMessage([fauxToolCall("cli_sign_in", args)], { stopReason: "toolUse" }),
+      (context: FauxContext) => fauxAssistantMessage([fauxText(`sign-in answered: ${/"outcome":"(\w+)"/.exec(lastToolResultText(context))?.[1]}`)]),
+    ],
+    expect: { toolName: "cli_sign_in" },
+  };
+}
+
 /** Build a single `ask_user` scenario for the interactive renderer matrix. */
 function askScenario(method: string, extra: Record<string, unknown>): Scenario {
   return {
@@ -1532,6 +1543,14 @@ export const SCENARIOS: Record<string, Scenario> = {
     ],
     expect: { text: "you picked" },
   },
+
+  // ── Command-line sign-in, one per kind of step ───────────────────
+  // The fake login program is installed by tests/e2e/helpers/fake-login.ts.
+  // See change: add-mid-turn-tool-oauth (test-plan F6 to F8).
+  "cli-sign-in-gh": signInScenario({ tool: "gh" }),
+  "cli-sign-in-npm": signInScenario({ tool: "npm" }),
+  "cli-sign-in-gcloud": signInScenario({ tool: "gcloud" }),
+  "cli-sign-in-rclone": signInScenario({ tool: "rclone", remote: "box1" }),
 
   // ── Client tool-renderer matrix (one per registry entry + unknown) ──────
   "tool-read": toolScenario("read", { path: "src/example.ts" }),

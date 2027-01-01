@@ -33,7 +33,8 @@ None: one sign-in per session, and the spec sets no speed target beyond the limi
 | F1 | Card shows the step | decision-table | L1 | automated | a step of each kind; one with `workflow`; one for `gcloud-adc` | render, open the page | code with copy; link only; code field; address field with its explanation; access named; shared-login warning shown; fields appear only after opening |
 | F2 | Copying is refused | fault-injection | L1 | automated | clipboard that rejects | choose "Copy code and open GitHub" | text says to type the code; "Code copied" never appears; the page still opens |
 | F3 | Wrong input | state-transition | L1 | automated | refused code, named account, wrong address, answer not sent | next step arrives with the error | message linked to the field by `aria-describedby`, field empty and enabled; the first two offer a new link |
-| F4 | How it ended | decision-table | L1 | automated | `signed_in` with and without an account, `cancelled`, `expired`, `failed` | settle | one line each with the computer's name; 0 buttons and 0 fields |
+| F4 | How it ended | decision-table | L1 | automated | `signed_in` with and without an account, `cancelled`, `expired`, `failed` | settle | one line each with the computer's name; 0 fields; 0 buttons, except "Try again" on `expired` |
+| F10 | Retry after time ran out | state-transition | L1 | automated | a `timed out` step; then an `expired` outcome | choose "Get a new link"; choose "Try again" twice | one renew message with the step number; one chat message naming tool and computer, without link or code |
 | F5 | Remaining time | boundary | L1 | automated | end time 121 s, 119 s and 0 s away (fake clock) | time passes | normal, then warning style; never below 0:00; the live region does not change while only the time does |
 | F6 | Remote browser, whole flow | state-transition | L3 | automated | fake program, browser on a non-local address, one sign-in per kind | complete each in the card | each card ends with the account line, the agent's next message appears, and the host opened 0 browsers |
 | F7 | Reload while waiting | state-convergence | L3 | automated | `gcloud` step with text typed in the field | reload the page | same link and end time, empty field; the sign-in still completes |
@@ -55,16 +56,17 @@ None: one sign-in per session, and the spec sets no speed target beyond the limi
 | X9 | Answer not delivered | fault-injection | L1 | automated | bridge socket closed when the answer arrives; then two browsers answering one step | answer | browser told it was not sent and the step is open again; of two answers exactly one reaches the bridge |
 | X10 | Nothing sent late | fault-injection | L1 | automated | browser offline | submit a code, then reconnect | the send is refused at once; 0 `cli_sign_in_*` frames after the reconnect |
 | X11 | Late return | state-convergence | L1 | automated | sign-in ended; browser returns after 14 min and after 16 min (fake clock) | subscribe | outcome shown; nothing shown |
+| X13 | Retry after time ran out | state-transition | L1 | automated | fake wrangler that gives up; fake gh that gives up at the limit | wait, ask for a new link, approve; wait | no login runs until the renew; then a new link, the end of the 15 min unchanged, `signed_in`; gh ends `expired` |
 | X12 | Real providers | manual | — | manual-only | test accounts for all supported tools, a phone on a remote address | sign each tool in for real, switching to the provider's page on the phone | [a person confirms each tool works in the session; the dashboard's logs, stores and the session file hold no code or token] |
 
 ---
 
 ## Coverage summary
 
-- Requirements covered: 11/11
-- Scenarios by class: edge 13 · perf 0 · frontend 9 · error 12
-- Scenarios by level: L1 29 · L2 0 · L3 3
-- Scenarios by disposition: automated 32 · manual-only 2
+- Requirements covered: 12/12
+- Scenarios by class: edge 13 · perf 0 · frontend 10 · error 13
+- Scenarios by level: L1 31 · L2 0 · L3 3
+- Scenarios by disposition: automated 34 · manual-only 2
 
 ## New infra needed
 

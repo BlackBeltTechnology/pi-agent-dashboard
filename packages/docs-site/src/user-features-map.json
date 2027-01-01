@@ -94,5 +94,6 @@
   "OBS Studio chip in the app bar shows recording, virtual camera or not running at a glance; its popover switches scene, toggles recording and virtual camera, and opens the OBS panel": "obs-studio",
   "OBS Studio group in the chat Context lane with record and virtual camera toggles": "obs-studio",
   "Dictate into the composer with the toolbar mic (or `Ctrl+M`); finished text lands in the draft in one edit and is never sent by itself": "dictation",
-  "Two speech engines in Settings: Soniox (cloud, API key; the server gives the browser only a short-lived key) and tinyasr (on-device WebAssembly; the model is downloaded once by the dashboard server, and it can miss phrases)": "dictation"
+  "Two speech engines in Settings: Soniox (cloud, API key; the server gives the browser only a short-lived key) and tinyasr (on-device WebAssembly; the model is downloaded once by the dashboard server, and it can miss phrases)": "dictation",
+  "The agent can ask you, with a card in chat, to sign in a command-line tool (GitHub, Google Cloud, npm, rclone or Cloudflare); it works from any device, and each tool keeps its own login": "connected-apps"
 }

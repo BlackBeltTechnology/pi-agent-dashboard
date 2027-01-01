@@ -19,6 +19,8 @@ const AA = 4.5;
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 /** Tailwind default-palette utilities (`bg-red-500`, `text-amber-400/20`, …): the rail must use tokens only. */
 const RAW_PALETTE = /\b(?:bg|text|border|ring|fill|stroke|from|to|via|outline|before:bg|after:bg)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)(?:-\d{2,3})?\b/;
+/** A mask gradient's black/transparent stops are alpha, not a painted colour (the rail's specified bottom fade). */
+const MASK_DECLARATION = /(?:-webkit-)?mask-image:[^;]*;?/g;
 const RAW_COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
 
 async function seriousAxe(page: Page, selector: string): Promise<string[]> {
@@ -87,7 +89,7 @@ test.describe("settings a11y", () => {
       const raw = attrs.flatMap(({ where, cls, style }) => [
         ...(RAW_PALETTE.test(cls) ? [`${where}: class "${cls.match(RAW_PALETTE)?.[0]}"`] : []),
         ...(RAW_COLOUR.test(cls.replace(/var\(--[^)]*\)/g, "")) ? [`${where}: raw colour in class`] : []),
-        ...(RAW_COLOUR.test(style) ? [`${where}: raw colour in style "${style}"`] : []),
+        ...(RAW_COLOUR.test(style.replace(MASK_DECLARATION, "")) ? [`${where}: raw colour in style "${style}"`] : []),
       ]);
       expect(raw).toEqual([]);
     });

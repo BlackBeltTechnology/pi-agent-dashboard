@@ -1,5 +1,5 @@
-import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.js";
+import { containerRepoPath } from "./helpers/container-proc.js";
 import { gotoDashboard, openProvidersSettings } from "./helpers/index.js";
 
 /**
@@ -17,7 +17,7 @@ import { gotoDashboard, openProvidersSettings } from "./helpers/index.js";
  * Run: PW_E2E_USE_RUNNING=1 PW_E2E_PORT=$(jq -r .dashboardPort .pi-test-harness.json) npx playwright test package-providers-install
  */
 
-const FIXTURE_SOURCE = fileURLToPath(new URL("./fixtures/pi-provider-fixture", import.meta.url));
+const FIXTURE_SOURCE = containerRepoPath("tests/e2e/fixtures/pi-provider-fixture");
 const PROVIDER_ID = "fixture-llm";
 
 test.describe("package-registered provider — install and remove (I1)", () => {

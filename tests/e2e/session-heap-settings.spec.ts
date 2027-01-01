@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openDisclosure, openSettings, railGotoPage } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for the heap settings surfaces and the heap telemetry
@@ -20,38 +21,40 @@ import { gotoDashboard } from "./helpers/index.js";
  * never hardcode :18000.
  */
 
-async function openSettingsPage(page: Page, name: "Sessions" | "Server") {
+async function openSettingsPage(page: Page, name: "sessions" | "server") {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name, exact: true }).click();
+  await openSettings(page);
+  await railGotoPage(page, name);
+  // The per-session ceiling sits in the Sessions page's collapsed Advanced block; the server one is always shown.
+  if (name === "sessions") await openDisclosure(page, "Advanced");
 }
 
 test.describe("heap settings", () => {
   // test-plan #F1 — the effect boundary is the whole point of these fields:
-  // neither applies to anything already running, and the server one is not
-  // satisfied by the in-place Restart the panel itself offers.
+  // neither applies to anything already running. The server one applies on the
+  // next restart, the in-place Restart button included (spec server-launch
+  // "A restarted server SHALL keep the configured ceiling").
   test("the session fields state they apply to newly started sessions", async ({ page }) => {
-    await openSettingsPage(page, "Sessions");
+    await openSettingsPage(page, "sessions");
     await expect(page.getByTestId("session-heap-effect-boundary")).toContainText(
       /newly started sessions/i,
       { timeout: 20_000 },
     );
   });
 
-  test("the server field states a cold start is required", async ({ page }) => {
-    await openSettingsPage(page, "Server");
+  test("the server field states it applies on the next restart, in-place included", async ({ page }) => {
+    await openSettingsPage(page, "server");
     const copy = page.getByTestId("server-heap-effect-boundary");
-    await expect(copy).toContainText(/cold start/i, { timeout: 20_000 });
-    await expect(copy).toContainText(/will NOT apply/i);
+    await expect(copy).toContainText(/takes effect on the next restart/i, { timeout: 20_000 });
+    await expect(copy).toContainText(/including the in-place restart button/i);
   });
 
   // test-plan #F2 — round-trip through the REAL config write. A dropped
   // `computeConfigPartial` branch or a missing server-side deep-merge shows up
   // here as a revert to the default after reload, and nowhere else.
   test("a changed session ceiling survives save and reload", async ({ page }) => {
-    await openSettingsPage(page, "Sessions");
-    const field = page.getByTestId("session-heap-max-old-space");
+    await openSettingsPage(page, "sessions");
+    const field = page.getByTestId("session-heap-max-old-space-input");
     await expect(field).toBeVisible({ timeout: 20_000 });
     // The ORIGINAL value, not an assumed default: this config is shared with
     // every other spec in the run, so restoring a guess would silently change
@@ -65,15 +68,15 @@ test.describe("heap settings", () => {
       await page.getByTestId("save-btn").first().click();
       await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
 
-      await openSettingsPage(page, "Sessions");
-      await expect(page.getByTestId("session-heap-max-old-space")).toHaveValue("1024", {
+      await openSettingsPage(page, "sessions");
+      await expect(page.getByTestId("session-heap-max-old-space-input")).toHaveValue("1024", {
         timeout: 20_000,
       });
     } finally {
       // `finally`, so a failed assertion above cannot leak the changed ceiling
       // into every later spec in the run.
-      await openSettingsPage(page, "Sessions");
-      const restore = page.getByTestId("session-heap-max-old-space");
+      await openSettingsPage(page, "sessions");
+      const restore = page.getByTestId("session-heap-max-old-space-input");
       await restore.fill(original);
       await restore.blur();
       const save = page.getByTestId("save-btn").first();

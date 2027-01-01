@@ -28,7 +28,7 @@ test.describe("faux round-trip — tool-output file links", () => {
     await sendPrompt(page, "[[faux:text-difflinks]] go");
 
     // The diff header rendered: the a/-prefixed path is a clickable FileLink.
-    const link = page.getByText("a/src/ghost.ts", { exact: true }).first();
+    const link = page.getByRole("button", { name: "a/src/ghost.ts" }).first();
     await expect(link).toBeVisible({ timeout: 30_000 });
     await link.click();
 

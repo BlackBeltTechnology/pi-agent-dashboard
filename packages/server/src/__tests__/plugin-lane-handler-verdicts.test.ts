@@ -22,7 +22,6 @@ const VERDICTS: Record<string, Record<string, Verdict>> = {
   "gmail-plugin/src/server/index.ts": {
     LEASE_TYPE: { kind: "hub-local-only" },
     ACCOUNTS_TYPE: { kind: "hub-local-only" },
-    UNATTENDED_TYPE: { kind: "hub-local-only" },
   },
   "google-plugin/src/server/index.ts": {
     LEASE_TYPE: { kind: "hub-local-only" },

@@ -35,6 +35,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type APIRequestContext, expect, narrowTrust, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openAdvanced, saveSettings } from "./helpers/settings-rows.js";
 import { readBaselineFile, readConfig as readTrustConfig } from "./helpers/trust-access.js";
 import { DASHBOARD_PORT, harnessProject, REPO_ROOT } from "./lifecycle.js";
 import { compareTrust, pickTrust } from "./reap-core.js";
@@ -99,8 +100,10 @@ function seedRefusal(host: string): void {
   );
 }
 
+/** Security & access › Overview › Advanced holds the host check, its extra names and the observed refusals. */
 async function openSecurityTab(page: Page): Promise<void> {
-  await page.goto("/settings/security");
+  await page.goto("/settings/security-overview");
+  await openAdvanced(page);
   await expect(page.getByTestId("allowed-hosts-section")).toBeVisible({ timeout: 30_000 });
 }
 
@@ -112,13 +115,13 @@ interface TabStop {
 
 /**
  * Walk the forward tab order from the current focus, recording each stop until
- * focus has entered and then left the Allowed-hostnames section.
+ * focus has entered and then left the Advanced block.
  *
  * The accessible name is computed the way a screen reader resolves it for the
  * shapes this section uses (aria-label → aria-labelledby → `<label for>` →
  * title → text content); `axe` independently re-checks it in the same test.
  */
-async function tabThroughSection(page: Page, maxStops = 24): Promise<TabStop[]> {
+async function tabThroughSection(page: Page, maxStops = 60): Promise<TabStop[]> {
   const stops: TabStop[] = [];
   let entered = false;
   for (let i = 0; i < maxStops; i++) {
@@ -145,14 +148,14 @@ async function tabThroughSection(page: Page, maxStops = 24): Promise<TabStop[]> 
       return {
         testid: el.getAttribute("data-testid"),
         name: name.trim().replace(/\s+/g, " "),
-        inSection: Boolean(el.closest('[data-testid="allowed-hosts-section"]')),
+        inSection: Boolean(el.closest('[data-testid="settings-advanced"] > div')),
       };
     });
     stops.push(stop);
     if (stop.inSection) entered = true;
     else if (entered) break;
   }
-  expect(entered, "tab order must reach the Allowed hostnames section").toBe(true);
+  expect(entered, "tab order must reach the Advanced block").toBe(true);
   return stops;
 }
 
@@ -192,11 +195,10 @@ test.describe.serial("host gate — Allow → Save → admitted", () => {
 
     // Allow edits the DRAFT only: the row hides, and the panel goes dirty.
     await expect(refusalRow).toHaveCount(0);
-    expect(await page.getByTestId("host-gate-extra").inputValue()).toContain(ALLOW_HOST);
+    await expect(page.getByTestId("allowed-hosts-editor")).toContainText(ALLOW_HOST);
     await expect(page.getByTestId("settings-save-bar")).toBeVisible();
 
-    await page.getByTestId("save-btn").click();
-    await expect(page.getByTestId("settings-save-bar")).toHaveCount(0, { timeout: 30_000 });
+    await saveSettings(page);
 
     // Reload so every list comes from a FRESH GET /api/host-gate, not the draft.
     await openSecurityTab(page);
@@ -238,25 +240,19 @@ test.describe.serial("host gate — Allow → Save → admitted", () => {
       .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
     expect(allowNames.length, "F10 needs at least one refusal to offer Allow on").toBeGreaterThan(0);
 
-    // Enter from the Trusted Networks neighbour. That section has no textarea
-    // (the plan's wording) — its last enabled control is the manual-entry
-    // input, so that is the documented start of the traversal.
-    const trustedEntry = page.getByTestId("trusted-networks-manual-input");
-    await expect(trustedEntry).toBeVisible();
-    await trustedEntry.focus();
+    // Enter from the Advanced toggle, the control right before the block.
+    const toggle = page.getByTestId("settings-advanced").getByRole("button", { name: /^Advanced/ });
+    await toggle.focus();
 
     const stops = await tabThroughSection(page);
     const sectionStops = stops.filter((s) => s.inSection);
 
-    // Focus ENTERS the section at the mode radio group.
-    expect(sectionStops[0]?.testid).toBe("host-gate-mode-report");
-
-    const at = (testid: string) => sectionStops.findIndex((s) => s.testid === testid);
-    const report = at("host-gate-mode-report");
-    const enforce = at("host-gate-mode-enforce");
-    const extra = at("host-gate-extra");
-    expect(enforce).toBeGreaterThan(report);
-    expect(extra).toBeGreaterThan(enforce);
+    // The mode control comes first, then the extra names.
+    const at = (name: string) => sectionStops.findIndex((s) => s.name === name);
+    const mode = at("Host check");
+    const extra = at("Add host name");
+    expect(mode).toBeGreaterThanOrEqual(0);
+    expect(extra).toBeGreaterThan(mode);
 
     // ...then each Allow button, in the order the refusal list renders them.
     const allowIdx = allowNames.map((name) => sectionStops.findIndex((s) => s.name === name));
@@ -291,7 +287,7 @@ test.describe.serial("host gate — Allow → Save → admitted", () => {
           axe: { run: (ctx: string, opts: unknown) => Promise<unknown> };
         }
       ).axe;
-      const result = (await axe.run('[data-testid="allowed-hosts-section"]', {
+      const result = (await axe.run('[data-testid="settings-advanced"]', {
         rules: { "color-contrast": { enabled: false } },
       })) as {
         violations: Array<{
@@ -309,13 +305,13 @@ test.describe.serial("host gate — Allow → Save → admitted", () => {
               .join(" | ")}`,
         );
     });
-    expect(violations, "serious/critical axe violations in the Allowed hostnames section").toEqual([]);
+    expect(violations, "serious/critical axe violations in the Advanced block").toEqual([]);
 
     // Contrast, at the repo's documented 3:1 legibility floor (design D6 of
     // `unify-message-severity-colors`, mirrored by `severity-contrast.spec.ts`).
     const belowFloor = await page.evaluate(() => {
       const FLOOR = 3.0;
-      const section = document.querySelector('[data-testid="allowed-hosts-section"]');
+      const section = document.querySelector('[data-testid="settings-advanced"]');
       if (!section) throw new Error("section vanished");
       // Chrome serializes color-mix() as `color(srgb r g b)` (0..1) and plain
       // colors as `rgb(r, g, b)` (0..255) — the severity pills use the former.

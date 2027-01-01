@@ -8131,6 +8131,18 @@ API-key method gets `Project` + `Region` fields (`shared/src/vertex-regions.ts`,
 - Method switch / key removal removes Vertex-form `baseUrl` in same save. Refused → save refused.
 - Key check (`vertex-key-check.ts`): runs only when effective `baseUrl` empty or Vertex-form. `countTokens` under that `baseUrl`. Other host → `not_checked` (key never sent to custom host). 401/403/timeout/network/404 → failed. Else ok.
 
+## Chat command-line sign-in (change: add-mid-turn-tool-oauth)
+
+Agent asks user to sign in a command-line tool via a card in chat. Login runs in session's bridge, on the session's computer. Each tool keeps its own login. Fixed tool set: `gh`, `gcloud`, `gcloud-adc`, `npm`, `rclone`, `wrangler`. Files: `packages/extension/src/cli-sign-in/`, `packages/server/src/cli-sign-in/relay.ts`, `packages/shared/src/cli-sign-in.ts`, `packages/client/src/components/CliSignInCard.tsx`.
+
+### D1. Fixed list of tools, one entry each (durable)
+
+`cli_sign_in({ tool, … })` accepts only the fixed tools. One entry per tool in `packages/extension/src/cli-sign-in/entries.ts`: signed-in check, argument array, step kind, link/code parser, allowed hosts, account reader. Extra arguments (`scopes`, `account`, `remote`) checked against closed rules, never free text on card. Threat covered: text from file/page or project files steering agent into calling tool. Rejected: *any command the agent passes* — agent could put a phishing link in a trusted card; *watching all shell output for login links* — same risk, parses everything.
+
+### D7. Login never outlives its sign-in (durable)
+
+Each login started as leader of its own process group; stopped on cancel, abort, time limit, unexpected output, session shutdown, bridge reload. Server connection lost: login waits 60 s for reconnect, then stops. Last browser gone does NOT stop login — login keeps waiting until 15 min limit, because on a phone switching to provider's page suspends dashboard page. Tool giving up earlier: card offers a new link; login never restarts by itself.
+
 ## Terminal Emulator
 
 The dashboard includes a browser-based terminal emulator for direct shell access.

@@ -91,6 +91,10 @@ export const kbPillStates: UiState[] = [
     // The server would answer the Pin at once (the folder IS pinned) and clear the wait; swallow the
     // `pin_directory` frame so the in-flight state lasts its PIN_GUARD_MS window.
     install: async (page) => {
+      // This state acts on the fixture folder itself, so it must be in the sidebar even when other folders already
+      // show a KB pill. Pinned before the frame is held back, at the desktop width the last cell left behind.
+      holdPin = false;
+      await pinKbFixture(page);
       await statsAre({ error: "cwd not allowed", reason: "not pinned", hint: "pin the folder" }, 403)(page);
       holdPin = true;
       await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
