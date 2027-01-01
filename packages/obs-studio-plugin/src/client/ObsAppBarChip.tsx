@@ -5,7 +5,7 @@
  * authority and live data; otherwise they are disabled and the reason is shown.
  * See change: add-app-bar-status-slot (D6, D10).
  */
-import { AppBarChip, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { AppBarChip, SelectField, useT, useUiPrimitive } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { UI_PRIMITIVE_KEYS } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/ui-primitives.js";
 import { mdiBroadcast, mdiOpenInNew, mdiRecordCircle, mdiWebcam } from "@mdi/js";
 import { Icon } from "@mdi/react";
@@ -17,7 +17,6 @@ import type { InstanceStatus } from "./api.js";
 import { CUE, leadingCue, obsCue } from "./obs-cue.js";
 import { isRunning, type ObsAction, obsStatusStore, useObsStatus } from "./obs-status-store.js";
 
-const field = "min-w-0 flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-1 py-0.5 text-[var(--text-primary)] focus-ring disabled:opacity-50";
 const toggle = "focus-ring flex flex-1 items-center justify-center gap-1 rounded border px-1.5 py-1 hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50";
 const toggleOff = "border-[var(--border-subtle)]";
 
@@ -133,28 +132,27 @@ function ObsPopover({
         <span className="shrink-0 text-[var(--text-secondary)]">{s(CUE[obsCue(status)].key)}</span>
       </div>
       {instances.length > 1 && (
-        <label className="mb-2 flex items-center gap-2">
-          <span className="shrink-0 text-[var(--text-secondary)]">{s("instance")}</span>
-          <select className={field} value={status.id} onChange={(e) => obsStatusStore().select(e.target.value)}>
-            {instances.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.id}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="mb-2">
+          <SelectField
+            label={s("instance")}
+            hint={null}
+            value={status.id}
+            options={instances.map((i) => ({ value: i.id, label: i.id }))}
+            onChange={(id) => obsStatusStore().select(id)}
+          />
+        </div>
       )}
       {live && scenes.length > 0 && (
-        <label className="mb-2 flex items-center gap-2">
-          <span className="shrink-0 text-[var(--text-secondary)]">{s("scene")}</span>
-          <select className={field} value={current} disabled={disabled} onChange={(e) => void run("scene", { sceneName: e.target.value })}>
-            {scenes.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="mb-2">
+          <SelectField
+            label={s("scene")}
+            hint={null}
+            value={current}
+            options={scenes.map((name) => ({ value: name, label: name }))}
+            disabled={busy}
+            onChange={(sceneName) => void run("scene", { sceneName })}
+          />
+        </div>
       )}
       <div className="mb-2 flex gap-1.5">
         <button
