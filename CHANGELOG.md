@@ -34,6 +34,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 ### Fixed
 
 - **Editor links open the file again**: opening `/session/<id>/editor?file=…` in a fresh tab, or following such a link from another session, showed only the chat. The session's saved layout was loaded over the file the link had just opened.
+- **Agents use the dashboard's question tool when pi-flows is installed**: pi-flows ships its own, simpler `ask_user`, and the server moved the dashboard's extension behind it on every start. The dashboard's extension is now first in pi's package list, so several questions at once and details under a question work again. Reload open sessions to pick it up.
 - Removing a worktree whose folder was already deleted outside the dashboard now says the folder no longer exists and points to "Prune stale registrations", instead of advising you to pin the repository.
 - Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
 - On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
