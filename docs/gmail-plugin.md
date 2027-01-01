@@ -97,7 +97,7 @@ Levels constrain agent tools, not Google endpoints.
 `gmail_get` reads message or thread; HTML sets `details.contentType: "text/html"`.
 `gmail_labels` reads labels; `gmail_attachments` lists or saves in session cwd.
 Mailbox reads carry `details.untrusted = true`; bridge declares reads untrusted to optional `untrusted-content-guard`.
-`gmail_draft`, `gmail_send`, `gmail_reply`, `gmail_modify`, `gmail_trash` require `ctx.ui.confirm`; bridge declares writes selfConfirming to guard.
+`gmail_draft`, `gmail_send`, `gmail_reply`, `gmail_modify`, `gmail_trash`, `gmail_filter_create`, `gmail_filter_delete` require `ctx.ui.confirm`; bridge declares writes selfConfirming to guard.
 Confirmation shows account, recipients, subject, body preview; headless sessions block writes; dismissal or timeout denies.
 `gmail_reply` threads via `In-Reply-To`, `References`, `threadId`; archive removes `INBOX`.
 
