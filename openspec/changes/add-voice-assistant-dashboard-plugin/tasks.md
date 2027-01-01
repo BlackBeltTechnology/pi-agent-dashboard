@@ -125,12 +125,9 @@
 
 Superseded by `add-plugin-app-host` (D19). No tasks.
 
-## 9c. Core seam — composer toolbar actions (D22)
+## 9c. (moved) Core seam — composer toolbar actions
 
-- [ ] 9c.1 `composer-toolbar-action` slot id in `slot-types.ts`, props in `slot-props.ts`; `manifest-validator.ts` requires `ariaLabel`.
-- [ ] 9c.2 `ComposerToolbarActionSlot` consumer + bounded `composer` handle (`insertAtCursor`, `snapshot`/`restore`, `submit` via the send path); inert after unmount/session switch.
-- [ ] 9c.3 `CommandInput.tsx`: render the slot in the composer toolbar row directly before the action cluster (send/stop); never folded into `＋`, keeps its 44 px narrow target; never hidden by draft/attachments/working state.
-- [ ] 9c.4 DOX rows (`CommandInput.tsx.AGENTS.md`, runtime/shared AGENTS); `docs/` slot list via DocScribe.
+Moved to `add-dictation-plugin`, group 1. No tasks.
 
 ## 9b. Core seam — folder settings plugin sections (D21)
 

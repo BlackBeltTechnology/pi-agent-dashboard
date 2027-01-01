@@ -3,3 +3,5 @@ blocked_by:
     reason: "Both MODIFY settings-panel 'Settings page-id registry contract'; settings-hotfix retires `devices` and carries the post-redesign id list. Land after it and re-copy the block."
   - change: add-voice-wall-plugin
     reason: "build-time dependency: copilot extension imports the wall ./emit subpath (proposal: land it first)"
+  - change: add-dictation-plugin
+    reason: "owns the `composer-toolbar-action` slot spec and supersedes dictation here; trim the dictation parts before implementing."
