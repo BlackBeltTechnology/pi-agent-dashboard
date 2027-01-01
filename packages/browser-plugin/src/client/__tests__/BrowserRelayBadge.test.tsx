@@ -5,6 +5,7 @@
  * harness). Gate/render agreement + malformed frames: fix-empty-status-subcard #E2, #X3.
  */
 
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserRelayStatusMessage } from "../../protocol.js";
@@ -13,8 +14,8 @@ const navigate = vi.fn();
 vi.mock("wouter", () => ({ useLocation: () => ["/", navigate] }));
 
 import { BrowserRelayBadge } from "../BrowserRelayBadge.js";
-import { hasRelayTabsForBadge } from "../index.js";
-import { __resetRelayStoreForTests, getRelayStatus } from "../relay-store.js";
+import { __resetLastSessionForTests } from "../last-session.js";
+import { __resetRelayStoreForTests, getRelayStatus, hasRelayTabs } from "../relay-store.js";
 import { renderWithPlugin, SESSION } from "./test-utils.js";
 
 function status(tabCount: number): BrowserRelayStatusMessage {
@@ -43,6 +44,7 @@ function status(tabCount: number): BrowserRelayStatusMessage {
 
 beforeEach(() => {
 	__resetRelayStoreForTests();
+	__resetLastSessionForTests();
 	navigate.mockClear();
 	vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ profiles: {} }) })));
 });
@@ -53,9 +55,8 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-async function mount(tabCount: number, wrapper?: (ui: React.ReactElement) => React.ReactElement) {
-	const ui = <BrowserRelayBadge session={SESSION} />;
-	const r = renderWithPlugin(wrapper ? wrapper(ui) : ui);
+async function mount(tabCount: number) {
+	const r = renderWithPlugin(<BrowserRelayBadge />, { sessions: [SESSION], selected: SESSION.id });
 	act(() => r.ws.emit(status(tabCount)));
 	await waitFor(() => expect(r.getByTestId("browser-relay-badge")).toBeTruthy());
 	return r;
@@ -63,10 +64,10 @@ async function mount(tabCount: number, wrapper?: (ui: React.ReactElement) => Rea
 
 describe("BrowserRelayBadge", () => {
 	it("hides with no live instance and appears once one has a tab", async () => {
-		const { queryByTestId, getByTestId, ws } = renderWithPlugin(<BrowserRelayBadge session={SESSION} />);
+		const { queryByTestId, getByTestId, ws } = renderWithPlugin(<BrowserRelayBadge />);
 		expect(queryByTestId("browser-relay-badge")).toBeNull();
 		act(() => ws.emit(status(2)));
-		await waitFor(() => expect(getByTestId("browser-relay-badge").textContent).toBe("2 browser tabs"));
+		await waitFor(() => expect(getByTestId("browser-relay-badge").textContent).toBe("2"));
 		expect(getRelayStatus()?.instances).toHaveLength(1);
 		act(() => ws.emit(status(0)));
 		await waitFor(() => expect(queryByTestId("browser-relay-badge")).toBeNull());
@@ -81,20 +82,16 @@ describe("BrowserRelayBadge", () => {
 		expect(badge.getAttribute("aria-label")).toBe("1 browser tabs — Open browser tabs in the pane");
 	});
 
-	it("#F1/#F13 opening the menu never navigates or selects the card; 'Open in pane' is ONE navigation to that session's editor tab", async () => {
-		const onCardClick = vi.fn();
-		// biome-ignore lint/a11y/useKeyWithClickEvents: test stand-in for the session card
-		const { getByTestId, queryByTestId } = await mount(2, (ui) => <div onClick={onCardClick}>{ui}</div>);
+	it("#F1/#F13 opening the menu never navigates; 'Open in pane' is ONE navigation to that session's editor tab", async () => {
+		const { getByTestId, queryByTestId } = await mount(2);
 		fireEvent.click(getByTestId("browser-relay-badge"));
 		expect(getByTestId("browser-relay-badge").getAttribute("aria-expanded")).toBe("true");
 		expect(navigate).not.toHaveBeenCalled();
-		expect(onCardClick).not.toHaveBeenCalled();
 
 		fireEvent.click(getByTestId("browser-relay-open-i1-2"));
 		expect(navigate).toHaveBeenCalledTimes(1);
 		expect(navigate.mock.calls[0][0]).toBe("/session/s1/editor?tab=browser%3Ai1%3A2");
 		expect(navigate.mock.calls[0][1].state.openNonce).toBeTruthy();
-		expect(onCardClick).not.toHaveBeenCalled();
 		expect(queryByTestId("browser-relay-menu")).toBeNull(); // closes after acting
 	});
 
@@ -136,6 +133,58 @@ describe("BrowserRelayBadge", () => {
 	});
 });
 
+// test-plan #E26. See change: add-app-bar-status-slot.
+describe("target session (#E26)", () => {
+	const S = { id: "s1", cwd: "/tmp", name: "Fix login" } as unknown as DashboardSession;
+	const hint = "Open a session first to open tabs in its pane.";
+
+	async function openMenu(selected?: string) {
+		const r = renderWithPlugin(<BrowserRelayBadge />, { sessions: [S], selected });
+		act(() => r.ws.emit(status(1)));
+		await waitFor(() => expect(r.getByTestId("browser-relay-badge")).toBeTruthy());
+		return r;
+	}
+
+	it("the selected session: named in the menu, opened in its pane", async () => {
+		const { getByTestId } = await openMenu("s1");
+		fireEvent.click(getByTestId("browser-relay-badge"));
+		expect(getByTestId("browser-relay-target").textContent).toBe("Opens in “Fix login”");
+		fireEvent.click(getByTestId("browser-relay-open-i1-1"));
+		expect(navigate.mock.calls[0][0]).toBe("/session/s1/editor?tab=browser%3Ai1%3A1");
+	});
+
+	it("none selected: the last selected session", async () => {
+		const r = await openMenu("s1");
+		r.setSelected(undefined);
+		fireEvent.click(r.getByTestId("browser-relay-badge"));
+		expect(r.getByTestId("browser-relay-target").textContent).toContain("Fix login");
+		fireEvent.click(r.getByTestId("browser-relay-open-all"));
+		expect(navigate.mock.calls[0][0]).toBe("/session/s1/editor?tab=browser%3Ai1%3A1");
+	});
+
+	it.each<[string, (r: Awaited<ReturnType<typeof openMenu>>) => void, string | undefined]>([
+		["the last selected session was removed", (r) => r.setSelected(undefined, { sessions: [] }), "s1"],
+		["no session was ever selected", () => {}, undefined],
+	])("%s: actions disabled, hint shown, tabs still listed", async (_name, change, selected) => {
+		const r = await openMenu(selected);
+		change(r);
+		const badge = r.getByTestId("browser-relay-badge");
+		fireEvent.click(badge);
+		const one = r.getByTestId("browser-relay-open-i1-1") as HTMLButtonElement;
+		expect(one.textContent).toContain("Tab 1");
+		expect(one.disabled).toBe(true);
+		expect((r.getByTestId("browser-relay-open-all") as HTMLButtonElement).disabled).toBe(true);
+		expect(r.getByTestId("browser-relay-target").textContent).toBe(hint);
+		fireEvent.click(one);
+		expect(navigate).not.toHaveBeenCalled();
+		// Nothing focusable inside: the menu itself takes focus, so Escape still closes it.
+		const menu = r.getByTestId("browser-relay-menu");
+		expect(document.activeElement).toBe(menu);
+		fireEvent.keyDown(menu, { key: "Escape" });
+		expect(document.activeElement).toBe(badge);
+	});
+});
+
 describe("gate / render agreement (#E2) and malformed frames (#X3)", () => {
 	const tab = { tabId: 1, title: "t", url: "https://x.test", state: "live" as const };
 	const raw = (instances: unknown) => ({ type: "browser_relay_status", instances, auditSeq: 0 });
@@ -148,14 +197,10 @@ describe("gate / render agreement (#E2) and malformed frames (#X3)", () => {
 		["missing tabs", raw([{ instanceId: "i" }])],
 	];
 
-	it.each(corpus)("badge renders iff hasRelayTabsForBadge(): %s", (_name, frame) => {
-		const { queryByTestId, ws } = renderWithPlugin(<BrowserRelayBadge session={SESSION} />);
+	it.each(corpus)("badge renders iff the snapshot has a tab: %s", (_name, frame) => {
+		const { queryByTestId, ws } = renderWithPlugin(<BrowserRelayBadge />);
 		act(() => ws.emit(frame));
-		expect(queryByTestId("browser-relay-badge") !== null).toBe(hasRelayTabsForBadge());
-	});
-
-	it("hasRelayTabsForBadge is false before any snapshot", () => {
-		expect(hasRelayTabsForBadge()).toBe(false);
+		expect(queryByTestId("browser-relay-badge") !== null).toBe(hasRelayTabs(getRelayStatus()));
 	});
 });
 

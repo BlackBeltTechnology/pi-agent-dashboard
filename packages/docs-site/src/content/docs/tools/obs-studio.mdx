@@ -1,0 +1,42 @@
+---
+title: "Control OBS Studio"
+description: "See whether OBS is recording from anywhere in the dashboard, and control it."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Once an OBS Studio is set up, the bar above the session list shows its state at a glance, whatever you are working on. From the same button you can switch the scene, record, and turn the virtual camera on or off.
+
+<Frame name="obs-studio-chip" alt="The top bar with a browser tabs button and an OBS button whose red dot says that OBS is recording" />
+
+## What the button tells you
+
+| Dot | Meaning |
+|---|---|
+| Red | OBS is recording, or its virtual camera is on |
+| Green | OBS is connected |
+| Orange | OBS waits for an answer on its computer, or needs attention (for example a wrong password) |
+| Grey | OBS is not running |
+
+Point at the button to read the exact state. With several OBS computers there is still one button; it shows the most important state and names the computer.
+
+## How to use it
+
+1. Set OBS up once: see [Connect Google, Apple, OBS and editors](../connected-apps/). The button appears within a minute, without a reload.
+2. Press the OBS button. Choose a **Scene**, press **Record**, or press **Virtual camera**.
+3. Press **Open OBS panel** for the live preview and all controls.
+
+<Frame name="obs-studio-popover" alt="The OBS menu opened from the top bar, with the current scene, Stop recording, Virtual camera and Open OBS panel" />
+
+The same controls are in the chat: while OBS is running, an **OBS** group above the message box shows the scene and the record and virtual camera buttons.
+
+<Frame name="obs-studio-chat-group" alt="A session's chat with the OBS group above the message box showing that OBS is recording the Webcam scene" />
+
+## Good to know
+
+- Looking at the button never starts OBS. If you open OBS yourself, the button finds it.
+- Only people who may operate the dashboard can control OBS or see the scene and the recording state. Others see whether OBS is running, and the controls are switched off.
+- While such a person has the dashboard open and visible, it stays connected to OBS. Hide or close the dashboard and the connection ends after about a minute.
+- On a phone the button is on the session list.

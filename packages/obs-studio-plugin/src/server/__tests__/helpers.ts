@@ -39,7 +39,11 @@ function fakeChild(argv: string[], respond: Responder, opts: { exitOnEof?: boole
   c.exit = (code) => {
     if (exited) return;
     exited = true;
-    setImmediate(() => c.emit("exit", code, null));
+    setImmediate(() => {
+      c.stdout.end();
+      c.stderr.end();
+      c.emit("exit", code, null);
+    });
   };
   c.kill = () => {
     c.killed = true;
@@ -69,6 +73,14 @@ export const okResponder =
   (results: Record<string, unknown> = {}): Responder =>
   (req, child) =>
     child.reply(req.id, { ok: true, result: results[req.op] ?? { op: req.op } });
+
+/** `service exec --no-start` when the service does not run: state on stderr, exit 1, no reply. */
+export const refuse =
+  (state: string): Responder =>
+  (_req, child) => {
+    child.stderr.write(`obs: ${state}\n`);
+    child.exit(1);
+  };
 
 function stateCli(states: Record<string, string>): DashboardCli & { calls: string[][] } {
   const calls: string[][] = [];
@@ -102,7 +114,9 @@ export async function obsApp(o: AppOpts = {}) {
   const app = Fastify();
   await o.before?.(app);
   const children: FakeChild[] = [];
-  const cli = stateCli(o.states ?? { obs: "healthy" });
+  const logs: string[] = [];
+  const states = o.states ?? { obs: "healthy" };
+  const cli = stateCli(states);
   const bridges = new BridgeManager({
     cliArgv: ["/abs/node", "/abs/cli.ts"],
     nodePath: "/abs/node",
@@ -114,10 +128,10 @@ export async function obsApp(o: AppOpts = {}) {
     },
     requestTimeoutMs: o.requestTimeoutMs,
     disposeGraceMs: o.disposeGraceMs,
+    log: (m) => logs.push(m),
   });
   let instances = [...(o.instances ?? ["obs"])];
   const defs = o.defs ?? { obs: { mode: "attached", ws: "ws://127.0.0.1:4455" } };
-  const logs: string[] = [];
   await mountObsRoutes(app, {
     bridges,
     states: createStateReader(cli, o.now ?? Date.now),
@@ -132,5 +146,5 @@ export async function obsApp(o: AppOpts = {}) {
     logger: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
   });
   await app.ready();
-  return { app, children, cli, bridges, logs, instances: () => instances };
+  return { app, children, cli, bridges, logs, states, instances: () => instances };
 }

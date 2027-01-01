@@ -13,6 +13,8 @@
  * - a stop is confirmed by observation, else `stop-failed`;
  * - a failed start backs off (5 s doubling, cap 5 min) and NO start path
  *   overrides `retryAt` — only `retry` or a definition change clears it;
+ * - a no-start `ensure` only looks: it may adopt a running instance (even during
+ *   a backoff) but never reaches `startFresh`;
  * - no secret value in any payload, status or log line.
  * See change: add-service-registry-core.
  */
@@ -84,6 +86,13 @@ import {
 
 /** `unavailable` reasons that persist until an explicit stop / remove. */
 const STICKY_REASONS = new Set<UnavailableReason>(["adoption-uncertain", "owner-conflict", "duplicate-instances"]);
+
+interface EnsureOptions {
+  holder?: string;
+  lease?: boolean;
+  /** Attach only: probe or adopt a running instance, never start one. See change: add-app-bar-status-slot (D8). */
+  noStart?: boolean;
+}
 
 const REPROBE_INTERVAL_MS = 30_000;
 const OFFERS_CACHE_MS = 10_000;
@@ -376,8 +385,8 @@ export class ServiceManager {
 
   private toHealthy(rec: Rec, why: string): void {
     const from = rec.cell.state;
-    if (from === "stopped") rec.cell.init("idle", "adopted");
-    if (from === "blocked" || from === "idle" || from === "stopped") this.resetIdle(rec);
+    if (from === "stopped" || from === "failed") rec.cell.init("idle", "adopted");
+    if (from === "blocked" || from === "idle" || from === "stopped" || from === "failed") this.resetIdle(rec);
     rec.failures = 0;
     rec.retryAt = undefined;
     rec.hint = undefined;
@@ -386,7 +395,7 @@ export class ServiceManager {
   }
 
   private toBlocked(rec: Rec, why: string): void {
-    if (rec.cell.state === "stopped") rec.cell.init("idle", "adopted");
+    if (rec.cell.state === "stopped" || rec.cell.state === "failed") rec.cell.init("idle", "adopted");
     rec.cell.transition("blocked", why);
     rec.hint = "the process is alive but its health probe fails; it is never killed or relaunched automatically";
   }
@@ -415,14 +424,17 @@ export class ServiceManager {
 
   // ── ensure ────────────────────────────────────────────────────────────────
 
-  private payload(def: ServiceDefinition | undefined, id: string, rec: Rec, leaseId?: string): EnsurePayload {
+  /** `noStart`: a state with nothing running is reported as `stopped`, which a default `ensure` never returns. */
+  private payload(def: ServiceDefinition | undefined, id: string, rec: Rec, leaseId?: string, noStart = false): EnsurePayload {
     const s = rec.cell.state;
     const state: EnsureState =
       s === "healthy" || s === "idle"
         ? "healthy"
         : s === "starting" || s === "blocked" || s === "failed" || s === "unavailable" || s === "stop-failed"
           ? s
-          : "unavailable";
+          : noStart
+            ? "stopped"
+            : "unavailable";
     const p: EnsurePayload = { id, state };
     if (state === "unavailable") p.reason = rec.cell.reason ?? "invalid-definition";
     if (state === "failed" && rec.retryAt !== undefined) p.retryAt = new Date(rec.retryAt).toISOString();
@@ -440,7 +452,7 @@ export class ServiceManager {
     return p;
   }
 
-  async ensure(id: string, opts: { holder?: string; lease?: boolean } = {}): Promise<EnsurePayload> {
+  async ensure(id: string, opts: EnsureOptions = {}): Promise<EnsurePayload> {
     const found = this.lookup(id);
     if (found.corrupt) {
       const rec = this.rec(id);
@@ -462,20 +474,23 @@ export class ServiceManager {
     }
     const def = found.def;
     const instanceId = found.instanceId ?? "";
+    // A viewer must not wait out a whole start behind the mutex.
+    if (opts.noStart && this.rec(id).cell.state === "starting") return this.payload(def, id, this.rec(id));
     return this.mutex.run(id, () => this.ensureLocked(def, instanceId, opts));
   }
 
-  private lease(def: ServiceDefinition, rec: Rec, opts: { holder?: string; lease?: boolean }): string | undefined {
+  private lease(def: ServiceDefinition, rec: Rec, opts: EnsureOptions): string | undefined {
     if (rec.cell.state !== "healthy" || opts.lease === false) return undefined;
     return this.leases.create(def.id, this.now(), opts.holder).leaseId;
   }
 
-  private async ensureLocked(def: ServiceDefinition, instanceId: string, opts: { holder?: string; lease?: boolean }): Promise<EnsurePayload> {
+  private async ensureLocked(def: ServiceDefinition, instanceId: string, opts: EnsureOptions): Promise<EnsurePayload> {
     const rec = this.rec(def.id);
     this.noteDefinition(def, rec);
     const now = this.now();
     const st = rec.cell.state;
-    if (st === "failed" && rec.retryAt !== undefined && now < rec.retryAt) return this.payload(def, def.id, rec);
+    // The backoff limits start attempts; looking for a running instance is not one.
+    if (!opts.noStart && st === "failed" && rec.retryAt !== undefined && now < rec.retryAt) return this.payload(def, def.id, rec);
     if (st === "unavailable" && rec.cell.reason && STICKY_REASONS.has(rec.cell.reason)) return this.payload(def, def.id, rec);
     if (st === "stop-failed") return this.payload(def, def.id, rec);
 
@@ -535,6 +550,8 @@ export class ServiceManager {
             rec.instance = undefined;
           }
         }
+        // Nothing runs: a recorded failure keeps its reason, anything else is `stopped`.
+        if (opts.noStart) return this.payload(def, def.id, rec, undefined, true);
         return this.startFresh(def, rec, instanceId, secrets.values, opts);
       },
       this.deps.lockOptions,
@@ -546,7 +563,7 @@ export class ServiceManager {
     rec: Rec,
     instanceId: string,
     secretValues: Record<string, string>,
-    opts: { holder?: string; lease?: boolean },
+    opts: EnsureOptions,
   ): Promise<EnsurePayload> {
     // Pick the first driver whose offline presence passes.
     const tried: NonNullable<EnsurePayload["tried"]> = [];
@@ -1064,7 +1081,7 @@ export class ServiceManager {
     return { instanceId: r.instanceId, ...secFields, ...caller, services: r.entries.map((e) => this.statusOf(e.id, e.def, e.errors)) };
   }
 
-  /** `status <id>`: re-probes a running instance (spec: on every status). */
+  /** `status <id>`: re-probes a running instance (spec: on every status); a start in progress is answered at once. */
   async status(id: string): Promise<ServiceStatus> {
     const found = this.lookup(id);
     if (found.corrupt) {
@@ -1072,7 +1089,7 @@ export class ServiceManager {
     }
     if (!found.def && !found.errors) throw new ServiceError(404, "not-found", `no service "${id}"`);
     const def = found.def;
-    if (def) {
+    if (def && this.rec(id).cell.state !== "starting") {
       await this.mutex.run(id, async () => {
         const rec = this.rec(id);
         this.noteDefinition(def, rec);

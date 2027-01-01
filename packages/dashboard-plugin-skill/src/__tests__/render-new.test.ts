@@ -15,6 +15,7 @@ import { type InMemorySink, render, scaffoldHostApiRange } from "../render.js";
 const ALL_SLOTS: SlotId[] = [
   "sidebar-folder-section",
   "session-card-badge",
+  "app-bar-status",
   "session-card-action-bar",
   "content-view",
   "content-header-sticky",

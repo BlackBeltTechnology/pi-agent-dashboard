@@ -11,7 +11,9 @@
  * `connectObs` distinguishes `unreachable` (no hello), `auth-failed` (hello
  * received, Identify rejected) and `timeout` (connect 3 s, request 5 s). The
  * password is never logged; the `log` sink gets outcome + request type + latency.
- * See change: add-obs-studio-plugin.
+ * When OBS closes the socket, calls in flight fail `unreachable` at once and the
+ * connection reports `closed`, so `serve` opens a new one.
+ * See changes: add-obs-studio-plugin, add-app-bar-status-slot (D9).
  */
 import type { ServiceDefinition } from "@blackbelt-technology/pi-dashboard-shared/services/schema.js";
 import { execSecretEnvName } from "@blackbelt-technology/pi-dashboard-shared/services/schema.js";
@@ -86,6 +88,8 @@ export interface ObsConn {
   readonly obsVersion: string;
   readonly wsVersion: string;
   readonly availableRequests: ReadonlySet<string>;
+  /** True once OBS closed the socket; the connection is then dead for good. */
+  readonly closed: boolean;
   /** Send one request, bounded by the request timeout. */
   call<T = Record<string, unknown>>(type: string, data?: Record<string, unknown>): Promise<T>;
   close(): Promise<void>;
@@ -96,7 +100,7 @@ interface RawObs {
   connect(url: string, password?: string, ident?: { rpcVersion?: number }): Promise<unknown>;
   call(type: string, data?: Record<string, unknown>): Promise<unknown>;
   disconnect(): Promise<void>;
-  on(event: "Hello", fn: () => void): unknown;
+  on(event: "Hello" | "ConnectionClosed", fn: () => void): unknown;
 }
 
 export interface ConnectOptions {
@@ -134,6 +138,14 @@ export async function connectObs(target: ObsTarget, opts: ConnectOptions = {}): 
   raw.on("Hello", () => {
     hello = true;
   });
+  const droppedError = () => new ObsError("unreachable", `OBS closed the connection at ${target.url}`);
+  let closed = false;
+  const inFlight = new Set<(e: ObsError) => void>();
+  raw.on("ConnectionClosed", () => {
+    closed = true;
+    for (const fail of inFlight) fail(droppedError());
+    inFlight.clear();
+  });
   const started = Date.now();
   try {
     await withTimeout(raw.connect(target.url, target.password, { rpcVersion: 1 }), connectMs, () => new ObsError("timeout", `no answer from OBS at ${target.url} within ${connectMs} ms`));
@@ -155,18 +167,26 @@ export async function connectObs(target: ObsTarget, opts: ConnectOptions = {}): 
 
   const call = async <T>(type: string, data?: Record<string, unknown>): Promise<T> => {
     const t0 = Date.now();
+    let fail: (e: ObsError) => void = () => {};
+    const dropped = new Promise<never>((_, reject) => {
+      fail = reject;
+    });
+    inFlight.add(fail);
     try {
-      const r = await withTimeout(raw.call(type, data), requestMs, () => new ObsError("timeout", `OBS did not answer ${type} within ${requestMs} ms`));
+      if (closed) throw droppedError();
+      const r = await withTimeout(Promise.race([raw.call(type, data), dropped]), requestMs, () => new ObsError("timeout", `OBS did not answer ${type} within ${requestMs} ms`));
       log(`[pi-obs] ${type}: ok ${Date.now() - t0}ms`);
       return (r ?? {}) as T;
     } catch (e) {
       if (e instanceof ObsError) {
-        log(`[pi-obs] ${type}: timeout`);
+        log(`[pi-obs] ${type}: ${e.code}`);
         throw e;
       }
       const code = (e as { code?: unknown })?.code;
       log(`[pi-obs] ${type}: error ${String(code ?? "")}`);
       throw new ObsError("failed", `${type} failed${code !== undefined ? ` (${String(code)})` : ""}: ${(e as Error).message}`, { obsCode: code });
+    } finally {
+      inFlight.delete(fail);
     }
   };
 
@@ -176,6 +196,9 @@ export async function connectObs(target: ObsTarget, opts: ConnectOptions = {}): 
     obsVersion: String(version.obsVersion ?? ""),
     wsVersion: String(version.obsWebSocketVersion ?? ""),
     availableRequests: new Set(version.availableRequests ?? []),
+    get closed() {
+      return closed;
+    },
     call,
     close: () => raw.disconnect().catch(() => {}),
   };

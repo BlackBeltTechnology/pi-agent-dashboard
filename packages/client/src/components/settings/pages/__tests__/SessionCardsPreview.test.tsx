@@ -189,3 +189,14 @@ describe("SessionCardsPreview — every drawn row outlines its part (settings-fi
     expect(container.querySelector('[data-card-part="memory"]')).toBeNull();
   });
 });
+
+// test-plan #F5. See change: add-app-bar-status-slot.
+describe("SessionCardsPreview — machine-wide chips stay out", () => {
+  it("F5: an app-bar-status claim does not render in the preview", () => {
+    const registry = installedRegistry();
+    registry.addClaim({ pluginId: "obs", priority: 100, slot: "app-bar-status", Component: () => <span data-testid="app-bar-chip">x</span> });
+    const out = html([], { registry });
+    expect(out).toContain("status-claim");
+    expect(out).not.toContain("app-bar-chip");
+  });
+});

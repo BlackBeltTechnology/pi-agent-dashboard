@@ -15,5 +15,5 @@ Never talk to real OBS: `fake-obs.ts` (obs-websocket v5 over `ws`) + `obs-model.
 | `policy.test.ts` | E1 via `status`, E2 `call` denials, E3 crash deny (call + serve), E4 gating + stream key. |
 | `presets-devices.test.ts` | E5 repeat/preserve + canvas scaling (5120x2880, no-GetVideoSettings fallback), E6 partial/plugin-missing, E7 devices. |
 | `provision.test.ts` | E10 registration, E11 ws-enablement table. |
-| `serve.test.ts` | idle/EOF exit, out-of-order answers, probe sweep. |
+| `serve.test.ts` | idle/EOF exit, out-of-order answers, probe sweep. Dropped socket idle / in flight → reconnect; rejected request keeps the client (#X4, #X5). See change: add-app-bar-status-slot. |
 | `wake-hook.test.ts` | `watchForWake` fake clock (one fire per gap, failures logged + loop continues), `renderPlist` args/PATH/escaping/no secret, `wake-hook install|uninstall` (plist + `launchctl bootstrap gui/<uid>`, consent required, macOS-only). |

@@ -1964,7 +1964,7 @@ Tiers:
 
 Slot taxonomy (frozen v0.x):
 
-First-party (React, possibly descriptor): `sidebar-folder-section`, `session-card-badge`, `session-card-action-bar`, `content-view`, `content-header-sticky`, `content-inline-footer`, `anchored-popover`, `command-route`, `settings-section`, `tool-renderer`, `shell-headless` (zero-UI, claim renders `null`).
+First-party (React, possibly descriptor): `sidebar-folder-section`, `session-card-badge`, `session-card-action-bar`, `content-view`, `content-header-sticky`, `content-inline-footer`, `anchored-popover`, `command-route`, `settings-section`, `tool-renderer`, `shell-headless` (zero-UI, claim renders `null`), `app-bar-status` (machine-wide status chips; render `AppBarChip` or `null`; no `predicate`/`shouldRender`).
 
 Descriptor-only (extension UI system): `management-modal`, `footer-segment`, `agent-metric`, `breadcrumb`, `gate`, `toast`, `rjsf-form`.
 

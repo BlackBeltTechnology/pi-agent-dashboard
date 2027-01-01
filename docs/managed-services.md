@@ -100,6 +100,20 @@ stateDiagram-v2
 - `leaseHolders` (status): `holder` text + ISO `expiresAt`. Never `leaseId`. `holder` ≤ 200 chars (`LeaseTable.create`).
 - `heartbeat` / `release` on unknown lease → `404 lease-unknown`. Restart clears leases (in memory).
 - CLI `heartbeat` / `exec` on `lease-unknown` → re-`ensure`, adopt new `leaseId`.
+- No-start mode (`noStart: true` / `--no-start`): attach/adopt only, never starts. See `ensure --no-start` below. See change: add-app-bar-status-slot.
+
+## No-start mode (`ensure` / `exec`)
+
+Opt-in attach-only path. Default `ensure` / `exec` unchanged. See change: add-app-bar-status-slot (D8).
+
+- `POST /api/services/:id/ensure` body `{ holder?, noStart? }`. CLI `ensure <id> [--holder <name>] [--no-start]`, `exec <id> [--no-start] -- <argv…>`.
+- `ensure` with `noStart`: probes known instance, may re-adopt running instance under lifecycle lock. NEVER reaches `startFresh`. Skips `failed` backoff return. Keeps `stop-failed` and sticky `unavailable` returns.
+- Nothing runs: recorded `failed` / `unavailable` returned as is with its reason. Every other state → `stopped`. Default `ensure` never returns `stopped`; `EnsureState` gains `stopped` for no-start payload.
+- While a start is in progress, `--no-start` `ensure` (and `status`) answer `starting` at once — no wait behind per-service mutex.
+- Lease only when `healthy`.
+- `exec --no-start`: first `ensure` not `healthy` → exit non-zero, no child spawned. On `lease-unknown` heartbeat → `ensure` with `noStart`. New lease → continue.
+  - Gone states `stopped` / `failed` / `unavailable` / `not-added` (real 2xx payload): end child via SIGTERM + existing grace (SIGKILL after grace), non-zero exit.
+  - `blocked` / `starting` / non-2xx HTTP answer / unreachable server: keep child, retry at next heartbeat. CLI `ensureCall` reports HTTP failure separately (`answered: false`) from a `failed` payload.
 - Idle-stop only when `startedBy: "dashboard"`, not pinned, not `blocked`.
 - Pin, unpin, definition change → reset idle clock.
 - `attached` without `lifecycle.stop` → `idleStopMinutes` must be `null`.
@@ -193,7 +207,7 @@ stateDiagram-v2
 
 ## Output capture and redaction
 
-See change: add-services-settings-ui (D4, D5).
+See change: add-services-settings-ui (D4, D5); add-app-bar-status-slot (D8 no-start mode).
 
 Native / attached (dashboard-started only):
 - stdout+stderr → `services-run/<id>/output.log` via inherited fd, `O_APPEND`, 0600. Server does not relay output.
@@ -250,7 +264,7 @@ Source: `packages/server/src/services/routes.ts` (top comment).
 | GET | `/api/services/:id` | status (re-probes running instance) |
 | POST | `/api/services` | add `{ offer \| definition, dryRun?, update? }` |
 | DELETE | `/api/services/:id?purgeData=true` | remove |
-| POST | `/api/services/:id/ensure` | `{ holder? }` → ensure payload + lease |
+| POST | `/api/services/:id/ensure` | `{ holder?, noStart? }` → ensure payload + lease |
 | POST | `/api/services/:id/heartbeat` | `{ leaseId }` → 404 `lease-unknown` |
 | POST | `/api/services/:id/release` | `{ leaseId }` → 404 `lease-unknown` |
 | POST | `/api/services/:id/{start,stop,retry,pin,unpin,prefetch}` | mutations |
@@ -282,10 +296,10 @@ Auth:
 Source: `packages/server/src/services/cli-service.ts` (`SERVICE_HELP`).
 
 ```
-pi-dashboard service ensure <id> [--holder <name>]
+pi-dashboard service ensure <id> [--holder <name>] [--no-start]
 pi-dashboard service heartbeat <id> <leaseId> [--loop]
 pi-dashboard service release <id> <leaseId>
-pi-dashboard service exec <id> -- <argv…>
+pi-dashboard service exec <id> [--no-start] -- <argv…>
 pi-dashboard service list | status <id>
 pi-dashboard service start|stop|retry|pin|unpin <id>     (stop --force: adoption-uncertain / external)
 pi-dashboard service add <offer|pkg#offer> [--yes] [--update] [--prefetch]
@@ -316,7 +330,7 @@ Exit rule:
 
 ```jsonc
 { "id": "docling",
-  "state": "healthy" | "starting" | "blocked" | "failed" | "unavailable" | "not-added" | "no-server" | "stop-failed",
+  "state": "healthy" | "starting" | "blocked" | "failed" | "unavailable" | "not-added" | "no-server" | "stop-failed" | "stopped",
   "tried"?: [{ "driver": "oci:docker", "reason": "runtime-unreachable" }],
   "reason"?: "<closed set>", "retryAt"?: "<ISO>",
   "endpoints"?: { "http": "http://127.0.0.1:41231" }, "leaseId"?: "…",
@@ -324,6 +338,7 @@ Exit rule:
 ```
 
 - `idle` never returned by `ensure` (it starts or probes).
+- `stopped` only from no-start `ensure` (nothing running, no recorded `failed` / `unavailable`).
 - All drivers fail → `reason` = first-preference driver's; `tried` lists all.
 
 ## Skill pattern

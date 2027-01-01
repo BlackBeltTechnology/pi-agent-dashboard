@@ -24,3 +24,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 `folder-settings-page` claims: `component` + `label` (≤40) required; `description` (≤200), `icon`, `badgeComponent` optional (non-string rejected; `description`/`badgeComponent` rejected on other slots; `icon` allowed here, tool-renderer only elsewhere). More than one claim per plugin rejected naming the claim. Copied onto the normalized claim. See change: redesign-kb-folder-page-and-stale-resolver.
 
 `searchEntries` normalised by `normalizeSearchEntries` (drop-don't-throw, warns name plugin): <=50 entries, label 1-80, <=10 keywords of 1-40, `configKey` `[A-Za-z0-9_.-]{1,100}`; plugin always loads. See change: settings-hotfix.
+
+`app-bar-status` joins `shell-headless` in the no-gate rule. See change: add-app-bar-status-slot.

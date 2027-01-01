@@ -30,6 +30,12 @@ Pull-only condensed map. Source: `docs/managed-services.md`. Dashboard-run long-
 - `idleStopMinutes` 15 (`null` for `attached`). Idle-stop only if `startedBy: "dashboard"`, not pinned, not `blocked`.
 - `ensure` returns lease only when `healthy`. `leaseHolders` = `holder` + `expiresAt`, never `leaseId`.
 - Unknown lease → `404 lease-unknown`. Restart clears leases.
+- No-start (`noStart: true` / `--no-start`): attach/adopt only, never starts. See change: add-app-bar-status-slot.
+
+## No-start mode (`ensure` / `exec`)
+- `ensure` body `{ holder?, noStart? }`. CLI `ensure --no-start`, `exec --no-start`.
+- `noStart` probes/adopts only, skips `failed` backoff, keeps `stop-failed` + sticky `unavailable`. Nothing running → recorded `failed`/`unavailable` as is, else `stopped`. During start → `starting` at once.
+- `exec --no-start`: first `ensure` not `healthy` → non-zero exit, no child. `lease-unknown` re-ensure with `noStart`. Gone state (`stopped`/`failed`/`unavailable`/`not-added`) → SIGTERM + grace, non-zero exit. `blocked`/`starting`/HTTP error/unreachable → keep child, retry next heartbeat. HTTP failure distinct from `failed` payload (`answered: false`).
 
 ## Adoption (restart)
 - OCI labels `pi.service`, `pi.owner=<instanceId>`, `pi.def-hash`. 1 running → `idle`; 1 exited → `stopped`; >1 → `duplicate-instances`; other owner → `owner-conflict`; hash differs → recreate on start.
@@ -76,7 +82,7 @@ See change: add-services-settings-ui (D4, D5).
 Source: `packages/server/src/services/routes.ts`.
 - `GET /api/services` (list + `canOperate`). `GET …/offers`, `…/runtimes`, `…/:id` (re-probes).
 - `POST /api/services` `{offer | definition, dryRun?, update?}`. `DELETE …/:id?purgeData=true`.
-- `POST …/:id/ensure` `{holder?}`. `heartbeat` / `release` `{leaseId}`, 404 `lease-unknown`.
+- `POST …/:id/ensure` `{holder?, noStart?}`. `heartbeat` / `release` `{leaseId}`, 404 `lease-unknown`.
 - `POST …/:id/{start,stop,retry,pin,unpin,prefetch}`. `PUT …/secrets/:name` `{value}` → `{configured}`.
 - `GET …/:id/logs?tail=N`, `POST …/:id/reset-data`, `POST /api/services/prune`: operate.
 - Unexpected error → 500 `internal` (details in `server.log`).
@@ -88,7 +94,7 @@ Source: `packages/server/src/services/routes.ts`.
 
 ## CLI
 Source: `packages/server/src/services/cli-service.ts` (`SERVICE_HELP`).
-- `ensure <id> [--holder]`, `heartbeat <id> <leaseId> [--loop]`, `release <id> <leaseId>`, `exec <id> -- <argv…>`.
+- `ensure <id> [--holder] [--no-start]`, `heartbeat <id> <leaseId> [--loop]`, `release <id> <leaseId>`, `exec <id> [--no-start] -- <argv…>`.
 - `list`, `status <id>`, `start|stop|retry|pin|unpin <id>` (`stop --force`).
 - `add <offer|pkg#offer> [--yes] [--update] [--prefetch]`, `add --file <def.json>`.
 - `remove <id> [--purge-data]` / `--all`. `prefetch <id> [--yes]`. `secret set <id> <name>` (stdin), `secret import <id> <name> <file>`.
@@ -97,8 +103,8 @@ Source: `packages/server/src/services/cli-service.ts` (`SERVICE_HELP`).
 - `exec` signals (#1103): SIGTERM/SIGINT/SIGHUP → forwarded to direct child. Exit 128+n (143/130/129). Child alive 5 s after first signal → SIGKILL, exit 137. Repeat signal never shortens grace. Lease released after exit. `exec` SIGKILL → lease expires at TTL.
 
 ## Consumer contract
-- `ensure --json`: `id`, `state` (`healthy`|`starting`|`blocked`|`failed`|`unavailable`|`not-added`|`no-server`|`stop-failed`), `tried?`, `reason?`, `retryAt?`, `endpoints?` (`{http}`), `leaseId?`, `driver?`, `exposure?`, `updateAvailable?`, `hint?`.
-- `idle` never returned by `ensure`. All drivers fail → `reason` = first driver's; `tried` lists all.
+- `ensure --json`: `id`, `state` (`healthy`|`starting`|`blocked`|`failed`|`unavailable`|`not-added`|`no-server`|`stop-failed`|`stopped`), `tried?`, `reason?`, `retryAt?`, `endpoints?` (`{http}`), `leaseId?`, `driver?`, `exposure?`, `updateAvailable?`, `hint?`.
+- `idle` never returned by `ensure`. `stopped` only from no-start `ensure`. All drivers fail → `reason` = first driver's; `tried` lists all.
 - Skill: `healthy`? → `endpoints.<name>`, heartbeat, release. Else `references/standalone.md`.
 
 ## Runtime and tunnel

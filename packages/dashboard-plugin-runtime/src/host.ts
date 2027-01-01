@@ -80,6 +80,7 @@ export {
   clearFolderProjects,
   FOLDER_PROJECT_ERROR_TTL_MS,
 } from "./folder-project.js";
+export { HEADER_ICON_BTN, HEADER_ICON_SIZE } from "./header-icon-button.js";
 // Home-frame verb handler registry: host lookup. Plugin registration
 // (`registerHomeVerbHandler`, handler types) is public (`public.ts`).
 // See change: extract-roles-from-core (D10).
@@ -173,6 +174,7 @@ export {
 } from "./slot-claims-invalidation.js";
 export {
   AnchoredPopoverSlot,
+  AppBarStatusSlot,
   CommandRouteSlot,
   ComposerContextGroupSlot,
   ComposerDockProcessGroupSlot,

@@ -91,6 +91,8 @@ export interface ShotTarget {
   covers?: string[];
   /** Package directory name of the plugin that owns the surface (`flows-plugin`, never bare `flows`). */
   plugin?: string;
+  /** Stubbed requests for state the harness cannot have (e.g. a running OBS); same tokens as `still.mock`. */
+  mock?: StillMock[];
   /** Canvas test ids safe to record as a `data:` image; every other canvas becomes a placeholder. */
   safeCanvases?: string[];
   /**
@@ -102,7 +104,7 @@ export interface ShotTarget {
   still?: { crop?: Loc; mock?: StillMock[] };
 }
 
-/** A stubbed request of a still target: `url` is a glob over the full request URL, `json` the 200 body. */
+/** A stubbed request of a target: `url` is a glob over the full request URL, `json` the 200 body. */
 export interface StillMock {
   url: string;
   json: unknown;

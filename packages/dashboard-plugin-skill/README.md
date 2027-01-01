@@ -32,7 +32,7 @@ In any pi session:
 The skill begins with a single `ask_user` batch:
 
 - **Mode**: `new` (scaffold inside the dashboard monorepo) or `augment` (retrofit the pi-extension at the current working directory)
-- For `new`: id, displayName, priority, slot multiselect (10 React slots), server entry?, bridge entry? (default off), config schema?
+- For `new`: id, displayName, priority, slot multiselect (11 React slots), server entry?, bridge entry? (default off), config schema?
 - For `augment`: no extra questions up front — the skill runs a grep prelude, drives the agent through the canonical TUI → dashboard mapping table, and asks per-callsite confirmation before injecting anything.
 
 After the batch, the skill is fully prescriptive: render templates, write files, register the workspace (mode `new`) or inject the manifest field (mode `augment`), print next-steps. The skill never auto-runs builds, restarts, or publishes.

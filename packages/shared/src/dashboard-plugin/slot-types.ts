@@ -32,6 +32,7 @@ export type CoreSlotId =
   | "resource-page-section"
   | "folder-settings-page"
   | "shell-headless"
+  | "app-bar-status"
   // React-or-descriptor slots
   | "session-card-memory"
   | "session-card-flows"
@@ -221,6 +222,12 @@ export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
     description:
       "Always-mounted, zero-UI host for plugin-wide hooks (e.g. message subscriptions). Mounted once at shell level, independent of layout, selection and session count. Claims take empty props, render null, and MUST NOT declare predicate/shouldRender (the validator rejects them). See change: fix-empty-status-subcard.",
   },
+  "app-bar-status": {
+    multiplicity: "many",
+    payloadTier: "react-only",
+    description:
+      "Status chip for machine-wide plugin state (one per plugin, not per session), shown in the sidebar app bar before the notification bell. Mounted once at shell level; receives no session. Render the runtime's `AppBarChip`, or null when there is nothing to show. Claims MUST NOT declare predicate/shouldRender (the validator rejects them). See change: add-app-bar-status-slot.",
+  },
   // Descriptor-only (extension-ui-system)
   "management-modal": {
     multiplicity: "many",
@@ -335,7 +342,7 @@ type FolderScopedSlot = "sidebar-folder-section" | "worktree-card-section";
  * popover, every descriptor-only slot). The `never` input documents that the
  * predicate is never invoked; it is NOT a compile-time error to register one
  * (method bivariance on `ClaimEntry.predicate` accepts it). Slots that must not
- * carry a gate (`shell-headless`) are enforced by the manifest validator.
+ * carry a gate (`shell-headless`, `app-bar-status`) are enforced by the manifest validator.
  */
 export type SlotPredicateInput<S extends SlotId> =
   S extends SessionScopedSlot ? DashboardSession | null | undefined
@@ -372,6 +379,12 @@ const _folderSettingsPageNever: _AssertFolderSettingsPageNever = true;
 type _AssertShellHeadlessNever = [SlotPredicateInput<"shell-headless">] extends [never] ? true : never;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const _shellHeadlessNever: _AssertShellHeadlessNever = true;
+// `app-bar-status` is predicate-irrelevant → `never` (no session, no folder; the
+// manifest validator rejects a gate on it). See change: add-app-bar-status-slot.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type _AssertAppBarStatusNever = [SlotPredicateInput<"app-bar-status">] extends [never] ? true : never;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const _appBarStatusNever: _AssertAppBarStatusNever = true;
 
 // Type-level test: assert every SlotId is reachable through SlotPredicateInput,
 // either by mapping to a concrete input or explicitly to `never`. This forces a

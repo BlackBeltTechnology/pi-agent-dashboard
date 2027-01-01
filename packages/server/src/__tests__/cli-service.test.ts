@@ -445,3 +445,52 @@ describe("exec signal forwarding (#1103, change: harden-path-and-process-guards)
     }
   });
 });
+
+// See change: add-app-bar-status-slot (D8).
+describe("exec --no-start (#E13) and the unchanged default (#E12)", () => {
+  const never = (() => {
+    throw new Error("the child must not be spawned");
+  }) as never;
+
+  it("a stopped service: child not spawned, exit 1, state on stderr", async () => {
+    const { app, driver } = await harness();
+    const r = await run(["exec", "--no-start", "docling", "--", "x"], { fetch: injectFetch(() => app), spawnChild: never });
+    expect(r.code).toBe(1);
+    expect(r.err.join()).toContain("stopped");
+    expect(r.out).toEqual([]);
+    expect(driver.calls.start).toBe(0);
+  });
+
+  it("--json: the payload on stdout names the state; still exit 1", async () => {
+    const { app, driver } = await harness();
+    const r = await run(["exec", "--no-start", "--json", "docling", "--", "x"], { fetch: injectFetch(() => app), spawnChild: never });
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out[0])).toMatchObject({ id: "docling", state: "stopped" });
+    expect(driver.calls.start).toBe(0);
+  });
+
+  it("ensure --no-start does not start either; an HTTP error is still reported as failed", async () => {
+    const { app, driver } = await harness();
+    const r = await run(["ensure", "--no-start", "docling", "--json"], { fetch: injectFetch(() => app) });
+    expect(JSON.parse(r.out[0])).toMatchObject({ state: "stopped" });
+    expect(driver.calls.start).toBe(0);
+    const broken = (async () => new Response(JSON.stringify({ error: "kaput" }), { status: 500 })) as typeof fetch;
+    expect(JSON.parse((await run(["ensure", "docling", "--json"], { fetch: broken })).out[0])).toMatchObject({ state: "failed", hint: "kaput" });
+  });
+
+  it("without the flag an unknown lease re-ensures with a plain body, which may start the service", async () => {
+    const bodies: unknown[] = [];
+    let beats = 0;
+    const child = new EventEmitter();
+    const f = (async (u: string | URL | Request, i?: RequestInit) => {
+      const leaf = new URL(String(u)).pathname.split("/").pop();
+      if (leaf === "ensure") bodies.push(JSON.parse(String(i?.body)));
+      if (leaf === "heartbeat" && beats++ === 0) return new Response(JSON.stringify({ error: "lease-unknown" }), { status: 404 });
+      if (leaf === "heartbeat") child.emit("exit", 0, null);
+      return new Response(JSON.stringify({ success: true, data: { id: "docling", state: "healthy", leaseId: `L${bodies.length}` } }), { status: 200 });
+    }) as typeof fetch;
+    const r = await run(["exec", "docling", "--", "x"], { fetch: f, heartbeatMs: 5, spawnChild: (() => child) as never });
+    expect(r.code).toBe(0);
+    expect(bodies).toEqual([{}, {}]);
+  });
+});

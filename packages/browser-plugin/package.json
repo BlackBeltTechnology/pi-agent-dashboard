@@ -59,9 +59,8 @@
         "module": "./src/client/BrowserSettings.tsx"
       },
       {
-        "slot": "session-card-badge",
-        "component": "BrowserRelayBadge",
-        "shouldRender": "hasRelayTabsForBadge"
+        "slot": "app-bar-status",
+        "component": "BrowserRelayBadge"
       },
       {
         "slot": "shell-headless",
@@ -106,6 +105,7 @@
   "dependencies": {
     "@blackbelt-technology/dashboard-plugin-runtime": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
+    "@mdi/js": "^7.4.47",
     "debug": "^4.4.0",
     "ws": "^8.18.0"
   },
