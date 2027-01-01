@@ -26,6 +26,7 @@
 
 - `packages/gmail-plugin`: `src/server/unattended.ts` and `src/bridge/newsletter-filing.ts` deleted; server, bridge, protocol, config schema and README back to their earlier behaviour.
 - `docs/gmail-plugin.md`, `docs/security/tool-call-guards.md`.
+- Docs: none - the option had no UI and the end-user docs never described it
 - No migration: the option was never released. A leftover `newsletterFiling` key has no effect.
 - An automation that relied on the option gets a prompt again, and is refused when nobody answers.
 - Rollback: revert the commit.
