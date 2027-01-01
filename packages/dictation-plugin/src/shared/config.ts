@@ -1,7 +1,7 @@
 /** Plugin config (`plugins.dictation.*`), read leniently by both halves. See change: add-dictation-plugin. */
 import { MAX_HINTS } from "./hints.js";
 
-export const DEFAULT_SHORTCUT = "Ctrl+M";
+const DEFAULT_SHORTCUT = "Ctrl+M";
 export const NO_FALLBACK = "none";
 
 export interface DictationConfig {

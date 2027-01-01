@@ -6,7 +6,7 @@
 import type { AssetCache, EngineClient, EngineRequest } from "../../shared/contract.js";
 
 /** The far side of an open engine: what the provider or the worker sends. Words carry no surrounding spaces. */
-export interface EngineRemote {
+interface EngineRemote {
   partial(words: string): void;
   final(words: string): void;
   /** Re-decodes all finals as part of finishing. Null: this engine never does. */

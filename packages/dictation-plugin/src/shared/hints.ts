@@ -3,7 +3,7 @@ export const MAX_HINTS = 100;
 export const MAX_HINT_LENGTH = 64;
 
 /** One line, no control or format characters, single spaces. */
-export function cleanHint(raw: string): string {
+function cleanHint(raw: string): string {
   return raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();
 }
 

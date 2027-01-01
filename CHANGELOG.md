@@ -12,6 +12,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **Dictate into the message box** (add-dictation-plugin): press the microphone next to Send, speak, and press Done. The text appears above the box while you speak and goes into your draft when you stop; it is never sent by itself. Choose Soniox (cloud, needs your own API key) or tinyasr (on your device, free, about 35 MB per language) under Settings, Plugins, Dictation. Works with a dashboard on another computer; the browser needs HTTPS or localhost for the microphone. The desktop app cannot record yet.
+- **Plugin authors: slot `composer-toolbar-action`** (host API 3.6, add-dictation-plugin): a control beside the send button with a bounded handle on the draft, a first look at keys, and a region above the composer. `trustedWorkerUrl` gives a plugin's Web Worker an accepted URL.
 - **OBS Studio in the top bar** (add-app-bar-status-slot): once an OBS is set up, a button above the session list shows from anywhere whether it is recording, has its virtual camera on, or is not running. Press it to switch the scene, record, turn the virtual camera on or off, or open the OBS panel. The chat shows the same controls in an **OBS** group. Looking at it never starts OBS, and an OBS you opened yourself is found. Controls need operate access.
 - **`pi-dashboard service ensure|exec --no-start`** (add-app-bar-status-slot): attach to a managed service only if it already runs. `exec --no-start` ends its command when the service is gone.
 - **Plugin authors: slot `app-bar-status` and the `AppBarChip` button** (host API 3.5, add-app-bar-status-slot) show machine-wide plugin status once, in the top bar. `session-card-badge` is for the state of one session.
@@ -19,6 +21,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Changed
 
+- **The strict Content-Security-Policy allows compiling WebAssembly** (`'wasm-unsafe-eval'`, add-dictation-plugin), which speech recognition on the device needs. JavaScript `eval` stays blocked.
 - **Browser tabs: one button instead of a badge on every session card** (add-app-bar-status-slot). The browser relay's tab list is now in the top bar. It opens tabs in the selected session, or in the last one you used, and names it.
 - **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
 - **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.

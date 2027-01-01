@@ -16,7 +16,7 @@ export const CONNECT_TIMEOUT_MS = 10_000;
 export const FINALIZE_TIMEOUT_MS = 5_000;
 const TICK_MS = 100;
 /** Buffered audio is replayed at this multiple of real time. */
-export const REPLAY_SPEED = 10;
+const REPLAY_SPEED = 10;
 const SAMPLES_PER_TICK = (SAMPLE_RATE * TICK_MS * REPLAY_SPEED) / 1000;
 /** Bytes the socket may hold unsent: enough to keep it busy, little enough to know what was really sent. */
 const MAX_UNSENT = SAMPLES_PER_TICK * 2 * 2;

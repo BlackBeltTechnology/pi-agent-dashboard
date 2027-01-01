@@ -21,8 +21,8 @@ import { assetsFor, type EngineDescriptor, type EngineServer, type EngineStatus,
 import { engineLanguages } from "../shared/languages.js";
 import type { AssetStore } from "./assets.js";
 
-export const PREFIX = "/api/plugins/dictation";
-export const PREPARES_PER_MINUTE = 20;
+const PREFIX = "/api/plugins/dictation";
+const PREPARES_PER_MINUTE = 20;
 
 export interface SecretStore {
   /** Reject with `PrepareError("store-locked")` when the store cannot be used. */

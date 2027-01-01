@@ -4,7 +4,7 @@
  * See change: add-public-docs-animated-tutorials (task 8.1).
  */
 import type { FeatureNode, Loc, ShotTarget } from "../docs-registry.ts";
-import { OBS_RUNNING, openFirstSession, RELAY_TABS } from "./shared.ts";
+import { OBS_RUNNING, openFirstSession, RELAY_TABS, SPEECH_READY } from "./shared.ts";
 
 const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
 
@@ -77,6 +77,18 @@ export const FEATURES: FeatureNode[] = [
         viewports: ["desktop"],
       },
       pluginSettings("grammar-check-settings", "grammar", "grammar-plugin", ["plugin-page:grammar-plugin"]),
+    ],
+  },
+  {
+    id: "dictation", title: "Dictate your message", category: "chat",
+    specs: ["dictation-control", "dictation-engines", "dictation-audio-source", "dictation-credentials", "composer-toolbar-actions"],
+    blurb: "Speak instead of typing, with a cloud service or entirely on your own device.",
+    shots: [
+      {
+        name: "dictation-composer", kind: "view", route: "/", ready: { testid: "send-button" }, mock: SPEECH_READY, plugin: "dictation-plugin",
+        setup: [...openFirstSession, { waitFor: { testid: "dictation-mic" } }, { settle: 800 }], viewports: ["desktop"],
+      },
+      { ...pluginSettings("dictation-settings", "dictation", "dictation-plugin", ["plugin-page:dictation-plugin"]), mock: SPEECH_READY },
     ],
   },
   {

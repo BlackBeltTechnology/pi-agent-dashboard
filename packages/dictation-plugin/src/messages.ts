@@ -3,7 +3,7 @@
  * live in `i18n.ts` with the same key set. `<engine id>.…` keys translate an engine's
  * own descriptor texts, looked up by pattern. See change: add-dictation-plugin.
  */
-export const en = {
+const en = {
   dictate: "Dictate ({shortcut})",
   stopAndInsert: "Stop dictation and insert the text ({shortcut})",
   finishing: "Finishing…",

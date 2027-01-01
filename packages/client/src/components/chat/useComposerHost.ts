@@ -23,7 +23,7 @@ export function toComposerKeyEvent(e: KeyboardEvent): ComposerKeyEvent {
 }
 
 /** `insert` placed at `at`, one space apart from adjacent text; returns the draft and the caret after the insert. */
-export function insertSpaced(draft: string, at: number, insert: string): { text: string; caret: number } {
+function insertSpaced(draft: string, at: number, insert: string): { text: string; caret: number } {
   const before = draft.slice(0, at);
   const after = draft.slice(at);
   const head = before && !/\s$/.test(before) ? `${before} ${insert}` : before + insert;
@@ -39,6 +39,7 @@ export function useComposerHost(input: ComposerHostInput): ComposerToolbarHost {
   const pendingCaret = useRef<number | null>(null);
 
   const { composerKey, inputRef, text } = input;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another composer starts without a caret of its own
   useEffect(() => {
     hadCaret.current = document.activeElement === inputRef.current && inputRef.current !== null;
     pendingCaret.current = null;

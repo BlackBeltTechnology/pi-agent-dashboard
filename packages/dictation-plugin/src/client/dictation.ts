@@ -8,9 +8,9 @@ import { Recording } from "./capture/recording.js";
 import { type AudioSource, type EndReason, MicError, type MicErrorCode } from "./capture/source.js";
 import { longer, Transcript } from "./transcript.js";
 
-export const LIMIT_S = 600;
-export const WARN_LAST_S = 30;
-export const BEHIND_S = 5;
+const LIMIT_S = 600;
+const WARN_LAST_S = 30;
+const BEHIND_S = 5;
 const SILENT_S = 5;
 /** Peak below this is a muted or dead input, not a quiet room. */
 const SILENCE_PEAK = 0.001;
@@ -26,7 +26,7 @@ export interface EngineRun {
 }
 
 /** Why a configured fallback cannot take over. */
-export type FallbackProblem = "not-ready" | "language";
+type FallbackProblem = "not-ready" | "language";
 
 export interface DictationPlan {
   source: AudioSource;

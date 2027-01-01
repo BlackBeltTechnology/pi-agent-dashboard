@@ -67,7 +67,7 @@ function Runtime({ children }: { children: ReactNode }) {
   );
 }
 
-export const asEngine = (e: FakeEngine): ClientEngine => ({ descriptor: e.descriptor, client: e.client });
+const asEngine = (e: FakeEngine): ClientEngine => ({ descriptor: e.descriptor, client: e.client });
 
 /** A textarea, the mic and the region above, wired as the real composer does. */
 export async function renderMic(mic: FakeMic, engines: readonly FakeEngine[], { composerKey = "s1" } = {}) {

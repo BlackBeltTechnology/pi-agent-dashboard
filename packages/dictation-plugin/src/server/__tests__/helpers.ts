@@ -11,14 +11,14 @@ import { type DictationRouteDeps, mountDictationRoutes } from "../routes.js";
 
 export const MODEL_BYTES = Buffer.from("pretend this is a speech model ".repeat(200));
 
-export function assetOf(name: string, bytes: Buffer): EngineAsset {
+function assetOf(name: string, bytes: Buffer): EngineAsset {
   return { name, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), url: `https://models.test/${name}` };
 }
 export const MODEL = assetOf("model.gz", MODEL_BYTES);
 
 const base = { mixesLanguages: true, acceptsHints: true, notes: [] as string[], languages: ["en", "hu"] };
-export const CLOUD: EngineDescriptor = { ...base, id: "cloudy", label: "Cloudy", processing: "cloud", settings: [{ kind: "secret", key: "apiKey", label: "Key" }] };
-export const LOCAL: EngineDescriptor = { ...base, id: "local", label: "Local", processing: "on-device", settings: [], assets: { en: [MODEL] } };
+const CLOUD: EngineDescriptor = { ...base, id: "cloudy", label: "Cloudy", processing: "cloud", settings: [{ kind: "secret", key: "apiKey", label: "Key" }] };
+const LOCAL: EngineDescriptor = { ...base, id: "local", label: "Local", processing: "on-device", settings: [], assets: { en: [MODEL] } };
 
 export const tmpDir = (prefix: string) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 

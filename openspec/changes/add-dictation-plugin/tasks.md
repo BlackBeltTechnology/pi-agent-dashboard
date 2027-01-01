@@ -95,9 +95,9 @@
 
 ## 9. Documentation
 
-- [ ] 9.1 Delegate to DocScribe: promote decisions D1, D2 and D5 to `docs/architecture.md`; add a `docs/` guide "how to add a speech engine"; add the slot to the slot list. Verify: `kb_search` finds them.
-- [ ] 9.2 Remove the superseded dictation requirements, tasks and test-plan rows from `add-voice-assistant-dashboard-plugin`, if it is still open. Verify: no dictation requirement is left there.
-- [ ] 9.3 DOX rows for new and touched source files. Verify: kb doctor reports no missing rows for them.
+- [x] 9.1 Delegate to DocScribe: promote decisions D1, D2 and D5 to `docs/architecture.md`; add a `docs/` guide "how to add a speech engine"; add the slot to the slot list. Verify: `kb_search` finds them.
+- [x] 9.2 Remove the superseded dictation requirements, tasks and test-plan rows from `add-voice-assistant-dashboard-plugin`, if it is still open. Verify: no dictation requirement is left there.
+- [x] 9.3 DOX rows for new and touched source files. Verify: kb doctor reports no missing rows for them.
 
 ## 10. User documentation
 
