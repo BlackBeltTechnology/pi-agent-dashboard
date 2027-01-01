@@ -22,7 +22,6 @@ import {
   LEASE_TYPE,
   type LeaseReply,
   PLUGIN_ID,
-  UNATTENDED_TYPE,
 } from "../shared/protocol.js";
 import { isFilterOp, isTier, type Op, tierAllows } from "../shared/scopes.js";
 
@@ -100,12 +99,6 @@ export class LeaseClient {
     if (!reply.ok) throw laneError(reply.error);
     if (isDelegateReply(reply.result)) return gmailAccounts(await this.googleAccounts());
     return Array.isArray(reply.result) ? (reply.result as AccountInfo[]) : [];
-  }
-
-  /** Is this session the automation the operator allowed to file newsletters? Any failure → no. */
-  async mayFileNewsletters(): Promise<boolean> {
-    const reply = await this.request(PLUGIN_ID, UNATTENDED_TYPE, {}).catch(() => undefined);
-    return reply?.ok === true && reply.result === true;
   }
 
   /** Defence in depth: the tier the lane reports must allow the op, whichever lane answered. */
