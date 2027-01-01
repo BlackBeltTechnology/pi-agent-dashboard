@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { dropServerFrames } from "../../helpers/drop-ws-frames.js";
 import type { UiState } from "../../helpers/ui-capture.js";
 import { ok, stubApi } from "./stubs.js";
 
@@ -35,10 +36,10 @@ const MODELS = [
 ];
 
 const ROLE_ROWS = [
-  { role: "fast", assigned: true, model: "anthropic/claude-haiku-4-5", thinkingLevel: "low" },
-  { role: "coding", assigned: true, model: "anthropic/claude-sonnet-4-5", thinkingLevel: "high" },
-  { role: "nightly", assigned: true, model: "openai/gpt-5-mini" },
-  { role: "research", assigned: false },
+  { role: "fast", ref: "anthropic/claude-haiku-4-5:low", assigned: true, model: "anthropic/claude-haiku-4-5", thinkingLevel: "low" },
+  { role: "coding", ref: "anthropic/claude-sonnet-4-5:high", assigned: true, model: "anthropic/claude-sonnet-4-5", thinkingLevel: "high" },
+  { role: "nightly", ref: "openai/gpt-5-mini", assigned: true, model: "openai/gpt-5-mini" },
+  { role: "research", ref: null, assigned: false },
 ];
 
 const rolesBody = (roles: unknown[]) => ({ object: "list", data: [{ preset: null, active: true, roles }] });
@@ -51,9 +52,30 @@ interface GrammarHost {
   role?: string;
 }
 
+/**
+ * The roles plugin replaces the `/api/roles` snapshot with its own feed: the live `roles_list` frame of any running
+ * session and `GET /api/plugins/roles/feed`. Keep the frame from the page and answer the feed with the same roles.
+ */
+async function stubRolesFeed(page: Page, rows: unknown[] = ROLE_ROWS): Promise<void> {
+  await dropServerFrames(page, (frame) => frame.type === "roles_list");
+  const roles = Object.fromEntries((rows as Array<{ role: string; ref: string | null }>).map((r) => [r.role, r.ref ?? ""]));
+  await stubApi(
+    page,
+    "/api/plugins/roles/feed",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ type: "roles_list", roles, presets: [], activePreset: null, builtinRoleNames: ["fast", "coding", "research"] }),
+      }),
+    "GET",
+  );
+}
+
 /** Stub every REST source the grammar-hosted picker reads. */
 async function stubGrammarHost(page: Page, host: GrammarHost = {}): Promise<void> {
   const { models = MODELS, roles = ROLE_ROWS, role } = host;
+  if (roles !== null) await stubRolesFeed(page, roles);
   await stubApi(page, "/api/models", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ object: "list", data: models }) }), "GET");
   await stubApi(
     page,
@@ -153,6 +175,7 @@ export const pickerStates: UiState[] = [
     install: (page) => stubGrammarHost(page, { role: "@fast" }),
     open: async (page) => {
       await gotoGrammar(page);
+      await trigger(page).locator("[data-role-ref-model]").waitFor(); // the role is resolved, so the picker knows it
       await trigger(page).click(); // current is a role ref → opens on the Roles tab
       await dropdown(page).getByTestId("role-list").waitFor();
       await dropdown(page).getByTestId("role-unassigned").waitFor();
@@ -248,6 +271,7 @@ function blackholeConfig() {
 }
 
 async function stubBlackhole(page: Page): Promise<void> {
+  await stubRolesFeed(page);
   await page.route("**/api/plugins/blackhole/status", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ installed: true }) }),
   );
@@ -358,7 +382,7 @@ export const rolesStates: UiState[] = [
     install: stubUsedBy,
     open: async (page) => {
       await gotoRoles(page);
-      await page.locator("[data-testid^='roles-row-']:not([data-testid$='-dirty']):not([data-testid$='-remove'])").first().click();
+      await page.getByTestId("roles-row-planning").click();
       await page.getByTestId("roles-model-picker").waitFor();
     },
     root: rolesRoot,

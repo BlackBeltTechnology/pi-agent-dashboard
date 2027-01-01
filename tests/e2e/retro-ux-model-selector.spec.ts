@@ -75,7 +75,7 @@ test.describe("retro-ux model selector", () => {
     }
   });
 
-  test("G5: a role ref reads the same in the trigger and the Roles tab, and the roles pill uses the same display", async ({ page }) => {
+  test("G5: a role ref reads the same in the trigger and the Roles tab, and the roles row names the same role and model", async ({ page }) => {
     await gotoDashboard(page);
     await stubGrammarHost(page, { role: "@fast" });
     await gotoGrammar(page);
@@ -103,12 +103,11 @@ test.describe("retro-ux model selector", () => {
     expect(fromRow).toEqual(fromTrigger);
     await page.keyboard.press("Escape");
 
-    // The roles page renders its pills through the same display (token + model chip).
+    // The roles page row names the same role and the same resolved model, beside its own picker.
     await spawnFreshGitSession(page);
     await page.goto("/settings/plugins/roles");
-    const pill = page.getByTestId("roles-row-fast").locator("[data-role-ref]");
-    await expect(pill).toBeVisible({ timeout: 30_000 });
-    await expect(pill.locator("[data-role-ref-token]")).toHaveText("@fast");
+    await expect(page.getByTestId("roles-row-fast")).toHaveText("@fast", { timeout: 30_000 });
+    await expect(page.getByTestId("roles-row-wrap-fast").getByTestId("model-selector-button")).toHaveAccessibleName(/anthropic\/claude-haiku-4-5, thinking low/);
   });
 
   test("G6: composer picker end to end by keyboard", async ({ page }) => {
