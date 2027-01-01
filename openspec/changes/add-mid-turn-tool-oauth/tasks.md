@@ -83,7 +83,7 @@ Blocked by: 4
 - [x] 5.1 AGENTS.md rows for the new and touched files; verify `kb agents` lists them
 - [x] 5.2 Via DocScribe: `docs/security/credentials-and-secrets.md` entry and the durable decisions D1 and D7 in `docs/architecture.md`; verify they exist
 - [x] 5.3 `packages/docs-site/src/content/docs/tools/connected-apps.mdx`: signing in command-line tools from chat; verify the docs-site build
-- [ ] 5.4 Capture target for the card; verify `check-frames` and `check-inventory`
+- [x] 5.4 Capture target for the card; verify `check-frames` and `check-inventory`
 - [ ] 5.5 `docs/user-features.md` bullet via DocScribe and its entry in `packages/docs-site/src/user-features-map.json`; verify the docs-site build
 
 ## 6. Validate

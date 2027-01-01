@@ -80,6 +80,9 @@ const sh = (script, opts = {}) => execFileSync("docker", ["exec", ...(opts.input
 // every plugin list frame. Remove them before the restart below picks the plugin set up.
 sh("rm -rf /home/pi/.pi/dashboard/plugins/e2e-broken /home/pi/.pi/dashboard/plugins/e2e-needs-req /home/pi/.pi/dashboard/plugins/e2e-dependent");
 
+// A fake `gh`, signed out: the sign-in card needs a login that waits. See change: add-mid-turn-tool-oauth.
+sh("ln -sf /app/qa/fixtures/fake-login-cli.mjs /usr/local/bin/gh");
+
 // ── first-run profiles: empty store, no pins/workspaces, display prefs seeded ──
 
 async function restartServer() {
@@ -167,9 +170,6 @@ function render(s) {
   const file = `${new Date(lines[0].timestamp).toISOString().replace(/[:.]/g, "-")}_${s.id}.jsonl`;
   return { file, body: `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`, mtimeSec: Math.floor(end / 1000) };
 }
-
-// A fake `gh`, signed out: the sign-in card needs a login that waits. See change: add-mid-turn-tool-oauth.
-sh("ln -sf /app/qa/fixtures/fake-login-cli.mjs /usr/local/bin/gh");
 
 console.log("==> session store: synthetic fixtures only");
 sh(`rm -rf ${STORE}/* && mkdir -p ${SESSION_DIR}`);

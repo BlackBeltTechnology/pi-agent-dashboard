@@ -83,6 +83,8 @@
     "connected-apps-google/desktop-light-1.html": "ee455b8395aa1af58f058b3b7dfecc3d9199d4b8fdfb46e29ec118f5cd79f447",
     "connected-apps-obs/desktop-dark-1.html": "17056e8236b61103bcb41b37afe71812c17b34373c696d2a6238e884ae3e101b",
     "connected-apps-obs/desktop-light-1.html": "3aca1969012e0913a3f3fb895f8b8ab1c4851dd8648a41693073b6720fc9848a",
+    "connected-apps-sign-in-card/desktop-dark-1.html": "4cfa15581bdace5b84a4f5f83cb0e70c7509e0a58b2a939fb6024ac2760b6b27",
+    "connected-apps-sign-in-card/desktop-light-1.html": "7626f9b16833a81df3bc52cb2449a5d141e3fe161d99f6a4eae43915d34840c7",
     "create-automation-form/desktop-dark-1.html": "7e5331beaade7ee5cdeb3a0c71929d29c55d507345bfc3b362515845d437c0d7",
     "create-automation-form/desktop-light-1.html": "92095d54c0fa90ba8ea35eac60a636cf840d593e682e63f142d0386729f43a60",
     "css/008b266997beb7cf.css": "008b266997beb7cfcfed61b08fac52825d050e151cef7df95b768dc72356d709",
@@ -91,6 +93,8 @@
     "css/15a93800b124628d.css": "15a93800b124628d384a6573ae360dd2f0072072d255c6a1b3ecf5145d9912fe",
     "css/1c1595e77732c35d.css": "1c1595e77732c35d4b878ec4a40e2bde393f1f017a05461eae7bce42e7f44edf",
     "css/1cc6f92b843cd85d.css": "1cc6f92b843cd85d97f83474d9fd8586a079382dbb3fe8f6ff36dc2d728067f4",
+    "css/262da7b0b94a028b.css": "262da7b0b94a028b29d2ac65eeb250cee74d4276b4600d6e2eb7383e74989200",
+    "css/27e238f88406216a.css": "27e238f88406216aef1a3e20e0b4e0547a343b0abb347678386b4e67fd71d62e",
     "css/286c66b0adda6e45.css": "286c66b0adda6e458d856308a50fc2ddacdea5f323eab6946ef227db8f000982",
     "css/2f3b303ae5014f37.css": "2f3b303ae5014f3726ebe97d0dccc3e12b64a844c2d12184dc1406810bf22955",
     "css/3946bfbb3b8b136d.css": "3946bfbb3b8b136dad351be53348706d2dcaaea29d999cf39a45d2a94a295002",
@@ -975,6 +979,26 @@
             "files": {
               "dark": "connected-apps-obs/desktop-dark-1.html",
               "light": "connected-apps-obs/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "connected-apps-sign-in-card": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 532,
+          "y": 191,
+          "w": 842,
+          "h": 190
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "connected-apps-sign-in-card/desktop-dark-1.html",
+              "light": "connected-apps-sign-in-card/desktop-light-1.html"
             }
           }
         ]
