@@ -488,15 +488,11 @@ export async function spawnFreshGitSession(page: Page): Promise<Locator> {
   await gotoDashboard(page);
   const cardsSel = '[data-testid="session-card-desktop"]';
 
-  const existing = new Set(
-    (
-      (await page
-        .locator(cardsSel)
-        .evaluateAll((els) =>
-          els.map((e) => e.getAttribute("data-session-id")),
-        )) as (string | null)[]
-    ).filter((id): id is string => Boolean(id)),
-  );
+  // Snapshot from the server, not from the cards on screen: right after navigation the
+  // list may still be hydrating, and a session missing from the snapshot would be taken
+  // for the new one — the app then opens the real new session under the test's hands.
+  const listed = (await (await page.request.get("/api/sessions")).json()) as { data: { id: string }[] };
+  const existing = new Set(listed.data.map((s) => s.id));
 
   // Spawn from the FIXTURE_GIT group and ONLY that group (see
   // folderGroupBody). This replaces the old `hasSessions || spawnBtn visible`
