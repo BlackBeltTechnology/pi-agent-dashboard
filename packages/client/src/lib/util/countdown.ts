@@ -8,11 +8,13 @@ export function formatCountdown(totalSeconds: number): string {
 
 /** Seconds left until `deadline` (epoch ms), ticking every second; undefined without one. */
 export function useSecondsUntil(deadline: number | undefined): number | undefined {
-  const [now, setNow] = useState(() => Date.now());
+  const [clock, setClock] = useState(() => ({ deadline, now: Date.now() }));
+  // A new deadline is measured from now, in this same render: an older `now` would show too much time.
+  const now = clock.deadline === deadline ? clock.now : Date.now();
+  if (clock.deadline !== deadline) setClock({ deadline, now });
   useEffect(() => {
     if (deadline === undefined) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setClock({ deadline, now: Date.now() }), 1000);
     return () => clearInterval(timer);
   }, [deadline]);
   return deadline === undefined ? undefined : Math.max(0, Math.round((deadline - now) / 1000));

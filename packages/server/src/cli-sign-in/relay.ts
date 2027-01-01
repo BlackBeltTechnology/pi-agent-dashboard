@@ -109,17 +109,17 @@ function stepOf(raw: unknown, subject: CliSignInSubject): CliSignInStep | undefi
   const { step, kind, link, code, scopes, account, error, remainingMs } = record(raw);
   if (!Number.isInteger(step) || (step as number) < 1 || typeof remainingMs !== "number" || !Number.isFinite(remainingMs)) return undefined;
   const base = { step: step as number, remainingMs: Math.min(CLI_SIGN_IN_TOTAL_MS, Math.max(0, remainingMs)) };
-  if (kind === "timed-out") return { ...base, kind };
+  const known = Array.isArray(scopes) ? CLI_SIGN_IN_GH_SCOPES.filter((s) => scopes.includes(s)) : [];
+  const asked = { ...(known.length > 0 ? { scopes: known } : {}), ...(text(account, 254) ? { account } : {}) };
+  if (kind === "timed-out") return { ...base, kind, ...asked };
   if (!hasLink(kind) || !isAllowedSignInLink(subject.tool, link, subject.remoteType)) return undefined;
   if (kind === "code" && !(typeof code === "string" && /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(code))) return undefined;
-  const known = Array.isArray(scopes) ? CLI_SIGN_IN_GH_SCOPES.filter((s) => scopes.includes(s)) : [];
   return {
     ...base,
     kind,
+    ...asked,
     link: link as string,
     ...(kind === "code" ? { code: code as string } : {}),
-    ...(known.length > 0 ? { scopes: known } : {}),
-    ...(text(account, 254) ? { account } : {}),
     ...(ERRORS.includes(error) ? { error: error as NonNullable<CliSignInStep["error"]> } : {}),
   };
 }

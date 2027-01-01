@@ -5,14 +5,14 @@
  * what the real tools printed in the spike of change add-mid-turn-tool-oauth.
  *
  * State lives in `$FAKE_LOGIN_DIR` (default `~/.fake-login`):
- *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs }
+ *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs, stepDelayMs }
  *   calls.jsonl  one line per start: tool, args, cwd, PATH, pid and the names of set variables
  *   approve-<t>  the user approved on the provider's page (`gh`, `npm`)
  * Modes: silent | wrong-link | no-code | early-exit | stubborn | gives-up | prints-token | port-taken.
  * A pasted code is accepted when it starts with `4/good`.
  */
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -28,12 +28,23 @@ const dir = process.env.FAKE_LOGIN_DIR ?? join(homedir(), ".fake-login");
 mkdirSync(dir, { recursive: true });
 const stateFile = join(dir, "state.json");
 const load = () => (existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {});
+/** Two tools can finish at the same moment; the folder is the lock. */
 const save = (change) => {
+  const lock = `${stateFile}.lock`;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
   const s = load();
   change(s);
   const tmp = `${stateFile}.${process.pid}`;
   writeFileSync(tmp, JSON.stringify(s));
   renameSync(tmp, stateFile);
+  rmdirSync(lock);
 };
 const line = args.join(" ");
 const state = load();
@@ -125,6 +136,7 @@ if (tool === "gh") {
     exit(0); // also when signed out, like the real one
   }
   if (!misbehave("gh")) {
+    if (state.stepDelayMs) await new Promise((r) => setTimeout(r, state.stepDelayMs));
     if (state.mode?.gh !== "no-code") err("\n! First copy your one-time code: 8F4K-2QJT");
     err(`Open this URL to continue in your web browser: ${wrong("gh", "https://github.com/login/device")}`);
     whenApproved("gh", () => {

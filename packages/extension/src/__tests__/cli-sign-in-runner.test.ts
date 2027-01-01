@@ -147,6 +147,15 @@ describe("unexpected output never becomes a card (#X2)", () => {
     await gone(kit.logins()[0]?.pid as number);
   });
 
+  it("npx gets its own, longer time for the first step", async () => {
+    const kit = await signInKit(["npx"]);
+    kit.setState({ mode: { wrangler: "silent" } });
+    // With the ordinary limit this would never end.
+    const run = kit.run({ tool: "wrangler" }, { limits: { firstStepMs: 3_600_000, firstStepNpxMs: 800 } });
+    expect(await run.result).toEqual({ outcome: "start_timeout" });
+    expect(run.steps).toEqual([]);
+  });
+
   it.each(["npm", "gcloud", "wrangler"] as const)("%s with a link to another host", async (tool) => {
     const kit = await signInKit();
     kit.setState({ mode: { [tool]: "wrong-link" } });
@@ -289,5 +298,23 @@ describe("no secret left behind (#X6)", () => {
     for (const s of spies) s.mockRestore();
     expect(all).not.toContain("SECRET");
     expect(Object.keys(JSON.parse(record)).sort()).toEqual(["gcloudConfiguration", "instance", "login", "pid", "startedAt"]);
+  });
+
+  it.each(["right", "wrong"])("with a pasted address, %s state", async (which) => {
+    const kit = await signInKit();
+    const logged: unknown[] = [];
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation((...a) => void logged.push(a)));
+    const run = kit.run({ tool: "rclone", remote: "box1" });
+    const address = lastAddress((await run.step(1)).link as string);
+    expect(address).toContain("SECRET");
+    const record = readFileSync(kit.record("rclone"), "utf8");
+    run.value(which === "right" ? address : address.replace(/state=.*/, "state=wrong"));
+    if (which === "wrong") {
+      await run.step(2);
+      run.stop("cancelled");
+    }
+    const all = JSON.stringify([await run.result, run.steps, record, logged]);
+    for (const s of spies) s.mockRestore();
+    expect(all).not.toContain("SECRET");
   });
 });

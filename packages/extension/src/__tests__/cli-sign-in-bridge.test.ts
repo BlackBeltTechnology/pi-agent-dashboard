@@ -132,6 +132,40 @@ describe("the server goes away (#X1, #X8)", () => {
     expect((await result).outcome).toBe("signed_in");
   });
 
+  it("before the first step, and comes back: the login lives on and its step is shown", async () => {
+    const kit = await signInKit();
+    kit.setState({ stepDelayMs: 1_500 });
+    const l = link(kit);
+    l.identity();
+    const result = l.signIn({ tool: "gh" });
+    await vi.waitFor(() => expect(kit.logins()).toHaveLength(1), { timeout: 15_000 });
+    expect(l.steps()).toEqual([]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    l.onClose();
+    l.identity();
+    vi.advanceTimersByTime(61_000);
+    vi.useRealTimers();
+    expect(l.sent.at(-1)).toMatchObject({ type: "cli_sign_in_open", resumed: true });
+    await l.step(1);
+    kit.approve("gh");
+    expect((await result).outcome).toBe("signed_in");
+  });
+
+  it("before anybody was asked: the reconnect does not skip the question", async () => {
+    const kit = await signInKit();
+    const l = link(kit);
+    l.server.answers = "refused";
+    l.identity();
+    const result = l.signIn({ tool: "gh" });
+    l.onClose();
+    l.identity();
+    expect(l.sent).toEqual([]);
+    expect((await result).outcome).toBe("unanswerable");
+    expect(l.sent.filter((m) => m.type === "cli_sign_in_open")).toMatchObject([{ requestId: expect.any(String) }]);
+    expect(l.sent.some((m) => m.resumed)).toBe(false);
+    expect(kit.logins()).toEqual([]);
+  });
+
   it("for 60 s: the login is stopped", async () => {
     const kit = await signInKit();
     const l = link(kit);

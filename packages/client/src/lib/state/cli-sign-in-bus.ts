@@ -51,19 +51,19 @@ export function useCliSignIn(sessionId: string | undefined): CliSignInView | und
 const OPENED_KEY = "pi-dashboard:cli-sign-in-opened";
 
 /**
- * The link whose page the user opened. Kept for the tab: a phone often reloads the
+ * The link whose page the user opened in this sign-in; some tools use the same link every time. Kept for the tab: a phone often reloads the
  * dashboard after the switch to the provider's page, and the user then needs the field.
  */
-export function wasOpened(link: string): boolean {
+export function wasOpened(requestId: string, link: string): boolean {
   try {
-    return sessionStorage.getItem(OPENED_KEY) === link;
+    return sessionStorage.getItem(OPENED_KEY) === `${requestId} ${link}`;
   } catch {
     return false;
   }
 }
-export function rememberOpened(link: string): void {
+export function rememberOpened(requestId: string, link: string): void {
   try {
-    sessionStorage.setItem(OPENED_KEY, link);
+    sessionStorage.setItem(OPENED_KEY, `${requestId} ${link}`);
   } catch {
     /* only a reload forgets it */
   }

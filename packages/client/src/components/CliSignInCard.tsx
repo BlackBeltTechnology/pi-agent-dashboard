@@ -238,7 +238,7 @@ function WaitingCard({ sessionId, view, send }: { sessionId: string; view: Waiti
   const step: CliSignInStep = unsent === current ? { ...current, error: "not-sent" } : current;
   const page = pageOf(subject);
   const link = step.link;
-  const opened = link !== undefined && (openedLink === link || wasOpened(link));
+  const opened = link !== undefined && (openedLink === link || wasOpened(requestId, link));
   const sent = answered === current;
   const returns = step.kind === "pasted-code" || step.kind === "pasted-address";
   const error = errorText(step, page);
@@ -251,7 +251,7 @@ function WaitingCard({ sessionId, view, send }: { sessionId: string; view: Waiti
   const copy = (): void => void copyText(step.code ?? "").then(setCopied, () => setCopied(false));
   const open = (): void => {
     if (!link) return;
-    rememberOpened(link);
+    rememberOpened(requestId, link);
     setOpenedLink(link);
     if (step.kind === "code") copy();
   };

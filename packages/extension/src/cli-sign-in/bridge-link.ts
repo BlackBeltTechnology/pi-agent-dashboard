@@ -53,6 +53,8 @@ interface Running {
   input: (input: SignInInput) => void;
   /** The server was asked, so it must learn the ending. */
   opened: boolean;
+  /** A browser can show the card; the login may run. */
+  answerable: boolean;
   step?: CliSignInStep;
   stepAt: number;
   lost?: ReturnType<typeof setTimeout>;
@@ -85,6 +87,7 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
       r.verdict = (ready) => {
         clearTimeout(timer);
         r.verdict = undefined;
+        r.answerable = ready;
         resolve(ready);
       };
       r.opened = supported && deps.send({ type: "cli_sign_in_open", ...ids(r), subject: r.subject });
@@ -108,11 +111,14 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
   const resume = (): void => {
     if (unsent) deps.send(unsent);
     unsent = undefined;
-    if (!running?.step) return;
-    clearTimeout(running.lost);
-    running.lost = undefined;
-    deps.send({ type: "cli_sign_in_open", ...ids(running), subject: running.subject, resumed: true });
-    sendStep(running);
+    const r = running;
+    if (!r) return;
+    clearTimeout(r.lost);
+    r.lost = undefined;
+    // Before somebody said they can answer there is nothing to resume: `open` asks first.
+    if (!r.answerable) return;
+    deps.send({ type: "cli_sign_in_open", ...ids(r), subject: r.subject, resumed: true });
+    sendStep(r);
   };
 
   const onAnswer = (r: Running, msg: { type: string; step?: unknown; value?: unknown }): void => {
@@ -135,6 +141,7 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
         finished: Promise.resolve(),
         input: () => {},
         opened: false,
+        answerable: false,
         stepAt: 0,
       };
       running = r;

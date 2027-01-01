@@ -177,6 +177,24 @@ describe("lost connections (#X8)", () => {
     expect(h.bridge).toHaveLength(1);
   });
 
+  it("lost before the first step: a resumed sign-in keeps its card past the 60 s", async () => {
+    const h = harness();
+    const browser = await h.connect();
+    h.open();
+    await h.say(browser, "able");
+    h.relay.onBridgeDisconnect("s1");
+    h.open({ resumed: true });
+    vi.advanceTimersByTime(61_000);
+    h.step();
+    expect(last(browser)).toMatchObject({ type: "cli_sign_in_step", step: { step: 1 } });
+  });
+
+  it("keeps the asked access and the account on a step that timed out", async () => {
+    const { h, browser } = await waiting();
+    h.step({ step: 2, kind: "timed-out", account: "dana@northwind.dev" });
+    expect(last(browser).step).toEqual({ step: 2, kind: "timed-out", account: "dana@northwind.dev", remainingMs: 900_000 });
+  });
+
   it("away for 60 s: the card ends as failed; a better ending still arrives", async () => {
     const { h, browser } = await waiting();
     h.relay.onBridgeDisconnect("s1");

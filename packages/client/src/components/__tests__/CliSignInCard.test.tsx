@@ -246,6 +246,15 @@ it("time left: a warning under two minutes, never below zero, and not announced 
   expect(get("left").closest('[role="status"], [aria-live]')).toBeNull();
 });
 
+it("the next sign-in starts fresh, also with the same link", async () => {
+  setup();
+  show(on("gh"), GH);
+  await open();
+  settle(on("gh"), "signed_in");
+  act(() => setCliSignInStep({ type: "cli_sign_in_step", sessionId: "s1", requestId: "r2", subject: on("gh"), step: GH }));
+  expect(get("open").textContent).toContain("Copy code and open GitHub");
+});
+
 describe("running out of time (#F10)", () => {
   it("the tool gave up: one click asks for a new link", () => {
     const { send } = setup();

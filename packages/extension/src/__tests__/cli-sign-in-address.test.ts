@@ -67,7 +67,9 @@ describe("checkPastedAddress and the one request it allows", () => {
 
   it("does not follow a redirect, and reaches a listener on ::1 only (#E7)", async () => {
     const elsewhere = await listener("127.0.0.1");
-    const tool = await listener("::1", `http://127.0.0.1:${elsewhere.port}/next`);
+    let tool = await listener("::1", `http://127.0.0.1:${elsewhere.port}/next`);
+    // The two address families share no port numbers by rule; the same one would reach the wrong listener.
+    while (tool.port === elsewhere.port) tool = await listener("::1", `http://127.0.0.1:${elsewhere.port}/next`);
     const answer = await askLoopback({ port: tool.port, path: "/oauth/callback?state=right" });
     expect(answer).toEqual({ status: 307, location: `http://127.0.0.1:${elsewhere.port}/next` });
     expect(tool.requests).toEqual(["GET /oauth/callback?state=right"]);
