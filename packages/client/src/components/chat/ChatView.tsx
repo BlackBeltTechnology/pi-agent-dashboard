@@ -88,6 +88,7 @@ const InlineTerminalCard = lazy(() =>
   import("../terminal/InlineTerminalCard.js").then((m) => ({ default: m.InlineTerminalCard })),
 );
 
+import { CliSignInRow } from "../CliSignInCard.js";
 import type { ToolContext } from "../tool-renderers/index.js";
 import { withDefaultFileLink } from "../tool-renderers/make-tool-context.js";
 import { BashOutputCard } from "./BashOutputCard.js";
@@ -103,7 +104,6 @@ import { RawEventCard } from "./RawEventCard.js";
 import { SkillInvocationCard } from "./SkillInvocationCard.js";
 import { SlowLoadNotice } from "./SlowLoadNotice.js";
 import { ThinkingBlock } from "./ThinkingBlock.js";
-import { CliSignInRow } from "../CliSignInCard.js";
 import { ToolBurstGroup } from "./ToolBurstGroup.js";
 import { ToolCallStep } from "./ToolCallStep.js";
 
