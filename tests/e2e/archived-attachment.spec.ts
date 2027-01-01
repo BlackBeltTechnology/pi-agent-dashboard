@@ -25,6 +25,8 @@ import { harnessProject } from "./lifecycle.js";
 
 const CHANGE = "e2e-archive-flip";
 const CHANGES_DIR = `${FIXTURE_GIT}/openspec/changes`;
+/** The project-local skill OpenSpec readiness looks for; without it every OpenSpec control is replaced by a "skills are missing" notice. */
+const SKILL_DIR = `${FIXTURE_GIT}/.pi/skills/openspec-explore`;
 
 let containerId: string | undefined;
 function inContainer(script: string): string {
@@ -40,15 +42,16 @@ function inContainer(script: string): string {
   return execFileSync("docker", ["exec", containerId, "sh", "-c", script], { encoding: "utf8", timeout: 60_000 }).trim();
 }
 
-/** Remove the seeded change from both the active dir and any archive dir. */
+/** Remove the seeded change (active dir and any archive dir) and the seeded skill. */
 function cleanupChange(): void {
-  inContainer(`rm -rf "${CHANGES_DIR}/${CHANGE}" "${CHANGES_DIR}"/archive/*-${CHANGE}`);
+  inContainer(`rm -rf "${SKILL_DIR}" "${CHANGES_DIR}/${CHANGE}" "${CHANGES_DIR}"/archive/*-${CHANGE}`);
 }
 
 function seedActiveChange(): void {
   cleanupChange();
   inContainer(
-    `mkdir -p "${CHANGES_DIR}/${CHANGE}" && ` +
+    `mkdir -p "${SKILL_DIR}" "${CHANGES_DIR}/${CHANGE}" && ` +
+      `printf -- '---\\nname: openspec-explore\\ndescription: e2e readiness fixture.\\n---\\n' > "${SKILL_DIR}/SKILL.md" && ` +
       `printf '## Why\\n\\nArchive-flip e2e fixture.\\n' > "${CHANGES_DIR}/${CHANGE}/proposal.md" && ` +
       `printf '## 1. Tasks\\n\\n- [x] 1.1 done\\n' > "${CHANGES_DIR}/${CHANGE}/tasks.md"`,
   );
