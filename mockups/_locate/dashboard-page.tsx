@@ -75,7 +75,7 @@ const primitives = createHostPrimitiveRegistry();
 const folderName = (cwd: string) => cwd.split("/").filter(Boolean).pop() ?? cwd;
 
 /** The site owns the theme switch; seed ThemeProvider's stored preference so mounting never flips it. */
-function seedThemeFromSite() {
+export function seedThemeFromSite() {
   try {
     localStorage.setItem("dashboard:theme", document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark");
   } catch {
