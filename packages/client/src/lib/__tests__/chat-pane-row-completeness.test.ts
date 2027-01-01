@@ -25,6 +25,7 @@ describe("chat-pane row classification completeness (L1, #E2)", () => {
       "chat-view",
       "error-boundary-fallback",
       "session-banner",
+      "above-composer",
       "composer-stack-anchor",
       "composer-dock",
       "composer-dock:footer-only",
@@ -39,6 +40,7 @@ describe("chat-pane row classification completeness (L1, #E2)", () => {
     expect(appSource).toContain("<ChatView");
     expect(appSource).toContain("ErrorBoundary");
     expect(appSource).toContain("<SessionBanner");
+    expect(appSource).toContain("<AboveComposerRegion");
     expect(appSource).toContain('data-testid="composer-stack-anchor"');
     expect(appSource).toContain("<ComposerDock");
     expect(appSource).toContain("<CommandInput");

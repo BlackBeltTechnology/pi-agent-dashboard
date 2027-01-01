@@ -9,7 +9,12 @@
  * 4. Renders nothing when zero claims match.
  */
 import type { IntentNode } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/intent-types.js";
-import type { ProcessGroupSummary } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
+import type {
+  ComposerDraftSnapshot,
+  ComposerKeyEvent,
+  ComposerToolbarHandle,
+  ProcessGroupSummary,
+} from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import type { SlotId } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
 import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import React, { useCallback, useMemo, useState, useSyncExternalStore } from "react";
@@ -492,6 +497,147 @@ export function ComposerPanelSlot({
           onApplyText,
         }),
       )}
+    </>
+  );
+}
+
+/** What the composer offers a toolbar action; the slot bounds and isolates it per claim. */
+export type ComposerToolbarHost = Omit<ComposerToolbarHandle, "onKey">;
+
+/** Asks the mounted claims about a key; true = consumed. */
+export type ComposerKeyDispatch = (event: ComposerKeyEvent) => boolean;
+
+type KeyHandler = (event: ComposerKeyEvent) => boolean;
+
+/** One mounted claim: owns its handle, which dies with it (unmount or composer switch). */
+function ComposerToolbarActionInstance({
+  Comp,
+  claimKey,
+  host,
+  handlers,
+  ...props
+}: {
+  Comp: React.ComponentType<Record<string, unknown>>;
+  claimKey: string;
+  host: ComposerToolbarHost;
+  handlers: Map<string, KeyHandler>;
+  composerKey: string;
+  sessionId?: string;
+  sessionStatus?: string;
+  draft: string;
+  aboveComposer: HTMLElement | null;
+}) {
+  const alive = React.useRef(true);
+  React.useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      handlers.delete(claimKey);
+    };
+  }, [claimKey, handlers]);
+  const composer = useMemo<ComposerToolbarHandle>(
+    () => ({
+      insertAtCursor: (text) => alive.current && host.insertAtCursor(text),
+      snapshot: () => (alive.current ? host.snapshot() : { text: "", caret: null }),
+      restore: (snapshot: ComposerDraftSnapshot) => {
+        if (alive.current) host.restore(snapshot);
+      },
+      submit: () => {
+        if (alive.current) host.submit();
+      },
+      onKey: (handler) => {
+        if (!alive.current) return noopUnsubscribe;
+        handlers.set(claimKey, handler);
+        return () => {
+          if (handlers.get(claimKey) === handler) handlers.delete(claimKey);
+        };
+      },
+    }),
+    [claimKey, handlers, host],
+  );
+  return <Comp {...props} composer={composer} />;
+}
+
+/**
+ * `composer-toolbar-action` — controls directly before the composer's send/stop
+ * cluster. Keyed by `composerKey`, so a session switch remounts every claim and
+ * the old handle turns inert. `host` must be referentially stable. `keyDispatch`
+ * receives the function that offers a key to the claims in slot order. The
+ * wrapper keeps the 44 px target and folds away when a claim renders nothing.
+ * See change: add-dictation-plugin.
+ */
+export function ComposerToolbarActionSlot({
+  composerKey,
+  sessionId,
+  sessionStatus,
+  draft,
+  host,
+  aboveComposer,
+  keyDispatch,
+}: {
+  composerKey: string;
+  sessionId?: string;
+  sessionStatus?: string;
+  draft: string;
+  host: ComposerToolbarHost;
+  aboveComposer: HTMLElement | null;
+  keyDispatch: React.MutableRefObject<ComposerKeyDispatch | null>;
+}) {
+  useSlotClaimsVersion();
+  const registry = useSlotRegistryOrNull();
+  const claims = registry?.getClaims("composer-toolbar-action") ?? [];
+  const claimKeys = claims.map((c, i) => `${c.pluginId}:${i}:${composerKey}`);
+  const [handlers] = useState(() => new Map<string, KeyHandler>());
+  const order = React.useRef(claimKeys);
+  order.current = claimKeys;
+  React.useEffect(() => {
+    const dispatch: ComposerKeyDispatch = (event) =>
+      order.current.some((key) => {
+        try {
+          return handlers.get(key)?.(event) === true;
+        } catch (err) {
+          console.error(`[slot composer-toolbar-action] key handler of ${key} threw`, err);
+          return false;
+        }
+      });
+    keyDispatch.current = dispatch;
+    return () => {
+      if (keyDispatch.current === dispatch) keyDispatch.current = null;
+    };
+  }, [handlers, keyDispatch]);
+  return (
+    <>
+      {claims.map((c, i) => {
+        const Comp = c.Component as React.ComponentType<Record<string, unknown>> | undefined;
+        if (!Comp) return null;
+        return (
+          <span
+            key={claimKeys[i]}
+            role="group"
+            aria-label={c.ariaLabel}
+            data-testid="composer-toolbar-action"
+            className="flex-none inline-flex empty:hidden [&>button]:min-h-[44px] [&>button]:min-w-[44px]"
+          >
+            <SlotErrorBoundary pluginId={c.pluginId} slotId="composer-toolbar-action">
+              <React.Suspense fallback={null}>
+                <CurrentPluginLayer pluginId={c.pluginId}>
+                  <ComposerToolbarActionInstance
+                    Comp={Comp}
+                    claimKey={claimKeys[i]}
+                    host={host}
+                    handlers={handlers}
+                    composerKey={composerKey}
+                    sessionId={sessionId}
+                    sessionStatus={sessionStatus}
+                    draft={draft}
+                    aboveComposer={aboveComposer}
+                  />
+                </CurrentPluginLayer>
+              </React.Suspense>
+            </SlotErrorBoundary>
+          </span>
+        );
+      })}
     </>
   );
 }

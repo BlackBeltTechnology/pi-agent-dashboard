@@ -54,6 +54,8 @@ export interface ClaimEntry<S extends SlotId = SlotId> {
   fileHandler?: FileHandlerClaimMeta;
   /** Resource page a `resource-page-section` claim is restricted to. See change: add-skill-atlas-screen. */
   resourceType?: "skill" | "agent" | "extension" | "prompt" | "theme";
+  /** `composer-toolbar-action` claims: accessible name of the control group. See change: add-dictation-plugin. */
+  ariaLabel?: string;
   /** `folder-settings-page` claims: rail label + PageHeader title. See change: redesign-kb-folder-page-and-stale-resolver. */
   label?: string;
   /** `folder-settings-page` claims: PageHeader description. */

@@ -34,8 +34,14 @@ export {
   ComposerContextGroupSlot,
   /** @deprecated Import `ComposerDockProcessGroupSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ComposerDockProcessGroupSlot,
+  /** @deprecated Import `ComposerKeyDispatch` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type ComposerKeyDispatch,
   /** @deprecated Import `ComposerPanelSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ComposerPanelSlot,
+  /** @deprecated Import `ComposerToolbarActionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  ComposerToolbarActionSlot,
+  /** @deprecated Import `ComposerToolbarHost` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type ComposerToolbarHost,
   /** @deprecated Import `ContentHeaderStickySlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ContentHeaderStickySlot,
   /** @deprecated Import `ContentInlineFooterSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -234,6 +240,8 @@ export {
   SettingsSectionByPluginSlot,
   /** @deprecated Import `SettingsSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   SettingsSectionSlot,
+  /** @deprecated Import `registerWorkerUrlPolicy` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  registerWorkerUrlPolicy,
   /** @deprecated Import `ShellHeadlessSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ShellHeadlessSlot,
   /** @deprecated Import `ShellOverlayRouteSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

@@ -19,6 +19,7 @@ export type CoreSlotId =
   | "composer-context-group"
   | "composer-dock-process-group"
   | "composer-panel"
+  | "composer-toolbar-action"
   | "shell-overlay-route"
   | "login-provider"
   // (session-card-memory and session-card-flows are also react-only; declared below for ordering)
@@ -151,6 +152,12 @@ export const SLOT_DEFINITIONS: Record<CoreSlotId, SlotDefinition> = {
     multiplicity: "many",
     payloadTier: "react-only",
     description: "Panel rendered below the chat composer input; receives a read-only { draft, language? } context. Slot component owns its own debounce/side-effects. See change: make-grammar-fully-plugin-contained.",
+  },
+  "composer-toolbar-action": {
+    multiplicity: "many",
+    payloadTier: "react-only",
+    description:
+      "Control in the chat composer's toolbar row, directly before the send/stop cluster and never folded into `＋`. Receives { composerKey, sessionId?, sessionStatus?, draft, composer, aboveComposer }: `composer` is a bounded draft handle, `aboveComposer` an in-flow region on top of the composer stack to portal related content into. claim.ariaLabel required. Renders in the session and folder composers, not in plugin-embedded chats. See change: add-dictation-plugin.",
   },
   "content-view": {
     multiplicity: "one-active",
