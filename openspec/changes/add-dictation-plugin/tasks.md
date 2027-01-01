@@ -101,6 +101,6 @@
 
 ## 10. User documentation
 
-- [ ] 10.1 New `packages/docs-site/src/content/docs/chat/dictation.mdx`, registered in `docs-registry.ts`: setup, choosing an engine, where audio goes, HTTPS, remote servers. Verify: docs-site build.
+- [x] 10.1 New `packages/docs-site/src/content/docs/chat/dictation.mdx`, registered in `docs-registry.ts`: setup, choosing an engine, where audio goes, HTTPS, remote servers. Verify: docs-site build.
 - [ ] 10.2 Add the shortcut to `chat/composer-shortcuts.mdx`. Verify: docs-site build.
 - [ ] 10.3 Capture screens; add the feature to `docs/user-features.md` (DocScribe) and `user-features-map.json`. Verify: `check-frames` and `check-inventory`.

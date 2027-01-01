@@ -217,6 +217,8 @@ export {
   registerSessionEventReducer,
   /** @deprecated Import `registerToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   registerToolRowFinalizer,
+  /** @deprecated Import `registerWorkerUrlPolicy` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  registerWorkerUrlPolicy,
   resolveAlias,
   /** @deprecated Import `resolveFolderMenuHomePages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   resolveFolderMenuHomePages,
@@ -240,8 +242,6 @@ export {
   SettingsSectionByPluginSlot,
   /** @deprecated Import `SettingsSectionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   SettingsSectionSlot,
-  /** @deprecated Import `registerWorkerUrlPolicy` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
-  registerWorkerUrlPolicy,
   /** @deprecated Import `ShellHeadlessSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ShellHeadlessSlot,
   /** @deprecated Import `ShellOverlayRouteSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */

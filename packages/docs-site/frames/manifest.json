@@ -98,9 +98,11 @@
     "css/3da6f17fc93d8dee.css": "3da6f17fc93d8dee9e8b8dec089b6ac84baaa91cd3dc2f577a9ccfa58213cbbd",
     "css/40b518b3b6244f1c.css": "40b518b3b6244f1c79b9be5905696f5a200e0162c3c3188ab0acdb6b92f865ed",
     "css/47edc4da8f1895c2.css": "47edc4da8f1895c2504608cc30c572a099f8ca120882eb955209525b408995e2",
+    "css/59509adc84a4c72f.css": "59509adc84a4c72f5e225591ee239d2f67ed04af9e6f7b3ae81b9712f8182920",
     "css/60e712c402c82c9c.css": "60e712c402c82c9c0a8df2148a4040aa391347742f207392422207b0eec6074d",
     "css/64731af883772493.css": "64731af883772493f585e8fbe6bf4977911ad2c5639660e074a6d1aae3847c0c",
     "css/6cc691148f5bb290.css": "6cc691148f5bb2905195e2e21a2e9f130f2f9e168acd98698594d959f16f4241",
+    "css/73659c1d3c3f0189.css": "73659c1d3c3f018923cfc8f0e87241fda865206a39d9c805fc847d0e37803629",
     "css/7b111000eb23e976.css": "7b111000eb23e976570fef76472ec1eba99bd2b45e97b9b97457230d84a7e4d9",
     "css/7bbbf304776b925c.css": "7bbbf304776b925cad116d282e3a9ae87940c4bc78a135c516150eef596f5914",
     "css/934c43ebed5dd135.css": "934c43ebed5dd135dc68f4c844680a446565bb851c50e19317044c1ef65bb2f1",
@@ -111,6 +113,10 @@
     "css/c802ea3b07c38b5a.css": "c802ea3b07c38b5a5b5ea679d8165cbcf92104a0632691693a6220f7b73e7a92",
     "css/f31f767844652de0.css": "f31f767844652de03b0cc3883119912cd88ff4166a4fa13b6824a1ffb7503d45",
     "css/fonts.f7477f944cfee72b.css": "f7477f944cfee72b8c0fd007273d74a995e37725b83684f49dce79662dd70c5d",
+    "dictation-composer/desktop-dark-1.html": "96bea06235d9c166ae23492d3884167bfa10db9c79fe777bb308452259032401",
+    "dictation-composer/desktop-light-1.html": "e5544af0ecc3bded4f9c8ecd85aac0dc7f12e7ae1a936bd5bfce7c0e0eacb0af",
+    "dictation-settings/desktop-dark-1.html": "14abc7d6f6c3d64d683209a54540b791904cf6f1b6732e7e06d8d3a274e2a27e",
+    "dictation-settings/desktop-light-1.html": "51480669cd5c6942c913863bd4445af599db58f7fced1d92bea2d27e1758afee",
     "diff-commit/desktop-dark-1.html": "f5e5a4912ab6623014fe9a6cc085c5a99ab16da81d663114ffa77462f6bdc2ab",
     "diff-commit/desktop-light-1.html": "1b1200daa61edc8b2fd3200c5ec549c0105cdca212dbbaecde66ea509829947c",
     "editor/desktop-dark-1.html": "61e78eafe38a6bb40f344aac50e4c6236ab5fe9421417e0755d4ca760dd80883",
@@ -995,6 +1001,40 @@
             "files": {
               "dark": "create-automation-form/desktop-dark-1.html",
               "light": "create-automation-form/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "dictation-composer": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "frames": [
+          {
+            "files": {
+              "dark": "dictation-composer/desktop-dark-1.html",
+              "light": "dictation-composer/desktop-light-1.html"
+            }
+          }
+        ]
+      }
+    },
+    "dictation-settings": {
+      "desktop": {
+        "width": 1440,
+        "height": 900,
+        "crop": {
+          "x": 365,
+          "y": 128,
+          "w": 816,
+          "h": 1136
+        },
+        "frames": [
+          {
+            "files": {
+              "dark": "dictation-settings/desktop-dark-1.html",
+              "light": "dictation-settings/desktop-light-1.html"
             }
           }
         ]
