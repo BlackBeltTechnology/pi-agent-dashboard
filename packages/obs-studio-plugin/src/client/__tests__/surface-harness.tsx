@@ -13,7 +13,7 @@ import { vi } from "vitest";
 import type { InstanceStatus } from "../api.js";
 import { __resetObsStatusStoreForTests } from "../obs-status-store.js";
 
-export const BASE = "/api/plugins/obs-studio";
+const BASE = "/api/plugins/obs-studio";
 
 export const LIVE = { scenes: ["Webcam", "Desktop"], current: "Webcam", recording: false, virtualCam: false };
 export const running = (id: string, live: Partial<typeof LIVE> = {}): InstanceStatus => ({ id, mode: "attached", state: "healthy", live: { ...LIVE, ...live } });
