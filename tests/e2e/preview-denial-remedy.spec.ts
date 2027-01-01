@@ -49,9 +49,9 @@
 import { execSync } from "node:child_process";
 import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { expect, narrowTrust, test } from "./fixtures.js";
+import { pairDeviceBearer } from "./helpers/bridge-credential.js";
 import { allowFileGrant, fileGrantSubject } from "./helpers/file-grant-dialog.js";
 import { ensureGitSession, FIXTURE_GIT, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
-import { pairDeviceBearer } from "./helpers/bridge-credential.js";
 import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
 
 // No `__`: markdown would bold it and split the chat file link.
