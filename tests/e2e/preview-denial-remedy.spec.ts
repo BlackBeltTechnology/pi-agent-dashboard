@@ -49,6 +49,7 @@
 import { execSync } from "node:child_process";
 import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { expect, narrowTrust, test } from "./fixtures.js";
+import { allowFileGrant, fileGrantSubject } from "./helpers/file-grant-dialog.js";
 import { ensureGitSession, FIXTURE_GIT, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { pairDeviceBearer } from "./helpers/bridge-credential.js";
 import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
@@ -195,8 +196,8 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await promptBudget(page);
     await operatorOpen(page, id, `${dir}/a.png`);
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(dir);
-    await dialog(page).getByTestId("grant-allow-once").click();
+    await expect(fileGrantSubject(dialog(page))).toHaveText(dir);
+    await allowFileGrant(dialog(page), "once");
     const img = editor(page).locator("img").first();
     await expect.poll(() => imageLoaded(img), { timeout: 15_000 }).toBe(true);
   });
@@ -211,7 +212,7 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await promptBudget(page);
     await notice(page).getByRole("button", { name: "Ask for access" }).click();
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(dir);
+    await expect(fileGrantSubject(dialog(page))).toHaveText(dir);
     await dialog(page).getByTestId("grant-deny").click();
   });
 
@@ -267,7 +268,7 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await promptBudget(page);
     await notice(page).getByRole("button", { name: "Ask for access" }).click();
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await dialog(page).getByTestId("grant-allow-always").click();
+    await allowFileGrant(dialog(page), "project");
     const video = editor(page).locator("video").first();
     await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).readyState), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
   });
@@ -280,7 +281,7 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await promptBudget(page);
     await notice(page).getByRole("button", { name: "Ask for access" }).click();
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await dialog(page).getByTestId("grant-allow-once").click();
+    await allowFileGrant(dialog(page), "once");
     await expect(notice(page)).toContainText("admitted only the check", { timeout: 15_000 });
     await expect(notice(page).getByRole("button")).toHaveCount(0);
   });
@@ -294,7 +295,7 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await promptBudget(page);
     await notice(page).getByRole("button", { name: "Ask for access" }).click();
     await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
-    await dialog(page).getByTestId("grant-allow-always").click();
+    await allowFileGrant(dialog(page), "project");
     await expect(editor(page).locator(".pdfViewer .page").first()).toBeVisible({ timeout: 20_000 });
   });
 
@@ -319,14 +320,14 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     const b = freshDir("f11b", { "b.png": "png" });
     await promptBudget(page);
     await operatorOpen(page, id, `${a}/a.png`);
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(a, { timeout: 15_000 });
+    await expect(fileGrantSubject(dialog(page))).toHaveText(a, { timeout: 15_000 });
     await operatorOpen(page, id, `${b}/b.png`);
     await expect(notice(page)).toHaveAttribute("data-outcome", "busy", { timeout: 15_000 });
     await dialog(page).getByTestId("grant-deny").click();
     await expect(dialog(page)).toHaveCount(0);
     await promptBudget(page);
     await notice(page).getByRole("button", { name: "Ask again" }).click();
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(b, { timeout: 15_000 });
+    await expect(fileGrantSubject(dialog(page))).toHaveText(b, { timeout: 15_000 });
     await dialog(page).getByTestId("grant-deny").click();
   });
 
@@ -337,7 +338,8 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     const dir = freshDir("f12", { "a.png": "png", "b.png": "png" });
     await promptBudget(page);
     await operatorOpen(page, id, `${dir}/a.png`);
-    await dialog(page).getByTestId("grant-allow-once").click({ timeout: 15_000 });
+    await expect(dialog(page)).toBeVisible({ timeout: 15_000 });
+    await allowFileGrant(dialog(page), "once");
     await expect.poll(() => imageLoaded(editor(page).locator("img").first()), { timeout: 15_000 }).toBe(true);
     await operatorOpen(page, id, `${dir}/b.png`);
     await expect(notice(page)).toHaveAttribute("data-outcome", "recently-answered", { timeout: 15_000 });
@@ -353,12 +355,12 @@ test.describe("preview denial remedy (surface-denial-remedy-in-previews)", () =>
     await expect(notice(page)).toHaveAttribute("data-outcome", "ineligible", { timeout: 30_000 });
     await promptBudget(page);
     await operatorOpen(page, id, `${b}/b.png`);
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(b, { timeout: 15_000 });
+    await expect(fileGrantSubject(dialog(page))).toHaveText(b, { timeout: 15_000 });
     // Back to A (behind the modal): an operator activation, so A's viewer
     // remounts eligible and JOINS the agent-created entry for A.
     await page.getByRole("tab", { name: /a\.png/ }).first().dispatchEvent("click");
     await expect(notice(page)).toHaveAttribute("data-outcome", "busy", { timeout: 15_000 });
-    await expect(dialog(page).getByTestId("grant-dialog-subject")).toHaveText(b);
+    await expect(fileGrantSubject(dialog(page))).toHaveText(b);
     await expect(dialog(page).getByTestId("grant-dialog-queued")).toHaveCount(0);
     await dialog(page).getByTestId("grant-deny").click();
   });
