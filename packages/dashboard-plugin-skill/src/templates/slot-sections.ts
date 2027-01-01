@@ -50,6 +50,7 @@ export function FolderSection(props: SlotProps<"sidebar-folder-section">) {
 /**
  * session-card-badge: a compact info chip in the session card header.
  * Rendered once per session that matches the predicate (or always, if no predicate).
+ * Per-session state only: machine-wide status belongs in "app-bar-status".
  */
 export function SessionBadge(props: SlotProps<"session-card-badge">) {
   // props.session: DashboardSession
@@ -60,6 +61,22 @@ export function SessionBadge(props: SlotProps<"session-card-badge">) {
       badge
     </span>
   );
+}
+`,
+  },
+  "app-bar-status": {
+    componentName: "AppBarStatus",
+    render: () => `
+import { AppBarChip } from "@blackbelt-technology/dashboard-plugin-runtime";
+
+/**
+ * app-bar-status: one chip in the sidebar app bar for machine-wide plugin state.
+ * Rendered once, without a session. Return null when there is nothing to show;
+ * the claim must not declare "predicate" or "shouldRender".
+ */
+export function AppBarStatus(_props: SlotProps<"app-bar-status">) {
+  // TODO: your status + glyph (an mdi path). The label is the accessible name and the tooltip.
+  return <AppBarChip label="Plugin: connected" icon="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z" tone="neutral" testId="app-bar-status" />;
 }
 `,
   },
@@ -235,6 +252,7 @@ export function ToolRenderer(props: SlotProps<"tool-renderer">) {
 export const SLOT_RENDER_ORDER: ReadonlyArray<string> = [
   "sidebar-folder-section",
   "session-card-badge",
+  "app-bar-status",
   "session-card-action-bar",
   "content-view",
   "content-header-sticky",

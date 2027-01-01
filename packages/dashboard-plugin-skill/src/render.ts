@@ -49,10 +49,11 @@ const STYLES_DEV_DEPS: Record<string, string> = { "@tailwindcss/vite": "^4.1.0",
 /** `pi-coding-agent`, or a scoped fork of it (`@scope/pi-coding-agent`). */
 const PI_CODING_AGENT_RE = /^(?:@[^/]+\/)?pi-coding-agent$/;
 
-/** Slot ids accepted by the renderer (the 10 React slots). */
+/** Slot ids accepted by the renderer (the 11 scaffolded React slots). */
 export type SlotId =
   | "sidebar-folder-section"
   | "session-card-badge"
+  | "app-bar-status"
   | "session-card-action-bar"
   | "content-view"
   | "content-header-sticky"

@@ -1,13 +1,14 @@
 # Slot Taxonomy
 
-The 24 React-accepting slots a dashboard plugin can claim. Frozen for v0.x. The source of truth is `SLOT_DEFINITIONS` in `packages/shared/src/dashboard-plugin/slot-types.ts`; this table mirrors its ids (docs only, no taxonomy change).
+The 25 React-accepting slots a dashboard plugin can claim. Frozen for v0.x. The source of truth is `SLOT_DEFINITIONS` in `packages/shared/src/dashboard-plugin/slot-types.ts`; this table mirrors its ids (docs only, no taxonomy change).
 
 For the full slot table including descriptor-only slots (`management-modal`, `footer-segment`, `agent-metric`, `breadcrumb`, `gate`, `toast`, `rjsf-form`), see the archived design at `openspec/changes/archive/2026-04-26-dashboard-plugin-architecture/design.md` § "Slot taxonomy".
 
 | Slot id | Multiplicity | Lifetime | When to use |
 |---|---|---|---|
 | `sidebar-folder-section` | many per folder | persistent | Collapsible block above the session list per workspace folder. Use for folder-scoped tools (e.g. OpenSpec change browser per folder). |
-| `session-card-badge` | many per session | persistent | Compact info chip in the session card header. Use for at-a-glance status (e.g. OpenSpec activity badge, flow activity badge). |
+| `session-card-badge` | many per session | persistent | Compact info chip in the session card header. Use for at-a-glance status of THAT session (e.g. OpenSpec activity badge, flow activity badge). Machine-wide state belongs in `app-bar-status`; here it would repeat on every card. |
+| `app-bar-status` | many globally | persistent | Chip for machine-wide plugin status in the sidebar app bar, before the notification bell (e.g. browser relay, OBS). Mounted once; receives no session. Render the runtime's `AppBarChip`, or `null` when there is nothing to show. Must not declare a `predicate` or `shouldRender`. Needs `hostApi` `^3.5`. |
 | `session-card-action-bar` | many per session | persistent | Action buttons in the session card footer. Use for per-session actions (e.g. attach proposal, launch flow). |
 | `content-view` | one active per session | persistent | Full-screen content area replacing the chat view. Use for rich content browsers (e.g. archive browser, specs browser). Pair with a `command-route` claim. |
 | `content-header-sticky` | many per session | persistent | Sticky element above the content view. Use for breadcrumbs, action bars (e.g. flow architect bar). |
@@ -72,7 +73,8 @@ Two plugins claim `content-view` with non-overlapping `command-route`s → both 
 
 ## When in doubt
 
-- Want to render an at-a-glance indicator? `session-card-badge`.
+- Want to render an at-a-glance indicator for one session? `session-card-badge`.
+- Want to show machine-wide status (a connection, a device, a service)? `app-bar-status`.
 - Want to add an action button? `session-card-action-bar`.
 - Want a full-screen view tied to a slash command? `content-view` + `command-route` (paired).
 - Want to add to the Settings page? `settings-section`.

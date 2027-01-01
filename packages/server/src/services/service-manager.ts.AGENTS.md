@@ -26,3 +26,4 @@ Tests: `__tests__/state-machine.test.ts`, `leases.test.ts`, `adoption.test.ts`, 
 - `resetData(id)` (state gate, `no-data`, shared volume guard, plain `rm`), `prune({dryRun}|{ids})` (orphan containers per runtime + dead run dirs; recheck per id under its lifecycle lock; 409 `definitions-missing`). `capOutputs()` sweeps `output.log` every 5 s (`startScheduler`).
 - Tests: `__tests__/logs.test.ts`, `output-capture.test.ts`, `reset-prune.test.ts`, `change-notify.test.ts`, `src/__tests__/services-authority.test.ts`.
 
+`ensure({ noStart })`: attach only. Probes/adopts (skips the `failed` backoff return), never `startFresh`; nothing running → recorded `failed`/`unavailable`, else `stopped`. `starting` answered without the mutex here and in `status()`. Adoption out of `failed` goes through `init("idle")` like `stopped`. See change: add-app-bar-status-slot (D8).

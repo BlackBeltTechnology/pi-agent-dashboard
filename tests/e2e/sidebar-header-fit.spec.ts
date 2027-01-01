@@ -18,6 +18,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
+import { stubObsLive, stubRelayTabs } from "./helpers/app-bar-chips.js";
 import { contrastFailures, contrastRatio, elementColors, measureText, nonTextFailures, ownBackground, resolveColor, setThemeMode, sizeFailures } from "./helpers/computed-contrast.js";
 import { HEADER_ICON_BUTTON_IDS } from "./helpers/header.js";
 import { gotoDashboard, openAppearance, openConnectionMenu, stubActiveInits, stubClientLocality } from "./helpers/index.js";
@@ -189,6 +190,8 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
       await expect(page.locator('[data-testid="connection-chip"]:visible').first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId("pi-update-badge").first()).toBeVisible({ timeout: 20_000 });
       await waitConnected(page);
+      // No relay tab, no OBS: the `app-bar-status` slot adds nothing to the row (add-app-bar-status-slot #F2).
+      for (const id of ["obs-app-bar-chip", "browser-relay-badge"]) await expect(bar(page).getByTestId(id)).toHaveCount(0);
       const g = await geometry(page);
       expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
       if (width >= 306) expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
@@ -254,6 +257,31 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
       const g = await geometry(page);
       expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
       if (width >= 400) expect(oneLine(g), `centres: ${g.centres.join(", ")}`).toBe(true);
+    });
+  }
+
+  // Both plugin chips on top of the worst case: the row may wrap onto a further line, it never clips.
+  // See change: add-app-bar-status-slot (test-plan #F3).
+  for (const width of [180, 280, 400, 411, 491, 500]) {
+    test(`app-bar-status #F3 worst case plus two plugin chips never clips at sidebar ${width}px`, async ({ page }) => {
+      await seedSidebarWidth(page, width);
+      await installWorstCaseState(page);
+      await stubRelayTabs(page);
+      await stubObsLive(page, { recording: true });
+      await gotoDashboard(page);
+      await expect(page.getByTestId("question-pill").first()).toBeVisible({ timeout: 30_000 });
+      await waitForDrop(page);
+      const box = (await bar(page).boundingBox())!;
+      for (const id of ["browser-relay-badge", "obs-app-bar-chip"]) {
+        const chip = (await bar(page).getByTestId(id).boundingBox())!;
+        expect(chip, id).toBeTruthy();
+        expect(chip.x, `${id} left`).toBeGreaterThanOrEqual(box.x);
+        expect(chip.x + chip.width, `${id} right`).toBeLessThanOrEqual(box.x + box.width);
+        expect(chip.y, `${id} top`).toBeGreaterThanOrEqual(box.y);
+        expect(chip.y + chip.height, `${id} bottom`).toBeLessThanOrEqual(box.y + box.height);
+      }
+      const g = await geometry(page);
+      expect(g.inside, `children outside the bar: ${g.outside.join(", ")}`).toBe(true);
     });
   }
 
@@ -343,6 +371,26 @@ test.describe("sidebar header fit (declutter-sidebar-header)", () => {
     }
     await setThemeMode(page, "dark", "base");
     expect(failures, failures.join("\n")).toEqual([]);
+  });
+
+  // See change: add-app-bar-status-slot (test-plan #F4).
+  test("app-bar-status #F4 plugin chip: 28 px box, 18 px glyph, glyph contrast >= 3 in base dark / base light / nord dark", async ({ page }) => {
+    await installCommonState(page);
+    await stubObsLive(page, { recording: true });
+    await gotoDashboard(page);
+    const chip = bar(page).getByTestId("obs-app-bar-chip");
+    await expect(chip).toBeVisible({ timeout: 20_000 });
+    for (const [theme, mode] of [["base", "dark"], ["base", "light"], ["nord", "dark"]] as const) {
+      await setThemeMode(page, mode, theme);
+      const box = (await chip.boundingBox())!;
+      const glyph = (await chip.locator("svg").boundingBox())!;
+      for (const [name, got, want] of [["box width", box.width, 28], ["box height", box.height, 28], ["glyph width", glyph.width, 18], ["glyph height", glyph.height, 18]] as const) {
+        expect(Math.abs(got - want), `${theme}/${mode} ${name} ${got}`).toBeLessThanOrEqual(0.5);
+      }
+      const { fg, bg } = await elementColors(chip);
+      expect(contrastRatio(fg, bg), `${theme}/${mode} glyph contrast`).toBeGreaterThanOrEqual(3);
+    }
+    await setThemeMode(page, "dark", "base");
   });
 
   test("#F7 hover and open states fill with --bg-hover", async ({ page }) => {

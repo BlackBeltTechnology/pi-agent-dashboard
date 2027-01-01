@@ -60,7 +60,7 @@ VIEW:
 
 Stays on card (not moved into menu):
 - MEMORY subcard content.
-- `session-card-badge` claims in STATUS (e.g. relay badge popover).
+- `session-card-badge` claims in STATUS (per-session badges only; machine-wide status chips live in `app-bar-status`).
 - Worktree card-section claims (e.g. KB re-index).
 - Clickable status segments: mirrored in menu as `session-menu-segment-<id>`; skipped artifact inert in menu.
 

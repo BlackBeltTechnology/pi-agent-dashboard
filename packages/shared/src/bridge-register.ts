@@ -129,7 +129,9 @@ export interface BridgeRegisterOptions {
  * that point to nothing, or to a directory without package.json.
  * Existing valid registrations (dev, global, other bundled) are preserved.
  *
- * No-op when the resulting list is unchanged (already registered, no other
+ * The bridge is placed FIRST; the other entries keep their order.
+ *
+ * No-op when the resulting list is unchanged (already first, no other
  * same-identity entry). Writes durably (fsync) — see change:
  * electron-runtime-overlay-updates (D8, E15).
  */
@@ -180,9 +182,9 @@ export function registerBridgeExtension(
       }
     });
 
-    // Keep the target's position when already registered; append otherwise.
-    if (!cleaned.includes(extensionPath)) cleaned.push(extensionPath);
-    return cleaned;
+    // FIRST in the list: pi gives a tool name to the first package that registers it, and
+    // pi-flows ships its own, smaller `ask_user`. The bridge's must win.
+    return [extensionPath, ...cleaned.filter((p) => p !== extensionPath)];
   };
 
   try {

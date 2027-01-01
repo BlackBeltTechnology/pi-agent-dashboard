@@ -216,6 +216,8 @@ export function ManageWorktreesDialog({ cwd, allSessions, onShutdownSession, onC
             onShutdownSession={onShutdownSession}
             onClose={() => setClosing(null)}
             onRemoved={() => { void refresh(); }}
+            onUnknownCwd={() => { void refresh(); }}
+            folderMissing={entries?.some((e) => e.path === closing.path && e.exists === false)}
           />
         </Suspense>
       )}

@@ -8,3 +8,5 @@ Passes `useClientEnvironment` to `PluginContextProvider` (plugin host API 3.3.0)
 Renders `SidebarSessionList` (not `SessionList`) with `archiveSessionList` + memoized `sidebarHeaderExtra`. Publishes `sessionStates` to `session-state-mirror` in a layout effect; passes its two hooks to `PluginContextProvider`. See change: reduce-client-per-event-cost (D3, D4).
 
 Passes `sessionEnded` (`status === "ended"`) to `ChatView`. See change: keep-last-tool-call-open.
+
+Module constant `APP_BAR_STATUS` (`<AppBarStatusSlot />`, the client's only mount) passed to `SidebarSessionList` as `appBarStatus`. See change: add-app-bar-status-slot.

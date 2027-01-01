@@ -4,7 +4,7 @@
  * See change: add-public-docs-animated-tutorials (task 8.1).
  */
 import type { FeatureNode, Loc, ShotTarget } from "../docs-registry.ts";
-import { openFirstSession } from "./shared.ts";
+import { OBS_RUNNING, openFirstSession, RELAY_TABS } from "./shared.ts";
 
 const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
 
@@ -25,7 +25,34 @@ export const FEATURES: FeatureNode[] = [
     id: "browser-relay", title: "Let the agent use your browser", category: "tools",
     specs: ["browser-relay", "browser-plugin-settings", "dedicated-agent-browser"],
     blurb: "Choose which Chrome the agent browses with, and watch what it does.",
-    shots: [pluginSettings("browser-relay-settings", "browser", "browser-plugin", ["plugin-page:browser-plugin"])],
+    shots: [
+      pluginSettings("browser-relay-settings", "browser", "browser-plugin", ["plugin-page:browser-plugin"]),
+      {
+        name: "browser-relay-chip", kind: "view", route: "/", ready: { testid: "session-card-desktop" }, mock: RELAY_TABS, plugin: "browser-plugin",
+        setup: [...openFirstSession, { click: { testid: "browser-relay-badge" } }, { waitFor: { testid: "browser-relay-menu" } }, { settle: 600 }],
+        viewports: ["desktop"],
+      },
+    ],
+  },
+  {
+    id: "obs-studio", title: "Control OBS Studio", category: "tools",
+    specs: ["obs-studio-panel"],
+    blurb: "See whether OBS is recording from anywhere in the dashboard, and control it.",
+    shots: [
+      {
+        name: "obs-studio-chip", kind: "component", route: "/", testid: "header-app-bar", ready: { testid: "obs-app-bar-chip" }, mock: [...OBS_RUNNING, ...RELAY_TABS],
+        plugin: "obs-studio-plugin", setup: [{ waitFor: { testid: "browser-relay-badge" } }, { settle: 600 }], viewports: ["desktop"],
+      },
+      {
+        name: "obs-studio-popover", kind: "view", route: "/", ready: { testid: "obs-app-bar-chip" }, mock: OBS_RUNNING, plugin: "obs-studio-plugin",
+        setup: [{ click: { testid: "obs-app-bar-chip" } }, { waitFor: { testid: "obs-app-bar-popover" } }, { settle: 800 }],
+        viewports: ["desktop"],
+      },
+      {
+        name: "obs-studio-chat-group", kind: "view", route: "/", ready: { testid: "obs-context-group" }, mock: OBS_RUNNING, plugin: "obs-studio-plugin",
+        setup: [...openFirstSession, { settle: 800 }], viewports: ["desktop"],
+      },
+    ],
   },
   {
     id: "connected-apps", title: "Connect Google, Apple, OBS and editors", category: "tools",

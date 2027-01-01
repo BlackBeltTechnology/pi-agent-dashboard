@@ -42,9 +42,13 @@ interface Props {
    * See change: manage-worktrees-filter-cleanup.
    */
   deleteBranch?: boolean;
+  /** The server refused `cwd` as unknown — the caller's listing may be stale. */
+  onUnknownCwd?: () => void;
+  /** The caller's listing reports the directory as gone: name that cause in the error. */
+  folderMissing?: boolean;
 }
 
-export function CloseWorktreeDialog({ cwd, allSessions, onShutdownSession, onClose, onRemoved, deleteBranch }: Props) {
+export function CloseWorktreeDialog({ cwd, allSessions, onShutdownSession, onClose, onRemoved, deleteBranch, onUnknownCwd, folderMissing }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ code: string; stderr?: string } | null>(null);
   const [activeIds, setActiveIds] = useState<string[] | null>(null);
@@ -79,6 +83,7 @@ export function CloseWorktreeDialog({ cwd, allSessions, onShutdownSession, onClo
       setForce(true);
     }
     setError({ code: result.code, stderr: result.stderr });
+    if (result.code === "cwd_unknown") onUnknownCwd?.();
   };
 
   const onEndSessionsAndRemove = async () => {
@@ -133,7 +138,13 @@ export function CloseWorktreeDialog({ cwd, allSessions, onShutdownSession, onClo
         {error && (
           <div className="text-xs text-red-400 space-y-1" data-testid="close-error">
             <div>
-              {resolveServerMessage({ code: error.code })}
+              {error.code === "cwd_unknown" && folderMissing
+                ? i18nT(
+                    "worktree.folderMissingUsePrune",
+                    undefined,
+                    "This folder no longer exists. Close this dialog and use “Prune stale registrations” to clear it from the list.",
+                  )
+                : resolveServerMessage({ code: error.code })}
               {(error.code === "dirty_worktree" || error.code === "branch_not_merged") && (
                 <span className="ml-2 text-[var(--text-secondary)]">
                   {i18nT("common.uncommittedChangesEnable", undefined, "— uncommitted changes. Enable")} <code>--force</code> {i18nT("common.aboveAndClickRemoveAgain", undefined, "above and click Remove again.")}

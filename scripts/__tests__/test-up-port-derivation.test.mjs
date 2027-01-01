@@ -76,13 +76,14 @@ describe("lib-ports derivation", () => {
     expect(a).not.toBe(b);
   });
 
-  it("base offsets land inside the disjoint windows", () => {
-    const baseDash = Number(lib(`h=$(derive_hash "/some/wt"); echo $(( 18000 + h % 1000 ))`));
-    const baseGw = Number(lib(`h=$(derive_hash "/some/wt"); echo $(( 19000 + h % 1000 ))`));
-    expect(baseDash).toBeGreaterThanOrEqual(18000);
-    expect(baseDash).toBeLessThanOrEqual(18999);
-    expect(baseGw).toBeGreaterThanOrEqual(19000);
-    expect(baseGw).toBeLessThanOrEqual(19999);
+  it("base offsets land inside the disjoint windows for every hash", () => {
+    const range = (lo, hi) =>
+      lib(`for h in 0 599 600 655 699 999 4256276655; do window_base $h $${lo} $${hi}; echo; done`).split("\n").map(Number);
+    const dash = range("DASH_LO", "DASH_HI");
+    expect(dash).toHaveLength(7);
+    // 18600-18699 is the live-preview pool: a dashboard there never becomes healthy.
+    for (const p of dash) expect(p >= 18000 && p <= 18599, String(p)).toBe(true);
+    for (const p of range("GW_LO", "GW_HI")) expect(p >= 19000 && p <= 19999, String(p)).toBe(true);
   });
 
   it("is_free reports an unused high port free", () => {
@@ -141,7 +142,7 @@ describe("test-up.sh state file", () => {
       const state = runTestUp(ws);
       expect(state.project).toMatch(/^pi-dash-test-[0-9]+$/);
       expect(state.dashboardPort).toBeGreaterThanOrEqual(18000);
-      expect(state.dashboardPort).toBeLessThanOrEqual(18999);
+      expect(state.dashboardPort).toBeLessThanOrEqual(18599);
       expect(state.gatewayPort).toBeGreaterThanOrEqual(19000);
       expect(state.gatewayPort).toBeLessThanOrEqual(19999);
     } finally {

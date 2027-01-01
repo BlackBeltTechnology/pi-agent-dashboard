@@ -67,9 +67,24 @@
         "depth": 2,
         "parentPath": "/settings/plugins/obs-studio",
         "presentation": "content"
+      },
+      {
+        "slot": "app-bar-status",
+        "component": "ObsAppBarChip",
+        "module": "./src/client/ObsAppBarChip.tsx"
+      },
+      {
+        "slot": "composer-context-group",
+        "component": "ObsContextGroup",
+        "module": "./src/client/ObsContextGroup.tsx"
       }
     ],
     "routeTiers": [
+      {
+        "method": "GET",
+        "path": "/api/plugins/obs-studio/:service/live",
+        "tier": "operate"
+      },
       {
         "method": "POST",
         "path": "/api/plugins/obs-studio/:service/record",
@@ -112,10 +127,13 @@
     "@blackbelt-technology/pi-dashboard-app-kit": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-shared": "^0.13.0",
     "@fastify/rate-limit": "^11.2.0",
+    "@mdi/js": "^7.4.47",
+    "@mdi/react": "^1.6.1",
     "obs-websocket-js": "^5.0.6",
     "wouter": "^3.9.0"
   },
   "devDependencies": {
+    "@blackbelt-technology/pi-dashboard-client-utils": "^0.13.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "react": "^19.0.0",

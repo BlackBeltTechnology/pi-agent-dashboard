@@ -12,10 +12,14 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **OBS Studio in the top bar** (add-app-bar-status-slot): once an OBS is set up, a button above the session list shows from anywhere whether it is recording, has its virtual camera on, or is not running. Press it to switch the scene, record, turn the virtual camera on or off, or open the OBS panel. The chat shows the same controls in an **OBS** group. Looking at it never starts OBS, and an OBS you opened yourself is found. Controls need operate access.
+- **`pi-dashboard service ensure|exec --no-start`** (add-app-bar-status-slot): attach to a managed service only if it already runs. `exec --no-start` ends its command when the service is gone.
+- **Plugin authors: slot `app-bar-status` and the `AppBarChip` button** (host API 3.5, add-app-bar-status-slot) show machine-wide plugin status once, in the top bar. `session-card-badge` is for the state of one session.
 - **Keep the last tool call readable** (keep-last-tool-call-open). Two new display settings, both off by default, for all sessions in Settings, Chat or for one session in its View menu: **Keep last** holds the newest tool group open until the next one starts or the turn ends, and **Open last** shows the output of the last finished call in every open group. Keep last does not open groups on phones or groups with more than 8 visible calls.
 
 ### Changed
 
+- **Browser tabs: one button instead of a badge on every session card** (add-app-bar-status-slot). The browser relay's tab list is now in the top bar. It opens tabs in the selected session, or in the last one you used, and names it.
 - **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
 - **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.
 - **Breaking: the `/opsx-*` commands are gone** (upgrade-openspec-cli-2). OpenSpec 2 no longer generates them, and **Update** removes them. Use the skills instead, for example `/skill:openspec-explore`. The dashboard's buttons already do.
@@ -34,6 +38,8 @@ see [`docs/release-process.md`](docs/release-process.md).
 ### Fixed
 
 - **Editor links open the file again**: opening `/session/<id>/editor?file=…` in a fresh tab, or following such a link from another session, showed only the chat. The session's saved layout was loaded over the file the link had just opened.
+- **Agents use the dashboard's question tool when pi-flows is installed**: pi-flows ships its own, simpler `ask_user`, and the server moved the dashboard's extension behind it on every start. The dashboard's extension is now first in pi's package list, so several questions at once and details under a question work again. Reload open sessions to pick it up.
+- Removing a worktree whose folder was already deleted outside the dashboard now says the folder no longer exists and points to "Prune stale registrations", instead of advising you to pin the repository.
 - Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
 - On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
 - **`/compact` reports its result** (#1463): the row ends as completed or failed, with pi's reason such as `Already compacted`, instead of staying "in progress". After any compaction the context size is no longer the old one; it is unknown until the next reply.

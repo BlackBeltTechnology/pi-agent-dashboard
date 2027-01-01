@@ -9,3 +9,5 @@ Root mirrors the new `./host` names (alias registry, home-verb registry) to keep
 P3: root mirror of `./host` alias/home-verb names shrinks to the host reads; registration names come from `public.ts`. See change: extract-roles-from-core.
 
 Root mirror adds `setAliasProviderEnabledSet`, `setHomeVerbEnabledSet`. See change: extract-roles-from-core (P4).
+
+Root mirrors `AppBarStatusSlot`, `HEADER_ICON_BTN`, `HEADER_ICON_SIZE`. See change: add-app-bar-status-slot.

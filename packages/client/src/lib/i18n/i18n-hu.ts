@@ -2677,6 +2677,7 @@ export const huCatalog: Record<string, string> = {
   "worktree.andRemoveWorktree": "és munkafa eltávolítása",
   "worktree.areUsingThisWorktree": "ezt a munkafát használják:",
   "worktree.closeWorktree": "Munkafa bezárása",
+  "worktree.folderMissingUsePrune": "Ez a mappa már nem létezik. Zárd be ezt az ablakot, és az elavult regisztrációk törlésével távolítsd el a listából.",
   "worktree.createANewWorktree": "Új munkafa létrehozása",
   "worktree.createInANewWorktreeOs": "Létrehozás új munkafában (os/<név>)",
   "worktree.existingWorktreesOfThisRepo": "A tároló meglévő munkafái",

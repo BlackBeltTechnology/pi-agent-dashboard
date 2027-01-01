@@ -44,11 +44,15 @@ const EAGER_SLOTS = new Set([
  * `subagents:custom-entry-renderer` (mail/run roster cards) is lazy for the same reason as agent-teams' cards:
  * the generic card is the Suspense fallback, and eager put ~6.6 KB gz into the cold chunk over the entry cap.
  * See change: add-designed-subagent-cards (owner decision 2026-12-06).
+ * `obs-studio:composer-context-group` renders nothing until its first status answer arrives over the network, so the
+ * chunk load adds no gap of its own; eager would put the poller, controls and icons into the cold chunk for everyone,
+ * with or without OBS. See change: add-app-bar-status-slot.
  */
 const HOT_SLOT_LAZY_EXCEPTIONS = new Set([
   "agent-teams:composer-context-group",
   "agent-teams:custom-entry-renderer",
   "agent-teams:sidebar-folder-section",
+  "obs-studio:composer-context-group",
   "subagents:custom-entry-renderer",
 ]);
 

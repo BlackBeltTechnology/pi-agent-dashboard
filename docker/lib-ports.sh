@@ -6,15 +6,20 @@
 # See change: stabilize-browser-e2e (list_running_harness_projects, memory parse).
 # ---------------------------------------------------------------------------
 
-# Disjoint port windows (1000 ports each). Dashboard scan never bleeds into the
+# Disjoint port windows. Dashboard scan never bleeds into the
 # gateway window and vice-versa (find_free_in_window wraps at the window edge).
 # shellcheck disable=SC2034  # consumed by the sourcing script (test-up.sh)
-DASH_LO=18000; DASH_HI=18999
+# Stops below 18600: 18600-18699 is the default live-preview pool (PREVIEW_POOL_DEFAULT), and a dashboard
+# on a pool port refuses its own /api/health, so the harness never gets ready.
+DASH_LO=18000; DASH_HI=18599
 # shellcheck disable=SC2034
 GW_LO=19000;   GW_HI=19999
 
 # Stable numeric hash of a string. POSIX cksum CRC -> identical on macOS+Linux.
 derive_hash() { printf '%s' "$1" | cksum | cut -d' ' -f1; }
+
+# Starting port for hash $1 inside the window [$2..$3].
+window_base() { printf '%s' $(( $2 + $1 % ($3 - $2 + 1) )); }
 
 # Compose-legal project name. Pure function of the worktree path (NOT the
 # chosen ports / state file) so teardown can always re-derive it from $PWD.
@@ -25,7 +30,7 @@ derive_project() { printf 'pi-dash-test-%s' "$(derive_hash "$1")"; }
 is_free() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 # Echo first free port starting at $1, incrementing and wrapping $hi->$lo so
-# every port in [$lo..$hi] is visited at most once (cap = window size = 1000).
+# every port in [$lo..$hi] is visited at most once (cap = window size).
 # Returns 1 (+ stderr message) when the whole window is busy.
 find_free_in_window() {
   local start="$1" lo="$2" hi="$3"

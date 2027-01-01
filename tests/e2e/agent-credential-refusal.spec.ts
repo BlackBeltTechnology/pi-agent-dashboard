@@ -123,8 +123,8 @@ test.describe("agent credential refusal (L3)", () => {
       page.evaluate((u) => window.history.pushState(null, "", u), `/session/${id}/editor?file=${encodeURIComponent(file)}`);
 
     await open(`${AGENT}/models.json`);
-    const notice = page.getByTestId("denial-notice");
-    await expect(notice).toBeVisible({ timeout: 15_000 });
+    // The code viewer shows the server's refusal as plain text (only media and markdown use `denial-notice`).
+    await expect(page.getByTestId("split-editor-pane")).toContainText("path outside working directory", { timeout: 15_000 });
     // A credential refusal carries no remedy: nothing to grant, nothing to ask.
     await expect(page.getByTestId("grant-dialog")).toHaveCount(0);
     await expect(page.getByTestId("grant-allow-once")).toHaveCount(0);

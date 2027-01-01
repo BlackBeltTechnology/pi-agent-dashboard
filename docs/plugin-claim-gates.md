@@ -94,8 +94,17 @@ Every first-party `session-card-badge` registry claim MUST declare `predicate` o
 
 - STATUS subcard hides when no badge claim passes its gate.
 - Intent-store contributions NOT counted by STATUS gate. Intents never keep subcard alive.
-- Browser badge claim: `shouldRender: "hasRelayTabsForBadge"`. Exported from client entry. True iff relay snapshot has ≥1 tab.
+- Browser relay badge moved to `app-bar-status`: ungated claim, returns `null` at zero tabs. `hasRelayTabsForBadge` removed. See change: add-app-bar-status-slot.
 - `setRelayStatus` calls `bumpSlotClaimsVersion()` only when tab-count presence flips. Count changes within presence do not bump.
+- Machine-wide state barred from `session-card-badge`. Every in-repo claim reviewed in `SESSION_CARD_BADGE_REVIEW` (`packages/client/src/test-support/session-card-badge-review.ts`); test `session-card-badge-review.test.ts` fails on an unreviewed claim or stale row. See change: add-app-bar-status-slot.
+
+## app-bar-status slot (no gate)
+
+- Machine-wide plugin status chips in sidebar app bar. Claim renders `AppBarChip` or `null`.
+- Slot id `app-bar-status`. Multiplicity `many`, tier `react-only`. Props `{ pluginContext }`. No session prop. Predicate input `never`.
+- `predicate` / `shouldRender` REJECTED on `app-bar-status` claim by `manifest-validator.ts` (error names plugin + slot). Gating = component-level only.
+- Consumer `AppBarStatusSlot()` (`slot-consumers.tsx`). Plain fragment; no DOM at zero chips. Mounted once in `App.tsx`.
+- First claimants: browser `BrowserRelayBadge`, OBS `ObsAppBarChip`.
 
 ## shell-headless slot (no gate)
 

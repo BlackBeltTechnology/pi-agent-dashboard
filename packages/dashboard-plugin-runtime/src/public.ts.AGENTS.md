@@ -15,3 +15,5 @@ Adds `useShellToast`, `ShellToast`, `ShellToastInput`, `SettingsHelpTip`, `Setti
 Host API 3.2.0: plugin registration promoted from `./host` — `registerAliasProvider` / `unregisterAliasProvider` + `AliasEntry` / `BrowserAliasProvider` / `ProviderAliasAnswer`; `registerHomeVerbHandler` / `unregisterHomeVerbHandler` + `HomeVerbHandler` / `HomeVerbValidation` / `HomeVerbContext`. See change: extract-roles-from-core (P3).
 
 Host API 3.3.0: `useClientEnvironment` + `ClientEnvironment` (shell environment detection for plugins). See change: add-electron-local-agent-browser.
+
+Host API 3.5.0: `AppBarChip` + its types, core slot `app-bar-status`. See change: add-app-bar-status-slot.

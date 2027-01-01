@@ -4,22 +4,26 @@
  *
  * | GET  /instances            | observe | 30/min  |
  * | GET  /:service/status      | observe | 60/min  | never opens a bridge; live data only when one is open |
+ * | GET  /:service/live        | operate + operate authority | 300/min | opens a no-start bridge; live data or `liveError` |
  * | GET  /:service/screenshot  | operate + operate authority | 300/min |
  * | POST /:service/scene       | operate + operate authority | 30/min  | { sceneName } |
  * | POST /:service/virtualcam  | operate + operate authority | 10/min  | { on } |
  * | POST /:service/record      | operate + operate authority | 10/min  | { on } |
  *
- * Tiers live in `packages/shared/src/route-tiers.ts` (host tier gate). Operate
+ * Tiers are declared in this plugin's manifest (`routeTiers`, host tier gate). Operate
  * authority = `identity.hasOperateAuthority(request)` — the `/api/services`
  * mutation rule, so a trusted-network caller without credentials is refused;
  * an absent seam refuses (fail closed). The authority check runs BEFORE the
  * membership check and before any state read, so an unauthorized request
  * never starts OBS, opens a connection or resolves the password. `:service`
  * must be in `instances.json` AND have a definition (else 404; stale entries
- * pruned). A bridge opens only when the managed state is `healthy`.
+ * pruned). Operate routes ATTACH first: the stored state can be wrong either way
+ * (a hand-started OBS is `stopped`, a quit one may still read `healthy`), and the
+ * bridge never starts OBS. Only a failed request reads the state.
  * Rate limits: encapsulated `@fastify/rate-limit` (`global: false`, route-level
  * `config.rateLimit`) WITHOUT a loopback allowList — loopback is limited too.
- * Errors are lowercase machine codes. See change: add-obs-studio-plugin.
+ * Errors are lowercase machine codes. See changes: add-obs-studio-plugin,
+ * add-app-bar-status-slot (D5).
  */
 import type { PluginNetworkGuard } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import rateLimit from "@fastify/rate-limit";
@@ -58,6 +62,9 @@ const STATUS_FOR: Record<string, number> = {
   "obs-unavailable": 502,
 };
 
+/** OBS itself refused the request, so it runs: no state read needed. */
+const OBS_ANSWERED = new Set(["not-found", "usage", "unsupported-request"]);
+
 function sendBridgeError(reply: FastifyReply, e: unknown) {
   const code = e instanceof BridgeError ? e.code : "failed";
   const safe = /^[a-z][a-z-]{0,40}$/.test(code) ? code : "failed";
@@ -66,12 +73,38 @@ function sendBridgeError(reply: FastifyReply, e: unknown) {
   return reply.code(STATUS_FOR[safe] ?? 502).send(body);
 }
 
+type Attached = { ok: true; result: unknown } | { ok: false; state: ServiceState; error?: unknown };
+
+/**
+ * Attach to a running OBS and send one op. On a failure the service state is re-read: not running
+ * closes the bridge (`error` absent), otherwise `error` is the bridge / OBS failure.
+ */
+async function attach(
+  { bridges, states }: Pick<ObsRouteDeps, "bridges" | "states">,
+  id: string,
+  def: { ws?: string },
+  op: string,
+  args?: Record<string, unknown>,
+): Promise<Attached> {
+  if (!def.ws) return { ok: false, state: await states.read(id) };
+  try {
+    return { ok: true, result: await bridges.request(id, def.ws, op, args) };
+  } catch (error) {
+    if (error instanceof BridgeError && OBS_ANSWERED.has(error.code)) return { ok: false, state: { id, state: "healthy" }, error };
+    states.invalidate(id);
+    const state = await states.read(id);
+    if (state.state === "healthy" || state.state === "idle") return { ok: false, state, error };
+    void bridges.dispose(id);
+    return { ok: false, state };
+  }
+}
+
 export async function mountObsRoutes(fastify: FastifyInstance, deps: ObsRouteDeps): Promise<void> {
   const { bridges, states } = deps;
 
   const lookup = (id: string) => (deps.instances().includes(id) ? deps.definition(id) : undefined);
 
-  const statusBody = async (id: string, def: { mode: string }, s: ServiceState) => {
+  const statusBody = (id: string, def: { mode: string }, s: ServiceState) => {
     const body: Record<string, unknown> = {
       id,
       mode: def.mode,
@@ -104,21 +137,14 @@ export async function mountObsRoutes(fastify: FastifyInstance, deps: ObsRouteDep
       return { id, def };
     };
 
-    /** State must be `healthy` before a bridge opens; otherwise the state is returned. */
+    /** One screenshot / control op; a service that does not run answers 409 with its state. */
     const withBridge = async (request: FastifyRequest, reply: FastifyReply, op: string, args: Record<string, unknown>) => {
       const hit = authorize(request, reply);
       if (!hit) return reply;
-      const s = await states.read(hit.id);
-      if (s.state !== "healthy" || !hit.def.ws) {
-        return reply.code(409).send({ error: "not-healthy", ...(await statusBody(hit.id, hit.def, s)) });
-      }
-      try {
-        const result = await bridges.request(hit.id, hit.def.ws, op, args);
-        return reply.send({ ok: true, result });
-      } catch (e) {
-        if (e instanceof BridgeError && e.code === "obs-timeout") states.invalidate(hit.id);
-        return sendBridgeError(reply, e);
-      }
+      const r = await attach(deps, hit.id, hit.def, op, args);
+      if (r.ok) return reply.send({ ok: true, result: r.result });
+      if (r.error) return sendBridgeError(reply, r.error);
+      return reply.code(409).send({ error: "not-healthy", ...statusBody(hit.id, hit.def, r.state) });
     };
 
     const guarded = (max: number) => ({ preHandler: deps.networkGuard, config: limit(max) });
@@ -128,7 +154,7 @@ export async function mountObsRoutes(fastify: FastifyInstance, deps: ObsRouteDep
       for (const id of deps.instances()) {
         const def = deps.definition(id);
         if (!def) continue;
-        instances.push(await statusBody(id, def, await states.read(id)));
+        instances.push(statusBody(id, def, await states.read(id)));
       }
       return { instances };
     });
@@ -139,7 +165,7 @@ export async function mountObsRoutes(fastify: FastifyInstance, deps: ObsRouteDep
       const def = lookup(id);
       if (!def) return reply.code(404).send({ error: "not-found" });
       const s = await states.read(id);
-      const body = await statusBody(id, def, s);
+      const body = statusBody(id, def, s);
       // Observe tier: never open a bridge. Live OBS data only rides an already-open one.
       if (bridges.isOpen(id) && def.ws) {
         try {
@@ -148,6 +174,17 @@ export async function mountObsRoutes(fastify: FastifyInstance, deps: ObsRouteDep
           body.liveError = e instanceof BridgeError ? e.code : "failed";
         }
       }
+      return body;
+    });
+
+    // Polled by every visible operator tab (12/min per instance); the limit is per client address.
+    scope.get(`${PREFIX}/:service/live`, { ...guarded(300), schema: { params: SERVICE_PARAM } }, async (request, reply) => {
+      const hit = authorize(request, reply);
+      if (!hit) return reply;
+      const r = await attach(deps, hit.id, hit.def, "status");
+      if (r.ok) return { ...statusBody(hit.id, hit.def, { id: hit.id, state: "healthy" }), live: r.result };
+      const body = statusBody(hit.id, hit.def, r.state);
+      if (r.error) body.liveError = r.error instanceof BridgeError ? r.error.code : "failed";
       return body;
     });
 

@@ -18,6 +18,8 @@ export {
   type AliasResolution,
   /** @deprecated Import `AnchoredPopoverSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   AnchoredPopoverSlot,
+  /** @deprecated Import `AppBarStatusSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  AppBarStatusSlot,
   aliasScope,
   aliasTabVisible,
   /** @deprecated Import `applyPluginConfigUpdate` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -132,6 +134,10 @@ export {
   getPromptComponentInfo,
   /** @deprecated Import `getSlotClaimsVersion` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   getSlotClaimsVersion,
+  /** @deprecated Import `HEADER_ICON_BTN` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  HEADER_ICON_BTN,
+  /** @deprecated Import `HEADER_ICON_SIZE` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  HEADER_ICON_SIZE,
   hasAliasProvider,
   /** @deprecated Import `IntentActionSender` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   type IntentActionSender,

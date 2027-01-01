@@ -84,6 +84,9 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)
 - Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init
 - Blender craft skills: eight agent-run Blender skills for modelling from specs or photos, materials, lighting, cameras, humans and animation
+- Browser relay tab count is one chip in the app bar; its menu opens relay tabs in the selected session, or the last opened one when no session is selected
+- OBS Studio chip in the app bar shows recording, virtual camera or not running at a glance; its popover switches scene, toggles recording and virtual camera, and opens the OBS panel
+- OBS Studio group in the chat Context lane with record and virtual camera toggles
 
 ## OpenSpec workflow
 
