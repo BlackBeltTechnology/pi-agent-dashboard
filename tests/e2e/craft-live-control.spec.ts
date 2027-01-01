@@ -190,8 +190,6 @@ async function sessionIdOf(card: Locator): Promise<string> {
 async function openInPane(page: Page, sid: string, rel: string): Promise<void> {
   await page.goto(`/session/${sid}/editor?file=${encodeURIComponent(rel)}`);
   const pane = page.getByTestId("split-editor-pane").first();
-  // The deep link selects the file but, on a fresh browser context, can leave the view on Chat: open the pane.
-  if (!(await pane.isVisible({ timeout: 6_000 }).catch(() => false))) await page.getByRole("button", { name: "Editor" }).first().click();
   await expect(pane).toBeVisible({ timeout: 20_000 });
   // Likewise the `?file=` target may not open a tab on its own: pick it from the file tree.
   const tab = page.getByTestId("editor-tab").filter({ hasText: rel }).first();

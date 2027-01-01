@@ -1368,6 +1368,7 @@ export const zhCNCatalog: Record<string, string> = {
   "worktree.andRemoveWorktree": "并移除 worktree",
   "worktree.areUsingThisWorktree": "正在使用此 worktree：",
   "worktree.closeWorktree": "关闭 worktree",
+  "worktree.folderMissingUsePrune": "此文件夹已不存在。请关闭此对话框，并使用清理过期注册将其从列表中移除。",
   "worktree.createANewWorktree": "创建新的 worktree",
   "worktree.createInANewWorktreeOs": "在新的 worktree 中创建（os/<name>）",
   "worktree.existingWorktreesOfThisRepo": "此仓库的现有 worktree",

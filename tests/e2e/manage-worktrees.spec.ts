@@ -225,7 +225,7 @@ test("removing a worktree with active sessions runs the same escalation flow", a
 });
 
 // test-plan #X5 — TOCTOU: the directory vanishes between fetch and click.
-test("a directory deleted out-of-band reads as already gone, never a raw 400", async ({ page }) => {
+test("a directory deleted out-of-band is named as gone and turns into a prune row, never a raw 400", async ({ page }) => {
   const path = await createWorktree(page, "e2e-toctou");
   const dialog = await openManageDialog(page);
   const row = dialog.locator(`[data-testid="worktree-row-${encodeURIComponent(path)}"]`);
@@ -239,12 +239,14 @@ test("a directory deleted out-of-band reads as already gone, never a raw 400", a
   await expect(close).toBeVisible();
   await close.getByRole("button", { name: /remove|close worktree/i }).last().click();
 
-  // The server 400s `cwd_invalid` (validateCwd rejects a nonexistent path
-  // before git runs). "Already gone" means the confirm dialog DISMISSES and no
-  // raw 400 surfaces — it must not become a dead end.
-  await expect(close).toHaveCount(0, { timeout: 15_000 });
+  // A vanished folder is refused as `cwd_unknown`, so the dialog stays open with
+  // an error (spec: worktree-lifecycle, "Sessionless worktree vanished before
+  // confirm"). The error names the cause and the way out — no dead end.
+  await expect(close.getByTestId("close-error")).toContainText("no longer exists", { timeout: 15_000 });
+  await close.getByTestId("close-cancel").click();
+  await expect(close).toHaveCount(0);
   await expect(dialog).not.toContainText("400");
-  await expect(dialog).not.toContainText("cwd_invalid");
+  await expect(dialog).not.toContainText("cwd_unknown");
 
   // Per design D8 the registration still exists, so the row does NOT vanish —
   // it converts to a prune candidate: the `✕` is replaced by a prune

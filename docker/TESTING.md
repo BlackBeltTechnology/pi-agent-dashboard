@@ -34,7 +34,7 @@ A test instance cannot touch the host dashboard across any collision vector:
 |---|---|---|---|
 | home-lock | holds `~/.pi/dashboard` lock | own `$HOME=/home/pi` | container filesystem |
 | `~/.pi` state | persists | wiped every run | `pi-state` → tmpfs |
-| HTTP port | 8000 | dynamic 18000–18999 | hash-derived + probed, published port remap |
+| HTTP port | 8000 | dynamic 18000–18599 | hash-derived + probed, published port remap |
 | pi gateway port | 9999 | dynamic 19000–19999 (loopback only) | port remap + `PI_GATEWAY_BIND=127.0.0.1` |
 | mDNS advertise/browse | on | off | `PI_DASHBOARD_NO_MDNS=1` |
 | LAN multicast | — | none | default bridge network (NAT) |
@@ -49,7 +49,7 @@ Each derives a stable, free port pair and a unique compose project name from a
 hash of `HOST_CWD` (`$PWD`). See change: parallelize-test-harness.
 
 - **Ports** — `cksum(HOST_CWD)` picks a base offset inside a fixed window
-  (dashboard `18000–18999`, gateway `19000–19999`), then probes for a free port,
+  (dashboard `18000–18599`, gateway `19000–19999`), then probes for a free port,
   wrapping at the window edge. Same worktree → same ports across restarts.
 - **Project name** — `pi-dash-test-<hash>`, a pure function of `HOST_CWD`, passed
   as `docker compose -p`. Distinct project → distinct containers/network/volume,
