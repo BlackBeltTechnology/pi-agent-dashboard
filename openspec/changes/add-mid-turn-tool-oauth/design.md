@@ -1,170 +1,163 @@
-# Design — mid-turn tool OAuth in ChatView
+# Design
 
-> Exploration-stage design. Records the reasoning, the end-to-end trace, and the verified
-> rclone spike. Not yet a committed build.
+## Context
 
-## The two OAuth patterns already in the tree
+See proposal.md for motivation. Constraints:
 
-The dashboard already implements the loopback-catch idea twice:
+- Every tool stores its login on the computer where it runs. Sessions can run on another computer or in a container, so the login runs in the session's bridge, not in the dashboard server.
+- The bridge has no pseudo-terminal: `node-pty` is a dependency of the server only (`packages/server/package.json:112`).
+- The `prompt_*` road persists and replays questions. The sudo prompt avoids it for that reason with its own in-memory relay: one pending slot per session, control-tier browsers only, replay on reconnect, immediate refusal when nobody can answer (`packages/server/src/sudo-credential/relay.ts`).
 
-```
-PATTERN A — dashboard-login OAuth (auth.ts / auth-plugin.ts)
-  redirect_uri = getTunnelUrl() ?? http://localhost:PORT  → /auth/callback/:provider
-  Served by the DASHBOARD server → reachable THROUGH the tunnel. Works remotely.
+### What the session logs show
 
-PATTERN B — LLM-provider OAuth (oauth-callback-server.ts)
-  startCallbackServer({ port, path, onCode })  redirect = http://localhost:PORT/callback
-  Opens the SYSTEM browser on the server host, catches code, exchanges, saves, shuts down.
-  Trivial locally; breaks through a tunnel (loopback resolves on the wrong machine).
-```
+Scan of 5,430 session files, 2027-01-01. "Login runs" are commands agents started; "blocked" are outputs saying the tool is not signed in, which can include text that only quotes such a message.
 
-> **Note (change `delegate-provider-oauth-to-pi-ai`):** `oauth-callback-server.ts` is DELETED.
-> PATTERN B reference now lives in git history only. Replacement pointer:
-> `packages/server/src/auth/provider-auth-adapter.ts` — dashboard delegates provider OAuth to
-> pi-ai's own `login()`; the client supplies an `AuthInteraction`, pi-ai owns the loopback listener.
+| Tool | Login runs (sessions) | Blocked (sessions) | Last seen |
+|---|---|---|---|
+| `gcloud` | 28 (18), plus 3 (2) for application default credentials | up to 44 | 2027-01-01 |
+| `gh` | 5 (4), all `gh auth refresh` for more access | 7 | 2026-12-27 |
+| `npm` | 2 (1) | 14, mostly publish approvals | 2026-12-27 |
+| `rclone` | 7 (about 5) | 1 | 2026-10-19 |
+| `wrangler` | 1 (1) | 0 | 2026-07-10 |
 
-The rclone case is Pattern B in spirit. The remote wrinkle is the core tension, resolved by
-scope decision #1 (auth is local-only).
+Seen but a different kind of login: `zrok enable` and `hf` (typed token), `docker login` (password on stdin), `coderabbit` and `claude` (status checks only). Never seen: `aws`, `az`, `vercel`, `netlify`, `firebase`, `supabase`.
 
-## Why loopback breaks remotely (and why #1 dissolves it)
+### Spike (macOS, empty config folders, no terminal; `open` and `xdg-open` replaced by stand-ins that record each call)
 
-```
-LOCAL: browser + tool share the box → 127.0.0.1:PORT catches the redirect        ✔
-REMOTE: tool on server, browser on phone → 127.0.0.1:PORT resolves on the PHONE  ✘
-```
+| Tool | Result |
+|---|---|
+| `gh` 2.108.0 `auth login --web --skip-ssh-key --clipboard=false` | Code and link on stderr, then waits. Opens nothing. Refuses when `GH_TOKEN` is set. `auth status --json hosts` exits 0 when signed out: read the JSON |
+| `npm` 11.20.0 `login --auth-type=web` | Prints a `www.npmjs.com/login` link, then waits. Opens nothing |
+| `gcloud` `auth login --no-launch-browser` | Prints a link and waits for a code on stdin. With stdin closed it crashes; a refused code ends it with exit 1, so every retry needs a new link. `application-default login` behaves the same |
+| `rclone` 1.76.1, Dropbox, `config_is_local=true config_auth_no_browser=true --non-interactive` | Opens nothing. Prints `http://127.0.0.1:53682/auth?state=…`, which redirects to the provider. **A request with a wrong state ends rclone** |
+| `rclone config update <existing remote>` with the arguments of D6 | Works the same for Dropbox, Google Drive and OneDrive remotes: no extra question, opens nothing, `/auth` redirects to the provider |
+| `wrangler` 4.177.0 `login --browser=false` | Prints a `dash.cloudflare.com` link with a `state` and the redirect `http://localhost:8976/oauth/callback`, and listens on `[::1]:8976` only. An answer without the right `state` is refused with 400 |
+| `npm publish` with two-factor approval | npm throws instead of waiting when stdin or stdout is not a terminal (`lib/utils/auth.js`), and the link in the error is masked with `***` |
 
-Providers split on redirect policy: *loopback-any-port* (installed-app; can't tunnel) vs
-*exact pre-registered URI* (can tunnel only with a STABLE host — random zrok hostnames can
-never be pre-registered). So "dynamic host redirect" cuts against a remote flow. Scope
-decision #1 (persist locally, use remotely) sidesteps all of it: the ceremony is a one-time
-local act, gated by the existing `system-open-capability` + remote-access pattern.
+Not tested: any completed login, expiry, `gh auth refresh` in an empty folder, Box remotes, Windows, Linux. `rclone config reconnect` is not used: in the logs it asked extra questions and failed on end of input.
 
-> **Correction (refined after the gh/gcloud spike):** "local-only ceremony" holds **only for
-> the loopback challenge kind**. Device-code and OOB paste-back kinds have no loopback to
-> resolve on the wrong machine, so they authenticate fine from a *remote* ChatView. See the
-> three-kind taxonomy below — it partially reverses the blanket "auth is local-only" claim.
+rclone's shared Google client is being retired ("will stop working during 2026"), so Google Drive works only for a remote that has its own client; only existing remotes are renewed.
 
-## Courier vs owner (the credential-ownership axis)
+## Goals / Non-Goals
 
-```
-              Does the external tool own its OAuth app + credential store?
-   YES → COURIER (rclone, gh, aws sso)          NO → OWNER (generic HTTP connector)
-   catch listener : the TOOL's own :53682       catch listener : dashboard startCallbackServer
-   credential     : the TOOL's own config        credential     : connector-auth.json vault
-   dashboard job  : detect blocking auth-URL,     dashboard job  : full Pattern-B flow,
-                    surface card, open browser                     exchange, persist, refresh, inject
-```
+**Goals:** one tool and one card for every supported login, from any browser; adding a tool means one entry, not new UI.
 
-Courier is **local-only for the catch by construction** — the dashboard does not own the
-listener socket, so it cannot inject a tunnel-caught code into the tool. Given #1 that is
-fine. Owner mode *could* catch remotely with a stable registered redirect, but #1 makes both
-modes settle on the same local-ceremony substrate.
+**Non-Goals:** see proposal.md.
 
-## End-to-end trace — "connect my Google Drive via rclone" (courier)
+## Decisions
 
-```
- HOP 1  wrapper tool invoked                                              glue
- HOP 2  rclone config create gdrive drive --auth-no-open-browser
-        → rclone mints Google authorize URL (its OWN client_id),
-          starts its OWN loopback :53682, prints URL, BLOCKS              rclone owns it
- HOP 3  wrapper detects the auth-URL from rclone (structured)             NOVEL  ← only new code
- HOP 4  wrapper → ask_user → PromptBus → prompt_request → ChatView card   ships
- HOP 5  click → server openBrowser(url) on SERVER host,
-        gated by system-open-capability + remote-access check            ships
-        (remote user instead: "open the dashboard on <host>")
- HOP 6  Google → 127.0.0.1:53682?code=… → rclone's OWN listener catches,
-        exchanges, writes rclone.conf                                    rclone owns it
- HOP 7  rclone exits 0 → wrapper resolves the card → "Connected"         glue
- HOP 8  token persisted in rclone.conf; remote USE = read local config   ships (#1 + #3)
-```
+### D1. Fixed list of tools, one entry each (durable)
 
-Result: **the sole novel surface is HOP 3.** HOP 3 also *disappears* in the degenerate case
-where the dashboard runs on the user's own desktop and rclone opens its own browser — at the
-cost of a browser popping up outside ChatView. Routing the ceremony *through ChatView* is
-what makes HOP 3 worth building.
+`cli_sign_in({ tool, … })` accepts only `gh`, `gcloud`, `gcloud-adc`, `npm`, `rclone`, `wrangler`. An entry holds: the signed-in check, the argument array, the kind of step, how to find link and code, the allowed hosts, and how to read the account afterwards. Three extra arguments, each checked against a closed rule, never free text on the card:
 
-## Courier is a family — three challenge kinds (verified: gh, gcloud, rclone)
+- `scopes` for `gh`: only `workflow`, `gist`, `project`, `read:project`, `read:org`, `write:org`, `admin:org`, `read:packages`, `write:packages`, `delete:packages`, `delete_repo`. The client has the description of each. The check knows that GitHub folds narrower access into broader (`admin:org` covers `write:org` and `read:org`, `project` covers `read:project`, `write:packages` covers `read:packages`).
+- `account` for `gcloud`: an email address. Without it, any working login counts as signed in; with it, only that account does. Values starting with `-` are refused, here and for `remote`, so that none can be read as an option.
+- `remote` for `rclone`: an existing remote whose type is `dropbox`, `onedrive`, `box` or `drive`.
 
-Courier is not one flow. Every courier tool owns its own credential store, but the *kind* of
-challenge it raises decides the topology and the ChatView card shape:
+**Threat covered:** text from a file or page that talks the agent into calling the tool, and files in the project folder. **Not covered:** an agent that already runs arbitrary commands as the user; it could change the user's own config or programs without this tool.
+**Rejected.** *Any command the agent passes:* it could put a phishing link in a trusted card. *Watching all shell output for login links:* same risk, and it parses everything.
 
-```
- (1) LOOPBACK url   tool runs its OWN 127.0.0.1 listener; browser→consent→loopback redirect
-     rclone (default), gcloud (default)          → LOCAL-ONLY
- (2) DEVICE code    tool prints {verification URL + short user-code}, POLLS provider itself
-     gh (default), aws sso, az                    → REMOTE-OK  (no loopback)
- (3) OOB paste-back tool prints a long URL; a browser-machine yields a code you paste back
-     gcloud --no-browser/--remote-bootstrap,
-     rclone authorize (2nd machine)               → REMOTE-OK  (manual copy)
-```
+### D2. A sign-in is a series of steps
 
-| Tool | Creds store | Default kind | Remote-capable path | Detection signal |
-|---|---|---|---|---|
-| rclone | rclone.conf | loopback `url` | none (only `authorize` paste) | **structured** (`--non-interactive` State) |
-| gcloud | ~/.config/gcloud | loopback `url` | `--no-browser` / `--remote-bootstrap` → paste | prose |
-| gh | hosts.yml | **device** (or `--web` loopback) | device is remote-OK by default | prose (`one-time OAuth device code`) |
-| aws sso | ~/.aws/sso/cache | device *(spike inconclusive)* | device remote-OK | prose |
+Kinds: `code`, `link`, `pasted code`, `pasted address`. Every tool in the logs fits one of them. A sign-in shows one step at a time; each has a number. A refused code ends gcloud, so the bridge starts it again and sends the next step with a new link and the error. A wrong address keeps the tool running and sends the next step with the same link and the error. When an `account` was named, the text also says that another account may have been used, because gcloud ends the same way for both. All steps share the one 15 min limit.
 
-**Strategy:** when a tool offers a choice, prefer the remote-capable kind (gh → device not
-`--web`; gcloud → `--no-browser` for remote, loopback for local; rclone → loopback only, so
-local-only with the 2nd-machine paste as its escape hatch).
+### D3. Pasted address instead of a tunnel
 
-## The novel primitive — AuthChallengeDetector
+`rclone` and `wrangler` listen on their own computer, so a remote browser ends on a page that does not load. Its address holds everything the tool needs. The field is always offered after the page was opened; nothing tries to detect where the browser runs. On the session's own computer the tool simply finishes first.
 
-```
-interface AuthChallengeDetector {
-  launch()    // spawn the tool in its most-structured headless auth mode + right flag
-  detect()    // → {kind:"url",    url}                        (loopback, local-only)
-              //   {kind:"device", verificationUrl, userCode}  (device, remote-OK)
-              //   {kind:"paste",  url}  then accept a code     (OOB, remote-OK)
-              //   {kind:"done"} | {kind:"none"}
-  complete()  // resolve when the tool's own listener/poll/exit signals success
-}
-```
+`checkPastedAddress()` accepts the address only when it is `http`, has no user info, its host is `localhost`, `127.0.0.1` or `[::1]`, its port and path equal the tool's redirect address, and its `state` equals the one in the link that was shown. Then the bridge makes one GET, connecting only to the literal `127.0.0.1` or `::1` (wrangler listens on `::1` only), with the port and path of the redirect address and never following a redirect. The check comes first because a wrong state ends rclone.
 
-Each `kind` renders a different ChatView card: `url` → "Open in browser"; `device` → show the
-CODE prominently + "enter it at <url>"; `paste` → url + a paste field. Detection is
-**per-tool adapters** (launch flag + kind + a regex to pull url/code + completion = process
-exit), NOT one universal parser: rclone's `--non-interactive` structured State is the
-pleasant exception; gh/gcloud/aws emit prose. Owner-mode connectors (no such tool) fall
-through to `startCallbackServer` instead.
+rclone's own link points to its local `/auth`, which a remote browser cannot open. The bridge requests it under the same rules (loopback literal, port 53682, path `/auth`, no redirect followed) and shows the `Location` it answers with, if D5 allows it.
+**Rejected.** *Rewriting the redirect to a public address:* providers accept only the registered one. *`rclone authorize` on a second computer:* needs rclone there and passes a token through the chat.
 
-## Verified spike — rclone `--non-interactive` (rclone v1.74.3, macOS)
+### D4. Own message road, not `prompt_*`
 
-`rclone config create --help` confirms the structured protocol; the OAuth step is a
-first-class **State**, not prose:
+A pasted code or address must not be persisted, and `prompt_dismiss` cannot carry an outcome: the client shows every closed prompt as "Answered in terminal". Messages, all with a request id:
 
-```json
-  "State": "*oauth-islocal,teamdrive,,"
-```
+| Message | From → to | Purpose |
+|---|---|---|
+| `cli_sign_in_open` | bridge → server → browsers | Can anybody answer? Tool, rclone remote type, computer name. Sent before any login starts |
+| `cli_sign_in_able` | browser → server | Sent by every client that knows the card, without asking the user |
+| `cli_sign_in_ready` / `_refused` | server → bridge | `_ready` after the first `_able`; `_refused` when none comes within 2 s, which the agent sees as `unanswerable` |
+| `cli_sign_in_step` | bridge → server → browsers | Step number, kind, link, code, access ids, error id, end time |
+| `cli_sign_in_response` | browser → server → bridge | Step number and the pasted value; the first answer to a step wins, others for that step are dropped. If it cannot be handed to the bridge, the step opens again and the browser says it was not sent |
+| `cli_sign_in_cancel` | browser → bridge | Ends the sign-in |
+| `cli_sign_in_settled` | bridge → server → browsers | Outcome and account |
 
-- `--non-interactive` → returns a JSON blob per question instead of prompting.
-- Drive it forward with `rclone config update <name> --continue --state "…" --result "…"`.
-- Detector keys off `State` beginning with `*oauth` — no fragile regex on prose.
-- `rclone authorize --auth-no-open-browser` is the confirmed knob to stop rclone opening its
-  own browser, so the dashboard's `openBrowser` owns HOP 5.
+- The server keeps the `open` data and the current step per session, in memory, for browsers that connect later; after the end it keeps the outcome for 15 min, so a phone that wakes up late still sees it. Pasted values are forwarded inside one call and never kept.
+- **The audience is checked once, before the login starts.** A later step is never refused for lack of a browser.
+- After a lost connection the bridge sends `open` marked as resumed, then the current step. The server then checks trust only and opens the step for answers again; the bridge ignores a second answer to a step it has already used. A sign-in that ended meanwhile sends `_settled` after the reconnect. When the bridge stays away for 60 s, the server ends the card as failed itself.
+- Same audience and bridge-trust rules as the sudo relay, checked at `open` and again before a pasted value is forwarded: control tier, and a remote bridge only when it is trusted. An untrusted one gets `_refused`.
+- The server checks every link against D5 again before it reaches a browser; the table lives in `packages/shared`.
+- The server advertises a `cli-sign-in` feature on `dashboard_identity`; without it the tool answers `unanswerable` and sends nothing. An older client never sends `_able`.
+- All `cli_sign_in_*` frames are exempt from the client's reconnect outbox (`packages/client/src/hooks/useWebSocket.ts:69`), use the bridge's immediate lane (`packages/extension/src/connection.ts:447`) and are listed in the session-owner table (`packages/server/src/identity/ws-message-scope.ts`) and, as `control`, in the tier table (`packages/shared/src/ws-message-tiers.ts`).
 
-This closes the one open fact. The exact continue-loop past the first `*oauth-…` state is a
-build-time detail, not a feasibility risk.
+### D5. Links only to the tool's own provider
 
-## Payoff — courier is *easier* than owner for cloud providers
+| Tool | Allowed links |
+|---|---|
+| `gh` | exactly `https://github.com/login/device` |
+| `gcloud`, `gcloud-adc` | `accounts.google.com` |
+| `npm` | `www.npmjs.com` |
+| `wrangler` | `dash.cloudflare.com` |
+| `rclone` | the host of the remote's type: `www.dropbox.com`, `login.microsoftonline.com`, `account.box.com` or `accounts.google.com` |
 
-rclone ships its own registered Google OAuth client. Courier mode therefore needs **no**
-Google Cloud console app, **no** owned redirect URI, **no** tunnel-hostname registration.
-rclone already solved "who owns the OAuth app + the registered loopback redirect." Owner mode
-only earns its keep for generic HTTP APIs where no rclone-like tool exists.
+https only, default port, no user info. Anything else ends with `unexpected_output`. The tool's raw text is never shown, returned or logged; `rclone` prints the token it got.
 
-## Rejected alternatives
+A genuine host is not enough for npm: the registry supplies both the link and the address npm polls for the token, so a hostile registry could pass on a link of its own pending login. Therefore npm runs with `--registry=https://registry.npmjs.org/`. All logins run in a new empty folder, so no project file is read. Removed from the environment: `NODE_OPTIONS`, `npm_config_*` except `npm_config_userconfig`, `GH_HOST`, `BROWSER`, `GH_BROWSER`, `CLOUDFLARE_*`, `WRANGLER_*`, `CLOUDSDK_*` except `CLOUDSDK_CONFIG`, `CLOUDSDK_ACTIVE_CONFIG_NAME`, `CLOUDSDK_PYTHON*` and `CLOUDSDK_PROXY_*`, and `RCLONE_*` except `RCLONE_CONFIG`, `RCLONE_CONFIG_PASS` and `RCLONE_PASSWORD_COMMAND`. rclone also gets `--ask-password=false`, so a locked config fails instead of waiting. What stays says where the user's login is kept or how the program starts; the session's next command must find the same login. A kept path inside the session's project is removed too.
 
-- **Unify courier + owner under one adapter interface** — over-engineering; the trace showed
-  they share only the card + open-browser primitives, not a credential model.
-- **Tunnel the OAuth redirect for remote auth** — needs a stable pre-registered public host;
-  random zrok hostnames make it unworkable, and #1 makes it unnecessary.
-- **`rclone rcd` daemon + `rc config/create`** — richest, but daemon lifecycle is overkill
-  for a one-shot config; `--non-interactive` gives structure without a daemon.
+Programs are found through the shared tool registry with its login-shell lookup (`packages/shared/src/platform/binary-lookup.ts:146`), on a `PATH` without `node_modules/.bin` entries and without folders inside the session's project; the login gets the same `PATH`. `wrangler` falls back to `npx --yes wrangler@4` with the same pinned registry; without `npx` the outcome is `tool_missing`.
 
-## Open items before build
+### D6. Check first, one at a time
 
-1. Green-light to leave exploration and write `tasks.md` + `specs/` deltas.
-2. Which tools ship a courier detector at MVP (rclone first; gh / aws sso as seam-provers?).
-3. Whether owner-mode lands here or inside `add-connector-layer` Phase 2 (avoid duplication).
+- A working login returns `already_signed_in`, except when `gh` is asked for access it lacks or `gcloud` for an account that has none. A token in the environment returns `token_in_environment`, and so does `GOOGLE_APPLICATION_CREDENTIALS` for `gcloud-adc`, because Google's libraries would ignore the new login; a missing program returns `tool_missing`. Checks that print a token (`gcloud auth application-default print-access-token`) use the exit code only.
+- One sign-in per session, and one per tool and computer. Bridges are separate processes, so the second rule uses a record `~/.pi/dashboard/cli-sign-in/<tool>.json`, read and written only under a short `proper-lockfile` lock (already used in `packages/shared`), with the bridge's process id, start time and a random instance id, the login's process id and start time, and the temporary gcloud configuration's name. It holds no secret. A record is taken over when its process is gone, or is this process under an older instance id (a reload). Taking over stops the recorded login and deletes the recorded gcloud configuration, no other. The login is stopped only when its start time matches (`probeProcessStart`, `verifyAndKillWindows`, `packages/shared/src/platform/process.ts:643,688`); when that cannot be read it is left alone.
+- Limits: 15 s to the first step (60 s for `npx`), 15 min in total.
+- Success means exit 0 **and** the entry's check passes. The account is named when the tool knows it; application default credentials do not say whose they are, so that result names only the computer; for rclone it is the remote's name, and its config is never read for more.
+- **`gcloud`:** `--no-activate` does not say who signed in, so `gcloud auth login [account] --force --no-launch-browser` runs under a temporary configuration `pi-cli-signin-<random>` created with `--no-activate`, as `add-gcloud-accounts` D1 does with its own prefix. The account is read from it, then it is deleted. The active configuration stays as it is; only when it has no account does `gcloud config set account` write the new one into it. It never points to the temporary one.
+- **`gh`:** `gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key --clipboard=false`, or for more access `gh auth refresh --hostname github.com --scopes <list> --clipboard=false`.
+- **`gcloud-adc`** replaces the one shared login that Google's libraries and pi's Vertex AI setup use. The card says so before the user approves. The user decided on 2027-01-01 to keep it on these terms.
+- **`rclone`:** `rclone config update <remote> config_refresh_token=true config_is_local=true config_auth_no_browser=true --non-interactive`.
+
+### D7. A login never outlives its sign-in
+
+Each login is started as the leader of its own process group; `killProcessGroup` (`packages/shared/src/platform/process.ts:343`) works only then. It is stopped, and the stop awaited, on cancel, abort, the time limit, unexpected output, session shutdown and bridge reload. On shutdown and reload it gets 500 ms before the hard kill, because a stopped session is itself killed after 2 s (`packages/server/src/spawn-process/headless-pid-registry.ts:514`).
+
+- **Server connection lost:** the login waits 60 s for it to come back, then stops. After a reconnect the bridge sends `open` and the current step again.
+- **Last browser gone:** the login keeps waiting until its time limit. On a phone, switching to GitHub suspends the dashboard's page; stopping then would break the main use. (durable)
+- **Bridge killed hard:** the login can survive until the next sign-in with that tool takes over its record and stops it. Accepted.
+
+### D8. Who can answer, and what the card says
+
+The card names the computer, the service and any extra access, because whoever approves decides which account the agent gets. Rules and states: `mockups/ui-plan.md`.
+
+## Seams under test
+
+- `runCliSignIn(entry, io)` (new; the only place that starts a login), driven by one fake program that plays all five tools: parsing, limits, cancel, clean-up. Misses wording changes in the real tools.
+- `checkPastedAddress()` (new, pure): table of good and hostile addresses. Misses the tool's own handling.
+- The server relay (new): audience, trust, link check, one answer per step, later browsers, nothing stored. Misses rendering.
+- The card component with every kind and state. Misses real provider pages.
+- The shared link table `isAllowedSignInLink()` (new, pure), used by bridge and server. Misses a provider's own redirects.
+- The client's send function and the message tier and owner tables (existing). Miss the relay's own checks.
+- Browser E2E on the docker harness with the fake program. Misses real providers.
+
+## Risks / Trade-offs
+
+- [`npx` downloads wrangler] → pinned major version and registry; the same as agents do today.
+- [A tool changes its wording] → match only link and code; otherwise `unexpected_output`. Each entry has its own fixture.
+- [Pasting an address is unfamiliar] → the card says the page will not load and why; on the session's own computer the sign-in finishes before anyone needs the field.
+- [Agent asks for too much GitHub access] → the card names it before the user approves.
+- [Someone approves with the wrong account] → the result names it.
+- [A fixed port is taken] → outcome `port_in_use`, no retry on another port, since providers accept only the registered one.
+- [A hard-killed bridge leaves a login running] → D7; it holds no dashboard secret and ends at the provider's own limit or at the next sign-in.
+- [Two sign-ins for one tool, here and in `add-gcloud-accounts`] → each uses and deletes only its own temporary configuration. They share gcloud's credential store, as two terminals do; the last sign-in of the same account wins.
+- [The page is asleep when the agent asks] → after 2 s the agent gets `unanswerable` and tells the user; it asks again when the user answers. Waiting for a page that may never wake would block the turn.
+- [Chat channels cannot show the card] → `unanswerable`; the agent tells the user what to run.
+
+## Migration Plan
+
+None. Deploy: build the client, restart the server, reload sessions. Roll back to the previous release; logins stay.
+
+## Follow-up
+
+- `npm publish` approvals are the most common npm block in the logs. npm asks only in a real terminal, so this needs a pseudo-terminal in the bridge. The user decided on 2027-01-01 that this gets its own later change.
