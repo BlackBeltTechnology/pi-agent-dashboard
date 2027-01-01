@@ -13,7 +13,7 @@ import { DASHBOARD_PORT } from "../lifecycle.js";
 import { operatorHeaders } from "./bridge-credential.js";
 import { resolveContainer } from "./container-proc.js";
 
-export interface LocalResponse {
+interface LocalResponse {
   status: number;
   body: string;
 }
