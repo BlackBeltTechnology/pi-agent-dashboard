@@ -71,6 +71,8 @@ interface RenderOptions {
 	feed?: boolean;
 	/** Sessions exposed to `useSessionState` (holder display-name resolution). */
 	sessions?: DashboardSession[];
+	/** Selected session id (`useSelectedSessionId`); change it with `setSelected`. */
+	selected?: string;
 	/**
 	 * `useClientEnvironment()` override. Default mirrors the shell's detection:
 	 * `electron` while `window.piDashboard` is installed, else `browser`.
@@ -89,6 +91,8 @@ type ShellConnectionStatus = "connecting" | "connected" | "disconnected" | "offl
 interface RenderResultWithHarness extends RenderResult {
 	/** Re-render the same tree with a new shell connection status. */
 	setConnectionStatus(status: ShellConnectionStatus): void;
+	/** Re-render the same tree with another selected session and, optionally, session list / component. */
+	setSelected(selected: string | undefined, over?: { sessions?: DashboardSession[]; ui?: React.ReactElement }): void;
 	ws: FakeWs;
 	send: ReturnType<typeof vi.fn>;
 }
@@ -99,23 +103,37 @@ export function renderWithPlugin(
 ): RenderResultWithHarness {
 	const ws = options.ws ?? new FakeWs();
 	const send = (options.send ?? vi.fn()) as unknown as ReturnType<typeof vi.fn>;
-	const tree = (connectionStatus: ShellConnectionStatus | undefined) => (
+	const now = { connectionStatus: options.connectionStatus, selected: options.selected, sessions: options.sessions, ui };
+	const tree = () => (
 		<PluginContextProvider
 			ws={ws as unknown as WebSocket}
 			send={send as unknown as (message: unknown) => void}
 			useSessionInteractiveRequests={options.interactiveRequests}
-			connectionStatus={connectionStatus}
-			sessions={options.sessions}
+			connectionStatus={now.connectionStatus}
+			sessions={now.sessions}
+			selectedSessionId={now.selected}
 			useClientEnvironment={() => options.environment ?? detectedEnvironment()}
 		>
 			<CurrentPluginLayer pluginId={options.pluginId ?? "browser"}>
 				{options.feed === false ? null : <BrowserRelayFeed />}
-				{ui}
+				{now.ui}
 			</CurrentPluginLayer>
 		</PluginContextProvider>
 	);
-	const result = render(tree(options.connectionStatus));
-	return { ...result, ws, send, setConnectionStatus: (s) => result.rerender(tree(s)) };
+	const result = render(tree());
+	return {
+		...result,
+		ws,
+		send,
+		setConnectionStatus: (s) => {
+			now.connectionStatus = s;
+			result.rerender(tree());
+		},
+		setSelected: (selected, over = {}) => {
+			Object.assign(now, { selected }, over);
+			result.rerender(tree());
+		},
+	};
 }
 
 /** A minimal session — the tile/badge ignore its fields (the relay is global). */

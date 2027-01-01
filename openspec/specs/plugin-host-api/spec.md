@@ -15,7 +15,7 @@ TBD - created by archiving change decouple-plugins-from-core. Update Purpose aft
 
 ### Requirement: Public surface v1 members
 
-The v1 members of `public.ts` SHALL be: i18n, settings kit, plugin config/send/message hooks, `usePluginLogger`, `usePluginRouter`, session read hooks including `useSessionEvents`, folder-menu hooks, action and route helpers, `bumpSlotClaimsVersion`, `PLUGIN_HOST_API_VERSION`, `satisfiesHostApi`, `SlotPill`, `RoleRef`, `copyText`, `oauthFlowClient`, `lazyClaim`, `useDockSurface` with its input type, the UI primitive registry API, the status pill view (`StatusPillView`, `PILL_STATES`, `PillState`, `StatusGlyphEntry`), and the `SessionEventReducerSlice` / `ToolRowFinalizer` types.
+The v1 members of `public.ts` SHALL be: i18n, settings kit, plugin config/send/message hooks, `usePluginLogger`, `usePluginRouter`, session read hooks including `useSessionEvents`, folder-menu hooks, action and route helpers, `bumpSlotClaimsVersion`, `PLUGIN_HOST_API_VERSION`, `satisfiesHostApi`, `SlotPill`, `RoleRef`, `copyText`, `oauthFlowClient`, `lazyClaim`, `AppBarChip`, `useDockSurface` with its input type, the UI primitive registry API, the status pill view (`StatusPillView`, `PILL_STATES`, `PillState`, `StatusGlyphEntry`), and the `SessionEventReducerSlice` / `ToolRowFinalizer` types.
 
 #### Scenario: Plugin context API members are public
 - **WHEN** a runtime-loaded plugin imports `usePluginLogger`, `usePluginRouter` and `useSessionEvents` from the runtime root
@@ -31,6 +31,10 @@ The v1 members of `public.ts` SHALL be: i18n, settings kit, plugin config/send/m
 
 #### Scenario: Dock surface hook is public
 - **WHEN** a runtime-loaded plugin imports `useDockSurface` from the runtime root
+- **THEN** the import SHALL resolve through the import map, and the name SHALL be recorded in the surface snapshot
+
+#### Scenario: App-bar chip is public
+- **WHEN** a runtime-loaded plugin imports `AppBarChip` from the runtime root
 - **THEN** the import SHALL resolve through the import map, and the name SHALL be recorded in the surface snapshot
 
 ### Requirement: Shell-only names live in `./host`

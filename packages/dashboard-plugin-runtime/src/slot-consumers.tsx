@@ -1105,6 +1105,23 @@ export function ShellHeadlessSlot() {
 }
 
 /**
+ * `app-bar-status` — machine-wide plugin chips in the sidebar app bar. Registry
+ * claims only (intents are scoped to a session or folder; this slot has neither),
+ * ordered by priority then plugin id. Renders no wrapper element, so nothing is
+ * left behind when every claim renders null. See change: add-app-bar-status-slot.
+ */
+export function AppBarStatusSlot() {
+  useSlotClaimsVersion(); // BEFORE the registry-null guard: stable hook order
+  const registry = useSlotRegistryOrNull();
+  if (!registry) return null;
+  return (
+    <>
+      {registry.getClaims("app-bar-status").map((c) => renderClaim(c as Parameters<typeof renderClaim>[0], "app-bar-status", {}))}
+    </>
+  );
+}
+
+/**
  * Returns `true` when at least one `plugin:automation:action-editor` claim targets
  * `actionId`. Lets the dialog decide render/submit paths without mounting the
  * editor. See change: wire-flow-inputs-in-automation.

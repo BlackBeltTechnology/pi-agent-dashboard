@@ -990,7 +990,7 @@ The relative ordering SHALL place `<UiPrimitiveProvider>` OUTSIDE `<PluginContex
 
 ### Requirement: Slot consumers SHALL accept BOTH refs-registry claims AND intent broadcasts
 
-The slot consumer pattern (e.g. `ContentViewSlot`, `SessionCardActionBarSlot`, etc.) SHALL render both static refs-registry claims (`claim.Component` from the generated plugin-registry.tsx, or registered at runtime for an operator-trusted plugin) AND server-broadcast intent contributions from the IntentStore. The two pathways are coextensive. For slots with `multiplicity: "many"`, both are rendered. For `multiplicity: "one-active"` slots, intent broadcasts take precedence over legacy claims when both are present from the same plugin.
+The slot consumer pattern (e.g. `ContentViewSlot`, `SessionCardActionBarSlot`, etc.) SHALL render both static refs-registry claims (`claim.Component` from the generated plugin-registry.tsx, or registered at runtime for an operator-trusted plugin) AND server-broadcast intent contributions from the IntentStore. The two pathways are coextensive. For slots with `multiplicity: "many"`, both are rendered, except `shell-headless` and `app-bar-status`, which render registry claims only. For `multiplicity: "one-active"` slots, intent broadcasts take precedence over legacy claims when both are present from the same plugin.
 
 The primitive registry serves both callers: trusted plugin client code calls `useUiPrimitive` directly (`plugin-ui-primitive-registry`), and the shell-side IntentRenderer resolves intents through the same registry. This replaces the earlier rule from `add-plugin-ui-primitive-registry` and `plugin-intent-protocol` that the expected caller moves from plugin code to the IntentRenderer.
 
@@ -1015,6 +1015,11 @@ The primitive registry serves both callers: trusted plugin client code calls `us
 - **GIVEN** plugin "goal" has a refs-registry claim and a broadcast intent for the same `one-active` slot and session
 - **WHEN** the slot consumer renders
 - **THEN** only the intent contribution SHALL render
+
+#### Scenario: App-bar status ignores intents
+
+- **WHEN** the IntentStore holds a contribution for slot `app-bar-status`
+- **THEN** `AppBarStatusSlot` SHALL render the registry claims only
 
 ### Requirement: Server-side plugin discovery SHALL NOT depend on `process.cwd()`
 

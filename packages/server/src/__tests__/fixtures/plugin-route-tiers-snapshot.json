@@ -373,6 +373,11 @@
   ],
   [
    "GET",
+   "/api/plugins/obs-studio/:service/live",
+   "operate"
+  ],
+  [
+   "GET",
    "/api/plugins/obs-studio/:service/screenshot",
    "operate"
   ],

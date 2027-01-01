@@ -6,12 +6,15 @@ Files in this directory. One row per source file.
 |------|---------|
 | `__tests__/alias-provider-seam.test.ts` | Server alias seam: A13/B1 (one provider per prefix, refusal log names both, same-plugin reload), B2… → see `alias-provider-seam.test.ts.AGENTS.md` |
 | `__tests__/alias-registry.test.tsx` | Browser alias registry: registry halves of A15 / C5 / C8 (no provider → `[]` + tab hidden… → see `alias-registry.test.tsx.AGENTS.md` |
+| `__tests__/app-bar-chip.test.tsx` | `AppBarChip` contract: name, tooltip, hidden dot/count, recipe, ref + ARIA (#E6). See change: add-app-bar-status-slot. |
+| `__tests__/app-bar-status-slot.test.tsx` | `AppBarStatusSlot`: order, empty output, registry claims only, plugin context, error isolation (#E3, #E4, #X1). See change: add-app-bar-status-slot. |
 | `__tests__/app-mount.budget.test.ts` | Budget lane. #P4 `/plugin-assets` p95 ≤ 10 ms over 200 warm requests (10 plugins × 50 files). Spec `plugin-runtime-client-loading`. See change: migrate-budget-assertions |
 | `__tests__/ComposerDockRow.test.tsx` | Row primitive: 32 px, truncation + tooltip, enforced action target classes, elapsed advances, no timer… → see `__tests__/ComposerDockRow.test.tsx.AGENTS.md` |
 | `__tests__/helpers/plugin-assets-harness.ts` | `mkPlugin(repo,id,files)` plugin fixture writer; `bootAssets(repo,trust,withRegistry)` boots `/plugin-assets`… → see `__tests__/helpers/plugin-assets-harness.ts.AGENTS.md` |
 | `__tests__/home-verb-registry.test.ts` | Task 6.5 hardening: a plugin handler for a core home verb (`HOME_FRAME_VERBS` minus `applyRolePreset`) is… → see `__tests__/home-verb-registry.test.ts.AGENTS.md` |
 | `__tests__/folder-menu-home-page.test.ts` | `homePage` bound to the contributing plugin's own folder page; spoofed payload id ignored (#E34). See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/folder-settings-page-claims.test.ts` | Registry generation (label/description/icon/badge) + hash edits for `folder-settings-page`. See change: redesign-kb-folder-page-and-stale-resolver. |
+| `__tests__/manifest-validator-app-bar-status.test.ts` | Validator rejects `predicate`/`shouldRender` on `app-bar-status` (#E2). See change: add-app-bar-status-slot. |
 | `__tests__/manifest-validator-folder-settings-page.test.ts` | `folder-settings-page` claim validation: label, one-per-plugin, icon/description/badge (#E29). See change: redesign-kb-folder-page-and-stale-resolver. |
 | `__tests__/manifest-replay-entry-types.test.ts` | Manifest `replayEntryTypes`: declared/hidden sets, lenient malformed values, core-reserved `dashboard.*` rejected (#E32). See change: update-flows-plugin, add-btw-side-thread. |
 | `__tests__/manifest-validator-emits.test.ts` | Manifest `emits` validation rows SE22/SE23/SE43. See change: harden-git-terminal-plugin-boundaries (D16). |
@@ -26,7 +29,9 @@ Files in this directory. One row per source file.
 | `__tests__/session-events-store.test.ts` | E16–E19: append + one notify, assistant `message_end` collapses superseded text snapshots (single + batch), empty batch keeps ref, clear after collapse. See change: bound-client-session-memory. |
 | `__tests__/ui-primitive-model-selector-alias.test.tsx` | C33 (4.29): plugin-rendered `ui:model-selector` (real shell `ModelSelector`, test-only edge) follows a… → see `__tests__/ui-primitive-model-selector-alias.test.tsx.AGENTS.md` |
 | `alias-registry.ts` | Browser alias registry (D3), module-level. `registerAliasProvider(pluginId… → see `alias-registry.ts.AGENTS.md` |
+| `AppBarChip.tsx` | `AppBarChip` button for the `app-bar-status` slot + `AppBarChipProps`, `AppBarChipTone` (`neutral`/`active`/`attention`/`off`). Header icon-button recipe; `label` = accessible name + tooltip; dot and count `aria-hidden`; ref + native button props pass through. Public, host API 3.5.0. See change: add-app-bar-status-slot. |
 | `dock-surface.ts` | Plugin dock-surface types (`DockSurfaceInput`, `DockSurfaceAction`, `DockSurfaceEnd`, `RequestDockSurface`,… → see `dock-surface.ts.AGENTS.md` |
+| `header-icon-button.ts` | `HEADER_ICON_BTN` (28 px recipe), `HEADER_ICON_SIZE` (0.75 → 18 px), shared by the sidebar header and `AppBarChip`. Host-only export. See change: add-app-bar-status-slot. |
 | `home-verb-registry.ts` | Home-frame verb handler registry (D10). `registerHomeVerbHandler(pluginId, {verb, tiers, validate… → see `home-verb-registry.ts.AGENTS.md` |
 | `lazy-claim.tsx` | `lazyClaim(load, name)` — memoized `React.lazy` (keyed loader+name) bound by the generated registry for… → see `lazy-claim.tsx.AGENTS.md` |
 | `ComposerDockRow.tsx` | Composer-dock Processes-lane row primitive. Exports `ComposerDockRow`, `ComposerDockRowProps` `{ icon, title,… → see `ComposerDockRow.tsx.AGENTS.md` |

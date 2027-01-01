@@ -49,6 +49,18 @@ export const en = {
   operateRequired: "The preview and the controls need operate access (an operate-tier device or a signed-in operator).",
   liveUnavailable: "Live OBS data appears once the panel is opened by an operator.",
   vcamRestart: "After the virtual camera starts for the first time, fully restart apps such as Meet or Zoom so they list it.",
+  chipLabel: "OBS: {cue}",
+  chipLabelNamed: "OBS {id}: {cue}",
+  cueRecording: "recording",
+  cueVirtualCam: "virtual camera on",
+  cueConnected: "connected",
+  cueStopped: "not running",
+  cueBlocked: "waiting on the host",
+  cueAttention: "needs attention",
+  scene: "Scene",
+  record: "Record",
+  stopRecord: "Stop recording",
+  controlsNeedOperate: "Controls need operate access.",
 } as const;
 
 export type MessageKey = keyof typeof en;

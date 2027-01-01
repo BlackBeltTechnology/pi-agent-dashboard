@@ -22,7 +22,7 @@ import { catalog as system_one_catalog } from "@blackbelt-technology/pi-dashboar
 import { GmailSettings, catalog as gmail_catalog } from "@blackbelt-technology/pi-dashboard-gmail-plugin";
 import { ObsSettings, ObsAppClaim, catalog as obs_studio_catalog } from "@blackbelt-technology/pi-dashboard-obs-studio-plugin";
 import { catalog as craft_web_catalog } from "@blackbelt-technology/pi-dashboard-craft-web-plugin";
-import { BrowserRelayBadge, hasRelayTabsForBadge, BrowserRelayFeed, BrowserTabLabel, catalog as browser_catalog } from "@blackbelt-technology/pi-dashboard-browser-plugin";
+import { BrowserRelayBadge, BrowserRelayFeed, BrowserTabLabel, catalog as browser_catalog } from "@blackbelt-technology/pi-dashboard-browser-plugin";
 import { QuotaWidget, catalog as quota_catalog } from "@blackbelt-technology/pi-dashboard-quota-plugin";
 import { WebSearchEntryCard, catalog as web_access_catalog } from "@blackbelt-technology/pi-dashboard-web-access-plugin";
 import { lazyClaim } from "@blackbelt-technology/dashboard-plugin-runtime";
@@ -1360,6 +1360,16 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "depth": 2,
                 "parentPath": "/settings/plugins/obs-studio",
                 "presentation": "content"
+            },
+            {
+                "slot": "app-bar-status",
+                "component": "ObsAppBarChip",
+                "module": "./src/client/ObsAppBarChip.tsx"
+            },
+            {
+                "slot": "composer-context-group",
+                "component": "ObsContextGroup",
+                "module": "./src/client/ObsContextGroup.tsx"
             }
         ],
         "client": "./src/client/index.tsx",
@@ -1369,6 +1379,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     claims: [
       { pluginId: "obs-studio", priority: 215, slot: "settings-section", tab: "general", Component: ObsSettings },
       { pluginId: "obs-studio", priority: 215, slot: "shell-overlay-route", path: "/obs/*?", depth: 2, parentPath: "/settings/plugins/obs-studio", presentation: "content", Component: ObsAppClaim },
+      { pluginId: "obs-studio", priority: 215, slot: "app-bar-status", Component: lazyClaim(() => import("../../../obs-studio-plugin/src/client/ObsAppBarChip"), "ObsAppBarChip") },
+      { pluginId: "obs-studio", priority: 215, slot: "composer-context-group", Component: lazyClaim(() => import("../../../obs-studio-plugin/src/client/ObsContextGroup"), "ObsContextGroup") },
     ],
     catalog: obs_studio_catalog,
   },
@@ -1691,9 +1703,8 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
                 "module": "./src/client/BrowserSettings.tsx"
             },
             {
-                "slot": "session-card-badge",
-                "component": "BrowserRelayBadge",
-                "shouldRender": "hasRelayTabsForBadge"
+                "slot": "app-bar-status",
+                "component": "BrowserRelayBadge"
             },
             {
                 "slot": "shell-headless",
@@ -1737,7 +1748,7 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
     },
     claims: [
       { pluginId: "browser", priority: 500, slot: "settings-section", Component: lazyClaim(() => import("../../../browser-plugin/src/client/BrowserSettings"), "BrowserSettings") },
-      { pluginId: "browser", priority: 500, slot: "session-card-badge", Component: BrowserRelayBadge, shouldRender: hasRelayTabsForBadge },
+      { pluginId: "browser", priority: 500, slot: "app-bar-status", Component: BrowserRelayBadge },
       { pluginId: "browser", priority: 500, slot: "shell-headless", Component: BrowserRelayFeed },
       { pluginId: "browser", priority: 500, slot: "editor-pane-tab", pathPrefix: "browser", Component: lazyClaim(() => import("../../../browser-plugin/src/client/BrowserPaneTab"), "BrowserPaneTab"), labelComponentName: "BrowserTabLabel", LabelComponent: BrowserTabLabel },
     ],
@@ -1820,4 +1831,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "28e0af38791faaf0f64a4c3a54f552398eeab372982f4bbce640ba0878ba96b0";
+export const PLUGIN_REGISTRY_HASH = "7ae44940403d9da6c4852953c3fd182fde5baa56b59701faef79678dc9357ccb";

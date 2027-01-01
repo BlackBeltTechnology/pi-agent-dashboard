@@ -12,6 +12,8 @@ Controls one local OBS Studio + N remote obs-websocket instances. Offline verbs 
 | Core | `src/core/` | launch, policy, connection, install, doctor, provision, stop, presets, devices |
 | Plugin server | `src/server/routes.ts`, `bridge.ts`, `service-state.ts` | REST routes, bridge to OBS, state reader |
 | Panel | `src/client/ObsPanel.tsx`, `ObsAppRoute.tsx` (global app), `ObsSettingsCard.tsx` (settings) | UI, preview polling |
+| App-bar chip | `src/client/ObsAppBarChip.tsx`, `obs-cue.ts`, `obs-status-store.ts` | `app-bar-status` claim, shared poller, state cue |
+| Chat group | `src/client/ObsContextGroup.tsx` | `composer-context-group` claim, record + virtualcam toggles |
 | Skill | `.pi/skills/obs-studio/SKILL.md` | agent guidance; `references/{install,permissions,presets,gotchas}.md` |
 
 ## Architecture
@@ -37,9 +39,9 @@ flowchart LR
   CLI -- "ws JSON, password from SVC_ID_PASSWORD" --> OBS
 ```
 
-- Bridge spawns lazily. One child per instance. Stdin EOF ends `serve`. Kill after 5 s if alive. Wedged connection never reused.
-- `BridgeManager` tracks `restarts` and `lastError` per instance.
-- Bridge opens only when service state is `healthy`.
+- Bridge spawns lazily on the first operate-tier request (`live` or a control). One child per instance. Stdin EOF ends `serve`. Kill after 5 s if alive. Wedged connection never reused.
+- `BridgeManager` tracks `restarts` and `lastError` per instance. A no-start exit before the first reply does NOT count as restart, set `lastError` or log `opened`.
+- Bridge spawns in no-start mode (`service exec <id> --no-start -- …`, design D8): attaches to running OBS, never starts one. Does not check stored state first; `attach()` re-reads state on failure and disposes the bridge when not running.
 - Managed service `obs` (`LOCAL_ID`, mode `attached`) owns the local OBS. `lifecycle.start` = `[nodePath, entryPath, "launch"]`. No `lifecycle.stop`. `idleStopMinutes: null`.
 - Remote id `obs-<slug>` from `ws://host:port`, e.g. `obs-10-0-0-5-4455`. Mode `external`.
 
@@ -72,18 +74,22 @@ Process match: darwin `OBS`, win32 `obs64`, linux `obs`.
 
 ## Routes
 
-Prefix `/api/plugins/obs-studio`. Tier from `packages/shared/src/route-tiers.ts`. Unlisted route → `operate` (fail closed). Rate limit = `@fastify/rate-limit` per route, `global: false`, no loopback allowList (loopback limited too).
+Prefix `/api/plugins/obs-studio`. Tier from manifest `routeTiers` (`packages/obs-studio-plugin/package.json`). Core `shared/src/route-tiers.ts` holds no plugin paths. Unlisted route → `operate` (fail closed). Rate limit = `@fastify/rate-limit` per route, `global: false`, no loopback allowList (loopback limited too).
 
 | Method | Path | Tier | Operate authority | Rate/min |
 |---|---|---|---|---|
 | GET | `/instances` | observe | no | 30 |
 | GET | `/:service/status` | observe | no | 60 |
+| GET | `/:service/live` | operate | yes | 300 |
 | GET | `/:service/screenshot` | operate | yes | 300 |
 | POST | `/:service/scene` | operate | yes | 30 |
 | POST | `/:service/virtualcam` | operate | yes | 10 |
 | POST | `/:service/record` | operate | yes | 10 |
 
-- `status` never opens a bridge. Live data only when bridge already open.
+- `status` never opens a bridge. Live data only when bridge already open; bridge failure returns `liveError` in 200 body.
+- `live` (operate tier + operate authority, 300/min per client address) attaches in no-start mode without checking stored state. Success → `statusBody` with state `healthy` + `live`, steady-state polls spawn no process. Failure → invalidate cached state, re-read fresh state (re-probes known instance): `healthy` / `idle` → `statusBody` + `liveError`; else dispose bridge and return `statusBody` alone. `liveError` in 200 body for bridge/OBS failures (e.g. `auth-failed`, `obs-timeout`).
+- One obs-websocket connection per healthy instance stays open while a visible operator tab polls (`live` every 5 s). Bridge child closes after `SERVE_IDLE_MS` 60 s without requests. Observers never call `live` or hold the bridge open. OBS registered `idleStopMinutes: null` — no extra service kept running.
+- `withBridge` (screenshot, scene, record, virtualcam) uses same attach order; works on `idle` or hand-started OBS. Not-running → 409 `not-healthy`.
 - Operate-authority check runs before membership check and state read. Refused request never starts OBS, opens socket or reads password.
 - `:service` must match `^[a-z0-9][a-z0-9-]{0,62}$`, be in `instances.json`, and have current definition. Else 404.
 - Bodies schema-validated; `additionalProperties: false`. Else 400.
@@ -91,6 +97,21 @@ Prefix `/api/plugins/obs-studio`. Tier from `packages/shared/src/route-tiers.ts`
 - No raw obs-websocket passthrough.
 - MCP: `/api/plugins/obs-studio/` denylisted (`packages/mcp-server-plugin/src/server/tools.denylist.ts`). UI and CLI only.
 - Error codes: `obs-timeout` 504, `not-found` 404, `usage` 400, `unsupported-request` 409, `auth-failed` 502, `unreachable` 502, `obs-unavailable` 502.
+
+## App-bar chip and chat group
+
+Shared module-level poller `obs-status-store.ts` (`useObsStatus`, ref-counted via `useSyncExternalStore`). See change: add-app-bar-status-slot.
+
+- Poller: `instances` every 60 s while document visible (only request with no provisioned instance or as observer); `live` per instance every 5 s, 15 s while not running, 20 s after 3 consecutive errors; one request in flight; `visibilitychange` pauses. Mutation calls `refresh()`.
+- Observer: 403 `insufficient_scope` / `operate_required` latches observer until shell reconnect or reload. Latched → poll `instances` only, never `live`/`status`; never re-arms bridge idle timer. 401 = ordinary error (backoff + retry).
+- Chip (`ObsAppBarChip`, `app-bar-status`): hidden until ≥1 instance provisioned. One `AppBarChip` with cue, label names instance when several. Popover: instance picker (when several), current scene + switch, record toggle, virtual-camera toggle, `Open OBS panel` (`/obs/`). No screenshot preview. Controls disabled with reason when not running, blocked, observer or missing live data.
+- Cue order across instances (`obsCue`): `recording` → `vcam` → `attention` → `blocked` → `connected` → `stopped`. `liveError` → attention. `healthy` / `idle` without live data → connected. `stopped` / `stopping` / `starting` / `not-added` → stopped (popover names exact state). `unknown` / `no-server` → attention.
+- Chat group (`ObsContextGroup`, `composer-context-group`): `OBS` group in Context lane beside Flows / Quota. Renders only while selected-or-first live instance has live data. Shows cue + current scene, record and virtual-camera toggles. Names instance when several. Never disabled by streaming status.
+- Store remembers selected instance per page load (default first listed). Chat group acts on selected instance when it has live data, else first one that has.
+
+## Bridge recovery (dropped connection)
+
+`connection.ts` listens for `ConnectionClosed`: rejects in-flight calls with `unreachable`, notifies `serve.ts`, drops cached client at once. Next request opens new connection. Request OBS itself rejects stays `failed` and keeps client. See change: add-app-bar-status-slot (D9).
 
 ## Recovery (launch)
 
@@ -191,4 +212,4 @@ Rules:
 - Residue on dev Mac: `pi-spike` scene collection. Removal pending user consent (task 8.1).
 - No hardware/OS CI for Windows/Linux (manual tasks only).
 
-See change: add-obs-studio-plugin.
+See changes: add-obs-studio-plugin; add-app-bar-status-slot.

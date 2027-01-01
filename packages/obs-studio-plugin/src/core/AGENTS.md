@@ -4,7 +4,7 @@ Pure modules over injected deps (spawn, fs, clock, ws). One row per file. See ch
 
 | File | Purpose |
 |------|---------|
-| `connection.ts` | `resolveTarget` (`--service`→`SVC_<ID>_PASSWORD`→`OBS_URL`/`OBS_PASSWORD`; many `SVC_*` w/o flag + `--password` = usage). `connectObs` → `ObsConn`; `unreachable`/`auth-failed`/`timeout` (connect 3 s, request 5 s). Logs outcome+type+latency, never password. |
+| `connection.ts` | `resolveTarget` (`--service`→`SVC_<ID>_PASSWORD`→`OBS_URL`/`OBS_PASSWORD`; many `SVC_*` w/o flag + `--password` = usage). `connectObs` → `ObsConn`; `unreachable`/`auth-failed`/`timeout` (connect 3 s, request 5 s). Logs outcome+type+latency, never password. `ConnectionClosed`: calls in flight fail `unreachable` at once; `ObsConn.closed`. See change: add-app-bar-status-slot (D9). |
 | `dashboard-cli.ts` | `createDashboardCli(env, prefix?)` runs `pi-dashboard` (`service add --file`, `secret set` on stdin, `status`). `inherit` = user terminal. Spawns via `buildSafeArgv`. |
 | `detect.ts` | `detectObs` per OS (plist/registry/portable/which/flatpak), version ≥ 28, arch. `launchArgv` (darwin `open -a … --args --minimize-to-tray --disable-updater`). |
 | `devices.ts` | `refreshScreenCaptures` (macOS sleep-freeze fix: flip each `screen_capture` `display_uuid` to another display, hold `CAPTURE_REFRESH_HOLD_MS`, restore original `overlay:false` in `finally`; 1 display → reapply; `--input` not-found/refused; no property enumeration). `JXA_DISPLAYS` ids from `NSScreen` (JXA `Ref()` only exposes element 0), `Display.x/y`. Camera/audio discovery (existing input, else temp `pi-obs-probe-<kind>` in scene `pi-obs-probe`; refused while streaming/recording; removed in `finally`). `sweepProbes`. macOS displays via JXA CoreGraphics. Virtual camera excluded + refused by `bindInput`. |
@@ -17,7 +17,7 @@ Pure modules over injected deps (spawn, fs, clock, ws). One row per file. See ch
 | `policy.ts` | Request policy: capability gating, `call` deny-list, secret over non-loopback `ws://`, crash deny (`screen_capture` property enumeration, fail closed). `guard(conn,{via})`. |
 | `presets.ts` | `webcam`/`desktop`/`desktop-webcam-pip`/`pip-bgremoval`/`subtitles`. Name-idempotent, per-item status, binds only created inputs. Geometry + subtitle size designed on 1920x1080, scaled by `readCanvas` (`GetVideoSettings` base, k = w/1920; fallback 1920x1080), read lazily only when placing an input. |
 | `provision.ts` | `localDefinition`/`remoteDefinition`, `submitDefinition` (refusals, 0600 temp file → `service add --file`, `--update` = remove+add). |
-| `serve.ts` | `serve --stdio` NDJSON bridge child. Fixed ops only; id-correlated concurrent; sweep on connect; EOF/60 s idle exit. |
+| `serve.ts` | `serve --stdio` NDJSON bridge child. Fixed ops only; id-correlated concurrent; sweep on connect; EOF/60 s idle exit. Replaces a connection whose `closed` is true on the next request. See change: add-app-bar-status-slot (D9). |
 | `service-defs.ts` | Read-only `services.json` view; `envPrefix`, `envNameCollision`. |
 | `stop.ts` | `pi-obs stop`: local `attached` only, warn+confirm, stops active outputs first (`stopOutputs` dep; still active → `output-active`, no quit; unreachable ws → warn, still quits; result `outputsStopped`), success = pid exit within 15 s, no force-kill without `--force`. |
 | `verbs.ts` | `status`, scenes, `vcam`/`record`, `stopOutputs` (stream/record/vcam stop + poll until inactive), `streamTarget`, `textSet`, bgremoval filter, screenshots. |

@@ -44,8 +44,8 @@ import {
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/project-markers.js";
 import { normalizeReplayEntryTypes } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/replay-entry-types.js";
 import {
-  type SettingsTab,
   isPluginSlotId,
+  type SettingsTab,
   SLOT_DEFINITIONS,
   type SlotId,
 } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-types.js";
@@ -569,15 +569,15 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     }
   }
 
-  // shell-headless: always mounted, never gated. A predicate/shouldRender is
-  // never invoked there, so reject it instead of silently ignoring it.
-  // See change: fix-empty-status-subcard.
-  if (slotId === "shell-headless") {
+  // shell-headless / app-bar-status: always mounted, never gated. A predicate or
+  // shouldRender is never invoked there, so reject it instead of silently
+  // ignoring it. See changes: fix-empty-status-subcard, add-app-bar-status-slot.
+  if (slotId === "shell-headless" || slotId === "app-bar-status") {
     for (const gate of ["predicate", "shouldRender"] as const) {
       if (c[gate] !== undefined) {
         throw new ManifestValidationError(
           pluginId,
-          `claims[${index}] slot "shell-headless" must not declare "${gate}" (headless claims are always mounted)`,
+          `claims[${index}] slot "${slotId}" must not declare "${gate}" (its claims are always mounted; render null to hide)`,
         );
       }
     }

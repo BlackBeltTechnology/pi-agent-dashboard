@@ -12,6 +12,7 @@
  * See change: test-trust-audit (design D5).
  */
 export const NODE_ENV_TESTS = [
+  "src/__tests__/app-bar-status-mount.test.ts",
   "src/__tests__/app-no-subagent-detail-import.test.ts",
   "src/__tests__/badge-claims-gated.test.ts",
   "src/__tests__/boot-check.test.ts",
@@ -32,6 +33,7 @@ export const NODE_ENV_TESTS = [
   "src/__tests__/pdfjs-assets-plugin.test.ts",
   "src/__tests__/plugin-registry-populated.test.ts",
   "src/__tests__/selectedSessionId.test.ts",
+  "src/__tests__/session-card-badge-review.test.ts",
   "src/__tests__/session-display-name.test.ts",
   "src/__tests__/session-grouping-path-drift.test.ts",
   "src/__tests__/settings-no-info-notices.test.ts",

@@ -10,6 +10,11 @@
  * See change: decouple-plugins-from-core.
  */
 export { PLUGIN_HOST_API_VERSION, satisfiesHostApi } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/host-api.js";
+export {
+  AppBarChip,
+  type AppBarChipProps,
+  type AppBarChipTone,
+} from "./AppBarChip.js";
 // Browser alias registry: plugin registration (core reads through `./host`).
 // See change: extract-roles-from-core (D3).
 export {

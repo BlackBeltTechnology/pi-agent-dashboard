@@ -19,7 +19,7 @@ describe("session-card-badge claims are gated (#E5)", () => {
 
   it("finds the registry's badge claims (guards against a vacuous pass)", () => {
     expect(badgeClaims.length).toBeGreaterThan(0);
-    expect(badgeClaims.some((c) => c.pluginId === "browser")).toBe(true);
+    expect(badgeClaims.some((c) => c.pluginId === "goal")).toBe(true);
   });
 
   it("every badge claim has a predicate or shouldRender", () => {

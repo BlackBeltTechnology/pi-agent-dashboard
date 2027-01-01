@@ -35,6 +35,20 @@ Claim rules (validator, `manifest-validator.ts`):
 
 Matching: one shared matcher `matchWouterPatternWithParams` (`slot-consumers.tsx`) for matched hook, presentation hook, sync params path. Rest segments → `params["*"]` (`""` at base). `back-target.ts` treats `*?` as ≥0 rest segments; excluded from specificity score, so wildcard claim never outranks core descriptor.
 
+## App-bar status slot (`app-bar-status`)
+
+Home for machine-wide plugin status. Sidebar app bar row 1, right group before notification bell. See change: add-app-bar-status-slot.
+
+- Slot id `app-bar-status`. Multiplicity `many`, tier `react-only`. Props `{ pluginContext }`. No session prop.
+- One mount in `App.tsx` (`APP_BAR_STATUS` memoized) → `SidebarSessionList` → `SessionList` prop `appBarStatus`. Settings `SessionCardsPreview` mounts none.
+- Contribution renders runtime `AppBarChip` or `null`. Consumer `AppBarStatusSlot()` returns a local fragment — no wrapper element when every claim renders `null`.
+- `predicate` / `shouldRender` REJECTED on `app-bar-status` claim by `manifest-validator.ts`. Self-hide in component only.
+- Needs `hostApi` `^3.5` (`AppBarChip` public runtime export, `PLUGIN_HOST_API_VERSION` 3.5.0).
+- Chip recipe: 28 px header icon button, 18 px glyph, optional count + tone dot (`neutral` / `active` / `attention` / `off`). Forwarded ref + native button/ARIA props for anchored menus. `label` = accessible name + tooltip; decorative dot/count `aria-hidden`.
+- Collapsed desktop sidebar and embed mode show no app-bar chips.
+- `session-card-badge` ONLY for per-session state. Machine-wide state belongs in `app-bar-status`.
+- Every in-repo `session-card-badge` claim has a review row `{ pluginId, component, reason }` in `SESSION_CARD_BADGE_REVIEW` (`packages/client/src/test-support/session-card-badge-review.ts`). Test `packages/client/src/__tests__/session-card-badge-review.test.ts`: unreviewed claim fails, stale row fails.
+
 ## Presentation
 
 | presentation | Desktop | Mobile | Depth source |

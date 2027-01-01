@@ -335,6 +335,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-shared':
         specifier: ^0.13.0
         version: link:../shared
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
       debug:
         specifier: ^4.4.0
         version: 4.4.3(supports-color@8.1.1)
@@ -1639,6 +1642,12 @@ importers:
       '@fastify/rate-limit':
         specifier: ^11.2.0
         version: 11.3.1
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
       fastify:
         specifier: ^5.0.0
         version: 5.12.10
@@ -1649,6 +1658,9 @@ importers:
         specifier: ^3.9.0
         version: 3.13.0(react@19.3.1)
     devDependencies:
+      '@blackbelt-technology/pi-dashboard-client-utils':
+        specifier: ^0.13.0
+        version: link:../client-utils
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.4
