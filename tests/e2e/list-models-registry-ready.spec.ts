@@ -1,5 +1,5 @@
-import { expect, test } from "./fixtures.js";
 import { LIST_MODELS_MARKER_PREFIX } from "../../qa/fixtures/faux-scenarios.js";
+import { expect, test } from "./fixtures.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { expandMountedToolOutputs } from "./helpers/tool-expand.js";
 

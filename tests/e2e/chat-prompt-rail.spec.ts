@@ -10,8 +10,8 @@ import {
   scroller,
   settledScrollTop,
   teardownWindowedSession,
-  watchBackfillFrames,
   WINDOW,
+  watchBackfillFrames,
   writeLimits,
 } from "./helpers/windowed-session.js";
 
