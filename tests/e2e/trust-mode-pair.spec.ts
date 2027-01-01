@@ -90,7 +90,7 @@ const BEARER_KEY = "pi-dashboard:device-bearer";
  * A dependency-free upstream that runs INSIDE the harness container (the live
  * proxy only forwards to loopback): an HTML page that loads a script and an
  * image, `fetch`es JSON and opens a WebSocket — all with RELATIVE URLs, as an
- * app under `/live/<id>/~c/<token>/` must — and an endpoint reporting the
+ * app under `/preview/<pid>/` must — and an endpoint reporting the
  * `Cookie` header the upstream last received.
  */
 const UPSTREAM_JS = String.raw`
@@ -102,13 +102,18 @@ const PAGE = '<!doctype html><html><body><img id="pic" src="pic.png"><pre id="re
 const APP = [
   "const out = { script: true, image: false, fetch: false, ws: false, wsMessage: '' };",
   "const done = () => { document.getElementById('result').textContent = JSON.stringify(out); window.__result = out; };",
-  "document.getElementById('pic').addEventListener('load', () => { out.image = true; done(); });",
+  "const pic = document.getElementById('pic');",
+  "const shown = () => { out.image = true; done(); };",
+  "if (pic.complete && pic.naturalWidth > 0) shown(); else pic.addEventListener('load', shown);",
   "fetch('data.json', { mode: 'no-cors' }).then((r) => { out.fetch = r.type === 'opaque' || r.ok; done(); });",
   "const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname + 'hmr');",
   "ws.onopen = () => { out.ws = true; done(); };",
   "ws.onmessage = (e) => { out.wsMessage = String(e.data); done(); };",
 ].join("\n");
+// Tier 5 forwards the full /preview/<pid>/ path: answer like a dev server running under that base.
+const rel = (u) => u.replace(/^\/preview\/[^/]+/, "") || "/";
 const server = http.createServer((req, res) => {
+  req.url = rel(req.url);
   if (req.url === "/__seen") { res.setHeader("content-type", "application/json"); return res.end(JSON.stringify({ cookie: seenCookie })); }
   seenCookie = (req.headers.cookie || "") + " | " + seenCookie;
   if (req.url === "/" ) { res.setHeader("content-type", "text/html"); return res.end(PAGE); }
@@ -176,7 +181,7 @@ test.describe("trust mode pair — live preview capability (F11)", () => {
     "needs the operator credential (PI_E2E_OAUTH=1) to flip and restore the mode",
   );
 
-  test("F11: a paired browser previews a real upstream under /live/<id>/~c/<token>/ with HMR in pair mode", async ({
+  test("F11: a paired browser previews a real upstream under its capability path with HMR in pair mode", async ({
     page,
     request,
   }) => {
@@ -197,10 +202,10 @@ test.describe("trust mode pair — live preview capability (F11)", () => {
       const framed: string[] = [];
       const fetchStatus: number[] = [];
       page.on("request", (r) => {
-        if (r.url().includes("/~c/")) framed.push(`${r.resourceType()} ${new URL(r.url()).pathname}`);
+        if (r.url().includes("/preview/")) framed.push(`${r.resourceType()} ${new URL(r.url()).pathname}`);
       });
       page.on("response", (r) => {
-        if (r.url().includes("/~c/") && r.url().endsWith("/data.json")) fetchStatus.push(r.status());
+        if (r.url().includes("/preview/") && r.url().endsWith("/data.json")) fetchStatus.push(r.status());
       });
       const sockets: string[] = [];
       page.on("websocket", (w) => sockets.push(w.url()));
@@ -213,23 +218,28 @@ test.describe("trust mode pair — live preview capability (F11)", () => {
       const iframe = page.getByTestId("live-iframe");
       await expect(iframe).toBeAttached({ timeout: 20_000 });
       const src = (await iframe.getAttribute("src")) ?? "";
-      const match = /^\/live\/([^/]+)\/~c\/[A-Za-z0-9_-]{22,}\/$/.exec(src);
+      const match = /^\/preview\/[A-Za-z0-9_-]{8,}\/$/.exec(src);
       expect(match, `iframe src is a capability path (got ${src})`).toBeTruthy();
-      targetId = match?.[1];
+      const listed = (await (await request.get(`${BASE_URL}/api/live-server/list`, { headers: operatorHeaders() })).json()) as {
+        data?: { servers?: Array<{ id: string; port?: number }> };
+      };
+      targetId = listed.data?.servers?.find((t) => t.port === FIXTURE_PORT)?.id;
 
       const frame = page.frameLocator('[data-testid="live-iframe"]');
       await expect(frame.locator("#result")).toContainText('"fetch":true', { timeout: 30_000 });
+      await expect(frame.locator("#result")).toContainText('"image":true', { timeout: 30_000 });
+      await expect(frame.locator("#result")).toContainText("hmr-hello", { timeout: 30_000 });
       const result = JSON.parse((await frame.locator("#result").textContent()) ?? "{}");
       expect(result).toMatchObject({ script: true, image: true, fetch: true, ws: true, wsMessage: "hmr-hello" });
 
       // Every sub-resource went through the capability prefix: document, script,
       // image, fetch and the HMR socket.
       const kinds = new Set(framed.map((s) => s.split(" ")[0]));
-      for (const kind of ["document", "script", "image", "fetch"]) expect(kinds, `${kind} under /~c/`).toContain(kind);
+      for (const kind of ["document", "script", "image", "fetch"]) expect(kinds, `${kind} under /preview/`).toContain(kind);
       // The frame is opaque-origin, so it cannot READ the fetch body (no CORS); the
       // browser's own network log is what proves the fetch was admitted: 2xx.
       expect(fetchStatus, "fetch answered 2xx under the capability path").toEqual([200]);
-      expect(sockets.some((u) => u.includes("/~c/")), "WebSocket under the capability path").toBe(true);
+      expect(sockets.some((u) => u.includes("/preview/")), "WebSocket under the capability path").toBe(true);
 
       // The previewed app never saw a dashboard cookie.
       const seen = inContainer(container, `node -e "require('http').get('http://127.0.0.1:${FIXTURE_PORT}/__seen',r=>{let b='';r.on('data',d=>b+=d);r.on('end',()=>console.log(b))})"`);

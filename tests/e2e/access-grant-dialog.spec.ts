@@ -458,7 +458,7 @@ test.describe("access-grant prompt dialog (add-access-grant-dialog 10g)", () => 
     await expect(page.getByTestId("yolo-running")).toHaveCount(0, { timeout: 15_000 });
   });
 
-  test("10.62b / #E54: report mode states why, lists the denial, answerable, toggle inert", async ({
+  test("10.62b / #E54: report mode lists the denial, answerable, toggle inert with its reason", async ({
     page,
     request,
   }) => {
@@ -478,6 +478,15 @@ test.describe("access-grant prompt dialog (add-access-grant-dialog 10g)", () => 
     await rowMenu(row, "Deny");
     await expect(row).toHaveCount(0, { timeout: 15_000 });
     expect(promptsView().verdicts.find((v) => v.subject === subject)?.outcome).toBe("deny");
+  });
+
+  // Spec access-settings-tab "Reporting-mode Host admission is surfaced": the page itself says that no dialog will be
+  // raised, and that recorded denials stay reviewable here (not only a note on a switch inside collapsed Advanced).
+  test("10.62b / #E54: report mode — the page states that no dialog will be raised", async ({ page, request }) => {
+    await narrowTrust(request, { hostGate: { mode: "report" } });
+    await openDashboard(page);
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("access-prompts-banner-report-mode")).toBeVisible({ timeout: 15_000 });
   });
 
   // harden-plugin-cwd-admission, test-plan #F11: a user-initiated plugin write for an

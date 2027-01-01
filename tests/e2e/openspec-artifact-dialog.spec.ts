@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { expect, type Locator, type Page, test } from "./fixtures.js";
+import { resolveContainer } from "./helpers/container-proc.js";
 import { ensureGitSession, FIXTURE_GIT } from "./helpers/index.js";
 
 // change: openspec-artifact-dialog-desktop — on non-mobile, clicking an
@@ -12,7 +14,7 @@ import { ensureGitSession, FIXTURE_GIT } from "./helpers/index.js";
 // The board (`ProposalCard` → `OpenSpecStepper`) renders clickable
 // `stepper-segment-*` badges for any cwd change WITHOUT attachment, so it is the
 // attach-free primary surface. E7 additionally attaches the change to cover
-// the composer lifecycle-bar + header-button wiring sites.
+// the composer and session-card lifecycle-bar wiring sites.
 
 const BOARD_URL = `/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/openspec`;
 const ARCHIVE_URL = `/folder/${Buffer.from(FIXTURE_GIT).toString("base64url")}/openspec/archive`;
@@ -35,7 +37,21 @@ async function openBoard(page: Page): Promise<Locator> {
 
 const dialog = (page: Page) => page.getByTestId("openspec-artifact-dialog");
 
+/**
+ * The session surfaces (composer bar, session card) show OpenSpec only for a folder whose OpenSpec skills are
+ * installed (readiness `missing-skills` otherwise). The fixture ships none: add the one the check looks for.
+ */
+const SKILL_DIR = `${FIXTURE_GIT}/.pi/skills/openspec-explore`;
+const sh = (script: string) => execFileSync("docker", ["exec", resolveContainer(), "sh", "-c", script], { encoding: "utf8" });
+
 test.describe("non-mobile OpenSpec artifact dialog", () => {
+  test.beforeAll(() => {
+    sh(`mkdir -p ${SKILL_DIR} && printf -- '---\\nname: openspec-explore\\ndescription: e2e fixture\\n---\\n' > ${SKILL_DIR}/SKILL.md`);
+  });
+  test.afterAll(() => {
+    sh(`rm -rf ${SKILL_DIR}`);
+  });
+
   test("F1: badge opens dialog over the board, URL unchanged, P/D/S/T tabs with P active", async ({ page }) => {
     const badge = await openBoard(page);
     const urlBefore = page.url();
@@ -136,7 +152,8 @@ test.describe("non-mobile OpenSpec artifact dialog", () => {
     await expect(page.getByTestId("openspec-artifact-dialog")).toHaveCount(0);
   });
 
-  test("E7: badge opens the dialog (never navigates) across board, composer, and header sites", async ({ page }) => {
+  test("E7: badge opens the dialog (never navigates) across board, composer, and session-card sites", async ({ page }) => {
+    test.setTimeout(180_000); // spawns a real session
     // Site: board stepper (attach-free).
     const badge = await openBoard(page);
     const boardUrl = page.url();
@@ -146,11 +163,14 @@ test.describe("non-mobile OpenSpec artifact dialog", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
 
-    // Attach the change so the composer-bar + header-button sites render.
-    const card = await ensureGitSession(page);
-    await card.click();
-    await page.getByTestId("attach-combo").first().click();
-    await page.getByText("e2e-artifact-demo", { exact: false }).first().click();
+    // A session attached to the change, so the composer and session-card bars render. Spawned from the
+    // board card: the session menu offers Attach only when the folder's OpenSpec skills are installed.
+    const changeCard = page.getByTestId("board-card-e2e-artifact-demo");
+    await changeCard.getByTestId("card-new-session-e2e-artifact-demo").click();
+    const sessionRow = changeCard.getByTestId("board-session-row").first();
+    await expect(sessionRow).toBeVisible({ timeout: 90_000 });
+    await sessionRow.click();
+    await expect(page).toHaveURL(/\/session\//, { timeout: 20_000 });
 
     // Site: composer lifecycle bar (replaced the P/D/S/T chips).
     // See change: redesign-composer-session-strip.
@@ -163,13 +183,14 @@ test.describe("non-mobile OpenSpec artifact dialog", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
 
-    // Site: header artifact-letters button.
-    const headerBtn = page.getByTestId("artifact-letters-btn").first();
-    await headerBtn.waitFor({ state: "visible", timeout: 20_000 });
-    const urlBeforeHeader = page.url();
-    await headerBtn.click();
+    // Site: the session card's lifecycle bar. The header carries no artifact letters (spec session-header).
+    await expect(page.getByTestId("artifact-letters-btn")).toHaveCount(0);
+    const cardP = page.getByTestId("session-card-desktop").getByTestId("stepper-segment-proposal").first();
+    await cardP.waitFor({ state: "visible", timeout: 20_000 });
+    const urlBeforeCard = page.url();
+    await cardP.click();
     await expect(dialog(page)).toBeVisible();
-    expect(page.url()).toBe(urlBeforeHeader);
+    expect(page.url()).toBe(urlBeforeCard);
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
   });
