@@ -106,7 +106,8 @@ interface Pending {
 const MAX_CALL_ID_LENGTH = 128;
 const CALL_ID_PATTERN = /^[\w+/=.-]+$/;
 
-const isCallId = (v: unknown): v is string =>
+/** Shared with the command-line sign-in relay. */
+export const isCallId = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0 && v.length <= MAX_CALL_ID_LENGTH && CALL_ID_PATTERN.test(v);
 
 export function createSudoCredentialRelay(deps: SudoCredentialRelayDeps): SudoCredentialRelay {

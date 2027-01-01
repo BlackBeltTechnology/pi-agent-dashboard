@@ -494,8 +494,8 @@ export function migrateLegacyCustomEntryFallback<
 
 /**
  * Map a tool renderer key (or raw tool name) to the corresponding
- * `DisplayPrefs.toolCalls.*` key. `ask_user` returns `null` — it is
- * never gated.
+ * `DisplayPrefs.toolCalls.*` key. `ask_user` and `cli_sign_in` return `null` —
+ * they are never gated.
  *
  * Renderer key → bucket:
  *   read      → read
@@ -509,7 +509,8 @@ export function migrateLegacyCustomEntryFallback<
  * See change: externalize-flows-and-subagents (D2/D3).
  */
 export function toolCallPrefKey(toolName: string, claimCategory?: string): string | null {
-  if (toolName === "ask_user") return null;
+  // The sign-in card waits for the user like a question. See change: add-mid-turn-tool-oauth.
+  if (toolName === "ask_user" || toolName === "cli_sign_in") return null;
   if (toolName === "read") return "read";
   if (toolName === "bash") return "bash";
   if (toolName === "edit" || toolName === "write") return "edit";

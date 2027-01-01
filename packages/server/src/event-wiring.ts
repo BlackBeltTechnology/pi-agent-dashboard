@@ -10,6 +10,7 @@ import { detectOpenSpecActivity, isValidOpenSpecChangeSlug } from "@blackbelt-te
 import { type ExtensionToServerMessage, type PluginRequestMessage, REPLAY_PLAN_FEATURE, type ReplayPlan } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { mergeSessionMeta, readSessionMeta, type SessionMeta, writeSessionMeta } from "@blackbelt-technology/pi-dashboard-shared/session-meta.js";
 import { extractTurnStats, type StatsData } from "@blackbelt-technology/pi-dashboard-shared/stats-extractor.js";
+import { CLI_SIGN_IN_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in.js";
 import { SUDO_CREDENTIAL_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/sudo-credential.js";
 import type { DashboardSession, NotifyLogEntry } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 import { usageToTotals } from "@blackbelt-technology/pi-dashboard-shared/usage-totals.js";
@@ -354,6 +355,8 @@ export interface EventWiringDeps {
    * See change: add-sudo-credential-prompt.
    */
   sudoCredential?: import("./sudo-credential/relay.js").SudoCredentialRelay;
+  /** In-memory relay of command-line sign-ins. Absent in minimal wirings: not advertised. See change: add-mid-turn-tool-oauth. */
+  cliSignIn?: import("./cli-sign-in/relay.js").CliSignInRelay;
 }
 
 /** A bridge-supplied notify `ts` is kept only when finite and > 0. See change: collapse-and-order-notify-rows. */
@@ -558,6 +561,8 @@ export function wireEvents(deps: EventWiringDeps): void {
     // The prompt cannot be answered through a closed bridge: dismiss it on every
     // browser and clear the cache metadata. See change: add-sudo-credential-prompt (D9).
     if (disconnectedSessionId) deps.sudoCredential?.onBridgeDisconnect(disconnectedSessionId);
+    // A sign-in waits 60 s for its session. See change: add-mid-turn-tool-oauth (D4).
+    if (disconnectedSessionId) deps.cliSignIn?.onBridgeDisconnect(disconnectedSessionId);
     // An unbound base reservation dies with its bridge session (D9).
     if (disconnectedSessionId) deps.previewPathBridge?.()?.reserve.store.dropReservationsBy(bridgeReserverKey(disconnectedSessionId));
     if (disconnectedSessionId && sessionManager.get(disconnectedSessionId)?.awaitingFileAccess) {
@@ -676,7 +681,7 @@ export function wireEvents(deps: EventWiringDeps): void {
       piGateway.sendToSession(sessionId, {
         type: "dashboard_identity",
         ...(grantStoreId ? { grantStoreId } : {}),
-        features: ["path-yolo", ...(deps.vaultDelivery ? [VAULT_DELIVERY_FEATURE] : []), SUDO_CREDENTIAL_FEATURE, REPLAY_PLAN_FEATURE],
+        features: ["path-yolo", ...(deps.vaultDelivery ? [VAULT_DELIVERY_FEATURE] : []), SUDO_CREDENTIAL_FEATURE, ...(deps.cliSignIn ? [CLI_SIGN_IN_FEATURE] : []), REPLAY_PLAN_FEATURE],
       });
     }
 
@@ -778,6 +783,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     // A dead session has no env to withdraw from and must not receive pushes.
     deps.vaultDelivery?.forget(sessionId);
     deps.sudoCredential?.forgetSession(sessionId);
+    deps.cliSignIn?.onSessionEnded(sessionId);
     // Turn-boundary reset (change: auto-canvas): a terminated session must not
     // leave stale candidates behind. No settle broadcast on termination.
     canvasAccumulator.resetTurn(sessionId);
@@ -855,6 +861,20 @@ export function wireEvents(deps: EventWiringDeps): void {
   function isReplayedForward(sessionId: string, msg: { replay?: true }): boolean {
     return msg.replay === true || replayingSessions.has(sessionId);
   }
+
+  /**
+   * The session waits for the user: shown as `ask_user`, whatever asked, so that the
+   * session card, unread marks, push and question-first ordering need one rule.
+   */
+  function requestInput(sessionId: string, eventType: string): void {
+    const session = sessionManager.get(sessionId);
+    if (!session) return;
+    const before = { status: session.status, currentTool: session.currentTool };
+    sessionManager.update(sessionId, { currentTool: "ask_user" });
+    browserGateway.broadcastSessionUpdated(sessionId, { currentTool: "ask_user" });
+    stampUnreadIfTriggered(sessionId, eventType, before, { ...before, currentTool: "ask_user" });
+    if (isQuestionFirst?.() && session.status !== "ended" && before.currentTool !== "ask_user") moveSessionToFrontAndBroadcast(sessionId, session);
+  }
   // Auto-canvas driver (change: auto-canvas). Per-session per-turn candidate
   // buffer + eager/settle/reset lifecycle. Broadcasts ride the existing
   // browser fan-out; settings are read fresh per detect (no cache).
@@ -904,6 +924,15 @@ export function wireEvents(deps: EventWiringDeps): void {
    * which must evaluate the same trigger (D6a) because it writes `currentTool`
    * without ever reaching the extractor.
    */
+  if (deps.cliSignIn) {
+    deps.cliSignIn.onWaitingChange = (sessionId, waiting) => {
+      if (waiting) return requestInput(sessionId, "cli_sign_in_step");
+      if (sessionManager.get(sessionId)?.currentTool !== "ask_user") return;
+      sessionManager.update(sessionId, { currentTool: "cli_sign_in" }); // its tool call still runs, or the session is gone
+      browserGateway.broadcastSessionUpdated(sessionId, { currentTool: "cli_sign_in" });
+    };
+  }
+
   function stampUnreadIfTriggered(
     sessionId: string,
     eventType: string,
@@ -1003,7 +1032,8 @@ export function wireEvents(deps: EventWiringDeps): void {
     browserGateway.reconcilePromptRequests(sessionId, [...(collected ?? [])]);
     // File-access prompts are excluded from the fold: they must never overwrite the
     // in-flight tool (`awaitingFileAccess` carries them). See change: ask-agent-file-access-in-chat.
-    if (browserGateway.hasPendingPromptOtherThan(sessionId, FILE_ACCESS_KINDS)) {
+    // A waiting sign-in outlives the reconnect like an open prompt. See change: add-mid-turn-tool-oauth.
+    if (browserGateway.hasPendingPromptOtherThan(sessionId, FILE_ACCESS_KINDS) || deps.cliSignIn?.isWaiting(sessionId)) {
       sessionManager.update(sessionId, { currentTool: "ask_user" });
     }
     // Re-derive from the reconciled registry (flag only; `currentTool` keeps its
@@ -1445,6 +1475,13 @@ export function wireEvents(deps: EventWiringDeps): void {
     }
     if (msg.type === "sudo_credential_dismiss") {
       deps.sudoCredential?.handleDismiss(sessionId, msg);
+      return;
+    }
+
+    // Command-line sign-in: its own in-memory road for the same reasons, keyed by
+    // the gateway's socket. See change: add-mid-turn-tool-oauth (D4).
+    if (msg.type === "cli_sign_in_open" || msg.type === "cli_sign_in_step" || msg.type === "cli_sign_in_settled") {
+      deps.cliSignIn?.handleBridgeMessage(sessionId, msg);
       return;
     }
 

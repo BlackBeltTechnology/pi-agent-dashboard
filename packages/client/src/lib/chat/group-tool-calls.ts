@@ -46,6 +46,9 @@ export interface ToolCallGroup {
 
 export type ChatItem = ChatMessage | ToolCallGroup;
 
+/** A tool row that waits for the user or records what they did: never folded into a group. See change: add-mid-turn-tool-oauth. */
+export const isStandaloneTool = (m: ChatMessage): boolean => m.toolName === "cli_sign_in";
+
 /**
  * Check if two sets of tool args are similar enough to group.
  * Compares JSON-stringified args for exact match.
@@ -92,7 +95,7 @@ export function groupConsecutiveToolCalls(
     // it would otherwise group happily — and the "result not loaded" affordance
     // never renders inside a collapsed ≥3 group, silently reading as succeeded.
     // See change: fix-lazy-history-backfill-ux (D5).
-    if (msg.toolStatus === "running" || msg.toolStatus === "elided") {
+    if (msg.toolStatus === "running" || msg.toolStatus === "elided" || isStandaloneTool(msg)) {
       result.push(msg);
       i++;
       continue;

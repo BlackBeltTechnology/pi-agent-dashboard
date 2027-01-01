@@ -1,9 +1,7 @@
 # DOX — tests/e2e
 
-One row per file.
-
 | File | Purpose |
-|------|---------|
+|-|-|
 | `acp-automation.spec.ts` | → `acp-automation.spec.ts.AGENTS.md` |
 | `acp-permission.spec.ts` | → `acp-permission.spec.ts.AGENTS.md` |
 | `acp-restart-midturn.spec.ts` | → `acp-restart-midturn.spec.ts.AGENTS.md` |
@@ -29,6 +27,7 @@ One row per file.
 | `chat-prompt-rail.spec.ts` | → `chat-prompt-rail.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
+| `cli-sign-in.spec.ts` | Card |
 | `codegraph-surfaces.spec.ts` | → `codegraph-surfaces.spec.ts.AGENTS.md` |
 | `codegraph-wizard.spec.ts` | → `codegraph-wizard.spec.ts.AGENTS.md` |
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |

@@ -45,6 +45,7 @@ import {
   setSudoCredentialCache,
   setSudoCredentialRequest,
 } from "../lib/state/sudo-credential-bus.js";
+import { clearCliSignIn, setCliSignInStep, settleCliSignIn } from "../lib/state/cli-sign-in-bus.js";
 import { clearTerminalLimitNotices, showTerminalLimitNotice } from "../lib/state/terminal-limit-notice-store.js";
 import { isVisibleCwd } from "../lib/util/cwd-visibility.js";
 import type { OpenSpecGetInflight } from "./useOpenSpecReconcile.js";
@@ -1601,6 +1602,19 @@ export function useMessageHandler(
         break;
       case "sudo_credential_cache":
         setSudoCredentialCache(msg.sessionId, msg.expiresAt);
+        break;
+
+      // Command-line sign-in. Every client that knows the card answers `open`, without
+      // asking the user. See change: add-mid-turn-tool-oauth (D4).
+      case "cli_sign_in_open":
+        clearCliSignIn(msg.sessionId);
+        send({ type: "cli_sign_in_able", sessionId: msg.sessionId, requestId: msg.requestId });
+        break;
+      case "cli_sign_in_step":
+        setCliSignInStep(msg);
+        break;
+      case "cli_sign_in_settled":
+        settleCliSignIn(msg);
         break;
 
       case "recovery_offer":

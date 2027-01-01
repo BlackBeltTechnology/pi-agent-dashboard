@@ -18,6 +18,7 @@ import { extractFirstMessage, filterHiddenCommands, getCurrentModelString, isHea
 import { hasExplicitModelArg, shouldApplyDefaultModel } from "../bridge-default-model-gate.js";
 import { drainDisposables } from "../bridge-polling.js";
 import { registerCanvasTool } from "../canvas-tool.js";
+import { registerCliSignInTool } from "../cli-sign-in/tool.js";
 import { buildUserMessageContent } from "../command-handler.js";
 import { contextWindowField } from "../context-window.js";
 import { DashboardDefaultAdapter } from "../dashboard-default-adapter.js";
@@ -348,6 +349,9 @@ export function registerSessionStart(inst: BridgeInstance): void {
     // UI intent; the server observes the forwarded tool call and drives the
     // canvas. Runtime registration for the same conflict-avoidance reason.
     registerCanvasTool(pi);
+
+    // Sign-in of command-line tools through a card in chat. See change: add-mid-turn-tool-oauth.
+    registerCliSignInTool(pi, inst.cliSignIn);
 
     // Register the agent-facing `list_models` tool. It reads the in-process
     // session registry via a live getter so its refs match the human Model

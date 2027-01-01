@@ -463,6 +463,7 @@ import { createSessionTerminator } from "./spawn-process/session-terminator.js";
 import { registerSpawnEnvContributorForPlugin, setSpawnEnvPluginEnabledCheck } from "./spawn-process/spawn-env-contributors.js";
 import { armSpawnWatchdog } from "./spawn-process/spawn-register-watchdog.js";
 import { createSudoCredentialRelay } from "./sudo-credential/relay.js";
+import { createCliSignInRelay } from "./cli-sign-in/relay.js";
 import { createTerminalGateway } from "./terminal/terminal-gateway.js";
 import { createTerminalManager, deriveTranscriptCapBytes } from "./terminal/terminal-manager.js";
 import { createAcmeCredentials } from "./tls/sources/acme/credentials.js";
@@ -2120,6 +2121,13 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     cacheMinutes: () => loadConfig().sudoCredentialPrompt.cacheMinutes,
   });
   browserGateway.setSudoCredentialRelay(sudoCredential);
+  // Command-line sign-in from chat: same audience and bridge trust. See change: add-mid-turn-tool-oauth.
+  const cliSignIn = createCliSignInRelay({
+    browsers: browserGateway.sudoSeam,
+    sendToBridge: (sessionId, msg) => piGateway.sendToSession(sessionId, msg),
+    isBridgeTrusted: (sessionId) => vaultDelivery.isBridgeTrusted(sessionId),
+  });
+  browserGateway.setCliSignInRelay(cliSignIn);
   onVaultRoutingChanged = (sessionId, declared) => vaultDelivery.handleRegister(sessionId, declared);
   // Revoke, rotation, add and a first plaintext exposure withdraw within the push debounce (~150 ms).
   pairedDeviceRegistry.onChange(() => vaultDelivery.schedulePush());
@@ -2139,6 +2147,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
     inFlightToolCalls,
     vaultDelivery,
     sudoCredential,
+    cliSignIn,
     // Lazy: `yolo` is constructed further down; a pre-init call throws and the
     // handler declines. See change: yolo-covers-agent-path-gate.
     decideAgentPath: (p) =>
@@ -6161,6 +6170,7 @@ export async function createServer(config: ServerConfig): Promise<DashboardServe
       stopDeviceExpirySweep();
       vaultDelivery.dispose();
       sudoCredential.dispose();
+      cliSignIn.dispose();
       // Every pending ack holds a timer; a create/stop cycle must not leak them.
       // See change: fix-spawn-correlation-ttl-coupling (D7).
       pendingPromptAcks.dispose();

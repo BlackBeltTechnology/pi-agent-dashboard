@@ -6,6 +6,8 @@
 import type { FeatureNode, Loc, ShotTarget } from "../docs-registry.ts";
 import { OBS_RUNNING, openFirstSession, RELAY_TABS } from "./shared.ts";
 
+/** A new session registers over the bridge; in a fresh non-git folder that takes well over the default 8 s. */
+const SPAWN_WAIT_MS = 45_000;
 const COMPOSER_TEXT: Loc = { css: "[data-testid=composer-input-row] textarea" };
 
 /** A plugin's settings page, recorded in its honest not-yet-connected state. */
@@ -64,6 +66,21 @@ export const FEATURES: FeatureNode[] = [
       pluginSettings("connected-apps-apple", "apple-tools", "apple-tools", ["plugin-page:apple-tools"]),
       pluginSettings("connected-apps-obs", "obs-studio", "obs-studio-plugin", ["plugin-page:obs-studio-plugin", "route:/obs/*?"]),
       pluginSettings("connected-apps-craft", "craft-web", "craft-web-plugin", ["plugin-page:craft-web-plugin"]),
+      {
+        // A live session asks for a GitHub sign-in; seed.mjs installs a fake `gh` that waits. Its own boot: the session
+        // would show up in the other targets. The marker that picks the scripted answer is a markdown comment, so unseen.
+        name: "connected-apps-sign-in-card", kind: "dialog", route: "/", testid: "cli-sign-in-card", seed: "first-run-project",
+        ready: { testid: "folder-spawn-session-btn" },
+        openVia: [
+          { click: { testid: "folder-spawn-session-btn" } },
+          { waitFor: { testid: "composer-card" }, timeout: SPAWN_WAIT_MS },
+          { fill: COMPOSER_TEXT, text: 'Open the pull request\n\n[//]: # "[[faux:cli-sign-in-gh]]"' },
+          { press: "Enter" },
+          { waitFor: { testid: "cli-sign-in-card" }, timeout: SPAWN_WAIT_MS },
+          { settle: 600 },
+        ],
+        viewports: ["desktop"],
+      },
     ],
   },
   {

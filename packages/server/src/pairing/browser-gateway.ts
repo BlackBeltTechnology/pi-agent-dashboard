@@ -272,6 +272,7 @@ import { createQuestionBroadcaster, createQuestionVisibility, type QuestionBroad
 import type { QuestionStore } from "../questions/question-store.js";
 import type { ReplayState } from "../session/hydration-state.js";
 import { createViewedSessionTracker, type ViewedSessionTracker } from "../session/viewed-session-tracker.js";
+import type { CliSignInRelay } from "../cli-sign-in/relay.js";
 import type { SudoBrowserSeam, SudoCredentialRelay } from "../sudo-credential/relay.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
 import { ResyncRequesterRegistry, resyncRequestIdOf } from "./resync-requester-registry.js";
@@ -706,6 +707,8 @@ export interface BrowserGateway {
    */
   readonly sudoSeam: SudoBrowserSeam;
   setSudoCredentialRelay(relay: SudoCredentialRelay | undefined): void;
+  /** Command-line sign-in: receives `cli_sign_in_*` browser frames and subscribe replays. See change: add-mid-turn-tool-oauth. */
+  setCliSignInRelay(relay: CliSignInRelay | undefined): void;
   /**
    * Register a `plugin_action` handler keyed by pluginId, so multiple plugins
    * service `plugin_action` concurrently without one shadowing another. The
@@ -873,6 +876,7 @@ export function createBrowserGateway(
   let hostPolicy: HostPolicy | undefined;
   /** Sudo credential relay (in-memory, never persists a password). See change: add-sudo-credential-prompt. */
   let sudoRelay: SudoCredentialRelay | undefined;
+  let cliSignInRelay: CliSignInRelay | undefined;
 
   /**
    * `plugin_action` handlers keyed by pluginId (fan-out registry). Distinct
@@ -991,6 +995,7 @@ export function createBrowserGateway(
     // never a password), control-tier owner subscribers only.
     // See change: add-sudo-credential-prompt.
     sudoRelay?.replayTo(ws, sessionId);
+    cliSignInRelay?.replayTo(ws, sessionId);
   }
 
   /**
@@ -2668,6 +2673,15 @@ export function createBrowserGateway(
             break;
           }
 
+          // Command-line sign-in answers: the same kind of road. See change: add-mid-turn-tool-oauth (D4).
+          case "cli_sign_in_able":
+          case "cli_sign_in_response":
+          case "cli_sign_in_renew":
+          case "cli_sign_in_cancel": {
+            cliSignInRelay?.handleBrowserMessage(ws, msg);
+            break;
+          }
+
           // Tab announces it renders `/preview/<pid>/` frames: counted as a tier-5 viewer when its upgrade
           // classified to tier 5. See change: serve-live-previews-on-capability-origin (D9).
           case "live_preview_accept": {
@@ -2872,6 +2886,9 @@ export function createBrowserGateway(
 
     setSudoCredentialRelay(relay) {
       sudoRelay = relay;
+    },
+    setCliSignInRelay(relay) {
+      cliSignInRelay = relay;
     },
 
     setHostPolicy(policy) {
