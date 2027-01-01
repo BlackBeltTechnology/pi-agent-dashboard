@@ -11,7 +11,7 @@
  */
 
 import type { ViewerKind } from "@blackbelt-technology/pi-dashboard-shared/file-kind.js";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { OPEN_PATH_VIEWERS, PSEUDO_TAB_VIEWERS } from "../../components/editor-pane/viewer-kinds.js";
 
 export const EDITOR_PANE_KEY_PREFIX = "pi-dashboard:editor-pane:";
@@ -330,6 +330,7 @@ function reduceCloseTabs(state: EditorPaneState, paths: string[]): EditorPaneSta
 }
 
 /** Pure reducer — the single mutation point for pane state. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: one flat switch over the pane actions (existing debt)
 export function editorPaneReducer(state: EditorPaneState, action: EditorPaneAction): EditorPaneState {
   switch (action.type) {
     case "load":
@@ -540,16 +541,15 @@ export function useEditorPaneState(
   sessionId: string,
 ): [EditorPaneState, React.Dispatch<EditorPaneAction>] {
   const [state, dispatch] = useReducer(editorPaneReducer, sessionId, loadEditorPaneState);
-  const prevSession = useRef(sessionId);
+  // Session switched: load its distinct state DURING render, so the outgoing state is never saved under
+  // the new key and a file opened by a child effect (`SplitRouteSync`) is not overwritten by the load.
+  const [loadedFor, setLoadedFor] = useState(sessionId);
+  if (loadedFor !== sessionId) {
+    setLoadedFor(sessionId);
+    dispatch({ type: "load", state: loadEditorPaneState(sessionId) });
+  }
 
   useEffect(() => {
-    if (prevSession.current !== sessionId) {
-      // Session switched — load that session's distinct state, skip saving the
-      // outgoing state under the new key.
-      prevSession.current = sessionId;
-      dispatch({ type: "load", state: loadEditorPaneState(sessionId) });
-      return;
-    }
     saveEditorPaneState(sessionId, state);
   }, [sessionId, state]);
 

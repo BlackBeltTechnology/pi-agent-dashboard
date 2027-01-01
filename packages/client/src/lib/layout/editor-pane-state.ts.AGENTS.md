@@ -17,3 +17,5 @@ Actions `closeTabs {paths}` (path-keyed; active survives, else nearest right the
 `loadEditorPaneState` also drops any `opener` found in a stored blob (a hand-edited blob cannot smuggle one in); a restored `url:` tab always mounts as the `WebPagePreview` card with no request. See change: rich-chat-links (D11, task 8.5).
 
 See change: upgrade-build-toolchain — `isValidViewer` is a function, not a module-level set (kept the viewer list in the welcome bundle).
+
+`useEditorPaneState` loads on a `sessionId` change DURING render (`loadedFor`), same reason as `split-state.ts`: an effect-time load dropped the file a deep link had just opened.
