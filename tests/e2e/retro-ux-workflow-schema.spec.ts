@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "./fixtures.js";
 import { buttonsWithoutFocusIndicator, contrastFailures, measureText, setThemeMode, sizeFailures } from "./helpers/computed-contrast.js";
 import { gotoDashboard, pinDirectory } from "./helpers/index.js";
+import { openDisclosure } from "./helpers/settings-page.js";
 import { RETRO_UX_THEMES } from "./helpers/ui-capture.js";
 import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
 
@@ -72,7 +73,7 @@ const FIXTURES: Fixture[] = [
   {
     name: "outdated",
     pill: "Update available",
-    steps: [{ action: "enable" }, { sh: "sed -i 's/patch: 1/patch: 0/' DIR/openspec/schemas/pi-spec-driven/schema.yaml" }],
+    steps: [{ action: "enable" }, { sh: "sed -i -E 's/patch: [0-9]+/patch: 0/' DIR/openspec/schemas/pi-spec-driven/schema.yaml" }],
   },
   {
     name: "unmanaged",
@@ -140,6 +141,7 @@ test.describe("retro-ux workflow schema section", () => {
     for (const { theme, mode } of RETRO_UX_THEMES) {
       await page.goto("/settings/openspec");
       await setThemeMode(page, mode, theme);
+      await openDisclosure(page, "Advanced");
       await expect(section).toBeVisible({ timeout: 60_000 });
       // All six cards reached their state (the poll re-broadcasts the status).
       for (const f of FIXTURES) {

@@ -88,7 +88,7 @@ async function contrastFailuresAt(page: Page, target: string): Promise<string[]>
   await page.goto(target);
   const scope = page.getByTestId("settings-content");
   await expect(scope).toBeVisible({ timeout: 20_000 });
-  if (target.endsWith("runtimes")) await expect(page.getByTestId("runtimes-table")).toBeVisible({ timeout: 20_000 });
+  if (target.endsWith("runtimes")) await expect(page.getByTestId("runtimes-list")).toBeVisible({ timeout: 20_000 });
   else await expect(scope.locator("[data-testid]").first()).toBeVisible();
   const ms = await measureText(scope);
   expect(ms.length, `${target}: measured no text`).toBeGreaterThan(0);

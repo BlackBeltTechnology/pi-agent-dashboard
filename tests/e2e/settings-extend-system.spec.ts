@@ -83,7 +83,8 @@ test.describe("Extend + System settings", () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(content!.y + content!.height + 2);
 
     await frame.click({ position: { x: 20, y: box!.height - 20 } });
-    await expect(frame.locator("textarea.inputarea").first()).toBeFocused();
+    // Monaco's input element (a textarea, or an EditContext element since Monaco 0.53): the editor's textbox either way.
+    await expect(frame.getByRole("textbox").first()).toBeFocused();
 
     // Phone: the editor keeps 480 px and the toolbar wraps onto more than one row.
     await page.setViewportSize({ width: 375, height: 700 });
