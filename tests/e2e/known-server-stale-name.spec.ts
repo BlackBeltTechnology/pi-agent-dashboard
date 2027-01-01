@@ -23,10 +23,10 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { settingsSection } from "./fixtures/retro-ux/stubs.js";
 import { expect, test } from "./fixtures.js";
 import { operatorHeaders } from "./helpers/bridge-credential.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { rowMenu } from "./helpers/settings-rows.js";
 import { BASE_URL, DASHBOARD_PORT, harnessProject } from "./lifecycle.js";
 
 const STALE_HOST = "stale-zz9-unresolvable.local";
@@ -170,7 +170,7 @@ test("Browser: selecting an available remote opens its own address in a new tab;
  * ------------------------------
  * F10: the REAL server challenges two addresses that both answer the harness's own identity, files them as two
  * routes of ONE entry, and the REAL browser then proves each route with a signed challenge: the selector shows one
- * `menuitemradio` with two route chips (kind + latency as text) and Settings ▸ Servers shows one card with two
+ * `menuitemradio` with two route chips (kind + latency as text) and Settings ▸ Other dashboards shows one card with two
  * route rows. The "two addresses" are the harness container's own IP and a `.local` alias (both resolve inside the
  * container, where the server listens on the dashboard port). The host browser cannot route to them, so each is
  * proxied to the published harness port with CORS added — the answers are still the real server's.
@@ -265,7 +265,11 @@ function seedTwinEntry(hosts: string[], fingerprint: string): void {
   execFileSync("docker", ["exec", id!, "node", "-e", script], { timeout: 30_000 });
 }
 
-test("F10: one identity under two addresses is ONE selector row with two route chips and ONE Settings card", async ({ page, request }) => {
+/** The one row of a dashboard under Settings ▸ Other dashboards › Known dashboards. */
+const knownDashboard = (page: Page, label: string) =>
+  page.getByTestId("known").locator('[data-testid^="dash-"]').filter({ hasText: label });
+
+test("F10: one identity under two addresses is ONE selector row with two route chips and ONE Settings row", async ({ page, request }) => {
   const aliases = harnessAliases();
   test.skip(aliases.length < 2, "needs two names for the harness container (docker harness)");
   const headers = operatorHeaders();
@@ -286,11 +290,12 @@ test("F10: one identity under two addresses is ONE selector row with two route c
     for (const chip of await chips.all()) await expect(chip).toHaveText(/\S.*\d+ ms/); // kind and latency, as text
     await page.keyboard.press("Escape");
 
-    await page.goto("/settings/remote");
-    const section = settingsSection(page, "Servers");
-    const card = section.getByRole("article", { name: TWIN_LABEL });
+    await page.goto("/settings/other-dashboards");
+    const card = knownDashboard(page, TWIN_LABEL);
     await expect(card).toHaveCount(1);
-    await expect(card.getByTestId("route-row")).toHaveCount(2);
+    const key = ((await card.getAttribute("data-testid")) ?? "").slice("dash-".length);
+    await page.getByTestId(`details-toggle-${key}`).click();
+    await expect(page.getByTestId(`details-${key}`).getByTestId("route-row")).toHaveCount(2);
   } finally {
     await request.delete("/api/known-servers", { data: { fingerprint }, headers });
   }
@@ -334,15 +339,15 @@ test("F11: Request access opens the peer's own /pair?request in a popup with no 
       () => menu.getByRole("menuitem", { name: /Request access/ }).click(),
     );
 
-    // 2) Settings ▸ Servers
-    const section = settingsSection(page, "Servers");
+    // 2) Settings ▸ Other dashboards: the row's ⋮ menu
+    const row = knownDashboard(page, PEER_LABEL);
     await activate(
       async () => {
-        await page.goto("/settings/remote");
-        await section.waitFor({ state: "visible" });
-        await expect(section.getByText("Checking…")).toHaveCount(0, { timeout: 15_000 });
+        await page.goto("/settings/other-dashboards");
+        await expect(row).toBeVisible({ timeout: 20_000 });
+        await expect(row.getByText("Checking…")).toHaveCount(0, { timeout: 15_000 });
       },
-      () => section.getByRole("button", { name: new RegExp(`^Request access… ${PEER_LABEL}`) }).click(),
+      () => rowMenu(row, "Request access…"),
     );
   } finally {
     await request.delete("/api/known-servers", { data: { host: PEER_HOST, port: 8000 }, headers });
