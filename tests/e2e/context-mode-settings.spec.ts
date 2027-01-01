@@ -1,15 +1,16 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { routeRequirementsMet } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for the context-mode settings section (change:
  * add-context-mode-settings-plugin). Covers test-plan F1 (save + reload
  * round-trip) and F2 (invalid input is rejected inline, nothing written).
  *
- * Runs against the REAL harness: the plugin is bundled and default-enabled, and
- * `requires.piExtensions` is a status report, not a gate, so the section renders
- * whether or not the `context-mode` extension is installed in the image. Writes
- * go to the harness's own `~/.pi/context-mode/settings.json`.
+ * Runs against the REAL harness: the plugin is bundled and default-enabled. The
+ * `context-mode` extension is not installed in the image, and the page shows its
+ * fields only once it is, so the requirement is reported met (`routeRequirementsMet`).
+ * Writes go to the harness's own `~/.pi/context-mode/settings.json`.
  */
 
 const PLUGIN_PATH = "/settings/plugins/context-mode-settings";
@@ -31,6 +32,7 @@ test.describe("context-mode settings (L3)", () => {
   let original: Record<string, unknown> = {};
 
   test.beforeEach(async ({ page }) => {
+    await routeRequirementsMet(page, "context-mode-settings");
     await gotoDashboard(page);
     const fields = await getFields(page);
     original = Object.fromEntries(Object.entries(fields).filter(([, f]) => !f.isDefault).map(([k, f]) => [k, f.value]));

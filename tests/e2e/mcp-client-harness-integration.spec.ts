@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "./fixtures.js";
-import { byTestId, gotoDashboard } from "./helpers/index.js";
+import { gotoDashboard } from "./helpers/index.js";
 import { REPO_ROOT } from "./lifecycle.js";
 
 /**
@@ -37,40 +37,18 @@ function schemaFixture(): unknown {
   );
 }
 
-/** One Pi-global (editable) + one shared (read-only) server, adapter `ok`. */
-const EFFECTIVE = {
-  cwd: "",
-  servers: [
-    {
-      name: "alpha",
-      entry: { command: "/bin/alpha", lifecycle: "lazy" },
-      provenance: [
-        {
-          layer: "pi-global",
-          path: "/home/pi/.pi/agent/mcp.json",
-          label: "Pi global",
-          writable: true,
-        },
-      ],
-    },
-    {
-      name: "team-shared",
-      entry: { url: "https://mcp.example.test/mcp" },
-      provenance: [
-        {
-          layer: "shared",
-          path: "/opt/team/mcp.json",
-          label: "team",
-          importKind: "file",
-          writable: false,
-        },
-      ],
-    },
-  ],
-  settings: { showStatusIcon: { value: true, source: "pi-global" } },
-  layerErrors: [],
-  adapter: { kind: "ok", installed: "2.21.0", floor: "2.20.0" },
-};
+/** Two Pi-global servers in pi's built-in MCP config. */
+const serverView = (name: string, entry: Record<string, unknown>, enabled = true) => ({
+  name,
+  provenance: "pi-global",
+  entry: enabled ? entry : { ...entry, enabled: false },
+  transport: "url" in entry ? "http" : "stdio",
+  enabled,
+  exposure: "codemode",
+  active: enabled,
+  ignoredKeys: [],
+  adapterLeftovers: [],
+});
 
 /** Report the mcp-client plugin loaded so its settings claim mounts. */
 async function routeMcpClientLoaded(page: Page): Promise<void> {
@@ -121,22 +99,21 @@ test.describe("mcp-client harness integration (L3, X23)", () => {
       };
       for (const row of body.plugins ?? []) {
         if (row.id !== "apple-tools") continue;
-        row.status = { ...(row.status ?? {}), missingDeps: ["mcp-client"] };
+        // What the loader records for a missing dependency (spec dashboard-plugin-loader).
+        row.status = {
+          ...(row.status ?? {}),
+          enabled: true,
+          loaded: false,
+          error: "missing/disabled dep: mcp-client",
+          missingDeps: ["mcp-client"],
+        };
       }
       await route.fulfill({ response: res, json: body });
     });
 
     await gotoDashboard(page);
-    await byTestId(page, "settingsBtn").click();
-    await byTestId(page, "settingsContent").waitFor({ state: "visible", timeout: 15_000 });
-    await page
-      .getByTestId("settings-nav-rail")
-      .getByRole("button", { name: "Plugins", exact: true })
-      .click();
-    await page.getByTestId("plugins-section").waitFor({ state: "visible", timeout: 15_000 });
-
-    await page.getByTestId("plugin-expand-apple-tools").click();
-    await expect(page.getByTestId("plugin-settings-page-apple-tools")).toBeVisible({ timeout: 15_000 });
+    await page.goto("/settings/plugins/apple-tools");
+    await expect(page.getByTestId("plugin-settings-page-apple-tools")).toBeVisible({ timeout: 20_000 });
 
     const banner = page.getByTestId("apple-tools-missing-deps");
     await expect(banner).toBeVisible({ timeout: 15_000 });
@@ -149,17 +126,15 @@ test.describe("mcp-client harness integration (L3, X23)", () => {
   });
 
   test("X23: a server toggle round-trips through the effective view", async ({ page }) => {
-    let disabled = false;
+    let enabled = true;
     const writes: unknown[] = [];
     const effective = () => ({
-      ...EFFECTIVE,
+      scope: "global",
       servers: [
-        {
-          ...EFFECTIVE.servers[0],
-          entry: { command: "/bin/alpha", lifecycle: "lazy", ...(disabled ? { disabled: true } : {}) },
-        },
-        EFFECTIVE.servers[1],
+        serverView("alpha", { command: "/bin/alpha" }, enabled),
+        serverView("team-shared", { url: "https://mcp.example.test/mcp" }),
       ],
+      layers: [{ layer: "pi-global", path: "/home/pi/.pi/agent/mcp.json", exists: true, ok: true }],
     });
 
     await routeMcpClientLoaded(page);
@@ -167,10 +142,10 @@ test.describe("mcp-client harness integration (L3, X23)", () => {
     await page.route("**/api/mcp-client/effective*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(effective()) }),
     );
-    await page.route("**/api/mcp-client/servers/alpha/disabled", async (route) => {
+    await page.route("**/api/mcp-client/servers/alpha/enabled", async (route) => {
       writes.push(route.request().postDataJSON());
-      disabled = true;
-      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      enabled = false;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
     });
 
     await gotoDashboard(page);
@@ -183,7 +158,7 @@ test.describe("mcp-client harness integration (L3, X23)", () => {
     await expect(sw).not.toBeChecked({ timeout: 15_000 });
 
     // The switch write carried the global scope and the flip.
-    expect(writes).toEqual([{ scope: "global", disabled: true }]);
+    expect(writes).toEqual([{ scope: "global", enabled: false }]);
 
     // A cold load reads the same persisted state back.
     await page.reload();

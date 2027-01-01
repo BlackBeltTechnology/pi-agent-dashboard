@@ -28,6 +28,20 @@ const models = (page: Page) =>
     "GET",
   );
 
+/** Open add-on `id` in the SAME document: the phone's Settings list, or the desktop rail's Add-on settings group (collapsed by default). */
+async function openFromSettingsNav(page: Page, id: string): Promise<void> {
+  const phoneBack = page.getByTestId("settings-phone-back");
+  if (await phoneBack.isVisible()) {
+    await phoneBack.click();
+    await page.getByTestId("phone-settings-show-all").click();
+    await page.getByTestId(`phone-settings-row-plugins/${id}`).click();
+    return;
+  }
+  const group = page.getByTestId("nav-plugins-toggle");
+  if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
+  await page.getByTestId("settings-nav-rail").getByTestId(`nav-plugin-${id}`).click();
+}
+
 const settled = (page: Page) => page.getByTestId("grammar-group-checking");
 
 export const grammarStates: UiState[] = [
@@ -67,13 +81,13 @@ export const grammarStates: UiState[] = [
         "GET",
       ),
     // Boot on another plugin page with the app's own config read healthy, then fail the
-    // read and reach Grammar through the rail (same document), so only the body's read breaks.
+    // read and reach Grammar through Settings' own navigation (same document), so only the body's read breaks.
     open: async (page) => {
       failConfig = false;
       await page.goto(pluginPath("flows"));
       await page.getByTestId("plugin-page-body-flows").waitFor({ state: "visible", timeout: 30_000 });
       failConfig = true;
-      await page.getByTestId("settings-nav-rail").getByTestId("nav-plugin-grammar").click();
+      await openFromSettingsNav(page, "grammar");
       await page.getByTestId("grammar-load-error").waitFor({ state: "visible", timeout: 30_000 });
     },
     root: bodyOf("grammar"),

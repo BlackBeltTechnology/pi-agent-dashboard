@@ -9,6 +9,7 @@ import {
   seedLocalBuiltinAccount,
 } from "./helpers/google-connect.js";
 import { gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { expandWayIn, openRemoteAccess } from "./helpers/remote-access.js";
 
 /**
  * Browser/container E2E for change `config-override-oauth-redirect-base`
@@ -202,12 +203,13 @@ test.describe.serial("config-override-oauth-redirect-base", () => {
 
   // F10 — the operator surface. Until this change the field was config-file
   // only: `writeConfigPartial` accepted the key and no UI ever sent it.
-  test("F10: Settings ▸ Security persists the redirect base and /auth/start reflects it", async ({
+  test("F10: Settings ▸ Remote access persists the redirect base and /auth/start reflects it", async ({
     page,
     request,
   }) => {
     await gotoDashboard(page);
-    await page.goto("/settings/security");
+    await openRemoteAccess(page);
+    await expandWayIn(page, "public");
     const input = page.getByTestId("redirect-base-url-input");
     await input.waitFor({ state: "visible", timeout: 30_000 });
 

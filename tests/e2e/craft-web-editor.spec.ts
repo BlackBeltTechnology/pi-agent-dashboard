@@ -908,6 +908,9 @@ test.describe("craft-web shim compatibility", () => {
    */
   test("F11: a v1-shim WordCraft build keeps loading — no prepare, no release fetch — and settings offers Update", async ({ page }) => {
     const root = `${PLUGIN_DATA}/wordcraft-web`;
+    // The shim this harness ships; the downgrade below must be undone back to exactly it.
+    const currentShim = (await craftStatus()).app?.shimVersion;
+    expect(currentShim).toBeGreaterThan(1);
     inBox(
       [
         `set -e; R=${JSON.stringify(root)}; CUR=$(readlink -f "$R/current"); V1="$R/0.8.0-s1"`,
@@ -939,7 +942,9 @@ test.describe("craft-web shim compatibility", () => {
     await expect(page.getByTestId("craft-web-wordcraft-prepare")).toHaveText("Update WordCraft", { timeout: 30_000 });
     // Leave the harness on the current build for the rest of the run.
     await prepare("wordcraft");
-    expect((await craftStatus()).app).toMatchObject({ status: "ok", shimVersion: 2 });
+    const restored = (await craftStatus()).app;
+    expect(restored).toMatchObject({ status: "ok", shimVersion: currentShim });
+    expect(restored?.shimUpdate ?? false).toBe(false);
   });
 });
 

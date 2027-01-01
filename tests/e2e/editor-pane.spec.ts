@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, narrowTrust, test } from "./fixtures.js";
+import { allowFileGrant } from "./helpers/file-grant-dialog.js";
 import { robustClick, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
@@ -438,7 +439,7 @@ test.describe("outside + missing link", () => {
     await expect(notice.or(dialog).first()).toBeVisible({ timeout: 20_000 });
     if (!(await dialog.isVisible())) await notice.getByRole("button", { name: /ask/i }).click();
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    await dialog.getByTestId("grant-allow-once").click();
+    await allowFileGrant(dialog, "once");
 
     // Gate passed, then the file is genuinely absent: a load error in the tab, never a struck-through link.
     await expect(page.getByTestId("denial-notice").or(page.getByText(/not found|failed to load/i)).first()).toBeVisible({

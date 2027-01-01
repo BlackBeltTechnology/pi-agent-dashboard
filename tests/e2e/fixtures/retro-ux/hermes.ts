@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import type { UiState } from "../../helpers/ui-capture.js";
+import { all, setUp } from "./plugin-page.js";
 import { hold, ok, stubApi } from "./stubs.js";
 
 /**
@@ -46,7 +47,7 @@ const populate = (cfg: Cfg) => {
   cfg.fields.llmModelOverride = { value: "openrouter/deepseek/deepseek-v4-flash", isDefault: false };
 };
 
-export const hermesStates: UiState[] = [
+const states: UiState[] = [
   {
     id: "loading",
     label: "config request pending",
@@ -110,3 +111,6 @@ export const hermesStates: UiState[] = [
     root: dialog,
   },
 ];
+
+/** Every state runs on a set-up plugin: its fields stay out of the page while the extension is missing. */
+export const hermesStates: UiState[] = states.map((s) => ({ ...s, install: all(setUp("hermes-memory"), s.install) }));

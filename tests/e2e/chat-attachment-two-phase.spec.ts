@@ -126,6 +126,16 @@ async function pasteLargeImage(page: Page, w = 1600, h = 1200): Promise<number> 
   );
 }
 
+/**
+ * Wait until every sent prompt is a transcript row. Until then the text and image on screen
+ * belong to the browser's own "sending" card or a held steer bubble, which a reload discards —
+ * reloading there cancels a multi-MB upload instead of testing the replay.
+ */
+async function promptsDelivered(page: Page): Promise<void> {
+  await expect(page.getByTestId("pending-prompt-card")).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId("pending-steer-card")).toHaveCount(0, { timeout: 60_000 });
+}
+
 test.describe("chat attachments — two-phase render", () => {
   // Generating a multi-MB noise PNG in-page, base64-ing it through FileReader,
   // and round-tripping it through the fit worker all cost real time.
@@ -239,6 +249,8 @@ test.describe("chat attachments — two-phase render", () => {
 
     await expect(page.getByTestId("attachment-image").first()).toBeVisible({ timeout: 60_000 });
 
+    await promptsDelivered(page);
+    await expect(page.getByText("reload me").first()).toBeVisible();
     // Hydration rebuilds events from the transcript with FULL-RESOLUTION bytes;
     // without fitting on that path the row collapses to {__truncated} again.
     await page.reload();
@@ -389,6 +401,8 @@ test.describe("chat attachments — two-phase render", () => {
     // Reload as soon as the row exists — do NOT wait for the fitted image, so
     // the reload races the in-flight resize.
     await expect(page.getByText("reload mid fit").first()).toBeVisible({ timeout: 60_000 });
+    await promptsDelivered(page);
+    await expect(page.getByText("reload mid fit").first()).toBeVisible();
     await page.reload();
 
     // The row must come back...
@@ -488,6 +502,7 @@ test.describe("chat attachments — two-phase render", () => {
       await composer.fill(`image message ${i}`);
       await composer.press("Enter");
       await expect(page.getByText(`image message ${i}`).first()).toBeVisible({ timeout: 60_000 });
+      await promptsDelivered(page);
     }
 
     // Let phase 2 finish BEFORE sampling the baseline. Sending only waits for

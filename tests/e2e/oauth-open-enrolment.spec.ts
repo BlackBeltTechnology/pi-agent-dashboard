@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { COOKIE_NAME, signToken } from "../../packages/server/src/auth/auth.js";
 import { expect, narrowTrust, test } from "./fixtures.js";
 import { gotoDashboard, launchFromNewTabMenu, robustClick, spawnFreshGitSession } from "./helpers/index.js";
+import { expandWayIn, openRemoteAccess } from "./helpers/remote-access.js";
 import { writeConfig } from "./helpers/trust-access.js";
 import { BASE_URL } from "./lifecycle.js";
 
@@ -29,11 +30,11 @@ const setAllowedUsers = async (users: string[]) => {
   expect(status, `PUT /api/config auth.allowedUsers=${JSON.stringify(users)}`).toBe(200);
 };
 
-/** Sign-in lives under Security & access › Remote access › Advanced (collapsed by default). */
+/** Sign-in lives in Security & access › Remote access › "Anyone with the link" (collapsed by default). */
 async function openSignIn(page: Page): Promise<void> {
-  await page.goto("/settings/remote-access");
-  await page.getByTestId("settings-advanced").getByRole("button", { name: /^Advanced/ }).click();
-  await expect(page.getByTestId("signin")).toBeVisible({ timeout: 30_000 });
+  await openRemoteAccess(page);
+  await expandWayIn(page, "public");
+  await expect(page.getByTestId("signin-row-GitHub")).toBeVisible({ timeout: 30_000 });
 }
 
 test.describe.serial("oauth open enrolment — public IdP fail-closed", () => {
@@ -82,7 +83,7 @@ test.describe.serial("oauth open enrolment — public IdP fail-closed", () => {
 
   // #F5 — the operator sees the banner in Settings → Security; a fresh visitor sees the refused
   // provider as text (no sign-in link); after an allowlist the banner is gone and the login works.
-  test("F5: banner in Settings ▸ Remote access ▸ Advanced and the refused login page, then both clear after an allowlist", async ({
+  test("F5: banner in Settings ▸ Remote access and the refused login page, then both clear after an allowlist", async ({
     page,
     browser,
   }) => {
@@ -117,7 +118,6 @@ test.describe.serial("oauth open enrolment — public IdP fail-closed", () => {
     }
 
     await openSignIn(page);
-    await expect(page.getByTestId("signin")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("open-enrolment-banner")).toHaveCount(0);
   });
 

@@ -83,6 +83,7 @@ test.describe.serial("Gateway — Accept bridges switch", () => {
 
     // Reload: the switch is still on (read back from the server, not local state).
     await page.reload();
+    await openGatewayPage(page); // Advanced is collapsed again after a reload
     const after = page.getByTestId("gateway-tls").getByTestId("gateway-tls-accept-bridges");
     await expect(after).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
 

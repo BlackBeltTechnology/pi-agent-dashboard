@@ -133,6 +133,8 @@ const modelIdOf = (echo: string) => {
   return ref.replace(/:(off|minimal|low|medium|high|xhigh|max)$/, "");
 };
 
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 test.describe("role-aware model refs (L3)", () => {
   test("F1 + F4: a bound blackhole slot follows a role change; Model roles lists the usage", async ({ page }) => {
     test.setTimeout(240_000);
@@ -199,22 +201,28 @@ test.describe("role-aware model refs (L3)", () => {
     try {
       const first = modelIdOf(await assignRole(page, "first"));
       await page.goto("/");
-      await spawnFreshGitSession(page);
+      const card = await spawnFreshGitSession(page);
+      const sessionId = (await card.getAttribute("data-session-id")) ?? "";
+      await card.click(); // the picker below must be THIS session's composer
+      await expect(page).toHaveURL(new RegExp(`/session/${sessionId}`), { timeout: 20_000 });
       const trigger = page.getByTestId("model-selector-button").first();
       await trigger.click();
       await page.getByTestId("model-tab-role").click();
       await page.locator(`[data-testid='role-row'][data-role='${ROLE}']`).click();
       // The pick resolved once: the chip settles on the role's model at pick time.
-      await expect(trigger).toContainText(first, { timeout: 20_000 });
       const sessionUrl = page.url();
+      await expect.poll(() => sessionModel(sessionId), { timeout: 20_000 }).toBe(first);
+      // The chip shows the display name; its accessible name carries `provider/id`.
+      await expect(trigger).toHaveAccessibleName(new RegExp(literal(first)), { timeout: 20_000 });
 
       const second = modelIdOf(await assignRole(page, "last")); // the role now resolves elsewhere
       test.skip(second === first, "harness catalogue has a single model — cannot observe a change");
       await page.goto(sessionUrl);
       await page.waitForTimeout(6_000);
       const chip = page.getByTestId("model-selector-button").first();
-      await expect(chip).toContainText(first);
-      await expect(chip).not.toContainText(second);
+      await expect(chip).toHaveAccessibleName(new RegExp(literal(first)));
+      await expect(chip).not.toHaveAccessibleName(new RegExp(literal(second)));
+      expect(await sessionModel(sessionId)).toBe(first);
     } finally {
       await cleanup(page);
     }

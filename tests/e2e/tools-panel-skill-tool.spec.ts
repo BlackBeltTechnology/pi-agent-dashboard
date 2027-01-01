@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openDisclosure } from "./helpers/settings-page.js";
 
 // test-plan #F1 (8.34) — an ingested SKILL-declared tool renders in
 // Settings → Tools IDENTICALLY to a built-in missing tool: the row shows
@@ -32,6 +33,8 @@ test.describe("Settings → Tools: ingested skill tool", () => {
     // the Developer page (hosts ToolsSection) and wait for the shell.
     await page.goto("/settings/developer");
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
+
+    await openDisclosure(page, "Diagnostics, runtimes and tools");
 
     // Ingestion proof: a tool that ONLY exists via the synthesized
     // pi.tools def (never built-in) is present in the registry UI.

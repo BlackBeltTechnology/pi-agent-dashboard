@@ -9,7 +9,7 @@
  * failed with a stale-ctx error on every reload after the first.
  *
  * Covers test-plan #F1 (repeated reloads, one pill each, no transcript
- * pollution, same pid) and #F2 (a concurrent reload is refused).
+ * pollution, same pid) and #F2 (a concurrent reload joins the one in flight).
  *
  * Exemplars: `headless-reload-dispatch.spec.ts` (pill assertions),
  * `tmux-session-shutdown.spec.ts` (tmux spawn strategy).
@@ -187,16 +187,18 @@ test.describe("terminal-hosted /reload (in-process)", () => {
     }
   });
 
-  test("#F2 a concurrent reload is refused: one completed + one 'already in progress' error", async ({ page }) => {
+  test("#F2 a concurrent reload joins the one in flight: one completed, no second reload, no error", async ({ page }) => {
     const ref: { id?: string } = {};
     const seen = collectReloadFeedback(page, ref);
     const { sessionId, previous } = await spawnTmuxSession(page, ref);
     try {
       await sendPrompt(page, "/reload");
       await sendPrompt(page, "/reload");
-      await waitForFeedback(seen, { completed: 1, error: 1 });
-      expect(seen.find((f) => f.status === "error")?.message ?? "").toMatch(/already in progress/i);
+      await waitForFeedback(seen, { completed: 1, error: 0 });
       await waitIdle(page, sessionId);
+      // The second request shares that single feedback: no further reload or error follows.
+      await page.waitForTimeout(5_000);
+      expect(seen.map((f) => f.status)).toEqual(["completed"]);
     } finally {
       await setSpawnStrategy(page, previous).catch(() => {});
     }

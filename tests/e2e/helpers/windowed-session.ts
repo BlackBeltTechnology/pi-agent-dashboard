@@ -117,6 +117,18 @@ export interface WindowedSession {
 }
 
 /**
+ * Send one `long-transcript` prompt and wait for THAT run to finish. The completion line cannot be
+ * counted: the transcript is virtualized, so an earlier run's line is unmounted once it scrolls away.
+ */
+export async function runLongTranscript(page: Page): Promise<void> {
+  const stop = page.getByTestId("stop-button");
+  await sendPrompt(page, "[[faux:long-transcript]] go");
+  await expect(stop).toBeVisible({ timeout: 60_000 });
+  await expect(stop).toHaveCount(0, { timeout: 240_000 });
+  await expect(page.getByText(/long-transcript complete/).last()).toBeVisible({ timeout: 30_000 });
+}
+
+/**
  * Build a long transcript, then arm windowing over it.
  *
  * Ordering is load-bearing: the session is built BEFORE windowing, so the
@@ -163,10 +175,7 @@ export async function buildWindowedSession(
      */
     const transcripts = Math.max(1, opts.transcripts ?? 1);
     for (let i = 0; i < transcripts; i++) {
-      await sendPrompt(page, "[[faux:long-transcript]] go");
-      await expect(
-        page.getByText(/long-transcript complete/).nth(i),
-      ).toBeVisible({ timeout: 240_000 });
+      await runLongTranscript(page);
       await page.waitForTimeout(1_000);
     }
     await page.waitForTimeout(2_000);

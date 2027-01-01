@@ -24,6 +24,14 @@ export function resolveContainer(): string {
   return name;
 }
 
+/**
+ * Container path of a repo file, given its path from the repo root. The image
+ * carries the checkout at `/app`; the host's own path exists in the container
+ * only when the harness was started from the checkout (not in managed mode / CI,
+ * which start it from a temporary workspace).
+ */
+export const containerRepoPath = (relPath: string): string => `/app/${relPath}`;
+
 function inContainer(container: string, script: string): string {
   return execFileSync("docker", ["exec", container, "sh", "-c", script], {
     encoding: "utf8",

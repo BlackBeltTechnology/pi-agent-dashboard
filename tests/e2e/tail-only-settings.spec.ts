@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openDisclosure, openSettings, railGotoPage } from "./helpers/settings-page.js";
 import {
   buildWindowedSession,
   teardownWindowedSession,
@@ -23,18 +24,19 @@ import {
  */
 
 const MODE_LABEL = "Replay window shape";
-const EVENTS_LABEL = "Max Replay Events";
+const EVENTS_LABEL = "Events sent when reopening";
 
 async function openServerSettings(page: Page) {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByTestId("settings-nav-rail")
-    .getByRole("button", { name: "Server", exact: true })
-    .click();
-  await expect(page.getByTestId("settings-content")).toBeVisible();
+  await openSettings(page);
+  await railGotoPage(page, "server");
+  // The limits sit in a disclosure that starts collapsed.
+  await openDisclosure(page, "Session memory limits");
 }
+
+// By role + name: each row's group carries the same accessible name as its control.
+const eventsField = (page: Page) => page.getByRole("spinbutton", { name: EVENTS_LABEL, exact: true });
+const modeField = (page: Page) => page.getByRole("combobox", { name: MODE_LABEL, exact: true });
 
 type Limits = Record<string, number | string>;
 
@@ -65,20 +67,21 @@ test.describe("replayWindowMode settings control", () => {
     try {
       // Drive the precondition through the UI, so the disabled state is
       // reached the way a user reaches it rather than by seeding config.
-      await page.getByLabel(EVENTS_LABEL, { exact: true }).fill("0");
+      await eventsField(page).fill("0");
 
-      const mode = page.getByLabel(MODE_LABEL, { exact: true });
+      const mode = modeField(page);
       await expect(mode).toBeVisible();
       await expect(mode).toBeDisabled();
 
-      // The explanation must name the DEPENDENCY, not merely say "disabled".
+      // The explanation must name the DEPENDENCY, not merely say "disabled". It is the row's "?" help.
+      await page.getByRole("button", { name: `About ${MODE_LABEL}`, exact: true }).focus();
       await expect(
-        page.getByText(/no effect until Max Replay Events is set to a positive value/i),
+        page.getByRole("tooltip").filter({ hasText: /no effect until Events sent when reopening is above 0/i }),
       ).toBeVisible();
 
       // And it must come back the moment the dependency is satisfied — a
       // control stuck disabled would pass the assertions above.
-      await page.getByLabel(EVENTS_LABEL, { exact: true }).fill("100");
+      await eventsField(page).fill("100");
       await expect(mode).toBeEnabled();
     } finally {
       await page.request.put("/api/config", { data: { memoryLimits: original } });
@@ -109,11 +112,11 @@ test.describe("replayWindowMode settings control", () => {
 
     try {
       // Ensure the control is live, then change ONLY it.
-      const events = page.getByLabel(EVENTS_LABEL, { exact: true });
+      const events = eventsField(page);
       if ((await events.inputValue()) === "0") await events.fill("100");
       const baseline = await readLimits(page);
 
-      const mode = page.getByLabel(MODE_LABEL, { exact: true });
+      const mode = modeField(page);
       await expect(mode).toBeEnabled();
       await mode.selectOption("tail-only");
 
@@ -200,6 +203,9 @@ test.describe("X8: retention below the replay window", () => {
     const ctx = await browser.newContext();
     const p2 = await ctx.newPage();
     let limits: Limits = {};
+    const serverPid = async () =>
+      ((await (await page.request.get("/api/health", { timeout: 5_000 })).json()) as { pid?: number }).pid;
+    const pidBefore = await serverPid();
     try {
       const cfg = (await (await p2.request.get("/api/config")).json()) as {
         data?: { memoryLimits?: Limits };
@@ -213,9 +219,17 @@ test.describe("X8: retention below the replay window", () => {
     } finally {
       await ctx.close();
     }
+    // Wait for the NEW process: the old one still answers 200 for a moment after the restart request,
+    // and a page opened against it dies with it.
     await expect
-      .poll(async () => (await page.request.get("/api/health")).status(), { timeout: 180_000 })
-      .toBe(200);
+      .poll(
+        async () => {
+          const pid = await serverPid().catch(() => undefined);
+          return pid !== undefined && pid !== pidBefore;
+        },
+        { timeout: 180_000 },
+      )
+      .toBe(true);
 
     try {
       await gotoDashboard(page);

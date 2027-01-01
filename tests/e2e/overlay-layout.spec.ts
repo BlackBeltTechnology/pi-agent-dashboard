@@ -238,7 +238,9 @@ test.describe("overlay layout — reachability gate", () => {
     expect(
       branchTokens,
       "isOverlayRoute grew or lost a route branch — revisit the mirror below AND the ROUTES table",
-    ).toEqual(["folder", "openspec", "pi-resource", "pi-view", "settings", "view"]);
+      // "archive" is an EXCLUSION branch: `/folder/:cwd/openspec/archive/:entry` is a deep link into the
+      // archive browser, a full page and so a valid background (resolve-archived-attached-proposal).
+    ).toEqual(["archive", "folder", "openspec", "pi-resource", "pi-view", "settings", "view"]);
 
     // Mirrors `isOverlayRoute` in overlay-background.ts: the routes that ARE
     // overlays and therefore cannot serve as a background.
@@ -248,7 +250,7 @@ test.describe("overlay layout — reachability gate", () => {
       p === "/tunnel-setup" ||
       p === "/pi-view" ||
       p === "/pi-resource" ||
-      /^\/folder\/:cwd\/(settings|view|openspec)/.test(p);
+      /^\/folder\/:cwd\/(settings|view|openspec(?!\/archive))/.test(p);
     const missingStatic = staticPatterns.filter((p) => isOverlayPattern(p) && !covered.has(p));
     expect(missingStatic, "router overlay routes missing from the gate's table").toEqual([]);
 
@@ -569,7 +571,7 @@ test.describe("overlay layout — regressions", () => {
   // `onBack={isDesktop ? undefined : backToTree}` and renders no back arrow on
   // desktop, and its guard is `leaveOverlay`, not `requestBack`.
   test("X5: a dirty settings surface still prompts on Escape", async ({ page }) => {
-    await page.goto("/settings/general");
+    await page.goto("/settings/chat"); // a page with a Save-bar switch
     const panel = page.getByTestId("settings-overlay");
     await expect(panel.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 25_000 });
 
@@ -637,7 +639,7 @@ test.describe("overlay layout — shared roots outside the overlay", () => {
   // contract under test. What IS asserted is the contract: the surface root is
   // not clipped, and its body is a real internal scroller.
   for (const surface of [
-    { url: "/settings/general", anchor: "settings-header" },
+    { url: "/settings/general", anchor: "settings-phone-back" },
     { url: "/tunnel-setup", anchor: "tunnel-guide-back" },
   ]) {
     test(`F7: ${surface.url} at 390×844 keeps its body internally scrollable`, async ({ page }) => {

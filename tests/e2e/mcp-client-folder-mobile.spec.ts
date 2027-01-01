@@ -15,8 +15,8 @@ import { REPO_ROOT } from "./lifecycle.js";
  * deterministic and the shared harness config is never touched: the spec asserts
  * the RENDERED response to an override, not the write path (that is L1/L2).
  *
- * At 390px the spec pins the spec'd mobile contract: override chips carry NO
- * inline remove control, the row's editor sheet offers "Remove override", and
+ * At 390px the spec pins the spec'd mobile contract: override badges carry NO
+ * inline remove control, the row's menu offers the reset, and
  * every control keeps a >=44px hit area.
  *
  * See change: extract-mcp-client-plugin (tasks 8.1, 8.4).
@@ -34,49 +34,43 @@ function schemaFixture(): unknown {
   );
 }
 
-/**
- * `alpha` carries `own: { disabled: false }`, so `disabled` is the folder-layer
- * OVERRIDE and `command`/`lifecycle` are inherited. `inherited` has no `own`, so
- * every one of its fields is inherited.
- */
+/** Both servers are Pi-global; the folder's `.pi/mcp.json` switches `alpha` off (a project override). */
+const globalServer = (name: string, entry: Record<string, unknown>) => ({
+  name,
+  provenance: "pi-global",
+  entry,
+  transport: "url" in entry ? "http" : "stdio",
+  enabled: true,
+  exposure: "codemode",
+  active: true,
+  ignoredKeys: [],
+  adapterLeftovers: [],
+});
 const FOLDER_EFFECTIVE = {
+  scope: "project",
   cwd: FOLDER_CWD,
+  trusted: true,
+  trustSource: { kind: "recorded", path: FOLDER_CWD },
+  trustCoverInteractive: false,
   servers: [
     {
-      name: "alpha",
-      entry: { command: "/bin/alpha", lifecycle: "lazy", disabled: false },
-      own: { disabled: false },
-      provenance: [
-        {
-          layer: "pi-folder",
-          path: `${FOLDER_CWD}/.pi/mcp.json`,
-          label: "Pi folder",
-          writable: true,
-        },
-        {
-          layer: "pi-global",
-          path: "/home/pi/.pi/agent/mcp.json",
-          label: "Pi global",
-          writable: true,
-        },
-      ],
+      ...globalServer("alpha", { command: "/bin/alpha", enabled: false }),
+      enabled: false,
+      active: false,
+      inactiveReason: "disabled",
+      projectOverride: {
+        path: `${FOLDER_CWD}/.pi/mcp.json`,
+        keys: ["enabled"],
+        raw: { enabled: false },
+        inherited: { enabled: true, exposure: "codemode" },
+      },
     },
-    {
-      name: "inherited",
-      entry: { url: "https://inherited.example.test/mcp" },
-      provenance: [
-        {
-          layer: "pi-global",
-          path: "/home/pi/.pi/agent/mcp.json",
-          label: "Pi global",
-          writable: true,
-        },
-      ],
-    },
+    globalServer("inherited", { url: "https://inherited.example.test/mcp" }),
   ],
-  settings: {},
-  layerErrors: [],
-  adapter: { kind: "ok", installed: "2.21.0", floor: "2.20.0" },
+  layers: [
+    { layer: "pi-global", path: "/home/pi/.pi/agent/mcp.json", exists: true, ok: true },
+    { layer: "pi-folder", path: `${FOLDER_CWD}/.pi/mcp.json`, exists: true, ok: true },
+  ],
 };
 
 async function routePluginLoaded(page: Page): Promise<void> {
@@ -138,7 +132,7 @@ test.describe("folder MCP page — mobile presentation (L3)", () => {
     await routeData(page);
   });
 
-  test("the pill opens the folder page at 390px; chips are display-only and the sheet removes", async ({
+  test("the pill opens the folder page at 390px; badges are display-only and the row menu resets", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -157,28 +151,30 @@ test.describe("folder MCP page — mobile presentation (L3)", () => {
     await expect(page).toHaveURL(PLUGIN_PATH_MATCH, { timeout: 15_000 });
     await expect(page.getByTestId("mcp-folder-page")).toBeVisible({ timeout: 20_000 });
 
-    // The folder override row renders an override chip naming its own field…
-    const chip = page.getByTestId("mcp-folder-override-chip-alpha");
-    await expect(chip).toBeVisible({ timeout: 20_000 });
-    await expect(chip).toContainText("disabled");
+    // The overridden row says what the folder changes…
+    const badge = page.getByTestId("mcp-override-badge-pi-global:alpha-enabled");
+    await expect(badge).toHaveText("Off in this folder", { timeout: 20_000 });
 
-    // …and at 390px that chip carries NO inline remove control.
-    await expect(page.getByTestId("mcp-folder-chip-remove-alpha")).toHaveCount(0);
+    // …and at 390px it is display-only: no inline control on the badge or the row.
+    await expect(badge.locator("button")).toHaveCount(0);
+    await expect(page.getByTestId("mcp-folder-reset-pi-global:alpha")).toHaveCount(0);
 
-    // Removal is offered INSIDE the row's editor sheet instead.
-    await page.getByTestId("mcp-folder-action-alpha").click();
-    await expect(page.getByTestId("mcp-folder-editor")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("mcp-folder-remove-override")).toBeVisible();
+    // Removal is offered INSIDE the row's menu instead.
+    await page.getByTestId("mcp-folder-menu-pi-global:alpha").click();
+    await expect(page.getByTestId("mcp-folder-reset-pi-global:alpha")).toBeVisible();
+    await page.getByTestId("mcp-folder-menu-pi-global:alpha").click(); // closes it
+    await expect(page.getByTestId("mcp-folder-reset-pi-global:alpha")).toHaveCount(0);
 
-    // The inherited server's fields carry the "inherited from <layer>" hint in
-    // ITS editor (mcp-client-folder-section spec: "its editor fields carry the
-    // inherited hint"), not in the row summary.
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("mcp-folder-editor")).toHaveCount(0, { timeout: 15_000 });
-    await page.getByTestId("mcp-folder-action-inherited").click();
-    await expect(page.getByTestId("mcp-folder-editor")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("mcp-folder-inherited-inherited.url")).toBeVisible({ timeout: 15_000 });
+    // The inherited server carries no override, and its project settings say what it inherits.
+    await expect(page.getByTestId("mcp-override-badge-pi-global:inherited-enabled")).toHaveCount(0);
+    await page.getByTestId("mcp-folder-menu-pi-global:inherited").click();
+    await page.getByTestId("mcp-folder-project-settings-pi-global:inherited").click();
+    const panel = page.getByTestId("mcp-folder-project-panel");
+    await expect(panel.getByRole("radio", { name: "Inherit (on)" })).toBeChecked({ timeout: 15_000 });
 
+    // The panel's radios are hit through their labels (pinned by mcp-client-project-override F14): check the page alone.
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel).toHaveCount(0);
     await assertHitAreas(page, '[data-testid="mcp-folder-page"]');
   });
 

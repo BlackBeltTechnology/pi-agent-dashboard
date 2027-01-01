@@ -14,6 +14,8 @@
 import { COOKIE_NAME, signToken } from "../../packages/server/src/auth/auth.js";
 import { expect, narrowTrust, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openPairedDevices, pairedDeviceRows } from "./helpers/remote-access.js";
+import { rowMenuConfirmed } from "./helpers/settings-rows.js";
 import { BASE_URL } from "./lifecycle.js";
 
 /**
@@ -49,7 +51,6 @@ async function armOperatorSession(request: import("@playwright/test").APIRequest
   await narrowTrust(request, { trustedNetworks: [], auth: { bypassUrls: ["/v1/"] } });
 }
 
-const SECTION_TITLE = "Paired Devices";
 
 /** Poll the registry until the minted device id disappears (revoke round-trip
  * is async through the UI reload). */
@@ -76,12 +77,10 @@ const CREATE_BUTTON = "Create token for an MCP client";
 const LABEL = "Token label";
 const CREATE = "Create";
 const DISMISS = "Dismiss";
-const REVOKE = "Revoke device";
 
 async function gotoPairedDevices(page: import("@playwright/test").Page): Promise<void> {
   await gotoDashboard(page);
-  await page.goto("/settings/security");
-  await expect(page.getByRole('heading', { name: SECTION_TITLE })).toBeVisible({ timeout: 20_000 });
+  await openPairedDevices(page);
 }
 
 test.describe("MCP client token — Settings flow", () => {
@@ -145,7 +144,7 @@ test.describe("MCP client token — Settings flow", () => {
     expect((await page.locator("body").textContent()) ?? "").not.toContain(token);
 
     // The list now has a claude-code row with a manual badge.
-    const row = page.locator("li", { hasText: "claude-code" }).first();
+    const row = pairedDeviceRows(page, "claude-code").first();
     await expect(row).toBeVisible();
     await expect(row.getByText("manual")).toBeVisible();
 
@@ -177,7 +176,7 @@ test.describe("MCP client token — Settings flow", () => {
 
     // Identify the row THIS test minted by diffing the registry against the
     // pre-mint snapshot — a pre-existing `claude-code` device must survive.
-    const rows = page.locator("li", { hasText: "claude-code" });
+    const rows = pairedDeviceRows(page, "claude-code");
     const postList = (await (await request.get("/api/paired-devices", { headers: authedHeaders() })).json())
       .data as Array<{ id: string; label: string }>;
     const mintedIds = postList.filter((d) => d.label === "claude-code" && !preMintIds.has(d.id)).map((d) => d.id);
@@ -199,13 +198,8 @@ test.describe("MCP client token — Settings flow", () => {
     });
     expect(before.status()).toBe(200);
 
-    // Revoke the row this test minted (confirm step, same as pairing rows).
-    // The minted row is the LAST claude-code row (registry append order).
-    {
-      const row = rows.last();
-      await row.getByTitle(REVOKE).click();
-      await row.getByText("Confirm revoke").click();
-    }
+    // Unpair the row this test minted (⋮ → Unpair → confirm, same as pairing rows).
+    await rowMenuConfirmed(page, page.getByTestId(`device-${mintedId}`), "Unpair");
     // The minted row is gone from the REAL registry; pre-existing rows survive.
     await waitForRegistryDrain(request, mintedId, preMintIds);
     const afterList = (await (await request.get("/api/paired-devices", { headers: authedHeaders() })).json())

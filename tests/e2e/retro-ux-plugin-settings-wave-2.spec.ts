@@ -25,7 +25,7 @@ import { type CaptureResult, captureStates, RETRO_UX_THEMES, type UiState } from
 /**
  * Plugin settings wave 2 — the 15 remaining plugin bodies plus the host chrome,
  * in every board state, theme and width (E36), and the targeted rendered checks
- * for the cost inputs (E37), the back link (E38), the
+ * for the cost inputs (E37), the Back control (E38), the
  * collapsed browser card (F7) and the body rhythm (F8). Every state is reached
  * by `page.route` stubs; the probes are the repo's computed-contrast ones.
  *
@@ -130,7 +130,9 @@ test.describe("retro-ux plugin settings wave 2", () => {
     }
   });
 
-  test("E38: the back link is a ≥44 px target at 375 and ≥32 px at 1440, above the chrome card", async ({ page }) => {
+  // The page's own back link retired with the add-on header: Settings' header carries the one Back control
+  // (desktop: the overlay header's arrow; phone: the page bar's arrow). Same target floor and position.
+  test("E38: the Back control is a ≥44 px target at 375 and ≥32 px at 1440, above the chrome card", async ({ page }) => {
     await gotoDashboard(page);
     for (const [width, min] of [
       [375, 44],
@@ -138,14 +140,18 @@ test.describe("retro-ux plugin settings wave 2", () => {
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(pluginPath("flows"));
-      const back = page.getByTestId("plugin-page-back-to-index");
+      const back =
+        width < 640
+          ? page.getByTestId("settings-phone-back")
+          : page.getByTestId("settings-header").getByRole("button", { name: "Back", exact: true });
       const chrome = page.getByTestId("plugin-page-chrome");
       await expect(chrome).toBeVisible({ timeout: 30_000 });
+      await expect(back).toBeVisible();
       const [b, c] = [await back.boundingBox(), await chrome.boundingBox()];
-      expect(b, `back link box at ${width}px`).not.toBeNull();
+      expect(b, `back control box at ${width}px`).not.toBeNull();
       expect(c, `chrome box at ${width}px`).not.toBeNull();
-      expect(b!.height, `back link height at ${width}px`).toBeGreaterThanOrEqual(min);
-      expect(b!.y + b!.height, `back link sits above the chrome card at ${width}px`).toBeLessThanOrEqual(c!.y + 0.5);
+      expect(b!.height, `back control height at ${width}px`).toBeGreaterThanOrEqual(min);
+      expect(b!.y + b!.height, `back control sits above the chrome card at ${width}px`).toBeLessThanOrEqual(c!.y + 0.5);
     }
   });
 

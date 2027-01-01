@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "./fixtures.js";
-import { resolveContainer } from "./helpers/container-proc.js";
+import { containerRepoPath, resolveContainer } from "./helpers/container-proc.js";
 import { gotoDashboard, openAddPicker, openProvidersSettings } from "./helpers/index.js";
 
 /**
@@ -19,7 +18,7 @@ import { gotoDashboard, openAddPicker, openProvidersSettings } from "./helpers/i
 
 const LLM_PORT = 18791;
 const CONTROL_PORT = LLM_PORT + 1;
-const FAKE_LLM = fileURLToPath(new URL("./team/fake-llm.ts", import.meta.url));
+const FAKE_LLM = containerRepoPath("tests/e2e/team/fake-llm.ts");
 const BASE_URL = `http://127.0.0.1:${LLM_PORT}/v1`;
 const KEY = "sk-e2e-fake-key";
 const NAME = "fakellm";

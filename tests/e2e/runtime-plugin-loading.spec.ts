@@ -40,6 +40,14 @@ async function railGoto(page: Page, label: string) {
   await page.getByTestId("settings-nav-rail").getByRole("button", { name: label, exact: true }).click();
 }
 
+/** Open a plugin's own page in the SAME document (the canary is a test fixture, so the rail does not list it). */
+async function openPluginPageInPlace(page: Page, id: string) {
+  await page.evaluate((p) => {
+    window.history.pushState({}, "", p);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, `/settings/plugins/${id}`);
+}
+
 test.describe("runtime plugin client loading", () => {
   test.afterEach(async ({ request }) => {
     await ensureCanaryState(request, "trusted").catch(() => {});
@@ -159,9 +167,9 @@ test.describe("runtime plugin client loading", () => {
       if (r.url().includes(`/plugin-assets/${CANARY_ID}/`) && r.url().endsWith("/lazy-panel.js")) chunkStatuses.push(r.status());
     });
 
-    // Canary loaded (entry imported) but its lazy claim NOT rendered: we are on the Plugins list, not the canary's page.
+    // Canary loaded (entry imported) but its lazy claim NOT rendered: we are on Add-ons, not the canary's page.
     const entry = waitForCanaryEntry(page);
-    await gotoSettings(page, "/settings/plugins");
+    await gotoSettings(page, "/settings/add-ons");
     await entry;
     expect(chunkStatuses).toEqual([]);
 
@@ -175,7 +183,7 @@ test.describe("runtime plugin client loading", () => {
       await expect(page.getByTestId("runtime-plugin-reload-notice")).toBeVisible({ timeout: 30_000 });
 
       // Open the lazy claim: it imports the OLD-hash chunk URL → 404 → contained by its boundary.
-      await page.getByTestId(`plugin-expand-${CANARY_ID}`).click();
+      await openPluginPageInPlace(page, CANARY_ID);
       await expect.poll(() => chunkStatuses, { timeout: 30_000 }).toContain(404);
       await expect(page.getByTestId("canary-lazy-panel")).toHaveCount(0);
       await expect.poll(() => errors.some((e) => /slot-error-boundary|runtime-canary/.test(e)), { timeout: 15_000 }).toBe(true);
@@ -197,11 +205,11 @@ test.describe("runtime plugin client loading", () => {
     // with the sidebar, so "absent before the settings section" is not observable on a harness that has
     // folders; the never-before-render ordering is unit-covered in runtime-plugin-loader.test.tsx).
     const entry = waitForCanaryEntry(page);
-    await gotoSettings(page, "/settings/plugins");
+    await gotoSettings(page, "/settings/add-ons");
     await entry;
 
     // After a claim rendered: exactly one link (idempotent), pointing at the listed stylesheet.
-    await page.getByTestId(`plugin-expand-${CANARY_ID}`).click();
+    await openPluginPageInPlace(page, CANARY_ID);
     await expect(page.getByTestId("canary-settings")).toBeVisible({ timeout: 30_000 });
     await expect(link).toHaveCount(1);
     const [listedStyles] = (await runtimeListing(request)).filter((p) => p.id === CANARY_ID);
@@ -254,10 +262,7 @@ test.describe("runtime plugin client loading", () => {
     // The intent is a global `settings-section` one. The server replays it when a browser SUBSCRIBES to a session, so
     // subscribe first (spawn a session), then client-navigate (a reload would drop the subscription) to the owner's page.
     await spawnFreshGitSession(page);
-    await page.evaluate((p) => {
-      window.history.pushState({}, "", p);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    }, `/settings/plugins/${CANARY_ID}`);
+    await openPluginPageInPlace(page, CANARY_ID);
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("Runtime canary server is up.").first()).toBeVisible({ timeout: 30_000 });
     expect(assetRequests).toEqual([]);

@@ -11,6 +11,7 @@ import {
   seedLocalBuiltinAccount,
 } from "./helpers/google-connect.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { railGotoPage, routeRequirementsMet } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for the per-plugin settings pages (change:
@@ -26,7 +27,13 @@ import { gotoDashboard } from "./helpers/index.js";
  *
  * `hermes-memory` is the dirty-state vehicle: it is the plugin whose settings
  * body this change re-homed onto the global Save Bar (its own `position: fixed`
- * footer was deleted), so its edits are the honest test of host-owned save.
+ * footer was deleted), so its edits are the honest test of host-owned save. Its
+ * extension is not installed in the harness, and the host keeps an add-on's fields
+ * out of the page until its requirement is met, so the requirement is reported met
+ * (`routeRequirementsMet`). `e2e-needs-req` keeps its real, unmet one.
+ *
+ * The plugin list itself is Settings → Extend › Add-ons (`/settings/plugins`
+ * redirects there); the add-on pages sit in the rail's "Add-on settings" group.
  */
 
 const DIRTY_PLUGIN = "hermes-memory";
@@ -44,16 +51,6 @@ async function gotoSettings(page: Page, path: string) {
 }
 
 /**
- * Move between settings pages the way a user does — through the rail, in the
- * SAME document. Multi-page dirty scenarios MUST use this: `page.goto` reloads
- * and would discard the very draft state under test.
- */
-async function railGoto(page: Page, label: string | RegExp) {
-  const rail = page.getByTestId("settings-nav-rail");
-  await rail.getByRole("button", { name: label, exact: typeof label === "string" }).click();
-}
-
-/**
  * Click a PLUGIN child in the rail. Targeted by testid, not accessible name:
  * the child's name includes its status-dot text equivalent ("loaded Hermes
  * Memory"), so a name match would be brittle.
@@ -63,16 +60,15 @@ async function railGotoPlugin(page: Page, id: string) {
 }
 
 /**
- * Dirty a BUILT-IN page. Uses the Developer page's `Dev Build on Reload`
- * toggle: flipping it is always an edit regardless of the persisted value (so
+ * Dirty a BUILT-IN page. Uses the Developer page's `Rebuild when pi reloads`
+ * switch: flipping it is always an edit regardless of the persisted value (so
  * a spec that Saves cannot make a later spec's edit a silent no-op), and
  * committing it has no effect on the running harness — unlike the Server page's
  * HTTP port, which a Save would rebind on the next restart.
  */
 async function dirtyBuiltInPage(page: Page) {
   await gotoSettings(page, "/settings/developer");
-  // The kit ToggleField: the switch is named by its <label htmlFor>.
-  const toggle = page.getByTestId("settings-content").getByRole("switch", { name: "Dev Build on Reload", exact: true });
+  const toggle = page.getByTestId("settings-content").getByRole("switch", { name: "Rebuild when pi reloads", exact: true });
   await expect(toggle).toBeVisible({ timeout: 20_000 });
   await toggle.click();
   await expect(page.getByTestId("settings-save-bar")).toBeVisible();
@@ -106,12 +102,16 @@ test.describe("plugin settings pages (L3)", () => {
     // addons-hub-declutter; these specs address them directly, so open the
     // group through its persisted preference.
     await page.addInitScript(() => localStorage.setItem("dashboard:settings-plugins-expanded", "true"));
+    await routeRequirementsMet(page, DIRTY_PLUGIN);
     // Mount the shell once so the first-launch preset modal is auto-dismissed
     // by the shared handler before any settings interaction.
     await gotoDashboard(page);
   });
 
   test.afterEach(async ({ page }) => {
+    // The toggles below make the page re-read the plugin list while it is being closed: stop
+    // rewriting it first, or the in-flight handler fails the finished test.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     // Leave every plugin enabled for the next spec regardless of failure point.
     // ASSERTED, not fire-and-forget: a silently-failed re-enable would leak a
     // disabled plugin into every later spec and surface as an unrelated failure.
@@ -133,12 +133,13 @@ test.describe("plugin settings pages (L3)", () => {
   });
 
   // (test-plan #F6)
-  test("the activation index marks the Plugins parent active and no child", async ({ page }) => {
+  test("the activation index marks the Add-ons entry active and no child", async ({ page }) => {
     await gotoSettings(page, "/settings/plugins");
     const rail = page.getByTestId("settings-nav-rail");
     const active = rail.locator("[aria-current='page']");
     await expect(active).toHaveCount(1);
-    await expect(active).toHaveText(/Plugins/);
+    await expect(active).toHaveAttribute("data-testid", "nav-add-ons");
+    await expect(active).toHaveText(/^Add-ons/);
     await expect(rail.locator("[data-testid^='nav-plugin-'][aria-current='page']")).toHaveCount(0);
   });
 
@@ -158,11 +159,13 @@ test.describe("plugin settings pages (L3)", () => {
     const rail = page.getByTestId("settings-nav-rail");
     await expect(rail.getByTestId("nav-plugin-flows")).toBeVisible();
 
-    await page.getByTestId("plugin-toggle-flows").click();
+    const before = page.url();
+    await page.getByTestId("addon-switch-plugin:flows").click();
 
     await expect(rail.getByTestId("nav-plugin-flows")).toHaveCount(0, { timeout: 20_000 });
     // Same document — no navigation happened.
-    expect(new URL(page.url()).pathname).toBe("/settings/plugins");
+    expect(page.url()).toBe(before);
+    expect(new URL(before).pathname).toBe("/settings/add-ons");
   });
 
   // (test-plan #X7)
@@ -170,12 +173,11 @@ test.describe("plugin settings pages (L3)", () => {
     await page.route("**/api/plugins", (route) => route.fulfill({ status: 500, body: "{}" }));
     await gotoSettings(page, "/settings/general");
     const rail = page.getByTestId("settings-nav-rail");
-    await expect(rail.getByRole("button", { name: "Plugins" })).toBeVisible();
+    await expect(rail.getByRole("button", { name: /^Add-ons/ })).toBeVisible();
     await expect(rail.locator("[data-testid^='nav-plugin-']")).toHaveCount(0);
-    // The rest of Settings still works. `exact` because "Remote Servers" also
-    // contains "Server" and getByRole name matching is substring by default.
-    await rail.getByRole("button", { name: "Server", exact: true }).click();
-    await expect(page.getByTestId("settings-content")).toContainText("HTTP Port");
+    // The rest of Settings still works.
+    await railGotoPage(page, "server");
+    await expect(page.getByTestId("settings-content")).toContainText("Web port");
   });
 
   // ── Page states ───────────────────────────────────────────────────────────
@@ -230,33 +232,39 @@ test.describe("plugin settings pages (L3)", () => {
     ).toBeVisible();
   });
 
-  // (test-plan #X2)
-  test("an unmet requirement renders a banner on the plugin's page", async ({ page }) => {
+  // (test-plan #X2) — spec plugin-settings-consistency "Needs-setup add-on pages show a setup card first".
+  test("an unmet requirement renders a setup card on the plugin's page that names it", async ({ page }) => {
     await gotoSettings(page, "/settings/plugins/e2e-needs-req");
     await expect(page.getByTestId("plugin-page-chrome")).toBeVisible();
-    await expect(
-      page.getByTestId("missing-piExtension-pi-e2e-absent-extension"),
-    ).toBeVisible();
-    await expect(page.getByTestId("plugin-page-chrome")).toContainText(
-      "requires pi extension",
-    );
+    const card = page.getByTestId("needs-setup");
+    await expect(card).toContainText("Not set up yet");
+    await expect(card).toContainText("Needs pi-e2e-absent-extension.");
+    await expect(page.getByTestId("collapsed-fields")).toBeVisible();
+    await expect(page.getByTestId("plugin-page-body-e2e-needs-req")).toHaveCount(0);
+
+    // The one action reveals the requirement with its own install affordance.
+    await card.getByTestId("setup-btn").click();
+    const missing = page.getByTestId("missing-piExtension-pi-e2e-absent-extension");
+    await expect(missing).toBeVisible();
+    await expect(missing).toContainText("requires pi extension");
   });
 
   // (test-plan #F12) — the activation index is a list, never a settings host.
   test("the activation index never renders settings inline", async ({ page }) => {
     await gotoSettings(page, "/settings/plugins");
-    const index = page.getByTestId("plugins-section");
-    await expect(index).toBeVisible();
-    await expect(index.getByTestId("plugin-page-chrome")).toHaveCount(0);
+    await expect(page.getByTestId("addon-switch-plugin:flows")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("plugin-page-chrome")).toHaveCount(0);
+    await expect(page.locator("[data-testid^='plugin-page-body-']")).toHaveCount(0);
 
-    await page.getByTestId("plugin-expand-flows").click();
+    await page.getByTestId("addon-menu-plugin:flows").click();
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
 
     await expect(page.getByTestId("plugin-settings-page-flows")).toBeVisible({ timeout: 20_000 });
     expect(new URL(page.url()).pathname).toBe("/settings/plugins/flows");
   });
 
   // (test-plan #F13) — every monorepo claimant declares `tab: "general"`, so
-  // General is the highest-signal check that `tab` really is inert.
+  // General (now Appearance) is the highest-signal check that `tab` really is inert.
   test("General renders no plugin-contributed sections", async ({ page }) => {
     await gotoSettings(page, "/settings/general");
     const content = page.getByTestId("settings-content");
@@ -295,8 +303,10 @@ test.describe("plugin settings pages (L3)", () => {
     await dirtyPluginPage(page);
     const rail = page.getByTestId("settings-nav-rail");
     await expect(rail.getByTestId(`nav-dirty-plugins/${DIRTY_PLUGIN}`)).toBeVisible();
-    // The parent `Plugins` entry must not inherit a child's dirt.
-    await expect(rail.getByTestId("nav-dirty-plugins")).toHaveCount(0);
+    // Neither the `Add-ons` entry nor the (open) group heading inherits a child's dirt.
+    await expect(rail.getByTestId("nav-add-ons")).toBeVisible();
+    await expect(rail.getByTestId("nav-dirty-add-ons")).toHaveCount(0);
+    await expect(rail.getByTestId("nav-dirty-addon-group")).toHaveCount(0);
   });
 
   // (test-plan #F9) — no cap on the page list; the plugin entry navigates.
@@ -312,7 +322,7 @@ test.describe("plugin settings pages (L3)", () => {
     const bar = page.getByTestId("settings-save-bar");
     await expect(bar.getByTestId("save-bar-page-developer")).toBeVisible();
     const pluginEntry = bar.getByTestId(`save-bar-page-plugins/${DIRTY_PLUGIN}`);
-    await expect(pluginEntry).toHaveText(/Plugins\s*›\s*Hermes Memory/);
+    await expect(pluginEntry).toHaveText(/Add-on settings\s*›\s*Hermes Memory/);
     await expect(page.getByTestId("settings-dirty-page-count")).toHaveText("2");
 
     // The entry navigates. Leaving a DIRTY plugin page routes through the same
@@ -343,7 +353,7 @@ test.describe("plugin settings pages (L3)", () => {
   test("rail navigation prompts when leaving a dirty plugin page", async ({ page }) => {
     const edited = await dirtyPluginPage(page);
 
-    await railGoto(page, "General");
+    await page.getByTestId("settings-nav-rail").getByTestId("nav-appearance").click();
 
     const dialog = page.getByRole("button", { name: /cancel/i });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -358,10 +368,10 @@ test.describe("plugin settings pages (L3)", () => {
   test("rail navigation does NOT prompt when only a built-in page is dirty", async ({ page }) => {
     await dirtyBuiltInPage(page);
 
-    await railGoto(page, "General");
+    await railGotoPage(page, "appearance");
 
-    await expect(page.getByRole("button", { name: /cancel/i })).toHaveCount(0);
-    expect(new URL(page.url()).pathname).toBe("/settings/general");
+    await expect(page.getByTestId("unsaved-changes-dialog")).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe("/settings/appearance");
     // The edit and its indicator survive the switch.
     await expect(page.getByTestId("settings-save-bar")).toBeVisible();
     await expect(
@@ -381,12 +391,13 @@ test.describe("plugin settings pages (L3)", () => {
     await expect(page.getByTestId("plugins-cascade-dialog")).toHaveCount(0);
   });
 
-  // The back affordance is an exit from a plugin page, so it must hit the same
-  // guard rail navigation does — plugin draft state dies on unmount.
-  test("the back-to-index affordance guards unsaved plugin edits", async ({ page }) => {
+  // The header's Back arrow is an exit from a plugin page (it replaced the page's own
+  // back-to-index link), so it must hit the same guard rail navigation does — plugin
+  // draft state dies on unmount.
+  test("the Back affordance guards unsaved plugin edits", async ({ page }) => {
     const edited = await dirtyPluginPage(page);
 
-    await page.getByTestId("plugin-page-back-to-index").click();
+    await page.getByTestId("settings-header").getByRole("button", { name: "Back", exact: true }).click();
 
     const cancel = page.getByRole("button", { name: /cancel/i });
     await expect(cancel).toBeVisible({ timeout: 10_000 });

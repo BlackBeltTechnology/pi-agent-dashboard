@@ -4,11 +4,11 @@ import { spawnFreshGitSession } from "./helpers/index.js";
 /**
  * Browser E2E — favorites are inherited by every `ModelSelector` that renders
  * inside `ModelConfigProvider`, so a star set on one surface (Settings →
- * Sessions Default Model) is the SAME server-persisted favorite the session
+ * Default model & roles) is the SAME server-persisted favorite the session
  * composer shows (change: model-picker-everywhere-favorites, test-plan F3).
  *
  * Harness glue from `settings-default-model-catalogue.spec.ts` (Settings →
- * Sessions nav) + `empty-model-selector.spec.ts` (composer selector). The
+ * Default model & roles nav) + `empty-model-selector.spec.ts` (composer selector). The
  * dashboard port comes from `.pi-test-harness.json` via the Playwright baseURL —
  * never hardcode :18000.
  *
@@ -42,10 +42,10 @@ test.describe("model-picker-everywhere-favorites cross-surface (L3)", () => {
     const sessionId = await card.getAttribute("data-session-id");
     expect(sessionId).toBeTruthy();
 
-    // ── Settings → Sessions Default Model picker ──────────────────────────
+    // ── Settings → Default model & roles picker ──────────────────────────
     await page.getByRole("button", { name: "Settings", exact: true }).first().click();
     await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-    await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Sessions", exact: true }).click();
+    await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Default model & roles", exact: true }).click();
     await expect(page.getByTestId("default-model-catalogue-loading")).toBeHidden({ timeout: 20_000 });
 
     await page.getByTestId("settings-content").getByTestId("model-selector-button").first().click();

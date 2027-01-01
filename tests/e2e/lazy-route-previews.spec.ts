@@ -59,7 +59,8 @@ async function navigateInApp(page: Page, path: string): Promise<void> {
   }, path);
 }
 
-const encodeFolder = (cwd: string): string => encodeURIComponent(cwd);
+/** The `:encodedCwd` route segment (the client's `encodeFolderPath`). */
+const encodeFolder = (cwd: string): string => Buffer.from(cwd).toString("base64url");
 
 test.describe("lazy route views and previewers", () => {
   test.beforeAll(() => {
