@@ -59,8 +59,11 @@ function code(src: string): string {
   return out;
 }
 
+/** Every form in {@link SECURE_API} holds one of these words; a file without them need not be parsed. */
+const MAY_MATCH = /navigator|crypto|getUserMedia|getDisplayMedia/;
+
 export function matchSecureApi(src: string): string[] {
-  return code(src).match(SECURE_API) ?? [];
+  return MAY_MATCH.test(src) ? (code(src).match(SECURE_API) ?? []) : [];
 }
 
 function isTestFile(path: string): boolean {
