@@ -21,6 +21,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { localRequest } from "./helpers/local-proof.js";
+import { rowMenu } from "./helpers/settings-rows.js";
 
 const GATE_TITLE = /outside its workspace/i;
 
@@ -38,6 +40,9 @@ async function expectReadSucceeded(page: Page, pathText: string) {
   await expect(page.getByText(/\d+ failed/i)).toHaveCount(0);
 }
 
+/** "Recent questions" rows of the gate for the fixture folder. */
+const askRow = (page: Page) => page.getByTestId("ask-row").filter({ hasText: /Use file .*fixtures-outside/ });
+
 const allowOnce = (page: Page) => page.getByRole("button", { name: /^Allow once/i }).first();
 const deny = (page: Page) => page.getByRole("button", { name: /^Deny/i }).first();
 const always = (page: Page) => page.getByRole("button", { name: /^Always allow/i }).first();
@@ -47,29 +52,18 @@ async function setGate(page: Page, enabled: boolean) {
   expect(res.ok()).toBe(true);
 }
 
-/** Revoke any persisted grant for the fixture dir via the Access page (isolates grant-dependent specs). */
-async function revokeFixtureGrants(page: Page) {
-  // `gotoDashboard` arms the first-launch-modal dismissal that would otherwise cover the page.
-  await gotoDashboard(page);
-  await page.goto("/settings/access");
-  const rows = page.getByTestId("access-entry").filter({ hasText: "/srv/fixtures-outside" });
-  await page.getByTestId("access-section").waitFor({ timeout: 15_000 });
-  // The grant list loads after the section mounts: wait for rows OR the empty state,
-  // else an empty first read would skip the revoke.
-  await page.getByTestId("access-entry").first().or(page.getByTestId("access-empty-state")).waitFor({ timeout: 15_000 });
-  for (let i = 0; i < 5 && (await rows.count()) > 0; i++) {
-    await rows.first().getByTestId("access-revoke").click();
-    await expect(rows).toHaveCount(0, { timeout: 10_000 }).catch(() => undefined);
-  }
+/** Revoke any persisted grant for the fixture dir (isolates grant-dependent specs). Through the API: the server holds its grants in memory. */
+async function revokeFixtureGrants() {
+  localRequest("DELETE", "/api/access/grants", { subject: "/srv/fixtures-outside" });
 }
 
 test.describe("agent path gate (L3)", () => {
   test.beforeEach(async ({ page }) => {
-    await revokeFixtureGrants(page);
+    await revokeFixtureGrants();
   });
   test.afterEach(async ({ page }) => {
     await setGate(page, true).catch(() => undefined);
-    await revokeFixtureGrants(page).catch(() => undefined);
+    await revokeFixtureGrants().catch(() => undefined);
   });
 
   test("#F1 the gate is a card in the session chat, never the app-wide grant dialog", async ({ page }) => {
@@ -112,22 +106,22 @@ test.describe("agent path gate (L3)", () => {
     await expectReadSucceeded(page, "/srv/fixtures-outside/b.txt");
     // Exactly ONE gate card ever rendered: the second read (b.txt) was admitted by the grant.
     await expect(page.getByText(GATE_TITLE)).toHaveCount(1);
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("access-entry-via-agent-prompt").first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("/srv/fixtures-outside").first()).toBeVisible();
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("grant-fixtures-outside")).toBeVisible({ timeout: 15_000 });
   });
 
   test("#F4 a cancelled always-allow confirm denies and writes nothing", async ({ page }) => {
     await raise(page, "tool-read-outside-grantable");
     await always(page).click();
-    await page.getByRole("button", { name: /^(No|Cancel)/i }).first().click();
+    await page.getByRole("button", { name: /^(No|Cancel)$/i }).first().click();
     // The gated read is blocked (a failed tool row); the sibling read inside the
     // repeat-suppression window is blocked without a second card.
     await expect(page.getByText("outside reads done")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/\d+ failed/i).first()).toBeVisible();
     await expect(page.getByText(GATE_TITLE)).toHaveCount(1);
-    await page.goto("/settings/access");
-    await expect(page.getByText("/srv/fixtures-outside")).toHaveCount(0);
+    await page.goto("/settings/folder-access");
+    await expect(page.getByTestId("grants-empty").or(page.locator('[data-testid^="grant-"]')).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("grant-fixtures-outside")).toHaveCount(0);
   });
 
   test("#F5 a blocked session rolls up as needs-you while its tool still reads `read`", async ({ page }) => {
@@ -202,48 +196,49 @@ test.describe("agent path gate (L3)", () => {
 
 type Health = { data?: { accessGrants?: { yolo?: { autoAllowed?: number } } }; accessGrants?: { yolo?: { autoAllowed?: number } } };
 
-async function autoAllowed(page: Page): Promise<number> {
-  const h = (await (await page.request.get("/api/health")).json()) as Health;
+/** Read from inside the container: `accessGrants` is disclosed to a local caller only. */
+function autoAllowed(): number {
+  const h = JSON.parse(localRequest("GET", "/api/health").body) as Health;
   return (h.accessGrants ?? h.data?.accessGrants)?.yolo?.autoAllowed ?? 0;
 }
 const startYolo = (page: Page) =>
   page.request.post("/api/access/yolo", { data: { durationMinutes: 15, base: "/tmp", unscoped: true } });
 const endYolo = (page: Page) => page.request.delete("/api/access/yolo").catch(() => undefined);
-async function clearAgentRefusals(page: Page) {
+async function agentRefusals(page: Page) {
   const view = (await (await page.request.get("/api/access/prompts")).json()) as {
     data: { refusals: Array<{ plane: string; subject: string }> };
   };
-  for (const r of view.data.refusals.filter((x) => x.plane === "agent-path")) {
+  return view.data.refusals.filter((r) => r.plane === "agent-path");
+}
+async function clearAgentRefusals(page: Page) {
+  for (const r of await agentRefusals(page)) {
     await page.request.delete(`/api/access/refusals?plane=agent-path&subject=${encodeURIComponent(r.subject)}`);
   }
 }
 
 test.describe("agent path gate × YOLO (L3)", () => {
   test.beforeEach(async ({ page }) => {
-    await revokeFixtureGrants(page);
+    await revokeFixtureGrants();
     await clearAgentRefusals(page);
   });
   test.afterEach(async ({ page }) => {
     await endYolo(page);
     await clearAgentRefusals(page).catch(() => undefined);
-    await revokeFixtureGrants(page).catch(() => undefined);
+    await revokeFixtureGrants().catch(() => undefined);
   });
 
   test("#F2/#F3 unscoped YOLO auto-allows a grantable out-of-root read; ending it restores the card", async ({ page }) => {
-    const before = await autoAllowed(page);
+    const before = autoAllowed();
     expect((await startYolo(page)).ok()).toBe(true);
     const card = await spawnFreshGitSession(page);
     await card.click();
     await sendPrompt(page, "[[faux:tool-read-outside-grantable]] go");
     await expectReadSucceeded(page, "/srv/fixtures-outside/a.txt");
     await expect(page.getByText(GATE_TITLE)).toHaveCount(0);
-    expect(await autoAllowed(page)).toBeGreaterThanOrEqual(before + 1);
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("access-verdict-row").first()).toContainText(/agent path gate/i, { timeout: 15_000 });
-    // fix-yolo-indicator-overflow #X4: the auto-allow is recorded as answered by YOLO.
-    await expect(
-      page.locator('[data-testid="access-verdict-row"][data-answered-by="yolo"]').filter({ hasText: /agent path gate/i }).first(),
-    ).toBeVisible({ timeout: 15_000 });
+    expect(autoAllowed()).toBeGreaterThanOrEqual(before + 1);
+    // fix-yolo-indicator-overflow #X4: the auto-allow is recorded as answered by "Stop asking" (YOLO).
+    await page.goto("/settings/folder-access");
+    await expect(askRow(page).filter({ hasText: "Allowed · Stop asking" }).first()).toBeVisible({ timeout: 15_000 });
 
     await endYolo(page);
     const again = await spawnFreshGitSession(page);
@@ -255,12 +250,12 @@ test.describe("agent path gate × YOLO (L3)", () => {
 
   test("#F4 a system path is never auto-allowed, even unscoped", async ({ page }) => {
     expect((await startYolo(page)).ok()).toBe(true);
-    const before = await autoAllowed(page);
+    const before = autoAllowed();
     const card = await spawnFreshGitSession(page);
     await card.click();
     await sendPrompt(page, "[[faux:tool-read-outside]] go");
     await expect(page.getByText(GATE_TITLE).first()).toBeVisible({ timeout: 30_000 });
-    expect(await autoAllowed(page)).toBe(before);
+    expect(autoAllowed()).toBe(before);
     await deny(page).click();
   });
 
@@ -270,11 +265,12 @@ test.describe("agent path gate × YOLO (L3)", () => {
     await sendPrompt(page, "[[faux:tool-read-outside-grantable]] go");
     await expect(page.getByText(GATE_TITLE).first()).toBeVisible({ timeout: 30_000 });
     await deny(page).click();
-    await page.goto("/settings/access");
-    const row = page.getByTestId("access-refusal-row").filter({ hasText: "/srv/fixtures-outside" });
+    await page.goto("/settings/folder-access");
+    const row = askRow(page).filter({ hasText: "Denied · Remembered refusal" });
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await expect(row).toContainText(/agent path gate/i);
-    await row.getByTestId("access-refusal-clear").click();
+    await rowMenu(row, "Forget this answer");
     await expect(row).toHaveCount(0, { timeout: 15_000 });
+    // Forgotten on the server too, not only hidden in this tab.
+    await expect.poll(async () => (await agentRefusals(page)).filter((r) => r.subject.includes("fixtures-outside")).length).toBe(0);
   });
 });
