@@ -61,7 +61,10 @@ test.describe("obs-studio plugin", () => {
     const card = page.getByTestId("obs-settings");
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("obs-settings-none")).toBeVisible();
-    await expect(card.getByRole("button")).toHaveCount(0);
+    // No control for an OBS that is not there: the one button copies the provision command.
+    await expect(card.getByRole("button")).toHaveCount(1);
+    await expect(card.getByRole("button", { name: "Copy command" })).toBeVisible();
+    await expect(card.getByText("pi-obs provision", { exact: true })).toBeVisible();
 
     await page.unroute(`**${API}/**`);
     await stubObs(page, [HEALTHY]);

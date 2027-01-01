@@ -30,6 +30,8 @@ async function openKbPage(page: Page): Promise<void> {
 
 test.describe("SettingsOverflowMenu — keyboard", () => {
   test("F13: Enter, ArrowDown, Enter runs the positioned item and returns focus; Escape closes", async ({ page }) => {
+    // The config routes answer for known folders only: opening the page pins the fixture first.
+    await openKbPage(page);
     // The route validates `sources` as `{ ref }` objects (a bare string is a 400).
     const put = await page.request.put(CONFIG_URL, { data: { sources: [{ ref: "." }, { ref: "docs" }] } });
     expect(put.ok(), `seed a second source: ${put.status()} ${await put.text()}`).toBe(true);
