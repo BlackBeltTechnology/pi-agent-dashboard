@@ -207,7 +207,7 @@ Terms from settings, plus optionally the folder name and git branch. At most 100
 
 ### D10. CSP
 
-Add `'wasm-unsafe-eval'` to the strict `script-src`. It allows WebAssembly compilation only. Alternative: serve the worker from a plugin route with its own policy. Rejected: the Trusted Types policy refuses worker scripts under `/api/`, and `new Worker(url)` cannot send the bearer header paired browsers rely on. The live requirement "Policy directive set" allows no other script source, so the delta changes it too. Runtime plugin loading is not affected.
+Add `'wasm-unsafe-eval'` to the strict `script-src`. It allows WebAssembly compilation only. Alternative: serve the worker from a plugin route with its own policy. Rejected: the Trusted Types policy refuses worker scripts under `/api/`, and `new Worker(url)` cannot send the bearer header paired browsers rely on. The live requirement "Policy directive set" allows no other script source, so the delta changes it too. Runtime plugin loading is not affected. The PDF preview is: pdf.js fell back to its JavaScript image decoders under the strict policy and now uses the WebAssembly ones (found by the browser suite on the pull request; spec `file-and-url-preview`).
 
 ### D11. Audio source is an interface
 

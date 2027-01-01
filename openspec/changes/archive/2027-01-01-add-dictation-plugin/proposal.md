@@ -31,6 +31,7 @@ Not in this change: microphone access in the Electron app (`add-electron-mic-cap
 
 ### Modified Capabilities
 - `baseline-content-security-policy`: in two requirements, the strict policy's `script-src` also carries `'wasm-unsafe-eval'`.
+- `file-and-url-preview`: as a consequence the PDF preview uses the WebAssembly image decoders under the strict policy too; the JavaScript decoders remain for policies that refuse WebAssembly.
 
 ## Impact
 

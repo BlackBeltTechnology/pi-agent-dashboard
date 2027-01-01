@@ -10971,9 +10971,9 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Passkey pages (`auth/passkey/passkey-pages.ts`): no inline script. Static same-origin assets `/auth/passkey/*.js|css`. Per-request data in non-executable `<script type="application/json" id="pk-data">` island. No nonce needed.
 - Plugin bundles load via same-origin `import()` → covered by `'self'`. `blob:` / `data:` stay forbidden.
 - pdf.js 6 (`pdfjs-dist` `legacy/` build): no string evaluation (`eval` / `new Function`).
-- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Under `PI_DASHBOARD_CSP=enforce` strict policy refuses WebAssembly → pdf.js falls back to JavaScript decoders itself.
+- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Strict policy allows WebAssembly (`'wasm-unsafe-eval'`) → pdf.js uses WebAssembly image decoders in both `report` and `enforce`.
 - Decoder files + CJK character maps under `/assets/pdfjs-<version>/` (`wasm/`, `cmaps/`). Emitted by `packages/client/pdfjs-assets-plugin.ts`. Fetched only when document needs one.
-- Opened scan logs one strict `script-src` violation (`wasm-eval`) from pdf.js worker path. Chromium + Firefox, both `report` and `enforce`. Safari logs none.
+- Strict policy → no `wasm-eval` violation from pdf.js worker. Policy without `'wasm-unsafe-eval'` (e.g. added by reverse proxy) → pdf.js falls back to JavaScript decoders itself and logs `script-src` `wasm-eval` violations.
 - See change: upgrade-pdfjs-6.
 
 ### Report sink
@@ -11016,7 +11016,7 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Follow-up `enforce-strict-csp-default` owns soak + default flip. Exit gate: ≥ 14 d window, zero strict `script-src*` violations, `dropped == 0`, ≥ 1 release shipped, enforce-lane E2E green. Inspect directive / document breakdown before flip.
 - E2E lanes: see `docs/faq.md` § "CSP enforce + OAuth real-gate E2E lanes".
 
-See change: harden-cors-and-csp-reporting (D8, D9, D10), fix-csp-report-delivery.
+See change: harden-cors-and-csp-reporting (D8, D9, D10), fix-csp-report-delivery, add-dictation-plugin.
 
 ## Home frame + bridge protocol v1
 
