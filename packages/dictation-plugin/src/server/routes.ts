@@ -18,7 +18,7 @@ import type { PluginNetworkGuard } from "@blackbelt-technology/dashboard-plugin-
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { assetsFor, type EngineDescriptor, type EngineServer, type EngineStatus, PrepareError } from "../shared/contract.js";
-import { engineLanguages } from "../shared/languages.js";
+import { engineLanguages, supportedLanguage } from "../shared/languages.js";
 import type { AssetStore } from "./assets.js";
 
 const PREFIX = "/api/plugins/dictation";
@@ -76,7 +76,8 @@ export async function mountDictationRoutes(fastify: FastifyInstance, deps: Dicta
 
   const installable = (id: string, language: string) => {
     const engine = engines.get(id);
-    return engine && assetsFor(engine.descriptor, language);
+    const known = engine && supportedLanguage(engine.descriptor, language);
+    return known && assetsFor(engine.descriptor, known);
   };
 
   /** One log line per preparation and download: no key, text or hint. */

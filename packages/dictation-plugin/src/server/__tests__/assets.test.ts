@@ -58,6 +58,15 @@ describe("model files (#X6)", () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
+  it("a regional language installs the files of its base language", async () => {
+    const { app, assets } = await dictationApp();
+    const r = await app.inject({ method: "POST", url: "/api/plugins/dictation/install", payload: { engine: "local", language: "en-US" } });
+    expect(r.statusCode).toBe(202);
+    await assets.install([MODEL]);
+    expect(assets.status([MODEL])).toEqual({ state: "ready" });
+    await app.close();
+  });
+
   it("a language that names an inherited property is unknown, not a crash", async () => {
     const { app, logs } = await dictationApp();
     for (const language of ["valueOf", "toString"]) {

@@ -69,10 +69,11 @@ Device override in browser: `pi-dictation-device` holds `{ engine?, language? }`
 | `localStorage` | `pi-dictation-device` | `{ engine?, language? }` device override |
 | `localStorage` | `pi-dictation-config` | Last known plugin config; lets on-device engine start while server unreachable |
 | IndexedDB `pi-dictation` (store `files`) | `sha256` | Descriptor asset (`EngineAsset`) bytes, size-checked on read |
-| IndexedDB `pi-dictation` (store `files`) | `built:<url>` | Client-build-emitted file (worker script, worklet) |
+| IndexedDB `pi-dictation` (store `files`) | `built:<url>` | Client-build WASM file only. One file per build; storing new one drops old one |
 
 - Server verified descriptor asset hashes on install. Browser checks size only: page trusts dashboard server for its code; `crypto.subtle` missing on plain-http pages.
 - Worker + worklet emitted under `/assets/`. Loaded through runtime `trustedWorkerUrl` seam -> Trusted Types policy `pi-worker-url`.
+- Worker + worklet NOT in IndexedDB. `src/client/warm.ts` loads each once per page when a composer mounts; then served from HTTP cache (built assets immutable).
 - Model files served at content-addressed `/api/plugins/dictation/assets/:sha/:file`; server downloads from pinned commit, checks size + SHA-256, renames atomically into `<plugin dataDir>/assets/`.
 
 ## Add a speech engine

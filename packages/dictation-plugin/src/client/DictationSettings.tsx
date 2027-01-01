@@ -394,7 +394,10 @@ function ModelField({ t, engine, settings, language, status, onRefused }: { t: T
 
   const install = async () => {
     asked.current = true;
-    if (!(await installModel(engine.descriptor.id, language).catch(() => false))) onRefused();
+    if (!(await installModel(engine.descriptor.id, language).catch(() => false))) {
+      asked.current = false;
+      onRefused();
+    }
     await refreshStates(language);
   };
   const failed = status?.reason === "install-failed";

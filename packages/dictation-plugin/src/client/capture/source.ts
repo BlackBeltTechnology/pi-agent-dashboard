@@ -28,7 +28,7 @@ export interface AudioSource {
   availability(): { ok: true } | { ok: false; reason: SourceProblem };
   /** Fetch ahead what `open` needs, so it works later without the server. */
   warm?(): void;
-  /** Rejects with {@link MicError}. Aborting `signal` releases the device at once, also while the user is still being asked. */
+  /** Rejects with {@link MicError}. Aborting `signal` releases the device at once; while the user is still being asked, as soon as they have answered. */
   open(onFrame: (frame: Float32Array) => void, signal: AbortSignal): Promise<OpenSource>;
 }
 

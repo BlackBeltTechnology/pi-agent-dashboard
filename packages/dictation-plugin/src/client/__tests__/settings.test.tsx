@@ -153,6 +153,22 @@ describe("the page", () => {
     expect(screen.getByTestId("dictation-download").textContent).toBe("Downloading 36 MB…");
   });
 
+  it("a refused download does not load the model later, when somebody else installed it", async () => {
+    const server = stubServer({ cloudy: ready, local: { state: "needs-install" } });
+    server.answer = (r) => (r.path.includes("install") ? { status: 403, body: { error: "operate_required" } } : undefined);
+    const preload = vi.fn(async () => {});
+    local.client.preload = preload;
+    await renderSettings([cloud, local]);
+    fireEvent.click(screen.getByTestId("dictation-download"));
+    await settle();
+    expect(screen.getByTestId("dictation-needs-operate")).toBeTruthy();
+    server.engines = { cloudy: ready, local: ready };
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await settle();
+    expect(screen.getByTestId("dictation-load-here")).toBeTruthy();
+    expect(preload).not.toHaveBeenCalled();
+  });
+
   it("refuses a shortcut without a modifier", async () => {
     stubServer({ cloudy: ready, local: ready });
     const { source } = await renderSettings([cloud, local]);
