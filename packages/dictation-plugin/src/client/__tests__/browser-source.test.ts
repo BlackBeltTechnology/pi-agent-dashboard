@@ -104,7 +104,7 @@ describe("capture (#X1)", () => {
         }
       },
     );
-    await expect(browserSource.open(() => {}, new AbortController().signal)).rejects.toBeDefined();
+    await expect(browserSource.open(() => {}, new AbortController().signal)).rejects.toMatchObject({ code: "start-failed" });
     expect(track.stop).toHaveBeenCalledTimes(2);
   });
 });

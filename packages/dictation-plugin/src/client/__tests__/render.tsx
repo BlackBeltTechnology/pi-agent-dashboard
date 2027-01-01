@@ -92,7 +92,6 @@ export async function renderMic(mic: FakeMic, engines: readonly FakeEngine[], { 
   function Composer() {
     const [region, setRegion] = useState<HTMLElement | null>(null);
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: stands for the page's own Esc handler
       <div onKeyDown={(e) => e.key === "Escape" && onAbort()}>
         <div ref={setRegion} data-testid="region" />
         <button type="button" data-testid="chat">

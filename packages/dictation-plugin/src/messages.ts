@@ -57,6 +57,7 @@ export const en = {
   micNone: "No microphone was found. Connect one and try again.",
   micInUse: "The microphone could not be opened. Another app may be using it.",
   micRefusedByApp: "The app refused access to the microphone.",
+  micStartFailed: "Recording could not start. Reload the page and try again.",
 
   whyInsecure: "The browser allows the microphone only over HTTPS or on localhost. Open the dashboard that way to dictate.",
   whyUnsupported: "This browser cannot record audio.",

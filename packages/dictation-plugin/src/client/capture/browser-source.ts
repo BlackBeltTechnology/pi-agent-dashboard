@@ -1,8 +1,10 @@
 /** The browser's own microphone. See change: add-dictation-plugin (design D11). */
+
+import { warm } from "../warm.js";
 import workletUrl from "./capture-worklet.ts?worker&url";
 import { hasMicrophoneApi, openMicrophone } from "./media-devices.js";
 import { createResampler } from "./resampler.js";
-import { type AudioSource, type EndReason, MicError, type MicErrorCode, type OpenSource } from "./source.js";
+import { type AudioSource, type EndReason, MicError, type MicErrorCode, type OpenSource, SAMPLE_RATE } from "./source.js";
 
 const ERROR_CODES: Record<string, MicErrorCode> = {
   NotAllowedError: "permission-denied",
@@ -54,7 +56,8 @@ async function open(onFrame: (frame: Float32Array) => void, signal: AbortSignal)
     release();
     void context?.close();
     if (signal.aborted || err instanceof MicError) throw err;
-    throw micError(err);
+    // The device opened; the page's own audio graph did not.
+    throw new MicError("start-failed");
   }
 }
 
@@ -67,6 +70,8 @@ export const browserSource: AudioSource = {
     if (!hasMicrophoneApi() || typeof AudioWorkletNode === "undefined") return { ok: false, reason: "unsupported" };
     return { ok: true };
   },
+  // Loaded the way `open` does: assets vary by `Origin`, so the cached copy of a plain fetch would not match.
+  warm: () => warm(workletUrl, (url) => new OfflineAudioContext(1, 1, SAMPLE_RATE).audioWorklet.addModule(url)),
   open,
 };
 

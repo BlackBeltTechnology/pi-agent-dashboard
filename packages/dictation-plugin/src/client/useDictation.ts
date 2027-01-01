@@ -63,6 +63,8 @@ export function useDictation({ composerKey, composer, context, engines = CLIENT_
   }, [engine, languageKey, states]);
 
   const source = pickSource(sources);
+  const from = source.ok ? source.source : undefined;
+  useEffect(() => from?.warm?.(), [from]);
   const unavailable = whyUnavailable({ source, choice, states, readyOffline });
   const view = useSyncExternalStore(controller.subscribe, () => controller.view(composerKey));
 

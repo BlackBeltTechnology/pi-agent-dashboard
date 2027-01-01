@@ -6,7 +6,7 @@ export const SAMPLE_RATE = 16_000;
 
 export type SourceProblem = "insecure-context" | "unsupported" | "blocked-by-app";
 export type EndReason = "stopped" | "device-lost" | "stopped-by-app";
-export type MicErrorCode = "permission-denied" | "no-device" | "in-use" | "refused-by-app";
+export type MicErrorCode = "permission-denied" | "no-device" | "in-use" | "refused-by-app" | "start-failed";
 
 export class MicError extends Error {
   readonly code: MicErrorCode;
@@ -26,6 +26,8 @@ export interface OpenSource {
 export interface AudioSource {
   id: string;
   availability(): { ok: true } | { ok: false; reason: SourceProblem };
+  /** Fetch ahead what `open` needs, so it works later without the server. */
+  warm?(): void;
   /** Rejects with {@link MicError}. Aborting `signal` releases the device at once, also while the user is still being asked. */
   open(onFrame: (frame: Float32Array) => void, signal: AbortSignal): Promise<OpenSource>;
 }

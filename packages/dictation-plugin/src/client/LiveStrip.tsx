@@ -23,6 +23,7 @@ const MIC_ERROR: Record<MicErrorCode, MessageKey> = {
   "no-device": "micNone",
   "in-use": "micInUse",
   "refused-by-app": "micRefusedByApp",
+  "start-failed": "micStartFailed",
 };
 const NOTICE: Record<Notice, MessageKey> = {
   "nothing-heard": "noticeNothing",
@@ -41,7 +42,6 @@ function Level({ level }: { level: number }) {
   return (
     <span aria-hidden="true" className="inline-flex h-4 flex-none items-center gap-0.5">
       {[0.45, 0.8, 1, 0.7, 0.5].map((share, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: five fixed bars
         <span key={i} className="w-0.5 rounded-full bg-[var(--severity-error-fg)] motion-safe:transition-[height]" style={{ height: 3 + Math.round(13 * share * Math.sqrt(level)) }} />
       ))}
     </span>
@@ -68,7 +68,6 @@ export function Strip({ phase, tone, announce, head, aside, closeLabel, onClose,
 }) {
   const color = { normal: "text-[var(--text-primary)]", warning: "text-[var(--severity-warning-fg)]", error: "text-[var(--severity-error-fg)]" }[tone];
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: only forwards Esc and the shortcut of the controls inside
     <div data-testid="dictation-strip" data-phase={phase} onKeyDown={onKeyDown} className="mb-1 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-sm">
       <div className="flex min-h-[32px] items-center gap-2">
         <span role={announce ? (tone === "error" ? "alert" : "status") : undefined} className={`inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold ${color}`}>

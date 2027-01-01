@@ -10,6 +10,7 @@ import { type AssetCache, type EngineClient, EngineError, type EngineEvent, type
 import { tinyasr } from "../../../shared/engines/tinyasr.js";
 import { TINYASR_LANGUAGES, TINYASR_VAD } from "../../../shared/engines/tinyasr-manifest.js";
 import { SAMPLE_RATE } from "../../capture/source.js";
+import { warm } from "../../warm.js";
 import type { AsrEvent, FromWorker, ToWorker, Word } from "./protocol.js";
 import workerUrl from "./tinyasr-worker.ts?worker&url";
 
@@ -221,7 +222,9 @@ export function createTinyasrClient(spawn: () => WorkerLike = spawnWorker): Engi
     id: tinyasr.id,
     async readyOffline(req, assets) {
       const { model } = languageOf(req);
-      return (await Promise.all([assets.hasBuilt(wasmUrl()), assets.has(model), assets.has(TINYASR_VAD)])).every(Boolean);
+      const ready = (await Promise.all([assets.hasBuilt(wasmUrl()), assets.has(model), assets.has(TINYASR_VAD)])).every(Boolean);
+      if (ready) warm(workerUrl, async (url) => (await fetch(url)).arrayBuffer());
+      return ready;
     },
     async preload(req, assets) {
       const { model } = languageOf(req);
