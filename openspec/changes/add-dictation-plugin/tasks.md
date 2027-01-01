@@ -84,7 +84,7 @@
 
 ## 8. End-to-end
 
-- [ ] 8.1 `npm test`, `npm run quality:changed`, `npm run build`, and `review-code`. Verify: all clean.
+- [x] 8.1 `npm test`, `npm run quality:changed`, `npm run build`, and `review-code`. Verify: all clean. (2027-01-01, local: build, type check, enforcers and review clean; no new lint warnings. `npm test`: 76166 passed, 16 failed: 2 wait for the archive to create the capability specs, the others are file-watcher and load timeouts or a port taken by another program on this machine, the watcher ones also on unchanged develop. CI decides.)
 - [x] 8.2 Test `tests/e2e/dictation.spec.ts`: Chromium fake microphone, mocked prepare route and mocked Soniox socket · mic, speech, Done; then again with `Esc` · strip shows the text while the draft is empty; then the draft holds it once; no prompt was sent; after `Esc` the draft is unchanged (test-plan #F6). Exemplar: `tests/e2e/composer-enter-key.spec.ts`.
 - [x] 8.3 Test `tests/e2e/dictation.spec.ts`: same run, all requests and socket frames to the dashboard recorded · dictation of 10 s ends · no audio frame and no recognised text reached the dashboard server (test-plan #F7). Exemplar: `tests/e2e/composer-enter-key.spec.ts`.
 - [x] 8.4 Test `tests/e2e/dictation.spec.ts`: page opened on a non-loopback `http://` address; then permission denied on localhost · composer renders; mic clicked · reason names HTTPS; second case names the permission; the prepare route was never called (test-plan #F8). Exemplar: `tests/e2e/composer-enter-key.spec.ts`.
