@@ -11,7 +11,7 @@ import { l2 } from "./voiceprint.js";
 
 /** Dependency + install command named in the actionable error. */
 export const EMBEDDING_DEPENDENCY = "sherpa-onnx-node";
-export const EMBEDDING_INSTALL_COMMAND = `pnpm add -O ${EMBEDDING_DEPENDENCY}@1.13.6`;
+export const EMBEDDING_INSTALL_COMMAND = `pnpm add -O ${EMBEDDING_DEPENDENCY}@2.0.4`;
 
 export interface Embedder {
   dim: number;

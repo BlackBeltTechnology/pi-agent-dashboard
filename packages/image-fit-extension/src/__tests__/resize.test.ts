@@ -36,6 +36,17 @@ async function encode(
   return (await img.getBuffer(mime)) as unknown as Buffer;
 }
 
+/** Sampling byte of each component in a JPEG's start-of-frame header (0x11 = full resolution). */
+function sofSampling(jpeg: Buffer): number[] {
+  for (let i = 2; i + 4 <= jpeg.length; i += 2 + jpeg.readUInt16BE(i + 2)) {
+    const marker = jpeg[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc2) {
+      return Array.from({ length: jpeg[i + 9] }, (_, c) => jpeg[i + 11 + c * 3]);
+    }
+  }
+  throw new Error("no SOF marker");
+}
+
 describe("isImagePath", () => {
   it.each([
     ["foo.png", true],
@@ -296,6 +307,49 @@ describe("resizeBuffer", () => {
     const buf = await encode(400, 300, JimpMime.png);
     const { dims } = await resizeBuffer(buf, { maxEdge: 1568, quality: 85 }, "png");
     expect(dims).toEqual({ width: 400, height: 300 });
+  });
+});
+
+// Halved colour resolution blurs thin coloured text in screenshots.
+// See change: upgrade-media-libs (test-plan #E1).
+describe("JPEG output keeps full colour resolution", () => {
+  let tmp: string;
+
+  beforeEach(async () => {
+    tmp = await fs.mkdtemp(path.join(os.tmpdir(), "image-fit-chroma-"));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmp, { recursive: true, force: true });
+  });
+
+  async function stripes(): Promise<Buffer> {
+    const img = new Jimp({ width: 64, height: 64, color: 0xffffffff });
+    for (let x = 0; x < 64; x += 2) {
+      for (let y = 0; y < 64; y++) img.setPixelColor(0xff0000ff, x, y);
+    }
+    return (await img.getBuffer(JimpMime.png)) as unknown as Buffer;
+  }
+
+  async function expectSharpRed(jpeg: Buffer): Promise<void> {
+    expect(sofSampling(jpeg)).toEqual([0x11, 0x11, 0x11]);
+    const { data, width } = (await Jimp.fromBuffer(jpeg)).bitmap;
+    const [r, g, b] = data.subarray((10 * width + 10) * 4);
+    expect(r).toBeGreaterThanOrEqual(230);
+    expect(g).toBeLessThanOrEqual(30);
+    expect(b).toBeLessThanOrEqual(30);
+  }
+
+  it.each([75, 85])("E1: 1 px red columns stay red at quality %i", async (quality) => {
+    const opts = { maxEdge: 1568, quality };
+    const png = await stripes();
+    await expectSharpRed((await resizeBuffer(png, opts, "jpeg")).data);
+
+    const src = path.join(tmp, "stripes.png");
+    const dst = path.join(tmp, "stripes.jpg");
+    await fs.writeFile(src, png);
+    await resizeToFile(src, dst, opts);
+    await expectSharpRed(await fs.readFile(dst));
   });
 });
 

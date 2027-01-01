@@ -12,6 +12,7 @@ import { generateDeviceKey } from "../device-key.js";
 import { mainWindowAllowedOrigin } from "../local-proof-bootstrap.js";
 import { installDefaultSessionPermissions } from "../permissions.js";
 import type { ConnectingState } from "../pairing-client.js";
+import type { SavedServer } from "../saved-server-routes.js";
 import type { DiscoveredEntry } from "../server-discovery.js";
 import { loadKeyring, type ServerKeyring } from "../server-keyring.js";
 import {
@@ -144,6 +145,8 @@ interface Rig {
   connectingOpened: ConnectingState[];
   adverts: Array<{ host: string; port: number; fingerprint?: string; addresses?: string[] }>;
   discovered: DiscoveredEntry[];
+  /** The dashboard's own saved server list (config.json). */
+  saved: SavedServer[];
   bounds: Map<string, any>;
   logs: string[];
   resume: Array<() => void>;
@@ -202,6 +205,7 @@ function makeRig(opts: { encrypt?: boolean } = {}): Rig {
   const resume: Array<() => void> = [];
   const adverts: Rig["adverts"] = [];
   const discovered: DiscoveredEntry[] = [];
+  const saved: SavedServer[] = [];
   const startPairing = vi.fn((_target: unknown, _deps: unknown) => ({ send: vi.fn(), stop: vi.fn(), done: new Promise<never>(() => {}) }));
   const codeSessions: Rig["codeSessions"] = [];
   const startCodePairing = vi.fn((_target: unknown, _deps: unknown) => {
@@ -258,6 +262,7 @@ function makeRig(opts: { encrypt?: boolean } = {}): Rig {
       list: () => discovered,
       localFp: () => local.value,
     },
+    savedServers: () => saved,
     lookup,
     interfaces: () => ifaces.value as never,
     ports,
@@ -268,7 +273,7 @@ function makeRig(opts: { encrypt?: boolean } = {}): Rig {
     startPairing: startPairing as never,
     startCodePairing: startCodePairing as never,
   });
-  return { keyring, sw, windows, sessions, prove, provenBy, external, notices, askNeedsPairing, connectingOpened, adverts, discovered, bounds, logs, resume, startPairing, startCodePairing, lookup, lookupTable, ifaces, local, codeSessions, devFetch, status, bind, nonce, deviceChanged };
+  return { keyring, sw, windows, sessions, prove, provenBy, external, notices, askNeedsPairing, connectingOpened, adverts, discovered, saved, bounds, logs, resume, startPairing, startCodePairing, lookup, lookupTable, ifaces, local, codeSessions, devFetch, status, bind, nonce, deviceChanged };
 }
 
 const pairHome = (r: Rig) =>
@@ -436,6 +441,55 @@ describe("opening (E24, E30, X1-ish)", () => {
     expect(await rig.sw.connectManual("https://dash.example.lan:8443/some/path")).toEqual({ ok: true, pairing: true });
     expect(rig.startPairing.mock.calls.at(-1)![0]).toMatchObject({ ref: { scheme: "https", host: "dash.example.lan", port: 8443 } });
     expect((rig.startPairing.mock.calls.at(-1)![0] as { pinnedFp?: string }).pinnedFp).toBeUndefined();
+  });
+});
+
+describe("addresses saved in the dashboard's server list", () => {
+  const route = (host: string) => ({ scheme: "http" as const, host, port: 8000 });
+  const moved = "http://192.168.16.208:8000";
+
+  it("a paired server that moved opens at the saved address, which is then remembered", async () => {
+    rig.provenBy.clear();
+    rig.provenBy.set(moved, F);
+    rig.saved.push({ fingerprint: F, refs: [route("192.168.16.208")] });
+    expect(await rig.sw.open(F, { notify: true })).toEqual({ ok: true });
+    expect(win(rig).loaded).toEqual([`${moved}/`]);
+    expect(rig.keyring.get(F)!.lastHosts[0]).toMatchObject({ host: "192.168.16.208", source: "saved" });
+  });
+
+  it("openByHostPort resolves a saved address of a paired server", async () => {
+    rig.provenBy.clear();
+    rig.provenBy.set(moved, F);
+    rig.saved.push({ fingerprint: F, refs: [route("192.168.16.208")] });
+    expect(await rig.sw.openByHostPort("192.168.16.208", 8000)).toEqual({ ok: true });
+    expect(rig.windows).toHaveLength(1);
+  });
+
+  it("a saved address of an unpaired server is refused with no network", async () => {
+    rig.saved.push({ fingerprint: G, refs: [route("192.168.16.208")] });
+    expect(await rig.sw.openByHostPort("192.168.16.208", 8000)).toEqual({ ok: false, reason: "unknown_server" });
+    expect(rig.prove).not.toHaveBeenCalled();
+  });
+
+  it("another server's saved addresses are not probed", async () => {
+    rig.saved.push({ fingerprint: G, refs: [route("192.168.16.208")] });
+    await rig.sw.open(F);
+    expect(rig.prove).not.toHaveBeenCalledWith(moved);
+  });
+
+  it("a saved address that proves another identity is reported, never used or stored", async () => {
+    rig.provenBy.clear();
+    rig.provenBy.set(moved, P);
+    rig.saved.push({ fingerprint: F, refs: [route("192.168.16.208")] });
+    expect(await rig.sw.open(F, { notify: true })).toEqual({ ok: false, reason: "identity_mismatch" });
+    expect(rig.sessions.size).toBe(0);
+    expect(rig.keyring.get(F)!.lastHosts.map((h) => h.host)).toEqual(["192.168.16.204"]);
+  });
+
+  it("nothing answering is reported as unreachable, without claiming a different identity", async () => {
+    rig.provenBy.clear();
+    expect(await rig.sw.open(F, { notify: true })).toEqual({ ok: false, reason: "unreachable" });
+    expect(rig.notices).toEqual([["home-imac", "home-imac could not be reached at any of its known addresses."]]);
   });
 });
 

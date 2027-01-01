@@ -62,7 +62,7 @@ describe("connection chip", () => {
     const d: Record<string, string | null | undefined> = {};
     for (const tone of ["local", "network", "internet", "partial", "failed"] as const) {
       const { unmount } = render(
-        <ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} remoteAccess={{ tone, state: tone, pending: 0 }} />,
+        <ServerSelector currentHost="my-pc" currentPort={8000} connected remoteAccess={{ tone, state: tone, pending: 0 }} />,
       );
       const glyph = screen.queryByTestId("connection-chip-tone");
       d[tone] = glyph ? pathD(glyph) : null;
@@ -75,19 +75,19 @@ describe("connection chip", () => {
 
   it("E7: the waiting-device badge shows the raw count and joins the accessible name", () => {
     const { rerender } = render(
-      <ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} remoteAccess={{ tone: "network", state: "x", pending: 0 }} />,
+      <ServerSelector currentHost="my-pc" currentPort={8000} connected remoteAccess={{ tone: "network", state: "x", pending: 0 }} />,
     );
     expect(screen.queryByTestId("tunnel-btn-badge")).toBeNull();
-    rerender(<ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} remoteAccess={{ tone: "network", state: "x", pending: 1 }} />);
+    rerender(<ServerSelector currentHost="my-pc" currentPort={8000} connected remoteAccess={{ tone: "network", state: "x", pending: 1 }} />);
     expect(screen.getByTestId("tunnel-btn-badge").textContent).toBe("1");
     expect(chip().getAttribute("aria-label")).toContain("1 device waiting");
-    rerender(<ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} remoteAccess={{ tone: "network", state: "x", pending: 12 }} />);
+    rerender(<ServerSelector currentHost="my-pc" currentPort={8000} connected remoteAccess={{ tone: "network", state: "x", pending: 12 }} />);
     expect(screen.getByTestId("tunnel-btn-badge").textContent).toBe("12");
     expect(chip().getAttribute("aria-label")).toContain("12 devices waiting");
   });
 
   it("X1: offline is not colour-only — accessible name, offline glyph and word are rendered; no cloud glyph, no 'Connected'", () => {
-    render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={false} onSwitch={() => {}} remoteAccess={{ tone: "failed", state: "failed", pending: 1 }} />);
+    render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={false} remoteAccess={{ tone: "failed", state: "failed", pending: 1 }} />);
     expect(chip().getAttribute("aria-label")).toBe("Server: my-pc, offline; remote access failed, 1 device waiting");
     expect(chip().getAttribute("aria-label")).toContain("offline");
     expect(within(chip()).getByText("Offline")).toBeTruthy();
@@ -100,7 +100,7 @@ describe("connection chip", () => {
   it("E8: a long server label is capped (96 px → 160 px from 480) and named in title and aria-label", async () => {
     const label = "pi-dashboard-31f4d8185a43-studio";
     vi.mocked(listKnownServers).mockResolvedValue([known("my-pc", label)] as never);
-    render(<ServerSelector currentHost="my-pc" currentPort={8000} connected onSwitch={() => {}} />);
+    render(<ServerSelector currentHost="my-pc" currentPort={8000} connected />);
     await act(async () => {});
     const name = within(chip()).getByText(label);
     expect(name.className).toContain("max-w-[min(6rem,");
@@ -124,7 +124,7 @@ describe("connection chip", () => {
     ] as const;
     for (const c of cases) {
       env.serverLocality = c.locality;
-      const { unmount } = render(<ServerSelector currentHost={c.host} currentPort={8000} connected={c.connected} onSwitch={() => {}} />);
+      const { unmount } = render(<ServerSelector currentHost={c.host} currentPort={8000} connected={c.connected} />);
       const glyph = screen.getByTestId("connection-chip-glyph");
       expect(glyph.getAttribute("data-kind")).toBe(c.kind);
       expect(glyph.getAttribute("data-offline")).toBe(String(!c.connected));
@@ -136,19 +136,19 @@ describe("connection chip", () => {
   });
 
   it("E9b: a bracketed [::1] current host renders the local glyph through the real entry list", () => {
-    render(<ServerSelector currentHost="[::1]" currentPort={8000} connected onSwitch={() => {}} />);
+    render(<ServerSelector currentHost="[::1]" currentPort={8000} connected />);
     expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe("local");
   });
 
   it("E11: a 127.0.0.1 current host keeps its address as the visible name and reads as local", () => {
-    render(<ServerSelector currentHost="127.0.0.1" currentPort={8000} connected onSwitch={() => {}} />);
+    render(<ServerSelector currentHost="127.0.0.1" currentPort={8000} connected />);
     expect(within(chip()).getByText("127.0.0.1")).toBeTruthy();
     expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe("local");
   });
 
   it("X2: an unresolved non-loopback current host renders as remote with its address", () => {
     env.serverLocality = "other-host";
-    render(<ServerSelector currentHost="10.0.0.9" currentPort={8000} connected onSwitch={() => {}} />);
+    render(<ServerSelector currentHost="10.0.0.9" currentPort={8000} connected />);
     expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe("remote");
     expect(within(chip()).getByText("10.0.0.9")).toBeTruthy();
   });
@@ -168,7 +168,7 @@ describe("connection chip follows the locality verdict (test-plan #E12)", () => 
     it(`${host}${label ? ` (${label})` : ""} + ${locality} → ${kind} "${name}"`, async () => {
       env.serverLocality = locality;
       vi.mocked(listKnownServers).mockResolvedValue((label ? [known(host, label)] : []) as never);
-      render(<ServerSelector currentHost={host} currentPort={8000} connected onSwitch={() => {}} />);
+      render(<ServerSelector currentHost={host} currentPort={8000} connected />);
       await act(async () => {});
       expect(screen.getByTestId("connection-chip-glyph").getAttribute("data-kind")).toBe(kind);
       expect(within(chip()).getByText(name)).toBeTruthy();
@@ -183,7 +183,7 @@ describe("Access group", () => {
 
   it("E8: Install is present only when the caller supplies it (canInstall && !isInstalled)", async () => {
     for (const [install, expected] of [[true, true], [false, false]] as const) {
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected onSwitch={() => {}} accessItems={accessItems({ install })} />);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected accessItems={accessItems({ install })} />);
       await open();
       expect(!!screen.queryByTestId("install-btn")).toBe(expected);
       expect(screen.getByTestId("tunnel-btn").getAttribute("role")).toBe("menuitem");
@@ -193,7 +193,7 @@ describe("Access group", () => {
 
   it("F1: arrows reach Manage servers → Remote access → Install and skip the group label; Home/End wrap", async () => {
     render(
-      <ServerSelector currentHost="localhost" currentPort={8000} connected onSwitch={() => {}} onManageServers={() => {}} accessItems={accessItems({ install: true })} />,
+      <ServerSelector currentHost="localhost" currentPort={8000} connected onManageServers={() => {}} accessItems={accessItems({ install: true })} />,
     );
     const menu = await open();
     const items = Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
@@ -216,7 +216,7 @@ describe("Access group", () => {
   });
 
   it("F2/F3: keyboard open focuses the first item; Escape unmounts and focuses the trigger", async () => {
-    render(<ServerSelector currentHost="localhost" currentPort={8000} connected onSwitch={() => {}} accessItems={accessItems()} />);
+    render(<ServerSelector currentHost="localhost" currentPort={8000} connected accessItems={accessItems()} />);
     const menu = await open();
     expect(menu.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
@@ -227,7 +227,7 @@ describe("Access group", () => {
   it("F10: Install selection closes the menu, focuses the chip and calls prompt once", async () => {
     const prompt = vi.fn();
     render(
-      <ServerSelector currentHost="localhost" currentPort={8000} connected onSwitch={() => {}} accessItems={[{ id: "install-app", label: "Install as app", icon: mdiDownload, testId: "install-btn", onSelect: prompt }]} />,
+      <ServerSelector currentHost="localhost" currentPort={8000} connected accessItems={[{ id: "install-app", label: "Install as app", icon: mdiDownload, testId: "install-btn", onSelect: prompt }]} />,
     );
     await open();
     fireEvent.click(screen.getByTestId("install-btn"));
@@ -238,7 +238,7 @@ describe("Access group", () => {
 
   it("an opensDialog item closes the menu WITHOUT focusing the trigger and passes this chip's element", async () => {
     const onSelect = vi.fn();
-    render(<ServerSelector currentHost="localhost" currentPort={8000} connected onSwitch={() => {}} accessItems={accessItems({ onSelect })} />);
+    render(<ServerSelector currentHost="localhost" currentPort={8000} connected accessItems={accessItems({ onSelect })} />);
     await open();
     (document.activeElement as HTMLElement).blur();
     fireEvent.click(screen.getByTestId("tunnel-btn"));

@@ -59,8 +59,7 @@ interface ReplayCacheEntry {
  * port would require one port serving two different backends, so including it
  * buys no correctness and only fragments a server reachable both ways.
  *
- * Shape matches the `host:port` identity `App.tsx` already uses for
- * `LAST_SERVER_KEY`, keeping one server-identity format in the client.
+ * `host:port`, the same shape as `serverAddress` in `lib/api/page-server.ts`.
  *
  * NOTE: this identifies a server by network LOCATION, not by instance. A reused
  * port, a repointed tunnel, or a replaced container is not distinguished — see
@@ -80,7 +79,7 @@ export function deriveServerKey(wsUrl: string): string {
   } catch {
     // Unparseable input: return it verbatim. Deterministic. Unreachable in
     // practice — every caller passes a scheme-prefixed URL built by
-    // `getInitialWsUrl` / `performServerSwitch`, so `new URL` does not throw.
+    // `getInitialWsUrl`, so `new URL` does not throw.
     // NOT alias-proof by construction: a bare `"box:8000"` reaching here would
     // collide with `deriveServerKey("ws://box:8000")`. Left verbatim rather than
     // namespaced because no such caller exists and the value is persisted.

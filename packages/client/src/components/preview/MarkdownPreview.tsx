@@ -9,9 +9,7 @@ import { useMermaidSource } from "../../lib/preview/use-mermaid-source.js";
 import { logRejection } from "../../lib/report-error.js";
 import { MarkdownContent } from "./MarkdownContent.js";
 import { readTextUrl } from "./raw-url.js";
-import { dirname } from "./resolve-local-image-src.js";
-
-const absOf = (cwd: string, rel: string): string => (rel ? `${cwd}/${rel}` : cwd);
+import { documentBase } from "./resolve-local-image-src.js";
 
 interface Props {
   target: { kind: "file"; cwd: string; path: string };
@@ -53,7 +51,7 @@ export function MarkdownPreview({ target }: Props) {
   }, [target.cwd, target.path, previewFetch, reloadNonce]);
 
   // Stable identity keeps MarkdownContent's React.memo guard effective. See change: fix-markdown-remount-storm (D3).
-  const imageBase = useMemo(() => ({ cwd: target.cwd, dir: absOf(target.cwd, dirname(target.path)) }), [target.cwd, target.path]);
+  const imageBase = useMemo(() => documentBase(target.cwd, target.path), [target.cwd, target.path]);
 
   const mermaidSource = useMermaidSource({ cwd: target.cwd, path: target.path, kind: "md", reload });
 

@@ -15,7 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { ChatMessage } from "../../../lib/chat/event-reducer.js";
 import { DisplayPrefsProvider } from "../../../lib/state/DisplayPrefsContext.js";
 import { ThemeProvider } from "../../settings/ThemeProvider.js";
-import { CustomEntryRow } from "../CustomEntryRow.js";
+import { CustomEntryRow, isBlankCustomEntry } from "../CustomEntryRow.js";
 
 // jsdom implements neither matchMedia nor scrollTo; shim them for the suite.
 beforeAll(() => {
@@ -183,6 +183,30 @@ describe("CustomEntryRow — resolution chain", () => {
     });
     expect(screen.queryByTestId("stub-plugin")).toBeNull();
     expect(screen.getByTestId("custom-entry-card")).toBeTruthy();
+  });
+});
+
+describe("CustomEntryRow — entries without content (#1232)", () => {
+  it.each(["", "  \n", "{}", "[]", "null"])("an unclaimed entry with body %j renders nothing", (content) => {
+    const { container } = renderRow(customMsg({ customType: "other.type", content }));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it.each(["0", "false", '{"a":null}'])("an unclaimed entry with body %j keeps its card", (content) => {
+    renderRow(customMsg({ customType: "other.type", content }));
+    expect(screen.getByTestId("custom-entry-card")).toBeTruthy();
+  });
+
+  it("isBlankCustomEntry tells the transcript which rows draw nothing", () => {
+    const registry = registryWith({ customType: "om.observations.recorded" });
+    expect(isBlankCustomEntry(null, customMsg({ content: "{}" }))).toBe(true);
+    expect(isBlankCustomEntry(registry, customMsg({ content: "{}" }))).toBe(false);
+    expect(isBlankCustomEntry(null, customMsg())).toBe(false);
+  });
+
+  it("a claimed entry still reaches its plugin renderer", () => {
+    renderRow(customMsg({ content: "{}" }), { registry: registryWith({ customType: "om.observations.recorded" }) });
+    expect(screen.getByTestId("stub-plugin")).toBeTruthy();
   });
 });
 

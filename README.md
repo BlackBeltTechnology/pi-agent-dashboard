@@ -650,7 +650,7 @@ Then, from any pi session:
 
 The skill has two modes:
 
-- **`new`** — scaffold a fresh `packages/<id>-plugin/` inside this monorepo. Pick which of the 10 React slots to claim (`session-card-badge`, `content-view`, `settings-section`, `tool-renderer`, …); the skill renders package.json (with `pi-dashboard-plugin` manifest), `src/client.tsx` with stubs, optional `src/server/index.ts`, optional `src/bridge/index.ts`, `configSchema.json`, and tests.
+- **`new`** — scaffold a fresh `packages/<id>-plugin/` inside this monorepo. Pick which React slots to claim (`app-bar-status`, `session-card-badge`, `content-view`, `settings-section`, `tool-renderer`, …); the skill renders package.json (with `pi-dashboard-plugin` manifest), `src/client.tsx` with stubs, optional `src/server/index.ts`, optional `src/bridge/index.ts`, `configSchema.json`, and tests.
 - **`augment`** — retrofit an existing pi-extension project on disk. The skill greps for TUI surface (`ctx.ui.*`, `pi.registerTool`, …), drives the agent through a canonical mapping table, asks per-callsite what to port, then injects a manifest field into `package.json` and adds `src/dashboard/`. Purely additive — your existing TUI keeps working in pure-pi sessions.
 
 For the slot taxonomy, the manifest schema, and the plugin context API, see the skill's reference docs (or the runtime: [`@blackbelt-technology/dashboard-plugin-runtime`](https://www.npmjs.com/package/@blackbelt-technology/dashboard-plugin-runtime)). The reference fixture is [`packages/demo-plugin/`](packages/demo-plugin/).
@@ -702,13 +702,13 @@ The log is append-mode with timestamped headers per start attempt, so previous c
 - **Unix:** `lsof -t -i :8000 | xargs kill`
 - Or change `port` in `~/.pi/dashboard/config.json`.
 
-### UI is empty or stuck after switching servers
+### Another server does not open from the server menu
 
-Since the `safe-server-switch` release, switching servers via the header dropdown is **transactional**: the UI verifies the target through a short-lived staging WebSocket (5 s timeout) **before** clearing state or writing `localStorage`. If the target is unreachable, nothing changes — a toast appears and you stay on the previous server.
+Picking another server in the header menu opens its own address in a **new tab**; the current tab stays on its own server. If nothing opens, check that the browser did not block the new tab, and that the entry is not marked unreachable. If the new page asks you to pair, pair there once.
 
-If the currently-active server drops for more than 3 s, a yellow **“Disconnected from \<host\>. Retrying…”** banner appears at the top with a **Switch server** button — use it to pick a reachable server.
+If the current server drops for more than 3 s, a yellow **“Disconnected from \<host\>. Retrying…”** banner appears at the top with a **Switch server** button — use it to open a reachable server.
 
-You should no longer need to manually `localStorage.removeItem("pi-dashboard-last-server")` to recover from a bad switch. If you still get stuck, please file an issue.
+A page always connects to the server that served it. A `pi-dashboard-last-server` value saved by an earlier version is ignored.
 
 ### Windows: sessions die when the dashboard restarts
 

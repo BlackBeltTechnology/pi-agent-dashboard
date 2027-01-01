@@ -79,3 +79,13 @@ it("an absent handler stays undefined, and appears when it is supplied", () => {
   view.rerender(<SidebarSessionList {...props({ onRename: undefined })} />);
   expect(last().onRename).toBeUndefined();
 });
+
+// test-plan #P5. See change: add-app-bar-status-slot.
+it("the app-bar status element causes no extra SessionList render over 20 parent re-renders", () => {
+  // Same shape as App's `APP_BAR_STATUS` module constant (pinned by app-bar-status-mount.test.ts).
+  const appBarStatus = <i />;
+  const view = render(<SidebarSessionList {...props({ appBarStatus })} />);
+  for (let i = 0; i < 20; i++) view.rerender(<SidebarSessionList {...props({ appBarStatus })} />);
+  expect(seen.props).toHaveLength(1);
+  expect(last().appBarStatus).toBe(appBarStatus);
+});

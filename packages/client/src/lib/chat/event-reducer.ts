@@ -174,6 +174,12 @@ export interface ChatMessage {
    * See change: reasoning-auto-collapse-timer.
    */
   streamedLive?: boolean;
+  /**
+   * `toolResult` rows: the {@link SessionState.runId} the call started in.
+   * Absent when the loaded history does not show that run's start.
+   * See change: keep-last-tool-call-open (D2).
+   */
+  runId?: number;
 }
 
 export interface ToolCallState {
@@ -439,6 +445,13 @@ export interface SessionState {
   cost: number;
   currentTool?: string;
   status: "idle" | "streaming" | "ended";
+  /**
+   * The current (or last) agent run: timestamp of its real `agent_start`. A
+   * synthetic start (reconnect during the turn) keeps it. Undefined while the
+   * loaded history shows no run start.
+   * See change: keep-last-tool-call-open (D2).
+   */
+  runId?: number;
   turnStats: TurnStat[];
   contextUsage?: { tokens: number | null; contextWindow: number };
   /** Latest context breakdown for the session (cleared by `session_state_reset`). See change: add-context-breakdown-view. */
@@ -1897,6 +1910,7 @@ export function reduceEvent(
     case "agent_start":
       next.isStreaming = true;
       next.status = "streaming";
+      if (data.synthetic !== true) next.runId = event.timestamp;
       next.streamingText = "";
       next.pendingPrompt = undefined;
       // lastError and retryState persist across pi-owned continuation. The
@@ -2639,6 +2653,7 @@ export function reduceEvent(
           toolStatus: "running",
           timestamp: event.timestamp,
           startedAt: event.timestamp,
+          ...(next.runId !== undefined ? { runId: next.runId } : {}),
         },
       ];
       break;
@@ -2963,6 +2978,8 @@ export function reduceEvent(
             : {}),
         };
       }
+      // The pre-compaction size is stale; the next turn reports the new one (issue #1463).
+      if (next.contextUsage) next.contextUsage = { ...next.contextUsage, tokens: null };
       break;
     }
 

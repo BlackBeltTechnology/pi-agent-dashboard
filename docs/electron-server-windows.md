@@ -2,7 +2,7 @@
 
 Electron main pairs with other dashboards on LAN. Opens each paired dashboard in its own window on its own origin.
 
-Local dashboard keeps running. Remote mode (`remote-connect-window.ts` → `ensureServer`) unchanged. Browser in-page switch (`ServerSelector` → `performServerSwitch`) unchanged.
+Local dashboard keeps running. Remote mode (`remote-connect-window.ts` → `ensureServer`) unchanged. Browser opens remote address in new tab (`ServerSelector` → `openExternalUrl`); no in-page switch (change `open-remote-server-in-new-tab`).
 
 Why: remote's own client runs against remote's own server. Same-origin device cookie covers `/api/*`. No cross-origin bearer, no version skew between local client and remote server.
 
@@ -41,6 +41,7 @@ Paired server, open path: no knock. Host select → cookie exchange → load.
 | `pairing-client.ts` | `startPairing`: prove → confirm → knock → poll. Phases → connecting window. |
 | `pairing-code-client.ts` | In-app "Pair with code": decode → pin check → prove `https` URL → `POST /api/pair/redeem` → poll → keyring. Text/code never sent to dashboard page. |
 | `delivered-routes.ts` | Records delivered `routes` after validate + proof of pin. Keyring keeps ≤ `MAX_DELIVERED_STORED` (3). |
+| `saved-server-routes.ts` | `readSavedServers`: reads local dashboard `knownServers` (`~/.pi/dashboard/config.json`). Returns pinned entries + routes only. Malformed entries/routes dropped. |
 | `server-windows.ts` | Registry fp → window. Open/focus/forget. Host select, cookie exchange, re-verify, recheck. Pure helpers: `classifyExchange`, `composeTitle`, `decideServerWindowNavigation`. |
 | `server-windows-main.ts` | Wiring: deps, `server-windows-state.json` bounds, local-fp prove, CDP warning. |
 | `servers-ipc.ts` | `servers:*` handlers. `isServerWindowsSender`. `validHostPort`. |
@@ -59,7 +60,9 @@ Main-window bridge: `packages/electron/src/preload-main.ts` → `piDashboard.ope
 - Mismatch: no credential sent, no load, pin unchanged. Log names expected + proven short fp + host.
 - Short fp: `sha256:` + first 16 chars of base64url part. Single helper `shortFingerprint`.
 - Identity challenge runs against every candidate route at its own scheme, concurrent, deadline 5 s (`HOST_SELECTION_DEADLINE_MS`). Route proving another fp is dropped, logged.
-- Credentialed host select (`rankRoutes`, `credentialed: true`): stored https → stored http → discovered https → discovered. First proven wins; latency ignored.
+- Credentialed host select (`selectionCandidates` → `buildCandidates`): stored https → stored http → saved → discovered. First proven wins; latency ignored.
+- Saved = routes of local dashboard `knownServers` (`~/.pi/dashboard/config.json`) with same pinned fp. Read by `readSavedServers` (`saved-server-routes.ts`).
+- Every saved address proves pin before use. Proving saved address healed into keyring (`keyring.heal`, `source: "saved"`).
 
 ## Keyring
 
@@ -145,20 +148,20 @@ Main-window bridge: `packages/electron/src/preload-main.ts` → `piDashboard.ope
 - Cloned identity across machines: first proving candidate wins. Logged with host.
 - CDP (`--debug-cdp`, `127.0.0.1:9222`) exposes partition cookies. Startup warning logged when CDP on and keyring non-empty (`server-windows-main.ts`).
 - Mid-session revocation invisible from trusted network. Detected at next open.
-- Server windows run remote's client. Its `ServerSelector` does browser in-page switch.
+- Server windows run remote's client. Its `ServerSelector` opens remote address in new tab (`openExternalUrl`). Local window opens server window via `piDashboard.openServerWindow`.
 
 ## Rollback / downgrade
 
-- Revert removes windows + keyring use. Remote mode and in-page switch remain.
+- Revert removes windows + keyring use. Remote mode and browser new-tab open remain.
 - Revert does NOT erase credentials. Keyring (encrypted bearer) and `persist:server-*` partitions stay valid until operator revokes.
 - Before downgrade: Forget servers in app, or revoke device on each remote.
 - Manual cleanup after downgrade:
   - `~/.pi-dashboard/server-keyring.json`
   - `~/.pi-dashboard/server-windows-state.json`
   - `Partitions/server-*` under Electron `userData`
-- `pi-dashboard-last-server` never deleted (D13). Revert restores prior load behaviour.
+- `pi-dashboard-last-server` never deleted (D13). Since `open-remote-server-in-new-tab`, ignored and left in place.
 - `group-servers-by-identity` alone: no migration. Keyring `lastHosts[].source` optional; previous build reads `host`/`port`/`scheme` (`isHostRef` matches by shape).
-- Local window ignores saved remote last-server when `window.piDashboard.openServerWindow` present (`App.tsx` `getInitialWsUrl`).
+- Every page connects to own origin (`getInitialWsUrl`, `lib/api/page-server.ts`); local window ignores saved remote last-server.
 
 ## Testing
 
@@ -172,4 +175,4 @@ Main-window bridge: `packages/electron/src/preload-main.ts` → `piDashboard.ope
   - `pairing-code-client.test.ts` (in-app code redeem)
 - Electron E2E: `tests/e2e-electron/server-windows.electron.spec.ts`
   - `PW_ELECTRON_DEV=1 PW_ELECTRON_PORT=<free> npx playwright test --config playwright.electron.config.ts server-windows`
-- L3 browser E2E: `tests/e2e/known-server-stale-name.spec.ts` (F4/F5).
+- L3 browser E2E: `tests/e2e/known-server-stale-name.spec.ts` (F4; F5 proves new-tab open, no socket to remote, no persisted key).

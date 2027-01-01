@@ -8,3 +8,5 @@ settings-fixes-r2: outline markers `data-card-part` for `folder-create` (CREATE/
 Stub folder (`isStub`: no held session, `endedTotals` > 0) renders ended expander, plus `folderCreateTray` when pinned or in workspace (`showStubCreate`). Tray shared with full body, gated by `folder-create` block visibility. Archiving every session no longer hides create buttons.
 
 `renderAddToWorkspaceButton`: neutral folder menu row. Paints `FOLDER_MENU_ROW` + inset focus ring (`focus-visible:-outline-offset-2!`; panel clips horizontally, `!` beats unlayered `.focus-ring`). Visible label "Add to workspace…" (`sessionList.addToWorkspace`) = accessible name; no `aria-label`/`title`. See change: align-add-to-workspace-menu-row.
+
+Prop `appBarStatus`: machine-wide plugin chips in the row-1 right group, before `QuestionStack`. `SessionCardsPreview` does not pass it. See change: add-app-bar-status-slot.

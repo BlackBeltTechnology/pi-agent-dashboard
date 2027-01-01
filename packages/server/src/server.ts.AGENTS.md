@@ -10,3 +10,5 @@ Installs the alias facade for core consumers: `setModelAliases(aliasProviders.fa
 P5: early `piDefaultRemirror.seed()` removed; `createAliasProviderRegistry({onFirstRegister: seedOnFirstAtProvider(piDefaultRemirror)})` seeds on the first `@` provider only. See change: extract-roles-from-core (D4, task 5.2).
 
 **Reload fan-out (fix-reload-during-run):** `reloadConnectedSessions(trigger)` uses `classifyReload` → `{reloadedSessions, deferredSessions}` fire-and-forget; pi-core `setRespawnSessions` dispatches `kind:"swap"` per registry session (respawned + deferred ids → skip set); extension guard `reload(sid, onTerminal)`; plugin `sendToSession` + REST prompt route `/reload` text via `routeReloadPrompt`; triggers `resources`, `radius-mcp`, `pi-core`, `package`. See change: fix-reload-during-run.
+
+`@fastify/static` 11 serves no dotfiles (the miss goes to the not-found handler: SPA shell in production); a dotted folder above the client build is fine. See change: upgrade-server-libs.

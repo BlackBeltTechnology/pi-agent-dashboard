@@ -4,9 +4,12 @@
 #
 # worktreeInit was hardened to `npx --no-install openspec init --tools pi
 # --force` so a missing bin is a HARD error instead of a silent network fetch.
-# This smoke proves: with the pinned openspec 1.14.3 installed and network
-# blocked, the regen runs offline (exit 0) and stamps generatedBy: "1.14.3";
-# with the bin absent, --no-install errors rather than fetching.
+# This smoke proves: with the pinned openspec 2.5.0 installed and network
+# blocked, the regen runs offline (exit 0) and writes the skills into the
+# project's .agents/skills/; with the bin absent, --no-install errors rather than
+# fetching. `--scope project` keeps the skills out of $HOME (the scratch project
+# has no `skillsScope`). OpenSpec 2.x writes no `generatedBy` stamp, so step 1
+# checks the version. See change: upgrade-openspec-cli-2.
 set -euo pipefail
 
 echo "=== Test: offline openspec init regen (T-S2) ==="
@@ -25,8 +28,8 @@ fi
 
 # 1. Confirm the installed bin reports the single-source version, offline.
 VER="$(node "$BIN" --version 2>&1 || true)"
-if ! echo "$VER" | grep -q "1.14.3"; then
-  echo "FAIL: installed openspec is not 1.14.3 (got: $VER)"
+if [ "$VER" != "2.5.0" ]; then
+  echo "FAIL: installed openspec is not 2.5.0 (got: $VER)"
   exit 1
 fi
 echo "Installed openspec: $VER"
@@ -42,22 +45,18 @@ cd "$WORK"
 export npm_config_offline=true
 export npm_config_prefer_offline=true
 
-if ! npx --no-install openspec init --tools pi --force >/dev/null 2>&1; then
-  echo "FAIL: offline 'npx --no-install openspec init --tools pi --force' did not exit 0"
+if ! npx --no-install openspec init --tools pi --force --scope project >/dev/null 2>&1; then
+  echo "FAIL: offline 'npx --no-install openspec init --tools pi --force --scope project' did not exit 0"
   exit 1
 fi
 
-# 3. A regenerated openspec-* SKILL.md must stamp generatedBy: "1.14.3".
-SKILL="$(find . -path '*openspec-*/SKILL.md' | head -1 || true)"
-if [ -z "$SKILL" ]; then
-  echo "FAIL: no regenerated openspec-*/SKILL.md found"
+# 3. The skills land in the project.
+SKILL=".agents/skills/openspec-explore/SKILL.md"
+if [ ! -f "$SKILL" ]; then
+  echo "FAIL: $SKILL missing after init"
+  find . -path '*openspec-*' | head || true
   exit 1
 fi
-if ! grep -Eq 'generatedBy:\s*"?1\.14\.3"?' "$SKILL"; then
-  echo "FAIL: $SKILL missing generatedBy 1.14.3"
-  grep -i generatedBy "$SKILL" || true
-  exit 1
-fi
-echo "Regenerated $SKILL stamps generatedBy 1.14.3"
+echo "Regenerated $SKILL"
 
-echo "PASS: offline openspec init regen uses the installed 1.14.3 bin"
+echo "PASS: offline openspec init regen uses the installed 2.5.0 bin"

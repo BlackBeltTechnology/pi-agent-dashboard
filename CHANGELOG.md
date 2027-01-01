@@ -12,13 +12,50 @@ see [`docs/release-process.md`](docs/release-process.md).
 
 ### Added
 
+- **OBS Studio in the top bar** (add-app-bar-status-slot): once an OBS is set up, a button above the session list shows from anywhere whether it is recording, has its virtual camera on, or is not running. Press it to switch the scene, record, turn the virtual camera on or off, or open the OBS panel. The chat shows the same controls in an **OBS** group. Looking at it never starts OBS, and an OBS you opened yourself is found. Controls need operate access.
+- **`pi-dashboard service ensure|exec --no-start`** (add-app-bar-status-slot): attach to a managed service only if it already runs. `exec --no-start` ends its command when the service is gone.
+- **Plugin authors: slot `app-bar-status` and the `AppBarChip` button** (host API 3.5, add-app-bar-status-slot) show machine-wide plugin status once, in the top bar. `session-card-badge` is for the state of one session.
+- **Keep the last tool call readable** (keep-last-tool-call-open). Two new display settings, both off by default, for all sessions in Settings, Chat or for one session in its View menu: **Keep last** holds the newest tool group open until the next one starts or the turn ends, and **Open last** shows the output of the last finished call in every open group. Keep last does not open groups on phones or groups with more than 8 visible calls.
+
 ### Changed
 
+- **Browser tabs: one button instead of a badge on every session card** (add-app-bar-status-slot). The browser relay's tab list is now in the top bar. It opens tabs in the selected session, or in the last one you used, and names it.
+- **Another server opens in a new tab** (open-remote-server-in-new-tab): in a browser, picking a server in the server menu opens that server's own address in a new tab, and the current tab stays connected. A page always connects to the server it came from and is no longer switched to another one. You may have to pair once on the other server's page. The desktop app keeps opening its own window per server.
+- **OpenSpec 2.5** (upgrade-openspec-cli-2): the bundled OpenSpec CLI goes from 1.14.3 to 2.5.0. Its generated skills now live in the project's `.agents/skills/` instead of `.pi/skills/`. **Update** on a folder card, or **Update all projects** in Settings → OpenSpec, moves a project's skills; until then the old ones keep working. Initialize always installs into the project, unless its `openspec/config.yaml` sets `skillsScope: global`.
+- **Breaking: the `/opsx-*` commands are gone** (upgrade-openspec-cli-2). OpenSpec 2 no longer generates them, and **Update** removes them. Use the skills instead, for example `/skill:openspec-explore`. The dashboard's buttons already do.
+- **The standalone extension needs Node 22.20 or newer** (was 22.19; upgrade-openspec-cli-2). The desktop app and the server are not affected.
+- **Lighter reconnects** (negotiate-bridge-replay): after a short disconnect, an idle session with nothing new since it last connected no longer sends its whole history again. Update the server and the bridge extension together to benefit; mixed versions behave as before.
+- **The View menu is regrouped** (keep-last-tool-call-open): seven headings with a `?` that explains the short labels, an even three-column grid, and pickers for tool groups and notifications. In Settings, Chat, "Start tool groups folded" became the **Tool groups** choice (Auto / Keep last open / Folded); a stored choice is kept.
 - **Plugin authors: the client preset of `@blackbelt-technology/dashboard-plugin-runtime` needs Vite 8.4 or later** (upgrade-build-toolchain). Raise `vite` in your plugin when you update the package. If you pass extra `vite` options to the preset, rename `rollupOptions` to `rolldownOptions` and `esbuild` to `oxc`. Plugins that are already built keep working. A bundled CommonJS package that requires React now gets the dashboard's React. Check default imports of CommonJS packages: Vite 8 gives you the whole module, so write `import { Icon } from "@mdi/react"`, not `import Icon`.
 - The flows plugin no longer exports `FlowGraph`, `computeLayout` and `flowStateToGraphSteps` from its client entry; nothing in this repository used them there (upgrade-build-toolchain).
 - The mock site accepts Vite 6.4.6+, 7.3.8+ and 8.4+; Vite 8.0 to 8.3 are refused on the network, and `@vitejs/plugin-react` 6 is supported (upgrade-build-toolchain).
+- **Faster image fitting** (upgrade-media-libs): `jimp` 2 fits a large photo in less than half the time, in the dashboard server and in `@blackbelt-technology/pi-image-fit-extension`. JPEGs keep full colour resolution, so coloured text in screenshots stays sharp.
+- **Speaker identification on Windows arm64** and on older macOS and Linux versions (upgrade-media-libs): `@blackbelt-technology/pi-dashboard-video-transcription` uses `sherpa-onnx-node` 2. Stored voiceprints and cached models stay valid. The expected size of the speaker model matches the file that upstream replaced on 2026-11-19.
+- `@blackbelt-technology/pi-dashboard-deck3d` uses `opentype.js` 2; decks look the same (upgrade-media-libs).
+- `@blackbelt-technology/pi-dashboard-shared` uses `amaro` 2, 1.4 MB instead of 7.6 MB (upgrade-media-libs).
+- `@blackbelt-technology/frontend-mockup-loop` no longer installs `eslint-plugin-tailwindcss`, which nothing loaded; `validate_mockup` reports the shadcn L1 tool as `token-lint` (upgrade-media-libs).
 
 ### Fixed
+
+- **Editor links open the file again**: opening `/session/<id>/editor?file=…` in a fresh tab, or following such a link from another session, showed only the chat. The session's saved layout was loaded over the file the link had just opened.
+- **Agents use the dashboard's question tool when pi-flows is installed**: pi-flows ships its own, simpler `ask_user`, and the server moved the dashboard's extension behind it on every start. The dashboard's extension is now first in pi's package list, so several questions at once and details under a question work again. Reload open sessions to pick it up.
+- Removing a worktree whose folder was already deleted outside the dashboard now says the folder no longer exists and points to "Prune stale registrations", instead of advising you to pin the repository.
+- Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
+- On a page without a port in its address, such as `https://<host>`, the server menu recognises the current server.
+- **`/compact` reports its result** (#1463): the row ends as completed or failed, with pi's reason such as `Already compacted`, instead of staying "in progress". After any compaction the context size is no longer the old one; it is unknown until the next reply.
+- **OpenSpec skills installed for your whole user account count** (upgrade-openspec-cli-2): a project no longer shows "skills missing" when `~/.agents/skills/` has the OpenSpec skills. Skill files in `.agents/skills/` also open from the Resources view, and session cards show their OpenSpec phase.
+- **A failed OpenSpec update says why** (upgrade-openspec-cli-2): the message of the OpenSpec CLI is shown, also for each failed project after **Update all projects**.
+- Relative links inside a previewed Markdown file open the linked file in the editor pane or the preview instead of leaving the dashboard (#1246).
+- Answers and questions in the `/btw` side thread render Markdown, code, formulas and file links like the main chat (#1446).
+- Deleting a role preset asks for confirmation first (#1238).
+- The chat no longer shows empty cards for extension entries without content (#1232).
+- Links inside a previewed PDF open in a new tab, and the pdf.js worker is served pre-compressed (#1454).
+- The "How MCP configuration works" link in the MCP settings works again (#1214).
+- **Missing messages after a dropped connection** (repair-incomplete-replay): when a connection was lost while a session was sending its history, the dashboard could keep the partial history. The next reconnect now replaces it.
+- **View menu settings now reach tool groups** (keep-last-tool-call-open). A session's folded override was ignored by tool groups, and its tool-type and result overrides were ignored inside tool groups and repeated-call (×N) groups. A session that already stores such an override starts to follow it.
+- The `?` help opens on the first tap on touch screens, and Escape closes only the help, not the menu around it (keep-last-tool-call-open).
+- **Safer reconnects** (harden-protocol-reconnect): a turn that finishes while a session is disconnected shows once; waking a laptop no longer drops every session's connection; an action clicked while offline expires after 10 seconds with a notice instead of running later; switching servers never leaves a second connection open; errors while handling a message are logged.
+- Copy buttons no longer do nothing when the browser's clipboard call hangs: after 500 ms the fallback copy runs, and a copy that still fails shows an error icon instead of failing silently.
 
 ## [0.13.0] - 2026-12-26
 

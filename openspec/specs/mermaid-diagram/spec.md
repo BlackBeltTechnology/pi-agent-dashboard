@@ -45,7 +45,7 @@ The MermaidBlock component SHALL accept a `code` string prop containing Mermaid 
 - **THEN** the original source SHALL be placed on the clipboard
 
 ### Requirement: Theme-aware diagrams
-The MermaidBlock component SHALL read the current dashboard theme via `useThemeContext()` and configure mermaid with the corresponding theme (`'dark'` for dark themes, `'default'` for light themes).
+The MermaidBlock component SHALL read the current dashboard theme via `useThemeContext()` and configure mermaid with its redesigned theme: `'dark'` for dark themes, `'default'` for light themes. It SHALL keep that theme's curves, node sizes, line widths and shadows, and its colors except the fill of critical gantt tasks, which is a darker red in dark themes and a lighter red in light themes. In the diagram types listed below, text without an author color SHALL have a contrast of at least 4.5:1 against what is painted behind it, in every palette and mode.
 
 #### Scenario: Dark theme active
 - **WHEN** the dashboard is using a dark theme
@@ -58,6 +58,14 @@ The MermaidBlock component SHALL read the current dashboard theme via `useThemeC
 #### Scenario: Theme changes while diagram is displayed
 - **WHEN** the user switches the dashboard theme
 - **THEN** mermaid diagrams SHALL re-render with the updated theme
+
+#### Scenario: Diagram chooses its own mermaid theme
+- **WHEN** a diagram sets a mermaid `theme` in its source that differs from the dashboard's
+- **THEN** it SHALL be drawn with node colors that belong to that theme, and later diagrams SHALL keep the dashboard's
+
+#### Scenario: Labels are readable in every palette
+- **WHEN** a flowchart, sequence, class, state, ER, gantt, pie, mindmap, journey, git graph, timeline, quadrant, XY chart, requirement, block, kanban or C4 diagram is displayed in any palette, dark or light
+- **THEN** its node labels, edge labels, titles and axis texts, and the labels of critical gantt tasks, SHALL each reach 4.5:1 against the node fill, label box or viewport background behind them
 
 ### Requirement: Mermaid SVG cache prevents re-render blink
 MermaidBlock SHALL cache the render outcome at module scope keyed by the original diagram code and theme. The cached outcome SHALL be one of: rendered SVG; repaired SVG with its repaired source, applied rules and the original render error; or a render error. When mermaid is re-initialized for a different theme, every cached outcome is invalidated and the next mount re-renders (and, if needed, re-repairs); the no-re-render guarantee applies within one theme initialization. On mount, if a cached outcome exists for the current code+theme, it SHALL initialize with it instead of showing a loading state or re-running render or repair.
@@ -93,53 +101,31 @@ MermaidBlock SHALL be wrapped in React.memo so that it skips re-rendering when i
 - **THEN** MermaidBlock SHALL NOT re-render
 
 ### Requirement: Default node auto-colorization
-The MermaidBlock component SHALL post-process the rendered SVG, after
-`mermaid.render()` and before sanitisation (sanitisation stays the last step
-before caching and DOM injection, see `client-untrusted-content-sanitization`), to give each default (un-authored) node a
-soft tint drawn from the active theme's accent palette, while leaving nodes with
-an author-specified color untouched. The tint SHALL fill the node with the accent
-at low opacity (~8%), draw the node border in the full accent, and keep the
-node's label in the theme's normal text color. A node is considered
-author-specified when its shape element's inline `style` attribute contains a
-`fill:` declaration (as emitted by mermaid for `style X fill:…`, `classDef`, and
-class-diagram `style`). Colors SHALL be keyed by a deterministic hash of the
-node's `id` so a given node keeps its hue across unrelated diagram edits.
-Colorization SHALL cover flowchart and class diagrams.
+Before the final sanitisation, MermaidBlock SHALL tint every default node of flowchart, class, state, ER, requirement, block and kanban diagrams: 12% of an accent mixed into the node's own theme fill, and borders in the full accent. A node is default when its shape's `fill` comes from the mermaid theme. Any other node, and all text colors, SHALL stay unchanged. The accent SHALL come from a deterministic hash of the author's node id.
 
 #### Scenario: Default node gets a soft accent tint
-- **WHEN** a flowchart or class-diagram node has no author-specified fill (its
-  shape inline `style` contains no `fill:`)
-- **THEN** the node's shape SHALL be filled with a low-opacity (~8%) wash of an
-  accent color from the active theme's palette selected by the hash of the node's
-  id, with the node border drawn in the full accent
+- **WHEN** a node of a covered diagram type has no author-specified fill
+- **THEN** the node SHALL keep a solid fill, made of its theme fill with 12% of an accent color selected by the hash of the node's id, with the node border and dividers drawn in the full accent
 
 #### Scenario: Author-colored node is preserved
-- **WHEN** a node has an author-specified color via `style X fill:…`, `classDef`,
-  or class-diagram `style` (its shape inline `style` contains `fill:`)
+- **WHEN** a node has an author-specified color via `style X fill:…`, `classDef`, or class-diagram `style`, even one that equals a color of the mermaid theme
 - **THEN** the colorization pass SHALL leave that node's fill and stroke unchanged
 
 #### Scenario: Color is stable across diagram edits
-- **WHEN** the same diagram is re-rendered after adding or removing an unrelated
-  node
-- **THEN** each retained node SHALL keep the same accent color it had before,
-  because color is keyed by node id hash rather than position
+- **WHEN** the same diagram is re-rendered after adding or removing an unrelated node
+- **THEN** each retained node SHALL keep the same accent color it had before, because color is keyed by node id hash rather than position
 
 #### Scenario: Label stays legible on the tinted fill
-- **WHEN** a default node is filled with the soft accent wash
-- **THEN** the node's label SHALL keep the theme's normal text color, which
-  remains readable on the low-opacity wash
+- **WHEN** a default node is filled with the soft accent tint
+- **THEN** the node's label SHALL keep the text color mermaid gave it, with a contrast of at least 4.5:1 on the tinted fill
 
 #### Scenario: Palette follows dark/light theme
 - **WHEN** the dashboard theme is dark versus light
-- **THEN** the colorization pass SHALL resolve the accent palette from the active
-  theme's live CSS accent variables, so diagrams use that theme's dark or light
-  accent set
+- **THEN** the tint SHALL use the active theme's live CSS accent variables, so diagrams use that theme's dark or light accent set
 
 #### Scenario: Unsupported diagram type is unaffected
-- **WHEN** a diagram type other than flowchart or class diagram is rendered (e.g.
-  sequence, state, ER)
-- **THEN** the colorization pass SHALL make no changes and the diagram SHALL
-  render with mermaid's theme colors
+- **WHEN** a diagram type that is not covered is rendered (e.g. sequence, pie, gantt, mindmap, C4)
+- **THEN** the colorization pass SHALL make no changes and the diagram SHALL render with mermaid's theme colors
 
 #### Scenario: Colorization survives multi-line labels
 - **WHEN** a flowchart node label contains a `<br>` line break and the node has no author-specified fill
@@ -160,15 +146,3 @@ The mermaid rendering component SHALL be mountable against mermaid source extrac
 #### Scenario: Repairable adoc-sourced mermaid is repaired
 - **WHEN** an AsciiDoc mermaid block contains invalid syntax that rule-based repair fixes
 - **THEN** the repaired diagram is displayed with an auto-fixed indication, matching markdown behavior
-
-### Requirement: Accent fallback literals are test-only
-`MermaidBlock`'s `FALLBACK_ACCENTS` hex list and its `--text-primary` hex fallback SHALL remain only as a fallback for environments where `getComputedStyle` returns empty custom properties (jsdom), documented as such in a code comment and as an exception in `ui-contract.md`. The default `:root` block of `packages/client/src/index.css` and every palette and mode in `THEMES` SHALL define `--accent-blue`, `--accent-green`, `--accent-yellow`, `--accent-red`, `--accent-purple`, `--accent-orange` and `--text-primary` as `#rgb` or `#rrggbb` values; the `[data-theme="light"]` block SHALL define `--text-primary` as hex and inherits the accents from `:root` (it deliberately does not override them, per `ui-contract.md`); any of the seven variables defined anywhere else SHALL also be hex. The browser therefore never paints a fallback, and `rgba()` always receives a parsable hex.
-
-#### Scenario: Every palette defines hex accents
-- **WHEN** the guard test iterates `:root` in `index.css` and every palette and mode in `THEMES`
-- **THEN** each of the seven variables is defined and matches `#rgb` or `#rrggbb`
-- **AND** the `[data-theme="light"]` block's `--text-primary`, and any accent it defines, match `#rgb` or `#rrggbb`
-
-#### Scenario: Non-hex accent is caught
-- **WHEN** a palette defines an accent as a non-hex value (for example `oklch(...)`)
-- **THEN** the guard test fails naming the palette, mode and variable

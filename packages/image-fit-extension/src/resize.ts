@@ -218,6 +218,9 @@ export async function probeDims(srcPath: string): Promise<ImageDims | null> {
   }
 }
 
+/** Full colour resolution: jimp 2 halves it below quality 90, which blurs thin coloured text. */
+const JPEG_CHROMA = "4:4:4";
+
 export interface ResizeOptions {
   maxEdge: number;
   /** JPEG quality 1–100. Ignored for PNG output. */
@@ -247,7 +250,7 @@ export async function resizeToFile(
   const img = await Jimp.read(srcPath);
   const srcDims: ImageDims = { width: img.width, height: img.height };
 
-  // Long-edge scaling, aspect-ratio preserving. Jimp 1.x exposes
+  // Long-edge scaling, aspect-ratio preserving. Jimp exposes
   // `.scaleToFit({ w, h })` which fits the image inside a w×h box.
   // Using the same value for both edges yields long-edge ≤ maxEdge.
   if (Math.max(srcDims.width, srcDims.height) > opts.maxEdge) {
@@ -261,6 +264,7 @@ export async function resizeToFile(
   } else {
     buffer = (await img.getBuffer(JimpMime.jpeg, {
       quality: opts.quality,
+      chromaSubsampling: JPEG_CHROMA,
     })) as unknown as Buffer;
   }
 
@@ -292,6 +296,9 @@ export async function resizeBuffer(
   const data =
     outFormat === "png"
       ? ((await img.getBuffer(JimpMime.png)) as unknown as Buffer)
-      : ((await img.getBuffer(JimpMime.jpeg, { quality: opts.quality })) as unknown as Buffer);
+      : ((await img.getBuffer(JimpMime.jpeg, {
+          quality: opts.quality,
+          chromaSubsampling: JPEG_CHROMA,
+        })) as unknown as Buffer);
   return { data, dims: { width: img.width, height: img.height } };
 }

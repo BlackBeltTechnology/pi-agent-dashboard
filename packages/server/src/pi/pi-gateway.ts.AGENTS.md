@@ -39,3 +39,7 @@ Side thread (change: add-btw-side-thread). `session_register.capabilities` is no
 - `context_breakdown`: handled before the auto-claim branch; needs `currentSessionId` set, `connections.get(currentSessionId)===ws`, `msg.sessionId===currentSessionId`, `isValidContextBreakdown` + `contextBreakdownWithinSize` (shared), else dropped; then `onEvent`. See change: add-context-breakdown-view.
 
 Frame rejection: `handleConnection` attaches `ws.on("error")` per connection — logs once `[gateway] frame rejected session=<id|transport> code=<err.code> reason=<err.message>` (e.g. `WS_ERR_UNSUPPORTED_MESSAGE_LENGTH` over default 100 MiB `maxPayload`); `ws` closes the socket itself; no `uncaughtException`. `LocalGatewaySocket.on`/`off` accept `"error"`. Tests: `__tests__/pi-gateway-frame-rejected.test.ts`. See change: bound-bridge-event-payloads.
+
+Handler errors: JSON parse split from handling; a throw in `handleMessage` / `handleRegister` logs `[gateway] handler error type= session= suppressed=` once per type per 5 s + error name + stack frames (`errorSite`), never the payload or `err.message` (quotes input); non-object JSON ignored; connection stays open. Tests: `__tests__/pi-gateway-handler-errors.test.ts`. See change: harden-protocol-reconnect.
+
+Logs `[replay] received <sid> events= bytes=` at `replay_complete` (marked `event_forward` frames since the register). See change: negotiate-bridge-replay.

@@ -20,13 +20,12 @@ One row per file.
 | `archive-service-sessions-on-end.spec.ts` | → `archive-service-sessions-on-end.spec.ts.AGENTS.md` |
 | `archived-attachment.spec.ts` | → `archived-attachment.spec.ts.AGENTS.md` |
 | `archived-session-view.spec.ts` | → `archived-session-view.spec.ts.AGENTS.md` |
-| `browser-tool-screenshot.spec.ts` | L3 #BF1 inline screenshot → `browser-tool-screenshot.spec.ts.AGENTS.md` |
+| `browser-tool-screenshot.spec.ts` | → `browser-tool-screenshot.spec.ts.AGENTS.md` |
 | `canvas-chip-tray-overlay.spec.ts` | → `canvas-chip-tray-overlay.spec.ts.AGENTS.md` |
 | `canvas-egress-banner.spec.ts` | L3 |
 | `canvas-loopback-url-chip.spec.ts` | L3 |
 | `canvas-static-mockup.spec.ts` | L3 |
 | `changed-on-disk-content-gate.spec.ts` | L3 |
-| `chat-gateway-guard-readiness.spec.ts` | → `chat-gateway-guard-readiness.spec.ts.AGENTS.md` |
 | `chat-prompt-rail.spec.ts` | → `chat-prompt-rail.spec.ts.AGENTS.md` |
 | `chat-motion.spec.ts` | → `chat-motion.spec.ts.AGENTS.md` |
 | `claude-subscription-compat.spec.ts` | → `claude-subscription-compat.spec.ts.AGENTS.md` |
@@ -55,6 +54,7 @@ One row per file.
 | `folder-banner-contrast.spec.ts` | → `folder-banner-contrast.spec.ts.AGENTS.md` |
 | `hermes-model-override.spec.ts` | → `hermes-model-override.spec.ts.AGENTS.md` |
 | `kb-settings-sources-search.spec.ts` | → `kb-settings-sources-search.spec.ts.AGENTS.md` |
+| `keep-last-tool-call.spec.ts` | → `keep-last-tool-call.spec.ts.AGENTS.md` |
 | `known-server-stale-name.spec.ts` | → `known-server-stale-name.spec.ts.AGENTS.md` |
 | `mock-site/` | Mock-site E2E (own config `playwright.mock-site.config.ts`) → see `mock-site/AGENTS.md`. |
 | `live-preview/` | → `live-preview/.AGENTS.md` |
@@ -62,6 +62,7 @@ One row per file.
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
 | `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |
+| `pdf-preview.spec.ts` | → `pdf-preview.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
 | `large-selection.spec.ts` | → `large-selection.spec.ts.AGENTS.md` |
 | `large-session-resume-replay.spec.ts` | → `large-session-resume-replay.spec.ts.AGENTS.md` |
@@ -70,6 +71,7 @@ One row per file.
 | `local-credential-proof-nat.spec.ts` | → `local-credential-proof-nat.spec.ts.AGENTS.md` |
 | `markup-repair.spec.ts` | → `markup-repair.spec.ts.AGENTS.md` |
 | `model-roles-promotion.spec.ts` | → `model-roles-promotion.spec.ts.AGENTS.md` |
+| `monaco-languages.spec.ts` | → `monaco-languages.spec.ts.AGENTS.md` |
 | `monaco-lazy-load.spec.ts` | → `monaco-lazy-load.spec.ts.AGENTS.md` |
 | `gmail-plugin.spec.ts` | → `gmail-plugin.spec.ts.AGENTS.md` |
 | `google-builtin-remote.spec.ts` | → `google-builtin-remote.spec.ts.AGENTS.md` |
@@ -200,6 +202,7 @@ One row per file.
 | `mcp-client-project-override.spec.ts` | → `mcp-client-project-override.spec.ts.AGENTS.md` |
 | `mcp-token-settings.spec.ts` | → `mcp-token-settings.spec.ts.AGENTS.md` |
 | `mermaid-colorize.spec.ts` | → `mermaid-colorize.spec.ts.AGENTS.md` |
+| `mermaid-contrast.spec.ts` | → `mermaid-contrast.spec.ts.AGENTS.md` |
 | `mermaid-repair.spec.ts` | → `mermaid-repair.spec.ts.AGENTS.md` |
 | `model-proxy-oauth-filter.spec.ts` | → `model-proxy-oauth-filter.spec.ts.AGENTS.md` |
 | `navigation.spec.ts` | → `navigation.spec.ts.AGENTS.md` |
@@ -226,7 +229,6 @@ One row per file.
 | `overlay-layout.spec.ts` | → `overlay-layout.spec.ts.AGENTS.md` |
 | `oversize-turn-end.spec.ts` | → `oversize-turn-end.spec.ts.AGENTS.md` |
 | `oversized-event-liveness.spec.ts` | → `oversized-event-liveness.spec.ts.AGENTS.md` |
-| `package-queue-visible.spec.ts` | → `package-queue-visible.spec.ts.AGENTS.md` |
 | `pairing-qr.spec.ts` | → `pairing-qr.spec.ts.AGENTS.md` |
 | `raw-active-content-sandbox.spec.ts` | → `raw-active-content-sandbox.spec.ts.AGENTS.md` |
 | `remote-access-wizard.spec.ts` | → `remote-access-wizard.spec.ts.AGENTS.md` |
@@ -283,7 +285,7 @@ One row per file.
 | `session-heap-settings.spec.ts` | → `session-heap-settings.spec.ts.AGENTS.md` |
 | `session-history-load-state.spec.ts` | → `session-history-load-state.spec.ts.AGENTS.md` |
 | `session-list-group-by.spec.ts` | → `session-list-group-by.spec.ts.AGENTS.md` |
-| `session-not-found.spec.ts` | L3 #F14-#F16, #F18, #F19: inline… → see `session-not-found.spec.ts.AGENTS.md` |
+| `session-not-found.spec.ts` | → `session-not-found.spec.ts.AGENTS.md` |
 | `session-reap.spec.ts` | → `session-reap.spec.ts.AGENTS.md` |
 | `session-spawn.spec.ts` | → `session-spawn.spec.ts.AGENTS.md` |
 | `session-state-honesty.spec.ts` | → `session-state-honesty.spec.ts.AGENTS.md` |
@@ -295,7 +297,7 @@ One row per file.
 | `settings-a11y.spec.ts` | → `settings-a11y.spec.ts.AGENTS.md` |
 | `settings-default-model-catalogue.spec.ts` | → `settings-default-model-catalogue.spec.ts.AGENTS.md` |
 | `settings-extend-system.spec.ts` | → `settings-extend-system.spec.ts.AGENTS.md` |
-| `settings-open-perf.spec.ts` | Opt-in (`PW_PERF=1`) budgets. #AP1… → see `settings-open-perf.spec.ts.AGENTS.md` |
+| `settings-open-perf.spec.ts` | → `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | → `settings-phone.spec.ts.AGENTS.md` |
 | `settings-search.spec.ts` | → `settings-search.spec.ts.AGENTS.md` |
 | `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
@@ -352,10 +354,10 @@ One row per file.
 | `uncommitted-indicator-commit.spec.ts` | → `uncommitted-indicator-commit.spec.ts.AGENTS.md` |
 | `untrusted-content-guard.spec.ts` | → `untrusted-content-guard.spec.ts.AGENTS.md` |
 | `vault-request-access.spec.ts` | → `vault-request-access.spec.ts.AGENTS.md` |
+| `view-menu-layout.spec.ts` | → `view-menu-layout.spec.ts.AGENTS.md` |
 | `worktree-grouping-survives-remove.spec.ts` | → `worktree-grouping-survives-remove.spec.ts.AGENTS.md` |
 | `worktree-init-feedback.spec.ts` | → `worktree-init-feedback.spec.ts.AGENTS.md` |
 | `yolo-indicator-layout.spec.ts` | → `yolo-indicator-layout.spec.ts.AGENTS.md` |
-| `zrok-v2-tunnel.spec.ts` | → `zrok-v2-tunnel.spec.ts.AGENTS.md` |
 | `mcp-session-token.spec.ts` | → `mcp-session-token.spec.ts.AGENTS.md` |
 | `mcp-builtin-registration.spec.ts` | → `mcp-builtin-registration.spec.ts.AGENTS.md` |
 | `apple-tools-activation.spec.ts` | → `apple-tools-activation.spec.ts.AGENTS.md` |

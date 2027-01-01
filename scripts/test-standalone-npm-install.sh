@@ -212,6 +212,15 @@ else
   exit 1
 fi
 
+# The HTML sanitizer must work with whatever native canvas addon npm installed.
+# See change: upgrade-server-libs (test-plan #E11).
+if node "$REPO_ROOT/scripts/sanitizer-install-smoke.mjs" "$INSTALL_DIR"; then
+  echo "[smoke] ✓ HTML sanitizer works"
+else
+  echo "[smoke] FAIL: HTML sanitizer broken in the installed server" >&2
+  exit 1
+fi
+
 # The native strip-only loader must not leak experimental/deprecation noise on
 # any supported Node line (22/24/25/26): its ExperimentalWarning filter is exact
 # and Node 26 has no `stripTypeScriptTypes` experimental warning or DEP0205.

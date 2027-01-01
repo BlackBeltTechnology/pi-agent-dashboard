@@ -14,3 +14,5 @@ Also exports the browser alias registry (`alias-registry.ts`: `registerAliasProv
 P3: keeps only the host reads of the alias registry (`resolveAlias`, `listAliases`, hooks, `markClientPluginsLoaded`, …) and `getHomeVerbHandler`; plugin registration names moved to `public.ts` (host API 3.2.0). See change: extract-roles-from-core.
 
 Exports `setAliasProviderEnabledSet`, `setHomeVerbEnabledSet` (root `index.ts` mirrors them). See change: extract-roles-from-core (P4).
+
+Exports `AppBarStatusSlot`, `HEADER_ICON_BTN`, `HEADER_ICON_SIZE`. See change: add-app-bar-status-slot.

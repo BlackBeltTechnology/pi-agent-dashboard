@@ -2,7 +2,9 @@
  * Math engine (katex + rehype-katex + stylesheet) loads on demand, once.
  * See change: shrink-client-entry-lazy-islands (tasks 2.1/2.2).
  */
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import ReactMarkdown from "react-markdown";
+import remarkMath from "remark-math";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
@@ -23,6 +25,26 @@ describe("math-engine", () => {
     expect(typeof engine.katex.renderToString).toBe("function");
     expect(engine.rehypeKatex).toBeTruthy();
     expect(loadMathEngine()).toBe(a);
+  });
+
+  // Two installed KaTeX copies would give two sets of internal class names, and only one of them is in
+  // the stylesheet. See change: upgrade-mermaid-13 (design D6).
+  it.each([
+    ["inline", "a^2+\\sqrt{\\frac{a}{b}}"],
+    ["matrix", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"],
+  ])("rehype-katex and katex use the same class names (%s)", async (_name, tex) => {
+    const { loadMathEngine } = await import("../math-engine.js");
+    const { katex, rehypeKatex } = await loadMathEngine();
+    const classNames = (root: ParentNode) => [...new Set([...root.querySelectorAll("[class]")].flatMap((el) => [...el.classList]))].sort();
+
+    const { container } = render(
+      <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{`$${tex}$`}</ReactMarkdown>,
+    );
+    const direct = document.createElement("div");
+    direct.innerHTML = katex.renderToString(tex);
+
+    expect(classNames(direct)).toContain("katex");
+    expect(classNames(container)).toEqual(classNames(direct));
   });
 
   it("useMathEngine(false) never starts a load", async () => {

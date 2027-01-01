@@ -70,6 +70,12 @@ overrides:
   "@earendil-works/pi-ai": 1.11.0
   "@earendil-works/pi-tui": 1.11.0
   "@earendil-works/pi-agent-core": 1.11.0
+  # ONE KaTeX: rehype-katex 7 and micromark-extension-math 3 still ask for ^0.16.0, but the
+  # class names inside the markup changed in 0.18. With two copies, Markdown math is typeset by
+  # 0.16 and styled by the 0.19 stylesheet, and falls apart. Raise with the client's `katex`
+  # range. Remove when `pnpm why -r katex` shows one version without this entry.
+  # See change: upgrade-mermaid-13 (design D6).
+  katex: 0.19.4
   # Security overrides (change: bump-runtime-security-advisories, design D2). Rule: one
   # entry per vulnerable transitive copy; the selector is bounded on both sides
   # inside ONE major; the comment above each entry names its GHSA ids and when to drop it.
@@ -77,19 +83,10 @@ overrides:
   # range of their parent: "standard removal" = drop the entry when a lockfile
   # regenerated without it still resolves to the fixed version or newer.
   #
-  # GHSA-22jm-h49p-29qw GHSA-46jr-4wx8-v453 GHSA-f897-62hf-6gxq GHSA-6qxp-vccf-f47h;
-  # also drops the express subtree: GHSA-jqcg-44mw-7w3h (proxy-addr),
-  # GHSA-27r3-jxmh-p828 (body-parser). Optional, types-only peer of @google/genai.
-  # Standard removal.
-  "@modelcontextprotocol/sdk@>=1 <1.32.0": 1.32.3
   # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, glob > minimatch 3. Standard removal.
   "brace-expansion@>=1 <1.1.21": 1.1.22
   # GHSA-qhr7-859c-m2p7 GHSA-6j4f-fj2g-mc7p, @electron/universal. Standard removal.
   "brace-expansion@>=2 <2.1.7": 2.1.8
-  # GHSA-ghv9-86vm-4v8m GHSA-m6qr-m48x-3xhh GHSA-w3gc-668g-rf8f. The one entry OUTSIDE
-  # its parent's range: @fission-ai/openspec 1.14.3 pins exactly 7.0.6. npm installs
-  # ignore this file and keep 7.0.6. Remove with upgrade-openspec-cli-2.
-  "cross-spawn@>=7 <7.1.1": 7.1.2
   # GHSA-qw65-cvwx-89v3 GHSA-58mr-gqgx-xq4g, app-builder-lib > ajv. Standard removal.
   "fast-uri@>=3 <3.1.7": 3.1.9
   # GHSA-ph3c-p786-j4rp, app-builder-lib. Standard removal.

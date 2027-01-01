@@ -79,7 +79,7 @@ Session token and cost totals SHALL include all model-attributed usage pi record
 - the `usage` field of compaction and branch-summary entries,
 - usage carried on tool-result messages (for example codemode `models.classify()` and `models.generateImages()`).
 
-Each kind SHALL be counted from exactly one source; `turn_end.toolResults` SHALL NOT be counted. Input, output, cache-read, cache-write and cost SHALL all be counted for every kind. Only assistant-message usage SHALL update the context-usage estimate.
+Each kind SHALL be counted from exactly one source; `turn_end.toolResults` SHALL NOT be counted. Input, output, cache-read, cache-write and cost SHALL all be counted for every kind. Only assistant-message usage SHALL set the context-usage estimate. A successful compaction SHALL make the estimate unknown until the next assistant usage; a failed one, or one replayed by the bridge, SHALL leave it unchanged.
 
 **Live path — tool results.** The server SHALL count usage on a forwarded `message_end` only when `message.role` is `"toolResult"`, reading it from the forwarded event as received. A forwarded assistant `message_end` SHALL NOT be counted; `turn_end` is the only source of assistant usage.
 
@@ -103,6 +103,11 @@ Each kind SHALL be counted from exactly one source; `turn_end.toolResults` SHALL
 - **WHEN** a compaction entry carries `usage` with `totalTokens: 40000`
 - **THEN** that usage SHALL be added to the totals
 - **AND** the context-usage estimate SHALL NOT be set from it
+
+#### Scenario: Compaction makes the context size unknown
+- **WHEN** a session showing 445968 context tokens is compacted
+- **THEN** the session's context size SHALL be unknown in the dashboard and in `.meta.json`, not 445968
+- **AND** the next assistant reply SHALL set it again
 
 #### Scenario: Tool-result usage counted once
 - **WHEN** a turn ends whose tool-result message carries usage, repeated in `turn_end.toolResults` and present as a message entry

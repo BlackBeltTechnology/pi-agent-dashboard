@@ -158,8 +158,8 @@ PORTS_PINNED=0
 derive_ports() {
   local h base_dash base_gw
   h="$(derive_hash "$HOST_CWD")"
-  base_dash=$(( DASH_LO + h % 1000 ))
-  base_gw=$(( GW_LO + h % 1000 ))
+  base_dash="$(window_base "$h" "$DASH_LO" "$DASH_HI")"
+  base_gw="$(window_base "$h" "$GW_LO" "$GW_HI")"
   DASHBOARD_PORT="$(find_free_in_window "$base_dash" "$DASH_LO" "$DASH_HI")" || exit 1
   PI_GATEWAY_PORT="$(find_free_in_window "$base_gw" "$GW_LO" "$GW_HI")" || exit 1
 }

@@ -3,20 +3,20 @@
  * contract loading, and the layered validators.
  */
 
-import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { listPresets, getPreset, resolvePreset, presetIds } from "../presets/registry.js";
-import { loadContract, isDtcg } from "../presets/contract.js";
+import { describe, expect, it } from "vitest";
+import { isDtcg, loadContract } from "../presets/contract.js";
+import { getPreset, listPresets, presetIds, resolvePreset } from "../presets/registry.js";
 import {
+  contrastRatio,
+  loadRubric,
+  parseHex,
   runL1,
   runL2,
   runL4,
   validateMockup,
-  contrastRatio,
-  parseHex,
-  loadRubric,
 } from "../presets/validators.js";
 
 const ALL_IDS = ["shadcn", "mui", "material-3", "fluent-2", "apple-hig"];
@@ -176,5 +176,21 @@ describe("validate_mockup orchestrator", () => {
     );
     const res = validateMockup({ preset: getPreset("shadcn")!, dir });
     expect(res.pass).toBe(false);
+  });
+
+  // See change: upgrade-media-libs (test-plan #E6).
+  it("the shadcn token lint is built in and gates without an external linter", () => {
+    const dir = tmpdir("ml-validate-token-lint-");
+    fs.writeFileSync(path.join(dir, "index.html"), `<div style="color:#ff0000">bad</div>`);
+    const res = validateMockup({ preset: getPreset("shadcn")!, dir });
+    expect(res.gates.l1).toMatchObject({ status: "fail", gate: true, tool: "token-lint" });
+    expect(res.pass).toBe(false);
+
+    const manifest = JSON.parse(
+      fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    const dependencies = Object.keys(manifest.dependencies);
+    expect(dependencies).toContain("@axe-core/playwright");
+    expect(dependencies.filter((name) => name.includes("eslint"))).toEqual([]);
   });
 });

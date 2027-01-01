@@ -321,3 +321,16 @@ describe("#E10 addons-queue-strip-and-result-banners — held-reload answer rout
     expect(MANIFEST.some((r) => r.bind.kind === "rest" && (r.bind as { path: string }).path === ROUTE)).toBe(false);
   });
 });
+
+// See change: add-app-bar-status-slot (test-plan #E17).
+describe("E17 — the OBS live-status route is registered, operate-tier and no MCP tool", () => {
+  it("is declared `operate` by the plugin, denylisted, and no OBS route is bound or generated", () => {
+    const path = "/api/plugins/obs-studio/:service/live";
+    expect(apiRoutes().some((r) => r.method === "GET" && r.path === path)).toBe(true);
+    expect(hasRouteTier("GET", path)).toBe(true);
+    expect(routeTier("GET", path)).toBe("operate");
+    expect(isDenylisted(path)).toBe(true);
+    expect(MANIFEST.some((r) => r.bind.kind === "rest" && (r.bind as { path: string }).path.startsWith("/api/plugins/obs-studio/"))).toBe(false);
+    expect(GENERATED_TOOLS.some((t) => /obs_studio/.test(t.name))).toBe(false);
+  });
+});

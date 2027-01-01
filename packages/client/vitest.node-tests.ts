@@ -12,9 +12,8 @@
  * See change: test-trust-audit (design D5).
  */
 export const NODE_ENV_TESTS = [
-  "src/__tests__/app-clear-path-key-platform.test.ts",
+  "src/__tests__/app-bar-status-mount.test.ts",
   "src/__tests__/app-no-subagent-detail-import.test.ts",
-  "src/__tests__/app-sudo-bus-reset.test.ts",
   "src/__tests__/badge-claims-gated.test.ts",
   "src/__tests__/boot-check.test.ts",
   "src/__tests__/chunk-graph.test.ts",
@@ -30,8 +29,11 @@ export const NODE_ENV_TESTS = [
   "src/__tests__/monaco-chunk-size.test.ts",
   "src/__tests__/no-node-only-shared-imports.test.ts",
   "src/__tests__/parse-host-input.test.ts",
+  "src/__tests__/pdfjs-assets-build.test.ts",
+  "src/__tests__/pdfjs-assets-plugin.test.ts",
   "src/__tests__/plugin-registry-populated.test.ts",
   "src/__tests__/selectedSessionId.test.ts",
+  "src/__tests__/session-card-badge-review.test.ts",
   "src/__tests__/session-display-name.test.ts",
   "src/__tests__/session-grouping-path-drift.test.ts",
   "src/__tests__/settings-no-info-notices.test.ts",
@@ -151,7 +153,6 @@ export const NODE_ENV_TESTS = [
   "src/lib/__tests__/selection-anchor.test.ts",
   "src/lib/__tests__/server-list-model.test.ts",
   "src/lib/__tests__/server-route-check.test.ts",
-  "src/lib/__tests__/server-switch.test.ts",
   "src/lib/__tests__/session-batch-satellites.test.ts",
   "src/lib/__tests__/session-card-time.test.ts",
   "src/lib/__tests__/session-grouping-search.test.ts",
@@ -161,7 +162,6 @@ export const NODE_ENV_TESTS = [
   "src/lib/__tests__/sha1.test.ts",
   "src/lib/__tests__/sidebar-dnd.budget.test.ts",
   "src/lib/__tests__/sidebar-dnd.test.ts",
-  "src/lib/__tests__/staging-socket.test.ts",
   "src/lib/__tests__/summary-abs-path-open.test.ts",
   "src/lib/__tests__/tailwind-source-coverage.test.ts",
   "src/lib/__tests__/truncate-output-idempotent.test.ts",

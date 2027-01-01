@@ -1,9 +1,9 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
-import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 // Import via a relative workspace path so vite's esbuild config-loader bundles
 // the plugin (and its transitive .ts deps) into the temp config bundle. Using
 // the package specifier "@blackbelt-technology/dashboard-plugin-runtime"
@@ -11,6 +11,7 @@ import os from "node:os";
 // the runtime ships raw .ts (no compiled dist) and Node can't resolve
 // `.js`-extensioned internal imports back to `.ts` at runtime.
 import { viteDashboardPluginsPlugin } from "../dashboard-plugin-runtime/src/vite-plugin/index.js";
+import { pdfjsAssetsPlugin } from "./pdfjs-assets-plugin.js";
 import { trustedTypesDevPlugin } from "./trusted-types-dev-plugin.js";
 
 /**
@@ -131,6 +132,7 @@ export default defineConfig({
     tailwindcss(),
     viteDashboardPluginsPlugin(path.resolve(import.meta.dirname, "../..")),
     trustedTypesDevPlugin(path.resolve(import.meta.dirname, "../..")),
+    pdfjsAssetsPlugin(),
   ],
   root: "src",
   // publicDir is resolved relative to `root` (= packages/client/src/), so three

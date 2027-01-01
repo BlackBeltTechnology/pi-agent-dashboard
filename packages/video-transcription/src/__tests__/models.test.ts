@@ -33,7 +33,7 @@ function fetchWith(body: Buffer, contentLength?: number): FetchLike {
 describe("model defaults", () => {
   it("defaults to the campplus zh_en model, never a bigger one", () => {
     expect(DEFAULT_MODEL).toBe("3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx");
-    expect(EXPECTED_MODEL_BYTES).toBe(28_281_164);
+    expect(EXPECTED_MODEL_BYTES).toBe(28_281_165);
     expect(modelCacheDir("/home/example")).toBe("/home/example/.pi/models/speaker");
   });
 });

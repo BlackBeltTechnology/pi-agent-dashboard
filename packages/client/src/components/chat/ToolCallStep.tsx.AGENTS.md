@@ -28,3 +28,5 @@ Body renderers (built-in and plugin) receive a derived `linkContext`: `context` 
 `startedAt` prop passed to plugin `tool-renderer` component (design D4). See change: add-agent-control-renderer.
 
 Collapsed summary via `getSummary(tool,args,claimSource)`; `claimSource` = memoized one-claim view of the resolved `pluginClaim`. Badge tooltip key `common.resultNotReceived` (neutral; subagent wording dropped). See change: externalize-flows-and-subagents.
+
+Props `openByDefault`, `rememberedOpen`, `onUserToggle`. Shown = `expanded || (openByDefault && !dismissed)`; header click acts on what is SHOWN. Existing openers still write `expanded` and win. See change: keep-last-tool-call-open.

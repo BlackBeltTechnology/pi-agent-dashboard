@@ -77,10 +77,9 @@ import { usePiResourceFileFetch } from "./hooks/usePiResourceFileFetch.js";
 import { useRemoteAccessIndicator } from "./hooks/useRemoteAccessIndicator.js";
 import { useSidebarState } from "./hooks/useSidebarState.js";
 import { useStaleToolReconcile } from "./hooks/useStaleToolReconcile.js";
-import { useWebSocket } from "./hooks/useWebSocket.js";
+import { isOutboxAction, useWebSocket } from "./hooks/useWebSocket.js";
 import { fetchArchivedSessionById } from "./lib/api/archived-sessions-api.js";
-import { getInitialWsUrl, LAST_SERVER_KEY, performServerSwitch } from "./lib/api/server-switch.js";
-import { openStagingSocket } from "./lib/api/staging-socket.js";
+import { getInitialWsUrl, serverAddress } from "./lib/api/page-server.js";
 import { EMPTY_CANVAS_STATE } from "./lib/canvas/canvas-gate.js";
 import { useCanvasToolScalars } from "./lib/canvas/use-canvas-tool-scalars.js";
 import { composerLiveness, isComposerWorking } from "./lib/chat/composer-liveness.js";
@@ -161,13 +160,14 @@ import { deleteDraft, readAllDrafts, writeDraft } from "./lib/state/draft-storag
 import { ModelConfigProvider, type ModelConfigValue } from "./lib/state/ModelConfigContext.js";
 import { notificationHistory } from "./lib/state/notification-history.js";
 import { clearRecoveryOffer } from "./lib/state/recovery-offer-bus.js";
-import { resetSudoCredentialBusForServerSwitch } from "./lib/state/sudo-credential-bus.js";
 import { dockSurfaces, requestPluginDockSurface } from "./lib/util/dock-surfaces.js";
 import { decodeFolderPath, encodeFolderPath } from "./lib/util/folder-encoding.js";
 
 // Stable tracker facade for the depth-aware back action
 // (change: fix-mobile-back-depth-aware).
 const NAV_TRACKER = { predecessor, popNav };
+/** Module constant: a new element per render would re-render the whole sidebar list. See change: add-app-bar-status-slot (D2). */
+const APP_BAR_STATUS = <AppBarStatusSlot />;
 
 // D2 (change: add-lazy-terminal-diff-bootstrap): the session diff view is a lazy
 // boundary so the @git-diff-view family is not in the cold-landing graph. Each
@@ -263,7 +263,7 @@ const FolderHomeContainer = lazy(() =>
   import("./components/folder/FolderHomeContainer.js").then((m) => ({ default: m.FolderHomeContainer })),
 );
 
-import { applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { AppBarStatusSlot, applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ArchivedSessionSummary, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { claimsToRouteDescriptors } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/route-descriptor.js";
@@ -500,7 +500,7 @@ export default function App() {
   // dashboard stops driving compositor frames. See change:
   // fix-long-session-ux-degradation (§7, design D8).
   useIdleFx();
-  const [wsUrl, setWsUrl] = useState(getInitialWsUrl);
+  const [wsUrl] = useState(getInitialWsUrl);
   const { send, onMessage, status, ws, onOutboxExpiry } = useWebSocket(wsUrl);
   // Stable identity: the plugin runtime's `usePluginSend` memoizes on this prop,
   // and a fresh closure per render made every effect that depends on `send`
@@ -1098,122 +1098,7 @@ export default function App() {
     handleViewPiResourceFile,
   } = useContentViews({ navigate });
 
-  // Transactional server switching — see openspec/changes/safe-server-switch.
-  // Opens a staging WebSocket first; only commits state/localStorage after
-  // it reaches OPEN. On failure, live connection is preserved intact.
-  const inFlightSwitchKeyRef = useRef<string | null>(null);
-  const [inFlightSwitchKey, setInFlightSwitchKey] = useState<string | null>(null);
-  const handleServerSwitch = useCallback((host: string, port: number) => {
-    const key = `${host}:${port}`;
-    if (inFlightSwitchKeyRef.current) return; // ignore duplicate clicks
-    inFlightSwitchKeyRef.current = key;
-    setInFlightSwitchKey(key);
-    const wsProto = wsProtocol === "wss:" ? "wss:" : "ws:";
-    // Discarded with a stated handler — the switch reports its own failures via
-    // `notifyError`, but an unexpected rejection must still be observable.
-    // See change: cleanup-client-plugin-promises.
-    void performServerSwitch(
-      { host, port, wsProtocol: wsProto },
-      {
-        openStagingSocket,
-        clearInMemoryState: () => {
-          setSessions(new Map());
-          setSessionStates(new Map());
-          setSessionCommands(new Map());
-          setOpenspecMap(new Map());
-          setFolderGitMap(new Map());
-          setOpenspecGroupsMap(new Map());
-          setTerminals(new Map());
-          // Readiness must be connection-scoped: clearing terminals without
-          // zeroing the snapshot generation leaves `terminalsReady` (`
-          // snapshotGeneration > 0`) true against an empty set, so a
-          // `?focus=terminal` entry would create a terminal instead of waiting
-          // for the new server's snapshot. See change:
-          // fix-terminals-action-opens-terminal.
-          setSnapshotGeneration(0);
-          // Snapshot-window bookkeeping is scoped to one server's registry —
-          // stale endedTotals / page offsets from server A must not render
-          // against server B. See change: fix-connect-snapshot-frame-loss.
-          setEndedTotalsMap(new Map());
-          setArchivedCountMap(new Map());
-          // An open setup-script prompt or a pending approval belongs to the old
-          // server. See change: worktree-init-confirm-over-ws (D9).
-          initApproval.reset();
-          setPathKeyPlatform(undefined);
-          setPagedCount(new Map());
-          // Per-session refresh failures are scoped to one server's bridges;
-          // a stale notice from server A must not render against server B.
-          // See change: upgrade-model-selector-primitives.
-          setModelRefreshErrorsMap(new Map());
-          // Gap bookkeeping is scoped to ONE server's replay window. Server B
-          // may hold the same sessionId and replay it unwindowed; a surviving
-          // `tailMinSeq` / `gapCount` from server A would then splice a false
-          // divider into a transcript that has no gap at all.
-          // See change: lazy-load-session-history.
-          setHistoryGaps(new Map());
-          setHistorySpliceRev(0);
-          // Flags, timers, failed marks and clocks are one server's too; a
-          // stale timer would mark a false failure against server B.
-          // See change: show-session-history-load-state (design D2).
-          resetAllHistoryLoad();
-          subscribedRef.current.clear();
-          // Strategy A (reduce-session-replay-traffic): drop the replay-cursor
-          // guards too. Otherwise switching back to a server that still has the
-          // same sessionId skips rehydration (rehydratedRef hit) and resubscribes
-          // with a stale maxSeq against the now-empty sessionStates map.
-          maxSeqMapRef.current.clear();
-          rehydratedRef.current.clear();
-          // Drop the replay buffers accumulated against the PREVIOUS server.
-          // `flush()` stamps entries with the key current at flush time, so a
-          // surviving buffer would be persisted under the new server's identity.
-          // Purely in-memory: the durable store is deliberately NOT purged, since
-          // entries are server-scoped and stay valid for a switch back.
-          // See change: purge-replay-cache-on-reset-paths.
-          replayPersisterRef.current.resetBuffers();
-          // A recovery offer is scoped to one server boot; drop it so a
-          // stale offer from server A can't reopen IDs on server B.
-          // See change: reopen-sessions-after-shutdown.
-          clearRecoveryOffer();
-          // Pending sudo prompts / cache metadata belong to server A; they must
-          // not render (or answer) through server B's socket. Subscribers stay.
-          resetSudoCredentialBusForServerSwitch();
-          // Setup runs and past toasts belong to server A too.
-          // See change: centralize-notification-center (D3, D7).
-          initStore.resetForServerSwitch();
-          notificationHistory.reset();
-          // The next server's first `questions_update` is a baseline (never rings)
-          // and server A's pending review arrivals must not outlive it.
-          // See change: add-review-rows-to-question-stack.
-          questionStore.reset();
-          reviewArrivals.reset();
-        },
-        setWsUrl,
-        persistLastServer: (h, p) => {
-          localStorage.setItem(LAST_SERVER_KEY, `${h}:${p}`);
-        },
-        notifyError: (msg) => showToast(msg, "error"),
-      },
-    )
-      .catch(logRejection("App.performServerSwitch"))
-      .finally(() => {
-        inFlightSwitchKeyRef.current = null;
-        setInFlightSwitchKey(null);
-      });
-  }, []);
-
-  // Parse current server host/port from wsUrl
-  const currentServerHost = useMemo(() => {
-    try {
-      const u = new URL(wsUrl.replace("ws://", "http://").replace("wss://", "https://"));
-      return u.hostname;
-    } catch { return "localhost"; }
-  }, [wsUrl]);
-  const currentServerPort = useMemo(() => {
-    try {
-      const u = new URL(wsUrl.replace("ws://", "http://").replace("wss://", "https://"));
-      return parseInt(u.port, 10) || 8000;
-    } catch { return 8000; }
-  }, [wsUrl]);
+  const { host: currentServerHost, port: currentServerPort } = useMemo(() => serverAddress(wsUrl), [wsUrl]);
 
   const clearSpawningCwd = useCallback((cwd: string) => {
     setSpawningCwds((prev) => {
@@ -2074,9 +1959,17 @@ export default function App() {
     return onOutboxExpiry((msg, entryId) => {
       if (msg.type === "send_prompt") {
         markPromptUndelivered(msg.sessionId, entryId);
+      } else if (isOutboxAction(msg)) {
+        // One keyed toast however many actions were dropped.
+        // See change: harden-protocol-reconnect.
+        showToast(
+          t("session.actionNotSentConnection", undefined, "Dashboard is offline. Your last action was not sent; try again when it is back."),
+          "warning",
+          { key: "outbox-action-dropped" },
+        );
       }
     });
-  }, [onOutboxExpiry, markPromptUndelivered]);
+  }, [onOutboxExpiry, markPromptUndelivered, showToast, t]);
 
   // Stabilized ChatView callbacks: hoisted from inline arrows at the call site
   // so keystrokes into the command input (which re-render App) do not defeat
@@ -2351,13 +2244,11 @@ export default function App() {
         currentHost={currentServerHost}
         currentPort={currentServerPort}
         connected={connected}
-        onSwitch={handleServerSwitch}
-        inFlightSwitchKey={inFlightSwitchKey}
         onManageServers={() => navigate("/settings/remote")}
         onNotifyError={(msg) => showToast(msg, "error")}
       />
     </div>
-  ), [launchSource, remoteAccess.tone, remoteAccess.state, remoteAccess.pending, accessItems, discoveredServers, currentServerHost, currentServerPort, connected, handleServerSwitch, inFlightSwitchKey, navigate, showToast]);
+  ), [launchSource, remoteAccess.tone, remoteAccess.state, remoteAccess.pending, accessItems, discoveredServers, currentServerHost, currentServerPort, connected, navigate, showToast]);
 
   const sessionList = (
     <SidebarSessionList
@@ -2475,6 +2366,7 @@ export default function App() {
       onDismissSpawnError={(cwd) => setSpawnErrors((prev) => { const next = new Map(prev); next.delete(cwd); return next; })}
       resumeErrors={resumeErrors}
       onDismissResumeError={(id) => setResumeErrors((prev) => { const next = new Map(prev); next.delete(id); return next; })}
+      appBarStatus={APP_BAR_STATUS}
       headerExtra={sidebarHeaderExtra}
       onForgetSudo={forgetSudo}
     />
@@ -2617,6 +2509,7 @@ export default function App() {
     sessionId: liveSelectedId,
     capable: (liveSelectedId ? sessions.get(liveSelectedId)?.capabilities?.btw : undefined) === 1,
     state: liveSelectedId ? sessionStates.get(liveSelectedId)?.btw : undefined,
+    toolContext,
     send,
     openLane: dockAccordion.openLane,
     setOpenLane: dockAccordion.setOpenLane,
@@ -2838,7 +2731,7 @@ export default function App() {
                 See change: harden-server-capability-bounds. */}
             {selectedSession && <TerminalLimitNotice cwd={selectedSession.cwd} inline />}
             <SessionAssetsProvider assets={selectedSession?.assets}>
-            <ChatView ref={chatViewRef} sessionId={selectedId} state={selectedState} toolContext={toolContext} transcriptLinks promptRail onRespondToUi={handleRespondToUi} onPromptResync={requestPromptResync} onAbort={handleAbort} onForceKill={handleForceKill} onForkFromMessage={selectedId ? handleForkFromMessage : undefined} onRetryPendingPrompt={selectedId ? handleRetryPendingPrompt : undefined} onForkPendingPrompt={selectedId ? handleForkPendingPrompt : undefined} onCloseInlineTerminal={selectedId ? handleCloseInlineTerminalForSelected : undefined} pendingSteering={selectedSession?.pendingQueues?.steering ?? EMPTY_STEERING} onCancelSteer={selectedId ? removeSteeringEntry : undefined} onClearSteers={selectedId ? clearSteeringEntries : undefined} loadingHistory={selectedId ? loadingHistory.get(selectedId) ?? false : false} retainedTranscript={selectedSession?.retainedTranscript} replayInFlight={selectedId ? replayInFlight.get(selectedId) ?? false : false} historyGap={selectedId ? historyGaps.get(selectedId) : undefined} onLoadEarlier={selectedId ? handleLoadEarlier : undefined} historySpliceRev={historySpliceRev} onCollapseStreamingThinking={selectedId ? handleCollapseStreamingThinking : undefined} historyPhase={selectedHistoryPhase?.phase ?? "idle"} historyStartedAt={selectedHistoryPhase?.startedAt} onRetryHistory={selectedId ? handleRetryHistory : undefined} />
+            <ChatView ref={chatViewRef} sessionId={selectedId} state={selectedState} sessionEnded={selectedSession?.status === "ended"} toolContext={toolContext} transcriptLinks promptRail onRespondToUi={handleRespondToUi} onPromptResync={requestPromptResync} onAbort={handleAbort} onForceKill={handleForceKill} onForkFromMessage={selectedId ? handleForkFromMessage : undefined} onRetryPendingPrompt={selectedId ? handleRetryPendingPrompt : undefined} onForkPendingPrompt={selectedId ? handleForkPendingPrompt : undefined} onCloseInlineTerminal={selectedId ? handleCloseInlineTerminalForSelected : undefined} pendingSteering={selectedSession?.pendingQueues?.steering ?? EMPTY_STEERING} onCancelSteer={selectedId ? removeSteeringEntry : undefined} onClearSteers={selectedId ? clearSteeringEntries : undefined} loadingHistory={selectedId ? loadingHistory.get(selectedId) ?? false : false} retainedTranscript={selectedSession?.retainedTranscript} replayInFlight={selectedId ? replayInFlight.get(selectedId) ?? false : false} historyGap={selectedId ? historyGaps.get(selectedId) : undefined} onLoadEarlier={selectedId ? handleLoadEarlier : undefined} historySpliceRev={historySpliceRev} onCollapseStreamingThinking={selectedId ? handleCollapseStreamingThinking : undefined} historyPhase={selectedHistoryPhase?.phase ?? "idle"} historyStartedAt={selectedHistoryPhase?.startedAt} onRetryHistory={selectedId ? handleRetryHistory : undefined} />
             </SessionAssetsProvider>
           </ErrorBoundary>
           {/* Single-card error-lifecycle surface. Sticky above the command
@@ -3578,7 +3471,6 @@ export default function App() {
         <ConnectionStatusBanner
           status={status}
           currentServerHost={currentServerHost}
-          inFlightSwitch={inFlightSwitchKey !== null}
           networkDenied={networkDenied}
           onOpenServers={() => navigate("/settings/remote")}
         />
@@ -3685,7 +3577,6 @@ export default function App() {
           <ConnectionStatusBanner
             status={status}
             currentServerHost={currentServerHost}
-            inFlightSwitch={inFlightSwitchKey !== null}
             networkDenied={networkDenied}
             onOpenServers={() => navigate("/settings/remote")}
           />

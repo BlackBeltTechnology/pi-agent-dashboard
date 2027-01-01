@@ -4,3 +4,4 @@ Renders collapsed group of repeated tool calls. Exports `CollapsedToolGroup`. Ex
 
 `useSlotRegistryOrNull` + `useSlotClaimsVersion`; registry feeds `getSummary` and `toolCallPrefKey` claim category. See change: externalize-flows-and-subagents.
 - Visibility via `isToolCallKindVisible`. See change: externalize-flows-and-subagents (phase 7).
+- Resolves prefs with `toolContext.sessionId`, so View overrides reach nested ×N groups. Never opened by Keep last / Open last. See change: keep-last-tool-call-open.

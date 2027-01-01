@@ -60,7 +60,7 @@ const PRESETS: DesignSystemPreset[] = [
     minTouchTarget: 44,
     spacingScale: [4, 8, 12, 16, 24, 32, 48, 64],
     validators: [
-      { layer: "L1", tool: "eslint-plugin-tailwindcss", gate: true, bundled: true },
+      { layer: "L1", tool: "token-lint", gate: true, bundled: true },
       L2_FLOOR,
       { layer: "L4", tool: "rubric", gate: false, bundled: true },
     ],

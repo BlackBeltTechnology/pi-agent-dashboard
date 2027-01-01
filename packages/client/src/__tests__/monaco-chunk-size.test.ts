@@ -48,4 +48,12 @@ describe("Monaco lazy chunk size guard", () => {
     }
     expect(gzipped, `Monaco chunk ${mb} MB gzipped exceeds the 3 MB hard cap`).toBeLessThanOrEqual(FAIL_BYTES);
   });
+
+  // The full `monaco-editor` import would add a 7 MB TypeScript worker that nothing here uses.
+  // See change: upgrade-mermaid-13 (design D7).
+  it("emits the editor, JSON, CSS and HTML workers, and no TypeScript worker", () => {
+    if (!existsSync(assetsDir)) return; // as above
+    const workers = readdirSync(assetsDir).flatMap((f) => /^(\w+)\.worker-.*\.js$/.exec(f)?.[1] ?? []);
+    expect(new Set(workers)).toEqual(new Set(["editor", "json", "css", "html"]));
+  });
 });

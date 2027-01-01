@@ -17,10 +17,30 @@ export function randomUuid(): string {
   return `${h.slice(0, 4).join("")}-${h.slice(4, 6).join("")}-${h.slice(6, 8).join("")}-${h.slice(8, 10).join("")}-${h.slice(10).join("")}`;
 }
 
+/**
+ * How long `writeText()` may stay pending before the textarea path takes over.
+ * Well inside the ~5 s transient user activation `execCommand("copy")` needs.
+ */
+const WRITE_TIMEOUT_MS = 500;
+
+/** `writeText()` that rejects instead of staying pending forever. */
+async function writeTextWithTimeout(clipboard: Clipboard, text: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("clipboard write timed out")), WRITE_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([clipboard.writeText(text), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
+    const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (typeof clipboard?.writeText === "function") {
+      await writeTextWithTimeout(clipboard, text);
       return true;
     }
   } catch {

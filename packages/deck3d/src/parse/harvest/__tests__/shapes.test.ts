@@ -30,12 +30,21 @@ describe("mapEdgeKind", () => {
 });
 
 describe("mapMessageKind", () => {
-  it("maps solid and dotted message types, rejects non-messages", () => {
-    expect(mapMessageKind(0)).toBe("solid");
-    expect(mapMessageKind(1)).toBe("dotted");
-    expect(mapMessageKind(24)).toBe("solid");
-    expect(mapMessageKind(25)).toBe("dotted");
-    expect(mapMessageKind(2)).toBeUndefined();
-    expect(mapMessageKind(undefined)).toBeUndefined();
+  it.each([
+    ["solid", "solid"],
+    ["solid_open", "solid"],
+    ["solid_cross", "solid"],
+    ["solid_point", "solid"],
+    ["bidirectional_solid", "solid"],
+    ["dotted", "dotted"],
+    ["dotted_open", "dotted"],
+    ["dotted_cross", "dotted"],
+    ["dotted_point", "dotted"],
+    ["bidirectional_dotted", "dotted"],
+    ["solid_top", undefined],
+    ["stick_bottom_dotted", undefined],
+    [undefined, undefined],
+  ])("maps %s → %s", (input, expected) => {
+    expect(mapMessageKind(input)).toBe(expected);
   });
 });

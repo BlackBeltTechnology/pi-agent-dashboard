@@ -13,151 +13,139 @@
       "order": 1
     },
     {
-      "id": "upgrade-wave-1",
-      "name": "Upgrade wave 1",
-      "color": "#22c55e",
-      "order": 2
-    },
-    {
-      "id": "parallel-wave-3",
-      "name": "Parallel wave 3",
-      "color": "#a855f7",
-      "order": 3
-    },
-    {
       "id": "remote-workers",
       "name": "Remote Workers",
       "color": "#14b8a6",
-      "order": 4
+      "order": 2
     },
     {
       "id": "unified-memory",
       "name": "Unified Memory",
       "color": "#8b5cf6",
-      "order": 5
+      "order": 3
     },
     {
       "id": "next-phase",
       "name": "Next phase",
       "color": "#3b82f6",
-      "order": 6
+      "order": 4
     },
     {
       "id": "kb",
       "name": "KB",
       "color": "#a855f7",
-      "order": 7
+      "order": 5
     },
     {
       "id": "ticketing",
       "name": "Ticketing",
       "color": "#22c55e",
-      "order": 8
+      "order": 6
     },
     {
       "id": "ticketing-two-way-sync",
       "name": "Ticketing — two-way sync",
       "color": "#14b8a6",
-      "order": 9
+      "order": 7
     },
     {
       "id": "electrun-execution",
       "name": "Electrun execution",
       "color": "#a855f7",
-      "order": 10
+      "order": 8
     },
     {
       "id": "separate-functions-to-plugins",
       "name": "Separate functions to plugins",
       "color": "#ef4444",
-      "order": 11
+      "order": 9
     },
     {
       "id": "ui",
       "name": "Current",
       "color": "#22c55e",
-      "order": 12
+      "order": 10
     },
     {
       "id": "future",
       "name": "Future",
       "color": "#f97316",
-      "order": 13
+      "order": 11
     },
     {
       "id": "artcraft-craft-apps",
       "name": "ArtCraft Craft Apps",
-      "order": 14
+      "order": 12
     },
     {
       "id": "project-workflows",
       "name": "Project Workflows",
       "color": "#14b8a6",
-      "order": 15
+      "order": 13
     },
     {
       "id": "vault",
       "name": "Vault",
       "color": "#f97316",
-      "order": 16
+      "order": 14
     },
     {
       "id": "copilot-assistant",
       "name": "Copilot / Assistant",
-      "order": 17
+      "order": 15
     },
     {
       "id": "customer-web-chat",
       "name": "Customer Web Chat",
-      "order": 18
+      "order": 16
     },
     {
       "id": "ui-extensions",
       "name": "UI Extensions",
       "color": "#eab308",
-      "order": 19
+      "order": 17
     },
     {
       "id": "discord-gateway",
       "name": "Discord Gateway",
       "color": "#5865f2",
-      "order": 20
+      "order": 18
     },
     {
       "id": "digital-singn",
       "name": "Digital Sign",
       "color": "#3b82f6",
-      "order": 21
+      "order": 19
     },
     {
       "id": "connectors-oauth",
       "name": "Connectors & OAuth",
       "color": "#f59e0b",
-      "order": 22
+      "order": 20
     },
     {
       "id": "session-insight",
       "name": "Session Insight & Time-travel",
       "color": "#8b5cf6",
-      "order": 23
+      "order": 21
     },
     {
       "id": "onboarding-docs",
       "name": "Onboarding & Docs",
       "color": "#10b981",
-      "order": 24
+      "order": 22
     },
     {
       "id": "media-video",
       "name": "Media / Video",
       "color": "#ec4899",
-      "order": 25
+      "order": 23
     },
     {
       "id": "runtime-shell",
       "name": "Runtime & Shell",
       "color": "#64748b",
-      "order": 26
+      "order": 24
     }
   ],
   "assignments": {
@@ -522,11 +510,8 @@
     "add-answer-classification-eval": "next-phase",
     "add-buzz-connector": "next-phase",
     "calm-sidebar-and-session-header": "next-phase",
-    "centralize-notification-center": "parallel-wave-3",
     "copy-tool-state-on-write": "queue",
     "declarative-plugin-card-lines": "next-phase",
-    "prevent-flaky-tests": "parallel-wave-3",
-    "redesign-sim-page-and-agent-checks": "parallel-wave-3",
     "retest-plain-language-hard-battery": "next-phase",
     "context-manager-lessons-and-cues": "unified-memory",
     "context-manager-lesson-miner": "unified-memory",
@@ -545,11 +530,9 @@
     "add-app-bar-status-slot": "queue",
     "add-worker-model-subscription": "remote-workers",
     "sandbox-agent-bash": "next-phase",
-    "fix-guard-hidden-markup": "upgrade-wave-1",
     "migrate-ts-api-consumers": "dependency-upgrades",
     "upgrade-three": "dependency-upgrades",
     "migrate-pi-veo-model": "dependency-upgrades",
-    "fix-acp-config-option-id": "upgrade-wave-1",
     "flag-hidden-doctype-text": "dependency-upgrades"
   },
   "changeOrder": {
@@ -582,11 +565,6 @@
       "context-manager-web-and-codemode",
       "context-manager-plugin-cutover"
     ],
-    "parallel-wave-3": [
-      "redesign-sim-page-and-agent-checks",
-      "prevent-flaky-tests",
-      "centralize-notification-center"
-    ],
     "remote-workers": [
       "add-nested-worker-delegation",
       "add-worker-model-subscription",
@@ -612,10 +590,6 @@
       "migrate-pi-veo-model",
       "flag-hidden-doctype-text",
       "upgrade-three"
-    ],
-    "upgrade-wave-1": [
-      "fix-guard-hidden-markup",
-      "fix-acp-config-option-id"
     ]
   }
 }

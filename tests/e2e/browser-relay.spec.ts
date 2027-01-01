@@ -85,6 +85,32 @@ async function gotoSettings(page: Page): Promise<void> {
   }).toPass({ timeout: 150_000 });
 }
 
+/** The relay badge in the sidebar app bar (`app-bar-status` slot); it renders nowhere else. */
+const appBarBadge = (page: Page) => page.getByTestId("header-app-bar").getByTestId("browser-relay-badge");
+
+/** Add a second tab (`tabId: 2`) to the Fake instance in every snapshot this page receives (REST seed + WS pushes). */
+async function installSecondTab(page: Page): Promise<void> {
+  type Instance = { instanceId: string; tabs: Array<Record<string, unknown>> };
+  const grow = (i: Instance) =>
+    i.tabs.length === 1 && i.tabs.push({ tabId: 2, title: "Second tab", url: "https://second.example/", state: "no-frames" });
+  await page.route("**/api/browser/profiles", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { profiles?: Record<string, { instances: Instance[] }> };
+    for (const profile of Object.values(body.profiles ?? {})) profile.instances.forEach(grow);
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      if (!String(m).includes('"browser_relay_status"')) return ws.send(m);
+      const frame = JSON.parse(String(m)) as { type: string; instances?: Instance[] };
+      if (frame.type === "browser_relay_status") frame.instances?.forEach(grow);
+      ws.send(JSON.stringify(frame));
+    });
+  });
+}
+
 /** The Fake instance's public handle (the `cdpUrl` credential never leaves). */
 async function fakeInstanceId(request: APIRequestContext): Promise<string> {
   const res = await request.get("/api/browser/profiles");
@@ -99,7 +125,7 @@ async function fakeInstanceId(request: APIRequestContext): Promise<string> {
 
 // Variant-harness gate: the Fake relay instance exists only when the container
 // booted with PI_BROWSER_RELAY_FAKE=1. That faucet CANNOT be a shared-harness
-// default — the seeded Fake instance adds a badge to every session card and is
+// default — the seeded Fake instance adds a badge to the app bar and is
 // state other specs never expect (it used to occlude the chat through the
 // `content-view` slot, systemic cause S2 of stabilize-browser-e2e). It runs
 // on its OWN CI leg (`e2e-browser-relay` in .github/workflows/ci-e2e-browser.yml,
@@ -277,9 +303,9 @@ test.describe("browser relay — editor pane tab (F1, F5, F10, F14, F15, F17)", 
     return decodeURIComponent(new URL(page.url()).pathname.split("/")[2] as string);
   }
 
-  /** Open the Fake's tab from the selected card's badge menu. */
+  /** Open the Fake's tab from the app-bar badge menu. */
   async function openFromBadge(page: Page, instanceId: string): Promise<void> {
-    const badge = page.getByTestId("session-card-desktop").first().getByTestId("browser-relay-badge");
+    const badge = appBarBadge(page);
     await expect(badge).toBeVisible({ timeout: 40_000 });
     await badge.click();
     await page.getByTestId(`browser-relay-open-${instanceId}-1`).click();
@@ -323,6 +349,57 @@ test.describe("browser relay — editor pane tab (F1, F5, F10, F14, F15, F17)", 
 
     // Leave the container enabled for any later spec.
     await request.put("/api/browser/enabled", { data: { enabled: true } });
+  });
+
+  // See change: add-app-bar-status-slot (test-plan #F12).
+  test("app bar: one badge, none on cards; 'Open in pane' then 'Open all in pane' keep S selected, each tab once, second active", async ({
+    page,
+    request,
+  }) => {
+    await request.put("/api/browser/enabled", { data: { enabled: true } });
+    const instanceId = await fakeInstanceId(request);
+    await installSecondTab(page);
+    const sessionId = await selectSession(page);
+
+    await expect(appBarBadge(page)).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByTestId("browser-relay-badge").locator("visible=true")).toHaveCount(1);
+    await expect(page.getByTestId("session-card-desktop").first().getByTestId("browser-relay-badge")).toHaveCount(0);
+    // Relay tabs are machine-wide: the card shows no STATUS section for them.
+    await expect(page.getByTestId("session-card-desktop").first().getByText("STATUS", { exact: true })).toHaveCount(0);
+
+    await openFromBadge(page, instanceId);
+    await expect(page).toHaveURL(new RegExp(`/session/${sessionId}(/|\\?|$)`));
+
+    await appBarBadge(page).click();
+    await page.getByTestId("browser-relay-open-all").click();
+    const tabs = page.getByTestId("editor-tab");
+    await expect(tabs).toHaveCount(2, { timeout: 30_000 });
+    expect(await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("data-tab-path")))).toEqual([
+      `browser:${instanceId}:1`,
+      `browser:${instanceId}:2`,
+    ]);
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(new RegExp(`/session/${sessionId}(/|\\?|$)`));
+    await expect(page.getByTestId("chat-scroll-container")).toBeVisible();
+  });
+
+  // See change: add-app-bar-status-slot (test-plan #F13).
+  test("phone: back on the list, the badge names the session just left and opens the tab in it", async ({ page, request }) => {
+    await request.put("/api/browser/enabled", { data: { enabled: true } });
+    const instanceId = await fakeInstanceId(request);
+    const sessionId = await selectSession(page); // a session exists
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/session/${encodeURIComponent(sessionId)}`);
+    await page.locator('[data-testid="back-button"]:visible').first().click();
+
+    const badge = page.locator('[data-testid="browser-relay-badge"]:visible').first();
+    await expect(badge).toBeVisible({ timeout: 40_000 });
+    await expect(page).not.toHaveURL(/\/session\//);
+    await badge.click();
+    await expect(page.getByTestId("browser-relay-target")).toContainText("Opens in");
+    await page.getByTestId(`browser-relay-open-${instanceId}-1`).click();
+    await expect(page).toHaveURL(new RegExp(`/session/${sessionId}(/|\\?|$)`));
+    await expect(page.getByTestId("browser-pane-tab")).toBeVisible({ timeout: 40_000 });
   });
 
   test("F14: editor_tab_open acts only on the session's own route", async ({ page, request }) => {
@@ -458,30 +535,25 @@ test.describe("browser relay — plugin load (F1 of the vendor-specifier fix)", 
   });
 });
 
-test.describe("browser relay — STATUS subcard follows relay tabs (fix-empty-status-subcard F14)", () => {
+// The badge half of fix-empty-status-subcard F14; the STATUS half went with the badge's move to the app bar.
+// See change: add-app-bar-status-slot.
+test.describe("browser relay — app-bar badge follows relay tabs", () => {
   test.setTimeout(180_000);
 
-  test("F14: idle card shows STATUS + badge while the Fake has a tab, then hides without reload on the kill switch", async ({
+  test("F14: the badge shows while the Fake has a tab and hides without reload on the kill switch; the idle card never shows STATUS", async ({
     page,
     request,
   }) => {
     await request.put("/api/browser/enabled", { data: { enabled: true } });
     await ensureGitSession(page);
     const card = page.getByTestId("session-card-desktop").first();
+    await expect(appBarBadge(page)).toBeVisible({ timeout: 40_000 });
+    await expect(card.getByText("STATUS", { exact: true })).toHaveCount(0);
 
-    // (a) The seeded Fake (tabId 1) surfaces the badge — and its STATUS frame —
-    // on an idle card that never broadcasts again.
-    await expect(card.getByTestId("browser-relay-badge")).toBeVisible({ timeout: 40_000 });
-    await expect(card.getByText("STATUS", { exact: true })).toBeVisible();
-
-    // (b) Kill switch closes every live instance: STATUS (and the badge) vanish
-    // WITHOUT a page reload.
     await request.put("/api/browser/enabled", { data: { enabled: false } });
-    await expect(card.getByText("STATUS", { exact: true })).toHaveCount(0, { timeout: 40_000 });
-    await expect(card.getByTestId("browser-relay-badge")).toHaveCount(0);
+    await expect(appBarBadge(page)).toHaveCount(0, { timeout: 40_000 });
 
     // Leave the container enabled for any later spec.
     await request.put("/api/browser/enabled", { data: { enabled: true } });
   });
 });
-

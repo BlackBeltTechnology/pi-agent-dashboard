@@ -50,25 +50,25 @@ afterEach(() => {
 });
 
 async function openMenu(props: Partial<React.ComponentProps<typeof ServerSelector>> = {}) {
-  const onSwitch = vi.fn();
-  render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} {...props} />);
+  const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+  render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} {...props} />);
   await act(async () => {});
   fireEvent.click(screen.getByTestId("connection-chip"));
   await act(async () => {});
-  return { onSwitch };
+  return { openTab };
 }
 const entryButton = (text: string) => screen.getByText(text).closest("button") as HTMLButtonElement;
 
 describe("Electron branch (E37)", () => {
   it("selecting an available remote opens its window with host+port only; no in-page switch, no last-server write", async () => {
-    const { onSwitch } = await openMenu();
+    const { openTab } = await openMenu();
     await waitFor(() => expect(entryButton("192.168.16.204:8000").textContent).toMatch(/Available/));
     const sockets = vi.fn();
     vi.stubGlobal("WebSocket", sockets);
     fireEvent.click(entryButton("192.168.16.204:8000"));
     await act(async () => {});
     expect(openServerWindow).toHaveBeenCalledWith({ host: "192.168.16.204", port: 8000 });
-    expect(onSwitch).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
     expect(sockets).not.toHaveBeenCalled();
     expect(localStorage.getItem("pi-dashboard-last-server")).toBeNull();
     vi.unstubAllGlobals();
@@ -128,7 +128,7 @@ describe("unavailable entries stay inert (E38)", () => {
 describe("local entry & absent capability (E39)", () => {
   it("(a) Local entry with capability: dropdown closes, no call, no switch", async () => {
     // current server is the remote, so the localhost row is a non-current Local entry
-    const { onSwitch } = await openMenu({ currentHost: "192.168.16.204", currentPort: 8000 });
+    const { openTab } = await openMenu({ currentHost: "192.168.16.204", currentPort: 8000 });
     // localhost probe is dead in this harness → make it available
     (globalThis as any).fetch = vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) } as Response));
     fireEvent.click(screen.getByTestId("connection-chip")); // close
@@ -138,26 +138,26 @@ describe("local entry & absent capability (E39)", () => {
     fireEvent.click(entryButton("localhost:8000"));
     await act(async () => {});
     expect(openServerWindow).not.toHaveBeenCalled();
-    expect(onSwitch).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
     expect(screen.queryByText("localhost:8000")).toBeNull(); // menu closed
   });
 
   it("(b) without the capability the in-page switch runs", async () => {
     delete (window as any).piDashboard;
-    const { onSwitch } = await openMenu();
+    const { openTab } = await openMenu();
     await waitFor(() => expect(entryButton("192.168.16.204:8000").textContent).toMatch(/Available/));
     fireEvent.click(entryButton("192.168.16.204:8000"));
-    expect(onSwitch).toHaveBeenCalledWith("192.168.16.204", 8000);
+    expect(openTab).toHaveBeenCalledWith("http://192.168.16.204:8000", "_blank", "noopener,noreferrer");
   });
 
   it("a remote-origin document (non-loopback page) never uses the capability", async () => {
     const orig = window.location;
     Object.defineProperty(window, "location", { value: { ...orig, hostname: "dash.example.lan", port: "8000", protocol: "http:" }, configurable: true });
     try {
-      const { onSwitch } = await openMenu({ currentHost: "dash.example.lan", currentPort: 8000 });
+      const { openTab } = await openMenu({ currentHost: "dash.example.lan", currentPort: 8000 });
       await waitFor(() => expect(entryButton("192.168.16.204:8000").textContent).toMatch(/Available/));
       fireEvent.click(entryButton("192.168.16.204:8000"));
-      expect(onSwitch).toHaveBeenCalled();
+      expect(openTab).toHaveBeenCalled();
       expect(openServerWindow).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(window, "location", { value: orig, configurable: true });
@@ -208,7 +208,7 @@ describe("Electron selection opens a window, never switches in-page (#F5)", () =
   it("#F5 Enter/click on blocked rows calls nothing; the available row opens its window with the best route's host + port only", async () => {
     const sockets = vi.fn();
     vi.stubGlobal("WebSocket", sockets);
-    const { onSwitch } = await openMenu();
+    const { openTab } = await openMenu();
     await waitFor(() => expect(rowOf("home-imac").textContent).toMatch(/Available/));
     await waitFor(() => expect(rowOf("dead").textContent).toMatch(/Unreachable/));
     await waitFor(() => expect(rowOf("guarded").textContent).toMatch(/Network not allowed/));
@@ -224,14 +224,14 @@ describe("Electron selection opens a window, never switches in-page (#F5)", () =
     await act(async () => {});
     expect(openServerWindow).toHaveBeenCalledTimes(1);
     expect(openServerWindow).toHaveBeenCalledWith({ host: "192.168.16.204", port: 8000 }); // nothing else crosses the bridge
-    expect(onSwitch).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
     expect(sockets).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     vi.unstubAllGlobals();
   });
 
   it("#F5 the unpaired row's pair action is its own menuitem after the row and calls the bridge with the discovered route", async () => {
-    const { onSwitch } = await openMenu();
+    const { openTab } = await openMenu();
     await waitFor(() => expect(rowOf("studio-mbp")).toBeTruthy());
     expect(pairedOf("studio-mbp")).toBe("Not paired");
     const items = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]'));
@@ -243,7 +243,7 @@ describe("Electron selection opens a window, never switches in-page (#F5)", () =
     await act(async () => {});
     expect(openServerWindow).toHaveBeenCalledTimes(1);
     expect(openServerWindow).toHaveBeenCalledWith({ host: "192.168.16.77", port: 8000 });
-    expect(onSwitch).not.toHaveBeenCalled();
+    expect(openTab).not.toHaveBeenCalled();
   });
 
   it("#F5 an identity mismatch reported by the app becomes a toast naming the server", async () => {
@@ -260,10 +260,10 @@ describe("Electron selection opens a window, never switches in-page (#F5)", () =
 
   it("#F5 without the capability a row switches in-page transactionally and no pair action calls the bridge", async () => {
     delete (window as any).piDashboard;
-    const { onSwitch } = await openMenu();
+    const { openTab } = await openMenu();
     await waitFor(() => expect(rowOf("home-imac").textContent).toMatch(/Available/));
     fireEvent.click(rowOf("home-imac"));
-    expect(onSwitch).toHaveBeenCalledWith("192.168.16.204", 8000);
+    expect(openTab).toHaveBeenCalledWith("http://192.168.16.204:8000", "_blank", "noopener,noreferrer");
     expect(openServerWindow).not.toHaveBeenCalled();
   });
 });

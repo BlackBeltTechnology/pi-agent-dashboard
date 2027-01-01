@@ -132,21 +132,31 @@ test("Electron: selecting an available remote asks the app (host+port) with inli
   }
 });
 
-test("Browser: without the capability the in-page staging switch still runs (F5)", async ({ page, request }) => {
+test("Browser: selecting an available remote opens its own address in a new tab; this page opens no WebSocket to it (F5)", async ({ page, request }) => {
   const headers = await seedAvailableRemote(page, request);
+  const remote = `http://${REMOTE_HOST}:${REMOTE_PORT}`;
   try {
+    // The name resolves nowhere: answer the new tab's navigation here.
+    await page.context().route(`${remote}/`, (route) => route.fulfill({ contentType: "text/html", body: "<title>remote</title>" }));
     const sockets: string[] = [];
     page.on("websocket", (ws) => sockets.push(ws.url()));
     await gotoDashboard(page);
     expect(await page.evaluate(() => typeof (window as unknown as { piDashboard?: unknown }).piDashboard)).toBe("undefined");
+    const own = page.url();
 
     await page.getByTitle("Switch server").click();
     const row = page.getByRole("menuitemradio", { name: new RegExp(`${REMOTE_HOST}:${REMOTE_PORT}`) });
     await expect(row).toContainText("Available", { timeout: 15_000 });
-    await row.click();
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), row.click()]);
 
-    // the transactional switch opens a staging socket at the target (it fails — the host is a stub — and is rolled back)
-    await expect.poll(() => sockets.some((u) => u.includes(`${REMOTE_HOST}:${REMOTE_PORT}/ws`)), { timeout: 10_000 }).toBe(true);
+    await expect(tab).toHaveURL(`${remote}/`);
+    await expect(tab).toHaveTitle("remote");
+    expect(await tab.evaluate(() => window.opener)).toBeNull();
+    // This page stays where it was: menu closed, same address, no socket to the remote, nothing persisted.
+    await expect(row).toBeHidden();
+    expect(page.url()).toBe(own);
+    expect(sockets.some((u) => u.includes(REMOTE_HOST))).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem("pi-dashboard-last-server"))).toBeNull();
   } finally {
     await request.delete("/api/known-servers", { data: { host: REMOTE_HOST, port: REMOTE_PORT }, headers });
   }

@@ -204,7 +204,7 @@ See change: add-acp-session-driver.
 - Persist in `.meta.json` (`sessionToMeta` / `sessionFromMeta`). `register()` carries `unread`/`unreadReason`/`unreadAt` over. `buildReconcileFrame` includes all three.
 - `session_view` clears `unread` only. Reason/time ignored while `unread !== true`.
 - Client: `deriveReviewEntries` (`packages/client/src/lib/questions/review-entries.ts`) builds "To review" rows from session fields. No client-side crash detection.
-- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill. Server switch clears it and calls `questionStore.reset()`.
+- Live arrivals: `reviewArrivals` store (`packages/client/src/lib/questions/`) rings the split pill.
 
 **Attention routing & status semantics** (change: improve-dashboard-attention-routing):
 - **Semantic status tokens.** `--status-needs-you` / `--status-working` / `--status-idle` / `--status-error` derive per-theme from accents (`var(--accent-purple/yellow/green/red)`). `themes.ts::statusVars` + `withStatus` merge into every theme dark+light; `index.css` `:root` defines base fallback. Session visuals reference tokens only — no raw palette literals.
@@ -877,6 +877,24 @@ Browser declares on-screen transcripts with `visible_transcripts { sessionIds }`
 
 See change: `reduce-live-stream-bandwidth`.
 
+### Reconnect recovery (changes: harden-protocol-reconnect, negotiate-bridge-replay, repair-incomplete-replay)
+
+Reconnect duplicates chat rows: branch replay + buffered live frames both land. Bridge dedupes.
+
+- **Bridge order.** `onReconnect` (`packages/extension/src/bridge.ts`): `session_register` → await `replay_plan` when `awaitsReplayPlan` → full branch replay (`replay:true`) when plan = `full` → `ConnectionManager.discardReplayedRows(sessionId, replayedRowKeys(entries))` → `replay_complete`. Buffered frames flush after callback.
+- **Replay plan.** Server answers `replay_plan` `none` | `full` in `session_register` branch (`packages/server/src/event-wiring.ts`). Bridge asks `session_register.awaitsReplayPlan` only when idle + last `dashboard_identity.features` had `replay-plan`. `none` = skip history; pending prompts + `replay_complete` still sent. `none` only when skip reason `bridge-learned`, `liveTailOpen === false`, last store-filling replay ended `replay_complete`, no unregister since. Old bridge or old server → full replay, unchanged.
+- **Plan wait.** `packages/extension/src/replay-plan.ts`: bridge buffers other frames (`connection.holdFlush`) max `REPLAY_PLAN_WAIT_MS` = 2_000 ms, then full replay. Replay uses branch as of register. `ENDS_HOLD` = `session_register` / `session_unregister` / `session_moved` ends wait first. Logs: `[replay] register ... plan=`, `[replay] received <sid> events= bytes=`.
+- **Incomplete replay.** `decideSkipWipe` (`packages/server/src/session/hydration-state.ts`): skip reason `bridge-learned` needs matching count + leaf AND `storeComplete` (last store-filling replay ended `replay_complete`). Socket lost mid-store-filling replay → next register wipes, reason `incomplete-replay`, new replay fills store (before: partial history kept until count or leaf changed). Cut-off replay over already complete store (`beginReplay` skips wipe) → store stays complete, next register keeps it, no wipe. Store completeness survives unregister (heartbeat timeout) → no extra browser reset. Plugins do not: plan = `full`.
+- **Row identity.** `packages/extension/src/replay-coverage.ts`: user/assistant message = role + message timestamp; custom row = entry id. Drop only if replay carried key, same session, buffered before last buffered `session_register` of session (later register may wipe replay).
+- **Always kept.** Tool-result `message_end` + `turn_end` (server's only live usage sources), `agent_end` (status, unread), frames of not-yet-persisted message.
+- **Known limit.** Compaction divider + per-turn usage chart still repeat for work done while disconnected.
+- **Watchdog.** `startWatchdog` (`packages/extension/src/connection.ts`): tick late by ≥ 15 s check interval → lateness moves `silenceFrom` (start of silence watchdog judges); `lastMessageAt` stays real receipt time, so reported `silentForMs` stays real age of last frame. Laptop sleep / blocked loop not counted as silence. Dead peer after wake noticed ≤ 60 s later.
+- **Browser outbox.** `isOutboxAction` (`packages/client/src/hooks/useWebSocket.ts`): every type whose `WS_MESSAGE_TIERS` tier ≠ `observe` expires after `OUTBOX_EXPIRY_MS` = 10 s; unlisted type expires. `App.tsx` shows one keyed toast. Reads/subscriptions wait.
+- **Superseded connect.** `connectGenRef`: ticket mint / identity re-acquire of superseded connect opens no socket.
+- **Handler throw.** Gateway logs `[gateway] handler error type= session= suppressed=` max once per type per 5 s, no payload — error name + stack frames only (`errorSite` in `packages/server/src/pi/pi-gateway.ts`), never `err.message` (messages quote input). Client logs + still runs later handlers. Malformed JSON + non-object JSON ignored alike.
+
+See change: `harden-protocol-reconnect`.
+
 ### Sessions snapshot window + paging (changes: fix-connect-snapshot-frame-loss, close-registry-frame-shed-gaps)
 
 On browser connect, gateway emits ONE `sessions_snapshot { sessions, orders, endedTotals }` — replaces per-session `session_added` / per-cwd `sessions_reordered` bootstrap loops; sent LAST (see Frame delivery policy). Live updates after snapshot keep incremental `session_added` / `session_updated` / `session_removed` / `sessions_reordered`.
@@ -905,9 +923,9 @@ Agents open `/session/:id[/diff|/editor]` with any id form. Client resolves to c
 - **Server filter.** Single-valued `id`. Case-insensitive exact or prefix ≥ 8 chars. Applied after `filterOwned`. Array `id` → 400.
 - **Merge.** Lookup rows merge into `sessions` Map ONLY. Stripped of `notifyLog`, `uiUrl`, `diffUrl`. Order map, `endedTotals`, paging untouched.
 - **`lookupOnlyIds`.** Tracks merged ids. Excluded from held-ended count (`heldEndedByGroup`) until `sessions_page_result` delivers them or snapshot clears the set.
-- **Reconnect / server switch.** `snapshotGeneration` resets to 0. Resolved id sticky per route visit → open session never blanks.
-- **Stale lookup replies.** Connection epoch bumps every time snapshot gate flips (snapshot lands; reconnect / server switch resets `snapshotGeneration` to 0). Lookup started in one epoch discarded if epoch changed before reply. Reply from server A never merges into server B `sessions` / `lookupOnlyIds`.
-- **Vanished.** Was held, lookup returns empty (archived while viewing, or switch to server lacking it) → `useVanishedRedirect` does `navigate("/", { replace: true })` once.
+- **Reconnect.** `snapshotGeneration` resets to 0. Resolved id sticky per route visit → open session never blanks.
+- **Stale lookup replies.** Connection epoch bumps every time snapshot gate flips (snapshot lands; reconnect resets `snapshotGeneration` to 0). Lookup started in one epoch discarded if epoch changed before reply. Reply from an earlier epoch never merges into current `sessions` / `lookupOnlyIds`.
+- **Vanished.** Was held, lookup returns empty (archived while viewing) → `useVanishedRedirect` does `navigate("/", { replace: true })` once.
 - **Never existed.** Inline `SessionNotFound` (`data-testid="session-not-found"`). No redirect — agent must see evidence.
 - **Pending.** `session-resolving` placeholder.
 - **Lookup errors.** 401/403 → auth-loss path (`loginRedirectFor`). Network / 5xx → `notFound` + retry.
@@ -1003,6 +1021,7 @@ flowchart LR
 - web-push: `web-push` lib, VAPID (`push-vapid.json`, generated once); 404/410 → gone.
 - fcm: HTTP v1 API, RS256 service-account JWT via `crypto.createSign`, access token cached, refresh at 3500 s, one re-sign + retry on 401; `NOT_FOUND`/`UNREGISTERED` → gone; missing/unreadable service-account file → FCM disabled + `push.errors` entry.
 - webhook: `undici.request`, no redirects (3xx = failure), 5 s timeout, `body.dump()`; 2xx → ok, 410 → gone, anything else incl 404 → failure, token kept, no retry.
+- webhook: per-delivery `Agent` sets `allowH2: false` — undici 8 defaults HTTP/2 on; one request per connection gains nothing.
 - gone → token pruned (`registry.remove`).
 
 **Webhook SSRF** (`push-transports/webhook-url.ts`):
@@ -1090,7 +1109,7 @@ See change: distinguish-tool-result-pending-vs-gone.
    - `/compact [instructions]` → `ctx.compact()`, feedback as `command_feedback` event
    - `/<command>` → `session.prompt()` for extension commands/skills/templates (fallback to `sendUserMessage()`)
    - `/<command>` whose template carries `executable: bash` frontmatter → run body as bash via `pi.exec`, emit `bash_output` event with `data.source: "slash-exec"`, skip LLM. `tryExecSlashTemplate` runs after extension dispatch, before `sendUserMessage` fallback. Env `PI_DASHBOARD_PORT`/`PI_DASHBOARD_BASE` injected. Client renders "ran locally" footer. See change: add-dashboard-slash-commands.
-   - Colon-to-hyphen aliasing: `/opsx:continue` resolves to `opsx-continue.md` template (both `:` and `-` forms work)
+   - Colon-to-hyphen aliasing: `/ns:cmd` resolves to `ns-cmd.md` template (both `:` and `-` forms work)
    - Plain text → `pi.sendUserMessage()` (default)
 5. Pi processes the command, events flow back via event flow
 
@@ -1358,6 +1377,7 @@ flowchart LR
 - `settings-section` — a section in the Settings page (replaces today's hardcoded `Background polling (OpenSpec)` section). React for first-party plugins; descriptor (RJSF/UiField) for third-party extensions.
 - `resource-page-section` — section above resource grid on Folder + Global Skills/Agents/Extensions/Prompts/Themes pages. Multiplicity `many`, react-only. Props `ResourcePageSectionProps` (`resourceType`, `scope: "folder"|"global"`, `cwd?`, `pluginContext`). Claim `resourceType` filter. First claimant: `skill-atlas`. See change: add-skill-atlas-screen; [`skill-atlas.md`](skill-atlas.md).
 - `shell-headless` — always-mounted zero-UI host for plugin-wide hooks (e.g. message subscriptions). Multiplicity `many`, react-only. Props `Record<string, never>`; predicate input `never`. Claim renders `null`. Consumer `ShellHeadlessSlot()` (`packages/dashboard-plugin-runtime/src/slot-consumers.tsx`): calls `useSlotClaimsVersion()`, renders each claim via `renderClaim` (SlotErrorBoundary + Suspense + CurrentPluginLayer). No wrapper element. No intents rendered. Mounted once in `packages/client/src/App.tsx` inside `apiProvider` body (inside `PluginContextProvider`), every layout branch (desktop, mobile, focus), independent of selection/session count. Runtime enable/disable mounts/unmounts claim. `manifest-validator.ts` REJECTS `predicate`/`shouldRender` on `shell-headless` claim (error names plugin + slot). See change: fix-empty-status-subcard.
+- `app-bar-status` — machine-wide plugin status chips in sidebar app bar row 1, right group before notification bell. Multiplicity `many`, react-only. Props `{ pluginContext }`; no session prop. Predicate input `never`; `manifest-validator.ts` REJECTS `predicate`/`shouldRender` (same rule as `shell-headless`). Claim renders runtime `AppBarChip` or `null`. Consumer `AppBarStatusSlot()` (`slot-consumers.tsx`) renders registry claims only, plain fragment — no DOM when every claim returns `null`. Mounted once: `App.tsx` memoizes `<AppBarStatusSlot />` as `APP_BAR_STATUS` → `SidebarSessionList` → `SessionList` prop `appBarStatus`; Settings `SessionCardsPreview` passes none. Collapsed desktop sidebar and embed mode show no chips. Runtime `AppBarChip` public export; `PLUGIN_HOST_API_VERSION` 3.5.0. First claimants: browser `BrowserRelayBadge`, OBS `ObsAppBarChip`. `session-card-badge` only per-session state; in-repo claims reviewed in `SESSION_CARD_BADGE_REVIEW` (`packages/client/src/test-support/session-card-badge-review.ts`). See change: add-app-bar-status-slot.
 - `tool-renderer` — React component for a specific `tool_call` by `toolName` (replaces today's hardcoded `tool-renderers/registry.ts`).
 
 Descriptor-only slots (existing in `extension-ui-system`): `management-modal`, `footer-segment`, `agent-metric`, `breadcrumb`, `gate`, `toast`, `rjsf-form`.
@@ -2540,7 +2560,7 @@ On-demand display repair for md/adoc FILE previews. Detect, fix for display, sho
 - Both repairs: reported `line` = original-source line (block opener; A1 = attribute line).
 - Result type: `MarkupRepairResult` in `packages/shared/src/markup-repair/types.ts`.
 - Server: `GET /api/file/render` in `packages/server/src/routes/file-routes.ts`. Order: stat mtime → read → `repairAsciiDoc` unless `?repair=0` → ONE convert → DOMPurify → `{html, repairs, warnings:[{text,line}], mtime}`.
-- Server: asciidoctor `MemoryLogger` swapped into `LoggerManager` for convert, restored in `finally`. Sync, no cross-request interleave.
+- Server: `convertAdocCapturingWarnings` in `packages/server/src/routes/file-routes.ts`. asciidoctor 4 `convert` async; each call gets own `MemoryLogger` via `logger` option. No global logger swap. Overlapping conversions never mix warnings.
 - Server: `safe:"secure"` unchanged. Repair runs before convert; sanitizer after. Repair never depends on warnings.
 - Banner: `packages/client/src/components/preview/MarkupRepairBanner.tsx`. Lists each repair + original line.
 - Banner `aria-pressed` toggle "View original rendering": md re-renders unrepaired client-side; adoc lazy one-shot `&repair=0` fetch, cached.
@@ -3688,6 +3708,26 @@ Parity tests: `openspec-status-all-parity*.test.ts` (3 shards). `--all` artifact
 
 **Session-load worker.** Session-event hydration (JSONL parse + replay) runs on a `worker_threads` pool, off main event loop. `packages/server/src/session-load-worker.ts` exports `loadAndReplay(req)`: runs `loadSessionEntries` (JSONL parse + tree-walk) and `replayEntriesAsEvents(...).map(m => m.event)` projection IN-WORKER; only final `events` array crosses thread boundary. `parentPort` bootstrap wires `loadAndReplay` onto a thread; tests + fallback import function directly. Worker output `{jobId, success, events, error, entryCount?}`. `packages/server/src/session-load-worker-pool.ts` runs fixed slots = `max(1, min(maxConcurrentSpawns, os.cpus().length))`; FIFO queue when slots busy; per-request timeout default `30000ms`; lazy spawn per slot via `new Worker(url, {execArgv: process.execArgv})` so loader hook propagates. Main thread owns per-session `loadingSet` dedup, `eventStore.insertEvent`, and `session_updated` + `event_replay` broadcast (in `directory-service.ts::loadSessionEvents` + `browser-handlers/subscription-handler.ts`); worker never touches store or sockets. `cancel(jobId)`: queued job dropped from queue, resolves `"cancelled"`; in-flight job abandoned, its result discarded on arrival, worker NOT terminated for plain cancel (only timeout/crash terminates slot). `directory-service.ts` exposes `cancelLoad(sessionId)` via `inFlightLoadJobs` map; `subscription-handler.ts` unsubscribe case calls `cancelLoad` when `getSubscribers(sessionId).length === 0`; `subscription-handler.ts` treats `result.error === "cancelled"` as no-op (no `dataUnavailable`, no replay). Fallback: spawn fail / worker crash / non-zero exit / per-request timeout → in-process `loadAndReplay` for that request; `pool.load().result` never rejects. Config: `DashboardConfig.sessions.useLoadWorker` (default `true`) in `packages/shared/src/config.ts`; `false` → permanent in-process path, no `worker_threads` spawn. Plumbed `server.ts` `ServerConfig.sessions` → `cli.ts` → `createDirectoryService` `options.useLoadWorker`. `events` bytes identical to in-process projection; parity test enforces (`packages/server/src/__tests__/session-load-worker.test.ts`). Copies `openspec-poll-worker-pool` scaffold, not extracted (rule-of-three deferred to third consumer). See change: offload-session-events-load-to-worker.
 
+### OpenSpec CLI 2.x skill layout (`upgrade-openspec-cli-2`)
+
+Pin: `@fission-ai/openspec` exactly `2.5.0` in `packages/server/package.json` and `packages/extension/package.json`.
+
+OpenSpec 2.x writes generated skills to `.agents/skills/openspec-*`. Generates no `/opsx-*` prompts. No `generatedBy` stamp. Session commands use `/skill:openspec-*`. Legacy OpenSpec 1.x projects keep `.pi/skills/openspec-*` + `/opsx-*` prompts until **Update** (`openspec update`); Update writes `.agents/skills/`, removes generated `.pi/skills/openspec-*` and `/opsx-*` prompts, keeps user files. Tracked `openspec-shared/` stays at `.pi/skills/openspec-shared/`.
+
+**D1 (durable) — always request project-scoped skills.** Since 2.1, `init --tools pi --force` without `--scope` installs skills into `~/.agents/skills/`, shared by every project and other coding agents. Dashboard picks argv from CLI `init --help` probe (`--scope` present?) + project `openspec/config.yaml|yml` key `skillsScope`:
+
+| CLI has `--scope` | project `skillsScope` | argv after `init <cwd>` | output |
+|---|---|---|---|
+| no | any | `--tools pi --force` | `.pi/skills/` |
+| yes | absent or `project` | `--tools pi --force --scope project` | `<cwd>/.agents/skills/` |
+| yes | `global` | `--tools pi` | `~/.agents/skills/` |
+
+`--force` dropped for `global` so edited global skills not discarded (CLI refuses and names files). Invalid YAML config = no `skillsScope` → project row. Rejected: global default; asking on each init. Code: `OPENSPEC_INIT` + `OpenSpecInitSkills` in `packages/shared/src/platform/openspec.ts`; `initSkillsFor` in `packages/server/src/routes/openspec-routes.ts`.
+
+**Skill-folder mirrors (D10).** `SKILL_PATH_RE` (`packages/shared/src/openspec-activity-detector.ts`) accepts `.pi/skills/` and `.agents/skills/`, `/` and `\`. `GET /api/pi-resource-file` serves `<known cwd>/.agents/skills/` and `~/.agents/skills/`; file real path must stay inside folder real path, else 403.
+
+**This repo (D4).** `openspec/config.yaml` commits `skillsScope: project`. `.agents/skills/openspec*` + `.agents/skills/.openspec-target` gitignored. `worktreeInit` command unchanged (`pnpm exec openspec init --tools pi --force`): 1.14.3 worktrees reject `--scope`. Gate fires when neither `.pi/skills/openspec-explore` nor `.agents/skills/openspec-explore` exists.
+
 ### OpenSpec Readiness (add-openspec-init-affordances)
 
 One server-derived per-cwd readiness state gates every OpenSpec affordance — folder-card section, session-card OPENSPEC subcard. Clients render from `OpenSpecData.readiness`; they never re-derive from raw signals. See change: add-openspec-init-affordances.
@@ -3701,30 +3741,31 @@ One server-derived per-cwd readiness state gates every OpenSpec affordance — f
 | `PENDING` | poll in flight | grey loading spinner | existing placeholder |
 | `ABSENT` | no `<cwd>/openspec/` | one-line pill: Initialize + dismiss | hidden (offer made once on folder card, not per session) |
 | `BROKEN` | `hasOpenspecDir && !initialized` — reason `missing-changes-dir` \| `cli-failed` | Repair (`missing-changes-dir` only) \| error text | rendered disabled + reason |
-| `STALE` | `missing-skills` \| `profile-stale` | Update | rendered disabled + reason |
+| `STALE` | `missing-skills` \| `profile-stale` | Update (both reasons; `missing-skills` Update writes nothing, needs init — see below) | rendered disabled + reason |
 | `READY` | otherwise | `OpenSpec (N) →` board nav | live controls |
 
-`BROKEN`·`cli-failed` offers no Repair — re-running init cannot fix a failing CLI, and the invocation carries `--force` that would auto-clean a directory holding real proposals. `missing-skills` wins over `profile-stale` when both hold (it breaks the session-card controls). `ABSENT` renders no section when `offerInitialization === false`; `BROKEN`/`STALE` render no dismiss (user already opted in; silencing a broken state is not a resolution). Disabled subcard renders exactly one focusable control — routes to the folder card's OpenSpec section (`missing-changes-dir`/`cli-failed`/`missing-skills`; scrolls + expands + focuses) or Settings → OpenSpec Workflow Profile (`profile-stale`); reason text is the accessible explanation, not a `title` attribute.
+`BROKEN`·`cli-failed` offers no Repair — re-running init cannot fix a failing CLI, and the project-scoped invocation carries `--force` that would auto-clean a directory holding real proposals. `missing-skills` wins over `profile-stale` when both hold (it breaks the session-card controls). **`missing-skills` is not repaired by Update:** `openspec update` with no skills present prints "No configured tools found", exits 0, writes nothing; folder stays `missing-skills` (known gap, both CLI versions; out of scope in `upgrade-openspec-cli-2` proposal). Working fix: run in project `openspec init --tools pi --force --scope project` (inside pi session bare `openspec` = dashboard shim). OpenSpec 1.x (no `--scope` in `openspec init --help`): `openspec init --tools pi --force`. Project with `skillsScope: global`: `openspec init --tools pi`. Git worktree: run init in MAIN checkout. Readiness checks config root (`resolveConfigRoot` → main checkout), so skills written only in linked worktree leave state `missing-skills`. `ABSENT` renders no section when `offerInitialization === false`; `BROKEN`/`STALE` render no dismiss (user already opted in; silencing a broken state is not a resolution). Disabled subcard renders exactly one focusable control — routes to the folder card's OpenSpec section (`missing-changes-dir`/`cli-failed`/`missing-skills`; scrolls + expands + focuses) or Settings → OpenSpec Workflow Profile (`profile-stale`); reason text is the accessible explanation, not a `title` attribute.
 
 **Derivation lives server-side.** `deriveOpenSpecReadiness` in `packages/server/src/openspec/readiness.ts`. `finalizeOpenSpecData` (directory-service.ts) attaches `hasOpenSpecSkills` + `readiness` at every `pollOne` exit; broadcast on every `openspec_update` and WS on-connect snapshot. Disabled-transition cleared payload carries `readiness: { state: "GLOBAL_OFF" }` explicitly, never omits it — a current client is never forced into the legacy gate mid-transition. Legacy fallback: `readiness` absent (older server) → previous `hasOpenspecDir || pending` gate, no disabled or stale presentation.
 
 **Reconfiguration re-broadcast.** `reconfigurePolling` diffs readiness-affecting keys (`enabled`, `optOutDirectories`, `offerInitialization`) against the previous config; poll-tuning writes (interval, concurrency, jitter, worker flag) never trigger a readiness broadcast. `optOutDirectories` membership change re-broadcasts only the affected cwds; `enabled`/`offerInitialization` change re-broadcasts every cached cwd.
 
-**`hasOpenSpecSkills`.** Stat `<configRoot>/.pi/skills/openspec-explore/`, then `<configRoot>/.agents/skills/openspec-explore/`. Legacy first, short-circuit (common case 1 stat). Either layout → `true`. `.agents/skills/` = committed shared layout. Config root only, no ancestor walk. Config root via `resolveConfigRoot` (git-worktree/git-operations.ts): worktree answers from main checkout, because `.pi/skills/openspec-*` is gitignored and never checks out into a worktree. Root memoized per cwd (P4); `null` re-probed after 60s TTL. Unresolvable (`null`) root → `false`, NOT cwd fallback (probing cwd adopts stray tree). Presence recomputed every poll in `finalizeOpenSpecData` (not carried from unchanged-`openspec/` gate), so relocation/removal shows next poll. Source: packages/server/src/directory-service.ts `hasOpenSpecSkillsFor`.
+**`hasOpenSpecSkills`.** `hasOpenSpecSkillsFor` stats `<configRoot>/.pi/skills/openspec-explore/`, then `<configRoot>/.agents/skills/openspec-explore/`, then `~/.agents/skills/openspec-explore/`. Legacy first, short-circuit. Any hit → `true`. `.agents/skills/` = OpenSpec 2.x generated layout; `~/.agents/skills/` = global scope, loaded by pi in every project. `.pi/skills/openspec-shared/` is tracked shared skill, not an `openspec-explore` hit. Config root only, no ancestor walk. Config root via `resolveConfigRoot` (git-worktree/git-operations.ts): worktree answers from main checkout. Root memoized per cwd (P4); `null` re-probed after 60s TTL. Unresolvable (`null`) root → `false`, NOT cwd fallback (probing cwd adopts stray tree). Presence recomputed every poll in `finalizeOpenSpecData` (not carried from unchanged-`openspec/` gate), so relocation/removal shows next poll. Source: packages/server/src/directory-service.ts `hasOpenSpecSkillsFor`. See change: upgrade-openspec-cli-2 (D2).
 
 **Config keys** (`OpenSpecPollConfig`): `openspec.optOutDirectories: string[]` (default `[]`; pathKey-normalized at parse, trailing-slash spellings collapse to one entry), `openspec.offerInitialization: boolean` (default `true`; `false` suppresses only the ABSENT offer — `BROKEN`/`STALE`/`READY` unaffected; distinct from `openspec.enabled`, which disables the feature). Both writable via `PUT /api/config` partial `{ openspec: {...} }` — deep-merged, every other key preserved.
 
 **Update-signature provider.** `currentGlobalSignature` option injected into `createDirectoryService` from the routes layer. Signature is machine-global, identical for every cwd → computed at most once per poll tick, memoized per generation. Invalidated by global profile save and successful init/update via `directoryService.invalidateOpenSpecSignatureCache()`. Provider failure → signature check skipped, no cwd ever falsely STALE. A cwd with no recorded signature is never STALE on that basis — only a recorded signature that differs from the current one triggers `profile-stale`.
 
-**POST /api/openspec/init.** Spawns `openspec init <cwd> --tools pi --force` via the tool-registry resolver (never a bare `openspec` command). Contract:
+**POST /api/openspec/init.** Spawns `openspec init <cwd> --tools pi …` via the tool-registry resolver (never a bare `openspec` command). Contract:
 - Body `{ cwd, confirm? }`. `cwd` validated against union(session cwds, pinned dirs) WITHOUT the `hasOpenSpecRoot` filter — the update-status helper filters to initialized projects and excludes exactly the directories init targets.
 - 400 when `<cwd>/openspec/` exists without `confirm: true` — deliberately coarse presence check; the CLI's internal legacy-artifact definition is unreachable through public exports.
-- `init --help` support probe cached per process; unsupported CLI refused with diagnostic naming the resolved binary, before any spawn.
+- `init --help` support probe cached per process: no `--tools` → 400 naming resolved binary before spawn; `--scope` presence selects D1 row above.
 - Per-cwd lock: second request while an invocation is in flight → `409 Conflict`, no second spawn.
 - 60 s timeout — runner kills the process, partial stderr returned, lock released.
-- argv exactly `<resolved-cli> init <cwd> --tools pi --force`, passed as an array, never a shell string. No `--profile` (CLI accepts only `core|custom`; dashboard profile may be alias `expanded`). Pinned CLI 1.14.3 registers `--tools`/`--force`/`--profile`/`--language`/`--no-animation`/`--copilot-cloud`/`--no-copilot-cloud` (older CLIs: first three only; commander strict). Argv passes none of the extras. `--tools pi` writes `.pi/skills/openspec-*` + `.pi/prompts/opsx-*.md` — omitting it reproduces the dead-buttons defect.
+- argv from D1 table, passed as an array, never a shell string. No `--profile` (CLI accepts only `core|custom`; dashboard profile may be alias `expanded`; `healExpandedProfileConfig` heals global config before spawn). `--tools pi` writes skills (`.agents/skills/openspec-*` on 2.x project scope, `.pi/skills/openspec-*` on 1.x) — omitting it reproduces the dead-buttons defect.
 - `healExpandedProfileConfig` before the spawn (mirrors the update route).
 - Success: records the cwd's update signature, invalidates the signature cache, forces `refreshOpenSpec` so the new readiness broadcasts without waiting for the poll interval. Failure: `{ success: false, error, stderr? }`.
+- Existing projects: no auto migration; skills move on **Update** only. **POST /api/openspec/update** runs `openspec update`. Failed per-cwd result carries CLI stderr (`error` = trimmed stderr, fixed text fallback). Settings → OpenSpec lists failed projects in its error box. See change: upgrade-openspec-cli-2 (D3, D9).
 
 ### OpenSpec board
 
@@ -3768,7 +3809,7 @@ The attached-change row on every session card has four affordances driven by the
 
 - **State pill** — `StatePill.tsx` renders `deriveChangeState(change)` as a small color-coded pill (`PLANNING`=zinc, `READY`=blue, `IMPLEMENTING`=amber, `COMPLETE`=green) next to the `📋 <name>` badge. Hidden when the attached change isn't present in OpenSpec data (e.g. archived under another name).
 - **Tasks popover** — a `Tasks N/M` action button appears whenever the change has at least one parseable task. Clicking opens `TasksPopover.tsx`, a portal-rendered popover that lists every `- [ ] / - [x]` line in `tasks.md`, grouped by `## ` heading, with native checkboxes. Toggling a checkbox issues an optimistic `POST /api/openspec/tasks/toggle`; HTTP 409 (the file changed under us) refetches and surfaces a “File changed — please try again” banner. After every successful toggle the server re-polls openspec for that cwd and broadcasts the standard `openspec_update`, so card counts (`30/33` → `31/33`) refresh without a manual reload.
-- **Archive anyway** — when `state === IMPLEMENTING && change.isComplete === true && allArtifactsDone`, an overflow `⋯` button appears on the action row. The single menu item opens a `ConfirmDialog` reading `"<unchecked> of <total> tasks are unchecked. Archive anyway?"`. Confirming dispatches `/opsx:archive <name>` through the normal `onSendPrompt` path. The default Apply button is unaffected; this is purely an escape hatch for changes whose remaining tasks are manual-verification items the user owns.
+- **Archive anyway** — when `state === IMPLEMENTING && change.isComplete === true && allArtifactsDone`, an overflow `⋯` button appears on the action row. The single menu item opens a `ConfirmDialog` reading `"<unchecked> of <total> tasks are unchecked. Archive anyway?"`. Confirming dispatches `/skill:openspec-archive-change <name>` through the normal `onSendPrompt` path. The default Apply button is unaffected; this is purely an escape hatch for changes whose remaining tasks are manual-verification items the user owns.
 - **Bulk Archive relocation** — the Bulk Archive button now appears **only on unattached sessions** that have at least one folder change with `status === "complete"`. It is removed from the attached-session action row to free up space; the folder-level Bulk Archive in `FolderOpenSpecSection` is unchanged.
 
 **Server endpoints (localhost-guarded, registered alongside the existing openspec routes in `packages/server/src/routes/openspec-routes.ts`):**
@@ -5945,7 +5986,7 @@ The web client includes a Settings panel (gear icon in sidebar header → `/sett
 - Icon buttons (Discord, Appearance, Focus, Settings, row-2 filter funnel) share one recipe: HEADER_ICON_BTN + HEADER_ICON_SIZE in packages/client/src/components/primitives/header-icon-button.ts. 28 px box (size-7 rounded-md), 18 px glyph, --text-secondary, --bg-hover fill on hover/aria-expanded, selected-chip look on aria-pressed. Core-only. Named exceptions in ui-contract.md row "icon button (header)".
 - Row 1 left: logo · Discord (`discord-btn`) · divider · Appearance (`ThemePicker`, `theme-picker-trigger`) · Focus (`focus-toggle-btn`).
 - Appearance dropdown: trigger glyph mdiBrightness6. 300 px @container panel (usePopoverFlip clamps to viewport). "Mode" heading + segmented ThemeToggle (icon + label Light/System/Dark). "Palette" heading + scrolling grid-cols-2 palette grid (theme-palette-grid; 1 column when panel < 254 px). Active palette = aria-pressed + selected-chip fill, no check glyph. Only the grid scrolls on short viewport.
-- Row 1 right: notification center bell (`QuestionStack`, `question-pill`; always rendered, one number = open questions + reviews to check, dot = unseen toasts, setup / key glyphs) · update badge · connection chip (`connection-chip`, `ServerSelector`) · Settings (`settings-btn`).
+- Row 1 right: `app-bar-status` plugin chips (`AppBarStatusSlot`; none → unchanged) · notification center bell (`QuestionStack`, `question-pill`; always rendered, one number = open questions + reviews to check, dot = unseen toasts, setup / key glyphs) · update badge · connection chip (`connection-chip`, `ServerSelector`) · Settings (`settings-btn`).
 - Electron RuntimeUpdateBadge glyph-only in header; version in title/aria-label.
 - Connection chip: server-kind glyph (connection-chip-glyph; mdiLaptop local, mdiServerNetwork remote; offline = mdiLaptopOff / mdiServerNetworkOff form in --accent-red-text, carries connection-chip-offline-glyph) with aria-hidden top-right status dot badge · server name (max-w-24, max-w-40 from header container 480 px; hidden < 400 px) · offline word (>= 480 px) · remote-access tone glyph (internet/partial/failed) · waiting-device badge (tunnel-btn-badge) · chevron (hidden < 400 px). Collapsed chip 32 px. Kind from currentServerKind(entry, host) in ServerSelector.tsx. title = "{server}: switch server".
 - Chip menu: servers · "Manage servers…" · Access group.
@@ -5955,7 +5996,7 @@ The web client includes a Settings panel (gear icon in sidebar header → `/sett
 - `TunnelButton` and `InstallButton` deleted.
 - Row 2: one scoped search box. Scope toggle Sessions|Folders. Inactive query = chip with switch + clear buttons.
 - Filter funnel (`filter-funnel-btn`) opens popover. Badge counts Include archive + Show hidden.
-- Layout floors: common state (quiet remote access, update count < 10) one line at >= 280 px sidebar. With tunnel on or 2-digit count, right group wraps at ~280-300 px, never clips. Worst state, short server name, one line at >= 400 px.
+- Layout floors: common state (quiet remote access, update count < 10) one line at >= 280 px sidebar. With tunnel on or 2-digit count, right group wraps at ~280-300 px, never clips. Worst state, short server name, one line at >= 400 px. One-line guarantees hold only while no `app-bar-status` chip renders; with chips row 1 may wrap, never clips.
 
 ### Reconnection Flow
 1. Browser reconnects with `subscribe` message including `lastSeq`
@@ -6437,7 +6478,7 @@ stateDiagram-v2
 **Skip-wipe fingerprint.**
 - `session_register` (`SessionRegisterMessage`) carries `eventCount`, optional `leafEntryId`, `liveTailOpen`.
 - Skip wipe only when `leafEntryId` valid (string, 1–128 chars) AND one of:
-  - bridge-learned: `eventCount` + leaf match previous register.
+  - bridge-learned: `eventCount` + leaf match previous register AND store complete (`replay_complete`).
   - hydration-learned: cold hydration recorded `{entryCount, leafEntryId, storeMaxSeq}` (`packages/server/src/session/hydration-state.ts`); needs `liveTailOpen === false` and unchanged store.
 - Old bridge (no leaf) always wipes.
 - Log: `[replay] register <id> skipWipe=<bool> reason=<...>`.
@@ -6990,7 +7031,7 @@ The dashboard server has one TypeScript loader: Node-native, strip-only. Entry: 
 |---|---|---|---|
 | 1 | 22.15+, 23.5+, 24, 25, 26 | `module.registerHooks` (sync, in-thread) | `module.stripTypeScriptTypes` |
 | 2 | 23.2–23.4 (EOL) | `module.register` (off-thread) | `module.stripTypeScriptTypes` |
-| 3 | 23.0–23.1 (EOL) | `module.register` | bundled `amaro` (exact pin `1.2.1`, dep of `pi-dashboard-shared`, lazy-loaded) |
+| 3 | 23.0–23.1 (EOL) | `module.register` | bundled `amaro` (exact pin `2.0.1`, dep of `pi-dashboard-shared`, lazy-loaded) |
 
 **Why strip mode on `registerHooks`:** Node 26 removes transform mode and deprecates `module.register` (DEP0205). Strip mode on `registerHooks` is the only path valid on 26 and runs sync in-thread. `ExperimentalWarning` from `stripTypeScriptTypes` suppressed (that warning only).
 
@@ -7498,7 +7539,7 @@ The dashboard uses mDNS (via `bonjour-service`) for zero-config server discovery
 - Concurrency: at most 6 route checks in flight; 2 s each.
 - mDNS advert `fp` unauthenticated: picks display group only. Route used only after proof of that `F`.
 - Best route, `rankRoutes(routes, {credentialed})`, proven routes only:
-  - `credentialed: false` (list marker, browser switch): https wins when `https − http ≤ 50 ms` (inclusive); else lowest latency.
+  - `credentialed: false` (list marker, browser open): https wins when `https − http ≤ 50 ms` (inclusive); else lowest latency.
   - `credentialed: true` (Electron open that sends stored bearer): stored https, then stored http, then discovered https, then discovered. First proven wins; latency ignored. Prevents bearer downgrade to cleartext.
 
 ```mermaid
@@ -7538,8 +7579,8 @@ flowchart TD
 - The header dropdown shows persisted known servers (from config) plus localhost, not raw mDNS results
 - Each row is one identity: label (or hostname), best route `host:port`, Local/Remote badge, availability status. Routes listed per row with kind and proof state (`ServerRouteTable.tsx`, `server-route-chips.tsx`).
 - **Probe lifecycle**: availability is probed via `/api/health` **only when the dropdown opens** — once per open. No mount probe, no timer, no probing while the dropdown is closed. Current-server status is derived from the live WebSocket state, not a separate probe.
-- **Unreachable entries** are rendered with `opacity-50`, `cursor-not-allowed`, and the `disabled` attribute set; clicks are no-ops. To re-probe, close and reopen the dropdown. The transactional switch (below) still protects against races between the last probe and a click on a reachable entry.
-- Last-used server persisted in `localStorage` (`pi-dashboard-last-server`) — **only after** a successful switch (see transactional switching below).
+- **Unreachable entries** are rendered with `opacity-50`, `cursor-not-allowed`, and the `disabled` attribute set; clicks are no-ops. To re-probe, close and reopen the dropdown.
+- Current page always connects to its own origin (`getInitialWsUrl`, `lib/api/page-server.ts`). Saved `pi-dashboard-last-server` ignored, left in place.
 
 ### Selector reachability labels (change: stabilize-mdns-server-identity)
 - Browser probe (`/api/health`, 2 s) decides first. Transport failure (no readable response) → server operator probe decides label. Browser cannot tell CORS block from dead name.
@@ -7550,7 +7591,7 @@ flowchart TD
   - `name-not-resolved` ("Name not found"): server `name-not-resolved`, no move suggestion.
   - `movedTo` ("Moved to host:port" + Update): server `name-not-resolved` + verified suggestion. Update = accept-move.
   - `unreachable` ("Unreachable"): everything else, incl. server refusal for non-operator.
-- Non-`available` states disable switching. Update action is the only control on a moved entry.
+- Non-`available` states disable opening. Update action is the only control on a moved entry.
 
 ```mermaid
 flowchart TD
@@ -7565,17 +7606,23 @@ flowchart TD
   S -->|"refused / timeout / error / guard refusal"| UN
 ```
 
-### Transactional Server Switching
-Switching servers is a two-phase transaction that never destructs state before verifying the target is reachable. Implemented by `performServerSwitch` (`packages/client/src/lib/server-switch.ts`) + `openStagingSocket` (`packages/client/src/lib/staging-socket.ts`):
-
-1. **Stage**: open a second ("staging") WebSocket to the target URL with a 5-second timeout. The live WebSocket stays connected.
-2. **Commit (on staging `OPEN`)**: close the staging socket, clear in-memory session/command/flow/openspec/terminal state, call `setWsUrl(newUrl)` so `useWebSocket` reconnects, and **only then** write `localStorage["pi-dashboard-last-server"]`.
-3. **Abort (on staging error/timeout)**: close the staging socket, show a toast "Couldn't reach &lt;host&gt;", leave the live connection and state untouched. localStorage is not written — so a subsequent refresh still recovers the last-known-good server.
-
-An `inFlightSwitchKey` ref guards against duplicate clicks; the clicked dropdown entry renders a spinner while staging is in progress. The `POST /api/config { lastServer }` fire-and-forget call was removed as dead weight (no consumer read the field).
+### Browser Server Selection (change: open-remote-server-in-new-tab)
+- Browser has no in-page switch. Current page stays connected to own server.
+- Selecting a remote entry calls `openExternalUrl(routeBaseUrl(entry.best))` (`ServerSelector.tsx`). Opens scheme + host + port in new tab, no opener.
+- Opened address carries no path, credential, session id or identity.
+- No WebSocket to target, no state swap, no `localStorage` write.
+- Current entry only closes menu. Remote-served page lists no Local entry (seed limited to loopback pages).
+- Menu closes on activation. No progress state; nothing awaited.
+- Page always connects to own origin: `getInitialWsUrl()` (`packages/client/src/lib/api/page-server.ts`). Saved `pi-dashboard-last-server` ignored, not deleted.
+- Exception: build with `VITE_API_URL` sends HTTP to that origin (`App.tsx` `apiBase`); WebSocket still uses page origin. Host such build on server it targets.
+- `serverAddress(wsUrl)` gives host + port, default port by scheme (`wss:` 443, `ws:` 80).
+- Pairing runs on remote's own page.
+- Electron local window unchanged: `piDashboard.openServerWindow` opens server window. Electron window without capability opens address externally.
+- Removed: `performServerSwitch`, `openStagingSocket`, `lib/api/server-switch.ts`, `lib/api/staging-socket.ts`, App.tsx `clearInMemoryState`, `inFlightSwitchKey`, banner `inFlightSwitch`.
+- L3 F5 in `tests/e2e/known-server-stale-name.spec.ts` proves new tab. F14 and AF1-AF5 removed from `tests/e2e/runtime-plugin-remote-and-paired.spec.ts`.
 
 ### Connection Status Banner
-`ConnectionStatusBanner` (`packages/client/src/components/ConnectionStatusBanner.tsx`) mounts above `<MobileShell>`. It shows "Disconnected from &lt;host&gt;. Retrying…" when the active WebSocket has been non-`OPEN` for more than 3 seconds continuously. The threshold is implemented via `setTimeout` cleared on any return-to-`OPEN` or unmount, so brief reconnects (laptop sleep, wifi hiccup) never flash the banner. During an in-flight staging switch the banner is suppressed — the live socket is still open, so no disconnection has actually occurred.
+`ConnectionStatusBanner` (`packages/client/src/components/ConnectionStatusBanner.tsx`) mounts above `<MobileShell>`. It shows "Disconnected from &lt;host&gt;. Retrying…" when the active WebSocket has been non-`OPEN` for more than 3 seconds continuously. The threshold is implemented via `setTimeout` cleared on any return-to-`OPEN` or unmount, so brief reconnects (laptop sleep, wifi hiccup) never flash the banner.
 
 ### Server Management (Settings Panel)
 - **Servers section** (`ServersTab` → `KnownServersSection`): one merged section, saved + discovered servers, one row per identity. Replaces separate Known Servers and Network Discovery sections. Per-row pair action (see Routes and identity grouping; Route delegation and pair action).
@@ -10304,8 +10351,8 @@ sequenceDiagram
 ### Client surfaces (plugin)
 
 - `settings-section` → `BrowserSettings`: profile rows keyed by `profileDirectory` (label, email, `installed`, `hasToken`, instances/tab count), write-only token input, `Zero-dialog` toggle, `allowedDomains` editor, Connect/Disconnect per `instanceId`, kill switch, Web Store link, capability notice; `AuditList` per profile.
-- `session-card-badge` → `BrowserRelayBadge`: reads relay module-store. Gate `shouldRender: "hasRelayTabsForBadge"` (true iff relay snapshot ≥1 tab); required by badge-gate rule, see [`plugin-claim-gates.md`](plugin-claim-gates.md). The relay is GLOBAL (no pi-session linkage), so this module-store feed is what lets the hook-less `content-view` predicate `isLiveViewActive` see it.
-- `shell-headless` → `BrowserRelayFeed`: sole caller of `useRelayStatusFeed()`. Always-mounted `browser_relay_status` subscriber. Re-seeds from `GET /api/browser/profiles` on mount + each shell `connected`. Failed seed clears store; unmount clears store. `setRelayStatus` calls `bumpSlotClaimsVersion()` only when tab-count presence flips. See change: fix-empty-status-subcard.
+- `app-bar-status` → `BrowserRelayBadge`: `AppBarChip` (globe glyph + tab count). Reads relay module-store; returns `null` at zero tabs (no gate). Menu lists live relay tabs + footer naming target session; pane actions open in selected session, else last selected in this page load (`useTargetSession`), disabled with hint when neither. Never replaces chat with a browser surface. The relay is GLOBAL (no pi-session linkage), so this module-store feed is what lets the hook-less `content-view` predicate `isLiveViewActive` see it. See change: add-app-bar-status-slot.
+- `shell-headless` → `BrowserRelayFeed`: sole caller of `useRelayStatusFeed()`. Always-mounted `browser_relay_status` subscriber; also records last selected session (`useRecordLastSession`). Re-seeds from `GET /api/browser/profiles` on mount + each shell `connected`. Failed seed clears store; unmount clears store. `setRelayStatus` calls `bumpSlotClaimsVersion()` only when tab-count presence flips. No longer on session cards. See changes: fix-empty-status-subcard, add-app-bar-status-slot.
 - `content-view` → `LiveViewTile`: one tile per `{instanceId, tabId}`; subscribe/unsubscribe lifecycle, JPEG frames, pointer/key/wheel → normalized `browser_relay_input`, no-frames + DevTools overlays.
 
 ### Operator browser hosts
@@ -10343,7 +10390,7 @@ flowchart LR
   Chrome -->|"ws /ws/browser-ext/linkId"| Main
 ```
 
-- Carrier = main-window renderer's existing `/ws`. No main-process WS: in-page switch holds no S credential in main.
+- Carrier = main-window renderer's existing `/ws`. No main-process WS: browser opens remotes in own tab, main holds no S credential.
 - `OperatorHostCarrier` (always mounted) bridges `window.piDashboard.browserHost` IPC ↔ `browser_host_*` WS.
 - Main-window-only trust: `browserHost` exposed only on local origin (`preload-main.ts:121`). `ipc-trust.ts` refuses other senders. Remote-origin window = no `browserHost` = never a carrier.
 - Every IPC channel: `trustedHandler` / `trustedListener`.
@@ -10559,7 +10606,8 @@ Format: [ticket-common.md](ticket-common.md). See change: add-ticket-common-form
 `packages/deck3d` (`@blackbelt-technology/pi-dashboard-deck3d`) — deterministic Markdown → one self-contained offline 3D `deck.html`. Independent CLI + pi skill; not part of dashboard runtime.
 
 - Pipeline: markdown → schema-validated Deck IR (`deck.json`) → `deck.html` (three.js runtime + IR + subset Poppins inlined).
-- Harvest: `flowchart`/`sequenceDiagram` parsed in headless chromium at parse time (`mermaid@11.17.2` exact pin); output carries no diagram engine.
+- Harvest: `flowchart`/`sequenceDiagram` parsed in headless chromium at parse time (`mermaid@13.0.0` exact pin); output carries no diagram engine.
+- Harvest model: reads mermaid typed model from public `prepare()`; finds rendered elements by exact `data-id` (`packages/deck3d/src/parse/harvest/locate.ts`); vertex without element → error naming it. See change: upgrade-mermaid-13.
 - Tune region: `deck.json` `overrides` only; `slides[]` regenerated every parse; `validate` warns on edits outside `overrides`.
 - Check: `check <deck.html>` measures fit/legibility/overlap/occlusion/contrast headless at dpr 1; each finding carries an `overrides` suggestion.
 - Effects: `src/fx/` card-per-effect corpus + deterministic per-slide defaults (`fx list`).
@@ -10885,7 +10933,11 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Non-HTML responses: strict header without nonce.
 - Passkey pages (`auth/passkey/passkey-pages.ts`): no inline script. Static same-origin assets `/auth/passkey/*.js|css`. Per-request data in non-executable `<script type="application/json" id="pk-data">` island. No nonce needed.
 - Plugin bundles load via same-origin `import()` → covered by `'self'`. `blob:` / `data:` stay forbidden.
-- pdf.js: client sets `isEvalSupported:false` → no `new Function` probe report.
+- pdf.js 6 (`pdfjs-dist` `legacy/` build): no string evaluation (`eval` / `new Function`).
+- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Under `PI_DASHBOARD_CSP=enforce` strict policy refuses WebAssembly → pdf.js falls back to JavaScript decoders itself.
+- Decoder files + CJK character maps under `/assets/pdfjs-<version>/` (`wasm/`, `cmaps/`). Emitted by `packages/client/pdfjs-assets-plugin.ts`. Fetched only when document needs one.
+- Opened scan logs one strict `script-src` violation (`wasm-eval`) from pdf.js worker path. Chromium + Firefox, both `report` and `enforce`. Safari logs none.
+- See change: upgrade-pdfjs-6.
 
 ### Report sink
 

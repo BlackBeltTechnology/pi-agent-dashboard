@@ -5,8 +5,11 @@
  * See change: add-obs-studio-plugin (test-plan E16–E18, X2, X4, X6, P2).
  */
 import type { FastifyInstance } from "fastify";
-import { afterEach, describe, expect, it } from "vitest";
-import { type FakeChild, obsApp, okResponder } from "./helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startFakeObs } from "../../core/__tests__/fake-obs.js";
+import { connectObs } from "../../core/connection.js";
+import type { ObsError } from "../../core/errors.js";
+import { type FakeChild, obsApp, okResponder, refuse } from "./helpers.js";
 
 const apps: FastifyInstance[] = [];
 afterEach(async () => {
@@ -78,7 +81,7 @@ describe("E16 route gating", () => {
     expect(r.json()).toMatchObject({ live: { scenes: ["Webcam"] }, bridge: { open: true } });
     expect(children).toHaveLength(1);
     expect(children[0].argv).toEqual([
-      "/abs/node", "/abs/cli.ts", "service", "exec", "obs", "--", "/abs/node", "/abs/pi-obs.mjs", "serve", "--stdio", "--service", "obs", "--url", "ws://127.0.0.1:4455",
+      "/abs/node", "/abs/cli.ts", "service", "exec", "obs", "--no-start", "--", "/abs/node", "/abs/pi-obs.mjs", "serve", "--stdio", "--service", "obs", "--url", "ws://127.0.0.1:4455",
     ]);
   });
 });
@@ -112,6 +115,7 @@ describe("E17 authority + secret isolation", () => {
     for (const [method, url, payload] of [
       ["GET", "/api/plugins/obs-studio/instances"],
       ["GET", "/api/plugins/obs-studio/obs/status"],
+      ["GET", "/api/plugins/obs-studio/obs/live"],
       ["GET", "/api/plugins/obs-studio/obs/screenshot"],
       ["POST", "/api/plugins/obs-studio/obs/scene", { sceneName: "A" }],
       ["POST", "/api/plugins/obs-studio/obs/virtualcam", { on: true }],
@@ -157,8 +161,8 @@ describe("X2 OBS hangs / bridge dies", () => {
     expect(children).toHaveLength(2);
   });
 
-  it("exec exits 1 with a stderr line → lastError = that line, restarts 1; next request spawns a new bridge", async () => {
-    const line = "obs: failed — retryAt 2026-10-15T18:00:00Z";
+  it("the child dies with a stderr line → lastError = that line, restarts 1; next request spawns a new bridge", async () => {
+    const line = "Error: Cannot find module '/abs/pi-obs.mjs'";
     const { app, children } = await mk({
       respond: (_req, c) => {
         c.stderr.write(`${line}\n`);
@@ -171,6 +175,35 @@ describe("X2 OBS hangs / bridge dies", () => {
     expect(st.json().bridge).toMatchObject({ open: false, restarts: 1, lastError: line });
     await app.inject({ method: "POST", url: "/api/plugins/obs-studio/obs/scene", payload: { sceneName: "A" } });
     expect(children).toHaveLength(2);
+  });
+});
+
+// See change: add-app-bar-status-slot (local review round 1).
+describe("bridge exit accounting", () => {
+  it("a crash line that merely looks like a refusal (`Error: failed …`) still counts as a restart", async () => {
+    const line = "Error: failed to read the definitions";
+    const { app } = await mk({
+      respond: (_req, c) => {
+        c.stderr.write(`${line}\n`);
+        c.exit(1);
+      },
+    });
+    const r = await app.inject({ method: "GET", url: "/api/plugins/obs-studio/obs/live" });
+    expect(r.json().bridge).toMatchObject({ restarts: 1, lastError: line });
+  });
+
+  it("the late stderr of an old bridge does not overwrite the error state of the bridge that replaced it", async () => {
+    const { bridges, children } = await mk();
+    await bridges.request("obs", "ws://127.0.0.1:4455", "status");
+    // The old child dies while a descendant still holds its stderr open, so its bookkeeping waits for the drain limit.
+    children[0].stderr.write("old line\n");
+    await vi.waitFor(() => expect(bridges.info("obs").lastError).toBe("old line"));
+    children[0].emit("exit", 1, null);
+    await bridges.request("obs", "ws://127.0.0.1:4455", "status");
+    children[1].stderr.write("new line\n");
+    await vi.waitFor(() => expect(bridges.info("obs").lastError).toBe("new line"));
+    await vi.waitFor(() => expect(bridges.info("obs").restarts).toBe(1));
+    expect(bridges.info("obs").lastError).toBe("new line");
   });
 });
 
@@ -191,15 +224,16 @@ describe("X4 concurrency", () => {
   });
 });
 
-describe("X6 state read path", () => {
-  it("operate screenshot on a stopped service: state via the CLI, 0 ensure/start, no bridge", async () => {
-    const { app, children, cli } = await mk({ states: { obs: "stopped" } });
+describe("X6 a service that does not run", () => {
+  it("operate screenshot on a stopped service: 409, the only child is a refused no-start exec, state via the CLI", async () => {
+    const { app, children, cli, bridges } = await mk({ states: { obs: "stopped" }, respond: refuse("stopped") });
     const r = await app.inject({ method: "GET", url: "/api/plugins/obs-studio/obs/screenshot" });
     expect(r.statusCode).toBe(409);
     expect(r.json()).toMatchObject({ error: "not-healthy", state: "stopped" });
     expect(cli.calls).toEqual([["service", "status", "obs", "--json"]]);
-    expect(cli.calls.flat()).not.toEqual(expect.arrayContaining(["ensure", "start", "exec"]));
-    expect(children).toHaveLength(0);
+    expect(children).toHaveLength(1);
+    expect(children[0].argv).toContain("--no-start");
+    expect(bridges.isOpen("obs")).toBe(false);
   });
 });
 
@@ -260,5 +294,159 @@ describe("review follow-ups (non-blocking findings of round 1)", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(children[0].stdinEnded).toBe(true);
     expect(children[1].argv.at(-1)).toBe("ws://127.0.0.1:4456");
+  });
+});
+
+// See change: add-app-bar-status-slot (D5, D8).
+describe("GET /:service/live", () => {
+  const LIVE = { scenes: ["Webcam", "Desktop"], current: "Webcam", recording: true, virtualCam: false };
+  const url = "/api/plugins/obs-studio/obs/live";
+  const get = (app: FastifyInstance, remoteAddress?: string) => app.inject({ method: "GET", url, ...(remoteAddress ? { remoteAddress } : {}) });
+  const fail =
+    (code: string) =>
+    (req: { id: number }, c: FakeChild): void =>
+      c.reply(req.id, { ok: false, error: { code, message: code } });
+
+  it.each(["healthy", "idle", "stopped"])("#E14 OBS runs, stored state %s → 200 healthy with live data", async (stored) => {
+    const { app } = await mk({ states: { obs: stored }, respond: okResponder({ status: LIVE }) });
+    const r = await get(app);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ id: "obs", state: "healthy", live: LIVE, bridge: { open: true } });
+  });
+
+  it("#E14 OBS does not run → 200 stopped, no live, no bridge left open, restarts unchanged, nothing logged as opened", async () => {
+    const { app, bridges, logs } = await mk({ states: { obs: "stopped" }, respond: refuse("stopped") });
+    for (let i = 0; i < 3; i++) {
+      const r = await get(app);
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ state: "stopped", bridge: { open: false, restarts: 0 } });
+      expect(r.json().live).toBeUndefined();
+      expect(r.json().liveError).toBeUndefined();
+      expect(r.json().bridge.lastError).toBeUndefined();
+    }
+    expect(bridges.isOpen("obs")).toBe(false);
+    expect(logs.join("\n")).not.toContain("opened");
+  });
+
+  it("#E16 300 requests in a minute pass from loopback, the 301st → 429 with nothing sent to OBS", async () => {
+    let sent = 0;
+    const { app } = await mk({
+      respond: (req, c) => {
+        sent++;
+        c.reply(req.id, { ok: true, result: LIVE });
+      },
+    });
+    let last = 0;
+    for (let i = 0; i < 300; i++) last = (await get(app, "127.0.0.1")).statusCode;
+    expect(last).toBe(200);
+    expect(sent).toBe(300);
+    expect((await get(app, "127.0.0.1")).statusCode).toBe(429);
+    expect(sent).toBe(300);
+  });
+
+  it.each([
+    ["success", "s3cret-pw"],
+    ["auth failure", "another-pw"],
+  ])("#E18 %s: the password is in no body and no log line", async (_name, obsPassword) => {
+    const secret = "s3cret-pw";
+    const obs = await startFakeObs({ password: obsPassword });
+    try {
+      const { app, logs } = await mk({
+        // The real connection code answers, its diagnostics on the child's stderr as in `pi-obs serve`.
+        respond: (req, c) => {
+          connectObs({ url: obs.url, password: secret, source: "service" }, { log: (l) => c.stderr.write(`${l}\n`) }).then(
+            async (conn) => {
+              await conn.close();
+              c.reply(req.id, { ok: true, result: LIVE });
+            },
+            (e: ObsError) => c.reply(req.id, { ok: false, error: { code: e.code, message: e.message } }),
+          );
+        },
+      });
+      const first = await get(app);
+      expect(first.json()).toMatchObject(obsPassword === secret ? { live: LIVE } : { liveError: "auth-failed" });
+      const bodies = [first.body, (await get(app)).body, (await app.inject({ method: "GET", url: "/api/plugins/obs-studio/instances" })).body];
+      expect([...bodies, ...logs].join("\n")).not.toContain(secret);
+    } finally {
+      await obs.close();
+    }
+  });
+
+  it("#P1 10 requests over an open bridge: 0 state reads, 1 bridge spawn", async () => {
+    const { app, children, cli } = await mk({ respond: okResponder({ status: LIVE }) });
+    await get(app);
+    for (let i = 0; i < 10; i++) expect((await get(app)).json().live).toEqual(LIVE);
+    expect(cli.calls).toHaveLength(0);
+    expect(children).toHaveLength(1);
+  });
+
+  it("#X6 OBS quits under an open bridge → the state is re-read: stopped, no live, bridge disposed", async () => {
+    const mode = { running: true };
+    const { app, children, states, bridges } = await mk({
+      respond: (req, c) => (mode.running ? okResponder({ status: LIVE })(req, c) : fail("unreachable")(req, c)),
+    });
+    expect((await get(app)).json().live).toEqual(LIVE);
+    mode.running = false;
+    states.obs = "stopped";
+    const r = await get(app);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ state: "stopped", bridge: { open: false, restarts: 0 } });
+    expect(r.json().live).toBeUndefined();
+    expect(r.json().liveError).toBeUndefined();
+    expect(bridges.isOpen("obs")).toBe(false);
+    expect(children[0].stdinEnded).toBe(true);
+  });
+
+  it("the re-read after a failure ignores a cached healthy state (OBS quit just before the request)", async () => {
+    const { app, states } = await mk({ respond: refuse("stopped") });
+    await app.inject({ method: "GET", url: "/api/plugins/obs-studio/obs/status" }); // caches `healthy`
+    states.obs = "stopped";
+    expect((await get(app)).json()).toMatchObject({ state: "stopped" });
+  });
+
+  it("#X7 wrong password → 200, state healthy, liveError auth-failed", async () => {
+    const { app } = await mk({ respond: fail("auth-failed") });
+    const r = await get(app);
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ state: "healthy", liveError: "auth-failed" });
+    expect(r.json().live).toBeUndefined();
+  });
+
+  it("an instance without a ws endpoint → state only, no child", async () => {
+    const { app, children } = await mk({ defs: { obs: { mode: "attached" } } });
+    expect((await get(app)).json()).toMatchObject({ state: "healthy" });
+    expect(children).toHaveLength(0);
+  });
+});
+
+describe("#E19 controls attach like `live`", () => {
+  const scene = (app: FastifyInstance) => app.inject({ method: "POST", url: "/api/plugins/obs-studio/obs/scene", payload: { sceneName: "Desktop" } });
+
+  it("OBS runs with stored state idle → 200 and the scene is sent", async () => {
+    const sent: unknown[] = [];
+    const { app } = await mk({
+      states: { obs: "idle" },
+      respond: (req, c) => {
+        sent.push([req.op, req.args]);
+        c.reply(req.id, { ok: true, result: { current: "Desktop" } });
+      },
+    });
+    expect((await scene(app)).statusCode).toBe(200);
+    expect(sent).toEqual([["scene.switch", { sceneName: "Desktop" }]]);
+  });
+
+  it("OBS does not run → 409 not-healthy", async () => {
+    const { app } = await mk({ states: { obs: "stopped" }, respond: refuse("stopped") });
+    const r = await scene(app);
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ error: "not-healthy", state: "stopped" });
+  });
+
+  it("an answer from OBS (unknown scene) → 404 without a state read", async () => {
+    const { app, cli } = await mk({ respond: (req, c) => c.reply(req.id, { ok: false, error: { code: "not-found", message: "no such scene", scenes: ["Webcam"] } }) });
+    const r = await scene(app);
+    expect(r.statusCode).toBe(404);
+    expect(r.json()).toEqual({ error: "not-found", scenes: ["Webcam"] });
+    expect(cli.calls).toHaveLength(0);
   });
 });

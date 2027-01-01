@@ -52,7 +52,7 @@ describe("ServerSelector menu button", () => {
       [true, "Connected"],
       [false, "Offline"],
     ])("connected=%s names the state %s, keeps the title", async (connected, word) => {
-      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={connected} onSwitch={() => {}} />);
+      render(<ServerSelector currentHost="my-pc" currentPort={8000} connected={connected} />);
       const trigger = screen.getByTestId("connection-chip");
       if (connected) expect(within(trigger).queryByText(word)).toBeNull();
       else expect(within(trigger).getByText(word)).toBeTruthy();
@@ -74,10 +74,11 @@ describe("ServerSelector menu button", () => {
       vi.mocked(listKnownServers).mockResolvedValue([known("my-pc", "my-pc")] as never);
     });
 
-    const renderSel = async (onSwitch = vi.fn()) => {
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} onManageServers={() => {}} />);
+    const renderSel = async () => {
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onManageServers={() => {}} />);
       await act(async () => {});
-      return { onSwitch, trigger: screen.getByTestId("connection-chip") as HTMLButtonElement };
+      return { openTab, trigger: screen.getByTestId("connection-chip") as HTMLButtonElement };
     };
 
     it("F1: Enter opens with focus on the first item; arrows/Home/End move focus; Escape restores the trigger", async () => {
@@ -111,8 +112,8 @@ describe("ServerSelector menu button", () => {
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("F2: keyboard-only switch calls onSwitch once, closes, and refocuses the trigger", async () => {
-      const { onSwitch, trigger } = await renderSel();
+    it("F2: keyboard-only activation opens the server once, closes, and refocuses the trigger", async () => {
+      const { openTab, trigger } = await renderSel();
       trigger.focus();
       fireEvent.keyDown(trigger, { key: "Enter" });
       await waitFor(() => expect(screen.queryAllByText("Available").length).toBeGreaterThan(0));
@@ -122,8 +123,8 @@ describe("ServerSelector menu button", () => {
       await waitFor(() => expect(document.activeElement).toBe(items[0]));
       fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
       fireEvent.keyDown(document.activeElement!, { key: "Enter" });
-      expect(onSwitch).toHaveBeenCalledTimes(1);
-      expect(onSwitch).toHaveBeenCalledWith("office-mac.local", 8000);
+      expect(openTab).toHaveBeenCalledTimes(1);
+      expect(openTab).toHaveBeenCalledWith("http://office-mac.local:8000", "_blank", "noopener,noreferrer");
       expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
       expect(document.activeElement).toBe(trigger);
     });
@@ -179,9 +180,8 @@ describe("ServerSelector menu button", () => {
         saved("nas.local", "nas", { movedTo: { host: "nas-2.local", port: 8000 } }),
         saved("pending.lan", "pending"),
       ] as never);
-      const onSwitch = vi.fn();
-      const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} />);
       await act(async () => {});
       const trigger = screen.getByTestId("connection-chip") as HTMLButtonElement;
       trigger.focus();
@@ -211,12 +211,11 @@ describe("ServerSelector menu button", () => {
         expect(why?.textContent?.length ?? 0, "reason text is visible").toBeGreaterThan(0);
         fireEvent.keyDown(at, { key: "Enter" });
         fireEvent.keyDown(at, { key: " " });
-        expect(onSwitch).not.toHaveBeenCalled();
+        expect(openTab).not.toHaveBeenCalled();
         expect(screen.getByRole("menu", { hidden: true })).toBeTruthy(); // still open
         expect(document.activeElement).toBe(at); // focus stays
       }
-      expect(onSwitch).not.toHaveBeenCalled();
-      expect(openSpy).not.toHaveBeenCalled();
+      expect(openTab).not.toHaveBeenCalled();
 
       fireEvent.keyDown(document.activeElement!, { key: "Tab" });
       expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
@@ -233,9 +232,8 @@ describe("ServerSelector menu button", () => {
     it("#F4 browser: the pair action is a menuitem right after its row; Enter on it opens the peer's request page with noopener and sends no request", async () => {
       vi.mocked(listKnownServers).mockResolvedValue([saved("192.168.16.77", "studio-mbp")] as never);
       fetchMock.mockImplementation((url: string) => (url.includes("localhost") ? Promise.reject(new TypeError("refused")) : Promise.resolve(okRes())));
-      const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
-      const onSwitch = vi.fn();
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} />);
       await act(async () => {});
       const trigger = screen.getByTestId("connection-chip") as HTMLButtonElement;
       trigger.focus();
@@ -252,25 +250,23 @@ describe("ServerSelector menu button", () => {
 
       const callsBefore = fetchMock.mock.calls.length;
       fireEvent.keyDown(next, { key: "Enter" });
-      await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1)); // the link is built asynchronously (companion fragment, if any)
-      expect(openSpy).toHaveBeenCalledWith("http://192.168.16.77:8000/pair?request", "_blank", "noopener,noreferrer");
+      await waitFor(() => expect(openTab).toHaveBeenCalledTimes(1)); // the link is built asynchronously (companion fragment, if any)
+      expect(openTab).toHaveBeenCalledWith("http://192.168.16.77:8000/pair?request", "_blank", "noopener,noreferrer");
       expect(fetchMock.mock.calls.length).toBe(callsBefore); // no challenge, no request precedes the navigation
-      expect(onSwitch).not.toHaveBeenCalled();
       expect(screen.queryByRole("menu", { hidden: true })).toBeNull();
     });
 
-    it("#F4 activating the entry itself switches (or nothing) — it never runs the pair action", async () => {
+    it("#F4 activating the entry itself opens the server (or nothing) — it never runs the pair action", async () => {
       vi.mocked(listKnownServers).mockResolvedValue([saved("192.168.16.77", "studio-mbp")] as never);
       fetchMock.mockImplementation((url: string) => (url.includes("localhost") ? Promise.reject(new TypeError("refused")) : Promise.resolve(okRes())));
-      const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
-      const onSwitch = vi.fn();
-      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} onSwitch={onSwitch} />);
+      const openTab = vi.spyOn(window, "open").mockClear().mockReturnValue(null);
+      render(<ServerSelector currentHost="localhost" currentPort={8000} connected={true} />);
       await act(async () => {});
       fireEvent.click(screen.getByTestId("connection-chip"));
       await waitFor(() => expect(within(rowOf("studio-mbp")).getByText("Available")).toBeTruthy());
       fireEvent.click(rowOf("studio-mbp"));
-      expect(onSwitch).toHaveBeenCalledWith("192.168.16.77", 8000);
-      expect(openSpy).not.toHaveBeenCalled();
+      expect(openTab).toHaveBeenCalledWith("http://192.168.16.77:8000", "_blank", "noopener,noreferrer");
+      expect(openTab).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -140,8 +140,8 @@ describe("call-site tagging (E5, E6)", () => {
     expect(SESSION_LIST).toMatch(/"\+Session failed"\)}: \$\{spawnResult\.message\}`,\s*"error"/s);
   });
 
-  it("notifyError → error, Committed → success (E6)", () => {
-    expect(APP).toMatch(/notifyError: \(msg\) => showToast\(msg, "error"\)/);
+  it("onNotifyError → error, Committed → success (E6)", () => {
+    expect(APP).toMatch(/onNotifyError=\{\(msg\) => showToast\(msg, "error"\)\}/);
     expect(APP).toMatch(/showToast\(`Committed \$\{shortHash\}`, "success"\)/);
   });
 });

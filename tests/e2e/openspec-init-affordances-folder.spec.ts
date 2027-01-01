@@ -17,10 +17,11 @@ import { BASE_URL, DASHBOARD_PORT } from "./lifecycle.js";
  * Config (`openspec.offerInitialization` / `optOutDirectories` /
  * `pollIntervalSeconds`) is snapshotted in beforeAll and restored in afterAll;
  * the poll interval is dropped to its 5s clamp for the run so out-of-band
- * `docker exec` mutations (rm -rf .pi, mkdir openspec) converge within one
+ * `docker exec` mutations (rm -rf .pi .agents, mkdir openspec) converge within one
  * tick. See change: add-openspec-init-affordances.
  *
- * In-container recipes (empirically verified against openspec CLI 1.14.3):
+ * In-container recipes (empirically verified against openspec CLI 1.14.3; the
+ * ELOOP recipe also against 2.5.0, which rejects a changes/ FILE or loop too):
  * - BROKEN · cli-failed: `<cwd>/openspec/changes/demo/tasks.md` made a
  *   self-referential symlink. `openspec list --json` prints a `status`
  *   error array and EXITS 1 (ELOOP stat); the runner maps exit≠0 to
@@ -282,7 +283,7 @@ test.describe("openspec init affordances — folder section", () => {
     // tick (config writes only re-broadcast readiness-affecting keys).
     await initDir(page, ready);
     await initDir(page, stale);
-    dsh(`rm -rf ${stale}/.pi`);
+    dsh(`rm -rf ${stale}/.pi ${stale}/.agents`);
 
     await expect(section(page, absent, "absent")).toBeVisible({ timeout: 30_000 });
     await expect(section(page, broken, "broken")).toBeVisible({ timeout: 30_000 });
@@ -540,6 +541,8 @@ test.describe("openspec init affordances — folder section", () => {
 
     // Full navigation: the connect snapshot re-hydrates the per-cwd status.
     await page.goto("/settings/openspec");
+    // The workflow-schema rows live in the collapsed Advanced group.
+    await page.getByRole("button", { name: /^Advanced/ }).click();
     const row = page.getByTestId(`workflow-schema-row-${dir}`);
     await expect(row).toBeVisible({ timeout: 60_000 });
     const enable = page.getByTestId(`workflow-schema-enable-${dir}`);

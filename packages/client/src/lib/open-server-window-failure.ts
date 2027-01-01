@@ -1,7 +1,7 @@
 /**
  * Plain-language toast text for a failed "open server window" request
  * (text, never colour alone). Kept apart from `electron-server-windows.ts` so
- * that module stays DOM-free/i18n-free for `lib/api/server-switch.ts`.
+ * that module stays DOM-free and i18n-free.
  *
  * See change: add-electron-server-windows, group-servers-by-identity (knock refusal copy, D8).
  */
@@ -19,7 +19,7 @@ export function describeOpenFailure(reason: string, name: string): string {
     case "identity_mismatch":
       return i18nT("connection.openWindow.identityMismatch", { name }, "{name} answered with a different identity than the one pinned. No window was opened.");
     case "unreachable":
-      return i18nT("connection.openWindow.unreachable", { name }, "{name} is unreachable, or answered with a different identity.");
+      return i18nT("connection.openWindow.unreachable", { name }, "{name} could not be reached at any of its known addresses.");
     case "needs_pairing":
       return i18nT("connection.openWindow.needsPairing", { name }, "{name} no longer accepts this computer. Pair again from Connect to Remote Dashboard.");
     case "unknown_server":

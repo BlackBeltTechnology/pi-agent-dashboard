@@ -136,7 +136,26 @@ describe("shared bridge-register", () => {
 
       registerBridgeExtension("/app/new/extension");
 
-      expect(readSettings().packages).toEqual(["npm:user-pkg", bridge, "/app/new/extension"]);
+      expect(readSettings().packages).toEqual(["/app/new/extension", "npm:user-pkg", bridge]);
+    });
+
+    // pi resolves a tool name to the FIRST package that registers it. pi-flows ships its own
+    // `ask_user`, so behind it the agent gets that one instead of the dashboard's.
+    it("moves the bridge in front of a package listed before it, keeping the others in order", () => {
+      const ext = path.join(tmpDir, "pi-agent-dashboard", "packages", "extension");
+      fs.mkdirSync(ext, { recursive: true });
+      fs.writeFileSync(path.join(ext, "package.json"), JSON.stringify({ name: "@blackbelt-technology/pi-dashboard-extension" }));
+      const filtered = { source: "npm:filtered", skills: [] };
+      writeSettings({ packages: ["/opt/pi-flows", filtered, ext, "npm:last"] });
+
+      registerBridgeExtension(ext);
+      expect(readSettings().packages).toEqual([ext, "/opt/pi-flows", filtered, "npm:last"]);
+
+      // Later starts leave the file alone.
+      const before = fs.statSync(path.join(tmpDir, ".pi", "agent", "settings.json"));
+      registerBridgeExtension(ext);
+      const after = fs.statSync(path.join(tmpDir, ".pi", "agent", "settings.json"));
+      expect([after.ino, after.mtimeMs]).toEqual([before.ino, before.mtimeMs]);
     });
 
     it("removes stale (non-existent) dashboard paths", () => {

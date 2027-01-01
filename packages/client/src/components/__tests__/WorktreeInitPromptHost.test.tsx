@@ -184,7 +184,7 @@ describe("setup-script approval flow", () => {
 
   describe("#F14 switching servers", () => {
     const switchServer = () => act(async () => {
-      initApproval.reset(); // what `clearInMemoryState` calls, before the socket is replaced
+      initApproval.reset(); // another server: nothing pending may be answered
       socket.disconnect();
     });
 

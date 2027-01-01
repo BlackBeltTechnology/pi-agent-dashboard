@@ -26,6 +26,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Grouped tool calls, per-turn change summary with line counts, clickable URLs in output
 - Smooth on huge transcripts — virtualized, no lag on long sessions
 - Prompt rail beside the chat: one mark per prompt, hover to preview, click to jump, step with arrows
+- View menu per session: choose which messages, reasoning, tool calls and notifications show; keep the newest tool group open and its last output visible until the turn ends
 - Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line
 
 ## Workspace
@@ -83,6 +84,9 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Connect Google without your own OAuth client: built-in pi-dashboard.dev sign-in (once verified)
 - Bundled skills: `/dashboard:*` commands, browser automation, doctor, project-init
 - Blender craft skills: eight agent-run Blender skills for modelling from specs or photos, materials, lighting, cameras, humans and animation
+- Browser relay tab count is one chip in the app bar; its menu opens relay tabs in the selected session, or the last opened one when no session is selected
+- OBS Studio chip in the app bar shows recording, virtual camera or not running at a glance; its popover switches scene, toggles recording and virtual camera, and opens the OBS panel
+- OBS Studio group in the chat Context lane with record and virtual camera toggles
 
 ## OpenSpec workflow
 
@@ -92,7 +96,7 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 
 ## Access from anywhere
 
-- Discover dashboards on your network automatically (mDNS), switch servers from the header
+- Discover dashboards on your network automatically (mDNS), open remote servers in a new tab from the header
 - Header server icon shows where the dashboard runs: laptop = this computer (also when opened by its own network address), server icon = elsewhere (incl. a bridge-networked Docker container behind localhost)
 - Share securely over the internet with a zrok tunnel + QR code
 - Remote access dialog (toolbar): status landing for This computer, Devices on my network, Internet; four task wizards (Share over the internet, Let a phone or laptop in, Allow devices on my network, Connect to another machine) skip already-set steps

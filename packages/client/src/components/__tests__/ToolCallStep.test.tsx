@@ -577,6 +577,35 @@ describe("ToolCallStep claim-driven behaviour", () => {
   }
   const isExpanded = (c: HTMLElement) => c.querySelector(".overflow-x-auto") !== null;
 
+  // Regression guard of keep-last-tool-call-open (F16): both settings off, the existing openers still win over a user fold.
+  it("#F16 a row the user folded while running opens on late images and on a claim stop", () => {
+    const registry = createSlotRegistry();
+    registry.addClaim(stubClaim("Agent", { stop: () => true }));
+    const step = (props: Partial<React.ComponentProps<typeof ToolCallStep>>) => (
+      <PluginContextProvider registry={registry}>
+        <ThemeProvider>
+          <ToolCallStep toolName="Agent" toolCallId="tc-x" status="running" context={defaultContext} onAbort={vi.fn()} {...props} />
+        </ThemeProvider>
+      </PluginContextProvider>
+    );
+    const foldWhileRunning = (view: ReturnType<typeof render>) => {
+      const header = view.container.querySelector("button") as HTMLElement;
+      fireEvent.click(header);
+      fireEvent.click(header);
+      expect(isExpanded(view.container)).toBe(false);
+    };
+    const images = render(step({}));
+    foldWhileRunning(images);
+    images.rerender(step({ status: "complete", images: [{ data: "c2hvdA==", mimeType: "image/png" }] }));
+    expect(isExpanded(images.container)).toBe(true);
+    images.unmount();
+
+    const stopped = render(step({}));
+    foldWhileRunning(stopped);
+    fireEvent.click(stopped.getByTestId("tool-stop-button"));
+    expect(isExpanded(stopped.container)).toBe(true);
+  });
+
   // #E38 — auto-expand while running comes from the claim, not a tool-name literal.
   describe("#E38 expandWhileRunning (Agent rows with / without the plugin)", () => {
     it("claim.expandWhileRunning + running (live) → expanded", () => {

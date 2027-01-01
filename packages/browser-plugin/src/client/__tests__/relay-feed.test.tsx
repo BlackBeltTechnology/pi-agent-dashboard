@@ -5,7 +5,8 @@
  * See change: fix-empty-status-subcard.
  */
 
-import { act, cleanup, waitFor } from "@testing-library/react";
+import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserRelayStatusMessage } from "../../protocol.js";
 
@@ -15,6 +16,7 @@ vi.mock("wouter", () => ({ useLocation: () => ["/", navigate] }));
 import { BrowserPaneTab } from "../BrowserPaneTab.js";
 import { BrowserRelayBadge } from "../BrowserRelayBadge.js";
 import { BrowserTabLabel } from "../BrowserTabLabel.js";
+import { __resetLastSessionForTests } from "../last-session.js";
 import { __resetRelayStoreForTests, getRelayStatus, relayTabsOf, subscribeRelayStore } from "../relay-store.js";
 import { renderWithPlugin, SESSION } from "./test-utils.js";
 
@@ -49,6 +51,7 @@ const tabCountNow = () => relayTabsOf(getRelayStatus()).length;
 
 beforeEach(() => {
 	__resetRelayStoreForTests();
+	__resetLastSessionForTests();
 	fetchMock = vi.fn();
 	vi.stubGlobal("fetch", fetchMock);
 });
@@ -121,7 +124,7 @@ describe("BrowserRelayFeed", () => {
 			<>
 				<BrowserPaneTab path="browser:i1:1" session={SESSION} isActive onClose={() => {}} />
 				<BrowserTabLabel path="browser:i1:1" />
-				<BrowserRelayBadge session={SESSION} />
+				<BrowserRelayBadge />
 			</>,
 			{ connectionStatus: "connected" },
 		);
@@ -153,5 +156,59 @@ describe("BrowserRelayFeed", () => {
 		await waitFor(() => expect(tabCountNow()).toBe(1));
 		r.unmount();
 		expect(getRelayStatus()).toBeNull();
+	});
+});
+
+// See change: add-app-bar-status-slot.
+describe("badge fed by the shell-level feed", () => {
+	const S = { id: "s1", cwd: "/tmp", name: "Fix login" } as unknown as DashboardSession;
+
+	it("the last selected session is recorded while no badge is mounted (#E27)", async () => {
+		respond(1);
+		const r = renderWithPlugin(<span />, { connectionStatus: "connected", sessions: [S] });
+		await waitFor(() => expect(tabCountNow()).toBe(1));
+		r.setSelected("s1");
+		r.setSelected(undefined);
+		r.setSelected(undefined, { ui: <BrowserRelayBadge /> });
+		fireEvent.click(r.getByTestId("browser-relay-badge"));
+		expect(r.getByTestId("browser-relay-target").textContent).toContain("Fix login");
+	});
+
+	it("the badge follows the snapshot: first tab, last tab, reconnect, failed refresh (#F14)", async () => {
+		respond(0);
+		const r = renderWithPlugin(<BrowserRelayBadge />, { connectionStatus: "connected" });
+		await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+		const shown = () => r.queryByTestId("browser-relay-badge") !== null;
+		const reconnect = () => {
+			r.setConnectionStatus("disconnected");
+			r.setConnectionStatus("connected");
+		};
+		expect(shown()).toBe(false);
+		act(() => r.ws.emit(ws1(1)));
+		expect(shown()).toBe(true);
+		act(() => r.ws.emit(ws1(0)));
+		expect(shown()).toBe(false);
+
+		act(() => r.ws.emit(ws1(1)));
+		expect(shown()).toBe(true);
+		reconnect(); // the relay now reports 0 tabs
+		await waitFor(() => expect(shown()).toBe(false));
+
+		act(() => r.ws.emit(ws1(1)));
+		fetchMock.mockImplementation(async () => {
+			throw new Error("offline");
+		});
+		reconnect();
+		await waitFor(() => expect(shown()).toBe(false));
+	});
+
+	it("a badge mounted later shows the tab with no extra request (#F14)", async () => {
+		respond(0);
+		const r = renderWithPlugin(<span />, { connectionStatus: "connected" });
+		await waitFor(() => expect(getRelayStatus()).not.toBeNull());
+		act(() => r.ws.emit(ws1(1)));
+		r.setSelected(undefined, { ui: <BrowserRelayBadge /> });
+		expect(r.getByTestId("browser-relay-badge").getAttribute("aria-label")).toContain("1 browser tabs");
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 });

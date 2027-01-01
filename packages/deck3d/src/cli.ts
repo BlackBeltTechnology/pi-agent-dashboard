@@ -368,7 +368,7 @@ async function previewDeck(id: string, palette?: Palette, sha?: string): Promise
   const ref = sha ? { id, sha256: sha } : stub ? { id, params: stub as Record<string, never> } : { id };
   const persistent = !!stub && isPersistentFx(id);
   return {
-    meta: { engine: VERSION, mermaid: "11.17.2" },
+    meta: { engine: VERSION, mermaid: "13.0.0" },
     defaults: resolveDefaults(palette ? { palette } : {}),
     slides: [
       {

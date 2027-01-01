@@ -127,7 +127,7 @@ export async function deriveDeckIR(parsed: ParsedDeck, opts: DeriveOptions = {})
   const ir: DeckIR = {
     meta: {
       engine: opts.engine ?? "0.1.0",
-      mermaid: opts.mermaidVersion ?? "11.17.2",
+      mermaid: opts.mermaidVersion ?? "13.0.0",
       ...(opts.source ? { source: opts.source } : {}),
     },
     defaults,

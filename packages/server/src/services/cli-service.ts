@@ -16,7 +16,9 @@
  * `SVC_<ID>_<NAME>` into the child env only — no REST surface ever returns a
  * value. Leases: `exec` / `heartbeat --loop` heartbeat every 30 s and, on
  * `lease-unknown` (server restarted), re-ensure and continue with the new lease.
- * See change: add-service-registry-core.
+ * With `--no-start`, `ensure` and `exec` only attach to a service that already
+ * runs: `exec` spawns nothing without it and ends its child once the service is gone.
+ * See changes: add-service-registry-core, add-app-bar-status-slot (D8).
  */
 import fs from "node:fs";
 import readline from "node:readline";
@@ -35,6 +37,8 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const FORWARDED_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
 /** Grace between the first forwarded signal and SIGKILL to a child that ignores it. */
 const KILL_GRACE_MS = 5_000;
+/** No-start `ensure` answers that prove the service is gone; any other answer keeps the child. */
+const GONE_STATES = new Set<string>(["stopped", "failed", "unavailable", "not-added"]);
 
 export type ExecSecrets = { ok: true; values: Record<string, string> } | { ok: false; hint: string };
 
@@ -75,6 +79,7 @@ interface Parsed {
   all: boolean;
   force: boolean;
   loop: boolean;
+  noStart: boolean;
   holder?: string;
   file?: string;
   /** Flag given without a valid operand. */
@@ -88,7 +93,7 @@ function parseServiceArgs(args: string[]): Parsed {
   const p: Parsed = {
     verb: head[0] ?? "",
     positional: [],
-    json: false, yes: false, update: false, prefetch: false, purgeData: false, all: false, force: false, loop: false,
+    json: false, yes: false, update: false, prefetch: false, purgeData: false, all: false, force: false, loop: false, noStart: false,
     childArgv: dash >= 0 ? args.slice(dash + 1) : [],
   };
   for (let i = 1; i < head.length; i++) {
@@ -101,6 +106,7 @@ function parseServiceArgs(args: string[]): Parsed {
     else if (a === "--all") p.all = true;
     else if (a === "--force") p.force = true;
     else if (a === "--loop") p.loop = true;
+    else if (a === "--no-start") p.noStart = true;
     else if (a === "--holder" || a === "--file") {
       // A missing or flag-shaped operand is a usage error, never silently
       // swallowed (`--file` alone must not turn into an offer add).
@@ -118,10 +124,12 @@ function parseServiceArgs(args: string[]): Parsed {
 type CallResult = { kind: "ok"; status: number; json: Record<string, unknown> } | { kind: "no-server"; message: string };
 
 const SERVICE_HELP = `usage: pi-dashboard service <verb> [args] [--json]
-  ensure <id> [--holder <name>]      start/probe; prints the ensure payload
+  ensure <id> [--holder <name>] [--no-start]
+                                     start/probe; prints the ensure payload
   heartbeat <id> <leaseId> [--loop]  extend a lease (re-ensures on lease-unknown)
   release <id> <leaseId>             end a lease
-  exec <id> -- <argv…>               run argv holding a lease; secrets as SVC_<ID>_<NAME>
+  exec <id> [--no-start] -- <argv…>  run argv holding a lease; secrets as SVC_<ID>_<NAME>
+                                     (--no-start: only while the service already runs)
   list | status <id>
   start|stop|retry|pin|unpin <id>    (stop --force for adoption-uncertain / external)
   add <offer|pkg#offer> [--yes] [--update] [--prefetch] | add --file <def.json> [--yes]
@@ -182,14 +190,17 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
     return finish(ok, { data }, ok ? JSON.stringify(data, null, 2) : `error: ${String(r.json.message ?? data.hint ?? data.message ?? r.json.error ?? r.status)}`);
   };
 
-  const ensure = async (id: string): Promise<EnsurePayload | { id: string; state: "no-server"; hint: string }> => {
-    const r = await call("POST", `/api/services/${encodeURIComponent(id)}/ensure`, p.holder ? { holder: p.holder } : {}, 15 * 60_000);
-    if (r.kind === "no-server") return noServer(id) as { id: string; state: "no-server"; hint: string };
+  /** `answered` is false when the payload was made up here (unreachable server, HTTP error), not returned by `ensure`. */
+  const ensureCall = async (id: string): Promise<{ answered: boolean; payload: EnsurePayload }> => {
+    const body = { ...(p.holder ? { holder: p.holder } : {}), ...(p.noStart ? { noStart: true } : {}) };
+    const r = await call("POST", `/api/services/${encodeURIComponent(id)}/ensure`, body, 15 * 60_000);
+    if (r.kind === "no-server") return { answered: false, payload: noServer(id) as EnsurePayload };
     if (r.status >= 300 || r.json.success !== true) {
-      return { id, state: "failed", hint: String(r.json.message ?? r.json.error ?? `HTTP ${r.status}`) };
+      return { answered: false, payload: { id, state: "failed", hint: String(r.json.message ?? r.json.error ?? `HTTP ${r.status}`) } };
     }
-    return r.json.data as EnsurePayload;
+    return { answered: true, payload: r.json.data as EnsurePayload };
   };
+  const ensure = async (id: string): Promise<EnsurePayload> => (await ensureCall(id)).payload;
 
   const confirm = deps.confirm ?? defaultConfirm;
   const id = p.positional[0];
@@ -207,10 +218,10 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
         return 0;
       }
       if (payload.state === "healthy") {
-        out(`${id}: healthy ${JSON.stringify((payload as EnsurePayload).endpoints ?? {})} lease=${(payload as EnsurePayload).leaseId ?? "-"}`);
+        out(`${id}: healthy ${JSON.stringify(payload.endpoints ?? {})} lease=${payload.leaseId ?? "-"}`);
         return 0;
       }
-      err(`${id}: ${payload.state}${(payload as EnsurePayload).reason ? ` (${(payload as EnsurePayload).reason})` : ""}${payload.hint ? ` — ${payload.hint}` : ""}`);
+      err(`${id}: ${payload.state}${payload.reason ? ` (${payload.reason})` : ""}${payload.hint ? ` — ${payload.hint}` : ""}`);
       return 1;
     }
 
@@ -226,7 +237,7 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
         if (r.kind === "no-server") result = { ok: false, ...noServer(id) };
         else if (r.status === 404) {
           const again = await ensure(id);
-          current = (again as EnsurePayload).leaseId ?? current;
+          current = again.leaseId ?? current;
           result = { ok: again.state === "healthy", reensured: true, ...again };
         } else result = { ok: r.status < 300, leaseId: current, ...(r.json.data as object) };
         if (!p.loop) {
@@ -364,12 +375,12 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
   async function execVerb(): Promise<number> {
     if (!id || p.childArgv.length === 0) return usage(err);
     const first = await ensure(id);
-    if (first.state !== "healthy" || !(first as EnsurePayload).leaseId) {
+    if (first.state !== "healthy" || !first.leaseId) {
       if (p.json) out(JSON.stringify(first));
       else err(`${id}: ${first.state}${first.hint ? ` — ${first.hint}` : ""}`);
       return 1;
     }
-    let leaseId = (first as EnsurePayload).leaseId as string;
+    let leaseId = first.leaseId;
     const secrets = deps.resolveExecSecrets ? await deps.resolveExecSecrets(id) : { ok: true as const, values: {} };
     if (!secrets.ok) {
       await call("POST", `/api/services/${encodeURIComponent(id)}/release`, { leaseId });
@@ -379,14 +390,29 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
     const env = { ...(deps.env ?? process.env), ...execSecretEnv(id, secrets.values) };
     const child = (deps.spawnChild ?? spawn)(p.childArgv[0], p.childArgv.slice(1), { stdio: "inherit", env, shell: false });
     let beating = false;
+    let done = false;
+    /** No-start: the state that ended the child because its service is gone. */
+    let goneState: string | undefined;
+    /** The lease is unknown: take a new one, or (no-start) end the child once its service is gone. */
+    const renewLease = async (serviceId: string): Promise<void> => {
+      const { answered, payload: again } = await ensureCall(serviceId);
+      if (again.leaseId) {
+        leaseId = again.leaseId;
+        return;
+      }
+      if (done || !p.noStart || !answered || !GONE_STATES.has(again.state)) return;
+      goneState = again.state;
+      clearInterval(timer);
+      err(`${serviceId}: ${again.state}${again.hint ? ` — ${again.hint}` : ""}; ending the command`);
+      endChild("SIGTERM");
+    };
     const timer = setInterval(async () => {
       if (beating) return;
       beating = true;
       try {
         const r = await call("POST", `/api/services/${encodeURIComponent(id)}/heartbeat`, { leaseId });
         if (r.kind === "ok" && r.status === 404) {
-          const again = await ensure(id);
-          if ((again as EnsurePayload).leaseId) leaseId = (again as EnsurePayload).leaseId as string;
+          await renewLease(id);
         }
       } catch {
         // A failed beat is retried on the next tick; it must never become an
@@ -402,7 +428,6 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
     // (a signal then is a no-op) and are removed in `finally`.
     // See change: harden-path-and-process-guards.
     const source = deps.signalSource ?? process;
-    let done = false;
     let graceTimer: ReturnType<typeof setTimeout> | undefined;
     const killChild = (sig: NodeJS.Signals): void => {
       try {
@@ -411,14 +436,15 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
         // Already dead (ESRCH): the exit path proceeds on its own.
       }
     };
+    const endChild = (sig: NodeJS.Signals): void => {
+      if (done) return;
+      killChild(sig);
+      graceTimer ??= setTimeout(() => {
+        if (!done) killChild("SIGKILL");
+      }, deps.killGraceMs ?? KILL_GRACE_MS);
+    };
     const handlers = FORWARDED_SIGNALS.map((sig) => {
-      const h = (): void => {
-        if (done) return;
-        killChild(sig);
-        graceTimer ??= setTimeout(() => {
-          if (!done) killChild("SIGKILL");
-        }, deps.killGraceMs ?? KILL_GRACE_MS);
-      };
+      const h = (): void => endChild(sig);
       source.on(sig, h);
       return [sig, h] as const;
     });
@@ -434,7 +460,7 @@ export async function cmdService(args: string[], deps: ServiceCliDeps): Promise<
       clearTimeout(graceTimer);
       clearInterval(timer);
       await call("POST", `/api/services/${encodeURIComponent(id)}/release`, { leaseId });
-      return code;
+      return goneState !== undefined && code === 0 ? 1 : code;
     } finally {
       done = true;
       clearTimeout(graceTimer);

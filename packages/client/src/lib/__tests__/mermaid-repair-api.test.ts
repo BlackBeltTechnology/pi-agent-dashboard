@@ -32,6 +32,17 @@ describe("repairMermaidWithAi (F11)", () => {
     expect(init.signal).toBe(ac.signal);
   });
 
+  // Mermaid quotes the source line in its message; the route refuses more than 2000 characters.
+  it.each([2000, 2001, 15_216])("sends at most 2000 characters of a %i-character error, from its start", async (length) => {
+    const f = mockFetch(200, { success: true, data: { code: "graph TD\nA-->B", model: "a/b" } });
+    vi.stubGlobal("fetch", f);
+    await repairMermaidWithAi("graph TD\nA-->", "Error at line 3, column 5: ".padEnd(length, "x"));
+    const body = JSON.parse(f.mock.calls[0][1].body);
+    expect(body.error).toHaveLength(2000);
+    expect(body.error).toMatch(/^Error at line 3/);
+    expect(body.code).toBe("graph TD\nA-->");
+  });
+
   it("rejects with the envelope's machine code and human text on 429 busy", async () => {
     vi.stubGlobal("fetch", mockFetch(429, { success: false, code: "busy", error: "Another AI repair is running" }));
     const err = await repairMermaidWithAi("x", "e").catch((e) => e);

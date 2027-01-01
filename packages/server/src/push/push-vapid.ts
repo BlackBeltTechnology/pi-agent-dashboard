@@ -5,7 +5,7 @@
  * See change: add-server-push-notifications.
  */
 import fs from "node:fs";
-import webPush from "web-push";
+import { generateVAPIDKeys } from "web-push";
 import { writeJsonFile } from "../persistence/json-store.js";
 
 export interface VapidKeys {
@@ -28,7 +28,7 @@ export function loadOrGenerateVapidKeys(filePath: string): VapidKeys {
     }
     console.error("[push] push-vapid.json unreadable; generating a new VAPID keypair");
   }
-  const keys = webPush.generateVAPIDKeys();
+  const keys = generateVAPIDKeys();
   const out: VapidKeys = { publicKey: keys.publicKey, privateKey: keys.privateKey };
   writeJsonFile(filePath, out, { mode: 0o600 });
   return out;

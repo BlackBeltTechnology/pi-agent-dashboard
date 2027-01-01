@@ -18,12 +18,15 @@ import type { BtwCommandBrowserMessage } from "@blackbelt-technology/pi-dashboar
 import type { BtwStateSnapshot } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
 import type { BtwCommandFields } from "@blackbelt-technology/pi-dashboard-shared/protocol.js";
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ToolContext } from "../tool-renderers/types.js";
 import type { DockLaneKey } from "./composer-dock-model.js";
 
 /** What the Side thread lane needs (see `useBtwLane`). */
 export interface BtwLaneInput {
   sessionId: string;
   state: BtwStateSnapshot | undefined;
+  /** The session's tool context: file links in answers open like in the main chat. */
+  toolContext?: ToolContext;
   /** An EMPTY lane the user keeps open (bare `/btw`, Re-sync). */
   heldOpen: boolean;
   /** Keep the lane open even when the thread is empty (Re-sync). */
@@ -60,6 +63,8 @@ export interface UseBtwSurfaceInput {
   capable: boolean;
   /** `SessionState.btw` of the bound session. */
   state: BtwStateSnapshot | undefined;
+  /** The bound session's tool context (file links). */
+  toolContext?: ToolContext;
   /** Send a browser → server message (App's `send`). */
   send: (msg: BtwCommandBrowserMessage) => void;
   /** The dock accordion (`useDockAccordion`). */
@@ -77,6 +82,7 @@ export function useBtwSurface({
   sessionId,
   capable,
   state,
+  toolContext,
   send,
   openLane,
   setOpenLane,
@@ -118,9 +124,9 @@ export function useBtwSurface({
   const lane = useMemo<BtwLaneInput | undefined>(
     () =>
       sessionId && capable
-        ? { sessionId, state, heldOpen, onHold, onRelease, onCommand, sideFocusRequested, onSideFocusHandled, onFocusMain, onCloseLane }
+        ? { sessionId, state, toolContext, heldOpen, onHold, onRelease, onCommand, sideFocusRequested, onSideFocusHandled, onFocusMain, onCloseLane }
         : undefined,
-    [sessionId, capable, state, heldOpen, onHold, onRelease, onCommand, sideFocusRequested, onSideFocusHandled, onFocusMain, onCloseLane],
+    [sessionId, capable, state, toolContext, heldOpen, onHold, onRelease, onCommand, sideFocusRequested, onSideFocusHandled, onFocusMain, onCloseLane],
   );
   const composer = useMemo<BtwComposerProps | undefined>(
     () => (sessionId ? { available: capable, onCommand, onOpen, onRelease, mainInputRef } : undefined),

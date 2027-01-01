@@ -28,13 +28,14 @@ Triggers: "create project", bare dir, dashboard "Initialize" button spawns sessi
 - Unreadable/invalid JSON or wrong types → fail closed → `skip`.
 - Opt-out match: pathKey = resolve, `/` separators, strip trailing `/`, lowercase unless linux.
 - Git placement fail-closed: linked worktree or subdir of checkout → `skip`.
+- Skills present = `openspec-explore/` in `.agents/skills/` (2.x), `.pi/skills/` (1.x) or `~/.agents/skills/` (global).
 - First match wins:
   1. config undeterminable → `skip`
   2. `enabled===false` or opt-out match → `skip`
   3. git placement skip → `skip`
   4. no `./openspec/` AND `offerInitialization===false` → `skip`
-  5. no `./openspec/` → `offer` (confirm; runs `openspec init --tools pi --force`)
-  6. `./openspec/` present, `.pi/skills/openspec-explore/` absent → `repair` (no question; preview confirm = overwrite confirm)
+  5. no `./openspec/` → `offer` (confirm; command per Step 6)
+  6. `./openspec/` present, skills absent → `repair` (no question; preview confirm = overwrite confirm)
   7. both present → `skip`
 - Legacy artifacts (offer/repair only): root `CLAUDE.md`, `AGENTS.md`, etc. only if `<!-- OPENSPEC:START/END -->` present; `.claude/commands/openspec`, `.cursor/commands`, `.codex/prompts`, etc. Disclose by path.
 ### 3c Preview writes
@@ -42,7 +43,7 @@ Triggers: "create project", bare dir, dashboard "Initialize" button spawns sessi
 - `./.pi/settings.json` ← `settings.json.tmpl`
 - `./.pi/prompts/*.md` ← `prompts/`
 - DOX: pointer block in AGENTS.md; `./.pi/dashboard/knowledge_base.json` doctrine flip.
-- OpenSpec: `openspec init --tools pi --force`; overwrite `./.pi/skills/openspec-*`; may remove legacy files; may touch `~/.config/openspec`.
+- OpenSpec: Step 6 command + its skill folder (overwrites `openspec-*` there; `global` = user's home); may remove legacy files; may touch `~/.config/openspec`.
 - coding: may `pi install` eng-disciplines user-global (`~/.pi/agent/settings.json`), opt-in.
 - Last: names Step 4c as a separate opt-in question (not a write).
 - Idempotency: ask before overwriting existing `AGENTS.md` / `.pi/settings.json`.
@@ -68,9 +69,12 @@ Triggers: "create project", bare dir, dashboard "Initialize" button spawns sessi
 - Offer `dox-describe` (≤50 rows/run, one subagent per AGENTS.md).
 
 ## Step 6 — OpenSpec init (repair, or offer confirmed)
-- Run `openspec init --tools pi --force`.
-- Verify exit 0, `.pi/skills/openspec-explore/` exists (+ `./openspec/` for offer).
-- Failure → warn, `ls .pi/skills`, manual cmd. Do not error.
+- Command → skill folder:
+  - help has `--scope`: `openspec init --tools pi --force --scope project` → `.agents/skills`
+  - help lacks `--scope` (1.x): `openspec init --tools pi --force` → `.pi/skills`
+  - help has `--scope` + config `skillsScope: global`: `openspec init --tools pi` → `~/.agents/skills` (no `--force`)
+- Verify exit 0, `openspec-explore/` in that folder (+ `./openspec/` for offer).
+- Failure → warn, `ls` that folder, manual cmd. Do not error.
 - Re-run after success → skip.
 
 ## Step 6b — Offer pipeline setup (coding only)

@@ -4,7 +4,9 @@ import { Router, useLocation } from "wouter";
 import { navigate } from "wouter/use-browser-location";
 import App from "./App.js";
 import { LoginPage, SigningInPage } from "./components/identity/LoginPage.js";
+import { DocumentFileLinkContext } from "./components/preview/document-file-link.js";
 import { ThemeProvider } from "./components/settings/ThemeProvider.js";
+import { defaultFileLink } from "./components/tool-renderers/make-tool-context.js";
 import { MobileProvider } from "./hooks/useMobile.js";
 import { I18nProvider } from "./lib/i18n/i18n.js";
 import { fetchLoginConfig } from "./lib/identity/login-config.js";
@@ -18,7 +20,7 @@ import { hasLiveToken, setAccessToken, setIdToken } from "@blackbelt-technology/
 import { LoginGate } from "./components/identity/LoginGate.js";
 import { deriveApiBase } from "./lib/api/api-context.js";
 import { installFetchWrappers } from "./lib/api/install-fetch-wrappers.js";
-import { getInitialWsUrl } from "./lib/api/server-switch.js";
+import { getInitialWsUrl } from "./lib/api/page-server.js";
 import { bootClient } from "./lib/boot/client-boot.js";
 import { isDashboardBootBlocked } from "./lib/live-preview/frame-guard.js";
 import { migrateLegacyDeviceBearer, startDeviceBearerRotation } from "./lib/pairing/device-auth.js";
@@ -135,7 +137,9 @@ void bootClient(() => {
             <ThemeProvider>
               <I18nProvider>
                 <MobileProvider>
-                  <RootView />
+                  <DocumentFileLinkContext.Provider value={defaultFileLink}>
+                    <RootView />
+                  </DocumentFileLinkContext.Provider>
                 </MobileProvider>
               </I18nProvider>
             </ThemeProvider>

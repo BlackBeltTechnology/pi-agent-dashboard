@@ -9,3 +9,5 @@ Adds exported pure `reconcileAgentLiveness(currentStatus, agentRunning): Session
 `extractSessionUpdates(event, hasPendingPrompt, replayed)` ignores `model_select` only when the bridge explicitly marked that frame `replay:true`. Historical model/thinking selections remain in the transcript but never overwrite the live register or `model_update`. An unmarked live selection inside an open replay window still applies; assistant-message metadata does not change the selected model.
 
 Nested `tool_execution_start`/`end` (`data.parentToolCallId`) → `null`: `currentTool` tracks top-level calls only; pending-prompt fold never runs for them. See change: render-nested-tool-calls.
+
+`session_compact` also sets `contextTokens: null` (pre-compaction size is stale; next `turn_end` sets it); a replayed one leaves it, since it may predate the stored value. `extractStatsFromEvents` resets it at the compaction the same way. Issue #1463.

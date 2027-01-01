@@ -157,7 +157,8 @@ returns `healthy`. `heartbeat` SHALL
 extend it, `release` SHALL end it, and an expired lease SHALL be removed.
 `heartbeat` or `release` on an unknown lease SHALL return `lease-unknown`. On
 `lease-unknown`, the CLI `heartbeat` and `exec` SHALL call `ensure` again and
-continue with the new lease. A service with zero live leases SHALL be idle. An
+continue with the new lease; in no-start mode (see "No-start attach") that call
+SHALL NOT start the service. A service with zero live leases SHALL be idle. An
 idle service SHALL be stopped after `idleStopMinutes` (default 15) only if it
 is not pinned, is not `blocked`, its current instance has
 `startedBy: "dashboard"`, and the service has a stop path. An `attached` entry
@@ -354,7 +355,8 @@ without `--json` SHALL exit non-zero on failure. `remove --all` SHALL apply
   command.
 - Without `--json`, `ensure` SHALL exit non-zero unless the state is `healthy`.
 - `exec <id> -- <argv…>` SHALL hold a lease for the child's lifetime,
-  heartbeating every 30 s, and SHALL forward the child's exit code.
+  heartbeating every 30 s, and SHALL forward the child's exit code, except
+  when `exec --no-start` itself ended the child because the service is gone.
 - While the child runs, `exec` SHALL forward `SIGTERM`, `SIGINT` and `SIGHUP`
   to it, wait for it to exit, release the lease, and exit with the child's
   status (128+n when the child died to signal n). If the child is still alive
@@ -684,3 +686,69 @@ stop only containers labelled both `pi.service=<id>` and
 #### Scenario: Foreign container survives a stop
 - **WHEN** a container labelled `pi.service=docling` with a different `pi.owner` runs, and `docling` is stopped
 - **THEN** that container SHALL still be running
+
+### Requirement: No-start attach
+
+`ensure` SHALL accept `noStart: true` in its REST body, and the CLI verbs `ensure` and `exec` SHALL accept `--no-start`. With it, `ensure` SHALL probe or re-adopt an instance that is already running, SHALL NOT start one, and SHALL return the current state, with a lease only when `healthy`. Its authority and route tier SHALL be those of `ensure`.
+
+#### Scenario: Running instance the manager does not know is adopted
+- **GIVEN** an `attached` service whose process runs, but whose stored state is `stopped` because the dashboard restarted or the user started it by hand
+- **WHEN** `pi-dashboard service ensure --no-start obs --json` runs
+- **THEN** it SHALL print `state: "healthy"` with a lease, and no start command SHALL be issued
+
+#### Scenario: Backoff does not hide a running instance
+- **GIVEN** a service in `failed` with its retry time in the future
+- **WHEN** the user starts the program by hand and a no-start `ensure` runs
+- **THEN** it SHALL return `healthy`
+
+#### Scenario: Start in progress is answered at once
+- **GIVEN** a start of the service is in progress
+- **WHEN** a no-start `ensure` or a status read arrives
+- **THEN** it SHALL answer `starting` without waiting for the start to finish
+
+### Requirement: No-start result when nothing runs
+
+When a no-start `ensure` finds no running instance, it SHALL return a recorded `failed` or `unavailable` state with its reason, otherwise `stopped`. `ensure` without `noStart` SHALL never return `stopped`.
+
+#### Scenario: Never started
+- **WHEN** a no-start `ensure` runs for a service that is not running and has no recorded failure
+- **THEN** it SHALL return `stopped`, no lease and no `invalid-definition` reason
+
+#### Scenario: Failure reason is kept
+- **GIVEN** a service whose last start failed
+- **WHEN** a no-start `ensure` finds no running instance
+- **THEN** it SHALL return `failed` with its reason
+
+### Requirement: No-start exec never runs without its service
+
+`exec --no-start` SHALL NOT spawn its child unless the first no-start `ensure` returns `healthy`. Otherwise it SHALL exit non-zero, naming the state on stderr, or in the stdout payload with `--json`.
+
+#### Scenario: Stopped service is not started
+- **WHEN** `pi-dashboard service exec --no-start obs -- <cmd>` runs while `obs` is `stopped`
+- **THEN** `<cmd>` SHALL NOT run, no start command SHALL be issued, and `exec` SHALL exit non-zero naming the state
+
+### Requirement: No-start exec ends with its service
+
+When the lease of an `exec --no-start` becomes unknown, `exec` SHALL call the no-start `ensure`. On `stopped`, `failed`, `unavailable` or `not-added` it SHALL end the child through the signal-and-grace path and exit non-zero whatever the child's status, naming the state on stderr. On `blocked`, `starting`, an error response or an unreachable server it SHALL keep the child and retry at the next heartbeat. Without the flag, behaviour SHALL be unchanged.
+
+#### Scenario: Service gone after a long sleep
+- **GIVEN** `exec --no-start obs -- <child>` is running
+- **WHEN** `obs` quits, the lease expires during a host sleep, and the next heartbeat gets `lease-unknown`
+- **THEN** the child SHALL be ended, `exec` SHALL exit non-zero naming `stopped`, and no start command SHALL be issued
+
+#### Scenario: Blocked service keeps the child
+- **WHEN** the lease is unknown and the no-start `ensure` returns `blocked` or an HTTP 500
+- **THEN** the child SHALL keep running and the next heartbeat SHALL try again
+
+#### Scenario: Server restart is survived
+- **GIVEN** `exec --no-start obs -- <child>` is running and `obs` keeps running
+- **WHEN** the dashboard server restarts
+- **THEN** the next answered heartbeat SHALL lead to a new lease and the child SHALL keep running
+
+#### Scenario: Unreachable server does not end the child
+- **WHEN** a heartbeat or the no-start `ensure` that follows it cannot reach the server
+- **THEN** the child SHALL keep running and the next heartbeat SHALL try again
+
+#### Scenario: Default exec still re-ensures
+- **WHEN** `exec` runs without `--no-start` and its lease becomes unknown after the service has quit
+- **THEN** it SHALL call `ensure`, which MAY start the service, as before

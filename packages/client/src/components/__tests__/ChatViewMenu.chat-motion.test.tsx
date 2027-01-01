@@ -29,7 +29,7 @@ function openMenu(currentOverride: Record<string, unknown> | undefined = undefin
 }
 
 function motionCheckbox(): HTMLInputElement {
-  return screen.getByLabelText("Fluid chat motion") as HTMLInputElement;
+  return screen.getByLabelText("Motion") as HTMLInputElement;
 }
 
 describe("ChatViewMenu — chatMotion row", () => {

@@ -93,4 +93,21 @@ describe("E17 behind the host gates", () => {
     expect(r.statusCode).toBe(200);
     expect(children).toHaveLength(1);
   });
+
+  // See change: add-app-bar-status-slot (test-plan #E15).
+  it("#E15 live: observe bearer → insufficient_scope, trusted network → operate_required, operator → 200, unknown service → 404", async () => {
+    const { app, children, tokens } = await mk();
+    const get = (service: string, remoteAddress: string, token?: string) =>
+      app.inject({ method: "GET", url: `/api/plugins/obs-studio/${service}/live`, remoteAddress, headers: token ? { authorization: `Bearer ${token}` } : {} });
+    const observe = await get("obs", "203.0.113.5", tokens.observe);
+    expect(observe.statusCode).toBe(403);
+    expect(observe.json()).toMatchObject({ error: "insufficient_scope" });
+    const trusted = await get("obs", "192.168.16.220");
+    expect(trusted.statusCode).toBe(403);
+    expect(trusted.json()).toMatchObject({ error: "operate_required" });
+    expect((await get("nope", "203.0.113.5", tokens.operate)).statusCode).toBe(404);
+    expect(children).toHaveLength(0);
+    expect((await get("obs", "203.0.113.5", tokens.operate)).statusCode).toBe(200);
+    expect(children).toHaveLength(1);
+  });
 });

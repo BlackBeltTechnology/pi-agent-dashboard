@@ -3,32 +3,6 @@ Surface active-connection state above the UI shell, distinguishing a transport o
 
 ## Requirements
 
-### Requirement: Visible disconnection banner
-The dashboard SHALL display a persistent banner above the main UI shell whenever the active client WebSocket has been in a non-`OPEN` state continuously for more than 3 seconds, unless the "Network not allowed" surface or the local-proof remedy is shown for the active server, which then replaces it. The banner SHALL clearly identify the targeted server and indicate that retries are in progress.
-
-#### Scenario: Banner appears after threshold
-- **WHEN** the active WebSocket has been in a non-`OPEN` state for more than 3 seconds
-- **AND** no network denial or local-proof state is known for the active server
-- **THEN** a banner SHALL be rendered above the main UI shell
-- **AND** the banner SHALL contain the text "Disconnected from <host>. Retrying…" where `<host>` is the currently-targeted server
-
-#### Scenario: Network denial replaces the disconnection banner
-- **WHEN** the active WebSocket has been in a non-`OPEN` state for more than 3 seconds
-- **AND** the network-denial probe reports a denial (403 or `networkAccess` health verdict) for the active server
-- **THEN** the "Network not allowed" surface SHALL be shown instead of "Disconnected from <host>. Retrying…" and no "Server offline" indicator SHALL be shown
-
-#### Scenario: Banner hidden when connected
-- **WHEN** the active WebSocket is in the `OPEN` state
-- **THEN** no banner SHALL be visible
-
-#### Scenario: Brief disconnects do not show banner
-- **WHEN** the active WebSocket is in a non-`OPEN` state for less than 3 seconds and then returns to `OPEN`
-- **THEN** the banner SHALL NOT be displayed at any point during the brief disconnect
-
-#### Scenario: Banner does not appear during staging switch
-- **WHEN** a staging WebSocket switch is in progress and the live WebSocket is still `OPEN`
-- **THEN** the banner SHALL NOT be displayed, because no disconnection has occurred
-
 ### Requirement: Switch-server action in banner
 The disconnection banner SHALL provide a visible affordance that lets the user open the server selector dropdown without relying on the header icon.
 
@@ -107,3 +81,25 @@ It SHALL additionally offer a "Request access" action, presented as the surface'
 - **GIVEN** a server with a sign-in method configured (OAuth provider or passkeys), in `network.trustMode: "pair"`
 - **WHEN** an unpaired, signed-out remote browser loads the dashboard and its WebSocket reports `auth_required`
 - **THEN** the redirect to the sign-in page SHALL behave exactly as before this change
+
+### Requirement: Disconnection banner after sustained loss
+The dashboard SHALL display a persistent banner above the main UI shell whenever the active client WebSocket has been in a non-`OPEN` state continuously for more than 3 seconds, unless the "Network not allowed" surface or the local-proof remedy is shown for the active server, which then replaces it. The banner SHALL clearly identify the targeted server and indicate that retries are in progress.
+
+#### Scenario: Banner appears after threshold
+- **WHEN** the active WebSocket has been in a non-`OPEN` state for more than 3 seconds
+- **AND** no network denial or local-proof state is known for the active server
+- **THEN** a banner SHALL be rendered above the main UI shell
+- **AND** the banner SHALL contain the text "Disconnected from <host>. Retrying…" where `<host>` is the currently-targeted server
+
+#### Scenario: Network denial replaces the disconnection banner
+- **WHEN** the active WebSocket has been in a non-`OPEN` state for more than 3 seconds
+- **AND** the network-denial probe reports a denial (403 or `networkAccess` health verdict) for the active server
+- **THEN** the "Network not allowed" surface SHALL be shown instead of "Disconnected from <host>. Retrying…" and no "Server offline" indicator SHALL be shown
+
+#### Scenario: Banner hidden when connected
+- **WHEN** the active WebSocket is in the `OPEN` state
+- **THEN** no banner SHALL be visible
+
+#### Scenario: Brief disconnects do not show banner
+- **WHEN** the active WebSocket is in a non-`OPEN` state for less than 3 seconds and then returns to `OPEN`
+- **THEN** the banner SHALL NOT be displayed at any point during the brief disconnect

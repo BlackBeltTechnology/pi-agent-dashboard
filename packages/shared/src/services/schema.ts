@@ -52,11 +52,12 @@ export const SERVICE_STATES = [
 ] as const;
 export type ServiceState = (typeof SERVICE_STATES)[number];
 
-/** States an `ensure` payload can carry (D9). `idle`/`stopped` never surface. */
+/** States an `ensure` payload can carry (D9). `idle` never surfaces; `stopped` only for a no-start call. */
 export type EnsureState =
   | "healthy"
   | "starting"
   | "blocked"
+  | "stopped"
   | "failed"
   | "unavailable"
   | "not-added"

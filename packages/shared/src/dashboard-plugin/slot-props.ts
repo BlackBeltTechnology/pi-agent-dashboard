@@ -346,6 +346,10 @@ export interface SlotPropsMap {
   "folder-settings-page": { cwd: string };
   /** Headless claims take no props. See change: fix-empty-status-subcard. */
   "shell-headless": Record<string, never>;
+  /** Machine-wide status chip: no session, by design. See change: add-app-bar-status-slot. */
+  "app-bar-status": {
+    pluginContext: AnyPluginContext;
+  };
   // Descriptor-only slots don't have React props (consumed by extension-ui-system)
   "management-modal": Record<string, unknown>;
   "footer-segment": Record<string, unknown>;

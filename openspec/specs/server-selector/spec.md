@@ -47,61 +47,6 @@ Availability probing SHALL run once per dropdown open — not on mount, not on a
 - **WHEN** a browser lists a server whose only route is the on-link `http://192.168.16.77:8000` and activates its "Request access…" menu item
 - **THEN** a new browsing context SHALL open `http://192.168.16.77:8000/pair?request` (followed by a companion fragment only where the server-identity-routes pair action allows one) with no opener reference and no proof request SHALL precede it
 
-### Requirement: Server switching
-Outside the Electron app's local dashboard window (in a browser, or in an Electron window that cannot open server windows), selecting a different server in the dropdown SHALL perform a transactional switch: a staging WebSocket connection is opened to the target while the current ("live") connection remains active, and the switch is committed only after the staging connection reaches the `OPEN` state. If the staging connection fails or times out, the switch is aborted and the live connection is preserved with no state loss.
-
-#### Scenario: Switch to reachable remote server
-- **WHEN** the user selects a reachable remote server from the dropdown
-- **THEN** the dashboard SHALL open a staging WebSocket to the selected server's address while keeping the current WebSocket open
-- **AND** upon the staging WebSocket reaching `OPEN`, the dashboard SHALL close the previous WebSocket, swap in-memory session state, and re-subscribe to sessions from the new server
-- **AND** only after a successful swap SHALL the new server address be persisted to `localStorage`
-
-#### Scenario: Switch back to localhost when reachable
-- **WHEN** the user selects the localhost entry after being connected to a remote server, and localhost is reachable
-- **THEN** the dashboard SHALL perform the same transactional switch and reload session data from localhost
-
-#### Scenario: Switch to unreachable server
-- **WHEN** the user selects a server whose staging WebSocket does not reach `OPEN` within 5 seconds, or is rejected by the server
-- **THEN** the dashboard SHALL close the staging WebSocket and keep the previous connection active
-- **AND** in-memory session state SHALL NOT be cleared
-- **AND** `localStorage` SHALL NOT be updated
-- **AND** a toast SHALL be displayed with the message "Couldn't reach <host>"
-
-#### Scenario: Click during in-flight switch
-- **WHEN** a staging switch is already in progress and the user clicks another entry
-- **THEN** the second click SHALL be ignored until the first staging attempt resolves (success or failure)
-
-#### Scenario: Staging progress indicator
-- **WHEN** a staging switch is in progress
-- **THEN** the clicked dropdown entry SHALL display an inline progress indicator
-- **AND** the overall connection banner SHALL NOT be shown because the live connection is still open
-
-#### Scenario: Selected server becomes unreachable after switch
-- **WHEN** the currently connected server becomes unreachable after a successful switch
-- **THEN** the selector SHALL show a disconnected indicator
-- **AND** the dashboard SHALL attempt reconnection with existing backoff logic
-
-### Requirement: Persist last-used server
-The last-used server address SHALL be persisted in `localStorage` so the dashboard reconnects to it on next launch, but persistence SHALL occur only after a successful `OPEN` of the new connection — never at click time. When the dashboard runs in the Electron app's main window on the local dashboard origin and the app offers the open-server-window capability, the dashboard SHALL NOT reconnect to a saved remote server on load; it SHALL connect to its own origin and SHALL ignore (but not delete) a saved remote address.
-
-#### Scenario: Client persists in localStorage on success
-- **WHEN** a staging WebSocket reaches `OPEN` and the switch is committed
-- **THEN** the server address SHALL be saved in `localStorage` under `pi-dashboard-last-server`
-
-#### Scenario: Client does not persist on failure
-- **WHEN** a staging WebSocket fails to open or times out
-- **THEN** the `localStorage` value SHALL remain unchanged from its previous state
-
-#### Scenario: Client reconnects to last-used server
-- **WHEN** the dashboard loads outside the Electron local window and `localStorage` has a saved server address
-- **THEN** the dashboard SHALL attempt to connect to the saved server first
-- **AND** fall back to localhost discovery if the saved server is unreachable
-
-#### Scenario: Electron local window ignores a saved remote
-- **GIVEN** the Electron main window on `http://localhost:8000` offers the open-server-window capability and `pi-dashboard-last-server` holds `192.168.16.204:8000` from an earlier in-page switch
-- **WHEN** the dashboard loads
-- **THEN** it SHALL connect to `localhost:8000` and the saved `pi-dashboard-last-server` value SHALL be left unchanged
-
 ### Requirement: Server discovery via WebSocket message
 The server SHALL broadcast discovered peer servers to connected browsers as the discovery source of the server list: each peer becomes a route of the identity it advertises (or its own entry when it advertises none) in Settings ▸ Servers and in the header selector.
 
@@ -177,21 +122,72 @@ The trigger SHALL carry `aria-haspopup="menu"` and `aria-expanded`. The dropdown
 
 #### Scenario: Keyboard-only switching
 - **WHEN** the user focuses the trigger, presses Enter, moves to an available server with ArrowDown and presses Enter
-- **THEN** that server becomes active with no pointer input, and focus returns to the trigger
+- **THEN** that server SHALL open with no pointer input: in a new tab in a browser, or in its own window from the Electron main window
+- **AND** the current page SHALL stay connected to its own server
 
 #### Scenario: Escape closes and restores focus
 - **WHEN** the menu is open and the user presses Escape
 - **THEN** the menu closes and the trigger has focus
 
-### Requirement: Electron opens a server window instead of switching in-page
-When the dashboard runs in the Electron app's main window on the local dashboard origin and the app offers the open-server-window capability, selecting an available remote server entry SHALL ask the app to open (or focus) that server's own window — or, when the app holds no usable credential for it, to start pairing with it — passing only the host and port of the entry's best proven route, and SHALL NOT open a staging WebSocket, swap session state, or update the persisted last-used server. The current window SHALL stay on the local dashboard. Selecting the localhost "Local" entry SHALL do nothing beyond closing the dropdown. While the request is in flight the entry SHALL show the inline progress indicator; when the app reports a failure (identity mismatch, unreachable, pairing refused or stopped) the selector SHALL show a toast with the reason in text. Entries that are not available (unreachable, network not allowed, blocked in this browser, name not found, moved, or still checking) SHALL stay non-activatable exactly as in the header requirement and SHALL NOT trigger the request. When the capability is absent, the transactional in-page switch SHALL apply.
+### Requirement: Selecting a remote server opens it in a new tab
+Outside the Electron app's local dashboard window, selecting an available entry other than the current server SHALL open the address of the entry's best proven route (scheme, host and port only) in a new browsing context without an opener, and SHALL close the menu. Selecting the current server SHALL only close the menu. Entries that are not available SHALL stay non-activatable.
+
+#### Scenario: Saved https server from an http page
+- **GIVEN** the dashboard runs in a browser tab on `http://localhost:8000` and the saved server `imac.example.ts.net` has the available route `https`, port 443
+- **WHEN** the user selects it
+- **THEN** `https://imac.example.ts.net` SHALL open in a new tab
+- **AND** the current tab SHALL keep its connection and its sessions
+
+#### Scenario: Plain http server
+- **WHEN** the user selects the available entry with the best route `http`, `192.168.16.204:8000`
+- **THEN** `http://192.168.16.204:8000` SHALL open in a new tab
+
+#### Scenario: Current server
+- **WHEN** the user selects the entry of the server the page is connected to
+- **THEN** the menu SHALL close and no new tab SHALL open
+
+#### Scenario: Current server on a default port
+- **GIVEN** the page is `https://imac.example.ts.net` and that server lists itself with the route `https`, port 443
+- **WHEN** the user opens the menu
+- **THEN** that entry SHALL be marked as the current server
+
+#### Scenario: Unavailable entry
+- **WHEN** the user presses Enter on an entry showing "Unreachable" in a browser tab
+- **THEN** no new tab SHALL open
+
+### Requirement: Opening a remote server leaves the current page alone
+Selecting a remote server SHALL NOT open a WebSocket from the current page to it, swap session state or write a last-used server. The opened address SHALL carry no credential, session id or identity.
+
+#### Scenario: Nothing is sent or stored for the remote
+- **WHEN** the user selects an available remote entry in a browser tab
+- **THEN** the current page SHALL open no WebSocket to that server
+- **AND** `pi-dashboard-last-server` SHALL be left unchanged
+
+### Requirement: The dashboard connects to the server that served it
+On load the dashboard SHALL connect its WebSocket to the origin of the page, in a browser and in Electron. It SHALL ignore a `pi-dashboard-last-server` value saved by an earlier version, and SHALL NOT delete or write it. When the connection is lost, the selector SHALL show a disconnected indicator and the dashboard SHALL reconnect to the same server with the existing backoff.
+
+#### Scenario: Saved remote from an earlier version
+- **GIVEN** `pi-dashboard-last-server` holds `192.168.16.204:8000` and the page is `http://localhost:8000`
+- **WHEN** the dashboard loads
+- **THEN** it SHALL connect to `localhost:8000`
+- **AND** the saved value SHALL be left unchanged
+
+#### Scenario: Page served over https
+- **WHEN** the dashboard loads from `https://imac.example.ts.net`
+- **THEN** it SHALL connect to `wss://imac.example.ts.net/ws`
+
+### Requirement: Electron opens a server window for a remote server
+In the Electron app's main window on the local dashboard origin, when the app offers the open-server-window capability, selecting an available remote entry SHALL ask the app to open (or focus) that server's window, or to start pairing when it holds no usable credential. Only the host and port of the entry's best proven route SHALL be passed. The current window SHALL stay on the local dashboard. Selecting the "Local" entry SHALL only close the menu.
 
 #### Scenario: Selecting a remote opens its window
 - **GIVEN** the dashboard runs in the Electron main window on `http://localhost:8000`
 - **WHEN** the user selects the reachable entry `home-imac` (`192.168.16.204:8000`)
 - **THEN** the app SHALL be asked to open the server window for `192.168.16.204:8000`
-- **AND** no staging WebSocket SHALL be opened and `localStorage` SHALL NOT be updated
+- **AND** no WebSocket to it SHALL be opened and `localStorage` SHALL NOT be updated
 - **AND** the current window SHALL keep showing the local dashboard
+
+### Requirement: Electron server window progress and failure
+While the request to the app is in flight, the entry SHALL show the inline progress indicator. When the app reports a failure (identity mismatch, unreachable, pairing refused or stopped), the selector SHALL show a toast with the reason in text. Entries that are not available (unreachable, network not allowed, blocked in this browser, name not found, moved, or still checking) SHALL NOT trigger the request.
 
 #### Scenario: Failure is reported in text
 - **WHEN** the app reports that `home-imac` answered with a different identity
@@ -207,7 +203,10 @@ When the dashboard runs in the Electron app's main window on the local dashboard
 - **THEN** the app SHALL NOT be asked to open a window
 - **AND** the user SHALL be able to pair it from the entry's pair action (its own menu item) or from "Connect to Remote Dashboard"
 
-#### Scenario: Browser keeps the in-page switch
-- **GIVEN** the dashboard runs in a regular browser tab
-- **WHEN** the user selects a reachable remote entry
-- **THEN** the transactional in-page switch SHALL run
+### Requirement: Fallback without the open-server-window capability
+When an Electron window does not offer the open-server-window capability, selection SHALL follow "Selecting a remote server opens it in a new tab".
+
+#### Scenario: Electron window without the capability
+- **GIVEN** an Electron window that does not offer the open-server-window capability
+- **WHEN** the user selects an available remote entry
+- **THEN** the entry's address SHALL be opened as an external address and the current window SHALL stay on its server

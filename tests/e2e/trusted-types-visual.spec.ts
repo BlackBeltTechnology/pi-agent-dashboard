@@ -28,7 +28,7 @@ test.use({ serviceWorkers: "block", launchOptions: { args: TT_LAUNCH_ARGS } });
 
 const GALLERY = "tt-mermaid-gallery.md";
 const ADOC = "tt-preview.adoc";
-const WASH = /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0?\.08\s*\)/;
+const TINT = /^color-mix\(in srgb, var\(--accent-\w+\) 12%, var\(/;
 
 test.beforeAll(() => {
   seedFile(GALLERY, MERMAID_GALLERY_MD);
@@ -66,7 +66,6 @@ test.describe("Trusted Types visual parity", () => {
     const enforced = await galleryShots(page, "enforce");
     const probe = await readTtProbe(page);
     expect(probe.violations, JSON.stringify(probe.violations)).toEqual([]);
-    expect(probe.defaultHits, "library sinks went through the default policy").toBeGreaterThan(0);
     // The last load really ran under enforcement: meta says so and a raw HTML sink
     // is sanitized by the enforce-mode default policy (report mode passes it through).
     expect(await page.locator('meta[name="pi-trusted-types"]').getAttribute("content")).toBe("enforce");
@@ -77,10 +76,11 @@ test.describe("Trusted Types visual parity", () => {
         return d.innerHTML;
       }),
     ).not.toContain("onerror");
+    // Mermaid 13 uses no HTML sink, so only the write above reaches the default policy.
+    expect((await readTtProbe(page)).defaultHits, "the raw write went through the default policy").toBeGreaterThan(0);
 
-    // Default (un-authored) flowchart node keeps the accent wash under enforcement.
-    const style = await page.locator(".mermaid-diagram-inner").first().locator("g.node rect").first().getAttribute("style");
-    expect(style ?? "").toMatch(WASH);
+    // Default (un-authored) flowchart node keeps the accent tint under enforcement.
+    await expect(page.locator(".mermaid-diagram-inner").first().locator("g.node rect").first()).toHaveAttribute("fill", TINT);
 
     for (let i = 0; i < enforced.length; i++) {
       // Run-to-run variance = the two `off` loads' difference; the enforce load

@@ -1,3 +1,8 @@
+> **Update 2026-12-31.** Dictation and the `composer-toolbar-action` slot moved to `add-dictation-plugin`, which replaces the
+> one-session-per-dictation design here with client-side capture and pluggable engines. That change owns the slot spec. Before
+> this change is implemented, remove its dictation parts (`voice-assistant-dictation-control`, design D5 dictation and D7,
+> tasks 7.1, 8.1, 9c.x, and the matching test-plan rows) and re-run its doubt review. Meetings are unaffected.
+
 ## Why
 
 `set-copilot` (github.com/tatargabor/set-copilot) provides real-time voice dictation and a meeting copilot. Its capture/STT/transcript/knowledge engine is reusable; only the "intelligence" half is Claude-Code-specific (`.claude/skills/*` shelling `set-copilot` CLI subcommands and the Claude Code session reading stdout). pi-dashboard already ships the substitute: `ServerPluginContext.sendToSession(sessionId, text)` pushes text into a running pi session and `ctx.onEvent` streams what it says back. One server-side plugin can own capture + STT + knowledge cross-reference and drive dictation/meeting-copilot for any targeted pi session through those APIs.
@@ -43,7 +48,7 @@
 - `voice-assistant-meeting-archive`: stitched archive, our diarization and speaker naming, audio retention, notes, kb coverage and reindex, prior meetings.
 - `voice-assistant-knowledge-backend`, `voice-assistant-knowledge-browser`, `voice-assistant-config-editor`.
 - Live wall: the wall plugin embeds its app as a folder page `/folder/<cwd>/wall` (folder entry + menu items, content area, via `add-plugin-app-host`); voice-assistant only links to it from the copilot session header and the meeting toast (no core seam of its own; the earlier live-target bridge is dropped).
-- `composer-toolbar-actions`: core `composer-toolbar-action` slot, bounded composer handle, never-displaced placement.
+- `composer-toolbar-actions`: moved to `add-dictation-plugin`.
 - `folder-settings-plugin-sections`: core `folder-settings-section` slot, folder-settings Plugins nav group, per-plugin error isolation.
 
 ### Removed from this change

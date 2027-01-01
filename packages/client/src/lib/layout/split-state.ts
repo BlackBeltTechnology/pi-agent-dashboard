@@ -116,14 +116,15 @@ export function useSplitState(
 ): [SplitState, (patch: Partial<SplitState>) => void] {
   const fallback = useRef<SplitState>({ ...DEFAULT_SPLIT_STATE, mode: defaultMode });
   const [state, setState] = useState<SplitState>(() => loadSplitState(sessionId, fallback.current));
-  const prevSession = useRef(sessionId);
+  // Session switched: load its state DURING render, not in an effect. Child effects run before this
+  // hook's own, so an effect-time load would overwrite what `SplitRouteSync` just opened from the URL.
+  const [loadedFor, setLoadedFor] = useState(sessionId);
+  if (loadedFor !== sessionId) {
+    setLoadedFor(sessionId);
+    setState(loadSplitState(sessionId, fallback.current));
+  }
 
   useEffect(() => {
-    if (prevSession.current !== sessionId) {
-      prevSession.current = sessionId;
-      setState(loadSplitState(sessionId, fallback.current));
-      return;
-    }
     saveSplitState(sessionId, state);
   }, [sessionId, state]);
 

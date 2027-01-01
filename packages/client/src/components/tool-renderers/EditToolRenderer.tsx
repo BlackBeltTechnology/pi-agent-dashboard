@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from "react";
 import { ErrorBoundary } from "../primitives/ErrorBoundary.js";
-import { createTwoFilesPatch } from "diff";
+import { createTwoFilesPatch, OMIT_HEADERS } from "diff";
 import { t as i18nT } from "../../lib/i18n/i18n.js";
 import type { ToolRendererProps } from "./types.js";
 import { OpenFileButton } from "./OpenFileButton.js";
@@ -17,8 +17,19 @@ const RichDiff = lazy(() =>
 // --- Mobile-only diff renderer ---
 
 function HomegrownDiff({ oldText, newText, filePath }: { oldText: string; newText: string; filePath: string }) {
-  const patch = createTwoFilesPatch(filePath, filePath, oldText, newText, "before", "after", { context: 3 });
-  const lines = patch.split("\n");
+  // Own header lines: the library escapes accented and quoted file names in its headers.
+  const hunks = createTwoFilesPatch(filePath, filePath, oldText, newText, "before", "after", {
+    context: 3,
+    headerOptions: OMIT_HEADERS,
+  });
+  const lines = [
+    `Index: ${filePath}`,
+    "=".repeat(67),
+    `--- ${filePath}\tbefore`,
+    `+++ ${filePath}\tafter`,
+    // Equal texts give no hunk, only a newline: keep one blank line, not two.
+    ...(hunks.trim() ? hunks.split("\n") : [""]),
+  ];
 
   return (
     <div className="font-mono text-code leading-relaxed overflow-auto max-h-80">

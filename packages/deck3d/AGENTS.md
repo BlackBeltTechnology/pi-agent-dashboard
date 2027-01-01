@@ -6,7 +6,7 @@ Deterministic Markdown → self-contained 3D presentation engine (`deck3d` CLI +
 |------|---------|
 | `AGENTS.md` | This file — per-file map for the package root. |
 | `README.md` | Install, markdown grammar, CLI commands, authoring server (`serve`), IR/overrides, tune loop, effects, props, tests, build. |
-| `package.json` | Manifest. Name `@blackbelt-technology/pi-dashboard-deck3d`. `pi.skills` → `.pi/skills/deck3d`, bin `deck3d` → `bin/deck3d`. deps three (pinned 0.160.0), mermaid (exact 11.17.2, harvest), opentype.js, ajv, esbuild, playwright. `build` = bundle CLI + harvest + runtime + regenerate IR field reference; `files` ships `src/`+`assets/`+`dist/` and excludes every `__tests__`. `pi.skills` also lists `.pi/skills/deck3d-from-pptx`; deps add `fflate`, `fast-xml-parser`. See change: deck3d-pptx-import. |
+| `package.json` | Manifest. Name `@blackbelt-technology/pi-dashboard-deck3d`. `pi.skills` → `.pi/skills/deck3d`, bin `deck3d` → `bin/deck3d`. deps three (pinned 0.160.0), mermaid (exact 13.0.0, harvest), opentype.js, ajv, esbuild, playwright. `build` = bundle CLI + harvest + runtime + regenerate IR field reference; `files` ships `src/`+`assets/`+`dist/` and excludes every `__tests__`. `pi.skills` also lists `.pi/skills/deck3d-from-pptx`; deps add `fflate`, `fast-xml-parser`. See change: deck3d-pptx-import. |
 | `bin/deck3d` | CLI launcher. Dev (tsx resolvable + `src/cli.ts` present) → `node --import tsx src/cli.ts`; else built `dist/cli.js` via a `node` subprocess (the CLI entry guard needs `argv[1]`); else exit 1 naming `npm run build`. |
 | `tsconfig.json` | Extends `../../tsconfig.base.json`; `rootDir` src → `outDir` dist. |
 | `vitest.config.ts` | Vitest config. Node env, forks pool, **maxWorkers 1** (browser-driving suites share one chromium), `testTimeout` 60 s, `passWithNoTests`. |
@@ -25,7 +25,7 @@ Deterministic Markdown → self-contained 3D presentation engine (`deck3d` CLI +
 ## Learnings carried over from the strategy-lab mockup
 
 - **Hungarian double-acutes.** Every three.js `typeface.json` (helvetiker, droid, gentilis) ships corrupt `ő ű Ő Ű` outlines → earcut streaks and vanishing letters. Only a real TTF through opentype.js renders them. `assets/Poppins-Bold.ttf` is embedded; there is no typeface fallback.
-- **Mermaid id scheme.** v11 renders node groups as `<renderId>-flowchart-<nodeId>-<n>` and edge paths as `<renderId>-L_<from>_<to>_<k>`. Harvest matches on those; the mermaid version is pinned exactly and the harvest fixtures fail if the scheme moves.
+- **Mermaid id scheme.** v13 marks node groups with `data-id="<nodeId>"` and edge groups with `data-id="L_<from>_<to>_<k>"`. Harvest matches those exactly; the mermaid version is pinned exactly and the harvest fixtures fail if the scheme moves.
 - **Hidden-tab loop.** Headless/background tabs stall `requestAnimationFrame`; the runtime falls back to `setTimeout` so build-time snapshots capture a finished frame.
 - **Label treatment.** Extruded small text blooms and becomes unreadable; diagram labels are flat canvas planes filled `P.text` with an 18 % `P.bg` outline, `toneMapped:false`, offset in front of the node surface (`h/2` for round shapes).
 - **Z-fighting / veil.** ONE global `Reflector` floor (not per-slide coplanar floors) with a radial-alpha veil, camera near 0.5, shadow bias/normalBias — all ported from the lab.

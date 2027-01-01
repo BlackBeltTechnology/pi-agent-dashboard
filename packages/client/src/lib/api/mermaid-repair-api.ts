@@ -17,6 +17,9 @@ export class MermaidRepairError extends Error {
   }
 }
 
+/** The route refuses a longer error (413). Mermaid gives the reason first, then quotes the source line. */
+const MAX_ERROR_CHARS = 2000;
+
 export async function repairMermaidWithAi(
   code: string,
   error: string,
@@ -28,7 +31,7 @@ export async function repairMermaidWithAi(
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, error }),
+      body: JSON.stringify({ code, error: error.slice(0, MAX_ERROR_CHARS) }),
       ...(signal ? { signal } : {}),
     });
   } catch (err) {

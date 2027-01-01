@@ -1,25 +1,27 @@
 /**
- * Session-card badge for the browser relay (change: add-browser-relay, task
- * 4.3; reworked by add-browser-editor-pane-tab).
+ * App-bar chip for the browser relay (change: add-browser-relay, task 4.3;
+ * reworked by add-browser-editor-pane-tab; moved off the session cards by
+ * add-app-bar-status-slot, D4).
  *
  * Hidden until ≥1 live instance has ≥1 listed tab. It is a menu button: the
  * menu lists every live relay tab with "Open in pane" (and "Open all in pane"),
- * opening the tab(s) in THIS card's session pane via one navigation
- * (`openPluginTabRoute`, which also selects the session). Activating the badge
+ * opening the tab(s) in the target session's pane via one navigation
+ * (`openPluginTabRoute`, which also selects the session). The target is the
+ * selected session, else the last selected one (`useTargetSession`); the menu
+ * names it, and without one the actions are disabled. Activating the badge
  * never replaces the chat with a browser surface.
  *
  * It only READS the relay store; `BrowserRelayFeed` (a `shell-headless` claim)
- * feeds it. The claim's `shouldRender` (`hasRelayTabsForBadge`) hides the whole
- * STATUS subcard while there are no tabs, using the same `relayTabsOf` primitive
- * as this component's null check. See change: fix-empty-status-subcard.
+ * feeds it.
  *
- * Manifest claim: `{ "slot": "session-card-badge", "component": "BrowserRelayBadge" }`.
+ * Manifest claim: `{ "slot": "app-bar-status", "component": "BrowserRelayBadge" }`.
  */
-import { openPluginTabRoute, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
-import type { DashboardSession } from "@blackbelt-technology/pi-dashboard-shared/types.js";
+import { AppBarChip, openPluginTabRoute, useT } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { mdiWeb } from "@mdi/js";
 import type React from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { useTargetSession } from "./last-session.js";
 import { relayTabsOf, useRelayStatus } from "./relay-store.js";
 import { browserTabPath } from "./tab-path.js";
 
@@ -30,10 +32,11 @@ const DOT: Record<string, string> = {
   "client-screencast-active": "bg-blue-500",
 };
 
-export function BrowserRelayBadge({ session }: { session: DashboardSession }): React.ReactElement | null {
+export function BrowserRelayBadge(): React.ReactElement | null {
   const t = useT();
   const [, navigate] = useLocation();
   const status = useRelayStatus();
+  const target = useTargetSession();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -50,8 +53,8 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
     if (refocus) triggerRef.current?.focus();
   }, []);
 
-  // The menu is `position: fixed` below the badge; a card near the bottom of the
-  // viewport would put it off-screen (and unreachable). Flip it above the badge
+  // The menu is `position: fixed` below the badge; with little room below it
+  // would be off-screen (and unreachable). Flip it above the badge
   // once its height is known. Terminates: after the flip it fits (or clamps to 4).
   useLayoutEffect(() => {
     const menu = menuRef.current;
@@ -63,10 +66,10 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
     if (top !== pos.top) setPos({ ...pos, top });
   }, [open, pos]);
 
-  // Focus the first item on open; close on outside press.
+  // Focus the first enabled item on open (the menu itself when all are disabled); close on outside press.
   useEffect(() => {
     if (!open) return;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    (menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]:enabled') ?? menuRef.current)?.focus();
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) setOpen(false);
@@ -78,8 +81,7 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
   if (tabs.length === 0) return null;
   const countLabel = t("relayBadge", { n: tabs.length }, `${tabs.length} browser tabs`);
 
-  const toggle = (e: React.SyntheticEvent) => {
-    e.stopPropagation(); // do not also select the enclosing session card
+  const toggle = () => {
     if (!open) {
       const r = triggerRef.current?.getBoundingClientRect();
       setPos(r ? { top: r.bottom + 4, left: Math.max(4, Math.min(r.left, window.innerWidth - 248)) } : null);
@@ -88,13 +90,13 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
   };
 
   const openPaths = (paths: string[]) => {
-    openPluginTabRoute(navigate, session.id, paths);
+    if (!target) return;
+    openPluginTabRoute(navigate, target.id, paths);
     close(false);
   };
 
   const onMenuKeyDown = (e: React.KeyboardEvent) => {
-    e.stopPropagation();
-    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:enabled') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") items[(i + 1) % items.length]?.focus();
     else if (e.key === "ArrowUp") items[(i - 1 + items.length) % items.length]?.focus();
@@ -107,38 +109,36 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
     e.preventDefault();
   };
 
-  const item = "block w-full text-left text-xs px-2 py-1.5 hover:bg-[var(--bg-secondary)] focus:bg-[var(--bg-secondary)] focus:outline-none";
+  const item = "block w-full text-left text-xs px-2 py-1.5 hover:bg-[var(--bg-secondary)] focus:bg-[var(--bg-secondary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
-    <span className="relative inline-block">
-      <button
+    <span className="relative inline-flex">
+      <AppBarChip
         ref={triggerRef}
-        type="button"
-        data-testid="browser-relay-badge"
+        testId="browser-relay-badge"
+        icon={mdiWeb}
+        count={tabs.length}
+        label={`${countLabel} — ${t("badgeMenu", undefined, "Open browser tabs in the pane")}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        // Accessible name keeps the visible label (WCAG 2.5.3) plus the action.
-        aria-label={`${countLabel} — ${t("badgeMenu", undefined, "Open browser tabs in the pane")}`}
         onClick={toggle}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) toggle(e);
-          else if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+          if (e.key !== "ArrowDown" || open) return;
+          e.preventDefault();
+          toggle();
         }}
-        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-[var(--accent-soft)] text-[var(--accent-text)]"
-      >
-        {countLabel}
-      </button>
+      />
       {open && (
         <div
           ref={menuRef}
           id={menuId}
           role="menu"
+          tabIndex={-1}
           data-testid="browser-relay-menu"
           aria-label={t("badgeMenu", undefined, "Open browser tabs in the pane")}
           style={pos ? { position: "fixed", top: pos.top, left: pos.left, width: 240 } : undefined}
-          className="z-50 rounded border border-[var(--border-secondary)] bg-[var(--bg-primary)] py-1 shadow-lg"
-          onClick={(e) => e.stopPropagation()}
+          className="z-popover rounded border border-[var(--border-secondary)] bg-[var(--bg-primary)] py-1 shadow-lg"
           onKeyDown={onMenuKeyDown}
         >
           {tabs.map(({ instanceId, tab, path }) => (
@@ -147,6 +147,7 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
               type="button"
               role="menuitem"
               data-testid={`browser-relay-open-${instanceId}-${tab.tabId}`}
+              disabled={!target}
               className={`${item} flex items-center gap-1.5`}
               onClick={() => openPaths([path])}
             >
@@ -159,11 +160,20 @@ export function BrowserRelayBadge({ session }: { session: DashboardSession }): R
             type="button"
             role="menuitem"
             data-testid="browser-relay-open-all"
+            disabled={!target}
             className={`${item} border-t border-[var(--border-secondary)]`}
             onClick={() => openPaths(tabs.map((x) => x.path))}
           >
             {t("openAllInPane", undefined, "Open all in pane")}
           </button>
+          <p
+            data-testid="browser-relay-target"
+            className="border-t border-[var(--border-secondary)] px-2 py-1.5 text-xs text-[var(--text-secondary)]"
+          >
+            {target
+              ? t("badgeTarget", { name: target.name }, `Opens in “${target.name}”`)
+              : t("badgeNoTarget", undefined, "Open a session first to open tabs in its pane.")}
+          </p>
         </div>
       )}
     </span>

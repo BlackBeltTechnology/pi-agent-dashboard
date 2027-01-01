@@ -2,12 +2,12 @@
 
 import { useSettingsDraftSource } from "@blackbelt-technology/dashboard-plugin-runtime";
 import { useDeclaredToolCallCategories } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { DISPLAY_PRESETS, type DisplayPrefs, mergeCustomEventGroupPrefs, normalizeNotifyMinLevel } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
+import { DISPLAY_PRESETS, type DisplayPrefs, mergeCustomEventGroupPrefs, normalizeNotifyMinLevel, type ToolGroupMode, toolGroupMode, toolGroupModePrefs } from "@blackbelt-technology/pi-dashboard-shared/display-prefs.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { t as i18nT, useI18n } from "../../lib/i18n/i18n.js";
 import { useCustomEventGroups } from "../../lib/state/custom-event-groups.js";
 import { useDisplayPrefsContext } from "../../lib/state/DisplayPrefsContext.js";
-import { Advanced, BTN, CONTROL, NumberInput, Row, Section, Switch } from "./kit/index.js";
+import { Advanced, BTN, CONTROL, NumberInput, Row, Section, Segmented, Switch } from "./kit/index.js";
 
 
 /**
@@ -143,8 +143,22 @@ export function DisplayPrefsSection({ files }: { files?: ReactNode } = {}) {
       </Section>
 
       <Section title={t("settings.chatDisplayToolCalls", undefined, "Tool calls")}>
-        {sw("groups-folded", t("settings.chatStartFolded", undefined, "Start tool groups folded"), "toolGroupDefaultCollapsed", i18nT("settings.hint.toolGroupsCollapsed", undefined, "Consecutive tool calls open folded; click to unfold."), prefs.toolGroupDefaultCollapsed, (v) => patch({ toolGroupDefaultCollapsed: v }))}
+        {/* One choice for two stored booleans that contradict each other. See change: keep-last-tool-call-open (D1). */}
+        <Row label={t("settings.toolGroups", undefined, "Tool groups")} testId="chat-tool-groups" keyName="toolGroupDefaultCollapsed, keepLastToolGroupOpen" def={t("settings.toolGroups.auto", undefined, "Auto")}
+          help={i18nT("settings.hint.toolGroups", undefined, "Auto opens a group while it runs and folds it when it is done. Keep last holds the newest group open until the next one starts or the turn ends. Folded never opens a group by itself.")}>
+          <Segmented
+            label={t("settings.toolGroups", undefined, "Tool groups")}
+            value={toolGroupMode(prefs)}
+            onChange={(v) => patch(toolGroupModePrefs(v as ToolGroupMode))}
+            options={[
+              { value: "auto", label: t("settings.toolGroups.auto", undefined, "Auto") },
+              { value: "keep", label: t("settings.toolGroups.keep", undefined, "Keep last open") },
+              { value: "folded", label: t("settings.toolGroups.folded", undefined, "Folded") },
+            ]}
+          />
+        </Row>
         {sw("results", t("settings.chatToolReturned", undefined, "Show what a tool returned"), "toolResults", i18nT("settings.hint.toolResultBodies", undefined, "The result, not just that the tool ran."), prefs.toolResults, (v) => patch({ toolResults: v }))}
+        {sw("open-last", t("settings.openLastToolCall", undefined, "Open the last call's output"), "openLastToolCall", i18nT("settings.hint.openLastToolCall", undefined, "In any open group, the newest finished call shows its output."), prefs.openLastToolCall, (v) => patch({ openLastToolCall: v }), { disabled: !prefs.toolResults })}
         <Row label={t("settings.chatShowTheseTools", undefined, "Show these tools")} testId="chat-tools" keyName="toolCalls" help={i18nT("settings.chatToolsHelp", undefined, "Other = every remaining tool, including MCP tools. Agent = new subagent sessions.")}>
           <div role="group" aria-label={t("settings.chatShowTheseTools", undefined, "Show these tools")} className="inline-flex flex-wrap gap-0.5 rounded-md border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] p-0.5">
             {toolChips.map((c) => (

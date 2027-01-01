@@ -139,9 +139,9 @@ async function recordStill(page: Page, req: { target: string; crop?: Loc }): Pro
   }
 }
 
-/** Stub the target's requests (`ShotTarget.still.mock`), `$now` tokens resolved to the fixture clock. */
+/** Stub the target's requests (`ShotTarget.mock` / `still.mock`), `$now` tokens resolved to the fixture clock. */
 async function installMocks(page: Page, target: ShotTarget, anchor: number): Promise<void> {
-  for (const m of resolveMocks(target.still?.mock ?? [], anchor)) {
+  for (const m of resolveMocks(target.mock ?? target.still?.mock ?? [], anchor)) {
     await page.route(m.url, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(m.json) }));
   }
 }
@@ -256,7 +256,7 @@ test("record this boot's registry targets", async () => {
   const rows: Row[] = [];
   const targets: FrameManifest["targets"] = {};
   trace("launching chromium");
-  const browser: Browser = await chromium.launch({ headless: true });
+  const browser: Browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL }); // unset = the bundled Chromium
   try {
     for (const bt of boot.targets) {
       const target = boot.set === "welcome" ? WELCOME_SHOTS.find((t) => t.name === bt.name) : findTarget(bt.name);

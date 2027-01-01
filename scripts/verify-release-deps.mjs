@@ -50,7 +50,7 @@ const RULES = [
     evidence:
       "change: strip-only-native-ts-loader (D4, tier 3) — the native loader strips " +
       "types with the bundled amaro on EOL Node 23.0-23.1 (no stripTypeScriptTypes). " +
-      "It is loaded only there, so a later 'unused 7.6 MB dependency' cleanup would " +
+      "It is loaded only there, so a later 'unused 1.4 MB dependency' cleanup would " +
       "silently break those lines.",
   },
   {
@@ -115,17 +115,15 @@ const RULES = [
     dep: "@fission-ai/openspec",
     kind: "dependencies",
     evidence:
-      "provision-openspec-cli-in-sessions task 1.4 — floor tracks the version " +
-      "that generated the openspec-* skills (`generatedBy` stamp). npm hoists " +
-      "the server + extension ranges to one installed copy the session shim " +
-      "resolves. Pinned EXACT (not ^1.14.3): the vendored .pi/skills/openspec-* " +
-      "carry the `generatedBy` of the installed CLI, so the CLI and " +
-      "the skills must move together — a caret let a routine install drift the " +
-      "CLI out from under them unreviewed. Floor raised 1.11.0 → 1.14.3 " +
-      "(refresh-electron-bundled-components): the 1.12–1.14.3 CLI JSON output " +
-      "changed only additively (`requires` edges on `status --json` in 1.12), so " +
-      "openspec-poller.ts (`status --change <name> --json`) stays compatible.",
-    minVersion: "1.14.3",
+      "provision-openspec-cli-in-sessions task 1.4 — npm hoists the server + " +
+      "extension ranges to one installed copy the session shim resolves. Pinned " +
+      "EXACT (no caret): the CLI writes the openspec-* skills and decides where " +
+      "they land, so a routine install must not move it unreviewed. " +
+      "Floor raised 1.14.3 → 2.5.0 (upgrade-openspec-cli-2): 1.x pins cross-spawn " +
+      "7.0.6 exactly (critical advisory) and 2.5.0 is the first release whose " +
+      "`skills` dependency uses tar 8. `list` and `status --all` JSON is " +
+      "identical; generated skills move to .agents/skills/.",
+    minVersion: "2.5.0",
   },
   {
     pkgPath: "packages/extension/package.json",
@@ -135,8 +133,8 @@ const RULES = [
       "provision-openspec-cli-in-sessions task 1.4 — the bridge shim " +
       "(openspec-cli-shim.ts) require.resolves this dep, so it must travel with " +
       "the published extension into generic projects (no dashboard copy hoisted " +
-      "there). Floor tracks the single-source version 1.14.3.",
-    minVersion: "1.14.3",
+      "there). Floor tracks the single-source version 2.5.0.",
+    minVersion: "2.5.0",
   },
   {
     pkgPath: "packages/server/package.json",
@@ -337,6 +335,7 @@ function piRangeSurfaces(manifests) {
  * `[]` when conforming.
  * See change: update-pi-core-1-0-adopt-apis (test-plan #E2, #E3).
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat walk over manifests and fields; each branch is one offending range shape.
 export function checkPiRangeShapes(manifests, floor) {
   const failures = [];
   for (const { path: rel, pkg } of manifests ?? []) {
@@ -477,6 +476,7 @@ export function checkOpenspecFloorConsistency(serverPkg, extensionPkg) {
  * of mutating tracked files or spawning the CLI.
  * See change: fix-pi-install-node26-and-omit-dev-build (task 4.7).
  */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat rule walk; each branch is one failure kind.
 export function collectFailures({ repoRoot = REPO_ROOT } = {}) {
   const failures = [];
 
@@ -490,7 +490,7 @@ export function collectFailures({ repoRoot = REPO_ROOT } = {}) {
     continue;
   }
   const bucket = pkg[rule.kind];
-  if (!bucket || !bucket[rule.dep]) {
+  if (!bucket?.[rule.dep]) {
     failures.push(
       `Missing: ${rule.pkgPath} → ${rule.kind}.${rule.dep}\n  Why: ${rule.evidence}`,
     );
@@ -570,7 +570,7 @@ function main() {
     console.error("verify-release-deps.mjs: pre-release dependency gate FAILED");
     console.error("");
     for (const f of failures) {
-      console.error("  ✗ " + f.replace(/\n/g, "\n    "));
+      console.error(`  ✗ ${f.replace(/\n/g, "\n    ")}`);
       console.error("");
     }
     console.error(

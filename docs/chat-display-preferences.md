@@ -63,12 +63,51 @@ See change: configurable-chat-display, fix-first-launch-display-modal-stuck-on-m
   - `Object.hasOwn(FLOOR_RANK, value)` guards floor recognition.
   - Degrade prevents NaN comparison hiding `error`.
 - Control: Settings ▸ General ▸ Chat display (`SelectField`).
-- Control: per-session ⚙ View popover (`ChatViewMenu`, first non-boolean row).
+- Control: per-session ⚙ View popover (`ChatViewMenu`), radiogroup picker with stops labelled All / Outcomes / Problems / Failures.
 - `NotifyRenderer` renders through the shared `InlineMessage` primitive.
 - Colour from `--severity-*` tokens.
 - Four `text-{blue,green,yellow,red}-400` literals gone.
 - Level survives without colour: accent bar + per-level icon + level word.
 - `InlineMessage.Severity` gained `"success"`.
+
+## Group fold mode
+
+See change: keep-last-tool-call-open.
+
+- Two booleans: `toolGroupDefaultCollapsed` + `keepLastToolGroupOpen` = one three-way choice.
+- `toolGroupMode(prefs)` in `packages/shared/src/display-prefs.ts` → `folded` (first true, wins) / `keep` (second true) / `auto`.
+- `toolGroupModePrefs(mode)` writes BOTH booleans.
+- New `openLastToolCall`: newest finished direct row of an expanded group shows output.
+- `openLastToolCall` skips running/elided rows, `ask_user`, and nested ×N.
+- `openLastToolCall` has no effect while `toolResults` off.
+- Both new fields default `false` in all presets.
+- Legacy files backfill `false` in `backfillDisplayPrefs`.
+- Held group derived each render by `heldToolGroupId` in `packages/client/src/lib/chat/held-tool-group.ts`.
+- Held when all hold:
+  - mode `keep`.
+  - `state.status === "streaming"`.
+  - Session not ended.
+  - Newest row with visible non-`ask_user` call.
+  - Call `runId` matches `state.runId`.
+  - No later `user` row.
+- `runId` = timestamp of real `agent_start`. Synthetic start keeps it.
+- Unknown runId → only `user` rows separate turns.
+- Never opens on mobile or above 8 visible members.
+- Manual folds and row toggles kept in memory per session (`toolOpenMemoryMap` in `ChatView.tsx`). Fold scoped to run.
+- `ToolBurstGroup` / `CollapsedToolGroup` resolve prefs with `toolContext.sessionId`.
+- View overrides (tool types, folded) reach grouped calls.
+
+## View menu
+
+- Seven sections: Messages, Reasoning, Tool groups, Tool types, Extensions, Notifications, Layout.
+- `Toggle` = native checkbox cell in 3-column grid.
+- `Picker` = `Segmented fill`.
+- Heading `?` = `HelpTip fill`.
+- Footer count treats tool-group mode as one change.
+- Dependents disabled, stored value kept:
+  - Outside: while Files off.
+  - Keep open, Full height: while Show off.
+  - Open last: while Results off.
 
 ## Migration
 
@@ -109,7 +148,8 @@ After first PATCH, modal never re-opens (global now defined).
 - `packages/server/src/preferences-store.ts` — `getDisplayPrefs` / `setDisplayPrefs`.
 - `packages/server/src/meta-persistence.ts` — `setDisplayPrefsOverride`.
 - `packages/client/src/lib/DisplayPrefsContext.tsx` + `hooks/useDisplayPrefs.ts` — client read path.
-- `packages/client/src/components/chat/ChatViewMenu.tsx` — per-session toolbar popover; hosts `notifyMinLevel` row.
+- `packages/client/src/components/chat/ChatViewMenu.tsx` — per-session toolbar popover; hosts View menu sections and `notifyMinLevel` picker.
+- `packages/client/src/lib/chat/held-tool-group.ts` — `heldToolGroupId`; keep-mode held group derivation.
 - `packages/client/src/components/FirstLaunchDisplayModal.tsx` — onboarding preset picker.
 - `packages/client/src/components/chat/ChatView.tsx` — both `isNotifyRowVisible` gate sites (filter + render branch).
 - `packages/client/src/components/interactive-renderers/NotifyRenderer.tsx` + `primitives/InlineMessage.tsx` — notify row presentation; `Severity` includes `"success"`.

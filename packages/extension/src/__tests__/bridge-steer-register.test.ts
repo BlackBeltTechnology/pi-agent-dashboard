@@ -78,7 +78,7 @@ describe("E24: every register re-announces the bridge's queues", () => {
 
   it("reconnect: queue_update follows sendStateSync (the re-register)", () => {
     const reconnect = region(readBridgeSource("bridge.ts"), "onReconnect: safe(() => {", "refreshUiModules(");
-    expect(reconnect).toMatch(/sendStateSync\(\{\s*liveTailOpen\s*\}\);[\s\S]*emitQueueUpdate\(\);/);
+    expect(reconnect).toMatch(/sendStateSync\(\{\s*liveTailOpen\b[^}]*\}\);[\s\S]*emitQueueUpdate\(\);/);
   });
 
   it("emitQueueUpdate sends current buffers unconditionally (empty included)", () => {

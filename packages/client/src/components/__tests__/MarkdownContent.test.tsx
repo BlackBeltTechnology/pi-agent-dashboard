@@ -1268,7 +1268,8 @@ describe("MarkdownContent — untrusted content sanitization", () => {
       expect(container.querySelector(sel), sel).not.toBeNull();
     }
     expect(container.textContent).toMatch(/const a = 1/);
-    expect(container.textContent).toMatch(/graph TD|diagram/i);
+    // Mermaid renders in jsdom since 13, so the diagram itself can be checked.
+    await waitFor(() => expect(container.querySelector(".mermaid-diagram svg")?.textContent).toBe("AB"));
     expect(screen.getByText("l1").closest("a")?.getAttribute("href")).toBe("http://localhost:8000/x");
     expect(screen.getByText("l2").closest("a")?.getAttribute("href")).toBe("./a.md");
     expect(screen.getByText("l3").closest("a")?.getAttribute("href")).toBe("#top");

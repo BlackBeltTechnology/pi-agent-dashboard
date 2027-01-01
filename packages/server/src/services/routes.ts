@@ -10,7 +10,7 @@
  *   POST   /api/services/prune                { dryRun: true } | { dryRun: false, ids }
  *   POST   /api/services                      add { offer | definition, dryRun?, update? }
  *   DELETE /api/services/:id?purgeData=true   remove
- *   POST   /api/services/:id/ensure           { holder? } → ensure payload (+ lease)
+ *   POST   /api/services/:id/ensure           { holder?, noStart? } → ensure payload (+ lease)
  *   POST   /api/services/:id/heartbeat        { leaseId } → 404 lease-unknown
  *   POST   /api/services/:id/release          { leaseId } → 404 lease-unknown
  *   POST   /api/services/:id/{start,stop,retry,pin,unpin,prefetch}
@@ -103,7 +103,7 @@ export function registerServiceRoutes(fastify: FastifyInstance, deps: ServiceRou
 
   fastify.post("/api/services/:id/ensure", write, wrap((req) => {
     const holder = typeof req.body?.holder === "string" ? req.body.holder.slice(0, 200) : undefined;
-    return manager.ensure(req.params.id, { holder });
+    return manager.ensure(req.params.id, { holder, noStart: req.body?.noStart === true });
   }));
 
   for (const verb of ["heartbeat", "release"] as const) {

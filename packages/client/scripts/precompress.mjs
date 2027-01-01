@@ -13,8 +13,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.resolve(__dirname, "..", "dist");
@@ -22,7 +22,7 @@ const assetsDir = path.join(distDir, "assets");
 
 // Extensions worth compressing. Binary formats (png/webp/woff2) already have
 // effective compression; gzipping again saves little and wastes disk.
-const COMPRESSIBLE_EXT = new Set([".js", ".css", ".html", ".svg", ".json", ".map", ".txt"]);
+const COMPRESSIBLE_EXT = new Set([".js", ".mjs", ".css", ".html", ".svg", ".json", ".map", ".txt", ".wasm"]);
 // Skip files below this threshold — gzip overhead often outweighs savings.
 const MIN_SIZE_BYTES = 1024;
 
@@ -30,7 +30,7 @@ function gzipFile(filePath) {
   const buf = fs.readFileSync(filePath);
   if (buf.length < MIN_SIZE_BYTES) return null;
   const gz = zlib.gzipSync(buf, { level: zlib.constants.Z_BEST_COMPRESSION });
-  fs.writeFileSync(filePath + ".gz", gz);
+  fs.writeFileSync(`${filePath}.gz`, gz);
   return { original: buf.length, gzipped: gz.length };
 }
 
@@ -46,9 +46,9 @@ function walk(dir) {
 }
 
 function format(bytes) {
-  if (bytes > 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + " MB";
-  if (bytes > 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return bytes + " B";
+  if (bytes > 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  if (bytes > 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
 }
 
 const files = [...walk(assetsDir), ...walk(distDir).filter(f => f.endsWith("index.html"))];

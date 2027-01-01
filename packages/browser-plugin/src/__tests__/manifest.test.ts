@@ -44,17 +44,16 @@ describe("browser-plugin manifest (E31)", () => {
     expect(v.defaultEnabled).toBe(false);
   });
 
-  it("declares settings-section + session-card-badge + shell-headless + editor-pane-tab claims that resolve to exported components (and no content-view)", async () => {
+  it("declares settings-section + app-bar-status + shell-headless + editor-pane-tab claims that resolve to exported components (and no content-view)", async () => {
     const v = validateManifest(manifest, "browser");
     expect(v.claims.map((c) => c.slot).sort()).toEqual([
+      "app-bar-status",
       "editor-pane-tab",
-      "session-card-badge",
       "settings-section",
       "shell-headless",
     ]);
-    // fix-empty-status-subcard: the badge is gated; the feed claim is not.
-    expect(v.claims.find((c) => c.slot === "session-card-badge")?.shouldRender).toBe("hasRelayTabsForBadge");
-    expect(typeof (clientEntry as Record<string, unknown>).hasRelayTabsForBadge).toBe("function");
+    // add-app-bar-status-slot: one machine-wide chip, never gated, never on a card.
+    expect(v.claims.find((c) => c.slot === "app-bar-status")).toMatchObject({ component: "BrowserRelayBadge" });
     const headless = v.claims.find((c) => c.slot === "shell-headless");
     expect(headless).toMatchObject({ component: "BrowserRelayFeed" });
     expect(headless?.shouldRender).toBeUndefined();

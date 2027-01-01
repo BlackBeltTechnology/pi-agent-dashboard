@@ -143,7 +143,7 @@ Server CLI + bridge read `~/.pi/dashboard/config.json` via `src/shared/config.ts
 - Bridge Discovery — bridge uses mDNS chain. `isDashboardRunning(port)` replaces `isPortOpen`.
 - Known Servers — `knownServers: KnownServer[]` in config. `{host,port,label?,addedAt}`.
 - Server Selector UI — header dropdown: known servers + localhost.
-- Transactional Server Switching — `performServerSwitch` two-phase: stage 2nd WS (5s), verify, then swap.
+- Browser Server Selection — `ServerSelector` opens `routeBaseUrl(entry.best)` in new tab via `openExternalUrl`; own origin only (`getInitialWsUrl`). See change: `open-remote-server-in-new-tab`.
 - Connection Status Banner — `ConnectionStatusBanner.tsx` above `<MobileShell>`.
 - Server Management (Settings) — Known Servers + Network Discovery (`POST /api/discover-servers`).
 

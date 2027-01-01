@@ -5,3 +5,5 @@ Command routing: `!`/`!!` bash, `/compact`, slash commands. → see `command-han
 Routing step 8b: `/btw` / `/btw:<sub>` send_prompt text (raw, single- or multi-line, before `parseSendPrompt`, extension dispatch and steer/follow-up buffering) → `options.btw.handlePrompt` via `routeBtwPrompt`; team-confined, image, unknown-subcommand and bare `/btw` answer with `command_feedback` and make no model request. See change: add-btw-side-thread.
 
 `ReloadOutcome` `ok:false` arm gains `busy?: true`; `RELOAD_BUSY_REASON`. `/reload` busy refusal emits `command_feedback {status:"error", message, busy:true}` so the server re-queues. See change: fix-reload-during-run.
+
+`/compact`: `started`, then `completed` / `error` from pi's `onComplete` / `onError` (`ctx.compact()` returns at once and never throws the outcome). Issue #1463.

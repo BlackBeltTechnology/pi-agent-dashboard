@@ -4,7 +4,7 @@
  * Extracted from `App.tsx` (where the same block was duplicated behind the
  * header and mobile `onRefresh` props) so the ORDERING guarantee — durable
  * invalidation BEFORE the in-memory reset — is unit-testable without mounting
- * the whole app. Same pattern as `lib/api/server-switch.ts`.
+ * the whole app.
  *
  * Why the durable delete goes first: a surviving cache entry is not inert, it is
  * AUTHORITATIVE. `rehydrateSession` returns the entry's `maxSeq` as the subscribe

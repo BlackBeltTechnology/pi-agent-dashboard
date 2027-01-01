@@ -8,7 +8,7 @@
     }
   ],
   "worktreeInit": {
-    "gate": "test ! -e node_modules/.modules.yaml || test ! -d .pi/skills/openspec-explore || test ! -f .pi/dashboard/kb/index.db",
+    "gate": "test ! -e node_modules/.modules.yaml || { test ! -d .pi/skills/openspec-explore && test ! -d .agents/skills/openspec-explore; } || test ! -f .pi/dashboard/kb/index.db",
     "run": {
       "type": "script",
       "command": "command -v corepack >/dev/null 2>&1 && corepack enable; pnpm install && pnpm exec openspec init --tools pi --force && pnpm --filter @blackbelt-technology/pi-dashboard-kb run build && NODE_OPTIONS=--experimental-sqlite node packages/kb/bin/kb.mjs index"

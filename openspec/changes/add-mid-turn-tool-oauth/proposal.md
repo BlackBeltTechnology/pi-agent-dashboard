@@ -1,110 +1,48 @@
-# Add mid-turn tool OAuth in ChatView (courier + owner)
+# Sign command-line tools in from chat
 
-> **Status: EXPLORATION DRAFT.** Captures a thinking-mode exploration, not a committed
-> change. `tasks.md` and `specs/` deltas are intentionally deferred until this graduates
-> from exploration. Feeds `add-connector-layer` (Phase 2 OAuth) and resolves the open auth
-> question in `add-cloud-sync-connector`.
+> Re-scoped 2027-01-01, twice: first from "every OAuth tool plus a dashboard-owned mode" to `gh` only, then, after a scan of the session logs, to the tools agents really had to sign in. See design.md.
 
 ## Why
 
-Some tools an agent invokes mid-turn need an interactive OAuth consent — the canonical case
-is `rclone` connecting to Google Drive. Today there is no way for that consent ceremony to
-happen *inside ChatView*: the tool runs headless under pi, tries (and fails, or pops up
-unbidden) to open a browser, and blocks. The user asked whether the dashboard can spawn a
-small listener to catch the OAuth code in realtime — the same shape the LLM-provider login
-already uses.
-
-The investigation found the dashboard already ships ~90% of the machinery. The gap is small
-and well-bounded, and the ergonomics for cloud providers are *better* than the obvious
-"dashboard owns a Google OAuth app" path, because tools like rclone already own a registered
-OAuth client.
-
-## Scope decisions (from the exploration)
-
-Three answers fixed the shape:
-
-1. **Persist the credential on the local machine.** Auth is a one-time ceremony; remote use
-   afterward just reads the persisted config. This removes the tunnel /
-   registered-redirect-URI problem for the **loopback** challenge kind (rclone, gcloud
-   default) — which is then *local-only*. **Device-code** and **OOB paste-back** kinds (gh,
-   aws sso, gcloud `--no-browser`) have no loopback and authenticate fine from a **remote**
-   ChatView. Topology is a per-kind property, not a blanket rule (see design.md).
-2. **General tool mechanism**, adapted per cloud provider — not an rclone one-off.
-3. **Keep the tool's own credential when the external tool has its own auth mechanics.**
-   The dashboard is a courier, not the credential owner, whenever the tool (rclone) manages
-   its own config + its own loopback listener.
+Agents use `gh`, `gcloud`, `npm`, `rclone` and `wrangler`. When one is not signed in, the agent's shell has no terminal, and a user on a phone or another computer cannot type on the host. The session logs show the workarounds: logins left running in the background, links fished out of log files, and a login that hung until it timed out after 300 seconds. All of them can be finished from a browser anywhere, if the chat shows the right step.
 
 ## What Changes
 
-Introduce a **two-mode** mid-turn tool-OAuth capability, split on *credential ownership*:
-
-- **Courier mode** (tool owns its OAuth app + config → rclone, gh, gcloud, aws sso, …). The
-  dashboard launches the tool in its most-structured headless auth mode, detects the
-  **challenge kind** (loopback `url` / `device` code / OOB `paste`), surfaces the matching
-  ChatView card, opens the system browser (loopback) or shows the code/URL (device/paste),
-  and lets the tool's *own* listener/poll catch completion and write its *own* config. The
-  dashboard never sees the token. This is a thin **wrapper**, not a broker. Detection is
-  per-tool adapters (rclone structured; gh/gcloud/aws prose).
-- **Owner mode** (generic HTTP connector, no such tool). The dashboard runs the full
-  loopback flow it already runs for LLM providers (`startCallbackServer` → exchange →
-  persist to `connector-auth.json` → refresh → inject at call time). This is the reusable
-  substrate `add-connector-layer` Phase 2 already needs.
-
-The two share only the ChatView card (`ask_user`/`PromptBus`) and the `openBrowser` +
-remote-access-gating primitives. They do **not** share a credential model. An earlier idea
-to unify both under one adapter interface was rejected during the trace as over-engineering.
+- **New agent tool `cli_sign_in`:** the agent names one of the supported tools. Its own login runs on the computer where the session runs, and the agent waits for the result and continues in the same turn.
+- **Supported tools:** `gh` (sign in, and add access such as `workflow`), `gcloud` (account, and application default credentials), `npm login`, `rclone`, `wrangler`.
+- **One chat card, four kinds of step**, depending on the tool:
+  - *code:* copy a code and open the page (`gh`);
+  - *link:* open the page and approve (`npm`);
+  - *pasted code:* bring back the code the page shows (`gcloud`);
+  - *pasted address:* bring back the address of the last page (`rclone`, `wrangler`). Not needed when the browser runs on the session's computer.
+- The card works from local and remote browsers, opens nothing by itself, and ends as one line with the result.
+- **Each tool keeps its own login.** The dashboard never stores or logs a token, a code or a pasted address.
+- NON-GOALS: approving a single `npm publish` (npm needs a real terminal for it; its own later change; see design.md, Follow-up); tools that take a typed token or password (`hf`, `zrok`, `docker login`); any login the agent writes itself; `aws`, `az` and others that never appeared in the logs; creating an rclone Google client; the accounts page of `add-gcloud-accounts`; a dashboard-owned credential store.
+- Mockup: openspec/changes/add-mid-turn-tool-oauth/mockups/2027-01-01-cli-sign-in-card (in this change)
 
 ## Capabilities
 
-### Added Capabilities
+### New Capabilities
+- `cli-chat-sign-in`: an agent can ask the user to sign a supported command-line tool in through a card in chat and learn the outcome.
 
-- **mid-turn-tool-auth** — detect an auth challenge raised by a headless tool invoked
-  mid-turn, classify its kind (loopback `url` / `device` code / OOB `paste`), surface the
-  matching ChatView card, drive the local system browser (gated by remote-access) or show
-  the code/URL, and detect completion — while the tool keeps ownership of its own
-  credential (courier mode). Ships an rclone adapter as the first tool.
+### Modified Capabilities
 
-Owner-mode (dashboard-owned credential vault) is **out of scope for this change** — it is a
-handoff to `add-connector-layer` Phase 2, which already plans to reuse
-`oauth-callback-server.ts` + `connector-auth.json`.
+None.
 
-## Reuse (already in the tree — verified)
+## Impact
 
-| Primitive | Location | 
-|---|---|
-| Open URL in system browser (server host) | `provider-auth-routes.ts` → `openBrowser` (`pi-dashboard-shared/platform/commands`) |
-| Host-can-reach-a-desktop probe | `system-open-capability.ts` |
-| Remote-access gating of a host-side action | existing "Open file button hidden on remote access" pattern |
-| ChatView card + wait for user | `ask_user` tool → `PromptBus` → `prompt_request` |
-| Loopback callback + exchange (owner mode) | `oauth-callback-server.ts` `startCallbackServer` + `exchangeCode` |
-| Credential vault (owner mode) | `connector-auth.json` convention (`provider-auth-storage.ts`) |
-
-## The only novel surface
-
-**Auth-challenge detection**: recognizing that a headless tool is blocking on a consent URL
-(or wants a code pasted back), and detecting completion. Generalized as a small per-tool
-`AuthChallengeDetector` interface (structured-first, prose-scrape fallback). Everything else
-is glue over shipping primitives.
-
-## Relationship to existing changes
-
-- **Resolves** `add-cloud-sync-connector` design open question (lines ~357-359): *"whether to
-  reuse add-connector-layer's credential store / OAuth machinery vs a dedicated one."*
-  Answer: for cloud file providers, prefer **courier** (rclone owns the OAuth app) — neither
-  a new vault nor connector-layer's vault is needed.
-- **Feeds** `add-connector-layer` Key decision 5 (Phase 2 OAuth) as the **owner-mode** half.
+- **Code**: `packages/extension/src/` (new `cli-sign-in/` module with one entry per tool, registration in `bridge-handlers/lifecycle.ts`), `packages/server/src/` (new in-memory relay modelled on `sudo-credential/relay.ts`, wiring), `packages/shared/src/{protocol,browser-protocol,ws-message-tiers}.ts` (new `cli_sign_in_*` messages), `packages/client/src/` (card, i18n).
+- **Dependencies**: none new. Each tool must be installed on the session's computer.
+- **Compatibility**: additive. With an older server the tool answers `unanswerable` at once, with an older client after 2 seconds; in both cases no login starts. A session on another computer needs the same trusted connection as the sudo prompt.
+- **Migration / rollback**: no data migration. Rolling back removes the tool and card; finished logins keep working.
+- **Related**: `add-gcloud-accounts` manages Google Cloud accounts in Settings and has no sign-in for an agent in mid-turn. The two share the host's gcloud logins and nothing else.
+- Docs: packages/docs-site/src/content/docs/tools/connected-apps.mdx (signing in command-line tools from chat)
+- Docs: screens (sign-in card)
+- Docs: catalog
 
 ## Discipline Skills
 
-- **security-hardening** — flow handles OAuth tokens/secrets and spawns external tool
-  processes with untrusted output; token must never enter dashboard logs/stores (courier).
-- **observability-instrumentation** — new mid-turn flow spawning external CLIs; needs
-  evidence of challenge-kind classification, browser-open gating decisions, and completion.
-- **doubt-driven-review** — the remote-access gating decision (loopback local-only vs
-  device remote-OK) is a security-relevant boundary; verify before it stands.
-
-## Deliberately deferred
-
-- `tasks.md` + `specs/` deltas — pending go-ahead to build.
-- The full walk of rclone's `--non-interactive` state machine past the first `*oauth-…`
-  state (the entry point is confirmed; the exact continue-loop shape is a build-time detail).
+- `security-hardening`: starts external logins, carries one-time codes and forwards a pasted address to a local listener.
+- `observability-instrumentation`: external processes with several ways to fail.
+- `doubt-driven-review`: the pasted-address check and who may answer the card.
+- `stable-tests`: tests start processes, open ports and wait on timers.

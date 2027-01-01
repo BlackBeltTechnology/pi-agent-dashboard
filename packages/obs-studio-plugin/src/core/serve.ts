@@ -3,7 +3,8 @@
  * `{id, op, args}` → `{id, ok, result|error}`, matched by `id`, handled
  * concurrently (responses may be out of order). Only the fixed panel
  * operations exist; every request goes through the request policy. Leftover
- * probe inputs are swept on the first connection. Exits on stdin EOF (the
+ * probe inputs are swept on every new connection; a connection OBS closed is
+ * replaced on the next request. Exits on stdin EOF (the
  * dashboard side went away) and after 60 s without a request, so `service
  * exec` releases its lease in both cases. stdout carries ONLY protocol lines;
  * diagnostics go to stderr. See change: add-obs-studio-plugin.
@@ -62,7 +63,7 @@ export function serve(d: ServeDeps): Promise<void> {
   let closed = false;
 
   const getObs = async (): Promise<GuardedObs> => {
-    if (obs) return obs;
+    if (obs && !obs.conn.closed) return obs;
     connecting ??= d
       .connect()
       .then(async (o) => {

@@ -17,9 +17,12 @@ When a task needs a website, the agent can drive a Chrome browser for you. In **
 2. Under **Agent browsing**, pick a **Default browser**. **Dedicated agent profile** is recommended: you sign in to your sites once and the agent keeps using that window.
 3. Under **If it is unavailable**, choose what happens when that browser cannot be used: **Ask me**, **Try the next browser**, or **Stop the task**.
 4. Set **Disconnect when idle** to close the agent's tabs after a while, and **Connections per Chrome profile** to allow one or several sessions at a time.
-5. While the agent browses, its tabs can be opened next to the chat so you can watch. If it needs you to sign in, finish the login there and press **Done**.
+5. While the agent browses, a globe button with the number of open tabs appears in the bar at the top of the session list. Press it to see the tabs, then choose **Open in pane** for one tab or **Open all in pane** to watch next to the chat. If the agent needs you to sign in, finish the login there and press **Done**.
+
+<Frame name="browser-relay-chip" alt="The browser tabs menu in the top bar: two open tabs with Open in pane buttons, Open all in pane, and the name of the session they open in" />
 
 ## Good to know
 
+- The tabs open in the session you have selected. With no session selected, they open in the last one you used; the menu names it. If you have not opened a session yet, open one first.
 - **Relay connections** is a master switch: turn it off to block every Chrome profile at once while the plugin stays on.
 - Using one of your own Chrome profiles needs the Playwright extension installed in that profile, on the same computer as the dashboard.
