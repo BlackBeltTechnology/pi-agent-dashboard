@@ -203,6 +203,9 @@ test.describe("X8: retention below the replay window", () => {
     const ctx = await browser.newContext();
     const p2 = await ctx.newPage();
     let limits: Limits = {};
+    const serverPid = async () =>
+      ((await (await page.request.get("/api/health", { timeout: 5_000 })).json()) as { pid?: number }).pid;
+    const pidBefore = await serverPid();
     try {
       const cfg = (await (await p2.request.get("/api/config")).json()) as {
         data?: { memoryLimits?: Limits };
@@ -216,9 +219,17 @@ test.describe("X8: retention below the replay window", () => {
     } finally {
       await ctx.close();
     }
+    // Wait for the NEW process: the old one still answers 200 for a moment after the restart request,
+    // and a page opened against it dies with it.
     await expect
-      .poll(async () => (await page.request.get("/api/health")).status(), { timeout: 180_000 })
-      .toBe(200);
+      .poll(
+        async () => {
+          const pid = await serverPid().catch(() => undefined);
+          return pid !== undefined && pid !== pidBefore;
+        },
+        { timeout: 180_000 },
+      )
+      .toBe(true);
 
     try {
       await gotoDashboard(page);

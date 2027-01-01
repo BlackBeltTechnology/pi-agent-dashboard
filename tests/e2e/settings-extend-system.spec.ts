@@ -18,6 +18,14 @@ async function openSettingsAt(page: import("@playwright/test").Page, path: strin
   await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
 }
 
+/** Settings › pi on a phone (no rail there), JSON tab, editor mounted. */
+async function openPhonePiJson(page: import("@playwright/test").Page) {
+  await page.goto("/settings/pi");
+  await expect(page.getByTestId("settings-phone-bar")).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("pi-settings-mode-json").click();
+  await expect(page.getByTestId("pi-json-frame").locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 });
+}
+
 test.describe("Extend + System settings", () => {
   // test-plan AF18 / tasks 19.151
   test("AF18: switching Flows off on Add-ons removes it from the rail with no navigation event", async ({ page }) => {
@@ -87,7 +95,9 @@ test.describe("Extend + System settings", () => {
     await expect(frame.getByRole("textbox").first()).toBeFocused();
 
     // Phone: the editor keeps 480 px and the toolbar wraps onto more than one row.
+    // Opened fresh at phone width: crossing the breakpoint swaps the desktop window for the phone page.
     await page.setViewportSize({ width: 375, height: 700 });
+    await openPhonePiJson(page);
     const phone = await frame.boundingBox();
     expect(phone!.height).toBeGreaterThanOrEqual(480);
     const bar = await page.getByRole("toolbar", { name: "JSON editor" }).boundingBox();
