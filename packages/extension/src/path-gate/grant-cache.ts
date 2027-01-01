@@ -1,12 +1,14 @@
 /**
  * Read-only, mtime-gated reader of `~/.pi/dashboard/access-grants.json` for the
  * gate's local grant check (D3). Project-scope subjects only; missing/malformed
- * → empty (fail closed to "ask"). The bridge never writes the store.
+ * → empty (fail closed to "ask"). The bridge never writes the store. Rows the server keeps in
+ * the file but does not admit (forbidden subjects) are dropped here too, by the same rule.
  * See change: ask-agent-file-access-in-chat.
  */
 import * as fs from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
+import { forbiddenGrantSubjects, isUngrantableSubject } from "@blackbelt-technology/pi-dashboard-shared/forbidden-subjects.js";
 
 export interface GrantCacheOptions {
   file?: string;
@@ -60,10 +62,12 @@ export class GrantCache {
       if (!store || store.version !== 1 || !Array.isArray(store.grants)) return [];
       const list: unknown[] = store.grants;
       const out: string[] = [];
+      const forbidden = forbiddenGrantSubjects();
       for (const g of list) {
         if (!g || typeof g !== "object") continue;
         const { subject, scope } = g as { subject?: unknown; scope?: unknown };
-        if (typeof subject === "string" && subject && (scope === undefined || scope === "project")) out.push(subject);
+        if (typeof subject !== "string" || !subject || (scope !== undefined && scope !== "project")) continue;
+        if (!isUngrantableSubject(subject, undefined, forbidden)) out.push(subject);
       }
       return out;
     } catch {

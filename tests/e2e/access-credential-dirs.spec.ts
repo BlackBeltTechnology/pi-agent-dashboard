@@ -18,7 +18,8 @@
  */
 import { execSync } from "node:child_process";
 import { expect, test } from "./fixtures.js";
-import { gotoDashboard } from "./helpers/index.js";
+import { gotoDashboard, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { rowMenuConfirmed } from "./helpers/settings-rows.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const STORE = "/home/pi/.pi/dashboard/access-grants.json";
@@ -68,13 +69,12 @@ test.describe("credential directories (L3)", () => {
     try {
       await restartDashboard();
       await gotoDashboard(page);
-      await page.goto("/settings/access");
-      await expect(page.getByTestId("access-section")).toBeVisible({ timeout: 20_000 });
-      const other = page.getByTestId("access-entry").filter({ hasText: OTHER });
-      await expect(other.first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByTestId("access-entry").filter({ hasText: "/.aws" })).toHaveCount(0);
+      await page.goto("/settings/folder-access");
+      const other = page.getByTestId("grant-other");
+      await expect(other).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("grant-.aws")).toHaveCount(0);
 
-      await other.first().getByTestId("access-revoke").click();
+      await rowMenuConfirmed(page, other, "Remove");
       await expect(other).toHaveCount(0, { timeout: 15_000 });
 
       // The refused row survives the rewrite: POSITIVE evidence read from the file itself.
@@ -82,6 +82,12 @@ test.describe("credential directories (L3)", () => {
         grants: Array<{ subject: string }>;
       };
       expect(onDisk.grants.map((g) => g.subject)).toEqual([AWS]);
+
+      // The agent's gate reads that same file: the kept row must not let it in without a card.
+      const card = await spawnFreshGitSession(page);
+      await card.click();
+      await sendPrompt(page, "[[faux:tool-read-aws-then-outside]] go");
+      await expect(page.getByText("/.aws/credentials").filter({ hasText: /sensitive location/i }).first()).toBeVisible({ timeout: 30_000 });
     } finally {
       inContainer(`require("node:fs").rmSync(${JSON.stringify(STORE)}, { force: true })`);
     }

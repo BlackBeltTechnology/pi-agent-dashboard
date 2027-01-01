@@ -38,6 +38,7 @@ see [`docs/release-process.md`](docs/release-process.md).
 ### Fixed
 
 - **Editor links open the file again**: opening `/session/<id>/editor?file=…` in a fresh tab, or following such a link from another session, showed only the chat. The session's saved layout was loaded over the file the link had just opened.
+- **Security: agents no longer get silent access from an outdated permission.** A stored permission for a protected folder (such as `~/.aws`, or a folder containing one, like your home folder) was ignored by the dashboard and hidden in Settings, but agents could still read and write there without being asked. Reload open sessions to apply the fix.
 - **Agents use the dashboard's question tool when pi-flows is installed**: pi-flows ships its own, simpler `ask_user`, and the server moved the dashboard's extension behind it on every start. The dashboard's extension is now first in pi's package list, so several questions at once and details under a question work again. Reload open sessions to pick it up.
 - Removing a worktree whose folder was already deleted outside the dashboard now says the folder no longer exists and points to "Prune stale registrations", instead of advising you to pin the repository.
 - Opening a saved HTTPS server from the server menu no longer fails with "Staging socket error" (#1445).
