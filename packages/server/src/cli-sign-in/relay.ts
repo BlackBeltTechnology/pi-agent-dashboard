@@ -226,10 +226,12 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
 
   function settled(sessionId: string, msg: CliSignInSettledMessage): void {
     const slot = live.get(sessionId);
-    const subject = slot?.requestId === msg.requestId ? slot.subject : subjectOf(msg.subject);
-    if (slot?.requestId === msg.requestId) drop(sessionId);
+    const current = slot?.requestId === msg.requestId;
+    if (!deps.isBridgeTrusted(sessionId) || !ENDINGS.includes(msg.ending)) return current ? drop(sessionId, "failed") : undefined;
+    const subject = current ? slot.subject : subjectOf(msg.subject);
+    if (current) drop(sessionId);
     // Without a slot the server restarted, or gave the card up after 60 s: the bridge knows better.
-    if (!msg.shown || !subject || !ENDINGS.includes(msg.ending) || !deps.isBridgeTrusted(sessionId)) return;
+    if (!msg.shown || !subject) return;
     finish(sessionId, { requestId: msg.requestId, subject }, msg.ending, text(msg.account, 254) ? msg.account : undefined);
   }
 

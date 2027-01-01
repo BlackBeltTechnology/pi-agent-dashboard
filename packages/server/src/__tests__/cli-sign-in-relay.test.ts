@@ -222,6 +222,14 @@ describe("answers (#X9)", () => {
     expect(h.bridge.map((m) => m.value)).toEqual(["first"]);
   });
 
+  it("a bridge that lost its trust cannot name an ending, and the card still closes", async () => {
+    const { h, browser } = await waiting();
+    h.trusted.value = false;
+    h.settle();
+    expect(last(browser)).toMatchObject({ type: "cli_sign_in_settled", ending: "failed" });
+    expect(last(browser)).not.toHaveProperty("account");
+  });
+
   it("a bridge that lost its trust gets no value", async () => {
     const { h, browser } = await waiting();
     h.trusted.value = false;
