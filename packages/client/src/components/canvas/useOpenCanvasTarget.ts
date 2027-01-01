@@ -49,7 +49,7 @@ export function useOpenServer(split: Pick<SplitWorkspaceContextValue, "sessionId
     async (port: number, path?: string): Promise<boolean> => {
       if (sessionId === undefined || !openLiveTarget) return false;
       setServerStatus("probing");
-      const outcome = await probeLoopbackServer(port, sessionId);
+      const outcome = await probeLoopbackServer(port, sessionId, path);
       if (outcome !== "iframe") {
         setServerStatus(outcome);
         return false;

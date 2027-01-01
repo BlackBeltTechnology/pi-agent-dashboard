@@ -18,9 +18,9 @@ import { CanvasToolRenderer } from "../tool-renderers/CanvasToolRenderer.js";
 let tier: "mobile" | "tablet" | "desktop" = "desktop";
 vi.mock("../../hooks/useCanvasTier.js", () => ({ useCanvasTier: () => tier }));
 
-const probe = vi.fn<(port: number, sessionId?: string) => Promise<"iframe" | "not-running" | "not-responding">>();
+const probe = vi.fn<(port: number, sessionId?: string, path?: string) => Promise<"iframe" | "not-running" | "not-responding">>();
 vi.mock("../../lib/canvas/probe-loopback.js", () => ({
-  probeLoopbackServer: (port: number, sessionId?: string) => probe(port, sessionId),
+  probeLoopbackServer: (port: number, sessionId?: string, path?: string) => probe(port, sessionId, path),
 }));
 
 let api: ReturnType<typeof useSplitWorkspace> | null = null;
@@ -112,7 +112,7 @@ describe("F1 — one opener, provenance per caller", () => {
     expect(probe).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
     await waitFor(() => expect(tab("live:http://127.0.0.1:5173/app")).toBeTruthy());
-    expect(probe).toHaveBeenCalledWith(5173, "sOpen");
+    expect(probe).toHaveBeenCalledWith(5173, "sOpen", "/app");
     // Consent to connecting only → agent provenance → restricted egress in the viewer.
     expect(tab("live:http://127.0.0.1:5173/app")).toMatchObject({ autoOpened: true, viewer: "live-server" });
     expect(api?.paneState.activeIndex).toBe(0); // a tap is foreground
@@ -123,6 +123,16 @@ describe("F1 — one opener, provenance per caller", () => {
     render(<LaneHarness chip={{ kind: "server", port: 4321 }} />);
     fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
     await waitFor(() => expect(tab("live:http://127.0.0.1:4321/")).toBeTruthy());
+    expect(probe).toHaveBeenCalledWith(4321, "sOpen", undefined);
+  });
+
+  it("the Preview lane Open probes the declared mockup token path", async () => {
+    probe.mockResolvedValue("iframe");
+    const tokenPath = `/${"a".repeat(32)}/index.html`;
+    render(<LaneHarness chip={{ kind: "server", port: 5173, path: tokenPath, declarationId: "cTok" }} />);
+    fireEvent.click(screen.getByTestId("composer-dock-preview-open"));
+    await waitFor(() => expect(tab(`live:http://127.0.0.1:5173${tokenPath}`)).toBeTruthy());
+    expect(probe).toHaveBeenCalledWith(5173, "sOpen", tokenPath);
   });
 
   it("a refused probe shows 'server not running' and opens nothing", async () => {
@@ -155,7 +165,7 @@ describe("F4 — an active URL card click behaves like the Preview lane Open", (
     renderCard();
     fireEvent.click(screen.getByTestId("canvas-tool-target"));
     await waitFor(() => expect(tabs().map((f) => f.path)).toEqual(["live:http://127.0.0.1:5173/app"]));
-    expect(probe).toHaveBeenCalledWith(5173, "sCardOpen");
+    expect(probe).toHaveBeenCalledWith(5173, "sCardOpen", "/app");
     expect(tabs()[0].autoOpened).toBe(true);
   });
 
@@ -165,6 +175,27 @@ describe("F4 — an active URL card click behaves like the Preview lane Open", (
     fireEvent.click(screen.getByTestId("canvas-tool-target"));
     expect((await screen.findByTestId("canvas-tool-status")).textContent).toBe("Server not running");
     expect(tabs()).toHaveLength(0);
+  });
+
+  it("a mockup token URL card probes the declared token path", async () => {
+    probe.mockResolvedValue("iframe");
+    const tokenPath = `/${"b".repeat(32)}/index.html`;
+    render(
+      <SplitWorkspaceProvider sessionId="sCardOpen" cwd="/proj" orientation="h">
+        <Probe />
+        <CanvasToolRenderer
+          toolName="canvas"
+          toolCallId="cTok"
+          status="complete"
+          result='{"ok":true}'
+          args={{ target: { kind: "url", url: `http://localhost:5173${tokenPath}` } }}
+          context={{ cwd: "/proj", canvas: { key: "server:5173", chipDeclarationId: "cTok" } }}
+        />
+      </SplitWorkspaceProvider>,
+    );
+    fireEvent.click(screen.getByTestId("canvas-tool-target"));
+    await waitFor(() => expect(tabs().map((f) => f.path)).toEqual([`live:http://127.0.0.1:5173${tokenPath}`]));
+    expect(probe).toHaveBeenCalledWith(5173, "sCardOpen", tokenPath);
   });
 });
 
