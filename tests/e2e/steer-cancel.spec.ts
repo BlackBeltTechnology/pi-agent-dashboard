@@ -151,7 +151,7 @@ test.describe("held steers — cancellable bubbles", () => {
     test.setTimeout(120_000);
     await gotoDashboard(page);
     const first = await connectBridge(page, "f5");
-    const second = await connectBridge(page, "f5", first.sessionId);
+    const second = await connectBridge(page, "f5", first);
     try {
       first.send({
         type: "queue_update",
@@ -251,6 +251,7 @@ test.describe("REST steer — same as a browser steer", () => {
 });
 interface RawBridge {
   sessionId: string;
+  bearer: string;
   send: (payload: Record<string, unknown>) => void;
   register: () => void;
   close: () => void;
@@ -258,14 +259,16 @@ interface RawBridge {
 
 /**
  * A raw bridge socket on the pi gateway (ticketed), as in
- * composer-liveness-reload.spec.ts. Registers immediately unless `sessionId`
+ * composer-liveness-reload.spec.ts. Registers immediately unless `reloadOf`
  * is passed (then `register()` re-registers that session as a new instance).
  */
-async function connectBridge(page: Page, tag: string, sessionId?: string): Promise<RawBridge> {
+async function connectBridge(page: Page, tag: string, reloadOf?: RawBridge): Promise<RawBridge> {
+  const sessionId = reloadOf?.sessionId;
   const health = (await (await page.request.get("/api/health")).json()) as { piGatewayPort?: number | null };
   const port = health.piGatewayPort ?? null;
   test.skip(!port, "harness health does not expose the bound gateway port");
-  const bearer = await pairDeviceBearer(BASE_URL);
+  // A reloaded bridge keeps its device: the gateway refuses a session id claimed from another origin.
+  const bearer = reloadOf?.bearer ?? (await pairDeviceBearer(BASE_URL));
   const url = await gatewayUrlWithTicket(BASE_URL, port as number, bearer);
   const ws = await new Promise<WebSocket>((resolve, reject) => {
     const s = new WebSocket(url);
@@ -286,7 +289,7 @@ async function connectBridge(page: Page, tag: string, sessionId?: string): Promi
     send({ type: "replay_complete", sessionId: id });
   };
   if (!sessionId) register();
-  return { sessionId: id, send, register, close: () => { try { ws.close(); } catch { /* closed */ } } };
+  return { sessionId: id, bearer, send, register, close: () => { try { ws.close(); } catch { /* closed */ } } };
 }
 
 /** DOM order: the first leaf containing `first` precedes the leaf whose text is exactly `second` (or contains it). */
