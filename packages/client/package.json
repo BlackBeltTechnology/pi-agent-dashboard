@@ -42,6 +42,7 @@
     "@blackbelt-technology/pi-dashboard-craft-web-plugin": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-client-utils": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-cost-estimator": "^0.13.0",
+    "@blackbelt-technology/pi-dashboard-dictation-plugin": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-flows-plugin": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-goal-plugin": "^0.13.0",
     "@blackbelt-technology/pi-dashboard-grammar-plugin": "^0.13.0",

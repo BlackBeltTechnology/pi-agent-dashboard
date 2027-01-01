@@ -4,8 +4,9 @@
  * claims to it; it always acts on the latest render's draft.
  * See change: add-dictation-plugin.
  */
-import type { ComposerKeyEvent } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
+
 import type { ComposerToolbarHost } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import type { ComposerKeyEvent } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface ComposerHostInput {

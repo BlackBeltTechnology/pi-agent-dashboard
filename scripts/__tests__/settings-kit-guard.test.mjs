@@ -139,6 +139,7 @@ const FIFTEEN = [
   "chat-gateway",
   "cost-estimator",
   "grammar-plugin",
+  "dictation-plugin",
   "quota-plugin",
   "mcp-client-plugin",
   "system-one-plugin",

@@ -455,6 +455,9 @@ importers:
       '@blackbelt-technology/pi-dashboard-craft-web-plugin':
         specifier: ^0.13.0
         version: link:../craft-web-plugin
+      '@blackbelt-technology/pi-dashboard-dictation-plugin':
+        specifier: ^0.13.0
+        version: link:../dictation-plugin
       '@blackbelt-technology/pi-dashboard-flows-plugin':
         specifier: ^0.13.0
         version: link:../flows-plugin
@@ -1021,6 +1024,52 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.3.1
+
+  packages/dictation-plugin:
+    dependencies:
+      '@blackbelt-technology/dashboard-plugin-runtime':
+        specifier: ^0.13.0
+        version: link:../dashboard-plugin-runtime
+      '@blackbelt-technology/pi-dashboard-shared':
+        specifier: ^0.13.0
+        version: link:../shared
+      '@fastify/rate-limit':
+        specifier: ^11.2.0
+        version: 11.3.1
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
+      '@mdi/react':
+        specifier: ^1.6.1
+        version: 1.6.1
+      wouter:
+        specifier: ^3.9.0
+        version: 3.13.0(react@19.3.1)
+    devDependencies:
+      '@testing-library/react':
+        specifier: ^16.1.0
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.4)
+      fake-indexeddb:
+        specifier: ^6.2.5
+        version: 6.2.9
+      fastify:
+        specifier: ^5.0.0
+        version: 5.12.10
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.0.0
+        version: 19.3.1(react@19.3.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.2.0(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/distill-session-knowledge:
     dependencies:

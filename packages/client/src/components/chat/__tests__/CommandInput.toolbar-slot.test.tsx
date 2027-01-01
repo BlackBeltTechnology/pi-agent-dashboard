@@ -3,7 +3,6 @@
  * order, composer identity (test-plan #E1-#E4). See change: add-dictation-plugin.
  */
 import { createSlotRegistry, PluginContextProvider, type SlotRegistry } from "@blackbelt-technology/dashboard-plugin-runtime/host";
-import { validateManifest } from "../../../../../dashboard-plugin-runtime/src/manifest-validator.js";
 import type { ComposerToolbarHandle, SlotPropsMap } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -11,6 +10,7 @@ import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
+import { validateManifest } from "../../../../../dashboard-plugin-runtime/src/manifest-validator.js";
 import { ChatViewPrimitive } from "../../../lib/plugins/chat-view-primitive.js";
 import { DirectoryHomeView } from "../../folder/DirectoryHomeView.js";
 import { AboveComposerRegion } from "../AboveComposerRegion.js";

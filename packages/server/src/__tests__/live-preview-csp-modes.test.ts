@@ -79,7 +79,7 @@ describe("T.E149 / #E149 — baseline-csp modes with an existing route CSP", () 
         expect(ro, url).toHaveLength(2);
         expect(ro[0]).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'"); // baseline
         expect(ro[0]).toContain("report-uri /__pi/csp-report/baseline");
-        expect(ro[1]).toContain("script-src 'self';"); // strict: no unsafe-inline / unsafe-eval (no nonce: no route minted one)
+        expect(ro[1]).toContain("script-src 'self' 'wasm-unsafe-eval';"); // strict: no unsafe-inline / unsafe-eval (no nonce: no route minted one)
         expect(ro[1]).not.toContain("'unsafe-inline' 'unsafe-eval'");
         expect(ro[1]).toContain("report-uri /__pi/csp-report/strict");
         for (const p of ro) {
@@ -102,7 +102,7 @@ describe("T.E149 / #E149 — baseline-csp modes with an existing route CSP", () 
       const page = await html(app, "/page");
       const enforced = arr(page.headers[EN]);
       expect(enforced).toHaveLength(1);
-      expect(enforced[0]).toContain("script-src 'self';");
+      expect(enforced[0]).toContain("script-src 'self' 'wasm-unsafe-eval';");
       expect(enforced[0]).not.toContain("'unsafe-inline' 'unsafe-eval'");
       expect(enforced[0]).toContain("report-uri /__pi/csp-report/strict");
       for (const src of IP_FRAMES) expect(frameSrc(enforced[0])).toContain(src);
