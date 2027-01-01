@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openSettings, railGotoPage } from "./helpers/settings-page.js";
 
 /**
  * L3 browser behaviour for the session-independent Default Model catalogue
@@ -33,11 +34,11 @@ async function stubCatalogue(page: Page) {
   );
 }
 
-async function openSessionsSettings(page: Page) {
+/** The Default model's one home: Models › Default model & roles. */
+async function openDefaultModelSettings(page: Page) {
   await gotoDashboard(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).first().click();
-  await expect(page.getByTestId("settings-nav-rail")).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId("settings-nav-rail").getByRole("button", { name: "Sessions", exact: true }).click();
+  await openSettings(page);
+  await railGotoPage(page, "default-model");
 }
 
 test.describe("settings default model catalogue", () => {
@@ -45,7 +46,7 @@ test.describe("settings default model catalogue", () => {
   test("the Default Model control is populated and savable with no session connected", async ({ page }) => {
     test.fixme(true, "https://github.com/BlackBeltTechnology/pi-agent-dashboard/issues/683"); // quarantine: see issue #683
     await stubCatalogue(page);
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
 
     // No session is connected, yet the control offers the catalogue.
     await expect(page.getByTestId("default-model-catalogue-loading")).toBeHidden({ timeout: 20_000 });
@@ -61,7 +62,7 @@ test.describe("settings default model catalogue", () => {
     await expect(page.getByTestId("settings-save-bar")).toBeHidden({ timeout: 20_000 });
 
     // The saved value survives a reload.
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
     await expect(
       page.getByTestId("model-selector").first().getByTestId("model-selector-button"),
     ).toContainText("gpt-5-e2e", { timeout: 20_000 });
@@ -78,7 +79,7 @@ test.describe("settings default model catalogue", () => {
         body: JSON.stringify({ code: "MODEL_PROXY_RUNTIME_MISSING" }),
       }),
     );
-    await openSessionsSettings(page);
+    await openDefaultModelSettings(page);
     await expect(page.getByTestId("default-model-catalogue-unavailable")).toBeVisible({ timeout: 20_000 });
   });
 });

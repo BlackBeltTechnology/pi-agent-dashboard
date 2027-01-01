@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.js";
-import { byTestId, gotoDashboard } from "./helpers/index.js";
+import { gotoDashboard } from "./helpers/index.js";
+import { openSettings, railGotoPage } from "./helpers/settings-page.js";
 
 // apple-tools plugin — activation UI + provisioning panel (L3).
 //
@@ -18,35 +19,52 @@ import { byTestId, gotoDashboard } from "./helpers/index.js";
 
 const IMCP_DEFAULT_PATH = "/Applications/iMCP.app/Contents/MacOS/imcp-server";
 
-async function openPluginsTab(page: import("@playwright/test").Page) {
+/** Add-ons → Needs attention: the row of every add-on that is on but cannot work yet, naming what is missing. */
+async function openNeedsAttention(page: import("@playwright/test").Page) {
   await gotoDashboard(page);
-  await byTestId(page, "settingsBtn").click();
-  await byTestId(page, "settingsContent").waitFor({ state: "visible", timeout: 15_000 });
-  await page
-    .getByTestId("settings-nav-rail")
-    .getByRole("button", { name: "Plugins", exact: true })
-    .click();
-  await page.getByTestId("plugins-section").waitFor({ state: "visible", timeout: 15_000 });
+  await openSettings(page);
+  await railGotoPage(page, "add-ons");
+  await page.getByTestId("addons-tab-issues").click();
+  const row = page.getByTestId("addons-issue-plugin-apple-tools");
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  return row;
+}
+
+/** Add-ons → Installed: the add-on's row (switch, pills, ⋮ menu). */
+async function openInstalledRow(page: import("@playwright/test").Page) {
+  await gotoDashboard(page);
+  await openSettings(page);
+  await railGotoPage(page, "add-ons");
+  const row = page.getByTestId("addon-row-plugin:apple-tools");
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  return row;
+}
+
+/** The row's ⋮ → Settings opens the add-on's own page. */
+async function openOwnSettings(page: import("@playwright/test").Page) {
+  const row = await openInstalledRow(page);
+  await row.getByTestId("addon-menu-plugin:apple-tools").click();
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  const host = page.getByTestId("plugin-settings-page-apple-tools");
+  await expect(host).toBeVisible({ timeout: 15_000 });
+  return host;
 }
 
 test.describe("apple-tools — missing-requirement surfacing", () => {
   test("#F1: an unsatisfied paths requirement renders a warning pill naming it", async ({
     page,
   }) => {
-    await openPluginsTab(page);
-
-    const row = page.getByTestId("plugin-row-apple-tools");
-    await expect(row).toBeVisible({ timeout: 30_000 });
+    const row = await openNeedsAttention(page);
 
     // The block is NOT empty — the regression guard for the three-category bug
     // (an unsatisfied `paths` entry passed the guard and rendered nothing).
-    const pathPill = page.getByTestId(`missing-path-${IMCP_DEFAULT_PATH}`);
+    const pathPill = row.getByTestId(`missing-path-${IMCP_DEFAULT_PATH}`);
     await expect(pathPill).toBeVisible({ timeout: 30_000 });
     await expect(pathPill).toContainText(IMCP_DEFAULT_PATH);
   });
 
   test("#F2: a paths requirement offers NO inline [Install] button", async ({ page }) => {
-    await openPluginsTab(page);
+    await openNeedsAttention(page);
     await expect(page.getByTestId(`missing-path-${IMCP_DEFAULT_PATH}`)).toBeVisible({
       timeout: 30_000,
     });
@@ -57,7 +75,7 @@ test.describe("apple-tools — missing-requirement surfacing", () => {
   });
 
   test("#F3: no plugin row asks for pi-mcp-adapter (built-in MCP only)", async ({ page }) => {
-    await openPluginsTab(page);
+    await openNeedsAttention(page);
     await expect(page.getByTestId(`missing-path-${IMCP_DEFAULT_PATH}`)).toBeVisible({
       timeout: 30_000,
     });
@@ -72,18 +90,11 @@ test.describe("apple-tools — settings panel", () => {
   test("#F4: the settings section renders on the plugin's OWN settings page", async ({
     page,
   }) => {
-    await openPluginsTab(page);
-
-    const row = page.getByTestId("plugin-row-apple-tools");
-    await expect(row).toBeVisible({ timeout: 30_000 });
-
-    // The settings-gear affordance on the row navigates to the plugin's page
-    // (`/settings/plugins/<id>`); settings are never rendered inline in the
-    // list. See the `plugin-settings-pages` change on develop.
-    await page.getByTestId("plugin-expand-apple-tools").click();
-
-    const host = page.getByTestId("plugin-settings-page-apple-tools");
-    await expect(host).toBeVisible({ timeout: 15_000 });
+    // The row's menu navigates to the plugin's page (`/settings/plugins/<id>`);
+    // settings are never rendered inline in the list.
+    await openInstalledRow(page);
+    await expect(page.getByTestId("apple-tools-settings")).toHaveCount(0);
+    const host = await openOwnSettings(page);
     await expect(host.getByTestId("apple-tools-settings")).toBeVisible({ timeout: 15_000 });
 
     // Containment IS the invariant: exactly one instance, inside this plugin's
@@ -92,15 +103,13 @@ test.describe("apple-tools — settings panel", () => {
     await expect(page).toHaveURL(/\/settings\/plugins\/apple-tools$/);
 
     // Back to the index: the section must not render there.
-    await page.getByTestId("plugin-page-back-to-index").click();
-    await page.getByTestId("plugins-section").waitFor({ state: "visible", timeout: 15_000 });
+    await railGotoPage(page, "add-ons");
+    await expect(page.getByTestId("addon-row-plugin:apple-tools")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("apple-tools-settings")).toHaveCount(0);
   });
 
   test("#F8: on a non-macOS host the panel is inert — no [Run installer]", async ({ page }) => {
-    await openPluginsTab(page);
-
-    await page.getByTestId("plugin-expand-apple-tools").click();
+    await openOwnSettings(page);
 
     const panel = page.getByTestId("apple-tools-settings");
     await expect(panel).toBeVisible({ timeout: 15_000 });
@@ -126,20 +135,23 @@ test.describe("apple-tools — settings panel", () => {
   });
 
   test("#F5: toggling the plugin off raises the restart-required banner", async ({ page }) => {
-    await openPluginsTab(page);
+    await openOwnSettings(page);
 
-    const toggle = page.getByTestId("plugin-toggle-apple-tools");
-    await expect(toggle).toBeVisible({ timeout: 30_000 });
-    await toggle.click();
+    const toggle = page.getByTestId("plugin-page-toggle-apple-tools");
+    await expect(toggle).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
+    try {
+      await toggle.click();
 
-    // Toggling returns `restartRequired`: the claim is filtered only after a
-    // server restart, so the banner — not an immediate unmount — is the
-    // observable. See test-plan.md §Implementation amendment.
-    await expect(page.getByTestId("plugins-restart-required-banner")).toBeVisible({
-      timeout: 15_000,
-    });
-
-    // Restore state for suite independence.
-    await toggle.click();
+      // Toggling returns `restartRequired`: the claim is filtered only after a
+      // server restart, so the notice — not an immediate unmount — is the
+      // observable. See test-plan.md §Implementation amendment.
+      await expect(page.getByTestId("plugin-page-restart-required")).toContainText(/after a server restart/i, {
+        timeout: 15_000,
+      });
+      await expect(toggle).toHaveAttribute("aria-checked", "false");
+    } finally {
+      // Restore state for suite independence.
+      await page.request.post("/api/plugins/apple-tools/toggle", { data: { enabled: true } });
+    }
   });
 });

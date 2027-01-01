@@ -6,7 +6,7 @@
  * ------------------------------
  * L2 pins each step against a fake server. Only a real server + browser proves the start page is the
  * setup INSIDE the live shell (real sidebar, real route, reload): setup resumes from derived state at the
- * right step, "Skip setup" lasts exactly one page load, the Settings rail count follows a real save, and
+ * right step, "Skip setup" holds across reloads until "Run setup again", the Settings rail count follows a real save, and
  * the phone layout is one column with 44 px targets.
  *
  * Derived state is steered with route fixtures on the three reads the setup derives from (stored
@@ -112,15 +112,29 @@ test.describe("setup flow on the start page", () => {
     }
   });
 
-  test("19.160 AF27: Skip setup lasts one visit; Settings still shows Get started; reload brings the setup back", async ({ page }) => {
+  // Spec landing-page-onboarding "Skip setup is remembered on this device" (change: settings-fixes-r2).
+  test("19.160 AF27: Skip setup holds across a reload; Settings offers Run setup again, which brings the setup back", async ({ page }) => {
     await steerState(page, { connected: false });
     await withoutFolders(page);
     await gotoDashboard(page);
     await page.getByTestId("setup-skip-all").click();
     await expect(page.getByTestId("setup-page")).toHaveCount(0);
     await expect(page.getByTestId("setup-indicator")).toHaveCount(0);
+
+    // A reload does not bring it back: wait for the start page's own content before asserting absence.
+    await page.reload();
+    await expect(page.getByTestId("dashboard-add-folder-btn")).toBeVisible({ timeout: 20_000 });
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("setup-page")).toHaveCount(0);
+
     await page.getByTestId("settings-btn").click();
-    await expect(page.getByTestId("nav-get-started-count")).toHaveText("0 of 3");
+    const entry = page.getByTestId("nav-get-started");
+    await expect(entry).toHaveText("Run setup again");
+    await expect(page.getByTestId("nav-get-started-count")).toHaveCount(0);
+
+    // It clears the stored skip and opens the setup at the next unfinished step (none is done here).
+    await entry.click();
+    await expect(page.getByTestId("setup-page")).toBeVisible();
     await page.goto("/");
     await expect(page.getByText("Welcome to pi-dashboard")).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
