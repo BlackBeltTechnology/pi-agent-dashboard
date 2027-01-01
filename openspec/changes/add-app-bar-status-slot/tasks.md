@@ -148,6 +148,6 @@ Blocked by: 3, 8, 9, 10
 
 - [ ] 11.1 `set -o pipefail; npm test 2>&1 | tee /tmp/pi-test.log` and `npm run quality:changed` are green.
 - [ ] 11.2 The L3 specs of groups 3 and 7 are green against the docker harness.
-- [ ] 11.3 Run the `review-code` pass on the diff and resolve all blocking findings.
+- [x] 11.3 Run the `review-code` pass on the diff and resolve all blocking findings.
 - [ ] 11.4 Manual: with a real OBS and an operator tab visible, record, quit OBS and wait 90 s, open OBS by hand, then restart the dashboard server. The chip shows recording; then not running while OBS stays closed; then running within 15 s; then running again after the restart. (test-plan: manual-only, #X11)
 - [ ] 11.5 Manual: compare both chips, the popover and the chat group with the accepted mockup in dark and light. (test-plan: manual-only, #F15)
