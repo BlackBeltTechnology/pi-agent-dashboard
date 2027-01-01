@@ -6,7 +6,7 @@
 import { type AssetCache, type EngineClient, type EngineDescriptor, EngineError, type EngineErrorCode, type EngineRequest, type EngineSession } from "../shared/contract.js";
 import { Recording } from "./capture/recording.js";
 import { type AudioSource, type EndReason, MicError, type MicErrorCode } from "./capture/source.js";
-import { Transcript } from "./transcript.js";
+import { longer, Transcript } from "./transcript.js";
 
 export const LIMIT_S = 600;
 export const WARN_LAST_S = 30;
@@ -259,7 +259,7 @@ export class Dictation {
     try {
       const { complete } = await session.finish();
       if (this.over || this.attempt !== attempt || attempt?.signal.aborted) return;
-      this.complete(complete ? transcript.finals.trim() : transcript.all, complete);
+      this.complete(complete ? transcript.finals.trim() : transcript.best, complete);
     } catch (err) {
       if (!this.over && this.attempt === attempt && !attempt?.signal.aborted) void this.fail(err instanceof EngineError ? err.code : "internal");
     }
@@ -271,8 +271,7 @@ export class Dictation {
     this.session = null;
     this.recording.detach();
     // Keep the longest text any attempt produced: a retry that fails early must not lose it.
-    const text = this.transcript.all.length > this.view.text.length ? this.transcript.all : this.view.text;
-    this.view = { ...this.view, text, behind: false, failure: code };
+    this.set({ text: longer(this.view.text, this.transcript.best), behind: false, failure: code });
 
     const fallback = this.current === this.plan.engine ? await this.plan.fallback().catch(() => null) : null;
     if (this.over || this.attempt !== attempt) return;
@@ -297,9 +296,11 @@ export class Dictation {
   private complete(text: string, complete: boolean): void {
     if (!text) this.note("nothing-heard");
     else if (!complete) this.note("incomplete");
-    const delivered = !text || this.host.deliver(text);
+    // A second engine that heard nothing must not erase what the first one recognised: the user decides.
+    const earlier = text ? "" : this.view.text;
+    const delivered = !earlier && (!text || this.host.deliver(text));
     this.end();
-    this.set({ phase: delivered ? "done" : "offered", text, finals: "", partial: "", failure: undefined });
+    this.set({ phase: delivered ? "done" : "offered", text: text || earlier, finals: "", partial: "", failure: undefined });
   }
 
   private end(): void {

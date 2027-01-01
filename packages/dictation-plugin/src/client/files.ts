@@ -49,8 +49,12 @@ const isKept = (key: string): Promise<boolean> => withStore("readonly", (s) => s
   () => false,
 );
 
-async function download(url: string): Promise<ArrayBuffer> {
-  const res = await fetch(url);
+/** A stalled download must not hold an engine for ever. */
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+
+async function download(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+  const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return res.arrayBuffer();
 }
@@ -62,21 +66,21 @@ export function createAssetCache(descriptor: EngineDescriptor): AssetCache {
     return asset;
   };
   return {
-    async load(name) {
+    async load(name, signal) {
       const asset = find(name);
       const local = await kept(asset.sha256);
       if (local?.byteLength === asset.bytes) return local;
-      const data = await download(`/api/plugins/dictation/assets/${asset.sha256}/${encodeURIComponent(name)}`);
+      const data = await download(`/api/plugins/dictation/assets/${asset.sha256}/${encodeURIComponent(name)}`, signal);
       if (data.byteLength !== asset.bytes) throw new Error(`${name} has the wrong size`);
       await keep(asset.sha256, data);
       return data;
     },
     has: async (name) => isKept(find(name).sha256),
-    async loadBuilt(url) {
+    async loadBuilt(url, signal) {
       const key = BUILT + url;
       const local = await kept(key);
       if (local) return local;
-      const data = await download(url);
+      const data = await download(url, signal);
       await keep(key, data);
       return data;
     },

@@ -13,10 +13,11 @@
  * No route knows an engine by name. Nothing here logs a key, text or hint word.
  * See change: add-dictation-plugin.
  */
+import { isIP } from "node:net";
 import type { PluginNetworkGuard } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { type EngineDescriptor, type EngineServer, type EngineStatus, PrepareError } from "../shared/contract.js";
+import { assetsFor, type EngineDescriptor, type EngineServer, type EngineStatus, PrepareError } from "../shared/contract.js";
 import { engineLanguages } from "../shared/languages.js";
 import type { AssetStore } from "./assets.js";
 
@@ -29,8 +30,13 @@ export interface SecretStore {
   remove(engine: string, key: string): Promise<void>;
 }
 
+interface Engine {
+  descriptor: EngineDescriptor;
+  server: EngineServer;
+}
+
 export interface DictationRouteDeps {
-  engines: ReadonlyMap<string, { descriptor: EngineDescriptor; server: EngineServer }>;
+  engines: ReadonlyMap<string, Engine>;
   assets: AssetStore;
   secrets: SecretStore;
   /** This engine's `select` / `text` values from the plugin config. */
@@ -44,21 +50,54 @@ export interface DictationRouteDeps {
   now: () => number;
 }
 
+/** IPv4 as is; IPv6 as its /64, which is what one customer gets, so changing the last half buys nothing. */
+function addressOf(ip: string): string {
+  if (isIP(ip) !== 6 || ip.includes(".")) return ip;
+  const [head = "", tail = ""] = ip.split("::");
+  const groups = head.split(":").filter(Boolean);
+  const rest = ip.includes("::") ? tail.split(":").filter(Boolean) : [];
+  const full = [...groups, ...Array<string>(Math.max(0, 8 - groups.length - rest.length)).fill("0"), ...rest];
+  return `${full.slice(0, 4).join(":")}::/64`;
+}
+
 const ENGINE_ID = { type: "string", pattern: "^[a-z][a-z0-9-]{0,63}$" } as const;
 const LANGUAGE = { type: "string", pattern: "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,4}$", maxLength: 35 } as const;
 const FIELD_KEY = { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,63}$" } as const;
 
 const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties }) as const;
-const limit = (max: number) => ({ rateLimit: { max, timeWindow: 60_000 } });
 
 export async function mountDictationRoutes(fastify: FastifyInstance, deps: DictationRouteDeps): Promise<void> {
   const { engines, assets } = deps;
+
+  /** Per signed-in user, else per address. In the route config: the host has a limiter of its own, which reads it too. */
+  const limit = (max: number) => ({
+    rateLimit: { max, timeWindow: 60_000, keyGenerator: (request: FastifyRequest) => deps.userOf(request) ?? addressOf(request.ip) },
+  });
+
+  const installable = (id: string, language: string) => {
+    const engine = engines.get(id);
+    return engine && assetsFor(engine.descriptor, language);
+  };
 
   /** One log line per preparation and download: no key, text or hint. */
   const log = (action: string, engine: string, language: string, startedAt: number, error?: string) => {
     const line = `${action} engine=${engine} language=${language} outcome=${error ? "failed" : "ok"}${error ? ` error=${error}` : ""} ms=${deps.now() - startedAt}`;
     if (error) deps.logger.warn(line);
     else deps.logger.info(line);
+  };
+
+  /** Ask the engine for a ticket, with a log line either way. */
+  const prepare = async ({ descriptor, server }: Engine, languages: readonly string[]): Promise<{ ticket: unknown } | { error: string }> => {
+    const startedAt = deps.now();
+    try {
+      const ticket = await server.prepare?.({ languages, settings: deps.settingsOf(descriptor.id) });
+      log("prepare", descriptor.id, languages.join("+"), startedAt);
+      return { ticket };
+    } catch (err) {
+      const error = err instanceof PrepareError ? err.reason : "internal";
+      log("prepare", descriptor.id, languages.join("+"), startedAt, error);
+      return { error };
+    }
   };
 
   const statusOf = async (id: string, language: string): Promise<EngineStatus> => {
@@ -73,10 +112,7 @@ export async function mountDictationRoutes(fastify: FastifyInstance, deps: Dicta
   };
 
   await fastify.register(async (scope) => {
-    await scope.register(rateLimit, {
-      global: false,
-      keyGenerator: (request) => deps.userOf(request) ?? request.ip,
-    });
+    await scope.register(rateLimit, { global: false });
     scope.addHook("onSend", async (_request, reply, payload) => {
       if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
       return payload;
@@ -109,16 +145,10 @@ export async function mountDictationRoutes(fastify: FastifyInstance, deps: Dicta
         const { engine: id, languages } = request.body as { engine: string; languages: string[] };
         const engine = engines.get(id);
         if (!engine?.server.prepare) return reply.code(404).send({ error: "unknown_engine" });
-        const startedAt = deps.now();
-        try {
-          const ticket = await engine.server.prepare({ languages, settings: deps.settingsOf(id) });
-          log("prepare", id, languages.join("+"), startedAt);
-          return { ticket };
-        } catch (err) {
-          const error = err instanceof PrepareError ? err.reason : "internal";
-          log("prepare", id, languages.join("+"), startedAt, error);
-          return reply.code(error === "needs-key" || error === "store-locked" ? 409 : 502).send({ error });
-        }
+        const result = await prepare(engine, languages);
+        if ("ticket" in result) return { ticket: result.ticket };
+        const { error } = result;
+        return reply.code(error === "needs-key" || error === "store-locked" ? 409 : 502).send({ error });
       },
     );
 
@@ -136,7 +166,7 @@ export async function mountDictationRoutes(fastify: FastifyInstance, deps: Dicta
 
     scope.post(`${PREFIX}/install`, { ...operate, config: limit(20), schema: { body: object({ engine: ENGINE_ID, language: LANGUAGE }) } }, async (request, reply) => {
       const { engine: id, language } = request.body as { engine: string; language: string };
-      const files = engines.get(id)?.descriptor.assets?.[language];
+      const files = installable(id, language);
       if (!files) return reply.code(404).send({ error: "unknown_engine" });
       const startedAt = deps.now();
       // Runs on after the answer: the files are tens of megabytes. Clients poll `status`.
@@ -173,7 +203,7 @@ export async function mountDictationRoutes(fastify: FastifyInstance, deps: Dicta
         }
         // Try the key once, so a wrong one shows in settings and not at the first dictation.
         const language = engine.descriptor.languages[0] ?? "en";
-        await engine.server.prepare?.({ languages: [language], settings: deps.settingsOf(id) }).catch(() => undefined);
+        await prepare(engine, [language]);
         return { status: await statusOf(id, language) };
       },
     );

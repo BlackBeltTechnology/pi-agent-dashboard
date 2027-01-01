@@ -12,8 +12,9 @@ let model: AsrModel | undefined;
 let current: { id: number; session: AsrSession } | undefined;
 
 function endSession(): void {
-  current?.session.free();
+  const ended = current;
   current = undefined;
+  ended?.session.free();
 }
 
 async function handle(message: ToWorker): Promise<void> {
@@ -37,7 +38,8 @@ async function handle(message: ToWorker): Promise<void> {
 
 scope.onmessage = ({ data }) => {
   handle(data).catch((err) => {
-    endSession();
+    // After a WebAssembly trap nothing in here can be trusted, `free` included: report, and the page ends this worker.
+    current = undefined;
     send({ type: "failed", ...("id" in data ? { id: data.id } : {}), message: String(err) });
   });
 };

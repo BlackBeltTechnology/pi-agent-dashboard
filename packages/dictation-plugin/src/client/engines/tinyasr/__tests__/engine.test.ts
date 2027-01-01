@@ -66,7 +66,7 @@ it("loads the model of the language, with its own code for it", async () => {
   const load = vi.fn(allAssets.load);
   const client = createTinyasrClient(() => new FakeWorker());
   await client.open({ ...request("no"), hints: ["Ceph"], prepare: harness.prepare, assets: { ...allAssets, load } }, () => {}, new AbortController().signal);
-  expect(load.mock.calls.flat()).toEqual(["nl-sv-no-da-is-af.tzf.gz", "silero_vad.onnx.gz"]);
+  expect(load.mock.calls.map(([name]) => name)).toEqual(["nl-sv-no-da-is-af.tzf.gz", "silero_vad.onnx.gz"]);
   expect(FakeWorker.all.at(-1)!.messages.find((m) => m.type === "start")).toMatchObject({ language: "no-Bokmål", hints: "Ceph" });
   await expect(client.open({ ...request("cy"), hints: [], prepare: harness.prepare, assets: allAssets }, () => {}, new AbortController().signal)).rejects.toMatchObject({ code: "unsupported" });
 });
@@ -100,4 +100,53 @@ it("is ready offline only when every file is kept in the browser", async () => {
   expect(await harness.client.readyOffline?.(request("hu"), allAssets)).toBe(true);
   expect(await harness.client.readyOffline?.(request("hu"), { ...allAssets, hasBuilt: async () => false })).toBe(false);
   expect(await harness.client.readyOffline?.(request("hu"), { ...allAssets, has: async (name) => name !== "hu-fi-et.tzf.gz" })).toBe(false);
+});
+
+it("a stalled download that is cancelled frees the engine for the next dictation", async () => {
+  const abort = new AbortController();
+  let given: AbortSignal | undefined;
+  const stalled = { ...allAssets, load: (_name: string, signal?: AbortSignal) => ((given = signal), new Promise<ArrayBuffer>((_, no) => signal?.addEventListener("abort", () => no(signal.reason)))) };
+  const opening = harness.client.open({ ...request("en"), hints: [], prepare: harness.prepare, assets: stalled }, () => {}, abort.signal);
+  const failed = expect(opening).rejects.toBeDefined();
+  await flush();
+  abort.abort();
+  await failed;
+  expect(given?.aborted).toBe(true);
+  expect(FakeWorker.all[0]!.terminated).toBe(true);
+  expect((await open()).worker).not.toBe(FakeWorker.all[0]);
+});
+
+it("preloading another model while one loads for a dictation leaves that one alone", async () => {
+  FakeWorker.stalled = true;
+  const opening = open(harness.client, "hu");
+  await flush();
+  const preload = harness.client.preload?.(request("en"), allAssets);
+  await flush();
+  await preload;
+  expect(FakeWorker.all).toHaveLength(1);
+  expect(FakeWorker.all[0]!.terminated).toBe(false);
+  FakeWorker.all[0]!.emit({ type: "loaded" });
+  await opening;
+});
+
+it("a preload for the same model does not start the idle clock of a running dictation", async () => {
+  FakeWorker.stalled = true;
+  const preload = harness.client.preload?.(request("en"), allAssets);
+  const opening = open();
+  await flush();
+  FakeWorker.all[0]!.emit({ type: "loaded" });
+  await preload;
+  const { worker } = await opening;
+  await vi.advanceTimersByTimeAsync(2 * IDLE_MS);
+  expect(worker.terminated).toBe(false);
+});
+
+it("a failed recognition is reported and gets the next dictation a new worker", async () => {
+  const { session, worker } = await open();
+  const finished = expect(session.finish()).rejects.toMatchObject({ code: "internal" });
+  await flush();
+  worker.emit({ type: "failed", id: worker.session!, message: "unreachable" });
+  await finished;
+  expect(worker.terminated).toBe(true);
+  expect((await open()).worker).not.toBe(worker);
 });

@@ -18,6 +18,10 @@ const TICK_MS = 100;
 /** Buffered audio is replayed at this multiple of real time. */
 export const REPLAY_SPEED = 10;
 const SAMPLES_PER_TICK = (SAMPLE_RATE * TICK_MS * REPLAY_SPEED) / 1000;
+/** Bytes the socket may hold unsent: enough to keep it busy, little enough to know what was really sent. */
+const MAX_UNSENT = SAMPLES_PER_TICK * 2 * 2;
+/** Audio is waiting and none of it gets out: the connection is dead although nobody said so. */
+export const STALL_MS = 10_000;
 /** Speech needs this much silence after it before finalization (Soniox guidance). */
 const END_SILENCE = new Int16Array(SAMPLE_RATE / 5);
 const MARKER = /^<(?:fin|end)>$/;
@@ -46,6 +50,10 @@ class SonioxSession implements EngineSession {
   private chunk = 0;
   private offset = 0;
   private socket: WebSocket | null = null;
+  /** Bytes given to the current socket, and the sent part of them when it last grew. */
+  private given = 0;
+  private delivered = 0;
+  private movedAt = 0;
   private reconnected = false;
   private finishing: { resolve(result: { complete: boolean }): void; reject(err: unknown): void } | null = null;
   private finalizeSent = false;
@@ -149,6 +157,9 @@ class SonioxSession implements EngineSession {
     );
     ws.onmessage = (event) => this.onMessage(String(event.data));
     ws.onclose = () => this.onLost();
+    this.given = 0;
+    this.delivered = 0;
+    this.movedAt = Date.now();
     this.socket = ws;
   }
 
@@ -162,15 +173,30 @@ class SonioxSession implements EngineSession {
 
   // ── audio out ─────────────────────────────────────────────────────────────
 
+  /** True when unsent audio has not moved for {@link STALL_MS}. */
+  private stalled(socket: WebSocket): boolean {
+    const delivered = this.given - socket.bufferedAmount;
+    if (delivered > this.delivered || socket.bufferedAmount === 0) {
+      this.delivered = delivered;
+      this.movedAt = Date.now();
+    }
+    return Date.now() - this.movedAt >= STALL_MS;
+  }
+
   private pump(): void {
     const { socket } = this;
     if (!socket || this.over || this.finalizeSent) return;
-    let room = SAMPLES_PER_TICK;
+    if (this.stalled(socket)) {
+      drop(socket);
+      return this.onLost();
+    }
+    let room = socket.bufferedAmount < MAX_UNSENT ? SAMPLES_PER_TICK : 0;
     while (room > 0 && this.chunk < this.audio.length) {
       const chunk = this.audio[this.chunk]!;
       const part = chunk.subarray(this.offset, this.offset + room);
       // `slice`: a copy of exactly this part; the chunk itself is kept for a reconnect.
       if (part.length) socket.send(part.slice().buffer);
+      this.given += part.byteLength;
       room -= part.length;
       this.offset += part.length;
       if (this.offset >= chunk.length) {
@@ -178,7 +204,8 @@ class SonioxSession implements EngineSession {
         this.offset = 0;
       }
     }
-    if (!this.finishing || this.chunk < this.audio.length) return;
+    // The time limit must not run while audio still waits in the socket.
+    if (!this.finishing || this.chunk < this.audio.length || socket.bufferedAmount > 0) return;
     this.finalizeSent = true;
     socket.send(JSON.stringify({ type: "finalize" }));
     this.finalizeTimer = setTimeout(() => this.done(false), FINALIZE_TIMEOUT_MS);

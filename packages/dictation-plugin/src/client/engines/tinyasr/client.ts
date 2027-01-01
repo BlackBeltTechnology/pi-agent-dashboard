@@ -9,6 +9,7 @@ import relaxedWasmUrl from "../../../../vendor/tinyasr/tinyasr-relaxed.wasm?url"
 import { type AssetCache, type EngineClient, EngineError, type EngineEvent, type EngineRequest, type EngineSession, type FinalSegment } from "../../../shared/contract.js";
 import { tinyasr } from "../../../shared/engines/tinyasr.js";
 import { TINYASR_LANGUAGES, TINYASR_VAD } from "../../../shared/engines/tinyasr-manifest.js";
+import { abortable } from "../../abortable.js";
 import { SAMPLE_RATE } from "../../capture/source.js";
 import { warm } from "../../warm.js";
 import type { AsrEvent, FromWorker, ToWorker, Word } from "./protocol.js";
@@ -40,6 +41,8 @@ interface Running {
   loaded: Promise<void>;
   /** The open session, if any. */
   listen: ((message: FromWorker) => void) | null;
+  /** End the worker; whoever waits for it or listens to it fails. */
+  stop(): void;
 }
 
 const text = (words: readonly Word[]) => words.map((w) => (w.join ? "" : " ") + w.text).join("");
@@ -159,17 +162,14 @@ export function createTinyasrClient(spawn: () => WorkerLike = spawnWorker): Engi
   let running: Running | null = null;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let nextId = 1;
-  /** Settles when the last opened session is over: the worker runs one at a time, and an earlier dictation may still be finishing. */
-  let free: Promise<void> = Promise.resolve();
+  /** An `open` has the worker: it is loading for it, or its session runs. */
+  let busy = false;
+  /** Settles when every session opened so far is over: the worker runs one at a time, and an earlier dictation may still be finishing. */
+  let free: Promise<unknown> = Promise.resolve();
 
-  const stopWorker = () => {
-    clearTimeout(idle);
-    running?.worker.terminate();
-    running = null;
-  };
   const startIdle = () => {
     clearTimeout(idle);
-    idle = setTimeout(stopWorker, IDLE_MS);
+    idle = setTimeout(() => running?.stop(), IDLE_MS);
   };
 
   function languageOf(req: EngineRequest) {
@@ -178,44 +178,60 @@ export function createTinyasrClient(spawn: () => WorkerLike = spawnWorker): Engi
     return language;
   }
 
-  /** The worker with this language's model loaded; starts it when needed. */
-  async function ensureWorker(model: string, assets: AssetCache): Promise<Running> {
-    clearTimeout(idle);
-    if (running?.model === model) {
-      const same = running;
-      await same.loaded;
-      return same;
-    }
-    stopWorker();
-    const files = Promise.all([assets.loadBuilt(wasmUrl()), assets.load(model), assets.load(TINYASR_VAD)]);
+  const loadFiles = (model: string, assets: AssetCache, signal?: AbortSignal) =>
+    Promise.all([assets.loadBuilt(wasmUrl(), signal), assets.load(model, signal), assets.load(TINYASR_VAD, signal)]);
+
+  /** Replace the worker by one that loads `model`. */
+  function start(model: string, assets: AssetCache, signal?: AbortSignal): Running {
+    running?.stop();
     const worker = spawn();
-    let settle: { resolve(): void; reject(err: unknown): void };
+    let isLoaded = false;
+    let settle!: { resolve(): void; reject(err: unknown): void };
     const loaded = new Promise<void>((resolve, reject) => {
       settle = { resolve, reject };
     });
-    const mine: Running = { worker, model, loaded, listen: null };
-    running = mine;
-    const died = () => {
-      if (running === mine) stopWorker();
-      settle.reject(new EngineError("internal"));
-      mine.listen?.({ type: "failed", message: "worker stopped" });
+    loaded.catch(() => {}); // whoever waits gets it; nobody may be waiting any more
+    const mine: Running = {
+      worker,
+      model,
+      loaded,
+      listen: null,
+      stop() {
+        if (running === mine) {
+          running = null;
+          clearTimeout(idle);
+        }
+        worker.terminate();
+        settle.reject(new EngineError("internal", "worker stopped"));
+        mine.listen?.({ type: "failed", message: "worker stopped" });
+      },
     };
-    worker.onerror = died;
+    worker.onerror = () => mine.stop();
     worker.onmessage = ({ data }) => {
-      if (data.type === "loaded") settle.resolve();
-      else if (data.type === "failed" && data.id === undefined) died();
-      else mine.listen?.(data);
+      if (data.type === "loaded") {
+        isLoaded = true;
+        return settle.resolve();
+      }
+      mine.listen?.(data);
+      // A failed recognition may have damaged the library's memory: the next one gets a new worker.
+      if (data.type === "failed") mine.stop();
     };
-    try {
-      const [wasm, asr, vad] = await files;
-      worker.postMessage({ type: "load", wasm, model: asr, vad }, [wasm, asr, vad]);
-      await loaded;
-    } catch (err) {
-      if (running === mine) stopWorker();
-      else worker.terminate();
-      throw err instanceof EngineError ? err : new EngineError("internal");
-    }
+    // Cancelled while loading: a worker that hangs must not be what the next dictation waits for.
+    signal?.addEventListener("abort", () => isLoaded || mine.stop(), { once: true });
+    loadFiles(model, assets, signal).then(
+      ([wasm, asr, vad]) => worker.postMessage({ type: "load", wasm, model: asr, vad }, [wasm, asr, vad]),
+      () => mine.stop(),
+    );
+    running = mine;
     return mine;
+  }
+
+  /** The worker with this language's model loaded; starts it when needed. */
+  async function ensureWorker(model: string, assets: AssetCache, signal?: AbortSignal): Promise<Running> {
+    clearTimeout(idle);
+    const on = running?.model === model ? running : start(model, assets, signal);
+    await on.loaded;
+    return on;
   }
 
   return {
@@ -228,45 +244,55 @@ export function createTinyasrClient(spawn: () => WorkerLike = spawnWorker): Engi
     },
     async preload(req, assets) {
       const { model } = languageOf(req);
-      if (running?.listen && running.model !== model) {
-        // Busy with another model: only fetch the files.
-        await Promise.all([assets.loadBuilt(wasmUrl()), assets.load(model), assets.load(TINYASR_VAD)]);
+      if (busy && running?.model !== model) {
+        // A dictation uses another model: only fetch the files.
+        await loadFiles(model, assets);
         return;
       }
       await ensureWorker(model, assets);
-      if (!running?.listen) startIdle();
+      if (!busy) startIdle();
     },
     async open(opts, sink, signal) {
       const { model, code } = languageOf(opts);
       const turn = free;
-      let release = () => {};
-      free = new Promise((resolve) => {
-        release = resolve;
+      let done = () => {};
+      const mine = new Promise<void>((resolve) => {
+        done = resolve;
       });
+      free = Promise.all([turn, mine]);
+      const release = () => {
+        busy = false;
+        if (running) startIdle();
+        done();
+      };
       try {
-        await turn;
-        signal.throwIfAborted();
-        const on = await ensureWorker(model, opts.assets);
-        if (signal.aborted) startIdle();
-        signal.throwIfAborted();
-        const session = new WorkerSession(
-          nextId++,
-          (message) => on.worker.postMessage(message, []),
-          sink,
-          () => {
-            on.listen = null;
-            if (running === on) startIdle();
-            release();
-          },
-        );
-        on.listen = (message) => session.receive(message);
-        signal.addEventListener("abort", () => session.cancel(), { once: true });
-        on.worker.postMessage({ type: "start", id: session.id, language: code, hints: opts.hints.join(", ") }, []);
-        return await session.ready;
+        await abortable(signal, turn);
+      } catch (err) {
+        done();
+        throw err;
+      }
+      busy = true;
+      let on: Running;
+      try {
+        on = await abortable(signal, ensureWorker(model, opts.assets, signal));
       } catch (err) {
         release();
         throw err;
       }
+      clearTimeout(idle);
+      const session = new WorkerSession(
+        nextId++,
+        (message) => on.worker.postMessage(message, []),
+        sink,
+        () => {
+          on.listen = null;
+          release();
+        },
+      );
+      on.listen = (message) => session.receive(message);
+      signal.addEventListener("abort", () => session.cancel(), { once: true });
+      on.worker.postMessage({ type: "start", id: session.id, language: code, hints: opts.hints.join(", ") }, []);
+      return session.ready;
     },
   };
 }

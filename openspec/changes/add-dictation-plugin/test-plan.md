@@ -52,6 +52,7 @@ Tests wait for a named signal (state, event, message) or a fake clock, never for
 | M1 | Dictation quality | visual/subjective | — | manual-only | dictate 10 real Hungarian prompts with English terms, once with Soniox and once with tinyasr | read the drafts | [judgment: usable without retyping; note dropped phrases] |
 | M2 | Audio is captured on the client | visual/subjective | — | manual-only | phone over the tunnel, dashboard on another machine | dictate, lock the screen once | [judgment: text arrives, microphone indicator goes off] |
 | M3 | Live text | visual/subjective | — | manual-only | real speech on a laptop and a phone | watch the strip while speaking | [judgment: readable, no distracting movement] |
+| M4 | tinyasr engine | visual/subjective | — | manual-only | one real phone, tinyasr, two minutes of speech | dictate, press Done | [judgment: no lasting "slower than your speech" notice; note phone model and delay after Done] |
 
 ### Error-handling
 
@@ -69,7 +70,7 @@ Tests wait for a named signal (state, event, message) or a fake clock, never for
 - Requirements covered: every requirement of the six delta specs except "Engine description is shown to the user", which task 7.3 verifies
 - Scenarios by class: edge 20 · perf 1 · frontend 11 · error 6
 - Scenarios by level: L1 29 · L2 0 · L3 6
-- Scenarios by disposition: automated 35 · manual-only 3
+- Scenarios by disposition: automated 35 · manual-only 4
 
 ## New infra needed
 

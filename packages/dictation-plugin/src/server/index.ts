@@ -6,6 +6,7 @@
 import path from "node:path";
 import type { ServerPluginContext } from "@blackbelt-technology/dashboard-plugin-runtime/server";
 import { parseDictationConfig } from "../shared/config.js";
+import { assetsFor } from "../shared/contract.js";
 import { allAssets } from "../shared/engines/index.js";
 import { AssetStore } from "./assets.js";
 import { SERVER_ENGINES } from "./engines/index.js";
@@ -24,7 +25,7 @@ export default async function registerPlugin(ctx: ServerPluginContext): Promise<
         server: create({
           secret: createSecretReader(ctx.credentials, descriptor, process.env),
           assets: (language) => {
-            const files = descriptor.assets?.[language];
+            const files = assetsFor(descriptor, language);
             return files ? assets.status(files) : { state: "needs-install" };
           },
           fetch,

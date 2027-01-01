@@ -23,7 +23,7 @@ import { Icon } from "@mdi/react";
 import { useEffect, useRef, useState } from "react";
 import { type MessageKey, tr } from "../messages.js";
 import { type DictationConfig, NO_FALLBACK, parseDictationConfig } from "../shared/config.js";
-import type { EngineDescriptor, EngineProblem, EngineSettingField, EngineStatus } from "../shared/contract.js";
+import { assetsFor, type EngineDescriptor, type EngineProblem, type EngineSettingField, type EngineStatus } from "../shared/contract.js";
 import { MAX_HINT_LENGTH, MAX_HINTS, splitHints } from "../shared/hints.js";
 import { supportedLanguage } from "../shared/languages.js";
 import { installModel, refreshStates, removeSecret, setSecret, useEngineStates } from "./api.js";
@@ -54,6 +54,7 @@ const PROBLEM: Record<EngineProblem, MessageKey> = {
 };
 
 type T = ReturnType<typeof useT>;
+const NO_SETTINGS = {};
 const secretId = (engine: string, key: string) => `${engine}.${key}`;
 
 interface Draft extends Omit<DictationConfig, "hints"> {
@@ -100,7 +101,7 @@ async function saveDraft(engines: readonly ClientEngine[], { device, secrets, hi
 function loadChosen(engines: readonly ClientEngine[], draft: Draft, language: string): void {
   const byId = (id: string | undefined) => engines.find((e) => e.descriptor.id === id);
   const own = byId(draft.device.engine) ?? byId(draft.engine);
-  for (const engine of new Set([own, byId(draft.fallback)])) if (engine) void loadHere(engine, draft.device.language || language);
+  for (const engine of new Set([own, byId(draft.fallback)])) if (engine) void loadHere(engine, draft.device.language || language, draft.engines[engine.descriptor.id] ?? {});
 }
 
 /** What stops the draft from being saved, per field. */
@@ -211,7 +212,7 @@ export function DictationSettings({ engines = CLIENT_ENGINES }: { engines?: read
         {descriptor.mixesLanguages && (
           <MoreLanguages t={t} options={languageOptions(descriptor, "").filter((o) => o.value !== known)} value={draft.moreLanguages} onChange={(v) => edit({ moreLanguages: v })} />
         )}
-        {known && descriptor.assets?.[known] && <ModelField t={t} engine={engine} language={known} status={status} onRefused={refused} />}
+        {known && assetsFor(descriptor, known) && <ModelField t={t} engine={engine} settings={draft.engines[descriptor.id] ?? NO_SETTINGS} language={known} status={status} onRefused={refused} />}
       </SettingsGroup>
 
       <SettingsGroup title={tr(t, "groupDevice")} testId="dictation-group-device">
@@ -344,32 +345,34 @@ function MoreLanguages({ t, options, value, onChange }: { t: T; options: { value
 }
 
 /** Fetch an on-device engine's files into this browser. False when it could not. */
-async function loadHere(engine: ClientEngine, language: string): Promise<boolean> {
+async function loadHere(engine: ClientEngine, language: string, settings: Readonly<Record<string, string>>): Promise<boolean> {
   const code = supportedLanguage(engine.descriptor, language);
   if (!code || !engine.client.preload) return true;
-  return engine.client.preload({ languages: [code], settings: {} }, createAssetCache(engine.descriptor)).then(
+  return engine.client.preload({ languages: [code], settings }, createAssetCache(engine.descriptor)).then(
     () => true,
     () => false,
   );
 }
 
 /** Two steps, shown apart: the server has the model, and this browser has it. */
-function ModelField({ t, engine, language, status, onRefused }: { t: T; engine: ClientEngine; language: string; status: EngineStatus | undefined; onRefused: () => void }) {
-  const size = Math.round((engine.descriptor.assets?.[language] ?? []).reduce((n, a) => n + a.bytes, 0) / 1e6);
+function ModelField({ t, engine, settings, language, status, onRefused }: { t: T; engine: ClientEngine; settings: Readonly<Record<string, string>>; language: string; status: EngineStatus | undefined; onRefused: () => void }) {
+  const size = Math.round((assetsFor(engine.descriptor, language) ?? []).reduce((n, a) => n + a.bytes, 0) / 1e6);
   const [here, setHere] = useState<"unknown" | "missing" | "loading" | "ready" | "failed">("unknown");
   const installing = status?.state === "installing";
   const asked = useRef(false);
 
+  const settingsKey = JSON.stringify(settings);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `settings` is a new object on every render, `settingsKey` is its value
   useEffect(() => {
     let live = true;
     setHere("unknown");
-    void engine.client.readyOffline?.({ languages: [language], settings: {} }, createAssetCache(engine.descriptor)).catch(() => false).then((ready) => {
+    void engine.client.readyOffline?.({ languages: [language], settings }, createAssetCache(engine.descriptor)).catch(() => false).then((ready) => {
       if (live) setHere(ready ? "ready" : "missing");
     });
     return () => {
       live = false;
     };
-  }, [engine, language]);
+  }, [engine, language, settingsKey]);
 
   useEffect(() => {
     if (!installing) return;
@@ -379,7 +382,7 @@ function ModelField({ t, engine, language, status, onRefused }: { t: T; engine: 
 
   const load = async () => {
     setHere("loading");
-    setHere((await loadHere(engine, language)) ? "ready" : "failed");
+    setHere((await loadHere(engine, language, settings)) ? "ready" : "failed");
   };
   // The user asked for the download here, so this device wants the model too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the server gets ready

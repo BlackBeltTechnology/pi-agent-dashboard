@@ -21,7 +21,7 @@ it("loads a file from the dashboard once, by hash, and refuses a wrong size", as
   const fetched = serve(vad.bytes);
   expect((await cache.load(vad.name)).byteLength).toBe(vad.bytes);
   expect((await cache.load(vad.name)).byteLength).toBe(vad.bytes);
-  expect(fetched.mock.calls).toEqual([[`/api/plugins/dictation/assets/${vad.sha256}/${vad.name}`]]);
+  expect(fetched.mock.calls.map(([url]) => url)).toEqual([`/api/plugins/dictation/assets/${vad.sha256}/${vad.name}`]);
   expect(await cache.has(vad.name)).toBe(true);
   await expect(cache.load("other")).rejects.toThrow("no file other");
 });

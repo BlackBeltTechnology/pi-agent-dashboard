@@ -151,7 +151,7 @@ function StatusLine({ view }: { view: DictationView }) {
     case "mic-failed":
       return withGlyph(mdiAlertCircleOutline, tr(t, MIC_ERROR[view.micError ?? "in-use"]));
     case "offered":
-      return withGlyph(mdiInformationOutline, tr(t, "offered"));
+      return withGlyph(mdiInformationOutline, tr(t, view.notices.includes("nothing-heard") ? "offeredEarlier" : "offered"));
     case "done":
       return withGlyph(mdiInformationOutline, view.notices.map((n) => noticeText(t, view, n)).join(" "));
   }

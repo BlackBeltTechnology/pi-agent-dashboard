@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EngineError, type EngineEvent } from "../../../../shared/contract.js";
 import { Transcript } from "../../../transcript.js";
-import { CONNECT_TIMEOUT_MS, sonioxClient } from "../client.js";
+import { CONNECT_TIMEOUT_MS, FINALIZE_TIMEOUT_MS, STALL_MS, sonioxClient } from "../client.js";
 import { FakeSocket, harness } from "../test-support/harness.js";
 
 beforeEach(() => {
@@ -122,6 +122,69 @@ describe("finishing (#X4)", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(result).toEqual({ complete: false });
   });
+});
+
+describe("slow uplink", () => {
+  const finalized = (socket: FakeSocket) => socket.messages.some((m) => (m as { type?: string }).type === "finalize");
+
+  it("does not pour audio into a full socket, and starts the time limit only when all of it is out", async () => {
+    const { opening } = await open();
+    const session = await opening;
+    const socket = FakeSocket.all[0]!;
+    socket.bufferedAmount = 1_000_000;
+    for (let i = 0; i < 10; i++) session.push(second(0.1));
+    let result: { complete: boolean } | undefined;
+    void session.finish().then((r) => {
+      result = r;
+    });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(socket.samples).toBe(0);
+
+    socket.bufferedAmount = 1_000;
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(socket.samples).toBe(10.2 * 16_000);
+    expect(finalized(socket)).toBe(false);
+    // Still draining, slowly.
+    for (let left = 900; left > 0; left -= 100) {
+      socket.bufferedAmount = left;
+      await vi.advanceTimersByTimeAsync(FINALIZE_TIMEOUT_MS);
+    }
+    expect(finalized(socket)).toBe(false);
+    expect(result).toBeUndefined();
+    socket.bufferedAmount = 0;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(finalized(socket)).toBe(true);
+    await vi.advanceTimersByTimeAsync(FINALIZE_TIMEOUT_MS);
+    expect(result).toEqual({ complete: false });
+  });
+
+  it("a connection that died without a word is replaced, then given up", async () => {
+    const { opening, events } = await open();
+    const session = await opening;
+    const dead = FakeSocket.all[0]!;
+    session.push(second(0.1));
+    await vi.advanceTimersByTimeAsync(200);
+    dead.bufferedAmount = 32_000;
+    session.push(second(0.2));
+    await vi.advanceTimersByTimeAsync(STALL_MS + 200);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(dead.readyState).toBe(3);
+    expect(FakeSocket.all[1]!.samples).toBe(2 * 16_000);
+    expect(events.some((e) => e.type === "error")).toBe(false);
+  });
+});
+
+it("keeps the longer text shown before a reconnect when the engine then stops half-way", async () => {
+  const { opening, transcript } = await open();
+  await opening;
+  FakeSocket.all[0]!.tokens([" one two three four five", true]);
+  FakeSocket.all[0]!.drop();
+  await vi.advanceTimersByTimeAsync(100);
+  FakeSocket.all[1]!.tokens([" one", true]);
+  expect(transcript.all).toBe("one");
+  expect(transcript.best).toBe("one two three four five");
+  FakeSocket.all[1]!.tokens([" two three four five six", true]);
+  expect(transcript.best).toBe("one two three four five six");
 });
 
 describe("messages (#X5)", () => {

@@ -34,6 +34,7 @@ export const en = {
   noticeSwitched: "{from} failed, so {to} took over. Nothing was lost.",
 
   offered: "Dictation finished while you were away",
+  offeredEarlier: "The second attempt heard nothing. This is the text from before",
   insert: "Insert",
   copy: "Copy",
   copied: "Copied",

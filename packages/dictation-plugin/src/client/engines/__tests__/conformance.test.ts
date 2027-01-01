@@ -135,6 +135,21 @@ describe.each(harnesses)("engine %s", (_id, harness) => {
     expect(remote.held()).toBe(0);
   });
 
+  it("cancel while opening: settles, holds nothing, and the next dictation works", async () => {
+    harness.stall(true);
+    const abort = new AbortController();
+    const opening = harness.client.open({ ...harness.request, hints: [], prepare: harness.prepare, assets: harness.assets }, () => {}, abort.signal);
+    const failed = expect(opening).rejects.toBeDefined();
+    await settle();
+    abort.abort();
+    await failed;
+    harness.stall(false);
+    const { remote, transcript } = await open();
+    expect(remote.held()).toBe(1);
+    remote.final("Works again");
+    expect(transcript.finals.trim()).toBe("Works again");
+  });
+
   it("opening with an aborted signal rejects and holds nothing", async () => {
     await expect(
       harness.client.open({ ...harness.request, hints: [], prepare: harness.prepare, assets: harness.assets }, () => {}, AbortSignal.abort()),

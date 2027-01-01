@@ -27,6 +27,15 @@ Spike, 2026-12-31, tinyasr `c2e03f2`, single-thread relaxed-SIMD WASM in Node on
 - Hint words raised technical terms from 27 to 36 of 41 (whole-recording mode, hand-picked hints, 2 wrong additions).
 - Live Hungarian ran at about 1.2x real time per thread with 5 jobs in parallel. Phones are untested.
 
+Laptop, 2027-01-01, the shipped engine code (`low_cpu`, `beam` 4, one thread) on 60 s of Hungarian in Chromium 161, M5 Pro under heavy load (load average 50-70 on 18 cores):
+
+| WASM build | Real-time factor | Slowest 100 ms step | WASM memory | Model load |
+|---|---|---|---|---|
+| relaxed SIMD | 1.8 | 462 ms | 94 MiB | 0.2 s |
+| plain SIMD | 1.3 | 619 ms | 94 MiB | 0.3 s |
+
+Phones are not measured yet (test plan M4).
+
 ## Goals / Non-Goals
 
 **Goals:** dictate into the draft; same behaviour with a local or remote server; engines replaceable without touching UI, routes or settings code; the long-lived key never reaches a client; no speech lost to start-up delay or an engine failure.
@@ -76,13 +85,13 @@ interface EngineDescriptor {
 interface EngineAsset { name: string; bytes: number; sha256: string; url: string } // url: pinned download source
 
 type EngineSettingField =
-  | { kind: "secret"; key: string; label: string; hint?: string }       // write-only, goes to ctx.credentials
+  | { kind: "secret"; key: string; label: string; hint?: string; env?: string } // write-only, goes to ctx.credentials; `env`: fallback in the server environment
   | { kind: "text"; key: string; label: string; hint?: string }
   | { kind: "select"; key: string; label: string; options: readonly { value: string; label: string }[] };
 
 interface EngineStatus {
   state: "ready" | "needs-key" | "needs-install" | "installing" | "error";
-  reason?: "store-locked" | "key-refused" | "key-lacks-permission" | "install-failed" | "provider-unreachable";
+  reason?: "store-locked" | "key-refused" | "key-lacks-permission" | "install-failed" | "provider-unreachable" | "quota-exceeded";
   message?: string;                                // shown as is, for cases without a reason code
   keySource?: "store" | "environment";
 }
@@ -101,16 +110,16 @@ interface EngineServer<Ticket> {
 interface EngineClient<Ticket> {
   id: string;
   /** On-device engines: can it run now without any request? */
-  readyOffline?(req: EngineRequest): Promise<boolean>;
+  readyOffline?(req: EngineRequest, assets: AssetCache): Promise<boolean>;
   /** Fetch what `readyOffline` needs. */
-  preload?(req: EngineRequest, loadAsset: LoadAsset): Promise<void>;
+  preload?(req: EngineRequest, assets: AssetCache): Promise<void>;
   open(opts: EngineOptions<Ticket>, sink: (e: EngineEvent) => void, signal: AbortSignal): Promise<EngineSession>;
 }
 
 interface EngineOptions<Ticket> extends EngineRequest {
   hints: readonly string[];
   prepare(): Promise<Ticket>;                       // fresh ticket per call, so an engine can reconnect
-  loadAsset: LoadAsset;                             // (name) => bytes; authenticated, size-checked, cached by the host
+  assets: AssetCache;                               // files kept in the browser by the host: `load` / `has` for descriptor assets (authenticated, size-checked), `loadBuilt` / `hasBuilt` for files of the client build
 }
 
 interface EngineSession {
@@ -123,7 +132,7 @@ type EngineEvent =
   | { type: "final"; segment: FinalSegment }        // { id, text, startMs, endMs }
   | { type: "replace"; segments: FinalSegment[] }   // engine re-decoded its finals
   | { type: "backlog"; seconds: number }            // how far recognition is behind the audio
-  | { type: "error"; code: "auth" | "network" | "quota" | "unsupported" | "internal"; retryable: boolean };
+  | { type: "error"; code: "auth" | "network" | "quota" | "unsupported" | "internal" };  // the engine gave up; nothing follows
 ```
 
 - The host never branches on an engine id, and treats a ticket as opaque JSON.
@@ -187,6 +196,7 @@ The plugin config holds the default engine, language, hints and fallback. A devi
 - The worker script and the capture worklet are emitted by the client build under `/assets/`, the only worker path the Trusted Types policy accepts besides `/sw.js` (`packages/client/src/lib/security/trusted-types.ts`). `client-trusted-types` wants app code to use a named policy, and plugins cannot reach `trustedWorkerUrl` today. So `dashboard-plugin-runtime` gets a small seam for it, filled by the client at start; the path rule itself does not change. The `new Worker(` line carries the reasoned exemption that `scripts/check-client-sinks.mjs` asks for.
 - It runs in a Web Worker: single thread, `low_cpu`, `beam` 4. The threaded build needs cross-origin isolation, which would affect embedded previews.
 - The worker is ended after 5 idle minutes (about 90 MiB).
+- Worker and worklet scripts cannot be kept in IndexedDB (Trusted Types takes only `/assets/` URLs), so they are loaded once when a composer mounts and then come from the HTTP cache. The worklet is loaded through an `OfflineAudioContext`: assets vary by `Origin`, and the cached copy of a plain `fetch` does not match a worklet load. Found by test F5 with the server gone.
 - If it falls more than 5 s behind, the panel says so. No audio is dropped.
 - One language per dictation: the main language, which picks the model file.
 
@@ -208,7 +218,7 @@ interface AudioSource {
   open(onFrame: (f: Float32Array) => void, signal: AbortSignal): Promise<{ label: string; ended: Promise<EndReason> }>;
 }
 type EndReason = "stopped" | "device-lost" | "stopped-by-app";
-type MicError = { code: "permission-denied" | "no-device" | "in-use" | "refused-by-app" };
+type MicError = { code: "permission-denied" | "no-device" | "in-use" | "refused-by-app" | "start-failed" };
 ```
 
 This change ships the browser source (`getUserMedia` + `AudioWorklet`, resampled to 16 kHz). `add-electron-mic-capture` adds a second source. Engines cannot tell them apart. Until then the browser source recognises the Electron app and answers `blocked-by-app`, so the user is not told to change a permission that has no switch.
@@ -234,6 +244,21 @@ The slot handle offers `onKey(handler)`. The composer asks it first, before its 
 
 The slot, its props and the worker-URL seam change the recorded plugin host API: a MINOR bump of `PLUGIN_HOST_API_VERSION` with a new snapshot (`scripts/host-api-surface.mjs`) and the version assertion in `host-api.test.ts`.
 
+### D15. Review findings (2027-01-01)
+
+Contract review (task 2.4) and security review (task 4.4), each by a reviewer with no part in the code. Fixed, every one with a test that fails without the fix:
+
+- Waits inside `open` ignored the abort signal: a cancelled or stalled model load blocked tinyasr until a reload, and a worklet load that hung kept the microphone on. Every wait now ends with the signal; the conformance suite cancels while opening.
+- Soniox: audio handed to a full socket counted as sent, so the 5 s limit could end a dictation before its audio left the device. The engine now watches `bufferedAmount`; audio that does not move for 10 s counts as a lost connection.
+- A fallback that hears nothing no longer erases what the first engine recognised: the text is offered.
+- After a reconnect or a second failure the longer text already shown is kept.
+- The prepare limit was per address on the real server, because the host's own limiter also reads a route's limit. The key function is now part of the route's limit; an IPv6 /64 counts as one address.
+- A failed recognition ends the worker; settings of an engine reach its readiness check; the fallback check waits 3 s at most; a trial of a new key is logged.
+
+Accepted: a recogniser that opens the microphone itself (e.g. the browser's own) does not fit the contract.
+
+Open, outside this change: `hasOperateAuthority` accepts any login session without looking at its tier, and the tier gate does not compare tiers for callers on a trusted network. So a user limited to `control` can, from a trusted network, do what needs `operate`, here as on the other plugin routes that use the pair. The fix belongs in the host.
+
 ## Risks / Trade-offs
 
 - [tinyasr drops phrases silently] → live text is visible; the draft is never sent automatically; settings say so next to the engine.
@@ -250,4 +275,4 @@ Additive. Land the slot, then the plugin with Soniox, then tinyasr. The plugin i
 
 ## Open Questions
 
-None that change scope. Phone speed is measured in task 6.6 and goes into the user documentation.
+None that change scope. Phone speed is checked by hand after the merge (test plan M4) and then goes into the user documentation.

@@ -27,6 +27,14 @@ describe("logging (#E13)", () => {
     await app.close();
   });
 
+  it("logs the trial of a new key, without the key", async () => {
+    const { app, logs } = await dictationApp({ prepare: refuse("key-refused") });
+    await app.inject({ method: "PUT", url: "/api/plugins/dictation/credential", payload: { engine: "cloudy", key: "apiKey", value: "sk-new-9" } });
+    expect(logs).toEqual([expect.stringMatching(/^prepare engine=cloudy .*error=key-refused/)]);
+    expect(logs.join()).not.toContain("sk-new-9");
+    await app.close();
+  });
+
   it("logs a download with its outcome", async () => {
     const { app, logs, assets } = await dictationApp();
     expect((await app.inject({ method: "POST", url: "/api/plugins/dictation/install", payload: { engine: "local", language: "en" } })).statusCode).toBe(202);

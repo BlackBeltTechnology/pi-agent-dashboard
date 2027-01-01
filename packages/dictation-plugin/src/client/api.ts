@@ -40,9 +40,9 @@ export type EngineStates =
   | { kind: "no-access" }
   | { kind: "unreachable" };
 
-export async function fetchStates(language: string): Promise<EngineStates> {
+export async function fetchStates(language: string, timeoutMs = 15_000): Promise<EngineStates> {
   try {
-    const res = await fetch(`${PREFIX}/status?${new URLSearchParams({ language })}`);
+    const res = await fetch(`${PREFIX}/status?${new URLSearchParams({ language })}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (res.status === 401 || res.status === 403) return { kind: "no-access" };
     if (!res.ok) return { kind: "unreachable" };
     return { kind: "ok", engines: ((await res.json()) as { engines: Record<string, EngineStatus> }).engines ?? {} };

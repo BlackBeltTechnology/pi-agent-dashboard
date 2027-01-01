@@ -28,6 +28,8 @@ Rendered end-user guide: https://pi-dashboard.dev/docs/ (source `packages/docs-s
 - Prompt rail beside the chat: one mark per prompt, hover to preview, click to jump, step with arrows
 - View menu per session: choose which messages, reasoning, tool calls and notifications show; keep the newest tool group open and its last output visible until the turn ends
 - Session context above the message box: live lanes for processes, changes, OpenSpec, a Preview lane that opens the agent's dev server, queue and side thread; new items pop up as closable rows above the folded line
+- Dictate into the composer with the toolbar mic (or `Ctrl+M`); finished text lands in the draft in one edit and is never sent by itself
+- Two speech engines in Settings: Soniox (cloud, API key; the server gives the browser only a short-lived key) and tinyasr (on-device WebAssembly; the model is downloaded once by the dashboard server, and it can miss phrases)
 
 ## Workspace
 

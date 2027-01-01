@@ -1,4 +1,5 @@
 /** 20 prepares per minute and user (test-plan #E12). See change: add-dictation-plugin. */
+import rateLimit from "@fastify/rate-limit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dictationApp, PREPARE } from "./helpers.js";
 
@@ -18,6 +19,27 @@ describe("prepare limit (#E12)", () => {
     expect((await call("b")).statusCode).toBe(200);
     vi.setSystemTime(1_000_000 + 60_001);
     expect((await call("a")).statusCode).toBe(200);
+    await app.close();
+  });
+
+  it("is per user also beside the host's own limiter, which reads route limits too", async () => {
+    const { app } = await dictationApp({
+      before: (a) => void a.register(rateLimit, { global: true, max: 100_000, timeWindow: "1 minute", allowList: ["127.0.0.1"] }),
+      userOf: (r) => (r as { headers: Record<string, string> }).headers["x-user"],
+    });
+    const call = (user: string) => app.inject({ ...PREPARE, headers: { "x-user": user }, remoteAddress: "192.168.1.9" });
+    for (let i = 0; i < 20; i++) expect((await call("a")).statusCode).toBe(200);
+    expect((await call("a")).statusCode).toBe(429);
+    expect((await call("b")).statusCode).toBe(200);
+    await app.close();
+  });
+
+  it("counts an IPv6 network as one address", async () => {
+    const { app } = await dictationApp();
+    const call = (remoteAddress: string) => app.inject({ ...PREPARE, remoteAddress });
+    for (let i = 0; i < 20; i++) await call(`2001:db8:1:2::${i + 1}`);
+    expect((await call("2001:db8:1:2:ffff::9")).statusCode).toBe(429);
+    expect((await call("2001:db8:1:3::1")).statusCode).toBe(200);
     await app.close();
   });
 

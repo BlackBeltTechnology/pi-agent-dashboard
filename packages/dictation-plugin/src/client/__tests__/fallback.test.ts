@@ -50,12 +50,15 @@ describe("fallback (#E10)", () => {
     expect(view()).toMatchObject({ phase: "ask-cloud", fallbackLabel: "Other", text: "first words" });
     expect(mic.held).toBe(0);
     expect(other.runs).toHaveLength(0);
+    other.autoFinish = false;
     controller.answerCloud("a", true);
     await flush();
     expect(other.last.frames).toEqual(FROM_FRAME_1);
+    other.last.say("first words, again");
+    other.last.finish();
     await flush();
+    expect(composer.draft).toBe("first words, again");
     expect(view()?.phase).toBe("done");
-    expect(composer.changes).toBe(0);
 
     await dictate();
     expect(view()?.phase).toBe("ask-cloud");
@@ -129,5 +132,15 @@ describe("fallback (#E10)", () => {
     await flush();
     expect(other.last.frames).toEqual([0.1]);
     expect(controller.view("a")?.phase).toBe("done");
+  });
+
+  it("a fallback that hears nothing does not erase what was recognised before", async () => {
+    const { controller, composer, view } = await failing("cloud", "on-device");
+    controller.stop("a");
+    await flush();
+    expect(view()).toMatchObject({ phase: "offered", text: "first words", notices: ["switched", "nothing-heard"] });
+    expect(composer.changes).toBe(0);
+    controller.insert("a");
+    expect(composer.draft).toBe("first words");
   });
 });

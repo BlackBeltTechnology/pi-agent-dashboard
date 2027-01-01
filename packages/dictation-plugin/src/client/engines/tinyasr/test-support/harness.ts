@@ -8,6 +8,8 @@ export const words = (text: string): Word[] => text.split(" ").map((w, i) => ({ 
 
 export class FakeWorker implements WorkerLike {
   static all: FakeWorker[] = [];
+  /** Models do not finish loading. */
+  static stalled = false;
   onmessage: WorkerLike["onmessage"] = null;
   onerror: WorkerLike["onerror"] = null;
   messages: ToWorker[] = [];
@@ -21,8 +23,9 @@ export class FakeWorker implements WorkerLike {
   }
   postMessage(message: ToWorker) {
     this.messages.push(message);
-    if (message.type === "load") this.emit({ type: "loaded" });
-    else if (message.type === "start") {
+    if (message.type === "load") {
+      if (!FakeWorker.stalled) this.emit({ type: "loaded" });
+    } else if (message.type === "start") {
       this.session = message.id;
       this.emit({ type: "started", id: message.id });
     } else if (message.type === "cancel") this.session = null;
@@ -70,7 +73,11 @@ export const harness: EngineHarness = {
   assets: allAssets,
   reset() {
     FakeWorker.all = [];
+    FakeWorker.stalled = false;
     client = createTinyasrClient(() => new FakeWorker());
+  },
+  stall: (on) => {
+    FakeWorker.stalled = on;
   },
   remote: () => ({
     partial: (text) => last().tell([{ type: "partial", open: words(text), tail: [] }]),

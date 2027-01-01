@@ -21,7 +21,11 @@ export type EngineSettingField =
   | { kind: "text"; key: string; label: string; hint?: string }
   | { kind: "select"; key: string; label: string; options: readonly { value: string; label: string }[] };
 
-/** Plain data, bundled into the client and read by the server. */
+/**
+ * Plain data, bundled into the client and read by the server. Engines get their audio from the
+ * host, which may replay it faster than real time: a recogniser that opens the microphone itself
+ * (e.g. the browser's own) does not fit this contract.
+ */
 export interface EngineDescriptor {
   id: string;
   label: string;
@@ -98,17 +102,21 @@ export type EngineEvent =
 export interface EngineSession {
   /** Mono, 16 kHz, [-1, 1]. The array must not be changed afterwards. */
   push(frame: Float32Array): void;
-  /** Recognise everything pushed so far. `complete: false`: the last words may be missing. */
+  /**
+   * Recognise everything pushed so far. Must settle: the engine owns its time limits, and after an
+   * abort the host no longer listens. `complete: true`: all text was sent as finals, a leftover
+   * partial is dropped. `complete: false`: the last words may be missing; the partial is kept.
+   */
   finish(): Promise<{ complete: boolean }>;
 }
 
 /** Files an engine needs in the browser; kept in the browser once loaded. */
 export interface AssetCache {
   /** A file of the descriptor's `assets`, from the dashboard server. */
-  load(name: string): Promise<ArrayBuffer>;
+  load(name: string, signal?: AbortSignal): Promise<ArrayBuffer>;
   has(name: string): Promise<boolean>;
   /** A file emitted by the client build (its `/assets/…` URL). */
-  loadBuilt(url: string): Promise<ArrayBuffer>;
+  loadBuilt(url: string, signal?: AbortSignal): Promise<ArrayBuffer>;
   hasBuilt(url: string): Promise<boolean>;
 }
 
@@ -126,8 +134,8 @@ export interface EngineClient<Ticket = unknown> {
   /** Fetch what `readyOffline` needs. */
   preload?(req: EngineRequest, assets: AssetCache): Promise<void>;
   /**
-   * Resolves when the session takes audio. Aborting `signal` is the only cancel path: it
-   * releases the connection or worker task, and no event may follow.
+   * Resolves when the session takes audio. Must settle, also when aborted half-way. Aborting
+   * `signal` is the only cancel path: it releases the connection or worker task, and no event may follow.
    */
   open(opts: EngineOptions<Ticket>, sink: (event: EngineEvent) => void, signal: AbortSignal): Promise<EngineSession>;
 }
@@ -159,4 +167,10 @@ export interface EngineServerHost {
   assets(language: string): EngineStatus;
   fetch: typeof fetch;
   now(): number;
+}
+
+/** The files `language` needs, or undefined. Own keys only: `language` may come from a request. */
+export function assetsFor(descriptor: EngineDescriptor, language: string): readonly EngineAsset[] | undefined {
+  const { assets } = descriptor;
+  return assets && Object.hasOwn(assets, language) ? assets[language] : undefined;
 }

@@ -58,6 +58,16 @@ describe("model files (#X6)", () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
+  it("a language that names an inherited property is unknown, not a crash", async () => {
+    const { app, logs } = await dictationApp();
+    for (const language of ["valueOf", "toString"]) {
+      const r = await app.inject({ method: "POST", url: "/api/plugins/dictation/install", payload: { engine: "local", language } });
+      expect(r.statusCode, language).toBe(404);
+    }
+    expect(logs).toEqual([]);
+    await app.close();
+  });
+
   it("two installs at once share one download", async () => {
     let calls = 0;
     const store = new AssetStore(tmpDir("dictation-twice-"), [MODEL], (async () => {

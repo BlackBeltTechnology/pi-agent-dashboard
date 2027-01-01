@@ -1,5 +1,6 @@
 /** The browser's own microphone. See change: add-dictation-plugin (design D11). */
 
+import { abortable } from "../abortable.js";
 import { warm } from "../warm.js";
 import workletUrl from "./capture-worklet.ts?worker&url";
 import { hasMicrophoneApi, openMicrophone } from "./media-devices.js";
@@ -21,29 +22,29 @@ async function open(onFrame: (frame: Float32Array) => void, signal: AbortSignal)
   const stream = await openMicrophone({ channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }).catch((err) => {
     throw micError(err);
   });
-  const release = () => {
-    for (const track of stream.getTracks()) track.stop();
-  };
   let context: AudioContext | undefined;
+  /** Give the device back, at once and from any state. */
+  const shut = () => {
+    for (const track of stream.getTracks()) track.stop();
+    if (context?.state !== "closed") void context?.close();
+  };
+  signal.addEventListener("abort", shut, { once: true });
   try {
     signal.throwIfAborted();
     const track = stream.getAudioTracks()[0];
     if (!track) throw new MicError("no-device");
     context = new AudioContext();
-    await context.audioWorklet.addModule(workletUrl);
-    await context.resume();
-    signal.throwIfAborted();
+    await abortable(signal, context.audioWorklet.addModule(workletUrl));
+    await abortable(signal, context.resume());
 
     const resample = createResampler(context.sampleRate);
     const input = context.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(context, "dictation-capture", { numberOfOutputs: 0 });
-    const ctx = context;
     const ended = new Promise<EndReason>((resolve) => {
       const end = (reason: EndReason) => {
         node.port.onmessage = null;
         input.disconnect();
-        release();
-        void ctx.close();
+        shut();
         resolve(reason);
       };
       signal.addEventListener("abort", () => end("stopped"), { once: true });
@@ -53,8 +54,7 @@ async function open(onFrame: (frame: Float32Array) => void, signal: AbortSignal)
     input.connect(node);
     return { label: track.label, ended };
   } catch (err) {
-    release();
-    void context?.close();
+    shut();
     if (signal.aborted || err instanceof MicError) throw err;
     // The device opened; the page's own audio graph did not.
     throw new MicError("start-failed");

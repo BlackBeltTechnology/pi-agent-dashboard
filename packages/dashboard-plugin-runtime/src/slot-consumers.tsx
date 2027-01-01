@@ -528,7 +528,8 @@ function ComposerToolbarActionInstance({
   aboveComposer: HTMLElement | null;
 }) {
   const alive = React.useRef(true);
-  React.useEffect(() => {
+  // Layout effect: before the claim's own effects (StrictMode runs them twice), and inert before a new composer paints.
+  React.useLayoutEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;

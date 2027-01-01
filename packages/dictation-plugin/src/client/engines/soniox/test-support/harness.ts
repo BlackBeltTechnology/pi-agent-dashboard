@@ -11,6 +11,8 @@ export class FakeSocket {
   static connect: (socket: FakeSocket) => void = (socket) => socket.open();
 
   readyState = 0;
+  /** Bytes not on the wire yet: a slow or dead uplink. */
+  bufferedAmount = 0;
   sent: (string | ArrayBuffer)[] = [];
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
@@ -76,6 +78,9 @@ export const harness: EngineHarness = {
     FakeSocket.all = [];
     FakeSocket.connect = (socket) => socket.open();
     vi.stubGlobal("WebSocket", FakeSocket);
+  },
+  stall: (on) => {
+    FakeSocket.connect = on ? () => {} : (socket) => socket.open();
   },
   remote: () => ({
     partial: (words) => last().tokens([` ${words}`, false]),

@@ -1,7 +1,7 @@
 /** Everything the mic control of one composer needs: choice, availability, dictation state, actions. See change: add-dictation-plugin. */
 import { usePluginConfig } from "@blackbelt-technology/dashboard-plugin-runtime";
 import type { ComposerToolbarHandle } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/slot-props.js";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type DictationConfig, parseDictationConfig } from "../shared/config.js";
 import { usableHints } from "../shared/hints.js";
 import { engineLanguages } from "../shared/languages.js";
@@ -35,9 +35,14 @@ export interface DictationState {
   recheck(): void;
 }
 
-async function isReadyOffline(engine: ClientEngine, languages: readonly string[]): Promise<boolean> {
+/** A failed engine often means a bad network: do not wait long to learn whether the fallback is ready. */
+const FALLBACK_CHECK_MS = 3_000;
+
+const settingsFor = (config: DictationConfig, engine: ClientEngine) => config.engines[engine.descriptor.id] ?? {};
+
+async function isReadyOffline(engine: ClientEngine, languages: readonly string[], settings: Readonly<Record<string, string>>): Promise<boolean> {
   if (!languages.length || !engine.client.readyOffline) return false;
-  return engine.client.readyOffline({ languages, settings: {} }, createAssetCache(engine.descriptor)).catch(() => false);
+  return engine.client.readyOffline({ languages, settings }, createAssetCache(engine.descriptor)).catch(() => false);
 }
 
 export function useDictation({ composerKey, composer, context, engines = CLIENT_ENGINES, sources = AUDIO_SOURCES }: DictationInput): DictationState {
@@ -56,11 +61,11 @@ export function useDictation({ composerKey, composer, context, engines = CLIENT_
   // biome-ignore lint/correctness/useExhaustiveDependencies: `states` changes after an install or a reload of the page's files
   useEffect(() => {
     let live = true;
-    void isReadyOffline(engine, languageKey ? languageKey.split("+") : []).then((ready) => live && setReadyOffline(ready));
+    void isReadyOffline(engine, languageKey ? languageKey.split("+") : [], settingsFor(config, engine)).then((ready) => live && setReadyOffline(ready));
     return () => {
       live = false;
     };
-  }, [engine, languageKey, states]);
+  }, [engine, languageKey, states, config]);
 
   const source = pickSource(sources);
   const from = source.ok ? source.source : undefined;
@@ -68,13 +73,14 @@ export function useDictation({ composerKey, composer, context, engines = CLIENT_
   const unavailable = whyUnavailable({ source, choice, states, readyOffline });
   const view = useSyncExternalStore(controller.subscribe, () => controller.view(composerKey));
 
-  useEffect(() => controller.attach(composerKey, composer), [composerKey, composer]);
+  // Before the browser paints: no text may arrive between a switch of composers and the detach.
+  useLayoutEffect(() => controller.attach(composerKey, composer), [composerKey, composer]);
 
   const plan = (from: AudioSource): DictationPlan => {
     const run = (which: ClientEngine, languages: readonly string[]): EngineRun => ({
       descriptor: which.descriptor,
       client: which.client,
-      request: { languages, settings: config.engines[which.descriptor.id] ?? {} },
+      request: { languages, settings: settingsFor(config, which) },
       hints: which.descriptor.acceptsHints ? usableHints([...config.hints, ...(config.contextHints ? context : [])]) : [],
       prepare: () => prepareTicket(which.descriptor.id, languages),
       assets: createAssetCache(which.descriptor),
@@ -88,8 +94,8 @@ export function useDictation({ composerKey, composer, context, engines = CLIENT_
         const { label } = other.descriptor;
         const languages = engineLanguages(other.descriptor, language, config.moreLanguages);
         if (!languages[0]) return { problem: "language", label };
-        if (await isReadyOffline(other, languages)) return { engine: run(other, languages) };
-        const now = await fetchStates(languages[0]);
+        if (await isReadyOffline(other, languages, settingsFor(config, other))) return { engine: run(other, languages) };
+        const now = await fetchStates(languages[0], FALLBACK_CHECK_MS);
         const ready = now.kind === "ok" && engineProblem(now.engines[other.descriptor.id]) === null;
         return ready ? { engine: run(other, languages) } : { problem: "not-ready", label };
       },

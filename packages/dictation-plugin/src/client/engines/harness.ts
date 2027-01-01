@@ -30,6 +30,8 @@ export interface EngineHarness {
   request: EngineRequest;
   prepare(): Promise<unknown>;
   assets: AssetCache;
+  /** From now on `open` gets no answer from the far side, until `stall(false)`. */
+  stall(on: boolean): void;
   /** The remote of the session opened last. Fake timers are on. */
   remote(): EngineRemote;
   reset(): void;

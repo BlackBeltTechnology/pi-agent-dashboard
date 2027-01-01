@@ -82,6 +82,25 @@ describe("capture (#X1)", () => {
     expect(await opened.ended).toBe("stopped");
   });
 
+  it("a cancel while the audio graph hangs still releases the device", async () => {
+    const addModule = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "suspended";
+        audioWorklet = { addModule };
+        close = async () => void (contextClosed = true);
+      },
+    );
+    const abort = new AbortController();
+    const failed = expect(browserSource.open(() => {}, abort.signal)).rejects.toBeDefined();
+    await vi.waitFor(() => expect(addModule).toHaveBeenCalled());
+    abort.abort();
+    await failed;
+    expect(track.stop).toHaveBeenCalled();
+    expect(contextClosed).toBe(true);
+  });
+
   it("a device that disappears ends the capture with device-lost", async () => {
     const opened = await browserSource.open(() => {}, new AbortController().signal);
     track.dispatchEvent(new Event("ended"));
