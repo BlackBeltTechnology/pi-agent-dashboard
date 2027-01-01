@@ -116,6 +116,7 @@
   "terminal.closeTerminal": "Close terminal",
   "terminal.closeTerminalSigterm": "Close terminal (SIGTERM)",
   "worktree.closeWorktree": "Close worktree",
+  "worktree.folderMissingUsePrune": "This folder no longer exists. Close this dialog and use “Prune stale registrations” to clear it from the list.",
   "common.cmdCtrlEnterToSaveEsc": "Cmd/Ctrl+Enter to save, Esc to cancel",
   "common.collapseOutput": "Collapse output",
   "common.collapseSidebar": "Collapse sidebar",
