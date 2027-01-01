@@ -103,6 +103,9 @@ test.describe("lazy feature bootstrap — cold landing", () => {
 const DIFF_JS = /\/assets\/diff-[^/]*\.js$/;
 
 test.describe("lazy feature bootstrap — boundary failure containment", () => {
+  // `page.route` does not see requests of the service worker, which would load the aborted chunk anyway.
+  test.use({ serviceWorkers: "block" });
+
   test("X1: an aborted terminal chunk fetch is contained in the pane, not the app", async ({ page }) => {
     test.setTimeout(180_000);
     await page.route("**/assets/xterm-*.js", (route) => route.abort());
@@ -117,7 +120,8 @@ test.describe("lazy feature bootstrap — boundary failure containment", () => {
     // The lazy `import()` REJECTS during render. The pane-local ErrorBoundary
     // must catch it: without one this escalates to the app-level boundary and
     // the surrounding shell goes with it.
-    await expect(page.getByTestId("terminal-layer-error")).toBeVisible({ timeout: 30_000 });
+    // A failed chunk load reads as a stale build, so it offers a reload instead of the pane's own fallback.
+    await expect(page.getByTestId("split-editor-pane").getByText("A new version is available.")).toBeVisible({ timeout: 30_000 });
 
     // The app is NOT blanked — shell, pane and tab strip stay mounted.
     await expect(byTestId(page, "headerAppBar")).toBeVisible();
