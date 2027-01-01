@@ -1,5 +1,5 @@
 import { CLI_SIGN_IN_FEATURE } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createCliSignInLink } from "../cli-sign-in/bridge-link.js";
 import { registerCliSignInTool } from "../cli-sign-in/tool.js";
 import { alive, type SignInKit, signInKit } from "./helpers/cli-sign-in-kit.js";
@@ -23,6 +23,7 @@ function link(kit: SignInKit) {
     log: (line) => logs.push(line),
     runner: { home: kit.home, env: kit.env, recordDir: kit.records, rclonePort: kit.rclonePort, loginShell: () => null },
   });
+  onTestFinished(() => l.shutdown()); // also after a failed assertion
   const requestId = (): string => sent.findLast((m) => m.type === "cli_sign_in_open")?.requestId;
   const reply = (type: string, extra = {}): boolean => l.onServerMessage({ type: `cli_sign_in_${type}`, sessionId: "s1", requestId: requestId(), ...extra });
   const identity = (features: string[] = [CLI_SIGN_IN_FEATURE]): boolean => l.onServerMessage({ type: "dashboard_identity", features });
