@@ -362,7 +362,7 @@ async function visible(loc: Locator): Promise<boolean> {
  * nothing selected — the dialog commits the browsed folder.
  * See change: simplify-add-folder-picker (test-plan E15/E16).
  */
-export async function pinDirectory(page: Page, absPath: string): Promise<void> {
+export async function pinDirectory(page: Page, absPath: string, opts: { trust?: boolean } = {}): Promise<void> {
   const onboardingCta = byTestId(page, "onboardingStep2Cta");
   if (await visible(onboardingCta)) {
     // The onboarding→dashboard hydration flip can detach the CTA mid-click;
@@ -403,6 +403,12 @@ export async function pinDirectory(page: Page, absPath: string): Promise<void> {
     return;
   }
   await expect(commit).toBeEnabled();
+  // "Trust this folder" is off every time the dialog opens.
+  if (opts.trust) {
+    const trust = dialog.getByTestId("add-folders-pi-trust-wrap").getByRole("switch");
+    await trust.click();
+    await expect(trust).toHaveAttribute("aria-checked", "true");
+  }
   await commit.click();
   await dialog.waitFor({ state: "hidden" });
 }
