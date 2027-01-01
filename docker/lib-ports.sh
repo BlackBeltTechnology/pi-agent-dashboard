@@ -9,7 +9,9 @@
 # Disjoint port windows (1000 ports each). Dashboard scan never bleeds into the
 # gateway window and vice-versa (find_free_in_window wraps at the window edge).
 # shellcheck disable=SC2034  # consumed by the sourcing script (test-up.sh)
-DASH_LO=18000; DASH_HI=18999
+# Stops below 18600: 18600-18699 is the default live-preview pool (PREVIEW_POOL_DEFAULT), and a dashboard
+# on a pool port refuses its own /api/health, so the harness never gets ready.
+DASH_LO=18000; DASH_HI=18599
 # shellcheck disable=SC2034
 GW_LO=19000;   GW_HI=19999
 

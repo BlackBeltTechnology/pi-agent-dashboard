@@ -395,6 +395,13 @@ export async function pinDirectory(page: Page, absPath: string): Promise<void> {
   // the browse landed on the requested folder, not its parent or a child.
   await expect(dialog.getByTestId("add-folders-status-path")).toHaveText(browsed, { timeout: 20_000 });
   const commit = byTestId(dialog, "addFoldersCommit");
+  // Specs share one container, so the folder may be pinned already: nothing to add then.
+  await expect(commit).toHaveText(/^(Add|Already added)/);
+  if ((await commit.textContent())?.trim() === "Already added") {
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    return;
+  }
   await expect(commit).toBeEnabled();
   await commit.click();
   await dialog.waitFor({ state: "hidden" });
