@@ -206,6 +206,14 @@ describe('specifier normalisation (E6, E7, E8, E9)', () => {
  * ------------------------------------------------------------------ */
 
 describe('relative specifiers (E10)', () => {
+  // See change: add-dictation-plugin.
+  it('a Vite asset query resolves to the file it names, and still fails when that file is missing', () => {
+    const source = 'import a from "./a.wasm?url";\nimport w from "./w.ts?worker&url";';
+    const ws = fixture({}, { 'index.js': source, 'a.wasm': '', 'w.ts': '' });
+    expect(run(ws, ['index.js', 'a.wasm', 'w.ts'])).toEqual([]);
+    expect(rulesOf(run(ws, ['index.js', 'a.wasm']))).toEqual(['dangling-relative-import']);
+  });
+
   it('a dangling relative import fails and is named', () => {
     const ws = fixture({}, { 'index.js': 'import "./missing.js";' });
     const findings = run(ws, ['index.js']);
