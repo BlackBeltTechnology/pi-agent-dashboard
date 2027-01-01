@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures.js";
 import { LIST_MODELS_MARKER_PREFIX } from "../../qa/fixtures/faux-scenarios.js";
 import { sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { expandMountedToolOutputs } from "./helpers/tool-expand.js";
 
 // Registry-readiness discriminator, end-to-end (change:
 // fix-list-models-empty-on-unhydrated-registry).
@@ -31,12 +32,14 @@ test.describe("list_models registry-readiness (L3)", () => {
 
     await sendPrompt(page, "[[faux:tool-list-models]] list the models");
 
-    // Step 2 echoes: `list-models registryReady=true count=<N> hasFaux=true`.
+    // Step 2 echoes: `list-models registryReady=true count=<N> …`.
     const marker = page.getByText(new RegExp(`${LIST_MODELS_MARKER_PREFIX}true`));
     await expect(marker.first()).toBeVisible({ timeout: 30_000 });
 
     // The catalogue is non-empty and includes the faux model the session
     // registers — the tool listed the real in-process registry, not an empty set.
-    await expect(page.getByText(/hasFaux=true/).first()).toBeVisible({ timeout: 30_000 });
+    // Read from the tool card: the result is columnar rows (`ref` first).
+    await expandMountedToolOutputs(page);
+    await expect(page.getByTestId("tool-call-step").filter({ hasText: "list_models" }).first()).toContainText('["faux/faux-1",');
   });
 });
