@@ -135,7 +135,8 @@ export async function runCliSignIn(request: SignInRequest, io: SignInIo, deps: R
   const signedInNow = async (loginEnv: NodeJS.ProcessEnv): Promise<SignedIn | null> => {
     if (!configuration) return entry.signedIn(run, request);
     const account = await accountOf(run, loginEnv);
-    if (account && !(await accountOf(run, env))) await run(["config", "set", "account", account]);
+    // Without an active account the session's next command would still be signed out.
+    if (account && !(await accountOf(run, env)) && (await run(["config", "set", "account", account])).code !== 0) return null;
     return account ? { account } : null;
   };
 

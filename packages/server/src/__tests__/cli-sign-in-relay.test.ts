@@ -23,6 +23,7 @@ const last = (ws: FakeBrowser) => signInFrames(ws).at(-1) as Sent & { step: CliS
 
 function harness(active = false) {
   const h = makeSudoHarness({ active });
+  const waits: boolean[] = [];
   const bridge: Sent[] = [];
   const state = { connected: true };
   const relay = createCliSignInRelay({
@@ -33,12 +34,14 @@ function harness(active = false) {
     },
     isBridgeTrusted: () => h.trusted.value,
   });
+  relay.onWaitingChange = (_id, waiting) => waits.push(waiting);
   h.gateway.setCliSignInRelay(relay);
   const from = (type: string, extra: Record<string, unknown>) => relay.handleBridgeMessage("s1", { type, sessionId: "s1", requestId: "r1", ...extra } as never);
   return {
     ...h,
     relay,
     bridge,
+    waits,
     state,
     connect: (o: Parameters<typeof h.connect>[0] = {}) => h.connect({ principal: OWNER, tier: "control", ...o }),
     open: (extra = {}) => from("cli_sign_in_open", { subject: GCLOUD, ...extra }),
@@ -200,6 +203,7 @@ describe("lost connections (#X8)", () => {
     h.relay.onBridgeDisconnect("s1");
     vi.advanceTimersByTime(60_000);
     expect(last(browser)).toMatchObject({ type: "cli_sign_in_settled", ending: "failed" });
+    expect(h.waits).toEqual([true, false]); // the session no longer waits for the user
     h.settle();
     expect(last(browser)).toMatchObject({ ending: "signed_in", account: "dana@northwind.dev" });
   });
@@ -242,6 +246,16 @@ describe("answers (#X9)", () => {
     expect(last(browser).step).toMatchObject({ step: 2, error });
     await h.say(browser, "response", { step: 2, value: "4/good" });
     expect(h.bridge.map((m) => m.value)).toEqual(["4/good"]);
+  });
+
+  it("a browser that returns after the answer is told that it was given", async () => {
+    const { h, browser } = await waiting();
+    await h.say(browser, "response", { step: 1, value: SECRET });
+    const later = await h.connect();
+    expect(last(later)).toMatchObject({ type: "cli_sign_in_step", answered: true });
+    expect(JSON.stringify(signInFrames(later))).not.toContain("SECRET");
+    h.step({ step: 2, error: "refused-code" });
+    expect(last(later)).not.toHaveProperty("answered");
   });
 
   it("of two answers to one step exactly one reaches the bridge", async () => {
@@ -356,6 +370,14 @@ it("a waiting sign-in counts like a question on the session card, until it ends"
     await bridge.waitFor((f) => f.type === "cli_sign_in_ready");
     bridge.send({ type: "cli_sign_in_step", ...ids, step: STEP });
     await browser.waitFor((f) => f.type === "session_updated" && f.updates?.currentTool === "ask_user");
+    // A reconnect replays the session's events; the waiting sign-in must still show afterwards.
+    bridge.send({ type: "session_register", sessionId: "s-wait", cwd: rig.tmp, source: "cli" });
+    bridge.send({ type: "event_forward", sessionId: "s-wait", event: { eventType: "tool_execution_start", timestamp: Date.now(), data } });
+    bridge.send({ type: "replay_complete", sessionId: "s-wait" });
+    bridge.send({ type: "cli_sign_in_open", ...ids, subject: GCLOUD, resumed: true });
+    bridge.send({ type: "cli_sign_in_step", ...ids, step: { ...STEP, remainingMs: 1_000 } });
+    await browser.waitFor((f) => f.type === "cli_sign_in_step" && f.step.remainingMs <= 1_000);
+    await vi.waitFor(() => expect(tool()).toBe("ask_user"));
     bridge.send({ type: "cli_sign_in_settled", ...ids, subject: GCLOUD, ending: "cancelled", shown: true });
     await vi.waitFor(() => expect(tool()).toBe("cli_sign_in"));
   } finally {

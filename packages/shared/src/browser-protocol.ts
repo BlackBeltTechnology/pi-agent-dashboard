@@ -1410,6 +1410,8 @@ export interface CliSignInStepBrowserMessage {
   subject: CliSignInSubject;
   /** The same step number again, with `error: "not-sent"`: the answer did not reach the session. */
   step: CliSignInStep;
+  /** Somebody answered this step already; for a browser that connects later. */
+  answered?: true;
 }
 
 export interface CliSignInSettledBrowserMessage {

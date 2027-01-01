@@ -116,8 +116,7 @@ const gcloud: ToolEntry = {
     const accounts = (Array.isArray(listed) ? listed : []) as { account?: string; status?: string }[];
     const candidates = accounts
       .filter((a) => typeof a.account === "string" && (!account || a.account.toLowerCase() === account.toLowerCase()))
-      .sort((a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE"))
-      .slice(0, 5);
+      .sort((a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE"));
     for (const a of candidates) {
       if ((await run(["auth", "print-access-token", a.account as string])).code === 0) return { account: a.account as string };
     }

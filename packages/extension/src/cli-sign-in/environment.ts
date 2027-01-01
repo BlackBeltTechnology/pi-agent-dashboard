@@ -20,7 +20,7 @@ const KEPT_PATH = /^(npm_config_userconfig|CLOUDSDK_CONFIG|CLOUDSDK_PYTHON|RCLON
 
 const isInside = (child: string, parent: string): boolean => {
   const rel = path.relative(parent, path.resolve(parent, child));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 };
 
 /** A session in the home folder (or above it) has no project to keep out: everything of the user's is inside. */

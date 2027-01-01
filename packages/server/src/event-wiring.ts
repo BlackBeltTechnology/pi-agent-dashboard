@@ -924,6 +924,15 @@ export function wireEvents(deps: EventWiringDeps): void {
    * which must evaluate the same trigger (D6a) because it writes `currentTool`
    * without ever reaching the extractor.
    */
+  if (deps.cliSignIn) {
+    deps.cliSignIn.onWaitingChange = (sessionId, waiting) => {
+      if (waiting) return requestInput(sessionId, "cli_sign_in_step");
+      if (sessionManager.get(sessionId)?.currentTool !== "ask_user") return;
+      sessionManager.update(sessionId, { currentTool: "cli_sign_in" }); // its tool call still runs, or the session is gone
+      browserGateway.broadcastSessionUpdated(sessionId, { currentTool: "cli_sign_in" });
+    };
+  }
+
   function stampUnreadIfTriggered(
     sessionId: string,
     eventType: string,
@@ -1023,7 +1032,8 @@ export function wireEvents(deps: EventWiringDeps): void {
     browserGateway.reconcilePromptRequests(sessionId, [...(collected ?? [])]);
     // File-access prompts are excluded from the fold: they must never overwrite the
     // in-flight tool (`awaitingFileAccess` carries them). See change: ask-agent-file-access-in-chat.
-    if (browserGateway.hasPendingPromptOtherThan(sessionId, FILE_ACCESS_KINDS)) {
+    // A waiting sign-in outlives the reconnect like an open prompt. See change: add-mid-turn-tool-oauth.
+    if (browserGateway.hasPendingPromptOtherThan(sessionId, FILE_ACCESS_KINDS) || deps.cliSignIn?.isWaiting(sessionId)) {
       sessionManager.update(sessionId, { currentTool: "ask_user" });
     }
     // Re-derive from the reconciled registry (flag only; `currentTool` keeps its
@@ -1471,15 +1481,7 @@ export function wireEvents(deps: EventWiringDeps): void {
     // Command-line sign-in: its own in-memory road for the same reasons, keyed by
     // the gateway's socket. See change: add-mid-turn-tool-oauth (D4).
     if (msg.type === "cli_sign_in_open" || msg.type === "cli_sign_in_step" || msg.type === "cli_sign_in_settled") {
-      if (!deps.cliSignIn) return;
-      const waited = deps.cliSignIn.isWaiting(sessionId);
-      deps.cliSignIn.handleBridgeMessage(sessionId, msg);
-      const waits = deps.cliSignIn.isWaiting(sessionId);
-      if (waits && !waited) requestInput(sessionId, msg.type);
-      else if (waited && !waits && sessionManager.get(sessionId)?.currentTool === "ask_user") {
-        sessionManager.update(sessionId, { currentTool: "cli_sign_in" }); // its tool call still runs
-        browserGateway.broadcastSessionUpdated(sessionId, { currentTool: "cli_sign_in" });
-      }
+      deps.cliSignIn?.handleBridgeMessage(sessionId, msg);
       return;
     }
 

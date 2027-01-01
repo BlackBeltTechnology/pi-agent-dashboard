@@ -59,6 +59,8 @@ type BrowserMessage = CliSignInAbleBrowserMessage | CliSignInResponseBrowserMess
 export interface CliSignInRelay {
   handleBridgeMessage(sessionId: string, msg: BridgeMessage): void;
   handleBrowserMessage(socket: object, msg: BrowserMessage): void;
+  /** Called when a session starts or stops waiting for its user, also when a lost session's time is up. */
+  onWaitingChange?: (sessionId: string, waiting: boolean) => void;
   /** A step is on the card and the user has to act. */
   isWaiting(sessionId: string): boolean;
   /** A socket just subscribed: the current step, or how the last sign-in ended. */
@@ -165,6 +167,7 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
     requestId: slot.requestId,
     subject: slot.subject,
     step: { ...step, remainingMs: Math.max(0, step.remainingMs - (Date.now() - slot.stepAt)) },
+    ...(slot.answered ? { answered: true as const } : {}),
   });
   const settledMessage = (sessionId: string, { at: _at, ...e }: Ended): ServerToBrowserMessage => ({ type: "cli_sign_in_settled", sessionId, ...e });
 
@@ -182,6 +185,7 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
     clearTimeout(slot.timer);
     live.delete(sessionId);
     if (ending && slot.step) finish(sessionId, slot, ending);
+    if (slot.step) relay.onWaitingChange?.(sessionId, false);
   };
 
   function open(sessionId: string, msg: CliSignInOpenMessage): void {
@@ -221,8 +225,10 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
       log("refused cause=step", msg.requestId, slot.subject.tool);
       return verdict(sessionId, msg.requestId, "cli_sign_in_refused");
     }
+    const waited = slot.step !== undefined;
     Object.assign(slot, { step: checked, stepAt: Date.now(), answered: false });
     toAll(sessionId, stepMessage(sessionId, slot, checked));
+    if (!waited) relay.onWaitingChange?.(sessionId, true);
   }
 
   function settled(sessionId: string, msg: CliSignInSettledMessage): void {
@@ -261,7 +267,7 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
     log(slot.answered ? "answered" : "not-sent", requestId, slot.subject.tool);
   }
 
-  return {
+  const relay: CliSignInRelay = {
     handleBridgeMessage(sessionId, msg) {
       if (!isCallId(msg.requestId)) return;
       if (msg.type === "cli_sign_in_open") open(sessionId, msg);
@@ -309,4 +315,5 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
       ended.clear();
     },
   };
+  return relay;
 }

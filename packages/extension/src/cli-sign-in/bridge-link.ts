@@ -34,8 +34,8 @@ export interface CliSignInLinkDeps {
 }
 
 export interface CliSignInLink {
-  /** `computer` and `remoteType` let the chat name the sign-in after a reload. */
-  signIn(request: SignInRequest, signal?: AbortSignal, callId?: string): Promise<SignInResult & { computer: string; remoteType?: CliSignInRemoteType }>;
+  /** `computer`, `remoteType` and `shown` (there was a card) let the chat show the ending after a reload. */
+  signIn(request: SignInRequest, signal?: AbortSignal, callId?: string): Promise<SignInResult & { computer: string; remoteType?: CliSignInRemoteType; shown?: true }>;
   /** Observes `dashboard_identity` (returns false) and consumes `cli_sign_in_*`. */
   onServerMessage(msg: unknown): boolean;
   /** Server connection lost. */
@@ -109,8 +109,7 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
 
   /** After a reconnect: what the server must show again. */
   const resume = (): void => {
-    if (unsent) deps.send(unsent);
-    unsent = undefined;
+    if (unsent && deps.send(unsent)) unsent = undefined;
     const r = running;
     if (!r) return;
     clearTimeout(r.lost);
@@ -167,13 +166,14 @@ export function createCliSignInLink(deps: CliSignInLinkDeps): CliSignInLink {
         { projectDir: deps.projectDir(), instance, ...deps.runner },
       );
       r.finished = run;
-      const result = await run;
+      // Whatever breaks before the runner's own handling must not block the session's next sign-in.
+      const result = await run.catch((): SignInResult => ({ outcome: "failed" }));
       signal?.removeEventListener("abort", onAbort);
       clearTimeout(r.lost);
       running = undefined;
       if (r.opened) settle(r, result);
       deps.log(`[cli-sign-in] ended request=${r.requestId} tool=${request.tool} outcome=${result.outcome} durationMs=${Date.now() - started}`);
-      return { ...result, computer, ...(r.subject.remoteType ? { remoteType: r.subject.remoteType } : {}) };
+      return { ...result, computer, ...(r.subject.remoteType ? { remoteType: r.subject.remoteType } : {}), ...(r.step ? { shown: true } : {}) };
     },
 
     onServerMessage(raw) {

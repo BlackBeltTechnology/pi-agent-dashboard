@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { holdSignInRecord, readStart } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in-record.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { loginEnvironment } from "../cli-sign-in/environment.js";
 import { LIMITS, type StopReason } from "../cli-sign-in/runner.js";
 import { alive, lastAddress, type SignInKit, signInKit } from "./helpers/cli-sign-in-kit.js";
 
@@ -60,6 +61,12 @@ describe("project files cannot redirect a login (#E9)", () => {
       for (const name of ["npm_config_registry", "NODE_OPTIONS", "GH_HOST", "npm_config_userconfig"]) expect(call.env).not.toContain(name);
     }
   });
+});
+
+it("a project folder whose name starts with two dots is still the project", () => {
+  const project = path.join(path.sep, "work", "app");
+  const env = loginEnvironment({ env: { PATH: [path.join(project, "..tools"), path.join(path.sep, "work", "bin")].join(path.delimiter) }, projectDir: project, home: path.join(path.sep, "home") });
+  expect(env.PATH).toBe(path.join(path.sep, "work", "bin"));
 });
 
 describe("one sign-in per tool and computer (#E10)", () => {
@@ -284,6 +291,18 @@ describe("running out of time can be retried (#X13)", () => {
     expect(kit.logins()).toHaveLength(2);
     run.value(lastAddress(again.link as string));
     expect((await run.result).outcome).toBe("signed_in");
+  });
+
+  it("a new link does not move the end of the 15 minutes", async () => {
+    const kit = await signInKit();
+    kit.setState({ mode: { gh: "gives-up" }, giveUpMs: 300 });
+    const run = kit.run({ tool: "gh" });
+    const over = await run.step(2);
+    kit.setState({});
+    run.answer({ step: 2, renew: true });
+    expect((await run.step(3)).remainingMs).toBeLessThan(over.remainingMs);
+    run.stop("cancelled");
+    await run.result;
   });
 
   it("gh: giving up at the limit is expired, not failed", async () => {

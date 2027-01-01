@@ -181,6 +181,22 @@ describe("Google Cloud's active account stays (#E5)", () => {
   });
 });
 
+it("gcloud: an account that could not be made active is not reported as signed in", async () => {
+  const kit = await signInKit();
+  kit.setState({ setAccountFails: true });
+  const run = kit.run({ tool: "gcloud" });
+  await run.step(1);
+  run.value("4/good");
+  expect(await run.result).toEqual({ outcome: "failed" });
+});
+
+it("gcloud: finds the one working login behind several old ones", async () => {
+  const kit = await signInKit();
+  const old = ["a", "b", "c", "d", "e", "f"].map((n) => `${n}@x.dev`);
+  kit.setState({ gcloud: [...old, "works@x.dev"], expired: old });
+  expect(await kit.run({ tool: "gcloud" }).result).toEqual({ outcome: "already_signed_in", account: "works@x.dev" });
+});
+
 describe("wrong input", () => {
   it.each([undefined, "dana@northwind.dev"])("gcloud: a refused code gives a new link and keeps the end time (account %s, #X4)", async (account) => {
     const kit = await signInKit();

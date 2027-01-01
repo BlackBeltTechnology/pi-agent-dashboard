@@ -239,7 +239,7 @@ function WaitingCard({ sessionId, view, send }: { sessionId: string; view: Waiti
   const page = pageOf(subject);
   const link = step.link;
   const opened = link !== undefined && (openedLink === link || wasOpened(requestId, link));
-  const sent = answered === current;
+  const sent = answered === current || view.answered === true;
   const returns = step.kind === "pasted-code" || step.kind === "pasted-address";
   const error = errorText(step, page);
 
@@ -304,14 +304,11 @@ function WaitingCard({ sessionId, view, send }: { sessionId: string; view: Waiti
   );
 }
 
-/** Endings that had a card; the others stay ordinary tool rows. */
-const CARD_OUTCOMES: readonly unknown[] = ["signed_in", "cancelled", "aborted", "expired", "failed"];
-
-/** The last line of a finished call, read from what the agent got. */
+/** The last line of a finished call that had a card, read from what the agent got. */
 function endedFromResult(args: Record<string, unknown> | undefined, result: string | undefined): (Pick<CliSignInView, "subject" | "account"> & { ending: CliSignInEnding }) | undefined {
   try {
-    const r = JSON.parse(result ?? "") as { outcome?: CliSignInOutcome; account?: string; computer?: string; remoteType?: CliSignInSubject["remoteType"] };
-    if (!isCliSignInTool(args?.tool) || !r.outcome || !CARD_OUTCOMES.includes(r.outcome) || !r.computer) return undefined;
+    const r = JSON.parse(result ?? "") as { outcome?: CliSignInOutcome; account?: string; computer?: string; remoteType?: CliSignInSubject["remoteType"]; shown?: boolean };
+    if (!isCliSignInTool(args?.tool) || !r.outcome || !r.shown || !r.computer) return undefined;
     const subject = { tool: args.tool, computer: r.computer, ...(r.remoteType ? { remoteType: r.remoteType } : {}) };
     return { subject, ending: cliSignInEnding(r.outcome), ...(r.account ? { account: r.account } : {}) };
   } catch {

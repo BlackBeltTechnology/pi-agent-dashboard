@@ -202,6 +202,41 @@ describe("the server goes away (#X1, #X8)", () => {
   });
 });
 
+it("an ending that could not be sent after one reconnect is sent after the next", async () => {
+  const kit = await signInKit();
+  const l = link(kit);
+  l.identity();
+  const result = l.signIn({ tool: "gh" });
+  await l.step(1);
+  l.server.connected = false;
+  l.onClose();
+  kit.approve("gh");
+  await result;
+  l.identity(); // the socket is gone again already
+  l.server.connected = true;
+  l.identity();
+  expect(l.settled()).toMatchObject([{ ending: "signed_in" }]);
+});
+
+it("a sign-in that breaks before its first check frees the session for the next one", async () => {
+  const kit = await signInKit();
+  const broken = { ...kit.env };
+  const l = link({ ...kit, env: broken } as SignInKit);
+  l.identity();
+  const tmp = process.env.TMPDIR;
+  process.env.TMPDIR = `${kit.root}/missing`;
+  try {
+    expect((await l.signIn({ tool: "gh" })).outcome).toBe("failed");
+  } finally {
+    if (tmp === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = tmp;
+  }
+  const next = l.signIn({ tool: "gh" });
+  await l.step(1);
+  l.reply("cancel");
+  expect(await next).toMatchObject({ outcome: "cancelled", shown: true });
+});
+
 it("logs event, request, tool, outcome and duration only (#X6)", async () => {
   const kit = await signInKit();
   kit.setState({ mode: { gcloud: "prints-token" } });

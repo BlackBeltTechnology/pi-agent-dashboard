@@ -4,12 +4,12 @@
  * and state; the developer's real tools, home and logins are never on its PATH.
  * See change: add-mid-turn-tool-oauth.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { CliSignInStep } from "@blackbelt-technology/pi-dashboard-shared/cli-sign-in.js";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import type { SignInRequest } from "../../cli-sign-in/entries.js";
 import { type RunnerDeps, runCliSignIn, type SignInInput, type SignInResult, type StopReason } from "../../cli-sign-in/runner.js";
 
@@ -68,6 +68,13 @@ export async function signInKit(tools: string[] = TOOLS) {
     for (const name of names) symlinkSync(program, path.join(dir, name));
   };
   install(dirs.bin, tools);
+  const active: Running[] = [];
+  // Also after a failed assertion: no fake login may outlive its test.
+  onTestFinished(async () => {
+    for (const r of active) r.stop("shutdown");
+    await Promise.allSettled(active.map((r) => r.result));
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  });
   symlinkSync(process.execPath, path.join(dirs.node, "node"));
   const rclonePort = await freePort();
   const wranglerPort = await freePort();
@@ -136,6 +143,7 @@ export async function signInKit(tools: string[] = TOOLS) {
         },
         { projectDir: dirs.project, home: dirs.home, instance: "bridge-1", env, recordDir: dirs.records, rclonePort, loginShell: () => null, ...deps },
       );
+      active.push(running);
       return running;
     },
   };

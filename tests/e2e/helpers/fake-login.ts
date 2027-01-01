@@ -17,7 +17,10 @@ const sh = (script: string): string => execFileSync("docker", ["exec", resolveCo
 export function installFakeLogins(): void {
   sh(`set -e
     rm -rf ${STATE}; mkdir -p ${STATE}; chown pi ${STATE}
-    for t in gh gcloud rclone; do ln -sf ${FAKE} /usr/local/bin/$t; done
+    for t in gh gcloud rclone; do
+      if [ -e /usr/local/bin/$t ] && [ ! -L /usr/local/bin/$t ]; then mv /usr/local/bin/$t /usr/local/bin/$t-real; fi
+      ln -sf ${FAKE} /usr/local/bin/$t
+    done
     if [ ! -e /usr/local/bin/npm-real ]; then
       mv /usr/local/bin/npm /usr/local/bin/npm-real
       mkdir -p /opt/fake-login; ln -sf ${FAKE} /opt/fake-login/npm
@@ -27,9 +30,9 @@ export function installFakeLogins(): void {
     for b in xdg-open open sensible-browser; do printf '#!/bin/sh\\necho "$0 $@" >> ${STATE}/opened\\n' > /usr/local/bin/$b; chmod 755 /usr/local/bin/$b; done`);
 }
 
-/** Puts the real `npm` back and removes the rest. */
+/** Puts the real programs back and removes the rest. */
 export function removeFakeLogins(): void {
-  sh(`cd /usr/local/bin; rm -f gh gcloud rclone xdg-open open sensible-browser; [ -e npm-real ] && mv npm-real npm; rm -rf ${STATE} /opt/fake-login; true`);
+  sh(`cd /usr/local/bin; rm -f gh gcloud rclone xdg-open open sensible-browser; for t in npm gh gcloud rclone; do [ -e $t-real ] && mv $t-real $t; done; rm -rf ${STATE} /opt/fake-login; true`);
 }
 
 /** The user approves on the provider's page. */

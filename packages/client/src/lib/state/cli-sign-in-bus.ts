@@ -14,6 +14,8 @@ export interface CliSignInView {
   step?: CliSignInStep;
   /** Epoch ms on this computer's clock. */
   endsAt?: number;
+  /** The step was answered before this browser connected. */
+  answered?: boolean;
   ending?: CliSignInEnding;
   account?: string;
 }
@@ -29,12 +31,17 @@ export function clearCliSignIn(sessionId: string): void {
   if (views.delete(sessionId)) changed();
 }
 
-export function setCliSignInStep({ sessionId, requestId, subject, step }: CliSignInStepBrowserMessage): void {
-  views.set(sessionId, { requestId, subject, step, endsAt: Date.now() + step.remainingMs });
+export function setCliSignInStep({ sessionId, requestId, subject, step, answered }: CliSignInStepBrowserMessage): void {
+  views.set(sessionId, { requestId, subject, step, endsAt: Date.now() + step.remainingMs, ...(answered ? { answered } : {}) });
   changed();
 }
 
 export function settleCliSignIn({ sessionId, requestId, subject, ending, account }: CliSignInSettledBrowserMessage): void {
+  try {
+    sessionStorage.removeItem(openedKey(requestId));
+  } catch {
+    /* nothing was remembered */
+  }
   views.set(sessionId, { requestId, subject, ending, ...(account ? { account } : {}) });
   changed();
 }
@@ -48,7 +55,7 @@ export function useCliSignIn(sessionId: string | undefined): CliSignInView | und
   return useSyncExternalStore(subscribe, read, read);
 }
 
-const OPENED_KEY = "pi-dashboard:cli-sign-in-opened";
+const openedKey = (requestId: string): string => `pi-dashboard:cli-sign-in-opened:${requestId}`;
 
 /**
  * The link whose page the user opened in this sign-in; some tools use the same link every time. Kept for the tab: a phone often reloads the
@@ -56,14 +63,14 @@ const OPENED_KEY = "pi-dashboard:cli-sign-in-opened";
  */
 export function wasOpened(requestId: string, link: string): boolean {
   try {
-    return sessionStorage.getItem(OPENED_KEY) === `${requestId} ${link}`;
+    return sessionStorage.getItem(openedKey(requestId)) === link;
   } catch {
     return false;
   }
 }
 export function rememberOpened(requestId: string, link: string): void {
   try {
-    sessionStorage.setItem(OPENED_KEY, `${requestId} ${link}`);
+    sessionStorage.setItem(openedKey(requestId), link);
   } catch {
     /* only a reload forgets it */
   }

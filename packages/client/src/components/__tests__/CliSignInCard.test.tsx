@@ -43,7 +43,7 @@ const type = (value: string) => fireEvent.change(get("value"), { target: { value
 beforeEach(() => {
   __resetCliSignIn();
   sessionStorage.clear();
-  vi.mocked(copyText).mockResolvedValue(true);
+  vi.mocked(copyText).mockReset().mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -208,19 +208,25 @@ describe("how it ended (#F4)", () => {
   });
 
   it("stays in the transcript: read from the finished call, without the server", () => {
-    setup({ running: false, args: { tool: "rclone", remote: "box1" }, result: JSON.stringify({ outcome: "signed_in", account: "box1", computer: "studio-mac", remoteType: "dropbox" }) });
+    setup({ running: false, args: { tool: "rclone", remote: "box1" }, result: JSON.stringify({ outcome: "signed_in", account: "box1", computer: "studio-mac", remoteType: "dropbox", shown: true }) });
     expect(card().textContent).toBe("Signed in to Dropbox for rclone as box1 on studio-mac");
   });
 
   it.each([
     ['{"outcome":"already_signed_in","computer":"studio-mac"}'],
     ['{"outcome":"unanswerable","computer":"studio-mac"}'],
+    ['{"outcome":"failed","computer":"studio-mac"}'],
     ["not json"],
     [undefined],
   ])("a call that had no card keeps its tool row: %s", (result) => {
     setup({ running: false, args: { tool: "gh" }, result });
     expect(q("card")).toBeNull();
     expect(screen.getByTestId("tool-row")).toBeTruthy();
+  });
+
+  it("keeps the line of a card whose new link could not be started", () => {
+    setup({ running: false, args: { tool: "wrangler" }, result: JSON.stringify({ outcome: "port_in_use", computer: "studio-mac", shown: true }) });
+    expect(card().textContent).toBe("Cloudflare sign-in on studio-mac failed");
   });
 
   it("a new sign-in clears the last line", () => {
@@ -244,6 +250,26 @@ it("time left: a warning under two minutes, never below zero, and not announced 
   expect(get("left").textContent).toBe("0:00 left");
   expect(get("status").textContent).toBe(announced);
   expect(get("left").closest('[role="status"], [aria-live]')).toBeNull();
+});
+
+it("remembers the opened page per sign-in, also while another session signs in", async () => {
+  setup();
+  show(on("gcloud"), GOOGLE);
+  await open();
+  cleanup();
+  setup({ sessionId: "s2" });
+  act(() => setCliSignInStep({ type: "cli_sign_in_step", sessionId: "s2", requestId: "r9", subject: on("gh"), step: GH }));
+  await open();
+  cleanup();
+  setup();
+  expect(get("value")).toBeTruthy();
+});
+
+it("an answer given before a reload still counts: no second field", () => {
+  setup();
+  act(() => setCliSignInStep({ type: "cli_sign_in_step", ...ids, subject: on("gcloud"), step: GOOGLE, answered: true }));
+  expect(get("status").textContent).toBe("Finishing sign-in…");
+  expect(q("value")).toBeNull();
 });
 
 it("the next sign-in starts fresh, also with the same link", async () => {

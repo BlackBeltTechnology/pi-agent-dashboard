@@ -5,7 +5,7 @@
  * what the real tools printed in the spike of change add-mid-turn-tool-oauth.
  *
  * State lives in `$FAKE_LOGIN_DIR` (default `~/.fake-login`):
- *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs, stepDelayMs, deleteFails }
+ *   state.json   { [tool]: {...who is signed in}, mode: { [tool]: <mode> }, autoApproveMs, giveUpMs, stepDelayMs, deleteFails, setAccountFails, expired }
  *   calls.jsonl  one line per start: tool, args, cwd, PATH, pid and the names of set variables
  *   approve-<t>  the user approved on the provider's page (`gh`, `npm`)
  * Modes: silent | wrong-link | no-code | early-exit | stubborn | gives-up | prints-token | port-taken.
@@ -200,6 +200,7 @@ if (tool === "gh") {
     exit(0);
   }
   if (has("config set account")) {
+    if (state.setAccountFails) exit(1);
     save((s) => {
       confs(s)[active(s)] = args[3];
     });
@@ -211,7 +212,7 @@ if (tool === "gh") {
     exit(0);
   }
   if (has("auth print-access-token")) {
-    const ok = (state.gcloud ?? []).includes(args[2]);
+    const ok = (state.gcloud ?? []).includes(args[2]) && !state.expired?.includes(args[2]);
     if (ok) out("ya29.SECRET-TOKEN");
     exit(ok ? 0 : 1);
   }
