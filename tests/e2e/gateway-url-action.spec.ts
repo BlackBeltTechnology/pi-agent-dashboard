@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, narrowTrust, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { expandWayIn, openGatewayPage } from "./helpers/remote-access.js";
 
 /**
  * Browser E2E for the "add a gateway URL" action (change:
@@ -73,7 +74,7 @@ test.describe.serial("gateway URL action", () => {
   // F5 — one operator statement writes every key, and the row reports OK.
   test("F5: adding an https gateway writes every recorded key in one action", async ({ page, request }) => {
     await gotoDashboard(page);
-    await page.goto("/settings/gateway");
+    await openGatewayPage(page);
     // Exactly one manager on the page: the guide is embedded here and must not
     // render a second copy of the same control.
     await expect(page.getByTestId("gateway-url-manager")).toHaveCount(1, { timeout: 30_000 });
@@ -100,7 +101,7 @@ test.describe.serial("gateway URL action", () => {
       (await request.put("/api/config", { data: { cors: { allowedOrigins: [] } } })).ok(),
     ).toBe(true);
 
-    await page.goto("/settings/gateway");
+    await openGatewayPage(page);
     const row = page.getByTestId("gateway-url-row").filter({ hasText: GATEWAY });
     await expect(row).toHaveAttribute("data-status", "incomplete", { timeout: 30_000 });
 
@@ -130,7 +131,7 @@ test.describe.serial("gateway URL action", () => {
 
   // F7 — removal reverses exactly what add recorded, and says so first.
   test("F7: removing the gateway reverts every recorded field", async ({ page, request }) => {
-    await page.goto("/settings/gateway");
+    await openGatewayPage(page);
     const row = page.getByTestId("gateway-url-row").filter({ hasText: GATEWAY });
     await row.waitFor({ state: "visible", timeout: 30_000 });
 
@@ -150,7 +151,7 @@ test.describe.serial("gateway URL action", () => {
 
   // F6 — the scheme rules are STATED, not silently applied.
   test("F6: an http:// URL disables OAuth + QR with a reason and demands a trusted network", async ({ page }) => {
-    await page.goto("/settings/gateway");
+    await openGatewayPage(page);
     await page.getByTestId("gateway-url-add-open").click();
     await page.getByTestId("gateway-url-input").fill("http://10.4.0.9:8000");
 
@@ -172,9 +173,9 @@ test.describe.serial("gateway URL action", () => {
   // surface rather than inventing a second standard.
   test("F11: dialog text clears the legibility floor in dark and light", async ({ page }) => {
     for (const mode of ["dark", "light"] as const) {
-      await page.goto("/settings/gateway");
+      await openGatewayPage(page);
       await page.evaluate((m) => localStorage.setItem("dashboard:theme", m), mode);
-      await page.reload();
+      await openGatewayPage(page);
       await page.getByTestId("gateway-url-add-open").click();
 
       const ratio = await page.evaluate(() => {
@@ -202,13 +203,14 @@ test.describe.serial("gateway URL action", () => {
     }
   });
 
-  // F12 — one shared component, two entry points; they cannot drift. On the
-  // Gateway page the guide suppresses its copy (the page mounts the manager as
-  // its own section), so the page shows the control exactly once.
-  test("F12: the Gateway page shows the shared manager exactly once", async ({ page }) => {
-    await page.goto("/settings/gateway");
+  // F12 — one shared component, two entry points; they cannot drift. On Remote
+  // access the setup steps of the way-in cards carry no copy of it (Advanced mounts
+  // the manager as its own section), so the page shows the control exactly once.
+  test("F12: Remote access shows the shared manager exactly once", async ({ page }) => {
+    await openGatewayPage(page);
     await expect(page.getByTestId("gateway-url-manager")).toHaveCount(1, { timeout: 30_000 });
-    await expect(page.getByTestId("gateway-setup-guide")).toBeVisible();
-    await expect(page.getByTestId("gateway-setup-guide").getByTestId("gateway-url-manager")).toHaveCount(0);
+    for (const way of ["wifi", "mesh", "public"] as const) await expandWayIn(page, way);
+    await expect(page.getByTestId("gateway-url-manager")).toHaveCount(1);
+    await expect(page.getByTestId("extra-links").getByTestId("gateway-url-manager")).toHaveCount(1);
   });
 });

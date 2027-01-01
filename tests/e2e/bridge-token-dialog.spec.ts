@@ -14,9 +14,9 @@
 import { expect, test } from "./fixtures.js";
 import { gotoDashboard } from "./helpers/index.js";
 import { OperatorSession } from "./helpers/operator-session.js";
+import { openPairedDevices } from "./helpers/remote-access.js";
 import { BASE_URL } from "./lifecycle.js";
 
-const SECTION_TITLE = "Paired Devices";
 const CREATE_BUTTON = "Create token for an MCP client";
 const LABEL = "Token label";
 const CREATE = "Create";
@@ -28,8 +28,7 @@ const op = new OperatorSession();
 
 async function gotoPairedDevices(page: import("@playwright/test").Page): Promise<void> {
   await gotoDashboard(page);
-  await page.goto("/settings/security");
-  await expect(page.getByRole("heading", { name: SECTION_TITLE })).toBeVisible({ timeout: 20_000 });
+  await openPairedDevices(page);
 }
 
 test.describe("Bridge token dialog — plain HTTP, Built-in HTTPS off", () => {

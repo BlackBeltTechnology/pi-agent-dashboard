@@ -10,7 +10,7 @@
  *
  * ACTORS
  * ------
- * - OPERATOR: the `page` fixture on Settings ▸ Security ▸ Paired devices, with the harness's real
+ * - OPERATOR: the `page` fixture on Settings ▸ Remote access ▸ Devices, with the harness's real
  *   `X-Pi-Local-Token` on every request (see helpers/bridge-credential).
  * - DEVICE D: no browser — a keyed device paired through the real redeem → approve → poll path
  *   (bearer T, Ed25519 key K signed with `node:crypto`, helpers/device-key.ts), holding a real dashboard
@@ -31,14 +31,16 @@ import { operatorHeaders } from "./helpers/bridge-credential.js";
 import {
   deviceStatus,
   type E2eDeviceKey,
+  guardedStatus,
   listPairedDevices,
   newDeviceKey,
   openDeviceSocket,
   pairKeyedDevice,
   purgeDevices,
-  guardedStatus,
 } from "./helpers/device-key.js";
 import { gotoDashboard } from "./helpers/index.js";
+import { openPairedDevices, pairedDeviceRows } from "./helpers/remote-access.js";
+import { rowMenuConfirmed } from "./helpers/settings-rows.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 const BASE = `http://127.0.0.1:${DASHBOARD_PORT}`;
@@ -61,21 +63,20 @@ async function pairDevice(suffix: string): Promise<Device> {
   return { id: row.id, label, token, key };
 }
 
-async function openPairedDevices(page: Page): Promise<void> {
+async function openAsOperator(page: Page): Promise<void> {
   await page.context().setExtraHTTPHeaders(operatorHeaders());
   await gotoDashboard(page);
-  await page.goto("/settings/security");
+  await openPairedDevices(page);
 }
 
-/** The ACTIVE-list row of a device (the revoked list renders its own `revoked-<id>` item). */
+/** The ACTIVE-list row of a device (the revoked list renders its own `revoked-<id>` list item). */
 const activeRow = (page: Page, label: string) =>
-  page.locator("li:not([data-testid])").filter({ hasText: label });
+  pairedDeviceRows(page, label);
 
 async function revokeInUi(page: Page, label: string): Promise<void> {
   const row = activeRow(page, label);
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.getByTitle("Revoke device").click();
-  await row.getByRole("button", { name: "Confirm revoke" }).click();
+  await rowMenuConfirmed(page, row, "Unpair");
 }
 
 /** Open a socket for D and revoke it in the UI; resolves with the close event the revoke caused. */
@@ -146,7 +147,7 @@ test.describe("revoke is a state: held, undoable, deletable", () => {
   }) => {
     test.setTimeout(90_000);
     const d = await pairDevice("toast");
-    await openPairedDevices(page);
+    await openAsOperator(page);
 
     const closed = await revokeWithOpenSocket(page, d);
     expect(closed).toEqual({ code: 4401, reason: "device revoked" });
@@ -170,7 +171,7 @@ test.describe("revoke is a state: held, undoable, deletable", () => {
   test("F8 path 2: after the toast passes, Undo revoke in the Revoked list restores the same device", async ({ page }) => {
     test.setTimeout(90_000);
     const d = await pairDevice("list");
-    await openPairedDevices(page);
+    await openAsOperator(page);
 
     expect((await revokeWithOpenSocket(page, d)).code).toBe(4401);
     await expectCutOff(d);
@@ -194,7 +195,7 @@ test.describe("revoke is a state: held, undoable, deletable", () => {
   }) => {
     test.setTimeout(90_000);
     const d = await pairDevice("delete");
-    await openPairedDevices(page);
+    await openAsOperator(page);
 
     expect((await revokeWithOpenSocket(page, d)).code).toBe(4401);
     await expectCutOff(d);
@@ -214,6 +215,7 @@ test.describe("revoke is a state: held, undoable, deletable", () => {
     // Nothing left to restore: the server answers 404, and the UI never offered it again.
     const restore = await request.post(`/api/paired-devices/${d.id}/restore`, { headers: operatorHeaders() });
     expect(restore.status()).toBe(404);
-    await expect(page.getByRole("button", { name: "Undo revoke" })).toHaveCount(0);
+    // (Scoped to D: the shared container may hold devices other specs revoked.)
+    await expect(page.getByRole("listitem").filter({ hasText: d.label }).getByRole("button", { name: "Undo revoke" })).toHaveCount(0);
   });
 });

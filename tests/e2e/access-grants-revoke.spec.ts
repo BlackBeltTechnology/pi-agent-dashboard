@@ -14,7 +14,7 @@
  * WHY THE GRANT IS SEEDED INSIDE THE CONTAINER
  * --------------------------------------------
  * `POST /api/access/grants` refuses any request whose socket peer is not
- * loopback (design D15) — deliberately, so a tunnelled or remote browser can
+ * loopback and carries no local proof (design D15) — deliberately, so a tunnelled or remote browser can
  * never widen filesystem trust. A spec driven from the host IS such a client,
  * so the grant half of the journey is executed IN the container via `docker
  * exec` (the same out-of-band pattern `byte-budget-retention` and `archive-fold`
@@ -34,12 +34,15 @@
  * See change: add-access-grants-and-review.
  *
  * The final describe (#S57, fix-file-link-editor-routing) covers per-mode revoke: a directory holding BOTH a
- * read grant and a write grant lists two rows (the write one badged "Write"); revoking the write row leaves
+ * read grant and a write grant is shown as "Read & edit"; "Change to read only" revokes the write grant and leaves
  * the read grant (a read still loads with no prompt) and a save prompts for write again.
  */
 import { execSync } from "node:child_process";
+import path from "node:path";
 import { expect, narrowTrust, test } from "./fixtures.js";
 import { ensureGitSession, FIXTURE_GIT, sendPrompt, spawnFreshGitSession } from "./helpers/index.js";
+import { localRequest } from "./helpers/local-proof.js";
+import { rowMenu, rowMenuConfirmed } from "./helpers/settings-rows.js";
 import { DASHBOARD_PORT } from "./lifecycle.js";
 
 /**
@@ -58,45 +61,19 @@ function containerName(): string {
 }
 
 /**
- * Run the LOCAL half of the journey inside the container and return what the
- * server said. `docker exec -i … node` reads the script from stdin.
+ * Run the LOCAL half of the journey from inside the container, with the local proof a genuine local operator
+ * carries (`helpers/local-proof.ts`), and return what the server said.
  */
 function seedGrantInContainer(): {
   deniedStatus: number;
-  denial: any;
+  denial: { denialId?: string; subject: string };
   grantStatus: number;
-  grant: any;
+  grant: unknown;
 } {
-  const script = `
-    (async () => {
-      const BASE = "http://127.0.0.1:${DASHBOARD_PORT}";
-      const cwd = ${JSON.stringify(FIXTURE_GIT)};
-      const probe = ${JSON.stringify(PROBE)};
-      const url = BASE + "/api/file/exists?cwd=" + encodeURIComponent(cwd) +
-        "&path=" + encodeURIComponent(probe);
-
-      const denied = await fetch(url);
-      const denial = await denied.json();
-
-      const granted = await fetch(BASE + "/api/access/grants", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ denialId: denial.denialId, subject: denial.subject }),
-      });
-
-      process.stdout.write(JSON.stringify({
-        deniedStatus: denied.status,
-        denial,
-        grantStatus: granted.status,
-        grant: await granted.json(),
-      }));
-    })().catch((e) => { console.error(e); process.exit(1); });
-  `;
-  const out = execSync(`docker exec -i ${containerName()} node`, {
-    input: script,
-    encoding: "utf8",
-  });
-  return JSON.parse(out);
+  const denied = localRequest("GET", existsUrl(PROBE));
+  const denial = JSON.parse(denied.body);
+  const granted = localRequest("POST", "/api/access/grants", { denialId: denial.denialId, subject: denial.subject });
+  return { deniedStatus: denied.status, denial, grantStatus: granted.status, grant: JSON.parse(granted.body) };
 }
 
 /**
@@ -163,15 +140,14 @@ test.describe("access grants — grant → read → revoke round-trip", () => {
       )
       .toBe('200:{"success":true,"data":{"exists":true}}');
 
-    // The Access tab lists the grant with its provenance, and is review-only.
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("access-section")).toBeVisible({ timeout: 20_000 });
-    const entry = page.getByTestId("access-entry").filter({ hasText: seeded.denial.subject });
-    await expect(entry.first()).toBeVisible({ timeout: 15_000 });
-    await expect(entry.first().getByTestId("access-entry-scope")).toContainText("Project");
+    // Folder access lists the grant under "Folders pi can use" with its provenance, and is review-only.
+    await page.goto("/settings/folder-access");
+    const entry = page.getByTestId(`grant-${path.basename(seeded.denial.subject)}`);
+    await expect(entry).toBeVisible({ timeout: 20_000 });
+    await expect(entry).toContainText(/Read only · added /);
 
     // Revoke from the surface that lists it (the only per-entry write, F5).
-    await entry.first().getByTestId("access-revoke").click();
+    await rowMenuConfirmed(page, entry, "Remove");
 
     // POSITIVE evidence the revoke landed. Without this, a revoke that silently
     // failed would leave the read refused and the assertion below would pass for
@@ -199,7 +175,11 @@ test.describe.serial("write-mode grant — per-mode revoke (fix-file-link-editor
   const inContainer = (script: string): string =>
     execSync(`docker exec -i ${containerName()} node`, { input: script, encoding: "utf8" });
 
+  /** Through the API: the server holds its grants in memory, so restoring the file alone leaves them live. */
+  const revokeDirGrants = () => localRequest("DELETE", "/api/access/grants", { subject: DIR });
+
   test.beforeAll(async ({ request }) => {
+    revokeDirGrants();
     saved = JSON.parse(
       inContainer(`
         const fs = require("node:fs");
@@ -220,6 +200,7 @@ test.describe.serial("write-mode grant — per-mode revoke (fix-file-link-editor
   });
 
   test.afterAll(() => {
+    revokeDirGrants();
     inContainer(`
       const fs = require("node:fs");
       const saved = ${JSON.stringify(saved)};
@@ -236,45 +217,25 @@ test.describe.serial("write-mode grant — per-mode revoke (fix-file-link-editor
    * binding: a read refusal then a write refusal, each submitted to `POST /api/access/grants`. The server
    * takes the grant's mode from the denial it recorded, never from the request.
    */
+  const saveInContainer = (content: string) =>
+    localRequest("POST", "/api/file/write", { cwd: FIXTURE_GIT, path: FILE, content, mtime: 0 });
+
   function seedReadAndWriteGrants(): { readStatus: number; writeStatus: number } {
-    return JSON.parse(
-      inContainer(`
-        (async () => {
-          const fs = require("node:fs");
-          fs.mkdirSync(${JSON.stringify(DIR)}, { recursive: true });
-          fs.writeFileSync(${JSON.stringify(FILE)}, "# outside\\nREVOKE-MARKER\\n");
-          const BASE = "http://127.0.0.1:${DASHBOARD_PORT}";
-          const cwd = ${JSON.stringify(FIXTURE_GIT)};
-          const grant = async (denied) => {
-            const d = await denied.json();
-            const r = await fetch(BASE + "/api/access/grants", {
-              method: "POST", headers: { "content-type": "application/json" },
-              body: JSON.stringify({ denialId: d.denialId, subject: d.subject }),
-            });
-            return r.status;
-          };
-          const readStatus = await grant(await fetch(BASE + "/api/file/exists?cwd=" + encodeURIComponent(cwd) + "&path=" + encodeURIComponent(${JSON.stringify(FILE)})));
-          const writeStatus = await grant(await fetch(BASE + "/api/file/write", {
-            method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cwd, path: ${JSON.stringify(FILE)}, content: "x", mtime: 0 }),
-          }));
-          process.stdout.write(JSON.stringify({ readStatus, writeStatus }));
-        })().catch((e) => { console.error(e); process.exit(1); });
-      `),
-    );
+    inContainer(`
+      const fs = require("node:fs");
+      fs.mkdirSync(${JSON.stringify(DIR)}, { recursive: true });
+      fs.writeFileSync(${JSON.stringify(FILE)}, "# outside\\nREVOKE-MARKER\\n");
+    `);
+    const grant = (denied: { body: string }): number => {
+      const d = JSON.parse(denied.body);
+      return localRequest("POST", "/api/access/grants", { denialId: d.denialId, subject: d.subject }).status;
+    };
+    return { readStatus: grant(localRequest("GET", existsUrl(FILE))), writeStatus: grant(saveInContainer("x")) };
   }
 
-  const writeStatusFromContainer = (): number =>
-    Number(
-      inContainer(`
-        fetch("http://127.0.0.1:${DASHBOARD_PORT}/api/file/write", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cwd: ${JSON.stringify(FIXTURE_GIT)}, path: ${JSON.stringify(FILE)}, content: "probe", mtime: 0 }),
-        }).then((r) => process.stdout.write(String(r.status)));
-      `),
-    );
+  const writeStatusFromContainer = (): number => saveInContainer("probe").status;
 
-  test("S57: Write row is badged, revoking it keeps the read grant; read loads unprompted, save prompts again", async ({
+  test("S57: the write grant is shown, revoking it alone keeps the read grant; read loads unprompted, save prompts again", async ({
     page,
   }) => {
     await ensureGitSession(page);
@@ -285,19 +246,15 @@ test.describe.serial("write-mode grant — per-mode revoke (fix-file-link-editor
     // The write grant admits a write (stale mtime 0 -> 409 AFTER the gate, not 403).
     expect(writeStatusFromContainer(), "write grant admits the save past the gate").toBe(409);
 
-    await page.goto("/settings/access");
-    await expect(page.getByTestId("access-section")).toBeVisible({ timeout: 20_000 });
-    const rows = page.getByTestId("access-entry").filter({ hasText: DIR });
-    await expect(rows).toHaveCount(2, { timeout: 15_000 });
-    const writeRow = rows.filter({ has: page.getByTestId("access-entry-mode-write") });
-    const readRow = rows.filter({ hasNot: page.getByTestId("access-entry-mode-write") });
-    await expect(writeRow).toHaveCount(1);
-    await expect(writeRow.getByTestId("access-entry-mode-write")).toHaveText("Write");
-    await expect(readRow).toHaveCount(1);
+    // One row per folder: the meta line names the widest mode, and each mode is revoked on its own.
+    await page.goto("/settings/folder-access");
+    const row = page.getByTestId(`grant-${path.basename(DIR)}`);
+    await expect(row).toHaveCount(1, { timeout: 20_000 });
+    await expect(row).toContainText("Read & edit");
 
-    await writeRow.getByTestId("access-revoke").click();
-    await expect(writeRow).toHaveCount(0, { timeout: 15_000 });
-    await expect(readRow).toHaveCount(1); // the read grant survives
+    await rowMenu(row, "Change to read only");
+    await expect(row).toContainText("Read only", { timeout: 15_000 }); // the read grant survives
+    await expect(row).not.toContainText("Read & edit");
 
     // Read still admitted with no prompt; a write is refused past the gate again.
     const read = await page.request.get(

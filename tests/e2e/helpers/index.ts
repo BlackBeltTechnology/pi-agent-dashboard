@@ -360,6 +360,7 @@ async function visible(loc: Locator): Promise<boolean> {
  * type the full path WITH a trailing separator so the picker browses INTO the
  * folder, assert the status line names exactly that folder, then commit with
  * nothing selected — the dialog commits the browsed folder.
+ * `trust` turns on "Trust this folder", which the dialog offers OFF every time.
  * See change: simplify-add-folder-picker (test-plan E15/E16).
  */
 export async function pinDirectory(page: Page, absPath: string, opts: { trust?: boolean } = {}): Promise<void> {
