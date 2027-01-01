@@ -180,6 +180,11 @@ test.describe("prompt rail", () => {
       await expect(page.getByTestId("prompt-rail-mark")).toHaveCount(12, { timeout: 30_000 });
       await expect(current(page)).toHaveCount(1);
       const bg = await resolveColor(page, "var(--bg-primary)");
+      // Width and colour are transitioned: measure the marks at rest, not on the first frame.
+      await page.getByTestId("prompt-rail-mark").evaluateAll(async (els) => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await Promise.allSettled(els.flatMap((el) => el.getAnimations().map((a) => a.finished)));
+      });
       const marks = await page.getByTestId("prompt-rail-mark").evaluateAll((els) =>
         els.map((el) => ({ colour: getComputedStyle(el).borderTopColor, width: el.getBoundingClientRect().width, current: el.hasAttribute("data-current") })));
       expect(marks).toHaveLength(12);
