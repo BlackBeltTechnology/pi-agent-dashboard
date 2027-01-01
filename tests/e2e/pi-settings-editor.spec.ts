@@ -15,7 +15,8 @@ import { DASHBOARD_PORT } from "./lifecycle.js";
  * `GET /api/pi-settings`. F14 selects a Default model and asserts pi's own
  * `~/.pi/agent/settings.json` (read via the same API) now carries the split
  * provider/id. NOTE: the harness seeds pi's `defaultProvider: "faux"`
- * (spec `faux-model-integration-tests`); F14 deliberately rewrites it.
+ * (spec `faux-model-integration-tests`); F14 deliberately rewrites it, and the
+ * suite restores it after each test.
  *
  * `GET /api/models` is stubbed so the catalogue does not depend on harness
  * credentials. The dashboard port comes from .pi-test-harness.json via the
@@ -53,6 +54,22 @@ async function piSettings(page: Page) {
 }
 
 test.describe("pi settings editor", () => {
+  // Every later spec's sessions start on the seeded faux model: put pi's settings file and the
+  // dashboard's Default model back byte for byte, whatever a test saved.
+  let original: { raw: string; defaultModel: string };
+  test.beforeEach(async ({ page }) => {
+    const cfg = (await (await page.request.get("/api/config")).json()) as { data?: { defaultModel?: string } };
+    original = { raw: (await piSettings(page)).raw, defaultModel: cfg.data?.defaultModel ?? "" };
+  });
+  test.afterEach(async ({ page }) => {
+    // The Default model first: saving it mirrors into pi's file, which is then restored as a whole.
+    expect((await page.request.put("/api/config", { data: { defaultModel: original.defaultModel } })).ok()).toBe(true);
+    const { etag } = await piSettings(page);
+    const put = await page.request.put("/api/pi-settings/raw", { data: { raw: original.raw, baseEtag: etag } });
+    expect(put.status()).toBe(200);
+    expect((await piSettings(page)).raw).toBe(original.raw);
+  });
+
   // test-plan #F13
   test("a Form edit saves through the unified Save and shows in JSON mode", async ({ page }) => {
     // Pick the value the file does NOT hold, so the edit is always a change.
