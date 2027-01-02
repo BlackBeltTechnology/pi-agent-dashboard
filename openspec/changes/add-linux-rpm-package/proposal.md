@@ -18,7 +18,7 @@ Users of Fedora, RHEL, Rocky, Alma, openSUSE and similar systems get no native p
 - Publish the public key on pi-dashboard.dev.
 - Add RPM downloads and an RPM install method to the site. The README links there and names the key fingerprint. The commands go into the "Linux" tab that `add-linux-install-methods` adds.
 
-Mockup: openspec/changes/add-linux-install-methods/mockups/2027-01-01-site-linux-install (owned by that change; this change adds the RPM parts of `linux-tab.html`)
+Mockup: openspec/changes/archive/2027-01-02-add-linux-install-methods/mockups/2027-01-01-site-linux-install (owned by that change; this change adds the RPM parts of `linux-tab.html`)
 
 ## Capabilities
 
