@@ -230,6 +230,18 @@ describe("nightly-tests.yml: job `budget` (E101, tasks 5.1/5.2)", () => {
     expect(String(cache?.with?.key)).toMatch(/blender-wasm-/);
   });
 
+  it("fetches the tinyasr speech model before vitest, cached on the manifest, so speed.budget.test.ts never skips (#1478)", () => {
+    const steps = stepsOf(wf, "budget");
+    const cache = steps.findIndex((s) => s.uses?.startsWith("actions/cache@") && String(s.with?.key).startsWith("tinyasr-"));
+    const fetchStep = steps.findIndex((s) => /fetch-tinyasr-models\.mjs "\$TINYASR_MODELS" hu\b/.test(s.run ?? ""));
+    const vitest = steps.findIndex((s) => /pnpm run test:budget/.test(s.run ?? ""));
+    expect(budget.env?.TINYASR_MODELS).toBeTruthy();
+    expect(String(steps[cache]?.with?.key)).toMatch(/hashFiles\('packages\/dictation-plugin\/src\/shared\/engines\/tinyasr-manifest\.ts'\)/);
+    expect(cache).toBeGreaterThan(-1);
+    expect(fetchStep).toBeGreaterThan(cache);
+    expect(vitest).toBeGreaterThan(fetchStep);
+  });
+
   it("runs `pnpm run test:budget \"${FILES[@]}\"` unconditionally: an empty FILES still runs vitest and uploads a report", () => {
     const vitest = stepsOf(wf, "budget").find((s) => /pnpm run test:budget/.test(s.run ?? ""));
     expect(vitest?.run).toContain('pnpm run test:budget "${FILES[@]}"');

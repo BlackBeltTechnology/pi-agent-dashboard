@@ -66,8 +66,8 @@ test("a known server with a dead hostname reads 'Name not found', not CORS-block
  * as Electron's preload would define it) is called INSTEAD OF the transactional
  * in-page switch (host + port only), the entry shows its inline progress until the
  * app answers, no staging socket is opened, and the persisted last-used server is
- * never written. The failure toast's wording is pinned at L1. Without the capability (a plain browser) the same click still
- * runs the staging-socket switch.
+ * never written. The failure toast's wording is pinned at L1. Without the capability (a plain browser) the same click
+ * opens the server's own address in a new tab.
  *
  * The "remote" is answered by the harness's own server through a Playwright route (`proxyToHarness`, CORS
  * added): a route is only "Available" once its signed identity challenge verifies (group-servers-by-identity D2),

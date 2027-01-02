@@ -250,6 +250,8 @@ jobs:
     # chromium-gated budget files find the browser installed below (no skip).
     env:
       PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+      # dictation's speed.budget.test.ts skips without the real model, which the strict verify fails.
+      TINYASR_MODELS: /home/runner/.cache/tinyasr-models
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -279,6 +281,12 @@ jobs:
         with:
           path: ${{ steps.blender-cache.outputs.dir }}
           key: blender-wasm-${{ runner.os }}-${{ steps.blender-cache.outputs.key }}
+      - uses: actions/cache@v6
+        with:
+          path: ${{ env.TINYASR_MODELS }}
+          key: tinyasr-hu-${{ hashFiles('packages/dictation-plugin/src/shared/engines/tinyasr-manifest.ts') }}
+      - name: Fetch the tinyasr model (~40 MB, SHA-256 checked)
+        run: node packages/dictation-plugin/scripts/fetch-tinyasr-models.mjs "$TINYASR_MODELS" hu
       - name: vitest budget lane (serial, BLENDER_WASM_E2E=1)
         env:
           BLENDER_WASM_E2E: "1"
