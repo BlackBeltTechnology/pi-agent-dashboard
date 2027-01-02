@@ -39,3 +39,22 @@ export function recordPluginSubscribe(
     pluginSubscribed.add(sid);
   }
 }
+
+/**
+ * Reset subscription records synchronously when the connection transitions to
+ * `"connected"` so child `useEffect`s (e.g. plugin panes subscribing on
+ * connect) run AFTER the reset rather than having their fresh entries wiped by
+ * a parent `useEffect`.
+ */
+export function resetSubscriptionsOnConnect(
+  status: string,
+  prevStatusRef: { current: string },
+  subscribed: Set<string>,
+  pluginSubscribed: Set<string>,
+): void {
+  if (status === "connected" && prevStatusRef.current !== "connected") {
+    subscribed.clear();
+    pluginSubscribed.clear();
+  }
+  prevStatusRef.current = status;
+}

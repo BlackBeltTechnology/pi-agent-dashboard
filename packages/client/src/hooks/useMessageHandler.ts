@@ -1254,6 +1254,7 @@ export function useMessageHandler(
        * See change: lazy-load-session-history (D5).
        */
       case "history_window": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         if (msg.gapCount > 0) {
           publishGap(msg.sessionId, createHistoryGapState(msg));
           replayPersister?.abandon(msg.sessionId);
@@ -1449,6 +1450,7 @@ export function useMessageHandler(
        * See change: move-subagents-to-plugin (D2).
        */
       case "plugin_event_carry": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         const list = carryStashRef.current.get(msg.sessionId) ?? [];
         list.push(msg);
         carryStashRef.current.set(msg.sessionId, list);
@@ -1465,6 +1467,7 @@ export function useMessageHandler(
       }
 
       case "event_replay": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         const firstSeq = msg.events.length > 0 ? msg.events[0].seq : null;
         const stashedCarry = carryStashRef.current.get(msg.sessionId);
         if (stashedCarry && msg.events.length > 0) carryStashRef.current.delete(msg.sessionId);

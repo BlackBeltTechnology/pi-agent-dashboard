@@ -146,4 +146,38 @@ describe("session-events-store", () => {
       `u-${DEFAULT_MAX_SESSION_EVENTS + 49}`,
     );
   });
+
+  it("does not let flow_assistant_text or flow_thinking_text evict flow_started, flow_agent_started, or flow_complete", () => {
+    const started = ev("flow_started", { flowName: "build", runId: "run-1", steps: [] });
+    const agentStarted = ev("flow_agent_started", { agentName: "worker", stepId: "s1" });
+    const stream = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS }, (_, i) =>
+      i % 2 === 0
+        ? ev("flow_assistant_text", { agentName: "worker", stepId: "s1", text: `chunk-${i}` })
+        : ev("flow_thinking_text", { agentName: "worker", stepId: "s1", text: `think-${i}` }),
+    );
+    const complete = ev("flow_complete", { flowName: "build", status: "success" });
+
+    publishSessionEvents("s", [started, agentStarted, ...stream, complete]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(started);
+    expect(snap[1]).toBe(agentStarted);
+    expect(snap[snap.length - 1]).toBe(complete);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 3);
+  });
+
+  it("preserves goal_status and flow_run_snapshot past DEFAULT_MAX_SESSION_EVENTS flow_assistant_text events", () => {
+    const goal = ev("goal_status", { status: "active" });
+    const snapshot = ev("flow_run_snapshot", { runId: "run-1", flowName: "build" });
+    const texts = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS }, (_, i) =>
+      ev("flow_assistant_text", { agentName: "worker", stepId: "s1", text: `t-${i}` }),
+    );
+
+    publishSessionEvents("s", [goal, snapshot, ...texts]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(goal);
+    expect(snap[1]).toBe(snapshot);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 2);
+  });
 });

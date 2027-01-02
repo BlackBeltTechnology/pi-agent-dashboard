@@ -151,7 +151,7 @@ import { reachabilityStore } from "./lib/remote-access/reachability-store.js";
 import { buildHistoryPhaseMap, hasChatContent } from "./lib/replay/history-load-phase.js";
 import { extractUserPromptHistory } from "./lib/replay/message-history.js";
 import { rehydrateSession } from "./lib/replay/rehydrate-session.js";
-import { isCurrentSubscription, nextSubscriptionGen, recordPluginSubscribe } from "./lib/replay/rehydrate-subscribe.js";
+import { isCurrentSubscription, nextSubscriptionGen, recordPluginSubscribe, resetSubscriptionsOnConnect } from "./lib/replay/rehydrate-subscribe.js";
 // Strategy A (reduce-session-replay-traffic): durable replay cursor.
 import { deriveServerKey, replayCache } from "./lib/replay/replay-cache.js";
 import { createReplayPersister } from "./lib/replay/replay-persist.js";
@@ -512,7 +512,15 @@ export default function App() {
   // See change: add-browser-relay.
   const statusRef = useRef(status);
   statusRef.current = status;
+  const subscribedRef = useRef(new Set<string>());
   const pluginSubscribedRef = useRef(new Set<string>());
+  const prevSubscriptionStatusRef = useRef(status);
+  resetSubscriptionsOnConnect(
+    status,
+    prevSubscriptionStatusRef,
+    subscribedRef.current,
+    pluginSubscribedRef.current,
+  );
   const pluginSend = useCallback(
     (msg: unknown) => {
       recordPluginSubscribe(msg, statusRef.current, subscribedRef.current, pluginSubscribedRef.current);
@@ -1052,7 +1060,6 @@ export default function App() {
   // a failed GET — a 403/flap must NOT open the first-launch modal.
   // See change: fix-first-launch-display-modal-stuck-on-mobile.
   const [displayPrefsSeedless, setDisplayPrefsSeedless] = useState(false);
-  const subscribedRef = useRef(new Set<string>());
   const maxSeqMapRef = useRef(new Map<string, number>());
   // Strategy A (reduce-session-replay-traffic): durable replay-cache writer +
   // "already rehydrated from IndexedDB" guard so reconnect re-subscribes don't
@@ -1535,7 +1542,9 @@ export default function App() {
     );
   }, [groupByPrefs, send]);
 
-  // Clear subscriptions on reconnect so sessions get re-subscribed
+  // Clear terminals and bump connectionGeneration on reconnect (subscription
+  // records are reset synchronously on connect via resetSubscriptionsOnConnect
+  // above before child subscription effects run).
   const prevStatusRef = useRef(status);
   // Bumped on every (re)connect: the server dropped this browser's file watchers,
   // so the editor pane re-declares its open files and re-verifies their
@@ -1544,8 +1553,6 @@ export default function App() {
   useEffect(() => {
     if (status === "connected" && prevStatusRef.current !== "connected") {
       setConnectionGeneration((g) => g + 1);
-      subscribedRef.current.clear();
-      pluginSubscribedRef.current.clear();
       // sessionOrderMap is replaced atomically by the on-connect
       // `sessions_snapshot` message — no pre-reset needed.
       // See change: fix-stale-sessions-on-reconnect.

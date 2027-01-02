@@ -37,6 +37,10 @@ const STREAMING_EVENT_TYPES = new Set<string>([
   "turn_end",
   "agent_start",
   "agent_end",
+  "flow_assistant_text",
+  "flow_thinking_text",
+  "flow_tool_call",
+  "flow_tool_result",
 ]);
 
 const buffers = new Map<string, DashboardEvent[]>();
