@@ -9,7 +9,7 @@ Blocked by: none
 - [x] 1.3 Add the start test to both Linux legs of `.github/workflows/_electron-build.yml` (seam: built AppImage): Ubuntu 24.04 with only `fuse3`, non-root, home outside `/tmp` · run directly under Xvfb · `/api/health` returns 200 within 90 s (test-plan #E2). Exemplar: step "Smoke the AppImage on Ubuntu 22.04 (glibc floor)". Verify it is green on both legs
 - [x] 1.4 Add the FUSE 2 case in `_electron-build.yml` (seam: built AppImage): Ubuntu 22.04 with only `fuse` · run directly · `/api/health` returns 200 within 90 s (test-plan #E3). Exemplar: task 1.3. Verify it is green on both legs
 - [x] 1.5 Prove in `_electron-build.yml` that the start test can fail (seam: built AppImage): published v0.13.0 arm64 AppImage · start test runs · non-zero exit and `libz.so` printed (test-plan #X1). Exemplar: task 1.3. Verify the arm64 leg reports the expected failure as a pass
-- [ ] 1.6 Prove the in-app update per D7 from v0.13.0 on x64 and arm64: update accepted and restarted · new version starts and can check again (test-plan #M1, test-plan: manual-only). Must be done before merge
+- [x] 1.6 Prove the in-app update per D7 from v0.13.0 on x64 and arm64: update accepted and restarted · new version starts and can check again (test-plan #M1, test-plan: manual-only). Must be done before merge
 
 ## 2. Linux install tab
 
@@ -38,7 +38,7 @@ Blocked by: none
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Add Linux installation to `packages/docs-site/src/content/docs/getting-started/desktop-app.mdx`, with a link to the site's commands and how each package type is updated. Verify the docs-site build, `check-frames` and `check-inventory` pass
+- [x] 4.1 Add Linux installation to `packages/docs-site/src/content/docs/getting-started/desktop-app.mdx`, with a link to the site's commands and how each package type is updated. Verify the docs-site build, `check-frames` and `check-inventory` pass
 
 ## 5. Real system check
 

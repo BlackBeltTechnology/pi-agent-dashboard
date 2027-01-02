@@ -4,6 +4,8 @@
  * `dashboard:check-app-update`, handled by `handleCheckForUpdates()`; here that
  * handler runs with the REAL updater module and an injected updater.
  *
+ * @structural-pin main.ts cannot be imported without an Electron runtime, so the
+ * channel → handler wiring is checked on its source.
  * See change: add-linux-install-methods (D6).
  */
 import { readFileSync } from "node:fs";
