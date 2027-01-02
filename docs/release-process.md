@@ -451,6 +451,7 @@ Enable (stable releases only):
 - Repo variable `WINDOWS_SIGNING_POLICY=release-signing`.
 - Repo secret `SIGNPATH_API_TOKEN` — token of SignPath user `CI builds`. Never an admin user's token.
 - `publish.yml` `resolve` step "Check Windows signing configuration": fails before npm publish when policy set without token, or policy value is not `release-signing`.
+- SignPath GitHub App (https://github.com/apps/signpath) installed on org BlackBeltTechnology, repo access `pi-agent-dashboard` only, not suspended. Connector fetches artifact + origin through it.
 
 Approval flow:
 
@@ -480,6 +481,7 @@ Rehearsal (no tag, no release):
 Failure modes:
 
 - Missing `SIGNPATH_API_TOKEN` with policy set → `resolve` guard fails before npm publish.
+- App missing or suspended → SignPath step fails with `400 ... Failed to retrieve GitHub App token`. Install or unsuspend (org Settings → GitHub Apps → SignPath → Configure), re-run failed legs.
 - Approval timeout (9000 s) or denial → leg fails, no GitHub Release. Re-run legs.
 - Verify script mismatch (wrong signer, no timestamp, bad status) → leg fails.
 - SignPath outage → clear `WINDOWS_SIGNING_POLICY`, ship unsigned.

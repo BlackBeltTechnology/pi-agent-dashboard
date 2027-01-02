@@ -176,9 +176,19 @@ Release is created. Re-running the failed legs starts new signing requests.
 
 Rollback at any point: clear the variable.
 
+## Rehearsal results
+
+- Run 53186251403 (test-signing) failed on both legs: `Failed to retrieve GitHub App token`.
+  The SignPath GitHub App must be installed on the organisation and not suspended, although
+  SignPath documents it only for audit log evaluation.
+- Run 53188795382 (test-signing), with the app installed for this repository only, passed on
+  x64 and arm64. Signatures, ZIP content, blockmap and `latest.yml` were also checked on the
+  downloaded artifacts. `contents: read` is enough for the workflow token.
+- The four requests used 0.82 GB of the yearly 48 GiB quota.
+
 ## Open Questions
 
+- The app requests write access to repository and organisation administration. The question to
+  SignPath is what it is for, and whether the app may be suspended between releases.
 - Is the policy text enough for SignPath? It is in `README.md`; the download section and
   footer of pi-dashboard.dev (`site/`) carry the attribution and link to it.
-- Does SignPath accept the workflow's `contents: read` token? Their documentation asks
-  for more only on private repositories. The first rehearsal will show it.
