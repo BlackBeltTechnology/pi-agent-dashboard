@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => ({
-  app: { getPath: vi.fn((_name: string): string => "/tmp/logs"), getVersion: vi.fn(() => "9.9.9") },
+  app: { isPackaged: false, getPath: vi.fn((_name: string): string => "/tmp/logs"), getVersion: vi.fn(() => "9.9.9") },
   autoUpdater: null,
 }));
 vi.mock("electron", () => electron);
@@ -11,6 +11,7 @@ import {
   __setTestAutoUpdater,
   __setTestAutoUpdaterLoadError,
   __setTestLogSink,
+  __setTestPlatform,
   type AppUpdateCallbacks,
   checkForUpdatesNow,
   classifyUpdateError,
@@ -92,6 +93,34 @@ describe("checkForUpdatesNow", () => {
     });
     const result = await checkForUpdatesNow();
     expect(result).toEqual({ type: "error", message: "network unreachable" });
+  });
+});
+
+// test-plan E7 (add-linux-install-methods, D6): electron-updater stays inactive on
+// a .deb install and reports nothing, which used to read as "up to date".
+describe("checkForUpdatesNow on installs without self-update", () => {
+  beforeEach(() => {
+    electron.app.isPackaged = true;
+  });
+  afterEach(() => {
+    electron.app.isPackaged = false;
+    __setTestAutoUpdater(null);
+    __setTestPlatform(null);
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    { name: "Linux package", platform: "linux", appImage: undefined, expected: { type: "no-self-update" }, checks: 0 },
+    { name: "Linux AppImage", platform: "linux", appImage: "/home/u/PI.AppImage", expected: { type: "up-to-date", version: "1.0.0" }, checks: 1 },
+    { name: "macOS", platform: "darwin", appImage: undefined, expected: { type: "up-to-date", version: "1.0.0" }, checks: 1 },
+    { name: "Windows", platform: "win32", appImage: undefined, expected: { type: "up-to-date", version: "1.0.0" }, checks: 1 },
+  ] as const)("$name", async ({ platform, appImage, expected, checks }) => {
+    const checkForUpdates = vi.fn().mockResolvedValue({ isUpdateAvailable: false, updateInfo: { version: "1.0.0" } });
+    __setTestAutoUpdater({ currentVersion: { version: "1.0.0" }, checkForUpdates });
+    __setTestPlatform(platform);
+    vi.stubEnv("APPIMAGE", appImage);
+    expect(await checkForUpdatesNow()).toEqual(expected);
+    expect(checkForUpdates).toHaveBeenCalledTimes(checks);
   });
 });
 

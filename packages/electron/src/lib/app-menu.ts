@@ -15,6 +15,7 @@ import { openRemoteConnectWindow, useLocalDashboard } from "./remote-connect-win
 import { activationTarget, pickLocalFolder, stopUsingLocalFolder } from "./runtime-overlay.js";
 import { getActiveRuntimeContext, runRuntimeSwitch } from "./runtime-overlay-main.js";
 import { onServersMenuChanged, serversMenuItem } from "./servers-menu.js";
+import { showNoSelfUpdateDialog } from "./update-dialogs.js";
 
 /** True when running an unpackaged dev build; hides the update-check item. */
 function isDevMode(): boolean {
@@ -45,6 +46,13 @@ export async function handleCheckForUpdates(): Promise<void> {
       message: "An update is already downloading",
       detail: `PI Dashboard v${result.version} is already downloading. You will be asked to restart when it is ready.`,
       buttons: ["OK"],
+    });
+  } else if (result.type === "no-self-update") {
+    await showNoSelfUpdateDialog({
+      showMessageBox: (options) => dialog.showMessageBox(options),
+      openExternal: (url) => {
+        shell.openExternal(url).catch((err: unknown) => console.error("[app-menu] could not open the Releases page:", err));
+      },
     });
   } else if (result.type === "error") {
     dialog.showMessageBox({

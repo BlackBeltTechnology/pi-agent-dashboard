@@ -74,6 +74,12 @@ describe("build-config parity", () => {
     expect(eb.mac.target).toEqual(["dmg", "zip"]);
   });
 
+  // test-plan E1 (add-linux-install-methods): the legacy launcher needs libfuse.so.2
+  // (and, on arm64, a development-only libz.so).
+  it("AppImage uses the launcher that carries its own FUSE library", () => {
+    expect(eb.toolsets?.appimage).toBe("1.0.3");
+  });
+
   // test-plan E18: the failure dialog's Releases link points at the publish repo.
   it("RELEASES_URL matches the publish owner/repo (case-insensitive)", () => {
     const expected = `https://github.com/${eb.publish.owner}/${eb.publish.repo}/releases`;
