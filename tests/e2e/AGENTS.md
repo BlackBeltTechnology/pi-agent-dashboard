@@ -312,6 +312,7 @@
 | `spawn-model-choice.spec.ts` | → `spawn-model-choice.spec.ts.AGENTS.md` |
 | `spawn-skill-follows-trust.spec.ts` | → `spawn-skill-follows-trust.spec.ts.AGENTS.md` |
 | `split-composer-overflow.spec.ts` | → `split-composer-overflow.spec.ts.AGENTS.md` |
+| `site-install-tabs.spec.ts` | Landing-page install tabs, 375 + 1280 px. Builds + serves `site/dist` itself. See change: add-linux-install-methods (F1). |
 | `split-divider-drag.spec.ts` | #F1-F4 divider drag |
 | `steer-cancel.spec.ts` | → `steer-cancel.spec.ts.AGENTS.md` |
 | `subagent-detail-dialog.spec.ts` | → `subagent-detail-dialog.spec.ts.AGENTS.md` |

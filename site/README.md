@@ -67,6 +67,12 @@ logs (without blocking) when the page is behind.
 Assets are matched by **shape** — extension plus arch suffix — never by
 filename, because electron-builder puts the version in every name and a literal
 match would break on exactly the release the script exists to track.
+The Linux tab's commands are text, not links. Each sits in a `data-rel-cmd`
+block: the script sets the version inside it and hides the block unless the
+release has the x64 and the arm64 file the command names. A block with
+`data-after-release="vX.Y.Z"` also stays hidden until a newer release (`off` =
+never). Keep the `<!-- /data-rel-cmd -->` closing markers.
+
 `.blockmap` and `.yml` files are filtered out: they share those suffixes and
 are update metadata, not downloads.
 

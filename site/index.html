@@ -498,7 +498,8 @@ h2 em{font-style:normal;color:var(--accent-text)}
 /* Install tabs. Switching is an instant swap — no cross-fade, no height
    animation; the panel is sized by its content and the page does not reflow
    under the pointer. */
-.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+/* A link target: stop below the sticky header. */
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border);scroll-margin-top:88px}
 .tab{background:transparent;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
   padding:13px 18px;cursor:pointer;color:var(--text-secondary);
   font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
@@ -523,6 +524,9 @@ h2 em{font-style:normal;color:var(--accent-text)}
   font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
   color:var(--text-secondary)}
 .copy-btn:hover{border-color:var(--accent);color:var(--text-primary)}
+/* Heading of one command block in a panel that holds several. */
+.cmd-h{margin:18px 0 8px;font-size:13px;font-weight:500;color:var(--text-primary)}
+.sub + div > .cmd-h{margin-top:0}
 .panel .note{margin:14px 0 0;font-size:13px;color:var(--label)}
 /* First-run unblocking. Kept verbatim in substance from the live site: these
    builds are unsigned, and a download page that omits the Gatekeeper /
@@ -1140,8 +1144,9 @@ footer{border-top:1px solid var(--border);padding-block:30px}
         servers; there you use pi-dashboard in a browser.</p>
     </div>
 
-    <div class="tabs" role="tablist" aria-label="Install methods">
+    <div class="tabs" role="tablist" id="install-linux" aria-label="Install methods">
       <button class="tab" role="tab" id="tab-electron" aria-controls="panel-electron" aria-selected="true">Desktop app</button>
+      <button class="tab" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false">Linux</button>
       <button class="tab" role="tab" id="tab-pi" aria-controls="panel-pi" aria-selected="false">pi package</button>
       <button class="tab" role="tab" id="tab-npm" aria-controls="panel-npm" aria-selected="false">npm (CLI)</button>
     </div>
@@ -1167,6 +1172,35 @@ footer{border-top:1px solid var(--border);padding-block:30px}
         <p><b>macOS:</b> signed and notarized by Apple since 0.13.0. Confirm the usual "downloaded from the
           Internet" question once.</p>
       </div>
+    </div>
+
+    <!-- data-rel-cmd blocks: sync-release.mjs sets the version and hides a block whose
+         files the release lacks. data-after-release: shown only for a newer release
+         ("off" = never). v0.13.0 is the last release whose AppImage does not start on
+         current systems. Keep the closing markers; the script needs them. -->
+    <div class="panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+      <p class="sub">The desktop app from the terminal. Works on x64 and ARM64.</p>
+      <div data-rel-cmd="deb">
+        <h4 class="cmd-h">Debian, Ubuntu, Mint</h4>
+        <div class="codebox">
+          <button class="copy-btn" type="button">Copy</button>
+<pre>f="pi-dashboard_0.13.0_$(dpkg --print-architecture).deb"
+wget "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/$f"
+sudo apt install "./$f"</pre>
+        </div>
+        <p class="note">To update, run the install command of the new release.</p>
+      </div><!-- /data-rel-cmd -->
+      <div data-rel-cmd="appimage" data-after-release="v0.13.0" hidden>
+        <h4 class="cmd-h">Any other Linux (AppImage)</h4>
+        <div class="codebox">
+          <button class="copy-btn" type="button">Copy</button>
+<pre>f="PI-Dashboard-0.13.0-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').AppImage"
+u="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/$f"
+curl -fLO "$u" || wget "$u"
+chmod +x "$f" &amp;&amp; "./$f"</pre>
+        </div>
+        <p class="note">Needs the <code>fuse3</code> (or older <code>fuse</code>) package. Updates itself.</p>
+      </div><!-- /data-rel-cmd -->
     </div>
 
     <div class="panel" role="tabpanel" id="panel-pi" aria-labelledby="tab-pi" hidden>
@@ -1346,6 +1380,13 @@ tabs.forEach(tab => tab.addEventListener('click', () => {
     document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
   });
 }));
+/* #install-linux (the README and the user guide link here) names the tab row, so
+   the browser scrolls to it by itself; only the tab has to be picked. */
+const openLinkedTab = () => {
+  if (location.hash === '#install-linux') document.getElementById('tab-linux').click();
+};
+openLinkedTab();
+addEventListener('hashchange', openLinkedTab);
 
 /* Copy button: the label is the only feedback, and it reverts on a timer.
    Deliberately no toast — a toast is a block that appears and disappears. */
