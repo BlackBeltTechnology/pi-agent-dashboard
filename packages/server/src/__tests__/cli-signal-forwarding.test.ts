@@ -18,6 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { killWrapper } from "./helpers/kill-wrapper.js";
 
 const WRAPPER = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -65,7 +66,7 @@ describe("pi-dashboard wrapper signal forwarding", () => {
       }
     }, 60_000);
     if (!up) {
-      proc.kill("SIGKILL");
+      killWrapper(proc);
       // A boot failure here is environmental (port taken / install skew), not a
       // regression in the forwarding contract — the source assertion below still
       // guards it. Fail loudly rather than silently passing.
