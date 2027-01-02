@@ -37,7 +37,8 @@ Files in this directory. One row per source file.
 | `__tests__/smoke-node-matrix.test.ts` | Repo-lint (#E8): `_smoke.yml` `standalone-install-smoke-linux` matrix majors equal the SUPPORTED set… → see `__tests__/smoke-node-matrix.test.ts.AGENTS.md` |
 | `__tests__/site-deploy-workflow-contract.test.ts` | Static contracts: deploy-site.yml + sync-release-version.yml… → see `__tests__/site-deploy-workflow-contract.test.ts.AGENTS.md`
 | `__tests__/site-design-tokens-contract.test.ts` | #E11… → see `__tests__/site-design-tokens-contract.test.ts.AGENTS.md` |
-| `__tests__/site-seo-contract.test.ts` | E1–E23 `site/` SEO pins → see `__tests__/site-seo-contract.test.ts.AGENTS.md` |
+| `__tests__/site-sync-release.test.ts` | → `__tests__/site-sync-release.test.ts.AGENTS.md` |
+| `__tests__/site-seo-contract.test.ts` | SEO pins → `__tests__/site-seo-contract.test.ts.AGENTS.md` |
 | `__tests__/spec-collateral-wiring.test.ts` | Repo-lint for spec-collateral wiring (X6, W1–W5). → see `__tests__/spec-collateral-wiring.test.ts.AGENTS.md` |
 | `__tests__/state-replay.test.ts` | L1 for the persisted `compaction` → `session_compact` replay arm. → see `__tests__/state-replay.test.ts.AGENTS.md` |
 | `__tests__/jolteon-workflow-contract.test.ts` | `jolteon-runtime.yml` lint. → see `__tests__/jolteon-workflow-contract.test.ts.AGENTS.md` |

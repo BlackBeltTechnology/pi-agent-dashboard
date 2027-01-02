@@ -88,6 +88,10 @@ export default defineConfig({
 			// module-mocked. See change: fix-electron-updater-packaging (X1-X6 F1).
 			"src/__tests__/app-updater.test.ts",
 			"src/__tests__/update-dialogs.test.ts",
+			// Manual check / newer-shell offer on a .deb install; `electron` and the sibling
+			// windows are module-mocked. See change: add-linux-install-methods (F2 E8).
+			"src/__tests__/app-menu.test.ts",
+			"src/__tests__/newer-shell-offer.test.ts",
 			"src/__tests__/zip-roundtrip-check.test.ts",
 			// The packaged main bundle is self-contained ESM (pure: Rollup-shaped chunks).
 			// See change: fix-electron-updater-packaging (E1-E6).

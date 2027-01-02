@@ -64,7 +64,7 @@ Download a pre-built installer from [GitHub Releases](https://github.com/BlackBe
 | Platform | Download |
 |----------|----------|
 | **macOS** (Apple Silicon / Intel) | `.dmg` (arm64 / x64) |
-| **Linux** (x64 / ARM64) | `.deb` or `.AppImage` |
+| **Linux** (x64 / ARM64) | `.deb` or `.AppImage` — [install commands](https://pi-dashboard.dev/#install-linux) |
 | **Windows** (x64 / ARM64) | `.zip` |
 
 > **macOS requirement:** macOS 13 (Ventura) or newer — Intel and Apple Silicon both supported. macOS 12 (Monterey) and older are not supported (Electron 44 dropped macOS 12); users on those versions keep their currently installed version and are not offered the newer update.

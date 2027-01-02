@@ -1018,6 +1018,44 @@ jobs:
               exit 1
             '
 
+      - name: Start the AppImage as a user would (fuse3 only, then fuse only)
+        # test-plan E2 + E3. The smoke above unpacks the file, so it never runs
+        # the launcher and cannot see a library the launcher lacks. Both legs
+        # run on native runners. See change: add-linux-install-methods (D2).
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPIMAGE=$(find packages/electron/out/make -name '*.AppImage' | head -1)
+          if [ -z "$APPIMAGE" ]; then
+            echo "::error::No AppImage produced — cannot start it"
+            exit 1
+          fi
+          bash packages/electron/scripts/appimage-start-test.sh "$APPIMAGE" fuse3
+          bash packages/electron/scripts/appimage-start-test.sh "$APPIMAGE" fuse
+
+      - name: Prove the start test can fail (published v0.13.0 arm64)
+        # test-plan X1. That file's launcher needs libz.so, which only
+        # development packages provide. A start test that passes on it is blind.
+        # See change: add-linux-install-methods.
+        if: matrix.platform == 'linux' && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BROKEN="$RUNNER_TEMP/broken/PI-Dashboard-0.13.0-arm64.AppImage"
+          mkdir -p "$(dirname "$BROKEN")"
+          curl -fsSL --retry 3 -o "$BROKEN" \
+            https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/PI-Dashboard-0.13.0-arm64.AppImage
+          STATUS=0
+          bash packages/electron/scripts/appimage-start-test.sh "$BROKEN" fuse3 > "$RUNNER_TEMP/broken.log" 2>&1 || STATUS=$?
+          # Without the prefix: this failure is expected, not an annotation.
+          sed 's/^::error:://' "$RUNNER_TEMP/broken.log"
+          if [ "$STATUS" -ne 1 ] || ! grep -q 'libz\.so' "$RUNNER_TEMP/broken.log"; then
+            echo "::error::expected exit 1 naming libz.so, got exit $STATUS"
+            exit 1
+          fi
+          echo "The start test rejects the broken launcher, as expected."
+
       - name: Verify macOS deployment target floor (13.0)
         # Defensive check: extract LSMinimumSystemVersion from the produced
         # Info.plist and otool the inner Mach-O minos. Fail the job on any

@@ -46,6 +46,13 @@ mac:
   # fix-darwin-dmg-arch-collision — electron-builder supports ${arch} natively).
   artifactName: PI-Dashboard-${version}-${arch}.${ext}
 
+# AppImage launcher with its own FUSE library: users need only a mount tool
+# (`fuse3`, or the older `fuse`). The legacy default needs libfuse.so.2 and, on
+# arm64, a development-only libz.so. electron-builder pins version + checksum.
+# See change: add-linux-install-methods (D1).
+toolsets:
+  appimage: "1.0.3"
+
 linux:
   target: AppImage
   icon: resources/icon.png

@@ -51,6 +51,7 @@ export type ManualCheckResult =
   | { type: "up-to-date"; version: string }
   | { type: "update-available"; version: string }
   | { type: "pending"; version: string }
+  | { type: "no-self-update" }
   | { type: "error"; message: string };
 
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
@@ -383,12 +384,22 @@ function wireAutoUpdater(autoUpdater: AppUpdater, callbacks: AppUpdateCallbacks)
 }
 
 /**
+ * A packaged Linux app that was not started from an AppImage (a .deb install).
+ * electron-updater stays inactive there: its checks resolve with nothing, which
+ * must not read as "up to date". See change: add-linux-install-methods (D6).
+ */
+function lacksSelfUpdate(): boolean {
+  return app.isPackaged && platform() === "linux" && !process.env.APPIMAGE;
+}
+
+/**
  * Trigger an immediate update check, bypassing the 24h timer. Resolves with
- * one of three result shapes so the caller can show the right native dialog.
+ * a typed result so the caller can show the right native dialog.
  * No-op-safe in dev/test: returns an `error` result when the updater is
  * unavailable rather than throwing.
  */
 export async function checkForUpdatesNow(): Promise<ManualCheckResult> {
+  if (lacksSelfUpdate()) return { type: "no-self-update" };
   const autoUpdater = await loadAutoUpdater();
   if (!autoUpdater) {
     const logPath = getUpdateLogPath();
