@@ -44,7 +44,7 @@ Blocked by: 2, 3
 
 Blocked by: 1
 
-- [ ] 5.1 On a clean Ubuntu 24.04 desktop, install the `.deb` and start the AppImage · both open from the desktop, sandbox state recorded (test-plan #M2, test-plan: manual-only)
+- [x] 5.1 On a clean Ubuntu 24.04 desktop, install the `.deb` and start the AppImage · both open from the desktop, sandbox state recorded (test-plan #M2, test-plan: manual-only)
 
 ## Workflow follow-up
 
