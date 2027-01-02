@@ -24,10 +24,75 @@
 import { collapseSnapshotRuns } from "@blackbelt-technology/pi-dashboard-shared/collapse-snapshot-runs.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
 
-const events = new Map<string, readonly DashboardEvent[]>();
+export const DEFAULT_MAX_SESSION_EVENTS = 2000;
+
+const STREAMING_EVENT_TYPES = new Set<string>([
+  "message_start",
+  "message_update",
+  "message_end",
+  "tool_execution_start",
+  "tool_execution_update",
+  "tool_execution_end",
+  "turn_start",
+  "turn_end",
+  "agent_start",
+  "agent_end",
+]);
+
+const buffers = new Map<string, DashboardEvent[]>();
+const snapshots = new Map<string, readonly DashboardEvent[]>();
 const subscribers = new Map<string, Set<() => void>>();
 
 const EMPTY_EVENTS: readonly DashboardEvent[] = Object.freeze([]);
+
+const identity = (e: DashboardEvent): DashboardEvent => e;
+
+function trimBuffer(buf: DashboardEvent[]): DashboardEvent[] {
+  if (buf.length <= DEFAULT_MAX_SESSION_EVENTS) return buf;
+  let streamingCount = 0;
+  for (const e of buf) {
+    if (STREAMING_EVENT_TYPES.has(e.eventType)) streamingCount++;
+  }
+  let dropStreaming = Math.max(0, streamingCount - DEFAULT_MAX_SESSION_EVENTS);
+  let dropNonStreaming = Math.max(0, buf.length - streamingCount - DEFAULT_MAX_SESSION_EVENTS);
+  if (dropStreaming === 0 && dropNonStreaming === 0) return buf;
+
+  const trimmed: DashboardEvent[] = [];
+  for (const e of buf) {
+    const isStreaming = STREAMING_EVENT_TYPES.has(e.eventType);
+    if (isStreaming && dropStreaming > 0) {
+      dropStreaming--;
+      continue;
+    }
+    if (!isStreaming && dropNonStreaming > 0) {
+      dropNonStreaming--;
+      continue;
+    }
+    trimmed.push(e);
+  }
+  return trimmed;
+}
+
+function appendAndCollapse(sessionId: string, append: (buf: DashboardEvent[]) => void): void {
+  let buf = buffers.get(sessionId);
+  if (!buf) {
+    buf = [];
+    buffers.set(sessionId, buf);
+  }
+  const startIdx = buf.length;
+  append(buf);
+  const collapsed = collapseSnapshotRuns(buf, identity, startIdx);
+  if (collapsed !== buf) {
+    buf = [...collapsed];
+    buffers.set(sessionId, buf);
+  }
+  const trimmed = trimBuffer(buf);
+  if (trimmed !== buf) {
+    buffers.set(sessionId, trimmed);
+  }
+  snapshots.delete(sessionId);
+  notify(sessionId);
+}
 
 /**
  * Publish a single event for a session. Plugins subscribed to that
@@ -36,21 +101,9 @@ const EMPTY_EVENTS: readonly DashboardEvent[] = Object.freeze([]);
  * comparison picks up the change.
  */
 export function publishSessionEvent(sessionId: string, event: DashboardEvent): void {
-  const current = events.get(sessionId) ?? EMPTY_EVENTS;
-  events.set(sessionId, appendCollapsed(current, [event]));
-  notify(sessionId);
-}
-
-const identity = (e: DashboardEvent): DashboardEvent => e;
-
-/** Append, then collapse the snapshot runs of any assistant `message_end` among
- *  the appended events. Returns a new frozen array. */
-function appendCollapsed(
-  current: readonly DashboardEvent[],
-  appended: readonly DashboardEvent[],
-): readonly DashboardEvent[] {
-  const next = [...current, ...appended];
-  return Object.freeze(collapseSnapshotRuns(next, identity, current.length));
+  appendAndCollapse(sessionId, (buf) => {
+    buf.push(event);
+  });
 }
 
 /**
@@ -63,9 +116,9 @@ function appendCollapsed(
  */
 export function publishSessionEvents(sessionId: string, newEvents: readonly DashboardEvent[]): void {
   if (newEvents.length === 0) return;
-  const current = events.get(sessionId) ?? EMPTY_EVENTS;
-  events.set(sessionId, appendCollapsed(current, newEvents));
-  notify(sessionId);
+  appendAndCollapse(sessionId, (buf) => {
+    for (const e of newEvents) buf.push(e);
+  });
 }
 
 /**
@@ -74,8 +127,9 @@ export function publishSessionEvents(sessionId: string, newEvents: readonly Dash
  * stream after a replay.
  */
 export function clearSessionEvents(sessionId: string): void {
-  if (!events.has(sessionId)) return;
-  events.delete(sessionId);
+  const hadBuf = buffers.delete(sessionId);
+  const hadSnap = snapshots.delete(sessionId);
+  if (!hadBuf && !hadSnap) return;
   notify(sessionId);
 }
 
@@ -87,7 +141,13 @@ export function clearSessionEvents(sessionId: string): void {
  * @internal — consumed by `useSessionEvents` hook
  */
 export function getSessionEvents(sessionId: string): readonly DashboardEvent[] {
-  return events.get(sessionId) ?? EMPTY_EVENTS;
+  const cached = snapshots.get(sessionId);
+  if (cached) return cached;
+  const buf = buffers.get(sessionId);
+  if (!buf || buf.length === 0) return EMPTY_EVENTS;
+  const snap = Object.freeze(buf.slice());
+  snapshots.set(sessionId, snap);
+  return snap;
 }
 
 /**
@@ -123,6 +183,7 @@ function notify(sessionId: string): void {
  * @internal
  */
 export function __resetSessionEventsStoreForTests(): void {
-  events.clear();
+  buffers.clear();
+  snapshots.clear();
   subscribers.clear();
 }

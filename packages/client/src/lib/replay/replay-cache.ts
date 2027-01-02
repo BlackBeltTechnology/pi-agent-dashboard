@@ -29,7 +29,7 @@ const DB_NAME = "pi-dashboard-replay-cache";
 const STORE = "sessions";
 const DEFAULT_MAX_ENTRIES = 50;
 /** Per-session payload byte cap (~5 MB). Over-cap → skip persist, full replay. */
-const DEFAULT_MAX_BYTES_PER_SESSION = 5 * 1024 * 1024;
+export const DEFAULT_MAX_BYTES_PER_SESSION = 5 * 1024 * 1024;
 
 export interface CachedEvent {
   seq: number;

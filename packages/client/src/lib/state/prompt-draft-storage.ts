@@ -222,6 +222,16 @@ export function hasPromptDraft(sessionId: string, promptId: string): boolean {
   return memory.has(key) || images.has(key) || timers.has(key);
 }
 
+/** True when any prompt in `sessionId` has an active draft, image, or pending mirror write. */
+export function hasSessionPromptDraft(sessionId: string): boolean {
+  ensureHydrated();
+  const prefix = `${PROMPT_DRAFT_KEY_PREFIX}${sessionId}:`;
+  for (const key of memory.keys()) if (key.startsWith(prefix)) return true;
+  for (const key of images.keys()) if (key.startsWith(prefix)) return true;
+  for (const key of timers.keys()) if (key.startsWith(prefix)) return true;
+  return false;
+}
+
 /** Images pasted into a prompt step (`step` omitted ⇒ the standalone input prompt). Memory-only. */
 export function getPromptDraftImages(sessionId: string, promptId: string, step = -1): ImageContent[] {
   return images.get(promptDraftKey(sessionId, promptId))?.get(step) ?? [];

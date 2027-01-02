@@ -76,6 +76,7 @@ import { useOpenSpecReader } from "./hooks/useOpenSpecReader.js";
 import { type OpenSpecGetInflight, useOpenSpecReconcile } from "./hooks/useOpenSpecReconcile.js";
 import { usePiResourceFileFetch } from "./hooks/usePiResourceFileFetch.js";
 import { useRemoteAccessIndicator } from "./hooks/useRemoteAccessIndicator.js";
+import { useSessionSubscriptionEviction } from "./hooks/useSessionSubscriptionEviction.js";
 import { useSidebarState } from "./hooks/useSidebarState.js";
 import { useStaleToolReconcile } from "./hooks/useStaleToolReconcile.js";
 import { isOutboxAction, useWebSocket } from "./hooks/useWebSocket.js";
@@ -150,6 +151,7 @@ import { reachabilityStore } from "./lib/remote-access/reachability-store.js";
 import { buildHistoryPhaseMap, hasChatContent } from "./lib/replay/history-load-phase.js";
 import { extractUserPromptHistory } from "./lib/replay/message-history.js";
 import { rehydrateSession } from "./lib/replay/rehydrate-session.js";
+import { isCurrentSubscription, nextSubscriptionGen, recordPluginSubscribe } from "./lib/replay/rehydrate-subscribe.js";
 // Strategy A (reduce-session-replay-traffic): durable replay cursor.
 import { deriveServerKey, replayCache } from "./lib/replay/replay-cache.js";
 import { createReplayPersister } from "./lib/replay/replay-persist.js";
@@ -508,8 +510,14 @@ export default function App() {
   // and a fresh closure per render made every effect that depends on `send`
   // re-run — the browser relay's LiveViewTile re-subscribed on every render.
   // See change: add-browser-relay.
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const pluginSubscribedRef = useRef(new Set<string>());
   const pluginSend = useCallback(
-    (msg: unknown) => dispatchPluginMessage(msg, (m) => send(m as Parameters<typeof send>[0])),
+    (msg: unknown) => {
+      recordPluginSubscribe(msg, statusRef.current, subscribedRef.current, pluginSubscribedRef.current);
+      return dispatchPluginMessage(msg, (m) => send(m as Parameters<typeof send>[0]));
+    },
     [send],
   );
   // Worktree-init bus needs a way to send subscribe/unsubscribe
@@ -1085,6 +1093,31 @@ export default function App() {
   // Per-session windowed-replay gap. Non-empty only for sessions the server
   // bounded via `maxReplayEvents`. See change: lazy-load-session-history.
   const [historyGaps, setHistoryGaps] = useState<Map<string, import("./lib/chat/history-gap.js").HistoryGapState>>(new Map());
+  const historyGapsRef = useRef<Map<string, import("./lib/chat/history-gap.js").HistoryGapState>>(new Map());
+  const purgeSessionQueuesRef = useRef<((sessionId: string) => void) | null>(null);
+  const subscribeGenRef = useRef(new Map<string, number>());
+  const { trackSubscription } = useSessionSubscriptionEviction({
+    selectedId,
+    status,
+    drafts,
+    pendingImagesMap,
+    subscribedRef,
+    maxSeqMapRef,
+    rehydratedRef,
+    replayPersisterRef,
+    historyGapsRef,
+    setHistoryGaps,
+    loadingHistoryTimersRef,
+    setLoadingHistory,
+    replayInFlightTimersRef,
+    setReplayInFlight,
+    clearHistoryLoadFailed,
+    setSessionStates,
+    send,
+    purgeSessionQueuesRef,
+    pluginSubscribedRef,
+    subscribeGenRef,
+  });
   // Bumped once per successful backfill splice; drives ChatView's scroll-anchor
   // restore. See change: lazy-load-session-history.
   const [historySpliceRev, setHistorySpliceRev] = useState(0);
@@ -1194,6 +1227,8 @@ export default function App() {
       markSubscribed: (id) => {
         subscribedRef.current.delete(id);
         subscribedRef.current.add(id);
+        nextSubscriptionGen(subscribeGenRef.current, id);
+        trackSubscription(id);
       },
       subscribe: (id) => send({ type: "subscribe", sessionId: id, lastSeq: 0 }),
       // Called with `{ restart: true }` (a refresh is a new load).
@@ -1202,7 +1237,7 @@ export default function App() {
       beginReplayInFlight: (id) => beginReplayInFlight(id),
       requestPromptResync,
     }).catch(logRejection("App.handleRefreshChat"));
-  }, [send, beginLoadingHistory, beginReplayInFlight, requestPromptResync]);
+  }, [send, beginLoadingHistory, beginReplayInFlight, requestPromptResync, trackSubscription]);
 
   /**
    * Request the gap slice adjacent to the head. Single-flight is enforced
@@ -1231,7 +1266,7 @@ export default function App() {
 
   const handleMessage = useMessageHandler(
     { setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setFolderGitMap, setOpenspecGroupsMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setSpawnErrors, setResumeErrors, setDisplayPrefs, setLoadingHistory, setReplayInFlight, setCanvasMap, setHistoryGaps, setHistorySpliceRev, setEndedTotalsMap, setArchivedCountMap, setPathKeyPlatform, setPagedCount, setPageReplyGen, setPageExhausted, setSnapshotGeneration, setLookupOnlyIds },
-    { send, navigate, clearSpawningCwd, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, lastCreatedTerminalIdRef, maxSeqMapRef, selectedSessionIdRef, pendingSpawnsRef, onSpawnFailed, cwdVisibilityInputsRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister: replayPersisterRef.current, showToast, sessionsRef, openspecGetInflightRef, endedTotalsMap, markHistoryLoadFailed, clearHistoryLoadFailed },
+    { send, navigate, clearSpawningCwd, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, lastCreatedTerminalIdRef, maxSeqMapRef, selectedSessionIdRef, pendingSpawnsRef, onSpawnFailed, cwdVisibilityInputsRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister: replayPersisterRef.current, showToast, sessionsRef, openspecGetInflightRef, endedTotalsMap, markHistoryLoadFailed, clearHistoryLoadFailed, historyGapsRef, purgeSessionQueuesRef, gateLiveEventsBySubscription: true },
   );
 
   // D7: rendered cwds the OpenSpec reconciliation may pull for — non-ended
@@ -1510,6 +1545,7 @@ export default function App() {
     if (status === "connected" && prevStatusRef.current !== "connected") {
       setConnectionGeneration((g) => g + 1);
       subscribedRef.current.clear();
+      pluginSubscribedRef.current.clear();
       // sessionOrderMap is replaced atomically by the on-connect
       // `sessions_snapshot` message — no pre-reset needed.
       // See change: fix-stale-sessions-on-reconnect.
@@ -1631,7 +1667,9 @@ export default function App() {
     // clears subscribedRef, and adding `status` here re-triggers the effect).
     if (selectedId && !subscribedRef.current.has(selectedId) && status === "connected") {
       subscribedRef.current.add(selectedId);
+      trackSubscription(selectedId);
       const sid = selectedId;
+      const gen = nextSubscriptionGen(subscribeGenRef.current, sid);
       // Send subscribe with the resolved cursor, enter LOADING, and request
       // models if missing. Extracted so the cache-rehydrate path can call it
       // after the async IndexedDB read resolves.
@@ -1660,6 +1698,7 @@ export default function App() {
         rehydratedRef.current.add(sid);
         void rehydrateSession(sid, replayCache, serverKeyRef.current)
           .then((r) => {
+            if (!isCurrentSubscription(subscribeGenRef.current, subscribedRef.current, sid, gen)) return;
             if (r) {
               setSessionStates((prev) => {
                 const next = new Map(prev);
@@ -1674,7 +1713,10 @@ export default function App() {
               doSubscribe(0);
             }
           })
-          .catch(() => doSubscribe(0));
+          .catch(() => {
+            if (!isCurrentSubscription(subscribeGenRef.current, subscribedRef.current, sid, gen)) return;
+            doSubscribe(0);
+          });
       } else {
         doSubscribe(maxSeqMapRef.current.get(sid) ?? 0);
       }

@@ -20,7 +20,7 @@
  * See change: reduce-session-replay-traffic, fix-replay-cache-partial-payload-cursor.
  */
 import { collapseSnapshotRuns } from "@blackbelt-technology/pi-dashboard-shared/collapse-snapshot-runs.js";
-import { type CachedEvent, type ReplayCache, replayCache } from "./replay-cache.js";
+import { type CachedEvent, DEFAULT_MAX_BYTES_PER_SESSION, type ReplayCache, replayCache } from "./replay-cache.js";
 
 /** Where a batch came from. `replay` answers this tab's own subscribe and is
  *  therefore authoritative; `live` is an unsolicited broadcast fan-out. */
@@ -46,6 +46,12 @@ export interface ReplayPersister {
    *  is untouched, because entries are server-scoped and the previous server's
    *  entries stay valid for a switch back. */
   resetBuffers(): void;
+  /** Mark `sessionId` unpersistable and drop its in-memory buffer without
+   *  deleting any existing IndexedDB entry (used for windowed/oversized streams). */
+  abandon(sessionId: string): void;
+  /** Flush if dirty & persistable, then free all in-memory state for `sessionId`
+   *  WITHOUT deleting any existing IndexedDB entry. */
+  release(sessionId: string): Promise<void>;
 }
 
 /** Append the events of `events` newer than `max` to `buf` (dedup by seq).
@@ -92,6 +98,7 @@ export function createReplayPersister(
   /** Current server identity, read at FLUSH time (not construction time) so a
    *  buffer flushed after a switch is attributed to the server now connected. */
   getServerKey: () => string = () => "",
+  maxBytesPerSession = DEFAULT_MAX_BYTES_PER_SESSION,
 ): ReplayPersister {
   const buffers = new Map<string, CachedEvent[]>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -107,24 +114,68 @@ export function createReplayPersister(
   /** Highest seq per buffered session, so a live event never scans the buffer.
    *  See change: reduce-client-per-event-cost (D1). */
   const maxSeqs = new Map<string, number>();
+  /** Sessions whose stream is windowed or over the byte cap; skip recording until `seed()`. */
+  const unpersistable = new Set<string>();
+  /** Running byte-length estimate per buffered session to avoid JSON.stringify on every event. */
+  const approxBytes = new Map<string, number>();
 
-  async function flush(sessionId: string): Promise<void> {
+  function clearTimer(sessionId: string): void {
     const t = timers.get(sessionId);
     if (t) {
       clearTimeout(t);
       timers.delete(sessionId);
     }
+  }
+
+  function clearSessionMemory(sessionId: string): void {
+    clearTimer(sessionId);
+    buffers.delete(sessionId);
+    maxSeqs.delete(sessionId);
+    descended.delete(sessionId);
+    contaminated.delete(sessionId);
+    approxBytes.delete(sessionId);
+  }
+
+  function abandon(sessionId: string): void {
+    clearSessionMemory(sessionId);
+    unpersistable.add(sessionId);
+  }
+
+  async function release(sessionId: string): Promise<void> {
+    clearTimer(sessionId);
+    const buf = buffers.get(sessionId);
+    const maxSeq = maxSeqs.get(sessionId) ?? 0;
+    const canPersist =
+      !!buf &&
+      buf.length > 0 &&
+      descended.has(sessionId) &&
+      !unpersistable.has(sessionId) &&
+      JSON.stringify(buf).length <= maxBytesPerSession;
+    clearSessionMemory(sessionId);
+    unpersistable.delete(sessionId);
+    if (canPersist) {
+      await cache.put(sessionId, { maxSeq, payload: buf }, getServerKey());
+    }
+  }
+
+  async function flush(sessionId: string): Promise<void> {
+    clearTimer(sessionId);
+    if (unpersistable.has(sessionId)) return;
     const buf = buffers.get(sessionId);
     if (!buf || buf.length === 0) return;
     // No provenance → skip silently. Never delete: a sibling tab may hold a
     // valid entry for this session (design D2/D3).
     if (!descended.has(sessionId)) return;
+    if (JSON.stringify(buf).length > maxBytesPerSession) {
+      abandon(sessionId);
+      await cache.delete(sessionId);
+      return;
+    }
     await cache.put(sessionId, { maxSeq: maxSeqs.get(sessionId) ?? 0, payload: buf }, getServerKey());
   }
 
   function schedule(sessionId: string): void {
-    const existing = timers.get(sessionId);
-    if (existing) clearTimeout(existing);
+    clearTimer(sessionId);
     timers.set(
       sessionId,
       setTimeout(() => {
@@ -134,8 +185,34 @@ export function createReplayPersister(
     );
   }
 
+  function trackWithinCap(
+    sessionId: string,
+    buf: CachedEvent[],
+    collapsed: CachedEvent[],
+    appendedFrom: number,
+  ): boolean {
+    let deltaBytes = 0;
+    for (let i = appendedFrom; i < buf.length; i++) {
+      deltaBytes += JSON.stringify(buf[i]).length + 1;
+    }
+    const prevBytes = approxBytes.get(sessionId) ?? 2;
+    if (collapsed !== buf || prevBytes + deltaBytes > maxBytesPerSession) {
+      const exact = JSON.stringify(collapsed).length;
+      if (exact > maxBytesPerSession) {
+        const wasDescended = descended.has(sessionId);
+        abandon(sessionId);
+        if (wasDescended) void cache.delete(sessionId);
+        return false;
+      }
+      approxBytes.set(sessionId, exact);
+    } else {
+      approxBytes.set(sessionId, prevBytes + deltaBytes);
+    }
+    return true;
+  }
+
   function record(sessionId: string, events: RecordedEvent[], origin: RecordOrigin): void {
-    if (events.length === 0) return;
+    if (events.length === 0 || unpersistable.has(sessionId)) return;
     const buf = buffers.get(sessionId) ?? [];
     const appendedFrom = buf.length;
     const appended = appendNewEvents(buf, events, origin, maxSeqs.get(sessionId) ?? 0);
@@ -155,14 +232,24 @@ export function createReplayPersister(
     // the max seq — and the gap check above on the next frame — is unchanged.
     // seed() is not collapsed: its payload is an already-compacted full sweep.
     // See change: bound-client-session-memory (D2).
-    buffers.set(sessionId, collapseAppended(buf, appendedFrom));
+    const collapsed = collapseAppended(buf, appendedFrom);
+    if (!trackWithinCap(sessionId, buf, collapsed, appendedFrom)) return;
+    buffers.set(sessionId, collapsed);
     schedule(sessionId);
   }
 
   function seed(sessionId: string, events: CachedEvent[]): void {
+    unpersistable.delete(sessionId);
+    const bytes = JSON.stringify(events).length;
+    if (bytes > maxBytesPerSession) {
+      abandon(sessionId);
+      void cache.delete(sessionId);
+      return;
+    }
     // Wholesale replacement: no unauthorized row survives, so provenance is
     // restorable even after contamination.
     buffers.set(sessionId, [...events]);
+    approxBytes.set(sessionId, bytes);
     // The payload order is not guaranteed, so take the max, not the last row.
     let max = 0;
     for (const e of events) if (e.seq > max) max = e.seq;
@@ -173,15 +260,8 @@ export function createReplayPersister(
   }
 
   async function drop(sessionId: string): Promise<void> {
-    const t = timers.get(sessionId);
-    if (t) {
-      clearTimeout(t);
-      timers.delete(sessionId);
-    }
-    buffers.delete(sessionId);
-    maxSeqs.delete(sessionId);
-    descended.delete(sessionId);
-    contaminated.delete(sessionId);
+    clearSessionMemory(sessionId);
+    unpersistable.delete(sessionId);
     await cache.delete(sessionId);
   }
 
@@ -198,7 +278,9 @@ export function createReplayPersister(
     maxSeqs.clear();
     descended.clear();
     contaminated.clear();
+    unpersistable.clear();
+    approxBytes.clear();
   }
 
-  return { record, seed, drop, flush, resetBuffers };
+  return { record, seed, drop, flush, resetBuffers, abandon, release };
 }

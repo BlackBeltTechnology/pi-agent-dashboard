@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetSessionEventsStoreForTests,
   clearSessionEvents,
+  DEFAULT_MAX_SESSION_EVENTS,
   getSessionEvents,
   publishSessionEvent,
   publishSessionEvents,
@@ -92,5 +93,57 @@ describe("session-events-store", () => {
     const next = text("fresh");
     publishSessionEvent("s", next);
     expect(getSessionEvents("s")).toEqual([next]);
+  });
+
+  it("caches frozen snapshot across repeated reads until the next publish", () => {
+    publishSessionEvent("s", text("one"));
+    const first = getSessionEvents("s");
+    const second = getSessionEvents("s");
+    expect(first).toBe(second);
+    expect(Object.isFrozen(first)).toBe(true);
+
+    publishSessionEvent("s", text("two"));
+    const third = getSessionEvents("s");
+    expect(third).not.toBe(first);
+    expect(third).toHaveLength(2);
+  });
+
+  it("caps stored events at DEFAULT_MAX_SESSION_EVENTS keeping the newest and clears cleanly", () => {
+    const batch = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS + 50 }, (_, i) => text(`m-${i}`));
+    publishSessionEvents("s", batch);
+    const snap = getSessionEvents("s");
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS);
+    expect((snap[0].data.message as { content: { text: string }[] }).content[0].text).toBe("m-50");
+    expect((snap[snap.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      `m-${DEFAULT_MAX_SESSION_EVENTS + 49}`,
+    );
+
+    publishSessionEvent("s", text("extra"));
+    const afterSingle = getSessionEvents("s");
+    expect(afterSingle).toHaveLength(DEFAULT_MAX_SESSION_EVENTS);
+    expect((afterSingle[0].data.message as { content: { text: string }[] }).content[0].text).toBe("m-51");
+    expect((afterSingle[afterSingle.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      "extra",
+    );
+
+    clearSessionEvents("s");
+    expect(getSessionEvents("s")).toHaveLength(0);
+  });
+
+  it("preserves non-streaming plugin state events in chronological order past DEFAULT_MAX_SESSION_EVENTS streaming events", () => {
+    const goal = ev("goal_status", { status: "active" });
+    const flow = ev("flow_run_snapshot", { runId: "r1" });
+    const updates = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS + 50 }, (_, i) => text(`u-${i}`));
+
+    publishSessionEvents("s", [goal, flow, ...updates]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(goal);
+    expect(snap[1]).toBe(flow);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 2);
+    expect((snap[2].data.message as { content: { text: string }[] }).content[0].text).toBe("u-50");
+    expect((snap[snap.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      `u-${DEFAULT_MAX_SESSION_EVENTS + 49}`,
+    );
   });
 });
