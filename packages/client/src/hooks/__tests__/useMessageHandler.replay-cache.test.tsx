@@ -381,4 +381,51 @@ describe("useMessageHandler — subscription gating & purgeSessionQueuesRef", ()
     await persister.flush("s-evicted");
     expect(await cache.get("s-evicted", KEY)).toBeNull();
   });
+
+  it("does not create metadata-only sessionStates entry on session_updated for unsubscribed sessions", () => {
+    vi.useRealTimers();
+    let sessionStates = new Map<string, any>();
+    const setSessionStates = vi.fn((updater: any) => {
+      sessionStates = typeof updater === "function" ? updater(sessionStates) : updater;
+    });
+    const setters: any = new Proxy(
+      { setSessionStates },
+      { get: (target: any, prop: string) => (prop in target ? target[prop] : vi.fn()) },
+    );
+
+    const { result } = renderHook(() =>
+      useMessageHandler(setters, {
+        send: vi.fn(),
+        navigate: vi.fn(),
+        clearSpawningCwd: vi.fn(),
+        spawningCwdsRef: useRef(new Set<string>()),
+        subscribedRef: useRef(new Set<string>(["s-sub"])),
+        pendingTerminalCwdRef: useRef(null),
+        lastCreatedTerminalIdRef: useRef(null),
+        maxSeqMapRef: useRef(new Map<string, number>()),
+        selectedSessionIdRef: useRef(undefined),
+        pendingSpawnsRef: useRef(new Map()),
+        loadingHistoryTimersRef: useRef(new Map()),
+        replayInFlightTimersRef: useRef(new Map()),
+        replayPersister: createReplayPersister(createReplayCache({ factory: new IDBFactory() }), 0, () => KEY),
+        gateLiveEventsBySubscription: true,
+      } as any),
+    );
+
+    const handle = result.current;
+    handle({
+      type: "session_updated",
+      sessionId: "s-evicted",
+      updates: { model: "claude-4", thinkingLevel: "high" },
+    } as ServerToBrowserMessage);
+    expect(sessionStates.has("s-evicted")).toBe(false);
+
+    handle({
+      type: "session_updated",
+      sessionId: "s-sub",
+      updates: { model: "claude-4", thinkingLevel: "medium" },
+    } as ServerToBrowserMessage);
+    expect(sessionStates.get("s-sub")?.model).toBe("claude-4");
+    expect(sessionStates.get("s-sub")?.thinkingLevel).toBe("medium");
+  });
 });

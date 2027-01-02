@@ -151,7 +151,7 @@ import { reachabilityStore } from "./lib/remote-access/reachability-store.js";
 import { buildHistoryPhaseMap, hasChatContent } from "./lib/replay/history-load-phase.js";
 import { extractUserPromptHistory } from "./lib/replay/message-history.js";
 import { rehydrateSession } from "./lib/replay/rehydrate-session.js";
-import { isCurrentSubscription, nextSubscriptionGen, recordPluginSubscribe, resetSubscriptionsOnConnect } from "./lib/replay/rehydrate-subscribe.js";
+import { isCurrentSubscription, mergeRehydratedSessionState, nextSubscriptionGen, recordPluginSubscribe, resetSubscriptionsOnConnect } from "./lib/replay/rehydrate-subscribe.js";
 // Strategy A (reduce-session-replay-traffic): durable replay cursor.
 import { deriveServerKey, replayCache } from "./lib/replay/replay-cache.js";
 import { createReplayPersister } from "./lib/replay/replay-persist.js";
@@ -266,7 +266,7 @@ const FolderHomeContainer = lazy(() =>
   import("./components/folder/FolderHomeContainer.js").then((m) => ({ default: m.FolderHomeContainer })),
 );
 
-import { AppBarStatusSlot, applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { AppBarStatusSlot, applyPluginConfigUpdate, ContentHeaderStickySlot, ContentInlineFooterSlot, ContentViewSlot, createSlotRegistry, EmbeddedAppReturnPill, EmbeddedAppShellProvider, FolderMenuProvider, initPluginConfigs, PluginContextProvider, registerCustomEntryProjector, registerSessionEventReducer, registerToolRowFinalizer, seedSessionEventsIfEmpty, ShellHeadlessSlot, ShellOverlayRouteSlot, ShellSessionsProvider, useShellOverlayRouteDepth, useShellOverlayRouteMatched, useShellOverlayRoutePresentation } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ArchivedSessionSummary, ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { CardSectionPrefs } from "@blackbelt-technology/pi-dashboard-shared/card-sections.js";
 import { claimsToRouteDescriptors } from "@blackbelt-technology/pi-dashboard-shared/dashboard-plugin/route-descriptor.js";
@@ -1707,14 +1707,10 @@ export default function App() {
           .then((r) => {
             if (!isCurrentSubscription(subscribeGenRef.current, subscribedRef.current, sid, gen)) return;
             if (r) {
-              setSessionStates((prev) => {
-                const next = new Map(prev);
-                // Don't clobber state that arrived live while the read was in flight.
-                if (!next.has(sid)) next.set(sid, r.state);
-                return next;
-              });
+              setSessionStates((prev) => mergeRehydratedSessionState(prev, sid, r.state));
               if (!maxSeqMapRef.current.has(sid)) maxSeqMapRef.current.set(sid, r.lastSeq);
               replayPersisterRef.current.seed(sid, r.events);
+              seedSessionEventsIfEmpty(sid, r.events.map((e) => e.event));
               doSubscribe(maxSeqMapRef.current.get(sid) ?? r.lastSeq);
             } else {
               doSubscribe(0);

@@ -786,9 +786,12 @@ export function useMessageHandler(
           const updates = msg.updates as Partial<DashboardSession>;
           if (updates.thinkingLevel !== undefined || updates.model !== undefined) {
             setSessionStates((prev) => {
+              const existing = prev.get(msg.sessionId);
+              if (!existing && gateLiveEventsBySubscription && !subscribedRef?.current.has(msg.sessionId)) {
+                return prev;
+              }
               const next = new Map(prev);
-              const existing = next.get(msg.sessionId) ?? createInitialState();
-              const patched: SessionState = { ...existing };
+              const patched: SessionState = { ...(existing ?? createInitialState()) };
               if (updates.thinkingLevel !== undefined) patched.thinkingLevel = updates.thinkingLevel;
               if (updates.model !== undefined) patched.model = updates.model;
               next.set(msg.sessionId, patched);

@@ -126,6 +126,21 @@ export function publishSessionEvents(sessionId: string, newEvents: readonly Dash
 }
 
 /**
+ * Restore a cached event prefix into the store only if no events are already
+ * present for `sessionId` (avoids duplicating or reordering events received
+ * live while an async replay-cache read was in flight).
+ */
+export function seedSessionEventsIfEmpty(sessionId: string, events: readonly DashboardEvent[]): boolean {
+  if (events.length === 0) return false;
+  const existing = buffers.get(sessionId);
+  if (existing && existing.length > 0) return false;
+  appendAndCollapse(sessionId, (buf) => {
+    for (const e of events) buf.push(e);
+  });
+  return true;
+}
+
+/**
  * Clear events for a session. Used on `session_state_reset` (the
  * shell's reducer also resets) so plugins re-derive from a fresh
  * stream after a replay.

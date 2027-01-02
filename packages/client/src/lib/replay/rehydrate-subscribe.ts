@@ -1,3 +1,5 @@
+import type { SessionState } from "../chat/event-reducer.js";
+
 /**
  * Monotonic per-session generation helpers for gating async `rehydrateSession`
  * callbacks against rapid evict -> re-select races.
@@ -15,6 +17,65 @@ export function isCurrentSubscription(
   gen: number,
 ): boolean {
   return subscribed.has(sid) && gens.get(sid) === gen;
+}
+
+/**
+ * True when `state` contains only `model` / `thinkingLevel` metadata (created
+ * by `session_updated`) and no transcript/live session state. Such an entry
+ * must not block restoring the cached transcript prefix on re-selection.
+ */
+export function isMetadataOnlySessionState(state: SessionState): boolean {
+  return (
+    state.messages.length === 0 &&
+    state.toolCalls.size === 0 &&
+    state.streamingText === "" &&
+    state.streamingThinking === "" &&
+    !state.isStreaming &&
+    state.turnStats.length === 0 &&
+    state.interactiveRequests.length === 0 &&
+    state.pluginState.size === 0 &&
+    state.turnCount === 0 &&
+    state.assistantInferenceSeq === 0 &&
+    state.tokensIn === 0 &&
+    state.tokensOut === 0 &&
+    state.cacheRead === 0 &&
+    state.cacheWrite === 0 &&
+    state.cost === 0 &&
+    state.status === "idle" &&
+    !state.hasFileChanges &&
+    state.pendingInputBehavior === undefined &&
+    state.lastError === undefined &&
+    !state.retryCancelled &&
+    state.notice === undefined &&
+    state.retryState === undefined &&
+    state.btw === undefined &&
+    (state.model !== undefined || state.thinkingLevel !== undefined)
+  );
+}
+
+/**
+ * Apply a cached `SessionState` without clobbering live transcript state, while
+ * still restoring the cached prefix if only metadata (`model`/`thinkingLevel`)
+ * was recorded before rehydration resolved (preserving the newer metadata).
+ */
+export function mergeRehydratedSessionState(
+  prev: Map<string, SessionState>,
+  sid: string,
+  cachedState: SessionState,
+): Map<string, SessionState> {
+  const existing = prev.get(sid);
+  if (!existing) {
+    const next = new Map(prev);
+    next.set(sid, cachedState);
+    return next;
+  }
+  if (!isMetadataOnlySessionState(existing)) return prev;
+  const next = new Map(prev);
+  const merged: SessionState = { ...cachedState };
+  if (existing.model !== undefined) merged.model = existing.model;
+  if (existing.thinkingLevel !== undefined) merged.thinkingLevel = existing.thinkingLevel;
+  next.set(sid, merged);
+  return next;
 }
 
 /**

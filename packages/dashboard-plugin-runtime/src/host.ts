@@ -150,6 +150,7 @@ export {
   clearSessionEvents,
   publishSessionEvent,
   publishSessionEvents,
+  seedSessionEventsIfEmpty,
 } from "./session-events-store.js";
 export {
   FolderSettingsPageProvider,

@@ -12,6 +12,7 @@ import {
   getSessionEvents,
   publishSessionEvent,
   publishSessionEvents,
+  seedSessionEventsIfEmpty,
   subscribeSessionEvents,
 } from "../session-events-store.js";
 
@@ -179,5 +180,28 @@ describe("session-events-store", () => {
     expect(snap[0]).toBe(goal);
     expect(snap[1]).toBe(snapshot);
     expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 2);
+  });
+
+  it("seedSessionEventsIfEmpty restores cached events when empty and skips when already populated", () => {
+    const flow = ev("flow_started", { flowName: "build", runId: "r1", steps: [] });
+    const live = ev("message_start", { message: { role: "assistant", content: [] } });
+    const listener = vi.fn();
+    subscribeSessionEvents("s", listener);
+
+    expect(seedSessionEventsIfEmpty("s", [])).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+
+    expect(seedSessionEventsIfEmpty("s", [flow])).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getSessionEvents("s")).toEqual([flow]);
+
+    // Must not duplicate or reorder once events are already present.
+    expect(seedSessionEventsIfEmpty("s", [flow])).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getSessionEvents("s")).toEqual([flow]);
+
+    // Subsequent live event appends cleanly after the seeded prefix.
+    publishSessionEvent("s", live);
+    expect(getSessionEvents("s")).toEqual([flow, live]);
   });
 });

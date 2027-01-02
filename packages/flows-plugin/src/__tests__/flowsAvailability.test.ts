@@ -11,7 +11,11 @@ import {
   __resetSessionDataStoreForTests,
 } from "@blackbelt-technology/dashboard-plugin-runtime/test-support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { __resetFlowsAvailabilityForTests, sessionHasFlowEvents } from "../client/flowsAvailability.js";
+import {
+  __getFlowEventMemoRefForTests,
+  __resetFlowsAvailabilityForTests,
+  sessionHasFlowEvents,
+} from "../client/flowsAvailability.js";
 import { shouldRenderFlowsSubcard } from "../client/shouldRender.js";
 
 const session = (id: string) => ({ id }) as never;
@@ -78,8 +82,13 @@ describe("flows-plugin: shouldRenderFlowsSubcard predicate", () => {
     expect(sessionHasFlowEvents(sid)).toBe(false);
     publishSessionEvent(sid, { eventType: "message_start", timestamp: 1, data: {} } as never);
     expect(sessionHasFlowEvents(sid)).toBe(false);
+    expect(__getFlowEventMemoRefForTests(sid)).toBeTruthy();
     publishSessionEvent(sid, { eventType: "flow_started", timestamp: 2, data: {} } as never);
     expect(sessionHasFlowEvents(sid)).toBe(true);
+    expect(__getFlowEventMemoRefForTests(sid)).toBeNull();
     clearSessionEvents(sid);
+    // Sticky-true survives eviction without holding onto the event array.
+    expect(sessionHasFlowEvents(sid)).toBe(true);
+    expect(__getFlowEventMemoRefForTests(sid)).toBeNull();
   });
 });
