@@ -252,7 +252,8 @@ export function createCliSignInRelay(deps: CliSignInRelayDeps): CliSignInRelay {
     if (!renew && !(slot.step.kind.startsWith("pasted") && typeof msg.value === "string" && msg.value !== "")) return;
     if (!renew && msg.value.length > CLI_SIGN_IN_MAX_VALUE_LENGTH) {
       const error = slot.step.kind === "pasted-code" ? "refused-code" : "wrong-address";
-      return void toBrowser(socket, stepMessage(sessionId, slot, { ...slot.step, error }));
+      toBrowser(socket, stepMessage(sessionId, slot, { ...slot.step, error }));
+      return;
     }
     // Trust can be lost while the card is open: checked again right before a value goes on.
     if (!deps.isBridgeTrusted(sessionId)) {

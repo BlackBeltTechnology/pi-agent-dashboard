@@ -108,6 +108,7 @@ Models are not shipped. Server downloads only after user confirms size in settin
 
 - `npm test` runs vitest suite.
 - Real tinyasr recognition needs `TINYASR_MODELS=<dir>`: folder holding gzipped model `.gz` files named in `TINYASR_LANGUAGES` plus `silero_vad.onnx.gz`.
+- Fill folder: `node packages/dictation-plugin/scripts/fetch-tinyasr-models.mjs <dir> hu` (SHA-256 checked, ~40 MB). Nightly `budget` job does same, cached; `speed.budget.test.ts` never skips there.
 - Tests needing it skip with visible reason when env unset or file missing: `src/client/engines/tinyasr/__tests__/wasm.test.ts`, `speed.budget.test.ts`.
 - WASM provenance/hash + lib refusal tests run without models.
 - E2E specs: `tests/e2e/dictation.spec.ts` (#F6, #F7, #F8 first half), `dictation-strip-stack.spec.ts` (#F1, #F2), `dictation-denied.spec.ts` (#F8 denied), `dictation-on-device.spec.ts` (#F5).

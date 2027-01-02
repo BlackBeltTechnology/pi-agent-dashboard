@@ -8,6 +8,7 @@ All rows: See change: add-dictation-plugin.
 |---|---|
 | `README.md` | Package overview for npm readers: engines, HTTPS, vendored WASM. |
 | `configSchema.json` | `plugins.dictation.*`: engine, language, moreLanguages, fallback, shortcut, hints, contextHints, `engines.<id>.<key>`. |
+| `scripts/fetch-tinyasr-models.mjs` | `<dir> <language>...`: downloads pinned models + voice detector for `TINYASR_MODELS` tests, SHA-256 checked, keeps good copies. Used by the nightly `budget` job. |
 | `scripts/generate-tinyasr-manifest.mjs` | Writes `tinyasr-manifest.ts` (size, SHA-256, languages) from the commit in `PROVENANCE.json`; `--check`, `--cache <dir>`. Downloads ~1.3 GB. |
 | `vitest.config.ts` | jsdom; `*.budget.test.*` only with `RUN_BUDGET_TESTS=1`. |
 | `src/messages.ts` | English texts, `MessageKey`, `tr(t, key, vars)`. |
