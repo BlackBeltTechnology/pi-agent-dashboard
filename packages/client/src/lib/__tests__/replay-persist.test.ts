@@ -517,4 +517,93 @@ describe("replay-persist — stored max seq (reduce-client-per-event-cost D1)", 
     expect(put.mock.calls[0][1].maxSeq).toBe(2);
     expect(put.mock.calls[0][1].payload.map((e) => e.seq)).toEqual([1, 2]);
   });
+
+  it("drops over-cap buffer, deletes cache, and stops recording until seed()", async () => {
+    const { cache, put, del } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    const p = createReplayPersister(cache, 0, () => KEY, 200);
+    p.record("s1", [evt(1)], "replay");
+    await p.flush("s1");
+    expect(put).toHaveBeenCalledTimes(1);
+    put.mockClear();
+
+    const bigEvent: CachedEvent = {
+      seq: 2,
+      event: {
+        sessionId: "s1",
+        eventType: "message_end",
+        timestamp: 2,
+        data: { text: "x".repeat(300) },
+      } as unknown as DashboardEvent,
+    };
+    p.record("s1", [bigEvent], "live");
+    expect(del).toHaveBeenCalledWith("s1");
+
+    // Subsequent small live events are ignored while unpersistable.
+    p.record("s1", [evt(3)], "live");
+    await p.flush("s1");
+    expect(put).not.toHaveBeenCalled();
+
+    // A fresh seed() within the cap restores recording.
+    p.seed("s1", [evt(4)]);
+    await p.flush("s1");
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][1].maxSeq).toBe(4);
+  });
+
+  it("abandon() stops recording without deleting IndexedDB until seed()", async () => {
+    const { cache, put, del } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    const p = createReplayPersister(cache, 0, () => KEY);
+    p.seed("s1", [evt(1)]);
+    await p.flush("s1");
+    put.mockClear();
+
+    p.abandon("s1");
+    expect(del).not.toHaveBeenCalled();
+
+    p.record("s1", [evt(2)], "live");
+    await p.flush("s1");
+    expect(put).not.toHaveBeenCalled();
+    expect(await cache.get("s1", KEY)).not.toBeNull();
+
+    p.seed("s1", [evt(3)]);
+    await p.flush("s1");
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][1].maxSeq).toBe(3);
+  });
+
+  it("release() flushes a persistable buffer and frees memory without deleting IndexedDB", async () => {
+    const { cache, put, del } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    const p = createReplayPersister(cache, 60_000, () => KEY);
+    p.record("s1", [evt(1), evt(2)], "replay");
+
+    await p.release("s1");
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(del).not.toHaveBeenCalled();
+    expect((await cache.get("s1", KEY))?.maxSeq).toBe(2);
+
+    // Memory buffer is freed: a subsequent flush writes nothing more.
+    put.mockClear();
+    await p.flush("s1");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("over-cap record('live') on a non-descended buffer abandons without deleting IndexedDB", async () => {
+    const { cache, del } = spyCache(createReplayCache({ factory: new IDBFactory() }));
+    await cache.put("s1", { maxSeq: 1, payload: [evt(1)] }, KEY);
+    const p = createReplayPersister(cache, 0, () => KEY, 200);
+
+    const bigLiveEvent: CachedEvent = {
+      seq: 2,
+      event: {
+        sessionId: "s1",
+        eventType: "message_end",
+        timestamp: 2,
+        data: { text: "x".repeat(300) },
+      } as unknown as DashboardEvent,
+    };
+    p.record("s1", [bigLiveEvent], "live");
+
+    expect(del).not.toHaveBeenCalled();
+    expect((await cache.get("s1", KEY))?.maxSeq).toBe(1);
+  });
 });

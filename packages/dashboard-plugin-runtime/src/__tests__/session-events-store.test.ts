@@ -8,9 +8,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetSessionEventsStoreForTests,
   clearSessionEvents,
+  DEFAULT_MAX_SESSION_EVENTS,
   getSessionEvents,
   publishSessionEvent,
   publishSessionEvents,
+  seedSessionEventsIfEmpty,
   subscribeSessionEvents,
 } from "../session-events-store.js";
 
@@ -92,5 +94,114 @@ describe("session-events-store", () => {
     const next = text("fresh");
     publishSessionEvent("s", next);
     expect(getSessionEvents("s")).toEqual([next]);
+  });
+
+  it("caches frozen snapshot across repeated reads until the next publish", () => {
+    publishSessionEvent("s", text("one"));
+    const first = getSessionEvents("s");
+    const second = getSessionEvents("s");
+    expect(first).toBe(second);
+    expect(Object.isFrozen(first)).toBe(true);
+
+    publishSessionEvent("s", text("two"));
+    const third = getSessionEvents("s");
+    expect(third).not.toBe(first);
+    expect(third).toHaveLength(2);
+  });
+
+  it("caps stored events at DEFAULT_MAX_SESSION_EVENTS keeping the newest and clears cleanly", () => {
+    const batch = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS + 50 }, (_, i) => text(`m-${i}`));
+    publishSessionEvents("s", batch);
+    const snap = getSessionEvents("s");
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS);
+    expect((snap[0].data.message as { content: { text: string }[] }).content[0].text).toBe("m-50");
+    expect((snap[snap.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      `m-${DEFAULT_MAX_SESSION_EVENTS + 49}`,
+    );
+
+    publishSessionEvent("s", text("extra"));
+    const afterSingle = getSessionEvents("s");
+    expect(afterSingle).toHaveLength(DEFAULT_MAX_SESSION_EVENTS);
+    expect((afterSingle[0].data.message as { content: { text: string }[] }).content[0].text).toBe("m-51");
+    expect((afterSingle[afterSingle.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      "extra",
+    );
+
+    clearSessionEvents("s");
+    expect(getSessionEvents("s")).toHaveLength(0);
+  });
+
+  it("preserves non-streaming plugin state events in chronological order past DEFAULT_MAX_SESSION_EVENTS streaming events", () => {
+    const goal = ev("goal_status", { status: "active" });
+    const flow = ev("flow_run_snapshot", { runId: "r1" });
+    const updates = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS + 50 }, (_, i) => text(`u-${i}`));
+
+    publishSessionEvents("s", [goal, flow, ...updates]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(goal);
+    expect(snap[1]).toBe(flow);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 2);
+    expect((snap[2].data.message as { content: { text: string }[] }).content[0].text).toBe("u-50");
+    expect((snap[snap.length - 1].data.message as { content: { text: string }[] }).content[0].text).toBe(
+      `u-${DEFAULT_MAX_SESSION_EVENTS + 49}`,
+    );
+  });
+
+  it("does not let flow_assistant_text or flow_thinking_text evict flow_started, flow_agent_started, or flow_complete", () => {
+    const started = ev("flow_started", { flowName: "build", runId: "run-1", steps: [] });
+    const agentStarted = ev("flow_agent_started", { agentName: "worker", stepId: "s1" });
+    const stream = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS }, (_, i) =>
+      i % 2 === 0
+        ? ev("flow_assistant_text", { agentName: "worker", stepId: "s1", text: `chunk-${i}` })
+        : ev("flow_thinking_text", { agentName: "worker", stepId: "s1", text: `think-${i}` }),
+    );
+    const complete = ev("flow_complete", { flowName: "build", status: "success" });
+
+    publishSessionEvents("s", [started, agentStarted, ...stream, complete]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(started);
+    expect(snap[1]).toBe(agentStarted);
+    expect(snap[snap.length - 1]).toBe(complete);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 3);
+  });
+
+  it("preserves goal_status and flow_run_snapshot past DEFAULT_MAX_SESSION_EVENTS flow_assistant_text events", () => {
+    const goal = ev("goal_status", { status: "active" });
+    const snapshot = ev("flow_run_snapshot", { runId: "run-1", flowName: "build" });
+    const texts = Array.from({ length: DEFAULT_MAX_SESSION_EVENTS }, (_, i) =>
+      ev("flow_assistant_text", { agentName: "worker", stepId: "s1", text: `t-${i}` }),
+    );
+
+    publishSessionEvents("s", [goal, snapshot, ...texts]);
+    const snap = getSessionEvents("s");
+
+    expect(snap[0]).toBe(goal);
+    expect(snap[1]).toBe(snapshot);
+    expect(snap).toHaveLength(DEFAULT_MAX_SESSION_EVENTS + 2);
+  });
+
+  it("seedSessionEventsIfEmpty restores cached events when empty and skips when already populated", () => {
+    const flow = ev("flow_started", { flowName: "build", runId: "r1", steps: [] });
+    const live = ev("message_start", { message: { role: "assistant", content: [] } });
+    const listener = vi.fn();
+    subscribeSessionEvents("s", listener);
+
+    expect(seedSessionEventsIfEmpty("s", [])).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+
+    expect(seedSessionEventsIfEmpty("s", [flow])).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getSessionEvents("s")).toEqual([flow]);
+
+    // Must not duplicate or reorder once events are already present.
+    expect(seedSessionEventsIfEmpty("s", [flow])).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getSessionEvents("s")).toEqual([flow]);
+
+    // Subsequent live event appends cleanly after the seeded prefix.
+    publishSessionEvent("s", live);
+    expect(getSessionEvents("s")).toEqual([flow, live]);
   });
 });

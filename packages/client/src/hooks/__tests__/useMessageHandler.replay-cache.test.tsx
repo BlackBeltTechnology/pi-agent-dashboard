@@ -1,10 +1,12 @@
+import { getSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { clearSessionEvents } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import type { ServerToBrowserMessage } from "@blackbelt-technology/pi-dashboard-shared/browser-protocol.js";
 import type { DashboardEvent } from "@blackbelt-technology/pi-dashboard-shared/types.js";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import { useRef } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type CachedEvent, createReplayCache } from "../../lib/replay/replay-cache.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createReplayCache } from "../../lib/replay/replay-cache.js";
 import { createReplayPersister } from "../../lib/replay/replay-persist.js";
 import { type MessageHandlerSetters, useMessageHandler } from "../useMessageHandler.js";
 
@@ -72,6 +74,71 @@ describe("useMessageHandler — Strategy A replay-cache invalidation", () => {
     // drop() fires cache.delete; give the microtask queue a tick.
     await persister.flush("s1");
     expect(await cache.get("s1", KEY)).toBeNull();
+  });
+
+  it("windowed history_window abandons buffer and skips subsequent live events until fresh full replay", async () => {
+    const cache = createReplayCache({ factory });
+    const persister = createReplayPersister(cache, 0, () => KEY);
+    const abandonSpy = vi.spyOn(persister, "abandon");
+
+    const { result } = renderHook(() => {
+      const maxSeqMapRef = useRef(new Map<string, number>());
+      const deps: any = {
+        send: vi.fn(),
+        navigate: vi.fn(),
+        clearSpawningCwd: vi.fn(),
+        spawningCwdsRef: useRef(new Set<string>()),
+        subscribedRef: useRef(new Set<string>()),
+        pendingTerminalCwdRef: useRef(null),
+        lastCreatedTerminalIdRef: useRef(null),
+        maxSeqMapRef,
+        selectedSessionIdRef: useRef(undefined),
+        pendingSpawnsRef: useRef(new Map()),
+        loadingHistoryTimersRef: useRef(new Map()),
+        replayInFlightTimersRef: useRef(new Map()),
+        replayPersister: persister,
+      };
+      return useMessageHandler(noopSetters(), deps);
+    });
+
+    const handle = result.current;
+    handle({
+      type: "history_window",
+      sessionId: "s1",
+      headMaxSeq: 10,
+      tailMinSeq: 50,
+      oldestGapSeq: 11,
+      gapCount: 39,
+    });
+    expect(abandonSpy).toHaveBeenCalledWith("s1");
+
+    handle({
+      type: "event_replay",
+      sessionId: "s1",
+      events: [{ seq: 50, event: liveEvent("s1", 50).event }],
+      isLast: true,
+    } as ServerToBrowserMessage);
+    handle(liveEvent("s1", 51));
+    await persister.flush("s1");
+    expect(await cache.get("s1", KEY)).toBeNull();
+
+    // Fresh non-windowed full replay clears the gap and seeds the persister again.
+    handle({
+      type: "history_window",
+      sessionId: "s1",
+      headMaxSeq: 0,
+      tailMinSeq: 1,
+      oldestGapSeq: 0,
+      gapCount: 0,
+    });
+    handle({
+      type: "event_replay",
+      sessionId: "s1",
+      events: [{ seq: 1, event: liveEvent("s1", 1).event }],
+      isLast: true,
+    } as ServerToBrowserMessage);
+    await persister.flush("s1");
+    expect((await cache.get("s1", KEY))?.maxSeq).toBe(1);
   });
 });
 
@@ -167,5 +234,198 @@ describe("useMessageHandler — archived counts (archive-sessions-lazy-load)", (
     const row = sessionsRef.current.get("other-w");
     expect(row).toBeDefined();
     expect((row as any).status).toBe("ended");
+  });
+});
+
+describe("useMessageHandler — subscription gating & purgeSessionQueuesRef", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    clearSessionEvents("s-sub");
+    clearSessionEvents("s-unsub");
+    clearSessionEvents("s-evicted");
+  });
+
+  afterEach(() => {
+    clearSessionEvents("s-sub");
+    clearSessionEvents("s-unsub");
+    clearSessionEvents("s-evicted");
+    vi.useRealTimers();
+  });
+
+  it("ignores live events for unsubscribed sessions when gateLiveEventsBySubscription is true and purges queued events before flush", async () => {
+    const cache = createReplayCache({ factory: new IDBFactory() });
+    const persister = createReplayPersister(cache, 0, () => KEY);
+    const recordSpy = vi.spyOn(persister, "record");
+    const setSessionStates = vi.fn();
+    const setters: any = new Proxy(
+      { setSessionStates },
+      { get: (target: any, prop: string) => (prop in target ? target[prop] : vi.fn()) },
+    );
+
+    let maxSeqMapRef!: React.MutableRefObject<Map<string, number>>;
+    let subscribedRef!: React.MutableRefObject<Set<string>>;
+    let purgeSessionQueuesRef!: React.MutableRefObject<((sessionId: string) => void) | null>;
+
+    const { result } = renderHook(() => {
+      maxSeqMapRef = useRef(new Map<string, number>());
+      subscribedRef = useRef(new Set<string>(["s-sub"]));
+      purgeSessionQueuesRef = useRef<((sessionId: string) => void) | null>(null);
+      const deps: any = {
+        send: vi.fn(),
+        navigate: vi.fn(),
+        clearSpawningCwd: vi.fn(),
+        spawningCwdsRef: useRef(new Set<string>()),
+        subscribedRef,
+        pendingTerminalCwdRef: useRef(null),
+        lastCreatedTerminalIdRef: useRef(null),
+        maxSeqMapRef,
+        selectedSessionIdRef: useRef(undefined),
+        pendingSpawnsRef: useRef(new Map()),
+        loadingHistoryTimersRef: useRef(new Map()),
+        replayInFlightTimersRef: useRef(new Map()),
+        replayPersister: persister,
+        purgeSessionQueuesRef,
+        gateLiveEventsBySubscription: true,
+      };
+      return useMessageHandler(setters, deps);
+    });
+
+    const handle = result.current;
+
+    // Unsubscribed session event is dropped before maxSeq, replayPersister, or queue.
+    handle(liveEvent("s-unsub", 5));
+    expect(maxSeqMapRef.current.has("s-unsub")).toBe(false);
+    expect(recordSpy).not.toHaveBeenCalled();
+
+    // Queue a live event for subscribed session, then purge before rAF fires.
+    handle(liveEvent("s-sub", 1));
+    expect(maxSeqMapRef.current.get("s-sub")).toBe(1);
+    purgeSessionQueuesRef.current?.("s-sub");
+
+    act(() => {
+      vi.runAllTimers();
+    });
+
+    expect(setSessionStates).not.toHaveBeenCalled();
+
+    // Subsequent event for subscribed session that is not purged DOES flush.
+    handle(liveEvent("s-sub", 2));
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(setSessionStates).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops in-flight event_replay arriving after eviction and leaves maxSeqMapRef, sessionStates, and session-events-store empty", async () => {
+    vi.useRealTimers();
+    const cache = createReplayCache({ factory: new IDBFactory() });
+    const persister = createReplayPersister(cache, 0, () => KEY);
+    const seedSpy = vi.spyOn(persister, "seed");
+    const recordSpy = vi.spyOn(persister, "record");
+    const abandonSpy = vi.spyOn(persister, "abandon");
+
+    let sessionStates = new Map<string, unknown>();
+    const setSessionStates = vi.fn((updater: any) => {
+      sessionStates = typeof updater === "function" ? updater(sessionStates) : updater;
+    });
+    const setters: any = new Proxy(
+      { setSessionStates },
+      { get: (target: any, prop: string) => (prop in target ? target[prop] : vi.fn()) },
+    );
+
+    let maxSeqMapRef!: React.MutableRefObject<Map<string, number>>;
+    let subscribedRef!: React.MutableRefObject<Set<string>>;
+
+    const { result } = renderHook(() => {
+      maxSeqMapRef = useRef(new Map<string, number>());
+      // Session was evicted, so it is no longer in subscribedRef.
+      subscribedRef = useRef(new Set<string>(["s-sub"]));
+      const deps: any = {
+        send: vi.fn(),
+        navigate: vi.fn(),
+        clearSpawningCwd: vi.fn(),
+        spawningCwdsRef: useRef(new Set<string>()),
+        subscribedRef,
+        pendingTerminalCwdRef: useRef(null),
+        lastCreatedTerminalIdRef: useRef(null),
+        maxSeqMapRef,
+        selectedSessionIdRef: useRef(undefined),
+        pendingSpawnsRef: useRef(new Map()),
+        loadingHistoryTimersRef: useRef(new Map()),
+        replayInFlightTimersRef: useRef(new Map()),
+        replayPersister: persister,
+        gateLiveEventsBySubscription: true,
+      };
+      return useMessageHandler(setters, deps);
+    });
+
+    const handle = result.current;
+
+    handle({
+      type: "event_replay",
+      sessionId: "s-evicted",
+      events: [
+        { seq: 1, event: liveEvent("s-evicted", 1).event },
+        { seq: 2, event: liveEvent("s-evicted", 2).event },
+      ],
+      isLast: true,
+    } as ServerToBrowserMessage);
+
+    expect(maxSeqMapRef.current.has("s-evicted")).toBe(false);
+    expect(setSessionStates).not.toHaveBeenCalled();
+    expect(sessionStates.has("s-evicted")).toBe(false);
+    expect(getSessionEvents("s-evicted")).toHaveLength(0);
+    expect(seedSpy).not.toHaveBeenCalled();
+    expect(recordSpy).not.toHaveBeenCalled();
+    expect(abandonSpy).not.toHaveBeenCalled();
+    await persister.flush("s-evicted");
+    expect(await cache.get("s-evicted", KEY)).toBeNull();
+  });
+
+  it("does not create metadata-only sessionStates entry on session_updated for unsubscribed sessions", () => {
+    vi.useRealTimers();
+    let sessionStates = new Map<string, any>();
+    const setSessionStates = vi.fn((updater: any) => {
+      sessionStates = typeof updater === "function" ? updater(sessionStates) : updater;
+    });
+    const setters: any = new Proxy(
+      { setSessionStates },
+      { get: (target: any, prop: string) => (prop in target ? target[prop] : vi.fn()) },
+    );
+
+    const { result } = renderHook(() =>
+      useMessageHandler(setters, {
+        send: vi.fn(),
+        navigate: vi.fn(),
+        clearSpawningCwd: vi.fn(),
+        spawningCwdsRef: useRef(new Set<string>()),
+        subscribedRef: useRef(new Set<string>(["s-sub"])),
+        pendingTerminalCwdRef: useRef(null),
+        lastCreatedTerminalIdRef: useRef(null),
+        maxSeqMapRef: useRef(new Map<string, number>()),
+        selectedSessionIdRef: useRef(undefined),
+        pendingSpawnsRef: useRef(new Map()),
+        loadingHistoryTimersRef: useRef(new Map()),
+        replayInFlightTimersRef: useRef(new Map()),
+        replayPersister: createReplayPersister(createReplayCache({ factory: new IDBFactory() }), 0, () => KEY),
+        gateLiveEventsBySubscription: true,
+      } as any),
+    );
+
+    const handle = result.current;
+    handle({
+      type: "session_updated",
+      sessionId: "s-evicted",
+      updates: { model: "claude-4", thinkingLevel: "high" },
+    } as ServerToBrowserMessage);
+    expect(sessionStates.has("s-evicted")).toBe(false);
+
+    handle({
+      type: "session_updated",
+      sessionId: "s-sub",
+      updates: { model: "claude-4", thinkingLevel: "medium" },
+    } as ServerToBrowserMessage);
+    expect(sessionStates.get("s-sub")?.model).toBe("claude-4");
+    expect(sessionStates.get("s-sub")?.thinkingLevel).toBe("medium");
   });
 });

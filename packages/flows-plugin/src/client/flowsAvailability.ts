@@ -19,7 +19,7 @@ import { isFlowEvent } from "../reducer.js";
 // are append-only). Lets the FLOWS subcard reattach on cold load after replay,
 // where the flow-catalog/`commandsList` availability signal is NOT replayed and
 // is closed-by-default. See change: replay-persisted-flow-runs (task 5.5).
-const flowEventMemo = new Map<string, { ref: readonly unknown[]; has: boolean }>();
+const flowEventMemo = new Map<string, { ref: readonly unknown[] | null; has: boolean }>();
 
 /**
  * True when the session's replayed/live event stream contains any `flow_*`
@@ -27,17 +27,27 @@ const flowEventMemo = new Map<string, { ref: readonly unknown[]; has: boolean }>
  * the `shouldRenderFlowsSubcard` predicate.
  */
 export function sessionHasFlowEvents(sessionId: string): boolean {
-  const events = getSessionEvents(sessionId);
   const cached = flowEventMemo.get(sessionId);
-  if (cached && (cached.has || cached.ref === events)) return cached.has;
+  if (cached?.has) return true;
+  const events = getSessionEvents(sessionId);
+  if (cached && cached.ref === events) return false;
   // The catalog is session metadata, not flow activity: it never opens the
   // FLOWS subcard. See change: flows-dock-chip-and-panel-actions.
   const has = events.some((e) => {
     const type = (e as { eventType: string }).eventType;
     return type !== FLOW_CATALOG_EVENT && isFlowEvent(type);
   });
-  flowEventMemo.set(sessionId, { ref: events, has });
+  flowEventMemo.set(sessionId, has ? { ref: null, has: true } : { ref: events, has: false });
   return has;
+}
+
+/**
+ * Test-only: inspect the memoized event array reference for a session.
+ *
+ * @internal
+ */
+export function __getFlowEventMemoRefForTests(sessionId: string): readonly unknown[] | null | undefined {
+  return flowEventMemo.get(sessionId)?.ref;
 }
 
 /**

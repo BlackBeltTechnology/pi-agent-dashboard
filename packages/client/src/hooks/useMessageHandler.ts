@@ -348,6 +348,12 @@ export interface MessageHandlerDeps {
    * See change: fix-connect-snapshot-frame-loss (D7).
    */
   openspecGetInflightRef?: React.MutableRefObject<Map<string, OpenSpecGetInflight>>;
+  /** Optional shared ref for per-session history gap state. Falls back to a local ref when omitted. */
+  historyGapsRef?: React.MutableRefObject<Map<string, HistoryGapState>>;
+  /** Optional ref populated with a per-session queue purge callback for eviction cleanup. */
+  purgeSessionQueuesRef?: React.MutableRefObject<((sessionId: string) => void) | null>;
+  /** When true, ignore live `event` / `btw_*` / `context_breakdown` frames for unsubscribed sessions. */
+  gateLiveEventsBySubscription?: boolean;
 }
 
 /** Monotonic generation stamped on every `file_changed` candidate. Module-level: never restarts. */
@@ -366,7 +372,7 @@ export function useMessageHandler(
     setEndedTotalsMap, setArchivedCountMap, setPathKeyPlatform, setPagedCount, setSnapshotGeneration,
     setPageReplyGen, setPageExhausted, setLookupOnlyIds,
   } = setters;
-  const { send, navigate, clearSpawningCwd, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, lastCreatedTerminalIdRef, maxSeqMapRef, selectedSessionIdRef, pendingSpawnsRef, onSpawnFailed, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, showToast, sessionsRef, openspecGetInflightRef, endedTotalsMap, markHistoryLoadFailed, clearHistoryLoadFailed } = deps;
+  const { send, navigate, clearSpawningCwd, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, lastCreatedTerminalIdRef, maxSeqMapRef, selectedSessionIdRef, pendingSpawnsRef, onSpawnFailed, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, showToast, sessionsRef, openspecGetInflightRef, endedTotalsMap, markHistoryLoadFailed, clearHistoryLoadFailed, purgeSessionQueuesRef, gateLiveEventsBySubscription = false } = deps;
   // One-shot per session: suppress a repeat auto-name toast for the same
   // session id. See change: add-auto-session-naming.
   const autoNameToastedRef = useRef<Set<string>>(new Set());
@@ -377,7 +383,8 @@ export function useMessageHandler(
    * one commit too many for a placement decision.
    * See change: lazy-load-session-history.
    */
-  const historyGapsRef = useRef<Map<string, HistoryGapState>>(new Map());
+  const localHistoryGapsRef = useRef<Map<string, HistoryGapState>>(new Map());
+  const historyGapsRef = deps.historyGapsRef ?? localHistoryGapsRef;
   // Plugin gap carries of the CURRENT windowed subscribe, per session. A head-tail
   // replay's first `event_replay` (firstSeq 1) resets the session state and would
   // wipe plugin state the carry just wrote, so the carry is re-applied after that
@@ -408,6 +415,25 @@ export function useMessageHandler(
   const flushRafRef = useRef<number | null>(null);
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  if (purgeSessionQueuesRef) {
+    purgeSessionQueuesRef.current = (sid: string) => {
+      liveQueueRef.current.delete(sid);
+      carryStashRef.current.delete(sid);
+      historyGapsRef.current.delete(sid);
+    };
+  }
+  useEffect(() => {
+    if (!purgeSessionQueuesRef) return;
+    purgeSessionQueuesRef.current = (sid: string) => {
+      liveQueueRef.current.delete(sid);
+      carryStashRef.current.delete(sid);
+      historyGapsRef.current.delete(sid);
+    };
+    return () => {
+      purgeSessionQueuesRef.current = null;
+    };
+  }, [purgeSessionQueuesRef, historyGapsRef]);
+
   const flushLiveEvents = useCallback(() => {
     if (flushRafRef.current != null) {
       cancelAnimationFrame(flushRafRef.current);
@@ -424,12 +450,14 @@ export function useMessageHandler(
     queues.clear();
     // Outside the updater: updaters must stay pure under StrictMode.
     for (const [sessionId, events] of drained) {
+      if (gateLiveEventsBySubscription && !subscribedRef.current.has(sessionId)) continue;
       publishSessionEvents(sessionId, events.map((e) => e.event));
     }
     setSessionStates((prev) => {
       let next: Map<string, SessionState> | null = null;
       for (const [sessionId, events] of drained) {
         if (events.length === 0) continue;
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(sessionId)) continue;
         const base = next ?? prev;
         const current = base.get(sessionId) ?? createInitialState();
         const { state } = foldLiveEvents(current, events);
@@ -438,7 +466,7 @@ export function useMessageHandler(
       }
       return next ?? prev;
     });
-  }, [setSessionStates]);
+  }, [setSessionStates, gateLiveEventsBySubscription, subscribedRef]);
 
   const scheduleLiveFlush = useCallback(() => {
     if (flushRafRef.current != null || flushTimerRef.current != null) return;
@@ -758,9 +786,12 @@ export function useMessageHandler(
           const updates = msg.updates as Partial<DashboardSession>;
           if (updates.thinkingLevel !== undefined || updates.model !== undefined) {
             setSessionStates((prev) => {
+              const existing = prev.get(msg.sessionId);
+              if (!existing && gateLiveEventsBySubscription && !subscribedRef?.current.has(msg.sessionId)) {
+                return prev;
+              }
               const next = new Map(prev);
-              const existing = next.get(msg.sessionId) ?? createInitialState();
-              const patched: SessionState = { ...existing };
+              const patched: SessionState = { ...(existing ?? createInitialState()) };
               if (updates.thinkingLevel !== undefined) patched.thinkingLevel = updates.thinkingLevel;
               if (updates.model !== undefined) patched.model = updates.model;
               next.set(msg.sessionId, patched);
@@ -954,6 +985,7 @@ export function useMessageHandler(
         break;
 
       case "event": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         // Per-event side effects stay synchronous — timing identical to the
         // old per-event path (verified against the replay-cache test):
         if (msg.seq > (maxSeqMapRef.current.get(msg.sessionId) ?? 0)) {
@@ -983,6 +1015,7 @@ export function useMessageHandler(
       // appends to the in-flight partial when it matches (turn id, newer seq).
       // Never touches `messages`. See change: add-btw-side-thread.
       case "btw_state":
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         if (!msg.state || typeof msg.state !== "object") break;
         setSessionStates((prev) => {
           const next = new Map(prev);
@@ -994,6 +1027,7 @@ export function useMessageHandler(
       // Latest context breakdown per session; replaced wholesale. Dropped by
       // `session_state_reset` (fresh state). See change: add-context-breakdown-view.
       case "context_breakdown":
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         setSessionStates((prev) => {
           const next = new Map(prev);
           next.set(msg.sessionId, { ...(prev.get(msg.sessionId) ?? createInitialState()), contextBreakdown: msg });
@@ -1002,6 +1036,7 @@ export function useMessageHandler(
         break;
 
       case "btw_delta":
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         setSessionStates((prev) => {
           const current = prev.get(msg.sessionId);
           if (!current) return prev;
@@ -1222,8 +1257,13 @@ export function useMessageHandler(
        * See change: lazy-load-session-history (D5).
        */
       case "history_window": {
-        if (msg.gapCount > 0) publishGap(msg.sessionId, createHistoryGapState(msg));
-        else publishGap(msg.sessionId, undefined);
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
+        if (msg.gapCount > 0) {
+          publishGap(msg.sessionId, createHistoryGapState(msg));
+          replayPersister?.abandon(msg.sessionId);
+        } else {
+          publishGap(msg.sessionId, undefined);
+        }
         break;
       }
 
@@ -1413,6 +1453,7 @@ export function useMessageHandler(
        * See change: move-subagents-to-plugin (D2).
        */
       case "plugin_event_carry": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         const list = carryStashRef.current.get(msg.sessionId) ?? [];
         list.push(msg);
         carryStashRef.current.set(msg.sessionId, list);
@@ -1429,6 +1470,7 @@ export function useMessageHandler(
       }
 
       case "event_replay": {
+        if (gateLiveEventsBySubscription && !subscribedRef.current.has(msg.sessionId)) break;
         const firstSeq = msg.events.length > 0 ? msg.events[0].seq : null;
         const stashedCarry = carryStashRef.current.get(msg.sessionId);
         if (stashedCarry && msg.events.length > 0) carryStashRef.current.delete(msg.sessionId);
@@ -1526,6 +1568,7 @@ export function useMessageHandler(
         // restored. Self-healing.
         // See change: lazy-load-session-history (D12).
         const windowed = (historyGapsRef.current.get(msg.sessionId)?.gapCount ?? 0) > 0;
+        if (windowed) replayPersister?.abandon(msg.sessionId);
         if (msg.events.length > 0 && !windowed) {
           if (shouldReset) replayPersister?.seed(msg.sessionId, msg.events);
           // Origin `replay`: this envelope answers THIS tab's subscribe, so it
@@ -2297,5 +2340,5 @@ export function useMessageHandler(
         break;
       }
     }
-  }, [send, clearSpawningCwd, navigate, setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setLoadingHistory, setReplayInFlight, setCanvasMap, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, maxSeqMapRef, selectedSessionIdRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, flushLiveEvents, scheduleLiveFlush, publishGap, setHistorySpliceRev, setEndedTotalsMap, setPagedCount, setSnapshotGeneration, setPageReplyGen, setPageExhausted, sessionsRef, openspecGetInflightRef, markHistoryLoadFailed, clearHistoryLoadFailed, onSpawnFailed]);
+  }, [send, clearSpawningCwd, navigate, setSessions, setSessionStates, setSessionCommands, setFileResults, setChangedOnDisk, setOpenspecMap, setModelsMap, setModelRefreshErrorsMap, setSpawnResult, setSessionOrderMap, setPinnedDirectories, setCollapsedFolders, setExpandedFolders, setCardSections, setGroupByPrefs, setFavoriteModels, setWorkspaces, setTerminals, setDiscoveredServers, setLoadingHistory, setReplayInFlight, setCanvasMap, spawningCwdsRef, subscribedRef, pendingTerminalCwdRef, maxSeqMapRef, selectedSessionIdRef, loadingHistoryTimersRef, replayInFlightTimersRef, replayPersister, flushLiveEvents, scheduleLiveFlush, publishGap, setHistorySpliceRev, setEndedTotalsMap, setPagedCount, setSnapshotGeneration, setPageReplyGen, setPageExhausted, sessionsRef, openspecGetInflightRef, markHistoryLoadFailed, clearHistoryLoadFailed, onSpawnFailed, gateLiveEventsBySubscription]);
 }
