@@ -94,6 +94,15 @@ on:
         type: boolean
         required: false
         default: false
+      windows_signing_policy:
+        description: |
+          SignPath signing policy for the win32 legs: 'test-signing' or
+          'release-signing'. Empty (default) builds unsigned and never contacts
+          SignPath. Needs the SIGNPATH_API_TOKEN secret.
+          See change: windows-authenticode-signing (D4).
+        type: string
+        required: false
+        default: ""
     # macOS signing + notarisation (change: macos-notarization). All optional:
     # without them the macOS legs build unsigned. Notarisation uses the ASC API
     # key (preferred) OR Apple ID + app-specific password.
@@ -119,6 +128,9 @@ on:
         required: false
       APPLE_TEAM_ID:
         required: false
+      SIGNPATH_API_TOKEN:
+        description: API token of the SignPath CI user (windows_signing_policy)
+        required: false
 
 # Least-privilege default: jobs that need more declare it at job level.
 # Pinned by packages/shared/src/__tests__/workflow-token-cache-contract.test.ts.
@@ -139,6 +151,19 @@ jobs:
       count: ${{ steps.compute.outputs.count }}
       win32_arm64: ${{ steps.compute.outputs.win32_arm64 }}
     steps:
+      # Fail before any runner spawns: a policy never degrades to an unsigned build.
+      - name: Check Windows signing configuration
+        env:
+          POLICY: ${{ inputs.windows_signing_policy }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          case "$POLICY" in
+            "") exit 0 ;;
+            test-signing|release-signing) ;;
+            *) echo "::error::unknown windows_signing_policy '$POLICY'"; exit 1 ;;
+          esac
+          [ -n "$SIGNPATH_API_TOKEN" ] || { echo "::error::windows_signing_policy is '$POLICY' but the secret SIGNPATH_API_TOKEN is missing"; exit 1; }
+
       - id: compute
         env:
           LEGS: ${{ inputs.legs }}
@@ -1177,6 +1202,87 @@ jobs:
         if: ${{ inputs.source_only_bundle == false && matrix.platform != 'darwin' }}
         run: node packages/electron/scripts/assert-cli-tools.mjs packages/electron/out/PI-Dashboard-${{ matrix.platform }}-${{ matrix.arch }}/resources/tools --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
+      # ── Authenticode signing through SignPath, stage 1 of 2 (x64 and arm64) ──
+      # Skipped without a policy. The app exe is signed BEFORE it is packed, so the
+      # ZIP and the installer both carry the signed file; stage 2 signs the
+      # installer. SignPath accepts only artifacts uploaded by this workflow. The
+      # `signing-input-*` names keep unsigned files out of publish.yml's
+      # `electron-*/**/*` release glob. Third-party binaries stay as upstream ships
+      # them (SignPath Foundation terms).
+      # See change: windows-authenticode-signing (D2, D3).
+      - name: Prepare the Windows app for signing
+        id: prepare-app-signing
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          POLICY: ${{ inputs.windows_signing_policy }}
+        run: |
+          $file = (Resolve-Path "packages/electron/out/PI-Dashboard-win32-${{ matrix.arch }}/pi-dashboard.exe").Path
+          $productVersion = (Get-Item $file).VersionInfo.ProductVersion.Trim()
+          Write-Host "$file ProductVersion=$productVersion"
+          # A prerelease (CI rehearsal) cannot carry its SemVer suffix in the app exe (D8).
+          if ($env:POLICY -eq 'release-signing' -and $env:VERSION -notmatch '-' -and $productVersion -ne $env:VERSION) {
+            Write-Host "::error::$file has ProductVersion '$productVersion', expected '$env:VERSION'"
+            exit 1
+          }
+          "file=$file" >> $env:GITHUB_OUTPUT
+          "product_version=$productVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Upload the Windows app for signing
+        id: upload-app-for-signing
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: signing-input-win32-${{ matrix.arch }}-app
+          path: ${{ steps.prepare-app-signing.outputs.file }}
+          retention-days: 1
+          overwrite: true  # a re-run of a failed leg uploads again
+          if-no-files-found: error
+
+      - name: Sign the Windows app (SignPath)
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: f1957fe2-9a56-467e-b5c5-efd67196ed05
+          project-slug: pi-agent-dashboard
+          signing-policy-slug: ${{ inputs.windows_signing_policy }}
+          artifact-configuration-slug: windows-app
+          github-artifact-id: ${{ steps.upload-app-for-signing.outputs.artifact-id }}
+          # release-signing waits here for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: ${{ runner.temp }}/signed-app
+          parameters: |
+            productVersion: ${{ toJSON(steps.prepare-app-signing.outputs.product_version) }}
+
+      # The verifier is the last gate before upload and runs only on Windows, so
+      # prove here that it rejects an unsigned and a foreign-signed file.
+      - name: Self-test the signature verifier
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        shell: pwsh
+        env:
+          UNSIGNED: ${{ steps.prepare-app-signing.outputs.file }}
+          POLICY: ${{ inputs.windows_signing_policy }}
+        run: |
+          $verify = "./packages/electron/scripts/verify-windows-signatures.ps1"
+          pwsh -NoProfile -File $verify -Policy $env:POLICY -Files $env:UNSIGNED *> $null
+          if ($LASTEXITCODE -ne 1) { Write-Host "::error::verifier accepted an unsigned file"; exit 1 }
+          # node.exe carries a valid signature, but not ours.
+          pwsh -NoProfile -File $verify -Policy $env:POLICY -Files (Get-Command node).Source *> $null
+          if ($LASTEXITCODE -ne 1) { Write-Host "::error::verifier accepted a foreign signer"; exit 1 }
+          exit 0
+
+      - name: Apply the signed Windows app
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        shell: pwsh
+        env:
+          TARGET: ${{ steps.prepare-app-signing.outputs.file }}
+          POLICY: ${{ inputs.windows_signing_policy }}
+        run: |
+          Move-Item -Force "$env:RUNNER_TEMP/signed-app/pi-dashboard.exe" $env:TARGET
+          ./packages/electron/scripts/verify-windows-signatures.ps1 -Policy $env:POLICY -Files $env:TARGET
+
       - name: Build Windows ZIP and NSIS Setup.exe
         if: matrix.platform == 'win32'
         shell: pwsh
@@ -1198,8 +1304,8 @@ jobs:
           cd packages/electron
           # 1. Derive Pi-branded ICO + BMP installer assets from master.png.
           node scripts/build-installer-assets.mjs
-          # 2. Build the per-user NSIS Setup.exe. No code-signing (no cert
-          #    configured); CSC_* envs short-circuit electron-builder's
+          # 2. Build the per-user NSIS Setup.exe. electron-builder never signs
+          #    (SignPath does, below); CSC_* envs short-circuit its
           #    auto cert discovery + osslsigncode PE rewrite.
           $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
           $env:WIN_CSC_LINK = ""
@@ -1212,6 +1318,74 @@ jobs:
             --prepackaged "out/PI-Dashboard-win32-$arch" `
             --config electron-builder-nsis.json `
             --publish never
+
+      # Authenticode signing, stage 2 of 2: the installer. Signing changes its bytes,
+      # so the blockmap and latest.yml are rebuilt from the signed file. Everything
+      # below this point, including the smoke tests, sees the signed installer.
+      - name: Prepare the Windows installer for signing
+        id: prepare-installer-signing
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          POLICY: ${{ inputs.windows_signing_policy }}
+        run: |
+          $files = @(Get-ChildItem "packages/electron/out/make/nsis/PI-Dashboard-Setup-*-${{ matrix.arch }}.exe")
+          if ($files.Count -ne 1) { Write-Host "::error::expected one Setup.exe, found $($files.Count)"; exit 1 }
+          $file = $files[0].FullName
+          $productVersion = (Get-Item $file).VersionInfo.ProductVersion.Trim()
+          Write-Host "$file ProductVersion=$productVersion"
+          # A prerelease (CI rehearsal) cannot carry its SemVer suffix in the app exe (D8).
+          if ($env:POLICY -eq 'release-signing' -and $env:VERSION -notmatch '-' -and $productVersion -ne $env:VERSION) {
+            Write-Host "::error::$file has ProductVersion '$productVersion', expected '$env:VERSION'"
+            exit 1
+          }
+          "file=$file" >> $env:GITHUB_OUTPUT
+          "product_version=$productVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Upload the Windows installer for signing
+        id: upload-installer-for-signing
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: signing-input-win32-${{ matrix.arch }}-installer
+          path: ${{ steps.prepare-installer-signing.outputs.file }}
+          retention-days: 1
+          overwrite: true  # a re-run of a failed leg uploads again
+          if-no-files-found: error
+
+      - name: Sign the Windows installer (SignPath)
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: f1957fe2-9a56-467e-b5c5-efd67196ed05
+          project-slug: pi-agent-dashboard
+          signing-policy-slug: ${{ inputs.windows_signing_policy }}
+          artifact-configuration-slug: windows-installer
+          github-artifact-id: ${{ steps.upload-installer-for-signing.outputs.artifact-id }}
+          # release-signing waits here for a manual approval in SignPath.
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: ${{ runner.temp }}/signed-installer
+          parameters: |
+            productVersion: ${{ toJSON(steps.prepare-installer-signing.outputs.product_version) }}
+
+      - name: Apply the signed Windows installer
+        if: matrix.platform == 'win32' && inputs.windows_signing_policy != ''
+        shell: pwsh
+        env:
+          TARGET: ${{ steps.prepare-installer-signing.outputs.file }}
+          APP: ${{ steps.prepare-app-signing.outputs.file }}
+          POLICY: ${{ inputs.windows_signing_policy }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Move-Item -Force (Join-Path "$env:RUNNER_TEMP/signed-installer" (Split-Path -Leaf $env:TARGET)) $env:TARGET
+          node packages/electron/scripts/rebuild-blockmap.mjs $env:TARGET
+          python -m pip install --quiet pyyaml
+          python scripts/merge-latest-yml.py --refresh packages/electron/out/make/nsis/latest.yml $env:TARGET
+          ./packages/electron/scripts/verify-windows-signatures.ps1 -Policy $env:POLICY -Files $env:APP, $env:TARGET `
+            -Zip "packages/electron/out/make/zip/${{ matrix.arch }}/PI-Dashboard-win32-${{ matrix.arch }}.zip"
 
       - name: Verify the update-gate field is present and macOS-scoped
         # Runs LAST, after every platform's metadata exists (the Windows

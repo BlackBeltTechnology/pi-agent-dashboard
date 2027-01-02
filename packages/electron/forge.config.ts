@@ -6,7 +6,7 @@ import type { ForgeConfig } from "@electron-forge/shared-types";
 import { assertToolsTarget } from "./scripts/lib/cli-tools.mjs";
 // @ts-expect-error — plain .mjs module, no type declarations by design.
 import { createAfterCopyExtraResources } from "./scripts/relativize-extra-resource-links.mjs";
-import { deriveWindowsBuildVersion } from "./src/lib/build-version.js";
+import { deriveWindowsBuildVersion, deriveWindowsProductVersion } from "./src/lib/build-version.js";
 
 // fileURLToPath handles Windows drive-letter paths correctly (new URL().pathname gives /C:/... which is invalid)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -70,11 +70,18 @@ const config: ForgeConfig = {
     asar: true,
     name: "PI-Dashboard",
     buildVersion,
-    // Windows-only: pin appVersion so ProductVersion (which packager's
-    // win32.js hardcodes from appVersion) is also a 4-integer string.
+    // Windows-only: pin appVersion, because ProductVersion (which packager's
+    // win32.js hardcodes from appVersion) must be integers too: X.Y.Z for a
+    // release, the 4-integer build version for a prerelease slug.
     // On darwin/linux this stays unset, so packager defaults to
     // pkgVersion (= full SemVer slug) for Info.plist visibility.
-    ...(isWindowsBuildHost ? { appVersion: buildVersion } : {}),
+    ...(isWindowsBuildHost
+      ? { appVersion: deriveWindowsProductVersion(pkgVersion, process.env.GITHUB_RUN_NUMBER) }
+      : {}),
+    // Same ProductName as the NSIS installer: SignPath rejects anything else.
+    // File and directory names still come from `name` / `executableName`.
+    // See change: windows-authenticode-signing (D8).
+    win32metadata: { ProductName: "PI Dashboard" },
     // VERSIONINFO `LegalCopyright` (Windows) + `NSHumanReadableCopyright`
     // (macOS Info.plist). Without this override, @electron/packager copies
     // the Electron framework's default string ("Copyright (C) 2015 GitHub,

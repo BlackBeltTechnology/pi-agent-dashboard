@@ -14,7 +14,8 @@
  * This helper produces a Windows-safe 4-integer string from the base
  * SemVer triple + GITHUB_RUN_NUMBER. It is plugged into
  * `packagerConfig.buildVersion` in forge.config.ts, which maps to
- * Windows FileVersion / ProductVersion. The wider `appVersion`
+ * Windows FileVersion; ProductVersion comes from
+ * `deriveWindowsProductVersion` below. The wider `appVersion`
  * default (= package.json#version, i.e. the full SemVer slug) is
  * preserved for `app.getVersion()` and macOS CFBundle* strings, so
  * users still see the full version inside the app.
@@ -46,4 +47,20 @@ export function deriveWindowsBuildVersion(
   const parsedRun = Number.parseInt(runNumber ?? "", 10);
   const build = Number.isFinite(parsedRun) ? parsedRun : 0;
   return `${major}.${minor}.${patch}.${build}`;
+}
+
+/**
+ * Windows ProductVersion: the release version itself for a plain `X.Y.Z`, so
+ * `pi-dashboard.exe` reports the same value as the NSIS installer (SignPath
+ * Foundation requires one product version across signed files). Anything else
+ * cannot be written to VERSIONINFO and uses the 4-integer build version.
+ * See change: windows-authenticode-signing (D8).
+ */
+export function deriveWindowsProductVersion(
+  pkgVersion: string,
+  runNumber: string | undefined,
+): string {
+  return /^\d+\.\d+\.\d+$/.test(pkgVersion)
+    ? pkgVersion
+    : deriveWindowsBuildVersion(pkgVersion, runNumber);
 }

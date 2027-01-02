@@ -27,11 +27,20 @@ on:
         type: string
         required: false
         default: all
+      windows_signing:
+        description: |
+          Sign the Windows build through SignPath. Any value but 'none' builds
+          ONLY the win32 legs. 'release-signing' needs manual approvals.
+        type: choice
+        options: [none, test-signing, release-signing]
+        default: none
 
 # Re-dispatching on the same branch cancels the prior run. Different
 # branches run in parallel. See design.md Decision 6.
 concurrency:
-  group: ci-electron-${{ github.ref }}
+  # Signing runs have their own group: a plain build must not cancel one that
+  # waits for an approval.
+  group: ci-electron-${{ github.ref }}${{ inputs.windows_signing != 'none' && '-signing' || '' }}
   cancel-in-progress: true
 
 # Least-privilege default: jobs that need more declare it at job level.
@@ -116,6 +125,7 @@ jobs:
   # (design.md Decision 3, now annotated as superseded).
   build:
     needs: resolve
+    if: inputs.windows_signing == 'none'
     uses: ./.github/workflows/_electron-build.yml
     with:
       version:                 ${{ needs.resolve.outputs.version }}
@@ -125,3 +135,22 @@ jobs:
       artifact_retention_days: 14
       artifact_name_suffix:    -${{ needs.resolve.outputs.sha7 }}
       use_dependency_cache:    true  # dev/nightly only; see harden-ci-cache-poisoning
+
+  # Signing rehearsal. A job of its own because it holds a secret, and a job with
+  # a secret must not restore the dependency cache (harden-ci-cache-poisoning).
+  # See change: windows-authenticode-signing (D5).
+  build-signed:
+    needs: resolve
+    if: inputs.windows_signing != 'none'
+    uses: ./.github/workflows/_electron-build.yml
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    with:
+      version:                 ${{ needs.resolve.outputs.version }}
+      ref:                     ${{ github.sha }}
+      legs:                    win32
+      source_only_bundle:      false
+      artifact_retention_days: 14
+      artifact_name_suffix:    -${{ needs.resolve.outputs.sha7 }}
+      use_dependency_cache:    false
+      windows_signing_policy:  ${{ inputs.windows_signing }}

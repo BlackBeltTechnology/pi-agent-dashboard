@@ -40,6 +40,8 @@ Files in this directory. One row per source file.
 | `scripts/relativize-extra-resource-links.mjs` | packager `afterCopyExtraResources` logic. `relativizeExtraResourceLinks({resourcesDir, extraResource,… → see `scripts/relativize-extra-resource-links.mjs.AGENTS.md` |
 | `scripts/scan-packaged-symlinks.mjs` | CLI + `scanPackagedSymlinks({scanDir, appRoot})`: fails (exit 1, `::error::` per link) on any symlink under… → see `scripts/scan-packaged-symlinks.mjs.AGENTS.md` |
 | `scripts/verify-macos-floor.mjs` | CLI wrapper, two phases. (1) Canary: resolves electron dir via… → see `scripts/verify-macos-floor.mjs.AGENTS.md` |
+| `scripts/rebuild-blockmap.mjs` | CLI + `rebuildBlockmap(installer)`: rewrites `<installer>.blockmap` from the signed file via app-builder-lib's internal `buildBlockMap`. See change: windows-authenticode-signing. |
+| `scripts/verify-windows-signatures.ps1` | `-Policy test-signing\|release-signing -Files … [-Zip …]`: fails unless each file (and `pi-dashboard.exe` in the ZIP) has the expected SignPath signer; release also needs status `Valid` + timestamp. See change: windows-authenticode-signing. |
 | `scripts/zip-roundtrip-check.sh` | darwin guard `<src.app> <update.zip>`: extracts the ZIP (`ditto -x -k`, else `unzip`) into… → see `scripts/zip-roundtrip-check.sh.AGENTS.md` |
 | `scripts/verify-update-gate-scope.mjs` | CLI: asserts the emitted update metadata carries the macOS gate AND is correctly scoped. → see `scripts/verify-update-gate-scope.mjs.AGENTS.md` |
 | `scripts/server-launch-helpers/README.md` | Manual server-launch helpers overview. Three self-locating scripts boot bundled server without Electron… → see `scripts/server-launch-helpers/README.md.AGENTS.md` |
