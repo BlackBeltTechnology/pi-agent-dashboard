@@ -1,0 +1,6 @@
+blocked_by: []
+not_blocked_by:
+  - change: upgrade-electron-45
+related:
+  - change: upgrade-electron-45
+  - change: add-linux-rpm-package
