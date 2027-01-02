@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { killWrapper } from "./helpers/kill-wrapper.js";
 
 const WRAPPER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/pi-dashboard.mjs");
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,10 +67,7 @@ async function bootDashboard(home: string, port: number): Promise<{ child: Child
     stdio: "ignore",
     env: { ...process.env, HOME: home, USERPROFILE: home },
   });
-  cleanup.push(() => {
-    try { child.kill("SIGCONT"); } catch { /* gone */ }
-    try { child.kill("SIGKILL"); } catch { /* gone */ }
-  });
+  cleanup.push(() => killWrapper(child));
   let pid: number | null = null;
   expect(await waitFor(async () => (pid = await healthPid(port)) !== null, 90_000), `dashboard did not boot on :${port}`).toBe(true);
   // The wrapper may spawn the real server as a child: reap that pid too, and
@@ -176,7 +174,7 @@ describe("pi-dashboard start (real processes)", () => {
         stdio: "ignore",
         env: { ...process.env, HOME: home, USERPROFILE: home },
       });
-      cleanup.push(() => { try { b.kill("SIGKILL"); } catch { /* gone */ } });
+      cleanup.push(() => { killWrapper(b); });
       const exited = await waitFor(() => b.exitCode !== null || b.signalCode !== null, 60_000);
       expect(exited, "the second server never exited").toBe(true);
       expect(b.exitCode).not.toBe(0);

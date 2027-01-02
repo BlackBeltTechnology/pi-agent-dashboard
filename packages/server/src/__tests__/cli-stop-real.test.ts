@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { killWrapper } from "./helpers/kill-wrapper.js";
 
 const WRAPPER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/pi-dashboard.mjs");
 const REPO_TMP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -133,7 +134,7 @@ describe("pi-dashboard stop (real processes)", () => {
       stdio: "ignore",
       env: { ...process.env, HOME: home, USERPROFILE: home },
     });
-    cleanup.push(() => proc.kill("SIGKILL"));
+    cleanup.push(() => killWrapper(proc));
     expect(await waitFor(() => answers(port), 60_000), `dashboard did not boot on :${port}`).toBe(true);
 
     const r = runStop(home, ["--port", String(port), "--pi-port", String(port + 1)]);
@@ -158,7 +159,7 @@ describe("pi-dashboard stop (real processes)", () => {
       stdio: "ignore",
       env: { ...process.env, HOME: home, USERPROFILE: home },
     });
-    cleanup.push(() => proc.kill("SIGKILL"));
+    cleanup.push(() => killWrapper(proc));
     expect(await waitFor(() => answers(port), 60_000), `dashboard did not boot on :${port}`).toBe(true);
     const dash = path.join(home, ".pi", "dashboard");
     const exitIntent = (): string | null => {

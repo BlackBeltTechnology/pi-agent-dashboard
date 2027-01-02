@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { killWrapper } from "./helpers/kill-wrapper.js";
 
 const WRAPPER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/pi-dashboard.mjs");
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -62,7 +63,7 @@ describe("bare pi-dashboard against the desktop app's server (real processes)", 
       stdio: "ignore",
       env: { ...env, DASHBOARD_STARTER: "Electron" },
     });
-    cleanup.push(() => first.kill("SIGKILL"));
+    cleanup.push(() => killWrapper(first));
     expect(await waitFor(() => answers(port), 60_000), `server did not boot on :${port}`).toBe(true);
 
     const dash = path.join(home, ".pi", "dashboard");
@@ -85,5 +86,9 @@ describe("bare pi-dashboard against the desktop app's server (real processes)", 
     expect(second.stderr).not.toContain("Failed to start dashboard");
     expect(snapshot()).toEqual(before);
     expect(await answers(port)).toBe(true);
+
+    // The cleanup must end the server too, not only its wrapper: every run used to leave one behind.
+    killWrapper(first);
+    expect(await waitFor(async () => !(await answers(port)), 10_000), "the server outlived its wrapper").toBe(true);
   }, 150_000);
 });
