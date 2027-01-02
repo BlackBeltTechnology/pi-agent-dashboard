@@ -17,9 +17,9 @@
  *
  * See change: fix-ci-electron-windows-resedit (this proposal).
  */
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { deriveWindowsBuildVersion } from "../build-version.js";
+import { deriveWindowsBuildVersion, deriveWindowsProductVersion } from "../build-version.js";
 
 describe("deriveWindowsBuildVersion", () => {
   it("plain release version: appends run number as 4th component", () => {
@@ -74,4 +74,18 @@ describe("deriveWindowsBuildVersion", () => {
       expect(result).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
     }
   });
+});
+
+// See change: windows-authenticode-signing (D8).
+describe("deriveWindowsProductVersion", () => {
+  it("plain release version: is the release version, as the installer reports it", () => {
+    expect(deriveWindowsProductVersion("0.5.3", "42")).toBe("0.5.3");
+  });
+
+  it.each(["0.5.3-ci.20260525-141712.feat.2206c1e", "0.5.3-rc.1", "0.5.3+build.7"])(
+    "%s: falls back to the 4-integer build version",
+    (version) => {
+      expect(deriveWindowsProductVersion(version, "42")).toBe("0.5.3.42");
+    },
+  );
 });

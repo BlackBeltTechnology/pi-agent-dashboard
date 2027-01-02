@@ -125,6 +125,31 @@ jobs:
             fi
           fi
 
+      # Windows signing guard, same reason: fail BEFORE npm publish. An unset
+      # variable means unsigned Windows builds; prereleases are always unsigned.
+      # See change: windows-authenticode-signing (D4).
+      - name: Check Windows signing configuration
+        shell: bash
+        env:
+          IS_PRERELEASE: ${{ steps.resolve.outputs.is_prerelease }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          POLICY: ${{ vars.WINDOWS_SIGNING_POLICY }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_PRERELEASE" = "true" ] || [ -z "$POLICY" ]; then
+            echo "Windows installers will be unsigned"; exit 0
+          fi
+          if [ "$POLICY" != "release-signing" ]; then
+            echo "::error::WINDOWS_SIGNING_POLICY is '$POLICY'; a stable release accepts only release-signing"; exit 1
+          fi
+          if [[ "$VERSION" == *+* ]]; then
+            echo "::error::version $VERSION has build metadata, which the signed Windows version fields cannot carry"; exit 1
+          fi
+          if [ -z "$SIGNPATH_API_TOKEN" ]; then
+            echo "::error::WINDOWS_SIGNING_POLICY is set but the secret SIGNPATH_API_TOKEN is missing"; exit 1
+          fi
+
   # ── release-gate: ci-checks (lint+test+build) ─────────────────────────────
   # The full unit suite except the budget lane (`pnpm test` does not collect
   # `*.budget.test.*` unless `RUN_BUDGET_TESTS=1`; change
@@ -655,6 +680,10 @@ jobs:
       # publish-workflow-contract.test.ts. See change: pin-electron-bundle-dependency-tree.
       release_lock:            true
       use_dependency_cache:    false  # release-privileged: cold install (harden-ci-cache-poisoning D4)
+      # Each Windows leg then waits for two manual approvals in SignPath. The
+      # variable only switches signing on; its value is never forwarded, because a
+      # "re-run failed jobs" reads it again without repeating the check in `resolve`.
+      windows_signing_policy:  ${{ needs.resolve.outputs.is_prerelease != 'true' && vars.WINDOWS_SIGNING_POLICY && 'release-signing' || '' }}
 
   # ── Runtime overlay assets (per platform, after publish) ──────
   # Builds `pi-dashboard-runtime-<X>-<platform>-<arch>.tgz` + `.sha512` by
