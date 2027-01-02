@@ -16,7 +16,7 @@ const page = (afterRelease = "v0.13.0") => `
 <div data-rel-cmd="deb">
   <h4>Debian, Ubuntu, Mint</h4>
   <div class="codebox"><pre>f="pi-dashboard_0.13.0_$(dpkg --print-architecture).deb"
-wget "${REPO_URL}/download/v0.13.0/$f"
+wget -O "$f" "${REPO_URL}/download/v0.13.0/$f"
 sudo apt install "./$f"</pre></div>
 </div><!-- /data-rel-cmd -->
 <p>Since 0.13.0 this text stays.</p>
@@ -24,7 +24,7 @@ sudo apt install "./$f"</pre></div>
   <h4>Any other Linux (AppImage)</h4>
   <div class="codebox"><pre>f="PI-Dashboard-0.13.0-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').AppImage"
 u="${REPO_URL}/download/v0.13.0/$f"
-curl -fLO "$u" || wget "$u"
+curl -fLO "$u" || wget -O "$f" "$u"
 chmod +x "$f" &amp;&amp; "./$f"</pre></div>
 </div><!-- /data-rel-cmd -->
 `;

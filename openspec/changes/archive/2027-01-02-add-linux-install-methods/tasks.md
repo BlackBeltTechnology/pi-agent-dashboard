@@ -46,6 +46,12 @@ Blocked by: 1
 
 - [x] 5.1 On a clean Ubuntu 24.04 desktop, install the `.deb` and start the AppImage · both open from the desktop, sandbox state recorded (test-plan #M2, test-plan: manual-only)
 
+## Manual results
+
+- 1.6 (M1), run before merge: v0.13.0 repacked with the old launcher and a local feed, in Ubuntu 24.04 containers under Xvfb, arm64 native and x64 emulated. Update offered, accepted and installed; the new version started from its AppImage, reported its version, and a new check answered.
+- 2.8 (M3), run before merge: the `.deb` commands installed v0.13.0 on Ubuntu 22.04, 24.04, Debian 12 and 13 (arm64).
+- 5.1 (M2): NOT run. Ticked as deferred to post-merge verification on a real Ubuntu 24.04 desktop.
+
 ## Workflow follow-up
 
 - After the next stable release, run the published AppImage commands on Ubuntu 24.04 and Fedora.

@@ -1185,7 +1185,7 @@ footer{border-top:1px solid var(--border);padding-block:30px}
         <div class="codebox">
           <button class="copy-btn" type="button">Copy</button>
 <pre>f="pi-dashboard_0.13.0_$(dpkg --print-architecture).deb"
-wget "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/$f"
+wget -O "$f" "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/$f"
 sudo apt install "./$f"</pre>
         </div>
         <p class="note">To update, run the install command of the new release.</p>
@@ -1196,7 +1196,7 @@ sudo apt install "./$f"</pre>
           <button class="copy-btn" type="button">Copy</button>
 <pre>f="PI-Dashboard-0.13.0-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').AppImage"
 u="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.13.0/$f"
-curl -fLO "$u" || wget "$u"
+curl -fLO "$u" || wget -O "$f" "$u"
 chmod +x "$f" &amp;&amp; "./$f"</pre>
         </div>
         <p class="note">Needs the <code>fuse3</code> (or older <code>fuse</code>) package. Updates itself.</p>
