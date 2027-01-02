@@ -714,13 +714,13 @@ describe('liveness allow-list (D5, A6)', () => {
       expect(lines.filter((l) => l.startsWith('FINDING') && l.includes('keeper.test.ts:1085'))).toHaveLength(0);
     });
 
-    it('E50: cli-foreground-real.test.ts:80, trailing comment included, matches its entry exactly once', () => {
+    it('E50: cli-foreground-real.test.ts:81, trailing comment included, matches its entry exactly once', () => {
       const src = readFileSync(join(REPO_ROOT, 'packages/server/src/__tests__/cli-foreground-real.test.ts'), 'utf8').split('\n');
-      expect(src[79]).toMatch(/toBeLessThan\(10_000 \+ 20_000\); \/\/ classify budget \+ boot slack$/);
+      expect(src[80]).toMatch(/toBeLessThan\(10_000 \+ 20_000\); \/\/ classify budget \+ boot slack$/);
       const lines = list.stdout.split('\n');
       const allowed = lines.filter((l) => l.startsWith('ALLOWED') && l.includes('cli-foreground-real.test.ts'));
       expect(allowed).toHaveLength(1);
-      expect(allowed[0]).toContain('cli-foreground-real.test.ts:80');
+      expect(allowed[0]).toContain('cli-foreground-real.test.ts:81');
       // each seed entry is allow-listed against exactly one assertion, none reported as a bad entry
       expect(lines.filter((l) => l.startsWith('ALLOWED'))).toHaveLength(LIVENESS_ALLOW.length);
       expect(lines.filter((l) => l.startsWith('FINDING') && /allow-list entry/.test(l))).toHaveLength(0);
