@@ -35,7 +35,7 @@ import { handleCheckForUpdates } from "../lib/app-menu.js";
 import { __setTestAutoUpdater, __setTestPlatform } from "../lib/app-updater.js";
 import { RELEASES_URL } from "../lib/update-dialogs.js";
 
-describe("newer shell needed on a Linux install without self-update", () => {
+describe("Settings app-update offer on a Linux install without self-update", () => {
   afterEach(() => {
     __setTestAutoUpdater(null);
     __setTestPlatform(null);

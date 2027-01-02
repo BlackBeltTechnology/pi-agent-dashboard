@@ -304,6 +304,7 @@
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |
 | `sidebar-header-fit.spec.ts` | → `sidebar-header-fit.spec.ts.AGENTS.md` |
 | `sim-plugin.spec.ts` | → see `sim-plugin.spec.ts.AGENTS.md` |
+| `site-install-tabs.spec.ts` | → `site-install-tabs.spec.ts.AGENTS.md` |
 | `skill-atlas.spec.ts` | → `skill-atlas.spec.ts.AGENTS.md` |
 | `skill-search-settings.spec.ts` | → `skill-search-settings.spec.ts.AGENTS.md` |
 | `skill-provenance.spec.ts` | → `skill-provenance.spec.ts.AGENTS.md` |
@@ -312,7 +313,6 @@
 | `spawn-model-choice.spec.ts` | → `spawn-model-choice.spec.ts.AGENTS.md` |
 | `spawn-skill-follows-trust.spec.ts` | → `spawn-skill-follows-trust.spec.ts.AGENTS.md` |
 | `split-composer-overflow.spec.ts` | → `split-composer-overflow.spec.ts.AGENTS.md` |
-| `site-install-tabs.spec.ts` | → `site-install-tabs.spec.ts.AGENTS.md` |
 | `split-divider-drag.spec.ts` | #F1-F4 divider drag |
 | `steer-cancel.spec.ts` | → `steer-cancel.spec.ts.AGENTS.md` |
 | `subagent-detail-dialog.spec.ts` | → `subagent-detail-dialog.spec.ts.AGENTS.md` |

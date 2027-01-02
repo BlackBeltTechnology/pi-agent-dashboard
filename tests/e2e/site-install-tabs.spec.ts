@@ -4,7 +4,7 @@
  * See change: add-linux-install-methods (test-plan F1).
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { createServer, type AddressInfo } from "node:net";
+import { type AddressInfo, createServer } from "node:net";
 import path from "node:path";
 import { expect, type Page, test } from "./fixtures.js";
 
