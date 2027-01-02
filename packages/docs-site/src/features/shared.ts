@@ -45,3 +45,7 @@ export const RELAY_TABS: StillMock[] = [
     },
   },
 ];
+/** Both speech engines set up, for the dictation shots; the harness has no key and no model. */
+export const SPEECH_READY: StillMock[] = [
+  { url: "**/api/plugins/dictation/status*", json: { engines: { soniox: { state: "ready", keySource: "store" }, tinyasr: { state: "ready" } } } },
+];

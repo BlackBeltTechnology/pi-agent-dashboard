@@ -93,6 +93,8 @@ export interface PluginClaim {
    * (props `{ cwd }`, e.g. a warning pill). See change: redesign-kb-folder-page-and-stale-resolver.
    */
   badgeComponent?: string;
+  /** For `composer-toolbar-action` (required): accessible name of the claim's control group. See change: add-dictation-plugin. */
+  ariaLabel?: string;
   /** For `editor-pane-file-handler`: keep the instance alive across tab switches; `max` 1..3. */
   keepAlive?: { max: number };
   /** For `editor-pane-file-handler`: size ceiling in bytes, ≤ HANDLER_MAX_BYTES (128 MiB); default = ceiling. */

@@ -15,6 +15,17 @@ From the folder row the system SHALL offer Start meeting, Dry run, and (while ru
 - **WHEN** a dry-run meeting stops
 - **THEN** nothing is archived, no notes are written, and kb is not reindexed
 
+### Requirement: Meeting preflight
+Before spawning any session the system SHALL check that the project config is present and current-version, an STT key resolves, the resolved copilot and transcriber models are available, and capture tooling exists on the dashboard host, and SHALL name the dashboard host as the machine whose audio devices are captured.
+
+#### Scenario: No STT key
+- **WHEN** no key resolves
+- **THEN** Start meeting is `aria-disabled` with the reason "speech-to-text not configured" and a link to settings
+
+#### Scenario: No capture tooling
+- **WHEN** neither `sox` nor `parec` exists on the dashboard host
+- **THEN** preflight blocks the start with a message naming the missing tooling and nothing is spawned
+
 ### Requirement: Stop sequence
 Stopping SHALL send `/voice-stop` to the transcriber and wait for `archived` (or `error`), then send `/voice-meeting-ended` to the copilot (stop poll, notes turn), then end both sessions, stop the wall, and request a kb reindex.
 

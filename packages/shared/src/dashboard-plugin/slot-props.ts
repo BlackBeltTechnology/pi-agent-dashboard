@@ -207,6 +207,48 @@ export interface ResourcePageSectionProps {
   pluginContext: AnyPluginContext;
 }
 
+/** A key press offered to a `composer-toolbar-action` claim before the composer handles it. */
+export interface ComposerKeyEvent {
+  readonly key: string;
+  readonly code: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+  readonly shiftKey: boolean;
+  readonly repeat: boolean;
+  /** True while an input method is composing; such keys usually belong to it. */
+  readonly isComposing: boolean;
+}
+
+/** Draft text and caret (null = the composer never had one), from `ComposerToolbarHandle.snapshot()`. */
+export interface ComposerDraftSnapshot {
+  readonly text: string;
+  readonly caret: number | null;
+}
+
+/**
+ * Bounded access to ONE composer's draft. Inert once that composer unmounts or
+ * switches session: every call is then a no-op. See change: add-dictation-plugin.
+ */
+export interface ComposerToolbarHandle {
+  /**
+   * Insert at the caret (the last known one when the field is not focused, the end when it never
+   * had one), separated by one space from adjacent text. Returns false when nothing was inserted
+   * because the handle is inert or `text` is blank.
+   */
+  insertAtCursor(text: string): boolean;
+  snapshot(): ComposerDraftSnapshot;
+  restore(snapshot: ComposerDraftSnapshot): void;
+  /** Submit as the send button would, honouring Steer | Queue. */
+  submit(): void;
+  /**
+   * Ask `handler` about every key pressed in the text field before the composer handles it;
+   * returning true consumes the key. One handler per claim (the latest wins); returns the
+   * unsubscribe. Claims are asked in slot order.
+   */
+  onKey(handler: (event: ComposerKeyEvent) => boolean): () => void;
+}
+
 /** Map of slot id → props type for that slot's contributions. */
 export interface SlotPropsMap {
   "sidebar-folder-section": {
@@ -258,6 +300,19 @@ export interface SlotPropsMap {
      * NOT a general setter. See change: make-grammar-fully-plugin-contained.
      */
     onApplyText: (text: string) => void;
+    pluginContext: AnyPluginContext;
+  };
+  "composer-toolbar-action": {
+    /** Stable identity of the composer: the session id, or `folder:<cwd>` for a folder page. */
+    composerKey: string;
+    /** Absent in a folder page's composer, which has no session yet. */
+    sessionId?: string;
+    sessionStatus?: string;
+    /** The current draft (read-only). */
+    draft: string;
+    composer: ComposerToolbarHandle;
+    /** Region on top of the composer stack; portal content into it. Null until it is mounted. */
+    aboveComposer: HTMLElement | null;
     pluginContext: AnyPluginContext;
   };
   "content-view": {

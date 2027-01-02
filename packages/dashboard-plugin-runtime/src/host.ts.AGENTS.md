@@ -16,3 +16,5 @@ P3: keeps only the host reads of the alias registry (`resolveAlias`, `listAliase
 Exports `setAliasProviderEnabledSet`, `setHomeVerbEnabledSet` (root `index.ts` mirrors them). See change: extract-roles-from-core (P4).
 
 Exports `AppBarStatusSlot`, `HEADER_ICON_BTN`, `HEADER_ICON_SIZE`. See change: add-app-bar-status-slot.
+
+Exports `ComposerToolbarActionSlot`, `ComposerToolbarHost`, `ComposerKeyDispatch`, `registerWorkerUrlPolicy`. See change: add-dictation-plugin.

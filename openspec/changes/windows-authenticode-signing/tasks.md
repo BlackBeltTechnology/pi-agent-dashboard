@@ -42,7 +42,7 @@
 ## 7. Test-signed rehearsal
 
 - [x] 7.1 Push the branch, after Robert's review, and dispatch `ci-electron.yml` with `windows_signing: test-signing`
-- [ ] 7.2 Check both architectures: signatures, ZIP content, blockmap, `latest.yml`, and the x64 install smoke test
+- [x] 7.2 Check both architectures: signatures, ZIP content, blockmap, `latest.yml`, and the x64 install smoke test
 - [ ] 7.3 Email SignPath that the setup is ready for review, after Robert approves the text
 
 ## 8. Production (after the certificate is active)

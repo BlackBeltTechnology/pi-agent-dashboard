@@ -92,7 +92,7 @@ The baseline CSP header value SHALL contain the baseline directives that restric
 #### Scenario: Policy directive set
 - **WHEN** the server emits the strict policy
 - **THEN** the header value SHALL contain `default-src 'self'`
-- **AND** on an HTML document it SHALL contain a `script-src` of `'self'` plus a per-response `'nonce-…'` source and no other script source
+- **AND** on an HTML document it SHALL contain a `script-src` of `'self'` plus `'wasm-unsafe-eval'`, a per-response `'nonce-…'` source and no other script source
 - **AND** it SHALL contain `style-src 'self' 'unsafe-inline'`
 - **AND** it SHALL contain `img-src 'self' data: blob:`
 - **AND** it SHALL contain `font-src 'self' data:`
@@ -300,7 +300,7 @@ In `report` mode the server SHALL deliver `require-trusted-types-for 'script'` t
 - **THEN** the response carries no Trusted Types directive from the dashboard
 
 ### Requirement: Strict policy uses a per-response script nonce
-The `strict` policy SHALL allow inline script only through a fresh, unpredictable nonce generated per HTML response, and SHALL NOT contain `'unsafe-inline'` or `'unsafe-eval'` in `script-src`. The inline import map SHALL carry that response's nonce. Server-rendered pages (the passkey pages) SHALL contain no inline script: their script SHALL be served as static same-origin assets covered by `'self'`.
+The `strict` policy SHALL allow inline script only through a fresh, unpredictable nonce generated per HTML response, and SHALL NOT contain `'unsafe-inline'` or `'unsafe-eval'` in `script-src`. It SHALL contain `'wasm-unsafe-eval'`, which permits compiling WebAssembly and nothing else. The inline import map SHALL carry that response's nonce. Server-rendered pages (the passkey pages) SHALL contain no inline script: their script SHALL be served as static same-origin assets covered by `'self'`.
 
 #### Scenario: Nonce differs per response
 - **WHEN** the server serves the dashboard `index.html` twice
@@ -315,11 +315,15 @@ The `strict` policy SHALL allow inline script only through a fresh, unpredictabl
 
 #### Scenario: Non-HTML response carries the strict header without a nonce
 - **WHEN** the server serves a non-HTML response (such as a JSON or asset response) with the strict policy
-- **THEN** the header SHALL be present, its `script-src` SHALL be `'self'` with no nonce source, and no nonce SHALL be generated
+- **THEN** the header SHALL be present, its `script-src` SHALL be `'self' 'wasm-unsafe-eval'` with no nonce source, and no nonce SHALL be generated
 
 #### Scenario: Inline script without the nonce is blocked
 - **WHEN** the mode is `enforce` and a page contains an inline script lacking the nonce
 - **THEN** the browser SHALL block it
+
+#### Scenario: WebAssembly compiles, eval does not
+- **WHEN** the mode is `enforce` and a dashboard page or its same-origin worker compiles a WebAssembly module, and the page calls `eval("1")`
+- **THEN** the module SHALL compile and the `eval` call SHALL be blocked
 
 ### Requirement: Strict policy is not emitted in Vite dev mode
 While the server proxies the Vite development server, it SHALL NOT emit the `strict` policy at all, in any mode, neither report-only nor enforcing, so the dev toolchain's inline preamble keeps working. In that state any `baseline` header SHALL carry no report destination, so dev traffic never feeds the violation counters. Production mode SHALL be unaffected.

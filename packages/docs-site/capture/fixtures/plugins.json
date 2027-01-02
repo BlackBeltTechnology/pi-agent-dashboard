@@ -34,6 +34,9 @@
       "package": "grammar-plugin"
     },
     {
+      "package": "dictation-plugin"
+    },
+    {
       "package": "blackhole-plugin"
     },
     {

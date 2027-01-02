@@ -644,6 +644,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
           : "";
       // Page filter for resource-page-section claims. See change: add-skill-atlas-screen.
       const resourceTypeStr = claim.resourceType ? `, resourceType: ${JSON.stringify(claim.resourceType)}` : "";
+      const ariaLabelStr = claim.ariaLabel ? `, ariaLabel: ${JSON.stringify(claim.ariaLabel)}` : "";
       const labelRef = claim.labelComponent
         ? `, labelComponentName: ${JSON.stringify(claim.labelComponent)}, LabelComponent: ${claim.labelComponent}`
         : "";
@@ -669,7 +670,7 @@ function generateRegistryContent(entries: PluginEntry[], repoRoot: string): stri
       // Generic config escape hatch (rare — prefer first-class fields).
       const configStr = claim.config ? `, config: ${JSON.stringify(claim.config)}` : "";
       lines.push(
-        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${folderPageStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${summaryRef}${presentationDataStr}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
+        `      { pluginId: ${JSON.stringify(manifest.id)}, priority: ${manifest.priority ?? 1000}, slot: ${JSON.stringify(claim.slot)}${tabStr}${toolNameStr}${customTypeStr}${pathPrefixStr}${fileHandlerStr}${resourceTypeStr}${ariaLabelStr}${folderPageStr}${commandStr}${pathStr}${sessionParamStr}${depthStr}${parentPathStr}${presentationStr}${configStr}${expandWhileRunningStr}${componentRef}${predicateRef}${shouldRenderRef}${resultPendingRef}${summaryRef}${presentationDataStr}${expandWhenCompleteRef}${rowStopRefs}${labelRef} },`,
       );
     }
     lines.push("    ],");

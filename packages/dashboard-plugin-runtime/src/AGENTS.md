@@ -78,3 +78,4 @@ Files in this directory. One row per source file.
 | `ui-primitive-context.tsx` | React context provider + lookup hooks for UI primitives. Exports `UiPrimitiveProvider`,… → see `ui-primitive-context.tsx.AGENTS.md` |
 | `ui-primitive-registry.ts` | Runtime data structure for UI primitives. Exports `UiPrimitiveRegistry` (opaque, private `_impls` map),… → see `ui-primitive-registry.ts.AGENTS.md` |
 | `version-range-syntax.ts` | `isValidVersionRange(range)`. Dependency-free semver range syntax check (`||`, `^ ~ < > =`, x-ranges,… → see `version-range-syntax.ts.AGENTS.md` |
+| `worker-url.ts` | `trustedWorkerUrl(url)` for plugin Web Workers; host fills it with `registerWorkerUrlPolicy` at boot; refuses without a policy. See change: add-dictation-plugin. |

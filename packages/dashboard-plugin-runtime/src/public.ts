@@ -202,3 +202,4 @@ export {
   registerUiPrimitive,
   type UiPrimitiveRegistry,
 } from "./ui-primitive-registry.js";
+export { trustedWorkerUrl } from "./worker-url.js";

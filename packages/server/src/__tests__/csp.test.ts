@@ -25,7 +25,7 @@ const EN = "content-security-policy";
 /** Every value of a (possibly repeated) response header. */
 const hv = (res: { headers: Record<string, unknown> }, name: string): string[] => [res.headers[name]].flat().filter((v): v is string => typeof v === "string");
 const nonceOf = (v: string) => v.match(/'nonce-([^']+)'/)?.[1];
-const isStrict = (v: string) => /script-src 'self'(?: 'nonce-[^']+')?;/.test(v);
+const isStrict = (v: string) => /script-src 'self' 'wasm-unsafe-eval'(?: 'nonce-[^']+')?;/.test(v);
 const isBaseline = (v: string) => v.includes("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
 
 describe("buildCsp", () => {
@@ -477,7 +477,7 @@ describe("strict CSP emission", () => {
     expect(strip(strict)).toBe(strip(base));
     const scriptSrc = (v: string) => v.split("; ").find((d) => d.startsWith("script-src "))!;
     expect(scriptSrc(base)).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
-    expect(scriptSrc(strict).split(" ").slice(1)).toEqual(["'self'", expect.stringMatching(/^'nonce-[^']+'$/)]);
+    expect(scriptSrc(strict).split(" ").slice(1)).toEqual(["'self'", "'wasm-unsafe-eval'", expect.stringMatching(/^'nonce-[^']+'$/)]);
     for (const d of [
       "default-src 'self'",
       "style-src 'self' 'unsafe-inline'",
@@ -492,8 +492,8 @@ describe("strict CSP emission", () => {
       expect(strict.split("; ")).toContain(d);
     // rich-chat-links D13: `'self' https:`, followed only by the live-preview capability sources (D6).
     expect(strict.split("; ").find((d) => d.startsWith("frame-src "))).toMatch(/^frame-src 'self' https:( http:\/\/\*\.localhost(:\d+)?)?$/);
-    expect(buildStrictCsp("abc")).toContain("script-src 'self' 'nonce-abc'");
-    expect(buildStrictCsp()).toContain("script-src 'self';");
+    expect(buildStrictCsp("abc")).toContain("script-src 'self' 'wasm-unsafe-eval' 'nonce-abc'");
+    expect(buildStrictCsp()).toContain("script-src 'self' 'wasm-unsafe-eval';");
     await app.close();
   });
 
@@ -721,7 +721,7 @@ describe("strict CSP emission", () => {
       const res = await get(app, url);
       const strict = hv(res, kind).find(isStrict);
       expect(strict, url).toBeDefined();
-      expect(strict!.split("; ")).toContain("script-src 'self'");
+      expect(strict!.split("; ")).toContain("script-src 'self' 'wasm-unsafe-eval'");
       expect(strict).not.toContain("nonce-");
     }
     const html = hv(await get(app), kind).filter((v) => v.includes("nonce-"));

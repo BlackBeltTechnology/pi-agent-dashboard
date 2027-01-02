@@ -1,0 +1,7 @@
+blocked_by:
+  - change: windows-authenticode-signing
+    reason: "adds the SignPath token, the signed rehearsal job and the code signing policy text that RPM signing extends"
+  - change: add-linux-install-methods
+    reason: "adds the Linux install tab and the synced commands that the RPM commands extend"
+not_blocked_by: []
+related: []

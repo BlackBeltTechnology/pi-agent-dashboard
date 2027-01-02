@@ -33,6 +33,7 @@
 | `composer-dock-collapse.spec.ts` | → `composer-dock-collapse.spec.ts.AGENTS.md` |
 | `composer-dock-surfacing.spec.ts` | → `composer-dock-surfacing.spec.ts.AGENTS.md` |
 | `composer-dock.spec.ts` | → `composer-dock.spec.ts.AGENTS.md` |
+| `dictation*.spec.ts` | L3 dictation, 4 specs → `dictation.spec.ts.AGENTS.md` |
 | `composer-enter-key.spec.ts` | → `composer-enter-key.spec.ts.AGENTS.md` |
 | `composer-liveness-reload.spec.ts` | → `composer-liveness-reload.spec.ts.AGENTS.md` |
 | `composer-session-strip.spec.ts` | → `composer-session-strip.spec.ts.AGENTS.md` |
@@ -59,7 +60,6 @@
 | `live-preview/` | → `live-preview/.AGENTS.md` |
 | `notification-center.spec.ts` | → its `.AGENTS.md` |
 | `package-providers-install.spec.ts` | → `package-providers-install.spec.ts.AGENTS.md` |
-| `package-providers.spec.ts` | → `package-providers.spec.ts.AGENTS.md` |
 | `pair-mode-request-access.spec.ts` | → `pair-mode-request-access.spec.ts.AGENTS.md` |
 | `pdf-preview.spec.ts` | → `pdf-preview.spec.ts.AGENTS.md` |
 | `peer-shared-bridge.spec.ts` | → `peer-shared-bridge.spec.ts.AGENTS.md` |
@@ -299,7 +299,6 @@
 | `settings-open-perf.spec.ts` | → `settings-open-perf.spec.ts.AGENTS.md` |
 | `settings-phone.spec.ts` | → `settings-phone.spec.ts.AGENTS.md` |
 | `settings-search.spec.ts` | → `settings-search.spec.ts.AGENTS.md` |
-| `settings-shell.spec.ts` | L3 shell. #AF1 held config →… → see `settings-shell.spec.ts.AGENTS.md` |
 | `settings-window-size.spec.ts` | → `settings-window-size.spec.ts.AGENTS.md` |
 | `severity-contrast.spec.ts` | → `severity-contrast.spec.ts.AGENTS.md` |
 | `settings-provider-auth-corrupt-authfile.spec.ts` | → `settings-provider-auth-corrupt-authfile.spec.ts.AGENTS.md` |

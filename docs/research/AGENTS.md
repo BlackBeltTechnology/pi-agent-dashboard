@@ -15,6 +15,7 @@ Research dossiers + explore-only spikes. One row per file. Per-file detail in `<
 | `browser-provider-registry.md` | Explore-only. Verdict: named-browsers registry, NOT Chrome extension;… → see `browser-provider-registry.md.AGENTS.md` |
 | `browser-relay-playwright-extension.md` | Explore-only. Verdict: reuse MS Playwright Extension… → see `browser-relay-playwright-extension.md.AGENTS.md` |
 | `cactus-whistle-hungarian.md` | → see `cactus-whistle-hungarian.md.AGENTS.md` |
+| `cli-anything-adaptation.md` | Explore-only, no impl. CLI-Anything (HKUDS) → pi-dashboard: preview trajectory, video doctor, app-wrap skill, capability preflight → see `cli-anything-adaptation.md.AGENTS.md` |
 | `clm-system-one.md` | CLM as System One backend. Wire `/v1/systemone`, `http` kind. → see `clm-system-one.md.AGENTS.md` |
 | `containerized-spawn.md` | No impl. Container spawn (docker/podman) for pi: A whole-pi-in-container vs B tool delegation… → see `containerized-spawn.md.AGENTS.md` |
 | `context-injection-ab-test.md` | A/B non-inferiority experiment: pi context injections. Harness `scripts/ab-context/`. → see `context-injection-ab-test.md.AGENTS.md` |

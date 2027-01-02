@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux installs on the landing page</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#f4f5f7;color:#16181d}
+header{padding:16px 20px;background:#fff;border-bottom:1px solid #d5d8de}
+h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px}fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;align-items:center}
+legend{float:left;margin-right:8px;font-weight:600}button{font:inherit;min-height:36px;padding:4px 12px;border:1px solid #9aa1ad;border-radius:6px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+#stage{padding:16px;overflow:auto;text-align:center}iframe{border:1px solid #9aa1ad;background:#000;height:calc(100vh - 190px);min-height:560px;width:100%}
+</style></head><body>
+<header><h1>Linux installs on the landing page</h1>
+<p>Built from the real page's markup and styles. Version 0.14.0 and file sizes are examples. The RPM parts stay hidden until a release contains signed RPMs.</p>
+<div class="bar">
+<fieldset data-k="v"><legend>Design</legend><button value="today">Today</button><button value="linux-norpm">Linux tab, before signed RPMs</button><button value="linux">Linux tab, with RPM</button></fieldset>
+<fieldset data-k="w"><legend>Width</legend><button value="100%">Desktop</button><button value="375px">Phone</button></fieldset>
+<fieldset data-k="t"><legend>Theme</legend><button value="dark">Dark</button><button value="light">Light</button></fieldset>
+</div></header><div id="stage"><iframe title="Preview"></iframe></div>
+<script>
+const s={v:'linux',w:'100%',t:'dark',...Object.fromEntries(new URLSearchParams(location.hash.slice(1)))};const f=document.querySelector('iframe');
+function draw(){document.querySelectorAll('[data-k] button').forEach(b=>b.setAttribute('aria-pressed',String(s[b.parentElement.dataset.k]===b.value)));f.style.width=s.w;f.src=s.v==='today'?'today.html?theme='+s.t:'linux-tab.html?theme='+s.t+'&tab=linux'+(s.v==='linux-norpm'?'&rpm=0':'')+'#install'}
+document.querySelectorAll('[data-k] button').forEach(b=>b.onclick=()=>{s[b.parentElement.dataset.k]=b.value;draw()});draw();
+</script></body></html>

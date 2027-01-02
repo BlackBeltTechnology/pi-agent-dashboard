@@ -9,6 +9,7 @@
  * call here is idempotent.
  */
 import { setLinkBlockedNoticeText } from "@blackbelt-technology/dashboard-plugin-runtime";
+import { registerWorkerUrlPolicy } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { detectInitialLanguage, t as i18nT, loadCatalog } from "../i18n/i18n.js";
 import { isDashboardBootBlocked } from "../live-preview/frame-guard.js";
 import { installTrustedTypes, startViolationReporter, trustedWorkerUrl } from "../security/trusted-types.js";
@@ -28,6 +29,7 @@ export async function bootClient(mount: () => void, win: Window = window): Promi
   // D6(b): a dashboard document framed by a live frame / cross-origin parent renders nothing.
   if (isDashboardBootBlocked(win)) return;
   installTrustedTypes();
+  registerWorkerUrlPolicy(trustedWorkerUrl);
   startViolationReporter();
   setLinkBlockedNoticeText(() => i18nT("nav.linkBlocked", undefined, "Link blocked: this address is not allowed to open."));
   registerServiceWorker();

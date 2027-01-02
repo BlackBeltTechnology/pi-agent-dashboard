@@ -34,8 +34,14 @@ export {
   ComposerContextGroupSlot,
   /** @deprecated Import `ComposerDockProcessGroupSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ComposerDockProcessGroupSlot,
+  /** @deprecated Import `ComposerKeyDispatch` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type ComposerKeyDispatch,
   /** @deprecated Import `ComposerPanelSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ComposerPanelSlot,
+  /** @deprecated Import `ComposerToolbarActionSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  ComposerToolbarActionSlot,
+  /** @deprecated Import `ComposerToolbarHost` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  type ComposerToolbarHost,
   /** @deprecated Import `ContentHeaderStickySlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   ContentHeaderStickySlot,
   /** @deprecated Import `ContentInlineFooterSlot` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
@@ -211,6 +217,8 @@ export {
   registerSessionEventReducer,
   /** @deprecated Import `registerToolRowFinalizer` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   registerToolRowFinalizer,
+  /** @deprecated Import `registerWorkerUrlPolicy` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
+  registerWorkerUrlPolicy,
   resolveAlias,
   /** @deprecated Import `resolveFolderMenuHomePages` from `@blackbelt-technology/dashboard-plugin-runtime/host` (tests: `/test-support`). Removed after one minor release. */
   resolveFolderMenuHomePages,

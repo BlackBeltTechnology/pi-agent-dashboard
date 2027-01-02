@@ -1,4 +1,4 @@
-import { ComposerPanelSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
+import { type ComposerKeyDispatch, ComposerPanelSlot, ComposerToolbarActionSlot } from "@blackbelt-technology/dashboard-plugin-runtime/host";
 import { LayerPortal } from "@blackbelt-technology/pi-dashboard-client-utils/LayerPortal";
 import { useMediaQuery } from "@blackbelt-technology/pi-dashboard-client-utils/useMediaQuery";
 import { parseBtwCommand } from "@blackbelt-technology/pi-dashboard-shared/btw.js";
@@ -26,6 +26,7 @@ import { ModelSelector } from "../settings/ModelSelector.js";
 import { RolePickNoticeCallout } from "../settings/RolePickNotice.js";
 import { DELIVERY_ITEM_CLASS, DeliveryChip, type DeliveryMode, DeliveryRadioItems, useMenuKeys } from "./ComposerDeliveryMenu.js";
 import type { BtwComposerProps } from "./useBtwSurface.js";
+import { toComposerKeyEvent, useComposerHost } from "./useComposerHost.js";
 
 /** Built-in pi commands available from the dashboard */
 const BUILTIN_COMMANDS: CommandInfo[] = [
@@ -260,6 +261,14 @@ interface Props {
   /** Extra chips rendered in the toolbar after the delivery chip (e.g. run location). */
   toolbarExtra?: ReactNode;
   /**
+   * Stable identity of this composer (session id, or `folder:<cwd>`). When set, the
+   * `composer-toolbar-action` slot renders; embedders with their own draft for the same
+   * session omit it. See change: add-dictation-plugin (D3a).
+   */
+  composerKey?: string;
+  /** In-flow region on top of the composer stack, handed to `composer-toolbar-action` claims. */
+  aboveComposer?: HTMLElement | null;
+  /**
    * Side thread (`/btw`) wiring (`useBtwSurface().composer`). When absent (folder home), `/btw…`
    * is refused locally. See change: add-btw-side-thread.
    */
@@ -360,7 +369,7 @@ function isBelowDeliveryFold(card: HTMLElement | null): boolean {
   return width > 0 && width < DELIVERY_FOLD_REM * (Number.isFinite(root) && root > 0 ? root : 16);
 }
 
-export function CommandInput({ commands: externalCommands, allowImageOnlySend = true, onSend, onListFiles, fileResults, disabled, sessionStatus, retrying, onAbort, onForceKill, onStopAfterTurn, pendingPrompt, onCancelPending, sessionId, draft, onDraftChange, invalid, history, images, onImagesChange, currentCwd, onViewLocal, onOpenInlineTerminal, sessionMessages, model, models, favorites, onToggleFavorite, thinkingLevel, onSelectModel, onSelectThinkingLevel, onRefreshModels, onOpenProviderSettings, modelRefreshErrors, currentTool, streamingText, contextUsage, commandsOrigin, sendLabel, modelTag, thinkingTag, unsetLabel, toolbarExtra, btw }: Props) {
+export function CommandInput({ commands: externalCommands, allowImageOnlySend = true, onSend, onListFiles, fileResults, disabled, sessionStatus, retrying, onAbort, onForceKill, onStopAfterTurn, pendingPrompt, onCancelPending, sessionId, draft, onDraftChange, invalid, history, images, onImagesChange, currentCwd, onViewLocal, onOpenInlineTerminal, sessionMessages, model, models, favorites, onToggleFavorite, thinkingLevel, onSelectModel, onSelectThinkingLevel, onRefreshModels, onOpenProviderSettings, modelRefreshErrors, currentTool, streamingText, contextUsage, commandsOrigin, sendLabel, modelTag, thinkingTag, unsetLabel, toolbarExtra, composerKey, aboveComposer, btw }: Props) {
   const { t } = useI18n();
   // One-shot `@role` pick for the model chip (resolves once; never follows later
   // role changes). See change: add-role-aware-model-refs.
@@ -374,6 +383,7 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   // reconciled status is terminal ("ended"): a force-killed session keeps `retryState`.
   // See change: fix-composer-liveness-on-reload (D6/D7).
   const isWorking = isComposerWorking(sessionStatus ?? "idle", retrying === true);
+  const pendingIdle = pendingPrompt === "sending" && !isWorking;
   // Merge server commands with built-in + dashboard-local commands, avoiding duplicates.
   const commands = useMemo(() => {
     const names = new Set(externalCommands.map((c) => c.name));
@@ -742,8 +752,8 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     }
   };
 
-  const handleSend = useCallback((delivery?: "steer" | "followUp") => {
-    const trimmed = text.trim();
+  const handleSend = useCallback((delivery?: "steer" | "followUp", source: string = text) => {
+    const trimmed = source.trim();
     if (!trimmed && !(allowImageOnlySend && pendingImages.length > 0)) return;
     // Dashboard-local `/view` interception. Parse the arg and dispatch to
     // `onViewLocal`; NEVER call `onSend`. Empty/malformed `/view` is a no-op
@@ -791,8 +801,31 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
     }
   }, [text, pendingImages, allowImageOnlySend, onSend, clearImages, currentCwd, onViewLocal, setText, btw, t]);
 
+  // Bounded draft handle for `composer-toolbar-action` claims, and their first look at each key.
+  // See change: add-dictation-plugin.
+  const keyDispatch = useRef<ComposerKeyDispatch | null>(null);
+  const composerHost = useComposerHost({
+    composerKey,
+    text,
+    inputRef,
+    setText: (next) => {
+      if (historyIndexRef.current !== null) setHistoryIndex(null);
+      setText(next);
+    },
+    submit: (current) => {
+      // Same gate as the send button: nothing goes out while an idle send is pending.
+      if (!disabled && !pendingIdle) handleSend(deliveryMode === "queue" ? "followUp" : "steer", current);
+    },
+  });
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (keyDispatch.current?.(toComposerKeyEvent(e))) {
+        // `stopPropagation`: a consumed Esc must not reach another Esc handler up the page.
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       // Return during an IME composition (isComposing / key code 229) never sends or picks;
       // the resulting input decides (D3). See change: mobile-enter-newline.
       const imeKey = noteKey(e);
@@ -996,7 +1029,6 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
   // --- Morphing action button (send → stop → force-stop) ---
   // One button whose glyph/behaviour derive from state, replacing the old
   // four-button cluster. See change: redesign-prompt-input.
-  const pendingIdle = pendingPrompt === "sending" && !isWorking;
   const canStop = !!(onAbort || onCancelPending);
   let actionButton: ReactNode;
   if (isWorking && stopState === "aborting" && onForceKill) {
@@ -1499,6 +1531,19 @@ export function CommandInput({ commands: externalCommands, allowImageOnlySend = 
           )}
 
           {rolePick.notice && <RolePickNoticeCallout notice={rolePick.notice} testId="role-pick-notice" />}
+
+          {/* Plugin controls (e.g. the dictation mic): never folded into ＋. */}
+          {composerKey !== undefined && (
+            <ComposerToolbarActionSlot
+              composerKey={composerKey}
+              sessionId={sessionId}
+              sessionStatus={sessionStatus}
+              draft={text}
+              host={composerHost}
+              aboveComposer={aboveComposer ?? null}
+              keyDispatch={keyDispatch}
+            />
+          )}
 
           {/* Action cluster: the toolbar's trailing end; mid-turn Send after Stop. */}
           {actionCluster}

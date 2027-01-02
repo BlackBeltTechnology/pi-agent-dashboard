@@ -31,6 +31,7 @@ import { useI18n } from "../../lib/i18n/i18n.js";
 import { isFolderPaneId } from "../../lib/layout/folder-pane-id.js";
 import { PopoverBoundaryProvider } from "../../lib/state/PopoverBoundaryContext.js";
 import { AgentSelect } from "../AgentSelect.js";
+import { AboveComposerRegion } from "../chat/AboveComposerRegion.js";
 import { CommandInput } from "../chat/CommandInput.js";
 import { ComposerDock } from "../chat/ComposerDock.js";
 import { LazyEditorPane } from "../editor-pane/LazyEditorPane.js";
@@ -126,6 +127,7 @@ export function DirectoryHomeView({
    * against the viewport. See change: fix-popover-pane-bounded-height.
    */
   const paneRef = useRef<HTMLDivElement>(null);
+  const [aboveComposer, setAboveComposer] = useState<HTMLElement | null>(null);
   const [draft, setDraft] = useState("");
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -279,6 +281,7 @@ export function DirectoryHomeView({
         </div>
 
         <AgentSelect cwd={cwd} onChange={setAgent} className="mx-3 mb-1 flex items-center gap-2 text-xs" />
+        <AboveComposerRegion ref={setAboveComposer} />
         {/* Dock with the YOLO footer only (no session, so no lanes), directly above the composer.
             See change: add-composer-dock (task 8.2). */}
         <ComposerDock session={undefined} cwd={cwd} openLane={null} onOpenLaneChange={NOOP_OPEN_LANE} />
@@ -308,6 +311,8 @@ export function DirectoryHomeView({
           }
           onSelectThinkingLevel={setThinkingPick}
           toolbarExtra={runLocationChip}
+          composerKey={`folder:${cwd}`}
+          aboveComposer={aboveComposer}
         />
       </div>
     </PopoverBoundaryProvider>

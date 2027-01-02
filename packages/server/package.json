@@ -35,6 +35,7 @@
       "context-mode-settings-plugin",
       "skill-search-settings-plugin",
       "grammar-plugin",
+      "dictation-plugin",
       "blackhole-plugin",
       "web-access-plugin",
       "gmail-plugin",

@@ -4,4 +4,4 @@ blocked_by:
   - change: add-voice-wall-plugin
     reason: "build-time dependency: copilot extension imports the wall ./emit subpath (proposal: land it first)"
   - change: add-dictation-plugin
-    reason: "owns the `composer-toolbar-action` slot spec and supersedes dictation here; trim the dictation parts before implementing."
+    reason: "owns dictation and the `composer-toolbar-action` slot, both removed from this change. Land it first."

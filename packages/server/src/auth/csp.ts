@@ -26,8 +26,9 @@
  * directive to the baseline header; differing modes set the OTHER header kind
  * with the directive alone (never comma-joined). See change: harden-client-sinks (D7), enforce-trusted-types-default (D3).
  *
- * Strict policy (S3b): identical to the baseline except `script-src 'self' 'nonce-<n>'` (no
- * `'unsafe-inline'`/`'unsafe-eval'`). `report` mode emits baseline + strict as two Report-Only headers;
+ * Strict policy (S3b): identical to the baseline except `script-src 'self' 'wasm-unsafe-eval' 'nonce-<n>'` (no
+ * `'unsafe-inline'`/`'unsafe-eval'`) and `'wasm-unsafe-eval'`, which allows compiling WebAssembly but
+ * no JavaScript `eval` (on-device speech recognition; change: add-dictation-plugin, D10). `report` mode emits baseline + strict as two Report-Only headers;
  * `enforce` emits strict enforcing only. Each carries `report-uri` for its own label (the TT-only
  * header: `trusted-types`); never `report-to` / `Reporting-Endpoints` (Chromium and Firefox never deliver
  * those on plain http, and `report-to` suppresses `report-uri`). The nonce is minted per HTML response by
@@ -85,9 +86,9 @@ export function buildCsp(previewFrames: readonly string[] = []): string {
   return directives("script-src 'self' 'unsafe-inline' 'unsafe-eval'", previewFrames);
 }
 
-/** The `strict` policy: `script-src 'self'` plus the response nonce when there is one (HTML only). */
+/** The `strict` policy: `script-src 'self' 'wasm-unsafe-eval'` plus the response nonce when there is one (HTML only). */
 export function buildStrictCsp(nonce?: string, previewFrames: readonly string[] = []): string {
-  return directives(nonce ? `script-src 'self' 'nonce-${nonce}'` : "script-src 'self'", previewFrames);
+  return directives(`script-src 'self' 'wasm-unsafe-eval'${nonce ? ` 'nonce-${nonce}'` : ""}`, previewFrames);
 }
 
 /**

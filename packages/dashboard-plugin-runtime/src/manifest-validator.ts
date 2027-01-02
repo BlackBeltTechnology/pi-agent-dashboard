@@ -569,6 +569,11 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     }
   }
 
+  // composer-toolbar-action: an icon-only control needs a name. See change: add-dictation-plugin.
+  if (slotId === "composer-toolbar-action" && (typeof c.ariaLabel !== "string" || !c.ariaLabel.trim())) {
+    throw new ManifestValidationError(pluginId, `claims[${index}] slot "composer-toolbar-action" requires a non-empty "ariaLabel"`);
+  }
+
   // shell-headless / app-bar-status: always mounted, never gated. A predicate or
   // shouldRender is never invoked there, so reject it instead of silently
   // ignoring it. See changes: fix-empty-status-subcard, add-app-bar-status-slot.
@@ -709,6 +714,7 @@ function validateClaim(claim: unknown, pluginId: string, index: number, ownCateg
     ...(slotId === "editor-pane-tab" && typeof c.labelComponent === "string"
       ? { labelComponent: c.labelComponent }
       : {}),
+    ...(slotId === "composer-toolbar-action" && typeof c.ariaLabel === "string" ? { ariaLabel: c.ariaLabel } : {}),
     ...(fileHandler ?? {}),
     ...(typeof c.path === "string" ? { path: c.path } : {}),
     ...(typeof c.sessionParam === "string" ? { sessionParam: c.sessionParam } : {}),

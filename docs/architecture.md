@@ -1378,7 +1378,32 @@ flowchart LR
 - `resource-page-section` — section above resource grid on Folder + Global Skills/Agents/Extensions/Prompts/Themes pages. Multiplicity `many`, react-only. Props `ResourcePageSectionProps` (`resourceType`, `scope: "folder"|"global"`, `cwd?`, `pluginContext`). Claim `resourceType` filter. First claimant: `skill-atlas`. See change: add-skill-atlas-screen; [`skill-atlas.md`](skill-atlas.md).
 - `shell-headless` — always-mounted zero-UI host for plugin-wide hooks (e.g. message subscriptions). Multiplicity `many`, react-only. Props `Record<string, never>`; predicate input `never`. Claim renders `null`. Consumer `ShellHeadlessSlot()` (`packages/dashboard-plugin-runtime/src/slot-consumers.tsx`): calls `useSlotClaimsVersion()`, renders each claim via `renderClaim` (SlotErrorBoundary + Suspense + CurrentPluginLayer). No wrapper element. No intents rendered. Mounted once in `packages/client/src/App.tsx` inside `apiProvider` body (inside `PluginContextProvider`), every layout branch (desktop, mobile, focus), independent of selection/session count. Runtime enable/disable mounts/unmounts claim. `manifest-validator.ts` REJECTS `predicate`/`shouldRender` on `shell-headless` claim (error names plugin + slot). See change: fix-empty-status-subcard.
 - `app-bar-status` — machine-wide plugin status chips in sidebar app bar row 1, right group before notification bell. Multiplicity `many`, react-only. Props `{ pluginContext }`; no session prop. Predicate input `never`; `manifest-validator.ts` REJECTS `predicate`/`shouldRender` (same rule as `shell-headless`). Claim renders runtime `AppBarChip` or `null`. Consumer `AppBarStatusSlot()` (`slot-consumers.tsx`) renders registry claims only, plain fragment — no DOM when every claim returns `null`. Mounted once: `App.tsx` memoizes `<AppBarStatusSlot />` as `APP_BAR_STATUS` → `SidebarSessionList` → `SessionList` prop `appBarStatus`; Settings `SessionCardsPreview` passes none. Collapsed desktop sidebar and embed mode show no chips. Runtime `AppBarChip` public export; `PLUGIN_HOST_API_VERSION` 3.5.0. First claimants: browser `BrowserRelayBadge`, OBS `ObsAppBarChip`. `session-card-badge` only per-session state; in-repo claims reviewed in `SESSION_CARD_BADGE_REVIEW` (`packages/client/src/test-support/session-card-badge-review.ts`). See change: add-app-bar-status-slot.
+- `composer-toolbar-action` — control in composer toolbar row, directly before send/stop cluster, never folded into `＋`. Multiplicity `many`, react-only. Props `{ composerKey, sessionId?, sessionStatus?, draft, composer, aboveComposer, pluginContext }`: `composerKey` = session id or `folder:<cwd>`; `composer` = bounded `ComposerToolbarHandle` (`insertAtCursor`, `snapshot`, `restore`, `submit`, `onKey`); `aboveComposer` = in-flow region on top of composer stack (`AboveComposerRegion`) to portal related content into. Claim `ariaLabel` required; manifest validator rejects empty. Renders in session + folder composers, not plugin-embedded chats. Host API `3.6.0`. First claimant: dictation `MicControl`. See change: add-dictation-plugin.
 - `tool-renderer` — React component for a specific `tool_call` by `toolName` (replaces today's hardcoded `tool-renderers/registry.ts`).
+
+**Dictation plugin (`packages/dictation-plugin/`) — durable decisions (change: add-dictation-plugin):**
+
+```mermaid
+flowchart LR
+  subgraph Client
+    SRC[AudioSource] --> REC[Recorder + buffer]
+    REC --> ENG[Engine client]
+    ENG --> UI[Live text]
+    REC -->|stop| INS[insertAtCursor]
+  end
+  subgraph Server
+    API[prepare / status / assets] --> ES[Engine server half]
+    ES --> CRED[ctx.credentials]
+    ES --> FILES[model files in dataDir]
+  end
+  ENG -->|prepare ticket| API
+  ES -->|short-lived key| SX[cloud provider]
+  ENG <-->|audio / text| SX
+```
+
+- **D1 — client talks to engine; server only prepares.** Browser owns microphone, buffer, engine session. Audio never passes dashboard server. Server mints short-lived single-use keys (Soniox: 60 s, 660 s session cap) and downloads/verifies/serves on-device model files from `dataDir/assets`. See [`dictation.md`](dictation.md).
+- **D2 — one contract, two halves.** `packages/dictation-plugin/src/shared/contract.ts`: `EngineDescriptor` (shared plain data), `EngineClient`, `EngineServer`. Client list `src/client/engines/index.ts` and server list `src/server/engines/index.ts` must match; `registry.test.tsx` fails naming any imbalance. Host never branches on engine id; ticket opaque JSON; `prepare()` is a function so reconnect mints a fresh ticket; on-device engine never calls it. Adding engine = descriptor + client half + conformance harness + server half + one line in each list. Runtime `trustedWorkerUrl(url)` (host API 3.6.0) maps build-emitted `/assets/…` worker script URLs through client Trusted Types policy `pi-worker-url`; plugin cannot reach policy directly.
+- **D5 — fallback never widens where audio goes.** No automatic switch by default; user chooses optional fallback. Switch from on-device to cloud always asks first, every time; cloud to on-device may be automatic and is shown. Only ready fallback used. Recording stays in memory while question open; "no" leaves same choices as no fallback.
 
 Descriptor-only slots (existing in `extension-ui-system`): `management-modal`, `footer-segment`, `agent-metric`, `breadcrumb`, `gate`, `toast`, `rjsf-form`.
 
@@ -10824,7 +10849,7 @@ flowchart LR
 - File: `packages/client/src/lib/security/trusted-types.ts`. Registered before first render (`lib/boot/client-boot.ts` `bootClient`).
 - `pi-sanitized-html`: profiles from `packages/shared/src/sanitize-profiles.ts` (same configs as server sanitizers).
 - No mermaid parse policy. MermaidBlock colorize runs on sanitized DOM: DOMPurify `RETURN_DOM` (mermaid profile) → tint → XML serialize. No string parse of unsanitized output. Final `sanitizeMermaidSvg` + `pi-sanitized-html` still run before injection.
-- `pi-worker-url`: `/sw.js`, `/assets/<file>.m?js`.
+- `pi-worker-url`: `/sw.js`, `/assets/<file>.m?js`. Runtime `trustedWorkerUrl(url)` (host API `3.6.0`) calls this policy; client registers policy at boot (`registerWorkerUrlPolicy`). Dictation tinyasr worker uses it. See change: add-dictation-plugin.
 - `default`: mode-aware.
   - report: pass-through + count.
   - enforce: sanitize, `createScript` → null, script-URL allowlist.
@@ -10888,7 +10913,7 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 | `off` | no baseline or strict header |
 | any, Vite `--dev` (per proxied response) | baseline only (legacy `script-src`), enforcing under `enforce`. No strict header. No report destination. Dev never feeds strict counter. |
 
-- Strict = baseline with `script-src 'self' 'nonce-<n>'`. No `'unsafe-inline'`, no `'unsafe-eval'`. Enforced only under explicit `enforce`.
+- Strict = baseline with `script-src 'self' 'wasm-unsafe-eval' 'nonce-<n>'`. `'wasm-unsafe-eval'` allows WebAssembly compilation only (dictation tinyasr; See change: add-dictation-plugin). No `'unsafe-inline'`, no `'unsafe-eval'`. Enforced only under explicit `enforce`.
 - Every emitted policy carries `report-uri /__pi/csp-report/<label>` ONLY.
 - No `report-to` directive. No `Reporting-Endpoints` header. `cspReportEndpointName` removed from `csp-report-paths.ts`.
 - Live preview same (`buildLiveCsp`): `report-uri /live/<id>/~c/<token>/__pi/csp-report` only.
@@ -10946,9 +10971,9 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Passkey pages (`auth/passkey/passkey-pages.ts`): no inline script. Static same-origin assets `/auth/passkey/*.js|css`. Per-request data in non-executable `<script type="application/json" id="pk-data">` island. No nonce needed.
 - Plugin bundles load via same-origin `import()` → covered by `'self'`. `blob:` / `data:` stay forbidden.
 - pdf.js 6 (`pdfjs-dist` `legacy/` build): no string evaluation (`eval` / `new Function`).
-- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Under `PI_DASHBOARD_CSP=enforce` strict policy refuses WebAssembly → pdf.js falls back to JavaScript decoders itself.
+- Image decoders (JBIG2, CCITT, JPEG 2000) = WebAssembly. Strict policy allows WebAssembly (`'wasm-unsafe-eval'`) → pdf.js uses WebAssembly image decoders in both `report` and `enforce`.
 - Decoder files + CJK character maps under `/assets/pdfjs-<version>/` (`wasm/`, `cmaps/`). Emitted by `packages/client/pdfjs-assets-plugin.ts`. Fetched only when document needs one.
-- Opened scan logs one strict `script-src` violation (`wasm-eval`) from pdf.js worker path. Chromium + Firefox, both `report` and `enforce`. Safari logs none.
+- Strict policy → no `wasm-eval` violation from pdf.js worker. Policy without `'wasm-unsafe-eval'` (e.g. added by reverse proxy) → pdf.js falls back to JavaScript decoders itself and logs `script-src` `wasm-eval` violations.
 - See change: upgrade-pdfjs-6.
 
 ### Report sink
@@ -10991,7 +11016,7 @@ Two policies, one sink, persisted counter. Default mode stays `report`; nothing 
 - Follow-up `enforce-strict-csp-default` owns soak + default flip. Exit gate: ≥ 14 d window, zero strict `script-src*` violations, `dropped == 0`, ≥ 1 release shipped, enforce-lane E2E green. Inspect directive / document breakdown before flip.
 - E2E lanes: see `docs/faq.md` § "CSP enforce + OAuth real-gate E2E lanes".
 
-See change: harden-cors-and-csp-reporting (D8, D9, D10), fix-csp-report-delivery.
+See change: harden-cors-and-csp-reporting (D8, D9, D10), fix-csp-report-delivery, add-dictation-plugin.
 
 ## Home frame + bridge protocol v1
 

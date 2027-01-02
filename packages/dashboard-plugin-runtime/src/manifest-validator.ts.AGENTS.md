@@ -26,3 +26,5 @@ Validates `requires.piExtensionVersions` (object name→range; empty name / non-
 `searchEntries` normalised by `normalizeSearchEntries` (drop-don't-throw, warns name plugin): <=50 entries, label 1-80, <=10 keywords of 1-40, `configKey` `[A-Za-z0-9_.-]{1,100}`; plugin always loads. See change: settings-hotfix.
 
 `app-bar-status` joins `shell-headless` in the no-gate rule. See change: add-app-bar-status-slot.
+
+`composer-toolbar-action` claim needs non-empty `ariaLabel`. See change: add-dictation-plugin.

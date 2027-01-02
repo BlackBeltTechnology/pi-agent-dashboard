@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Linux tab</title>
+<style>
+/* ============================================================
+   TOKENS — lifted verbatim from packages/client/src/index.css
+   so the landing page and the product are the same object.
+   ============================================================ */
+:root{
+  --bg-primary:#0a0a0a;
+  --bg-secondary:#141414;
+  --bg-tertiary:#1e1e1e;
+
+  --text-primary:#e5e5e5;    /* 15.9:1 */
+  --text-secondary:#b0b0b0;  /*  9.07:1 */
+  --text-tertiary:#808080;   /*  4.98:1 — dark only */
+
+  --accent:#3b82f6;          /* borders / focus ring, 3:1 non-text */
+  --accent-solid:#2563eb;    /* fill behind white text, 5.17:1 */
+  --accent-text:#60a5fa;     /* accent TEXT on bg-primary, 7.79:1 */
+
+  --status-idle:#22c55e;
+  --status-working:#eab308;
+  --status-needs-you:#a855f7;
+  --attn-fg:#c99bf5;
+
+  /* Semantic alias for small UI labels. ui-contract.md: --text-tertiary is
+     DARK-ONLY (light is #777 = 4.48:1, under the 4.5:1 floor). Anything that
+     must survive BOTH themes resolves to --text-secondary in light. */
+  --label:var(--text-tertiary);
+
+  --border:#2a2a2a;
+  --elevation-rim:rgba(255,255,255,.10);
+  --shadow-card:rgba(0,0,0,.55);
+  --code-border:var(--border);
+
+  --sans:'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Menlo,Monaco,'Cascadia Code',Consolas,monospace;
+
+  --gut:clamp(20px,5vw,72px);
+  --maxw:1280px;
+}
+
+/* ============================================================
+   LIGHT — [data-theme="light"], values lifted from the same file.
+   ============================================================ */
+[data-theme="light"]{
+  --bg-primary:#ffffff;
+  --bg-secondary:#fafafa;
+  --bg-tertiary:#f0f0f0;
+
+  --text-primary:#1a1a1a;    /* 16.1:1 */
+  --text-secondary:#444444;  /*  9.74:1 */
+  --text-tertiary:#777777;   /*  4.48:1 — decorative only in light */
+  --label:var(--text-secondary);
+
+  --accent:#2563eb;          /* 3:1 non-text */
+  --accent-solid:#2563eb;    /* white text on it, 5.17:1 */
+  --accent-text:#1d4ed8;     /* accent TEXT on white, 6.70:1 */
+
+  /* Status dots are meaningful non-text (WCAG 1.4.11, 3:1 floor). The dark
+     ramp fails on white (#22c55e = 2.28:1), so light gets its own ramp. */
+  --status-idle:#15803d;     /* 4.54:1 */
+  --status-working:#a16207;  /* 4.630:1 */
+  --status-needs-you:#7e22ce;/* 6.94:1 */
+  --attn-fg:#6b21a8;
+
+  --border:#e0e0e0;
+  --elevation-rim:rgba(255,255,255,.9);
+  --shadow-card:rgba(0,0,0,.08);
+  --code-border:#cccccc;
+}
+html{color-scheme:dark}
+:root{--glass-tint:74%}          /* see .glass — measured, not eyeballed */
+[data-theme="light"]{--glass-tint:70%}
+html[data-theme="light"]{color-scheme:light}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg-primary);color:var(--text-primary);
+  font-family:var(--sans);font-size:16px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut)}
+
+/* ---------------- 3D field (see field.js) ----------------
+   Fixed, full-viewport, behind every band of the page and never interactive.
+   It shows through the transparent bands (hero, closing CTA) and is covered by
+   the opaque ones (spec strip, feature grid) — that alternation is deliberate:
+   the depth returns at the two moments the page is making a claim, and gets out
+   of the way while it is presenting evidence. Content is raised above it with
+   one rule rather than a z-index on each section. */
+#field,#life{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none}
+/* :not(header) matters: this rule sits AFTER the header rule, so without the
+   exclusion it overwrote position:sticky with position:relative and the header
+   scrolled away. A blanket stacking rule must skip anything already positioned. */
+body > *:not(#field):not(#life):not(header){position:relative;z-index:1}
+
+/* --- mono UI type: the entire "this is for developers" signal ---------- */
+.mono,nav a,.btn,.eyebrow,.chip,.stat-k,.foot a{
+  font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+}
+.eyebrow{color:var(--accent-text);display:flex;align-items:center;gap:8px;margin:0 0 18px}
+.eyebrow::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent-text)}
+
+/* ---------------- nav ---------------- */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg-primary) 86%,transparent);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.nav{display:flex;align-items:center;gap:32px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:17px;letter-spacing:-.01em;
+  white-space:nowrap;margin-right:auto}
+/* The real app icon, taken from site/public/app-icon.png (the live site's Nav).
+   No shadow-pi-glow: the site's glow is the AI-slop tell this page avoids. */
+.logo{width:24px;height:24px;flex:none;border-radius:6px;display:block}
+nav{display:flex;gap:26px;margin-left:auto}
+nav a{color:var(--text-secondary);text-decoration:none}
+nav a:hover{color:var(--text-primary)}
+.nav .btn{margin-left:8px}
+/* .ic: a button whose label is preceded by a glyph. gap not margin, so the
+   icon never drifts when the label is hidden at narrow widths. */
+.btn.ic{display:inline-flex;align-items:center;gap:7px}
+.btn.ic svg{width:15px;height:15px;flex:none}
+@media(max-width:860px){
+  nav{display:none}
+  .nav{gap:10px}
+  .nav .btn{margin-left:0;padding:12px 14px;min-height:44px}
+}
+/* The header is a single row: brand, in-page links, theme toggle, Docs,
+   Discord, GitHub, Install. .tt is flex-shrink:0 -- it is overflow:hidden, so
+   if it were allowed to shrink it would silently CLIP its own segments -- which
+   means the row must shed OTHER things as it narrows. Order, least missed
+   first: the Discord/GitHub labels (always; both carry a recognised mark),
+   GitHub (<=1180, repeated in the footer), the Docs label (<=1080), the
+   in-page links (<=940), the Discord button (<=480, also in the footer), the
+   wordmark (<=420). Docs, the theme toggle and Install never leave.
+   Every step is measured by `shoot.mjs --audit` (no .nav overflow, .tt at its
+   intrinsic width). */
+.nav{gap:clamp(14px,2.4vw,32px)}
+nav{gap:clamp(14px,1.9vw,26px)}
+/* Discord and GitHub are icon-only at EVERY width: the wrap caps at 1280px, and
+   with three labelled buttons the row does not fit even there. Docs is the one
+   labelled button (it is the link a visitor cannot recognise from a glyph) and
+   sheds its label at 1120px like the others used to. */
+.btn.ic:not([aria-label]) .lbl{display:none}
+.btn.ic:not([aria-label]){padding-inline:12px}
+@media(max-width:1120px){.btn.ic .lbl{display:none}.btn.ic{padding-inline:12px}}
+@media(max-width:1240px){.nav a[href*="github.com"]{display:none}}  /* repeated in the footer */
+@media(max-width:480px){.nav a[href*="discord.gg"]{display:none}}
+@media(max-width:1060px){.nav nav{display:none}}  /* in-page links: the sections are one scroll away */
+@media(max-width:600px){.nav{gap:10px}}
+@media(max-width:420px){.brand{font-size:15px}}
+@media(max-width:420px){.wm{display:none}}  /* logo alone; the wordmark is the last thing that fits */
+
+/* ---------------- buttons ---------------- */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:6px;
+  text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+.btn-primary{background:var(--accent-solid);color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+.btn-ghost{border-color:var(--border);color:var(--text-primary);background:transparent}
+.btn-ghost:hover{border-color:var(--accent)}
+@media(max-width:860px){.btn{min-height:44px}}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------------- hero ---------------- */
+/* Single column on purpose. The hero art is a 1920x1200 capture of a dense
+   operator UI; in the old 1.05fr/.95fr split it rendered ~540px wide, where
+   the product's own type is ~37% scale and reads as texture rather than as an
+   interface. Full container width is the smallest size at which a session
+   card, a model id and a cost are legible. */
+.hero{display:block;padding:clamp(56px,9vw,116px) 0 clamp(48px,7vw,88px)}
+
+/* Hero top row: copy only. The previous two-column split existed to hold a
+   boxed WebGL panel beside the title; the field is now the PAGE background, so
+   the box is gone and the headline gets its natural measure back. The right
+   half of the frame is not empty — the fleet's accent card sits there, behind
+   the page rather than inside a rectangle pasted into the layout. */
+.heroTop{margin:0 0 clamp(36px,4.5vw,60px)}
+.hero .copy{max-width:58ch;margin:0}
+h1{font-size:clamp(38px,5.6vw,74px);font-weight:400;line-height:1.03;letter-spacing:-.03em;margin:0 0 26px}
+h1 em{font-style:normal;color:var(--accent-text)}
+.lede{color:var(--text-secondary);font-size:clamp(16px,1.3vw,18px);max-width:46ch;margin:0 0 32px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.cta code{font-family:var(--mono);font-size:12.5px;color:var(--label);
+  border:1px dashed var(--code-border);border-radius:6px;padding:10px 14px}
+
+
+/* ---------------- hero film (the REAL dashboard, rendered by HyperFrames) --- */
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot-working{background:var(--status-working);animation:pulse 1.4s ease-in-out infinite}
+.dot-idle{background:var(--status-idle)}
+.dot-needs{background:var(--status-needs-you)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* margin:0 because <figure> carries a UA default of 16px 40px, which inset the
+   film 40px from the copy above it and quietly broke the hero's left edge. */
+.film{position:relative;margin:0;border-radius:10px;overflow:hidden;background:var(--bg-secondary);
+  border:1px solid var(--border);
+  box-shadow:inset 0 1px 0 var(--elevation-rim),0 18px 40px var(--shadow-card)}
+/* 16:10 — the source aspect (1440x900 logical, captured at 2880x1800 and
+   rendered at 1920x1200). Declaring it reserves the box before metadata
+   loads, so swapping themes cannot jolt the page height. */
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/10}
+.film figcaption{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;
+  color:#e5e5e5;background:rgba(10,10,10,.72);backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.14);border-radius:5px;padding:6px 9px}
+
+/* ---------------- glass bands ----------------
+   The opaque bands (spec strip, download) stop being opaque: they sit on a
+   blurred, chromatically-split copy of the 3D field instead of hiding it.
+
+   Three layers, in this order, and the ORDER is the whole trick:
+
+     1. `background` — a translucent tint. Not decoration: it is the contrast
+        floor. Everything below is unpredictable moving imagery, so the text
+        can only be legible because this tint is doing the work. Measured, not
+        guessed (see the contrast probe in the commit).
+     2. `backdrop-filter: blur()` — the baseline every engine supports.
+     3. `backdrop-filter: url(#chroma)` — the same blur plus a per-channel
+        offset, applied ONLY where the browser accepts an SVG filter as a
+        backdrop filter (Chromium, Firefox). Safari parses filter functions
+        but not url() here, so it keeps step 2 and loses only the fringe.
+
+   Chromatic aberration is ±1.4px, which is roughly a lens defect and not an
+   effect: at the sizes this page sets type, it reads as depth on the blurred
+   slabs behind and is invisible on the flat tint. Pushed further it stops
+   looking like glass and starts looking like a broken display. */
+.glass{
+  /* Tint strength is per-theme and MEASURED, not chosen by eye. In dark the
+     field's slabs are LIGHTER than the page, so they eat the contrast of the
+     dim `.stat-k` labels; at 78% the worst run measured 4.27:1, under the 4.5
+     AA floor for small text. Light theme has the opposite problem and far more
+     headroom, so it can afford to show more of the field.
+
+     Raising the tint alone could NOT fix it: `--text-tertiary` measures 4.98:1
+     on the opaque background, so a label starts with 0.48 of margin and any
+     translucency spends it. Repeated sampling across random field frames put
+     the worst case at 4.4-4.6 — i.e. straddling the floor, which is a fail,
+     because "usually accessible" is not accessible. So the small labels get a
+     brighter colour ON GLASS ONLY (below); the tint stops being the only
+     lever and both layers keep their own margin. */
+  background:color-mix(in srgb, var(--bg-secondary) var(--glass-tint,86%), transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.15);
+  backdrop-filter:blur(18px) saturate(1.15);
+}
+@supports (backdrop-filter: url(#chroma)) {
+  .glass{backdrop-filter:url(#chroma)}
+}
+/* Cost control. A full-width backdrop blur is recomputed EVERY frame while the
+   field animates behind it, and this page already runs a WebGL scene on
+   machines that manage ~30fps. Small screens are the ones least able to pay,
+   and are also where the bands are tallest relative to the viewport, so they
+   get the tint alone — same colour, no per-frame filter. */
+/* Small dim type is the first casualty of a moving backdrop. On glass only,
+   the label steps up one rung (tertiary -> secondary); everything else keeps
+   its designed colour. */
+.glass .spec .stat-k,.glass .rel .when,.glass .foot-note{color:var(--text-secondary)}
+
+@media(max-width:720px){
+  .glass{background:var(--bg-secondary);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+/* Some people ask the OS for less of exactly this. Honour it. */
+@media(prefers-reduced-transparency:reduce){
+  .glass{background:var(--bg-secondary);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+
+/* ---------------- spec strip ---------------- */
+.strip{border-block:1px solid var(--border)}
+.strip .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;padding-block:0}
+.spec{padding:26px 0}
+.spec .stat-k{color:var(--label);display:block;margin-bottom:6px}
+.spec .v{font-size:clamp(20px,2vw,27px);letter-spacing:-.02em;font-weight:400}
+@media(max-width:860px){.strip .wrap{grid-template-columns:repeat(2,1fr);gap:0 24px}}
+
+/* ---------------- sections ---------------- */
+section{padding-block:clamp(60px,8vw,110px)}
+h2{font-size:clamp(28px,3.6vw,46px);font-weight:400;letter-spacing:-.025em;line-height:1.1;margin:0 0 20px}
+h2 em{font-style:normal;color:var(--accent-text)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px);align-items:center}
+@media(max-width:960px){.two{grid-template-columns:1fr}}
+.p{color:var(--text-secondary);max-width:52ch;margin:0 0 14px}
+
+/* session grid mock */
+.cards{display:grid;gap:10px}
+.card{background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:13px 15px;
+  box-shadow:inset 0 1px 0 var(--elevation-rim);display:flex;align-items:center;gap:11px}
+.card .nm{font-size:14px}
+.card .sub{font-family:var(--mono);font-size:11px;color:var(--label);margin-top:2px}
+.card .chip{margin-left:auto;color:var(--label);border:1px solid var(--border);
+  border-radius:4px;padding:3px 7px;font-size:10px}
+.card.attn{border-color:color-mix(in srgb,var(--status-needs-you) 45%,transparent)}
+.card.attn .chip{color:var(--attn-fg);border-color:color-mix(in srgb,var(--status-needs-you) 45%,transparent)}
+
+/* feature grid */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);
+  border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.cell{background:var(--bg-primary);padding:28px 26px 30px}
+@media (min-width:761px){.grid.g2{grid-template-columns:repeat(2,1fr)}}
+.why{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:7px;font-size:14px;color:var(--text-secondary)}
+.why li{display:flex;gap:10px}
+.why li::before{content:"";flex:none;width:5px;height:5px;margin-top:9px;border-radius:50%;background:var(--accent-text)}
+.cell h3{font-size:17px;font-weight:500;margin:0 0 8px;letter-spacing:-.01em}
+.cell p{color:var(--text-secondary);font-size:14.5px;margin:0}
+.cell .stat-k{color:var(--label);display:block;margin-bottom:14px}
+
+/* Feature glyphs.
+   Each one is a SCHEMATIC OF THE SURFACE IT LABELS — a two-pane editor, a
+   branch graph, a parent/child flow tree, a trigger firing a session, four
+   providers converging on one proxy, a phone showing a pairing code. Drawn
+   rather than pulled from an icon pack: a generic pencil/branch/clock set is
+   the default-average look this design brief rules out, and none of those
+   glyphs would say anything specific about this product.
+   Stroke inherits from .ico so the whole figure re-colours per theme; exactly
+   one element per glyph carries the accent, which is the same discipline the
+   product UI uses (colour as data, not decoration). */
+.ico{display:block;color:var(--label);margin:0 auto 18px;transition:color .25s ease}
+.ico *{vector-effect:non-scaling-stroke}
+.ico .a{stroke:var(--accent-text)}
+.ico .af{fill:var(--accent-text);stroke:none}
+
+/* Liveness on contact: the glyph takes the accent and the cell lifts off the
+   grid. Colour only, no transform on the card itself -- the cells share 1px
+   gutters, so moving one would tear the grid lines it shares with neighbours. */
+.cell{transition:background .25s ease}
+.cell:hover{background:var(--bg-secondary)}
+.cell:hover .ico{color:var(--accent-text)}
+
+/* ---------------- scroll reveal (two-way, never a retrace) ----------------
+   A block animates IN as it arrives and animates OUT as it leaves. The old
+   objection to that -- exit is entry played backwards, i.e. ping-pong -- is
+   answered by --rv, the offset the block rests at while hidden. It is signed
+   by WHICH EDGE the block is leaving through: enter from below at +34px, exit
+   through the top at -34px. The block therefore keeps travelling in the
+   direction you are scrolling and never reverses through its own path.
+
+   Only opacity and transform animate: both are compositor-only, so this costs
+   the 3D field behind it no frame budget.
+
+   The hidden state is applied BY JS (the .reveal class is added at runtime),
+   never in static CSS. That matters because the prefers-reduced-motion rule
+   further down kills every transition: a static opacity:0 plus a dead
+   transition would leave the whole page permanently blank. Same protection if
+   JS fails or IntersectionObserver is missing -- no class, no hidden state,
+   content present from first paint exactly as before. */
+.reveal{opacity:0;transform:translateY(var(--rv,34px)) scale(.985);
+  transition:opacity .5s ease, transform .72s cubic-bezier(.22,.61,.36,1)}
+.reveal.in{opacity:1;transform:none}
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+
+/* ---------------- download + install ----------------
+   Adapted from the live site (site/src/components/DownloadSection.astro and
+   GetStartedSection.astro + InstallTabs.tsx). What changed in the port, and
+   why — the two pages are the same product, so the block keeps its INFORMATION
+   (release line, per-platform assets with sizes, three install routes, the
+   first-run unblocking notes) and drops the styling that contradicts this
+   page's rules:
+     - gradient buttons + shadow-pi-glow  → one flat --accent-solid fill. A glow
+       is the AI-slop tell this mockup's whole palette is built to avoid.
+     - backdrop-blur translucent cards    → flat --bg-secondary and a 1px border,
+       the same card the rest of the page uses.
+     - `data-reveal` fade/rise on scroll  → NOTHING. See the note below.
+     - <details> "other downloads"        → every asset listed. A disclosure that
+       opens and closes is a block appearing and disappearing, which is exactly
+       what this page is not doing.
+
+   NO REVEAL ANIMATION. The site fades and lifts each block in as it crosses the
+   viewport; that is deliberately not carried over. Two reasons: the background
+   field already supplies all the motion this page needs, and a block that
+   animates in also animates OUT on the way back up — the same retrace that was
+   just removed from the field's scroll physics. Content is present from first
+   paint, and scrolling only moves the page. */
+.band{border-block:1px solid var(--border)}
+.head{max-width:56ch;margin:0 0 40px}
+
+/* Release line: version, date, and where to read more. */
+.rel{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px;
+  padding-bottom:24px;margin-bottom:32px;border-bottom:1px solid var(--border)}
+.tag{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);
+  border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:999px;padding:5px 11px}
+.rel .ver{font-size:clamp(20px,2vw,26px);letter-spacing:-.02em}
+.rel .when{font-family:var(--mono);font-size:11px;color:var(--label)}
+.rel .links{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
+.rel .links a{font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--text-secondary);text-decoration:none}
+.rel .links a:hover{color:var(--text-primary)}
+@media(max-width:620px){.rel .links{margin-left:0;width:100%}}
+
+/* Platform cards reuse the feature grid: same 1px hairline lattice, so the
+   download block reads as part of the page rather than a widget dropped in. */
+.plat{display:flex;align-items:center;gap:11px;margin:0 0 18px}
+.plat svg{color:var(--label);flex:none}
+.plat .nm{font-size:16px}
+.dl{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:11px 14px;border-radius:6px;text-decoration:none;margin-bottom:8px;
+  font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;
+  border:1px solid transparent;transition:background .15s,border-color .15s}
+.dl-1{background:var(--accent-solid);color:#fff}
+.dl-1:hover{background:#1d4ed8}
+.dl-2{border-color:var(--border);color:var(--text-primary)}
+.dl-2:hover{border-color:var(--accent)}
+.dl .sz{opacity:.75;letter-spacing:.04em}
+/* Secondary assets: a plain list, always visible. */
+.alt{list-style:none;margin:14px 0 0;padding:0}
+.alt a{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
+  border-top:1px solid var(--border);text-decoration:none;
+  font-family:var(--mono);font-size:11px;color:var(--label)}
+.alt a:hover{color:var(--text-primary)}
+.foot-note{margin:26px 0 0;font-size:13px;color:var(--label);text-align:center}
+.foot-note a{color:var(--accent-text)}
+
+/* Install tabs. Switching is an instant swap — no cross-fade, no height
+   animation; the panel is sized by its content and the page does not reflow
+   under the pointer. */
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.tab{background:transparent;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+  padding:13px 18px;cursor:pointer;color:var(--text-secondary);
+  font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.tab:hover{color:var(--text-primary)}
+.tab[aria-selected="true"]{color:var(--text-primary);border-bottom-color:var(--accent)}
+/* The panel is OPAQUE while the section around it is not: the fleet keeps
+   drifting past the heading and around the card, but a code block a reader is
+   about to copy never has slabs sliding under it. */
+.panel{border:1px solid var(--border);border-top:0;border-radius:0 0 8px 8px;padding:22px;
+  background:var(--bg-secondary)}
+.panel .sub{color:var(--text-secondary);font-size:14px;margin:0 0 16px}
+.codebox{position:relative}
+.codebox pre{margin:0;overflow-x:auto;padding:16px 90px 16px 16px;border-radius:6px;
+  background:var(--bg-primary);border:1px solid var(--code-border);
+  font-family:var(--mono);font-size:12.5px;line-height:1.7;color:var(--text-secondary)}
+/* NAMED copy-btn, not .copy: the hero block is already .copy, and a bare
+   .copy rule here made the headline absolutely positioned, mono and
+   uppercase, floating over the film. A generic class name in a single-file
+   page is a collision waiting to happen. */
+.copy-btn{position:absolute;top:10px;right:10px;background:var(--bg-secondary);
+  border:1px solid var(--border);border-radius:5px;padding:5px 9px;cursor:pointer;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text-secondary)}
+.copy-btn:hover{border-color:var(--accent);color:var(--text-primary)}
+.panel .note{margin:14px 0 0;font-size:13px;color:var(--label)}
+/* First-run unblocking. Kept verbatim in substance from the live site: these
+   builds are unsigned, and a download page that omits the Gatekeeper /
+   SmartScreen step sends every first-time user to a dead end. */
+.unsigned{margin-top:16px;border:1px solid var(--border);border-radius:8px;
+  padding:16px;background:var(--bg-primary)}
+.unsigned h4{margin:0 0 10px;font-size:13px;font-weight:500}
+.unsigned p{margin:0 0 10px;font-size:12.5px;line-height:1.65;color:var(--label)}
+.unsigned p:last-child{margin-bottom:0}
+.unsigned b{color:var(--text-secondary);font-weight:500}
+.unsigned code{font-family:var(--mono);font-size:11.5px;color:var(--text-secondary)}
+.unsigned pre{margin:0 0 10px;padding:10px 12px;border-radius:5px;overflow-x:auto;
+  background:var(--bg-secondary);border:1px solid var(--code-border);
+  font-family:var(--mono);font-size:11.5px;color:var(--text-secondary)}
+
+/* Hero subhead entity link: same colour as the sentence, marked by a quiet
+   underline so the phrase reads as prose first and as a link second. */
+.lede a{color:inherit;text-decoration:underline;text-underline-offset:3px;
+  text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--text-secondary) 45%,transparent)}
+.lede a:hover{color:var(--text-primary);text-decoration-color:currentColor}
+
+/* ---------------- FAQ ----------------
+   Native <details>/<summary>: no JS, every answer in the DOM from first paint
+   (indexable, readable with script off). Tokens only, no colour literals --
+   site-seo-contract.test.ts E15 guards this block. */
+/* Opaque like .cell: the animated field must not run behind text people read. */
+.faq-list{max-width:80ch;background:var(--bg-primary);border:1px solid var(--border);border-radius:10px;
+  padding:0 clamp(16px,2vw,26px)}
+.faq-item + .faq-item{border-top:1px solid var(--border)}
+body > footer{background:var(--bg-primary)}
+.faq-item summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;
+  align-items:baseline;gap:18px;padding:18px 0;font-size:16px;color:var(--text-primary)}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";font-family:var(--mono);color:var(--label);flex:none}
+.faq-item[open] summary::after{content:"\2212"}
+.faq-item summary:hover{color:var(--accent-text)}
+.faq-item summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:2px}
+.faq-item p{margin:0 0 18px;color:var(--text-secondary);font-size:14.5px;line-height:1.7}
+.faq-item a{color:var(--accent-text)}
+.faq-item code{font-family:var(--mono);font-size:12.5px;color:var(--text-primary)}
+
+/* closing CTA */
+
+footer{border-top:1px solid var(--border);padding-block:30px}
+.foot{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.foot a{color:var(--label);text-decoration:none}
+.foot a:hover{color:var(--text-primary)}
+/* The note is a deliberately low-contrast micro-caption (--label, ~2:1), which
+   is fine for decorative text and NOT fine for something clickable. The one
+   link inside it is lifted and underlined, so the only interactive thing in the
+   caption is both visible and reachable. --text-secondary, not tertiary:
+   tertiary measures 4.48:1 in LIGHT theme (the token is marked "decorative
+   only" there for exactly this reason) and would fail the 4.5 floor. */
+.foot .note a{color:var(--text-secondary);text-decoration:underline;text-underline-offset:2px;
+  text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--text-secondary) 45%,transparent)}
+.foot .note a:hover{color:var(--text-primary);text-decoration-color:currentColor}
+.foot .note{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--label);
+  text-transform:none;letter-spacing:0}
+
+/* theme toggle */
+/* Three segments in one bordered box, divided by 1px rules rather than gaps:
+   a radiogroup should read as ONE control with a selected segment, not as
+   three buttons that happen to sit together. */
+.tt{display:inline-flex;align-items:center;flex-shrink:0;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.tt button{background:transparent;border:0;border-left:1px solid var(--border);
+  color:var(--text-tertiary);cursor:pointer;padding:8px 10px;display:inline-flex;line-height:0}
+.tt button:first-child{border-left:0}
+.tt button:hover{color:var(--text-primary)}
+.tt button[aria-checked="true"]{background:var(--bg-tertiary);color:var(--accent-text)}
+.tt svg{width:14px;height:14px}
+
+.filters{position:absolute;width:0;height:0;overflow:hidden}
+
+/* Google accounts: what each product is for (Google's OAuth homepage requirements). */
+.ga-lead{max-width:68ch;margin:0 0 28px;color:var(--text-secondary)}
+.ga-list{display:grid;grid-template-columns:repeat(2,1fr);gap:0 40px;margin:0 0 32px}
+.ga-list div{border-top:1px solid var(--border);padding:14px 0 18px}
+.ga-list dt{font-weight:500;color:var(--text-primary)}
+.ga-list dd{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:var(--text-secondary)}
+.ga-rules{max-width:72ch;margin:0 0 24px;padding-left:20px;color:var(--text-secondary);line-height:1.7}
+.ga-rules strong{color:var(--text-primary)}
+.ga-policy{max-width:72ch;margin:0 0 20px;font-size:14.5px;line-height:1.6;color:var(--text-secondary)}
+.ga-policy a{color:var(--accent-text)}
+@media(max-width:720px){.ga-list{grid-template-columns:1fr}}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style>/* proposed additions */
+.rpm-h{margin:18px 0 8px;font-size:13px;font-weight:500;color:var(--text-primary)}
+.sub + .rpm-h{margin-top:0}
+.codebox pre{scrollbar-width:thin}
+section{padding-top:48px!important;padding-bottom:48px!important}</style></head><body>
+<main>
+<section class="band glass" id="download" data-field="control">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow mono">Download</p>
+      <h2>Get the desktop app. <em>No terminal required.</em></h2>
+      <p class="p">Pre-built installers for macOS, Linux and Windows. Bundles Node.js and
+        sets up everything else, so there is nothing to install first. You only need an account or key for an AI service.</p>
+    </div>
+
+    <div class="rel">
+      <span class="tag"><span class="dot dot-idle"></span>Latest</span>
+      <span class="ver" data-rel-tag>v0.14.0</span>
+      <span class="when" data-rel-date>Released 26 Dec 2026</span>
+      <span class="links">
+        <a data-rel-notes href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/tag/v0.14.0">Release notes ↗</a>
+        <a href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases">All releases ↗</a>
+      </span>
+    </div>
+
+    <div class="grid">
+      <div class="cell">
+        <div class="plat">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.5c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.1 1.2 9.5.8 1.2 1.8 2.5 3 2.4 1.2-.1 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.6-3.8zM14.1 5.3c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.5 2.9-1.3z"/></svg>
+          <span class="nm">macOS</span>
+        </div>
+        <!-- Both architectures are promoted, as on the live site: asking a Mac
+             user to work out which chip they have is the classic download-page
+             failure, and "universal" builds double the bytes. -->
+        <a class="dl dl-1" data-asset="mac-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-arm64.dmg"><span>Apple Silicon · DMG</span><span class="sz">297.3 MB</span></a>
+        <a class="dl dl-2" data-asset="mac-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-x64.dmg"><span>Intel · DMG</span><span class="sz">311.4 MB</span></a>
+      </div>
+
+      <div class="cell">
+        <div class="plat">
+          <!-- Tux, drawn rather than borrowed: the site's one-path silhouette
+               loses the beak, the feet and the white belly at 22px and reads as
+               a ghost. Penguin needs four parts to be a penguin — body, white
+               front, beak, feet. The belly is a CONSTANT light, not the page
+               background: filling it with --bg-primary reads as a hole punched
+               through the bird in dark theme, where Tux's belly is meant to be
+               the brightest part. Beak and feet carry the only warm colour. -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6.3 21c-.6-1.2.1-2.4.5-3.4.4-1 .2-1.9.2-3.4 0-2.6.6-4.4 1.5-5.6V6.1a3.5 3.5 0 1 1 7 0v2.5c.9 1.2 1.5 3 1.5 5.6 0 1.5-.2 2.4.2 3.4.4 1 1.1 2.2.5 3.4Z" fill="currentColor"/>
+            <path d="M12 10.4c1.7 0 3 1.9 3 4.7 0 1.6-.3 3-.7 4a2.6 2.6 0 0 1-4.6 0c-.4-1-.7-2.4-.7-4 0-2.8 1.3-4.7 3-4.7Z" fill="#f3f4f6"/>
+            <circle cx="10.5" cy="6" r=".85" fill="#f3f4f6"/>
+            <circle cx="13.5" cy="6" r=".85" fill="#f3f4f6"/>
+            <path d="M12 6.7c.8 0 1.4.5 1.4 1s-.6 1-1.4 1-1.4-.5-1.4-1 .6-1 1.4-1Z" fill="#e0a63c"/>
+            <path d="M8.6 21c-.5 0-2.3.7-2.3 1.4 0 .4 1 .6 2.3.6s2.2-.3 2.2-.8-.8-1.2-2.2-1.2ZM15.4 21c1.4 0 2.3.7 2.3 1.4 0 .4-1 .6-2.3.6s-2.2-.3-2.2-.8.8-1.2 2.2-1.2Z" fill="#e0a63c"/>
+          </svg>
+          <span class="nm">Linux</span>
+        </div>
+        <a class="dl dl-1" data-asset="linux-appimage-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-x64.AppImage"><span>AppImage · x64</span><span class="sz">283.4 MB</span></a>
+        <ul class="alt">
+          <li><a data-asset="linux-appimage-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-arm64.AppImage"><span>AppImage (arm64)</span><span>281.2 MB</span></a></li>
+          <li><a data-asset="linux-deb-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/pi-dashboard_0.14.0_amd64.deb"><span>.deb (x64)</span><span>212.6 MB</span></a></li>
+          <li><a data-asset="linux-deb-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/pi-dashboard_0.14.0_arm64.deb"><span>.deb (arm64)</span><span>202.3 MB</span></a></li>
+          <li data-needs="rpm"><a data-asset="linux-rpm-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-x86_64.rpm"><span>.rpm (x64)</span><span>~205 MB</span></a></li>
+          <li data-needs="rpm"><a data-asset="linux-rpm-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-aarch64.rpm"><span>.rpm (arm64)</span><span>~194 MB</span></a></li>
+        </ul>
+      </div>
+
+      <div class="cell">
+        <div class="plat">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l8-1.1v8.1H3zm0 13l8 1.1v-8H3zm9 1.3l10 1.4v-9.7H12zm0-16l10-1.4v9.7H12z"/></svg>
+          <span class="nm">Windows</span>
+        </div>
+        <a class="dl dl-1" data-asset="win-exe-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-Setup-0.14.0-x64.exe"><span>Installer · EXE</span><span class="sz">281.6 MB</span></a>
+        <ul class="alt">
+          <li><a data-asset="win-exe-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-Setup-0.14.0-arm64.exe"><span>Installer (arm64)</span><span>272.2 MB</span></a></li>
+          <li><a data-asset="win-zip-x64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-win32-x64.zip"><span>ZIP (x64)</span><span>385.6 MB</span></a></li>
+          <li><a data-asset="win-zip-arm64" href="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-win32-arm64.zip"><span>ZIP (arm64)</span><span>382.9 MB</span></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="foot-note">Developer, or running it on a server? <a href="#install">See the pi package and npm options.</a></p>
+  </div>
+</section>
+<section id="install" data-field="close">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow mono">Get started</p>
+      <h2>Desktop app first. <em>Or run it your way.</em></h2>
+      <p class="p">Most people only need the desktop app. The pi package and npm routes are for developers and
+        servers; there you use pi-dashboard in a browser.</p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Install methods">
+      <button class="tab" role="tab" id="tab-electron" aria-controls="panel-electron" aria-selected="true">Desktop app</button>
+      <button class="tab" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false">Linux</button>
+      <button class="tab" role="tab" id="tab-pi" aria-controls="panel-pi" aria-selected="false">pi package</button>
+      <button class="tab" role="tab" id="tab-npm" aria-controls="panel-npm" aria-selected="false">npm (CLI)</button>
+      
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-electron" aria-labelledby="tab-electron">
+      <p class="sub">Zero prerequisites. Guided setup wizard.</p>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre># Download an installer:
+# github.com/BlackBeltTechnology/pi-agent-dashboard/releases
+#
+# macOS    — .dmg (arm64 / x64)
+# Linux    — .deb<span data-needs="rpm"> / .rpm</span> / .AppImage
+# Windows  — .exe (installer) / .zip</pre>
+      </div>
+      <p class="note">Bundles Node.js, auto-installs pi + openspec. System tray integration.
+        The macOS app is signed and notarized; the Windows builds are not yet signed, see below.</p>
+      <div class="unsigned">
+        <h4>First-run unblocking</h4>
+        <p><b>Windows:</b> SmartScreen warns on first launch. Either <i>More info → Run anyway</i>,
+          or right-click the downloaded <code>.exe</code> / <code>.zip</code> → <i>Properties</i> →
+          tick <i>Unblock</i> → <i>OK</i> before running. For ZIPs, unblock the archive before extracting.</p>
+        <p><b>macOS:</b> signed and notarized by Apple since 0.13.0. Confirm the usual "downloaded from the
+          Internet" question once.</p>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+      <p class="sub">The desktop app from the terminal. Works on x64 and ARM64.</p>
+      <h4 class="rpm-h">Debian, Ubuntu, Mint</h4>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>f="pi-dashboard_0.14.0_$(dpkg --print-architecture).deb"
+wget "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/$f"
+sudo apt install "./$f"</pre>
+      </div>
+      <div data-needs="rpm">
+      <h4 class="rpm-h">Fedora, RHEL, Rocky, Alma</h4>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>sudo rpm --import https://pi-dashboard.dev/pi-dashboard-rpm.asc
+sudo dnf install --setopt=localpkg_gpgcheck=1 \
+  "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-$(uname -m).rpm"</pre>
+      </div>
+      <h4 class="rpm-h">openSUSE</h4>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>sudo rpm --import https://pi-dashboard.dev/pi-dashboard-rpm.asc
+sudo zypper install \
+  "https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/PI-Dashboard-0.14.0-$(uname -m).rpm"</pre>
+      </div>
+      </div>
+      <h4 class="rpm-h">Any other Linux (AppImage)</h4>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>f="PI-Dashboard-0.14.0-$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/').AppImage"
+u="https://github.com/BlackBeltTechnology/pi-agent-dashboard/releases/download/v0.14.0/$f"
+curl -fLO "$u" || wget "$u"
+chmod +x "$f" && "./$f"</pre>
+      </div>
+      <p class="note">The AppImage needs the <code>fuse3</code> (or older <code>fuse</code>) package and updates itself.
+        To update a .deb<span data-needs="rpm"> or .rpm</span>, run the install command of the new release.</p>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-pi" aria-labelledby="tab-pi" hidden>
+      <p class="sub">Already using pi? Add it as a package.</p>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre># From inside any pi session:
+/packages add @blackbelt-technology/pi-agent-dashboard
+
+# That's it. The dashboard auto-starts
+# next time you launch pi.</pre>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="panel-npm" aria-labelledby="tab-npm" hidden>
+      <p class="sub">Classic Node.js install. Runs everywhere.</p>
+      <div class="codebox">
+        <button class="copy-btn" type="button">Copy</button>
+<pre>npm install -g @blackbelt-technology/pi-agent-dashboard
+
+# Start the server:
+pi-dashboard start
+# or in dev mode:
+pi-dashboard start --dev</pre>
+      </div>
+      <p class="note">Requires Node.js 26 and a working pi installation.</p>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+const q=new URLSearchParams(location.search);
+if(q.get('theme')==='light')document.documentElement.setAttribute('data-theme','light');
+const tabs=[...document.querySelectorAll('.tab')];
+const pick=t=>tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));document.getElementById(x.getAttribute('aria-controls')).hidden=!on});
+tabs.forEach(t=>t.addEventListener('click',()=>pick(t)));
+if(q.get('rpm')==='0')document.querySelectorAll('[data-needs=rpm]').forEach(e=>e.hidden=true);
+if(q.get('tab'))pick(document.getElementById('tab-'+q.get('tab')));
+document.querySelectorAll('.copy-btn').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.parentElement.querySelector('pre').textContent)}catch{return}b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)}));
+</script>
+</body></html>
