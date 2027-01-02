@@ -153,6 +153,8 @@ export default defineConfig({
       // expose-plugin-credential-and-oauth-seams (D8).
       "packages/demo-plugin",
       "packages/grammar-plugin",
+      // dictation-plugin (change: add-dictation-plugin): contract, controller, engines, routes, UI.
+      "packages/dictation-plugin",
       // kb-plugin carries the KB folder slot's state→menu-item contract; it was
       // collected by no project, so its suite never ran. A gate no CI job runs
       // is not a gate. See change: move-slot-actions-to-menu.

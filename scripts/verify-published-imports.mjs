@@ -459,7 +459,8 @@ export function validateAllowlist(allowlist = ALLOWLIST) {
 
 /** Does a relative specifier land on a file that is actually in the tarball? */
 function relativeResolves(spec, fromFile, packedSet) {
-  const target = join(dirname(fromFile), spec).split("\\").join("/");
+  // Vite asset queries (`./a.wasm?url`, `./w.ts?worker&url`) name the file before the `?`.
+  const target = join(dirname(fromFile), spec.replace(/\?[\w&]+$/, "")).split("\\").join("/");
   const bases = [target, `${target}/index`];
   // A TS-ESM source ships as `.ts` but imports `./foo.js`; accept the source form too.
   const stripped = target.replace(/\.[cm]?js$/, "");

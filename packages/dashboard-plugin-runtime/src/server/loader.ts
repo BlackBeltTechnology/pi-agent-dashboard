@@ -483,6 +483,8 @@ export function deterministicSerializePlugins(
           // serialization (and hash) is unchanged. See change: add-browser-editor-pane-tab.
           ...(c.pathPrefix !== undefined ? { pathPrefix: c.pathPrefix } : {}),
           ...(c.labelComponent !== undefined ? { labelComponent: c.labelComponent } : {}),
+          // composer-toolbar-action name. See change: add-dictation-plugin.
+          ...(c.ariaLabel !== undefined ? { ariaLabel: c.ariaLabel } : {}),
           // resource-page-section page filter. See change: add-skill-atlas-screen.
           ...(c.resourceType !== undefined ? { resourceType: c.resourceType } : {}),
           // folder-settings-page page metadata: any single-field edit must change the hash.

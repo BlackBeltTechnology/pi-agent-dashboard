@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "engine": { "type": "string", "maxLength": 64 },
+    "language": { "type": "string", "maxLength": 35 },
+    "moreLanguages": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 35 } },
+    "fallback": { "type": "string", "maxLength": 64 },
+    "shortcut": { "type": "string", "maxLength": 40 },
+    "hints": { "type": "array", "maxItems": 100, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+    "contextHints": { "type": "boolean" },
+    "engines": {
+      "type": "object",
+      "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 2000 } }
+    }
+  }
+}

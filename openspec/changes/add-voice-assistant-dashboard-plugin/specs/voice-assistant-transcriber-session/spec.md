@@ -5,7 +5,7 @@ The system SHALL perform all audio capture and speech-to-text in a pi session sp
 
 #### Scenario: Dashboard hosts no audio code
 - **WHEN** the server entry's module graph is inspected
-- **THEN** it imports no vendored capture, poll, handover, or stitch-run module and never calls vendored `loadConfig`
+- **THEN** it imports no vendored capture, poll, or stitch-run module and never calls vendored `loadConfig`
 
 #### Scenario: Transcriber has no tool surface
 - **WHEN** the transcriber session is spawned
@@ -31,14 +31,14 @@ Each voice extension SHALL write `status.json` in its runtime dir atomically (ro
 
 #### Scenario: Phase change reaches the badge
 - **WHEN** the transcriber moves from `starting` to `live`
-- **THEN** the dictation or meeting badge shows `live`
+- **THEN** the meeting badge shows `live`
 
 ### Requirement: Stop is a session command
-The server SHALL stop a transcriber by sending `/voice-stop` through the dashboard's session command dispatch, and the extension SHALL finish its mode's hand-over (dictation) or archive (meeting) before reporting `done` or `archived`.
+The server SHALL stop a transcriber by sending `/voice-stop` through the dashboard's session command dispatch, and the extension SHALL stop capture and finish the archive before reporting `archived`; for a dry run it SHALL report `done` without archiving.
 
-#### Scenario: Stop dictation
-- **WHEN** the server sends `/voice-stop` to a dictation transcriber
-- **THEN** capture stops, `handover.json` with `{text, raw}` is written, and the phase becomes `done`
+#### Scenario: Stop meeting
+- **WHEN** the server sends `/voice-stop` to a meeting transcriber
+- **THEN** capture stops, the archive is written, and the phase becomes `archived`
 
 ### Requirement: STT key comes from our voice configuration
 The server SHALL resolve the speech-to-text key through `video-transcription`'s configuration (the same source `pi-transcribe` uses), with an optional plugin credential override, SHALL pass it to the transcriber only through extension configuration, and SHALL NOT write it into project files.
@@ -52,17 +52,17 @@ The server SHALL resolve the speech-to-text key through `video-transcription`'s 
 - **THEN** no file under the project root contains the key
 
 ### Requirement: Runtime dirs and time limit
-Runtime dirs SHALL be under `~/.pi/dashboard/voice/<hash(projectRoot)>/` (`dict-<sessionId>/`, `meeting-<meetingId>/`, new per meeting). Capture SHALL stop itself after `maxMinutes` (default 240) and follow the normal stop path.
+Runtime dirs SHALL be under `~/.pi/dashboard/voice/<hash(projectRoot)>/` (`meeting-<meetingId>/`, new per meeting). Capture SHALL stop itself after `maxMinutes` (default 240) and follow the normal stop path.
 
 #### Scenario: Limit reached
 - **WHEN** a meeting reaches the limit
 - **THEN** capture stops and the meeting is archived as on a user stop
 
 ### Requirement: Host-wide device guard
-The server SHALL refuse to spawn a server-local transcriber while any other server-local capture is active on the host, naming the holder; a repeated start for the same dictation pair or folder meeting SHALL be idempotent; browser-source dictation SHALL be exempt.
+The server SHALL refuse to spawn a server-local transcriber while any other server-local capture is active on the host, naming the holder; a repeated start for the same folder meeting SHALL be idempotent.
 
 #### Scenario: Contention
-- **WHEN** project B starts a meeting while project A's server dictation is live
+- **WHEN** project B starts a meeting while project A's meeting is live
 - **THEN** B is refused and the message names A
 
 ### Requirement: Orphans are reaped

@@ -16,6 +16,7 @@ import { catalog as skill_search_settings_catalog } from "@blackbelt-technology/
 import { isAgentResultNotReceived, agentSummary, agentRowStatus, agentStop, agentStopLabel, agentControlSummary, catalog as subagents_catalog, sessionEventReducer as subagents_sessionEventReducer, toolRowFinalizers as subagents_toolRowFinalizers, customEntryProjectors as subagents_customEntryProjectors } from "@blackbelt-technology/pi-dashboard-subagents-plugin";
 import { FolderTeamSection, catalog as team_catalog } from "@blackbelt-technology/pi-dashboard-team-plugin";
 import { CodegraphFolderSection, catalog as codegraph_catalog } from "@blackbelt-technology/pi-dashboard-codegraph-plugin";
+import { catalog as dictation_catalog } from "@blackbelt-technology/pi-dashboard-dictation-plugin";
 import { MemorySubcard, shouldRenderMemorySubcard, isPipelineDetailActive, OmEntryCard, catalog as blackhole_catalog } from "@blackbelt-technology/pi-dashboard-blackhole-plugin";
 import { GoogleSettings, catalog as google_catalog } from "@blackbelt-technology/pi-dashboard-google-plugin";
 import { catalog as system_one_catalog } from "@blackbelt-technology/pi-dashboard-system-one-plugin";
@@ -1218,6 +1219,36 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
   {
     manifest: {
+        "id": "dictation",
+        "displayName": "Dictation",
+        "priority": 110,
+        "claims": [
+            {
+                "slot": "composer-toolbar-action",
+                "component": "MicControl",
+                "module": "./src/client/MicControl.tsx",
+                "ariaLabel": "Dictation"
+            },
+            {
+                "slot": "settings-section",
+                "component": "DictationSettings",
+                "module": "./src/client/DictationSettings.tsx",
+                "tab": "general"
+            }
+        ],
+        "client": "./src/client/index.ts",
+        "server": "./src/server/index.ts",
+        "configSchema": "./configSchema.json",
+        "i18nCatalog": "catalog"
+    },
+    claims: [
+      { pluginId: "dictation", priority: 110, slot: "composer-toolbar-action", ariaLabel: "Dictation", Component: lazyClaim(() => import("../../../dictation-plugin/src/client/MicControl"), "MicControl") },
+      { pluginId: "dictation", priority: 110, slot: "settings-section", tab: "general", Component: lazyClaim(() => import("../../../dictation-plugin/src/client/DictationSettings"), "DictationSettings") },
+    ],
+    catalog: dictation_catalog,
+  },
+  {
+    manifest: {
         "id": "blackhole",
         "displayName": "Blackhole",
         "priority": 200,
@@ -1831,4 +1862,4 @@ export const PLUGIN_REGISTRY: RegistryEntry[] = [
   },
 ];
 
-export const PLUGIN_REGISTRY_HASH = "7ae44940403d9da6c4852953c3fd182fde5baa56b59701faef79678dc9357ccb";
+export const PLUGIN_REGISTRY_HASH = "8abd672a30caa639240541a7a0bbf92f58518f67b454ee1675af49ec065e5aec";

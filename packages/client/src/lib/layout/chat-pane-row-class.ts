@@ -64,6 +64,14 @@ export const CHAT_HEADER_FLOOR = 1;
 export const CHAT_HEADER_WEIGHT = 2;
 
 /**
+ * Region on top of the composer stack for `composer-toolbar-action` content
+ * (`above-composer`): empty unless a claim fills it, so the bound is 0.
+ * See change: add-dictation-plugin (D4).
+ */
+export const ABOVE_COMPOSER_BOUND = 0;
+export const ABOVE_COMPOSER_WEIGHT = 1;
+
+/**
  * Declared bound/floor/weight for the composer dock (`composer-dock`).
  *
  * The YOLO footer has a fixed one-line height (`h-8`, 32px), so the dock's
@@ -139,6 +147,13 @@ export const CHAT_PANE_ROW_TABLE: Record<string, ChatPaneRowSpec> = {
     floor: CHAT_HEADER_FLOOR,
     bound: CHAT_HEADER_BOUND,
     weight: CHAT_HEADER_WEIGHT,
+  },
+
+  "above-composer": {
+    rowClass: "shrinkable",
+    floor: ABOVE_COMPOSER_BOUND + 1,
+    bound: ABOVE_COMPOSER_BOUND,
+    weight: ABOVE_COMPOSER_WEIGHT,
   },
 
   // Fixed rows (hold content height, shrink-0)

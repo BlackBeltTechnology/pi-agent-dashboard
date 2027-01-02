@@ -511,6 +511,25 @@
         "src/**/*.{ts,tsx,mjs}"
       ]
     },
+    "packages/dictation-plugin": {
+      "entry": [
+        "src/client/index.ts",
+        "src/client/MicControl.tsx",
+        "src/client/DictationSettings.tsx",
+        "src/client/capture/capture-worklet.ts",
+        "src/client/engines/tinyasr/tinyasr-worker.ts",
+        "src/client/engines/*/test-support/*.ts",
+        "src/server/index.ts",
+        "src/test-support/*.ts",
+        "scripts/*.mjs",
+        "**/vitest.config.ts",
+        "**/__tests__/**/*.test.{ts,tsx}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs}",
+        "scripts/*.mjs"
+      ]
+    },
     "packages/context-mode-settings-plugin": {
       "entry": [
         "src/client/index.tsx",

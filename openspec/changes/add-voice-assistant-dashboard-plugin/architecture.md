@@ -7,11 +7,9 @@
 ```mermaid
 flowchart TB
   subgraph BROWSER["Browser (dashboard client)"]
-    CARD["Composer mic<br/>dict-start / dict-end"]
     FOLDER["Folder row<br/>Start meeting · Dry run · Stop<br/>Open copilot · Open transcriber · View wall"]
     KBV["Knowledge overlay<br/>sources · decisions · meetings"]
     SET["Settings<br/>config · key source · voiceprints"]
-    WORKLET["AudioWorklet (browser mic)"]
     APPF["Wall page /folder/:cwd/wall<br/>content area (wall plugin, add-plugin-app-host)"]
   end
 
@@ -19,13 +17,12 @@ flowchart TB
     VA["voice-assistant server entry<br/>routes · owner gate · device guard<br/>spawn / '/voice-stop' / abort<br/>status.json watcher · kb reindex"]
     VW["voice-wall plugin<br/>ensureWall · input gate"]
     KBP["kb-plugin routes"]
-    LIVE["/live/:id/* proxy (guarded)"]
     PROMPT["prompt runner → policy.md"]
   end
 
   subgraph TS["Transcriber pi session (noTools, cheap model)"]
     TEXT["transcriber extension<br/>/voice-stop · status.json"]
-    CAP["capture child<br/>runCapture (Soniox realtime)<br/>+ ingest ws · + WAV tee"]
+    CAP["capture child<br/>runCapture (Soniox realtime)<br/>+ WAV tee"]
     ARCH["archive pipeline<br/>stitchFile → our Soniox async diarization<br/>→ pi-voiceid label → docs/meetings/*.md"]
   end
 
@@ -35,17 +32,13 @@ flowchart TB
     SUB["our subagents<br/>(drawings)"]
   end
 
-  subgraph TARGET["User's pi session"]
-    USR["dictation target"]
-  end
-
   subgraph DISK["Files (the only data boundary)"]
-    SCR[("~/.pi/dashboard/voice/&lt;hash&gt;/<br/>transcript.jsonl · wall-events.jsonl<br/>status.json · handover.json · policy.md · *.wav")]
+    SCR[("~/.pi/dashboard/voice/&lt;hash&gt;/<br/>transcript.jsonl · wall-events.jsonl<br/>status.json · policy.md · *.wav")]
     PROJ[("project docs/meetings/*.md")]
     KBDB[("kb index")]
   end
 
-  CARD & FOLDER & KBV & SET --> VA
+  FOLDER & KBV & SET --> VA
   VA -->|spawnSession + transcriber ext| TEXT
   VA -->|spawnSession + copilot ext| CEXT
   VA --> PROMPT --> SCR
@@ -59,10 +52,8 @@ flowchart TB
   VW -->|wall child tails| SCR
   TEXT & CEXT -->|status.json| SCR
   SCR -. "fs.watch" .-> VA
-  VA -->|sendToSession dictated text| USR
   VA -->|reindex via inject| KBP --> KBDB
   CEXT -->|kb_search| KBDB
-  WORKLET -->|PCM| LIVE --> CAP
   APPF --> VW
 ```
 
@@ -105,24 +96,7 @@ sequenceDiagram
 
 ## 3. Dictation
 
-```mermaid
-sequenceDiagram
-  actor U
-  participant VA as Server
-  participant T as Transcriber session (short-lived)
-  participant S as User's pi session
-  U->>VA: dict-start (server | browser)
-  VA->>T: spawnSession(transcriber ext, mode=dictation)
-  T-->>VA: status.json live (badge: starting mic → recording, tone)
-  opt browser source
-    T-->>VA: ingest port → live row → /live/<id>/audio-ingest
-  end
-  U->>VA: dict-end
-  VA->>T: /voice-stop
-  T-->>VA: handover.json {text, raw}
-  VA->>S: sendToSession(text || raw)
-  VA->>T: abort (graceful)
-```
+Superseded by `add-dictation-plugin`.
 
 ## 4. Trust boundaries
 
@@ -131,12 +105,10 @@ flowchart LR
   subgraph UNTRUSTED["Untrusted"]
     SPEECH["Other party's speech"]
     WIN["Wall keyboard input"]
-    AUDIO["Browser audio frames"]
   end
   subgraph GATES["Gates"]
     G1["Copilot preset + deny-first guard<br/>(incl. subagents) · mic-only commands"]
     G2["Wall input allow-list"]
-    G3["Ingest validation · universal guard · WS ticket"]
     G4["Owner gating"]
     G5["Transcriber noTools · env allowlist<br/>key via extensionConfig only"]
   end
@@ -148,7 +120,6 @@ flowchart LR
   end
   SPEECH --> G1 --> PROJ
   WIN --> G2 --> SESS
-  AUDIO --> G3 --> SESS
   G4 --> SESS
   G5 --> KEY
   PII -. disclosed; dry run not archived; keepAudio opt-in .- G4
@@ -158,7 +129,7 @@ flowchart LR
 
 | Upstream (Claude Code) | Ours |
 |---|---|
-| `/ds` `/dd` | Composer mic (`composer-toolbar-action`) → short-lived transcriber session → draft |
+| `/ds` `/dd` | Not in this change; dictation comes from `add-dictation-plugin` |
 | `/meeting-copilot` + Monitor loop | Folder row → copilot session with its own poll child |
 | `capture --detach` | Capture child owned by the transcriber extension |
 | `fork` producers | Our subagents + `wall_emit` |

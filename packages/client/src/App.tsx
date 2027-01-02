@@ -7,6 +7,7 @@ import { Redirect, Route, Switch, useLocation, useRoute, useSearch, useSearchPar
 import { useHistoryState } from "wouter/use-browser-location";
 import { GrantPromptHost } from "./components/access-grant/GrantPromptHost.js";
 import { CanvasDriver } from "./components/canvas/CanvasDriver.js";
+import { AboveComposerRegion } from "./components/chat/AboveComposerRegion.js";
 import { ChatView, type ChatViewHandle } from "./components/chat/ChatView.js";
 import { CommandInput } from "./components/chat/CommandInput.js";
 import { ComposerDockHost } from "./components/chat/ComposerDockHost.js";
@@ -492,6 +493,7 @@ export default function App() {
   // (callback ref) so unmount yields `null` → CanvasDriver's safe-area fallback.
   // See changes: fix-canvas-chip-tray-overlay, fix-chat-transcript-layout.
   const [composerAnchor, setComposerAnchor] = useState<HTMLElement | null>(null);
+  const [aboveComposer, setAboveComposer] = useState<HTMLElement | null>(null);
   // Pause all CSS animations while the window is hidden to the tray /
   // backgrounded, so the renderer + GPU stop continuous compositing.
   // See change: throttle-idle-ui-animations.
@@ -2772,6 +2774,10 @@ export default function App() {
               });
             } : undefined}
           />
+          {/* Region for `composer-toolbar-action` content (e.g. live dictation text): top of the
+              composer stack, 0 px while empty, own scrollport. Live stack only, like the anchor.
+              See change: add-dictation-plugin (D4). */}
+          {!frozen && !readOnly && <AboveComposerRegion ref={setAboveComposer} />}
           {/* Canvas chip slot: content height (0 px while empty), inset `mx-5` like
               the dock, directly above it. CanvasDriver portals the chip tray in, so
               chips sit inside the chat column and the transcript shrinks to make
@@ -2898,6 +2904,8 @@ export default function App() {
             modelRefreshErrors={modelRefreshErrorsMap.get(selectedId)}
             contextUsage={selectedContextUsage}
             btw={frozen ? undefined : btwSurface.composer}
+            composerKey={frozen || !selectedId ? undefined : selectedId}
+            aboveComposer={aboveComposer}
           />
             </>
           )}

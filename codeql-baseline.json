@@ -183,6 +183,13 @@
       "reason": "accepted-risk: ctx.serveApp static handler for a trusted plugin's public build (extension allowlist, realpath confinement, no data); a per-request limit would break the legitimate 40 MB wasm + asset fan-out of an app load; hash taken from the PR-985 CodeQL analysis (codeql CLI unavailable locally)"
     },
     {
+      "ruleId": "js/code-injection",
+      "file": "packages/dictation-plugin/src/client/engines/tinyasr/wasm.ts",
+      "lineHash": "1537c812064870ae:1",
+      "count": 1,
+      "reason": "false-positive: the worker hears only the page that created it; bytes are the vendored tinyasr wasm from our own server"
+    },
+    {
       "ruleId": "js/weak-cryptographic-algorithm",
       "file": "packages/extension/src/bridge-handlers/context-breakdown.ts",
       "lineHash": "366924480e6052b7:1",

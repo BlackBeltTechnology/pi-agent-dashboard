@@ -11,3 +11,5 @@ Strict policy: `buildStrictCsp(nonce?)` = baseline directives with `script-src '
 
 Live-preview frames (D6): `previewFrameSources(host, socketPort, resolved)` builds the per-request preview part of `frame-src` (`http://*.localhost:<HostPort>` while enabled; ipDns / pool entries only for an IPv4 Host; http wildcard only while its scheme is http; none for IPv6/malformed Host); `buildCsp(frames)` / `buildStrictCsp(nonce, frames)`. `SKIP_PREFIXES` = `/live/`, `/preview/`. See change: serve-live-previews-on-capability-origin.
 - Pool `http://<ip>:*` frame-src entry: only for a NON-loopback IPv4 Host with a resolved pool (the pool is on by default; `127.x` can never mint tier 3). See change: enable-remote-preview-origins-by-default.
+
+Strict `script-src` carries `'wasm-unsafe-eval'` (WebAssembly compile, no JS eval). See change: add-dictation-plugin.

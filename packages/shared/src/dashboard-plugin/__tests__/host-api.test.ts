@@ -41,8 +41,9 @@ describe("PLUGIN_HOST_API_VERSION", () => {
     // 3.3.0: runtime `useClientEnvironment` + `ClientEnvironment`, provider prop `useClientEnvironment`
     //        (change: add-electron-local-agent-browser, task 4.00).
     // 3.4.0: runtime `useSelectedSessionId`, core slot `session-card-team`, `editor-pane-tab` body `onClose({collapse})` (change: agent-teams-docked-panel).
+    // 3.6.0: core slot `composer-toolbar-action`, claim `ariaLabel`, runtime `trustedWorkerUrl` (change: add-dictation-plugin).
     // 3.5.0: runtime `AppBarChip`, core slot `app-bar-status` (change: add-app-bar-status-slot).
-    expect(PLUGIN_HOST_API_VERSION).toBe("3.5.0");
+    expect(PLUGIN_HOST_API_VERSION).toBe("3.6.0");
   });
 });
 
@@ -96,12 +97,13 @@ describe("satisfiesHostApi", () => {
     // Host 3.0.0 is a major break: every ^2.x plugin range is refused.
     for (const old of ["^2.0.0", "^2.9.0", "^2.11.0", "^2.14.0", "^2.15.0"]) expect(satisfiesHostApi(old)).toBe(false);
     expect(satisfiesHostApi("^3.0.0")).toBe(true);
-    // Host 3.4.0 (session-card-team slot) satisfies ^3.1.0 .. ^3.4.0; the next minor is refused.
+    // Host 3.6.0 (composer-toolbar-action slot) satisfies ^3.1.0 .. ^3.6.0; the next minor is refused.
     expect(satisfiesHostApi("^3.1.0")).toBe(true);
     expect(satisfiesHostApi("^3.2.0")).toBe(true);
     expect(satisfiesHostApi("^3.3.0")).toBe(true);
     expect(satisfiesHostApi("^3.4.0")).toBe(true);
-    expect(satisfiesHostApi("^3.6.0")).toBe(false);
+    expect(satisfiesHostApi("^3.6.0")).toBe(true);
+    expect(satisfiesHostApi("^3.7.0")).toBe(false);
     expect(satisfiesHostApi("^4.0.0")).toBe(false);
   });
 });

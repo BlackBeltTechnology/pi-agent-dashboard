@@ -178,7 +178,10 @@ export {
   CommandRouteSlot,
   ComposerContextGroupSlot,
   ComposerDockProcessGroupSlot,
+  type ComposerKeyDispatch,
   ComposerPanelSlot,
+  ComposerToolbarActionSlot,
+  type ComposerToolbarHost,
   ContentHeaderStickySlot,
   ContentInlineFooterSlot,
   ContentViewSlot,
@@ -231,3 +234,4 @@ export {
   type PluginSummary,
   type SlotRegistry,
 } from "./slot-registry.js";
+export { registerWorkerUrlPolicy } from "./worker-url.js";

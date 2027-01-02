@@ -1,0 +1,54 @@
+---
+title: "Dictate your message"
+description: "Speak instead of typing, with a cloud service or entirely on your own device."
+---
+
+import Frame from '../../../components/Frame.astro';
+
+## What it does
+
+Press the microphone beside the send button and talk. Your words appear above the message box as you speak. When you stop, the text goes into the box, where you can read and correct it. It is never sent by itself.
+
+<Frame name="dictation-composer" alt="The message box with the microphone button beside the send button" />
+
+## Before the first time
+
+1. Open **Settings**, then **Plugins**, then **Dictation**.
+2. Choose a speech engine and your language.
+3. For Soniox, paste your API key. For tinyasr, press **Download** and then wait until it says that the model is ready on this device.
+4. Press **Save**.
+
+<Frame name="dictation-settings" alt="The dictation settings with the speech engine, its API key and the language" />
+
+## Which engine
+
+| | Soniox | tinyasr |
+|---|---|---|
+| Where your voice goes | To Soniox, straight from your browser | Nowhere. It stays on your device |
+| Cost | About $0.12 per hour of speech, on your own account | Free |
+| Languages | More than 60, and you can mix them in one dictation | About 75, one per dictation |
+| Quality | Better, above all when English terms are mixed in | Good enough for a draft. It can miss whole phrases |
+| Set up | An API key from Soniox | A download of about 35 MB per language |
+
+The Soniox key needs the permission to create temporary keys. It is stored encrypted on the dashboard server; your browser only ever gets a key that works once and expires within a minute.
+
+tinyasr needs some computing power. An ordinary laptop keeps up with your speech. Phones have not been measured yet: if yours falls behind, the dashboard says so, and the text just arrives later.
+
+## How to use it
+
+1. Press the microphone, or press Ctrl+M in the message box.
+2. Speak. You can keep typing meanwhile.
+3. Press **Done**, or Ctrl+M again. The text is added where your cursor is.
+
+Press Esc or the small cross to throw the dictation away. That does not stop the agent.
+
+## Good to know
+
+- **The browser needs HTTPS or localhost.** On a plain `http://` address of another computer no browser gives out the microphone. Use the secure address of your dashboard; the microphone button tells you when this is the reason.
+- **It works with a dashboard on another computer.** Your own microphone is used, and your voice does not pass through the dashboard server.
+- **The desktop app cannot record yet.** Open the dashboard in a browser to dictate.
+- **Names and technical terms** are recognised better when you add them under **Hint words**. Soniox receives these words.
+- **A different engine on your phone?** Choose it under **This device**. Other devices keep the normal setting.
+- **If the engine fails**, nothing you said is lost: try again with the recording, insert what was recognised so far, or let a second engine take over. Your voice is never sent to a cloud service without asking you first.
+- When you switch to another session while speaking, recording stops and the text waits for you in the first session.
+- One dictation can be up to 10 minutes long.

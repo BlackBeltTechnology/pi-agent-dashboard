@@ -28,6 +28,7 @@ const ALLOWLIST = new Set([
   "client-utils/src/identity/pkce.ts", // already guards `crypto.subtle` with a pure-JS fallback
   "client-utils/src/identity/login-flow.ts", // guarded `crypto?.subtle` capability check (reports insecure-context)
   "client/src/lib/pairing/device-key.ts", // device key store: reads `crypto.subtle` only after `isSecureContext === true` (plain-http LAN pages pair keyless)
+  "dictation-plugin/src/client/capture/media-devices.ts", // microphone: callers check `hasMicrophoneApi()` and `isSecureContext`, and explain when it is missing
   "client/src/lib/sha1.ts", // capability-checked `crypto.subtle` with a pure-JS SHA-1 fallback (file-handler snapshot token)
 ]);
 
@@ -58,8 +59,11 @@ function code(src: string): string {
   return out;
 }
 
+/** Every form in {@link SECURE_API} holds one of these words; a file without them need not be parsed. */
+const MAY_MATCH = /navigator|crypto|getUserMedia|getDisplayMedia/;
+
 export function matchSecureApi(src: string): string[] {
-  return code(src).match(SECURE_API) ?? [];
+  return MAY_MATCH.test(src) ? (code(src).match(SECURE_API) ?? []) : [];
 }
 
 function isTestFile(path: string): boolean {

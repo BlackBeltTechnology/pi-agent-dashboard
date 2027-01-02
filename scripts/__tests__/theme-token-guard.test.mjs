@@ -168,6 +168,7 @@ describe("every plugin client tree is guarded (#E35)", () => {
     for (const dir of [
       "packages/quota-plugin/src",
       "packages/grammar-plugin/src",
+      "packages/dictation-plugin/src/client",
       "packages/apple-tools/src/client",
       "packages/browser-plugin/src/client",
       "packages/chat-gateway/src/client",

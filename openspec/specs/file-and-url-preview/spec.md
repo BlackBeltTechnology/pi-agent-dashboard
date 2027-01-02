@@ -1093,21 +1093,21 @@ Only a final 2xx response gives "allowed" or "refused"; any other final status i
 
 ### Requirement: PDF preview works under the strict CSP without relaxing it
 
-The PDF preview SHALL decode images with WebAssembly where the CSP allows it. Where the CSP refuses WebAssembly, it SHALL fall back to the JavaScript decoders and show the same page. It SHALL NOT evaluate strings as code, and the `strict` policy SHALL NOT be relaxed for it. The `wasm-eval` violations this causes are accepted.
+The PDF preview SHALL decode images with WebAssembly where the CSP allows it, which the `strict` policy does. Where a CSP refuses WebAssembly, it SHALL fall back to the JavaScript decoders and show the same page. It SHALL NOT evaluate strings as code, and the `strict` policy SHALL NOT be relaxed for it. The `wasm-eval` violations a refusing policy causes are accepted.
 
-#### Scenario: Scanned page under enforce
+#### Scenario: Scanned page
 
-- **GIVEN** `PI_DASHBOARD_CSP=enforce` in production mode, so the pdf.js worker response enforces the `strict` policy
+- **GIVEN** the `strict` policy, enforced or in `report` mode, on the pdf.js worker response
+- **WHEN** a `.pdf` with JBIG2, CCITT or JPEG 2000 images is previewed
+- **THEN** the images render through the WebAssembly decoder and no JavaScript decoder is requested
+- **AND** the pdf.js worker raises no `script-src` violation
+
+#### Scenario: Scanned page where WebAssembly is refused
+
+- **GIVEN** an enforced policy without `'wasm-unsafe-eval'`, for example one added by a reverse proxy
 - **WHEN** a `.pdf` with a JBIG2, CCITT or JPEG 2000 image is previewed
 - **THEN** the image renders through the JavaScript decoder
 - **AND** every violation raised by the pdf.js worker is a `script-src` violation with blocked URI `wasm-eval`
-
-#### Scenario: Scanned page in report mode
-
-- **GIVEN** the default `report` mode
-- **WHEN** a `.pdf` with images of one of these formats is previewed once, whatever its number of pages
-- **THEN** the image renders through the WebAssembly decoder and no JavaScript decoder is requested
-- **AND** the pdf.js worker raises at most one `script-src` violation of the `strict` policy
 
 #### Scenario: Ordinary PDF raises no violation
 

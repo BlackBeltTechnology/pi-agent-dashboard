@@ -52,7 +52,7 @@ describe("chat-pane-row-class constants & table (L1, #E1)", () => {
     // transcript + composer + sticky header + the dock's four static shapes
     // (`composer-dock`, `composer-dock:footer-only`, the two collapsed entries; add-composer-dock). NOTE: bound is a LOWER bound, so
     // 0 is legal (the header's); no assertion may demand bound > 0.
-    expect(shrinkableRows.length).toBe(7);
+    expect(shrinkableRows.length).toBe(8);
 
     for (const [name, row] of shrinkableRows) {
       expect(

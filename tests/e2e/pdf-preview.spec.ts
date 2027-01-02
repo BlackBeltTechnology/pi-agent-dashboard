@@ -16,24 +16,25 @@ import { pixelDiff } from "./helpers/trusted-types.js";
 
 test.use({ serviceWorkers: "block" });
 
-type Mode = "enforce" | "report";
+/** `no-wasm`: the strict policy enforced without `'wasm-unsafe-eval'`, as behind a proxy with a stricter policy. */
+type Mode = "enforce" | "report" | "no-wasm";
 
 /** `share`: allowed non-white part of the first page canvas. A missing decoder gives 0, or 0.95 for CCITT. */
 interface Sample {
   file: string;
   share: [min: number, max: number];
-  /** `script-src wasm-eval` events of the worker per opening, by policy mode. */
-  violations: Record<Mode, number>;
+  /** `script-src wasm-eval` events of the worker per opening where the policy refuses WebAssembly. */
+  refusals: number;
   decoder?: "jbig2" | "openjpeg";
 }
 
 const SAMPLES: Sample[] = [
-  { file: "bitmap-halftone.pdf", share: [0.05, 0.1], violations: { enforce: 1, report: 1 }, decoder: "jbig2" },
-  { file: "ccitt_EndOfBlock_false.pdf", share: [0.55, 0.75], violations: { enforce: 1, report: 1 }, decoder: "jbig2" },
-  { file: "bug_jpx.pdf", share: [0.01, 0.03], violations: { enforce: 1, report: 1 }, decoder: "openjpeg" },
+  { file: "bitmap-halftone.pdf", share: [0.05, 0.1], refusals: 1, decoder: "jbig2" },
+  { file: "ccitt_EndOfBlock_false.pdf", share: [0.55, 0.75], refusals: 1, decoder: "jbig2" },
+  { file: "bug_jpx.pdf", share: [0.01, 0.03], refusals: 1, decoder: "openjpeg" },
   // Two PostScript functions; the interpreter fallback lives in the worker, no file is loaded. pdf.js builds
-  // them synchronously: Chromium reports `new Module` and `new Instance`, and under enforce the first one throws.
-  { file: "postscript_type4_many_outputs.pdf", share: [0.9, 1], violations: { enforce: 2, report: 4 } },
+  // them synchronously, and the first `new Module` of each throws.
+  { file: "postscript_type4_many_outputs.pdf", share: [0.9, 1], refusals: 2 },
 ];
 
 const DOC_TEXT = "sample-git fixture PDF";
@@ -64,7 +65,8 @@ async function routeWorker(page: Page, mode: Mode, prelude = RECORDER): Promise<
     ]) {
       delete headers[h];
     }
-    headers[mode === "enforce" ? "content-security-policy" : "content-security-policy-report-only"] = strict
+    headers[mode === "report" ? "content-security-policy-report-only" : "content-security-policy"] = strict
+      .replace(mode === "no-wasm" ? " 'wasm-unsafe-eval'" : "", "")
       .split(";")
       .map((d) => d.trim())
       .filter((d) => d && !d.startsWith("report-uri"))
@@ -171,15 +173,15 @@ test.describe("PDF preview (pdf.js 6)", () => {
     };
   });
 
-  test("F1: scans render through the JavaScript decoders when the strict policy is enforced", async ({ page }) => {
+  test("F1: scans render through the JavaScript decoders where a policy refuses WebAssembly", async ({ page }) => {
     test.setTimeout(180_000);
     const { seen, reset } = watch(page);
-    await routeWorker(page, "enforce");
+    await routeWorker(page, "no-wasm");
     for (const sample of SAMPLES) {
       reset();
       await open(`pdfjs/${sample.file}`);
       await expectShare(page, sample);
-      await expectViolations(page, sample.file, sample.violations.enforce);
+      await expectViolations(page, sample.file, sample.refusals);
       expect(seen.dataFiles, `${sample.file}: requested data files`).toEqual(
         sample.decoder ? [`wasm/${sample.decoder}.wasm`, `wasm/${sample.decoder}_nowasm_fallback.js`] : [],
       );
@@ -187,33 +189,34 @@ test.describe("PDF preview (pdf.js 6)", () => {
     }
   });
 
-  test("F6: report mode decodes with WebAssembly, looks the same, and logs a pinned number of violations", async ({
+  test("F6: the strict policy lets scans decode with WebAssembly, without a violation, and the fallback looks the same", async ({
     page,
     context,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     const { seen, reset } = watch(page);
-    const reportPngs: Buffer[] = [];
-    await routeWorker(page, "report");
-    for (const sample of SAMPLES) {
-      reset();
-      await open(`pdfjs/${sample.file}`);
-      await expectShare(page, sample);
-      await expectViolations(page, sample.file, sample.violations.report);
-      expect(seen.dataFiles, `${sample.file}: requested data files`).toEqual(
-        sample.decoder ? [`wasm/${sample.decoder}.wasm`] : [],
-      );
-      expect(seen.decodeWarnings, sample.file).toEqual([]);
-      reportPngs.push(await canvasPng(page));
+    const wasmPngs: Buffer[] = [];
+    for (const mode of ["report", "enforce"] as const) {
+      await routeWorker(page, mode);
+      for (const sample of SAMPLES) {
+        reset();
+        await open(`pdfjs/${sample.file}`);
+        await expectShare(page, sample);
+        await expectViolations(page, `${sample.file} (${mode})`, 0);
+        expect(seen.dataFiles, `${sample.file} (${mode}): requested data files`).toEqual(
+          sample.decoder ? [`wasm/${sample.decoder}.wasm`] : [],
+        );
+        expect(seen.decodeWarnings, `${sample.file} (${mode})`).toEqual([]);
+        if (mode === "enforce") wasmPngs.push(await canvasPng(page));
+      }
+      await open("doc.pdf");
+      await expect(textLayer(page)).toContainText(DOC_TEXT, { timeout: 30_000 });
+      await settledShare(page);
+      await expectViolations(page, `doc.pdf (${mode})`, 0);
     }
 
-    await open("doc.pdf");
-    await expect(textLayer(page)).toContainText(DOC_TEXT, { timeout: 30_000 });
-    await settledShare(page);
-    await expectViolations(page, "doc.pdf", 0);
-
-    // The same files under the enforced policy: the fallback decoder must draw the same picture.
-    await routeWorker(page, "enforce");
+    // The same files where WebAssembly is refused: the fallback decoder must draw the same picture.
+    await routeWorker(page, "no-wasm");
     const blank = await context.newPage(); // no CSP, so `pixelDiff` may read data: URLs
     for (const [i, sample] of SAMPLES.entries()) {
       reset();
@@ -224,8 +227,8 @@ test.describe("PDF preview (pdf.js 6)", () => {
         const c = document.querySelector<HTMLCanvasElement>(".pdfViewer .page canvas")!;
         return c.width * c.height;
       });
-      expect((await pixelDiff(blank, reportPngs[i], png)) / pixels, `${sample.file}: differing pixels`).toBeLessThanOrEqual(0.005);
-      expect(seen.decodeWarnings, `${sample.file} under enforce`).toEqual([]);
+      expect((await pixelDiff(blank, wasmPngs[i]!, png)) / pixels, `${sample.file}: differing pixels`).toBeLessThanOrEqual(0.005);
+      expect(seen.decodeWarnings, `${sample.file} without WebAssembly`).toEqual([]);
     }
   });
 

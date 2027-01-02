@@ -85,4 +85,4 @@ The system SHALL let the user pick the **copilot model** and the **transcriber m
 
 #### Scenario: Unavailable model is caught at preflight
 - **WHEN** the resolved model ref for either role is not in the dashboard's model registry
-- **THEN** preflight blocks the start (or dictation) and names the role, the ref, and whether it came from the folder override or the global default
+- **THEN** preflight blocks the meeting start and names the role, the ref, and whether it came from the folder override or the global default
